@@ -67,6 +67,21 @@ public final class NewVertex {
 				? in(PICTURE, files.read(vertex)) : otherwise;
 	}
 
+	/**
+	 * The version a pass made as path has to say for the vertex shader
+	 * beside it, or 0 where none stands there.
+	 */
+	public static int versionBeside(ProjectPath path, ProjectFiles files) {
+		ProjectPath vertex = there(ShaderLanguage.vertexOf(path.toString()),
+				files);
+		if (vertex == null) {
+			return 0;
+		}
+		return files.read(vertex) instanceof ProjectFiles.Content content
+				? Math.max(300, version(SourceText.lines(
+						SourceText.decode(content.bytes())))) : 300;
+	}
+
 	private static ProjectPath there(String name, ProjectFiles files) {
 		ProjectParseResult<ProjectPath> parsed = name != null
 				? ProjectPath.parse(name) : null;

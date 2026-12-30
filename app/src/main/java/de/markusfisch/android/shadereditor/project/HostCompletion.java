@@ -19,7 +19,8 @@ import de.markusfisch.android.shadereditor.syntax.ShaderStage;
  */
 public final class HostCompletion {
 	public enum Kind {
-		INPUT, INCLUDE, INITIAL, SOUND, LOOP, SIZE, WHERE, WINDOW;
+		// TURNS is the file behind turns=, LOOP one that takes turns.
+		INPUT, INCLUDE, INITIAL, SOUND, LOOP, TURNS, SIZE, WHERE, WINDOW;
 
 		// Whether what it names is a picture, or draws one.
 		public boolean isPicture() {
@@ -285,14 +286,20 @@ public final class HostCompletion {
 				named.getFileName())) {
 			return null;
 		}
-		boolean text = false;
-		if (path.kind() == Kind.INPUT) {
-			Tokens tokens = Tokens.of(line, column);
-			text = tokens.says("as", "text") ||
-					ShaderLanguage.textByDefault(named.toString()) &&
-					!tokens.says("as", "glsl");
+		return new Named(named, path.kind(), path.closed(),
+				readsText(line, column, path.kind(), named));
+	}
+
+	// Whether the line, its path at column, reads that file as text.
+	private static boolean readsText(String line, int column, Kind kind,
+			ProjectPath named) {
+		if (kind != Kind.INPUT) {
+			return false;
 		}
-		return new Named(named, path.kind(), path.closed(), text);
+		Tokens tokens = Tokens.of(line, column);
+		return tokens.says("as", "text") ||
+				ShaderLanguage.textByDefault(named.toString()) &&
+				!tokens.says("as", "glsl");
 	}
 
 	// As named does for a caret in the path.
@@ -304,9 +311,9 @@ public final class HostCompletion {
 	}
 
 	// near: a file of its folder to use instead, or null; use: the edit that
-	// uses it.
+	// uses it. text: the line reads it as text.
 	public record Missing(ProjectPath path, Kind kind, String near,
-			Choice use) {
+			Choice use, boolean text) {
 		// A text file.
 		public boolean creatable() {
 			return FileKind.hint(path.getFileName(), null) != FileKind.PICTURE;
@@ -340,7 +347,7 @@ public final class HostCompletion {
 				: null;
 		return new Missing(path.value(), at.kind, near, near != null
 				? retarget(line, at, near)
-				: null);
+				: null, readsText(line, at.start, at.kind, path.value()));
 	}
 
 	// The edit that makes a line of file, its path before from became to,
@@ -545,6 +552,7 @@ public final class HostCompletion {
 			ProjectParseResult<ProjectPath> named = ProjectPath.parse(
 					folder != null ? folder + "/" + n : n);
 			if ((path.kind == Kind.INPUT || path.kind == Kind.LOOP ||
+					path.kind == Kind.TURNS ||
 					path.kind == Kind.SIZE || path.kind == Kind.WHERE ||
 					path.kind == Kind.WINDOW) &&
 					named.isSuccess() &&
@@ -587,7 +595,7 @@ public final class HostCompletion {
 					: name.toLowerCase(Locale.ROOT).endsWith(
 					ShaderLanguage.INCLUDE) ? 0 : 1;
 		} else if (picture && (kind == Kind.SOUND ||
-				kind == Kind.LOOP ||
+				kind == Kind.LOOP || kind == Kind.TURNS ||
 				kind == Kind.SIZE || kind == Kind.WHERE ||
 				kind == Kind.WINDOW)) {
 			return -1;
@@ -914,7 +922,8 @@ public final class HostCompletion {
 					line.startsWith(COUNT, start) &&
 							quote == start + COUNT.length() - 1) &&
 					"loop".equals(word(1))) {
-				path = new Path(Kind.LOOP, quote + 1, end, close >= 0);
+				path = new Path(line.startsWith(COUNT, start)
+						? Kind.TURNS : Kind.LOOP, quote + 1, end, close >= 0);
 			} else if (index >= 2 && line.startsWith(INITIAL, start) &&
 					quote == start + INITIAL.length() - 1) {
 				path = new Path(Kind.INITIAL, quote + 1, end, close >= 0);

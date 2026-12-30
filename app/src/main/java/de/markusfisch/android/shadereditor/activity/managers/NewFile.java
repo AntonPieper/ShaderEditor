@@ -10,7 +10,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 
@@ -99,8 +98,6 @@ final class NewFile {
 	// The shader a pass is made for, until the sheet is gone; else null.
 	@Nullable
 	ProjectPath reads;
-	// The names in the folder, as read for the sheet.
-	private Set<String> present = Set.of();
 	// Counts the folders asked for; an answer for one before is void.
 	private int asked;
 	private boolean destroyed;
@@ -220,8 +217,8 @@ final class NewFile {
 					ShaderLanguage.PASS);
 			made[0] = ProjectPath.of(folder != null
 					? folder + "/" + name : name);
-			return files.write(made[0], template.getBytes(
-					StandardCharsets.UTF_8), null);
+			return files.write(made[0], NewVertex.or(made[0], files,
+					template).getBytes(StandardCharsets.UTF_8), null);
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
 				cannotHere(untitled, refused.said());
@@ -250,10 +247,8 @@ final class NewFile {
 		asking.setBusy(true);
 		// The library names its copy of the template .frag: another ending,
 		// as of a vertex shader or of code to include, is written as typed.
-		// Nor one beside its vertex shader, whose version it speaks.
 		if (kind == NewSheet.Kind.SHADER && folder == null && reads == null &&
 				name.endsWith(ShaderLanguage.PASS) &&
-				!present.contains(ShaderLanguage.vertexOf(name)) &&
 				holds.projects().isLibrary(at)) {
 			newShader(asking, in, at, name);
 			return;
@@ -335,7 +330,8 @@ final class NewFile {
 				? new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 						context.getString(R.string.nav_cannot_open_file))
 				: files.write(path, NewPass.of(path.toString(), pass.toString(),
-						text).getBytes(StandardCharsets.UTF_8), null);
+						text, NewVertex.versionBeside(path, files))
+						.getBytes(StandardCharsets.UTF_8), null);
 	}
 
 	// A shader in the library's root is copied from the one chosen as
@@ -513,7 +509,6 @@ final class NewFile {
 		for (OpenProject.Item item : items.items()) {
 			names.add(item.path().getFileName());
 		}
-		present = Set.copyOf(names);
 		// The library keeps the names of the folders its shaders share.
 		if (in == null && holds.projects().isLibrary(key)) {
 			names.addAll(LIBRARY_NAMES);

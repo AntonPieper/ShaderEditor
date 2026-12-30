@@ -113,6 +113,13 @@ public class NewSheetTest {
 			name.setSelection(at + 1);
 		}
 		assertEquals("Form.vert", name.getText().toString());
+		// Without it again, the suggested one is back.
+		for (int i = 0; i < 5; ++i) {
+			int at = name.getSelectionStart();
+			name.getText().delete(at - 1, at);
+		}
+		assertEquals("Form.glsl", name.getText().toString());
+		assertEquals(4, name.getSelectionStart());
 	}
 
 	@Test

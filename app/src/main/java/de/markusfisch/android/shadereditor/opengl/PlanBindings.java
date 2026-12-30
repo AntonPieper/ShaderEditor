@@ -514,7 +514,6 @@ final class PlanBindings {
 		return plan.programs().get(plan.passes().get(pass).program()).file();
 	}
 
-
 	@NonNull
 	private static ProjectDiagnostic error(
 			@NonNull ImageBinding binding,

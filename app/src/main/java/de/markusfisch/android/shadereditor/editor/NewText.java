@@ -1,16 +1,15 @@
 package de.markusfisch.android.shadereditor.editor;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
+
+import java.util.Locale;
 
 import de.markusfisch.android.shadereditor.project.HostCompletion;
-import de.markusfisch.android.shadereditor.project.ProjectPath;
-import de.markusfisch.android.shadereditor.project.ShaderLanguage;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 
 /**
  * What Create writes for a file a line names that is not there: what the
- * line asks for. An include has its own guard, and a vertex shader is
- * {@link NewVertex}'s.
+ * line asks for. A vertex shader is {@link NewVertex}'s.
  */
 public final class NewText {
 	/**
@@ -69,38 +68,36 @@ public final class NewText {
 	}
 
 	/**
-	 * The text of the missing file that line names; null for the shader a
-	 * new one starts as, which is what a pass is.
+	 * The text of the file missing, made in files: what the line that names
+	 * it asks for, else template, the shader a new one starts as, which is
+	 * what a pass is.
 	 */
-	@Nullable
-	public static String of(@NonNull HostCompletion.Kind kind,
-			@NonNull String line, @NonNull ProjectPath path) {
-		return switch (kind) {
+	@NonNull
+	public static String of(@NonNull HostCompletion.Missing missing,
+			@NonNull ProjectFiles files, @NonNull String template) {
+		if (missing.kind() == HostCompletion.Kind.INCLUDE) {
+			// Part of the shader that includes it, whatever stands beside.
+			return guard(missing.path().getFileName());
+		}
+		return NewVertex.or(missing.path(), files, switch (missing.kind()) {
 			case SOUND -> SOUND;
+			case TURNS -> TURNS;
 			case WINDOW -> WINDOW;
 			case WHERE -> WHERE;
-			// The one file behind turns= counts; the others take turns.
-			case LOOP -> counts(line, path) ? TURNS : null;
-			// An input read as text is no shader.
-			case INPUT -> ShaderLanguage.shown(path.getFileName()) !=
-					ShaderLanguage.GLSL && !line.contains("as=glsl")
-					? "" : null;
-			default -> null;
-		};
+			// A text is no shader.
+			default -> missing.text() ? "" : template;
+		});
 	}
 
-	private static boolean counts(String line, ProjectPath path) {
-		int at = line.indexOf("turns=\"");
-		if (at < 0) {
-			return false;
+	// Read once however often it is included.
+	private static String guard(String name) {
+		StringBuilder macro = new StringBuilder();
+		for (char c : name.toUpperCase(Locale.ROOT).toCharArray()) {
+			macro.append(c < 128 && Character.isLetterOrDigit(c) ? c : '_');
 		}
-		int start = at + "turns=\"".length();
-		int end = line.indexOf('"', start);
-		if (end < 0) {
-			return false;
+		if (Character.isDigit(macro.charAt(0))) {
+			macro.insert(0, '_');
 		}
-		String named = line.substring(start, end);
-		return named.equals(path.getFileName()) ||
-				named.endsWith("/" + path.getFileName());
+		return "#ifndef " + macro + "\n#define " + macro + "\n\n#endif\n";
 	}
 }

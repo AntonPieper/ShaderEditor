@@ -127,8 +127,7 @@ final class FileFixes implements CodeView.RowFix {
 		} else if (library(missing) == null && missing != null &&
 				missing.creatable() && index-- == 0) {
 			if (links != null) {
-				links.create(missing.path(), missing.kind(),
-						host.document().text().line(line));
+				links.create(missing);
 			}
 		} else {
 			other.apply(line, messages, index);
@@ -318,7 +317,7 @@ final class FileFixes implements CodeView.RowFix {
 			// The file renamed or moved is what the line meant.
 			if (use != null) {
 				return new HostCompletion.Missing(missing.path(),
-						missing.kind(), use.text(), use);
+						missing.kind(), use.text(), use, missing.text());
 			} else if (missing != null) {
 				return missing;
 			}

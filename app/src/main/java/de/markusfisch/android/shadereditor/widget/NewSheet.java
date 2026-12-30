@@ -57,6 +57,7 @@ public final class NewSheet {
 	private static final String NAME = "name";
 	private static final String KEYBOARD = "keyboard";
 	private static final String ENDING = "ending";
+	private static final String ASIDE = "aside";
 
 	private final Context context;
 	private final BottomSheetDialog dialog;
@@ -77,6 +78,9 @@ public final class NewSheet {
 	// which follows the kind; null where the person typed their own.
 	@Nullable
 	private String ending;
+	// Whether a typed ending took the suggested one's place, which comes
+	// back when the typed one goes.
+	private boolean aside;
 	// Whether what was asked is being made: Create waits for it.
 	private boolean busy;
 	// Whether the keyboard is open when the sheet is in front again.
@@ -118,8 +122,18 @@ public final class NewSheet {
 						text.length() - ending.length()))) {
 					int at = text.length() - ending.length();
 					ending = null;
+					aside = true;
 					nameView.getText().delete(at, text.length());
 					return;
+				} else if (aside && !text.isEmpty() && !hasEnding(text)) {
+					aside = false;
+					ending = extension();
+					int start = nameView.getSelectionStart();
+					int end = nameView.getSelectionEnd();
+					filling = true;
+					nameView.append(ending);
+					nameView.setSelection(start, end);
+					filling = false;
 				}
 				// A folder has none, so a dot typed for one is theirs.
 				if (ending != null && (!text.endsWith(ending) ||
@@ -172,6 +186,7 @@ public final class NewSheet {
 		state.putString(KIND, kind().name());
 		state.putString(NAME, suggested ? null : nameView.getText().toString());
 		state.putString(ENDING, ending);
+		state.putBoolean(ASIDE, aside);
 		state.putBoolean(KEYBOARD, covered
 				? keyboard
 				: SoftKeyboard.isOpen(nameView));
@@ -195,6 +210,7 @@ public final class NewSheet {
 			nameView.setText(name);
 			nameView.setSelection(nameView.length());
 			ending = state.getString(ENDING);
+			aside = state.getBoolean(ASIDE);
 		}
 		setKeyboard(state.getBoolean(KEYBOARD));
 	}
@@ -373,6 +389,7 @@ public final class NewSheet {
 		nameView.setSelection(0, dot > 0 ? dot : name.length());
 		suggested = true;
 		ending = extension;
+		aside = false;
 		check();
 	}
 
