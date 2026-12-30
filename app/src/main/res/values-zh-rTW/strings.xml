@@ -1433,6 +1433,17 @@
 	<string name="said_manifest_list_comma">應為 \',\' 或 \']\'</string>
 	<string name="said_storage_did_not_rename">儲存空間未能將它重新命名為 %1$s</string>
 	<string name="said_storage_did_not_move">儲存空間未能移動它</string>
+	<string name="said_gl_no_name">GL 沒有給物件配置名稱</string>
+	<string name="said_gl_no_sampler">GL 沒有給取樣器配置名稱</string>
+	<string name="said_gl_failed">%1$s 失敗，GL 錯誤 %2$s</string>
+	<string name="said_gl_incomplete">影格緩衝區不完整：%1$s</string>
+	<string name="said_gl_no_shader">無法建立著色器；請重新啟動應用程式</string>
+	<string name="said_gl_no_program">無法建立程式；請重新啟動應用程式</string>
+	<string name="said_thumbnail_not_made">無法產生預覽圖：%1$s；請重新啟動應用程式</string>
+	<string name="said_camera_texture">無法建立 %1$s 的紋理：%2$s；請重新啟動應用程式</string>
+	<string name="said_samplers_not_made">無法建立輸入的取樣器：%1$s；請重新啟動應用程式</string>
+	<string name="said_tiles_not_kept">無法保留圖塊：%1$s；請重新啟動應用程式</string>
+	<string name="said_decode_not_rgba8">無法將 %1$s 解碼為 RGBA8；請另存為 8 位元 PNG</string>
 	<string name="said_line_says">%1$s 第 %2$s 行：%3$s</string>
 	<string name="said_no_room_to_copy">沒有足夠的空間複製</string>
 	<string name="said_not_listed_name">無法讀取 %1$s 的內容</string>

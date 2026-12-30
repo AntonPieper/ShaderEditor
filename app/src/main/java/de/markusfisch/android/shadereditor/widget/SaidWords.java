@@ -767,6 +767,28 @@ public final class SaidWords {
 					R.string.said_storage_did_not_rename;
 			case STORAGE_DID_NOT_MOVE ->
 					R.string.said_storage_did_not_move;
+			case GL_NO_NAME ->
+					R.string.said_gl_no_name;
+			case GL_NO_SAMPLER ->
+					R.string.said_gl_no_sampler;
+			case GL_FAILED ->
+					R.string.said_gl_failed;
+			case GL_INCOMPLETE ->
+					R.string.said_gl_incomplete;
+			case GL_NO_SHADER ->
+					R.string.said_gl_no_shader;
+			case GL_NO_PROGRAM ->
+					R.string.said_gl_no_program;
+			case THUMBNAIL_NOT_MADE ->
+					R.string.said_thumbnail_not_made;
+			case CAMERA_TEXTURE ->
+					R.string.said_camera_texture;
+			case SAMPLERS_NOT_MADE ->
+					R.string.said_samplers_not_made;
+			case TILES_NOT_KEPT ->
+					R.string.said_tiles_not_kept;
+			case DECODE_NOT_RGBA8 ->
+					R.string.said_decode_not_rgba8;
 			case REASON -> R.string.said_reason;
 		};
 	}
