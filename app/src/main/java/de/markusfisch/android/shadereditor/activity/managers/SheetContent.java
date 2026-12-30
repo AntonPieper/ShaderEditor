@@ -32,9 +32,12 @@ import java.util.Objects;
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.widget.ShortText;
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Chosen;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
@@ -344,20 +347,53 @@ public final class SheetContent {
 						: null);
 	}
 
+	/** What stands in Last opened. */
+	@NonNull
+	List<Projects.Seen> shown() {
+		return shown;
+	}
+
 	/** Calls the tiles as what the folders hold says now; reads nothing. */
 	void nameSeen() {
 		for (int i = 0; i < seen.getChildCount(); ++i) {
 			View tile = seen.getChildAt(i);
 			String called = nameOf(shown.get(i));
-			if (!called.contentEquals(String.valueOf(
+			// As the list's pictures: a shader without its ending, and the
+			// whole name to hear, with where it lies if two sound alike.
+			String said = said(shown.get(i), called);
+			if (!said.contentEquals(String.valueOf(
 					tile.getContentDescription()))) {
-				// As the list's pictures: a shader without its ending, and
-				// the whole name to hear.
 				tile.<FileNameView>findViewById(R.id.seen_name).setName(
 						Naming.shown(called));
-				tile.setContentDescription(called);
+				tile.setContentDescription(said);
 			}
 		}
+	}
+
+	@NonNull
+	private String said(@NonNull Projects.Seen one, @NonNull String called) {
+		int alike = 0;
+		for (Projects.Seen other : shown) {
+			if (nameOf(other).equals(called)) {
+				++alike;
+			}
+		}
+		if (alike < 2) {
+			return called;
+		}
+		ProjectSessions.Kind kind = one.kind();
+		String place = kind == null ? UserFilesProvider.TITLE
+				: kind == ProjectSessions.Kind.EXAMPLES
+				? activity.getString(R.string.nav_examples)
+				: kind == ProjectSessions.Kind.COMMUNITY
+				? activity.getString(R.string.nav_community)
+				: kind == ProjectSessions.Kind.DOCUMENT
+				? activity.getString(R.string.nav_single_file)
+				: one.name();
+		String path = Chosen.seen(one.id(), one.path().toString(), called,
+				one.site(), false).path();
+		return called + " " + activity.getString(R.string.nav_in_folder,
+				Chosen.holder(path, place));
 	}
 
 	/** What the sheet calls it. */

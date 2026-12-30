@@ -238,8 +238,9 @@ public final class StoredMerge {
 		// Where a line could stand on either side of an end at the same cost,
 		// comparing from the front and from the back tell apart, and the
 		// conflict takes it: there it is asked about, never left behind. Only
-		// where the two differ by one line that the front kept: with more
-		// they read otherwise what moved, and would ask about half the file.
+		// where the two differ by two lines that the front kept, as a "}" and
+		// the blank one behind it: with more they read otherwise what moved,
+		// and would ask about half the file.
 		List<LineMerge.Hunk> moved = LineMerge.hunks(read, theirs);
 		List<LineMerge.Hunk> back = LineMerge.hunks(reversed(read),
 				reversed(theirs));
@@ -263,13 +264,13 @@ public final class StoredMerge {
 				int from = moved(moved, one.from(), false);
 				int before = theirs.size() -
 						moved(back, read.size() - one.from(), true);
-				if (before < from && keeps(moved, before, from) <= 1) {
+				if (before < from && keeps(moved, before, from) <= 2) {
 					from = before;
 				}
 				int to = moved(moved, one.to(), true);
 				int after = theirs.size() -
 						moved(back, read.size() - one.to(), false);
-				if (after > to && keeps(moved, to, after) <= 1) {
+				if (after > to && keeps(moved, to, after) <= 2) {
 					to = after;
 				}
 				from = Math.max(done, from);

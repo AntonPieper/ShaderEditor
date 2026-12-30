@@ -91,6 +91,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.view.MenuFocus;
+import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -407,6 +408,13 @@ public class NavigationDrawer implements ShaderList {
 					@Override
 					public void written(@NonNull Runnable then) {
 						host.written(then);
+					}
+
+					@Override
+					@NonNull
+					public String called(@NonNull String key,
+							@NonNull ProjectPath path, @NonNull String name) {
+						return placed(key, path, name);
 					}
 				});
 		imageSheets = new ImageSheets(activity, host, folderActions,
@@ -1500,6 +1508,34 @@ public class NavigationDrawer implements ShaderList {
 				showImage(browser.folder(), level, row);
 			}
 		};
+	}
+
+	// name, and where it lies if the sheet shows another called so.
+	@NonNull
+	private String placed(@NonNull String key, @NonNull ProjectPath path,
+			@NonNull String name) {
+		List<Chosen.Entry> shown = new ArrayList<>();
+		for (Row row : browser.rows()) {
+			Item.Place place = browser.placeOf(row);
+			Chosen.Entry entry = Chosen.of(row, place,
+					projects.isExamples(place.level().key()));
+			if (entry != null) {
+				shown.add(entry);
+			}
+		}
+		// Last opened stands over the list, not in it.
+		for (Projects.Seen seen : panel.strip().shown()) {
+			shown.add(Chosen.seen(seen.id(), seen.path().toString(),
+					SheetContent.nameOf(seen), seen.site(),
+					projects.isExamples(seen.id())));
+		}
+		if (!Chosen.twin(shown, key, path.toString())) {
+			return name;
+		}
+		Recent place = storageRoot.find(key);
+		return name + " " + activity.getString(R.string.nav_in_folder,
+				Chosen.holder(path.toString(), place != null ? place.name()
+						: UserFilesProvider.TITLE));
 	}
 
 	// Also once what was opened changed, so that it is there before the

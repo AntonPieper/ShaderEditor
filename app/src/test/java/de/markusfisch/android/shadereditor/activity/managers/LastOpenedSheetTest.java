@@ -7,6 +7,7 @@ import android.content.DialogInterface;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 
@@ -106,6 +107,43 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 			settle();
 			return opened().get(0).equals(ProjectPath.of("Box/b.frag"));
 		});
+	}
+
+	// Two folders called alike in one list: each tile is told with where it
+	// lies, and so is the one Delete asks about.
+	@Test
+	public void twoCalledAlikeSayWhereTheyLie() throws IOException {
+		start();
+		file("Pond/main.frag", CODE, 1);
+		file("Box/Pond/main.frag", CODE, 1);
+		file("Box/other.frag", CODE, 1);
+		openDrawer();
+		String key = browser.folder().key();
+		for (String name : new String[]{"Pond/main.frag",
+				"Box/Pond/main.frag", "Box/other.frag"}) {
+			ProjectPath path = ProjectPath.of(name);
+			drawer.openFile(key, path, null);
+			Screens.until(name + " noted", () -> {
+				settle();
+				return opened().contains(path);
+			});
+		}
+		openDrawer();
+		ViewGroup seen = screen.<SheetPage>findViewById(R.id.shader_sheet)
+				.find(R.id.sheet_seen);
+		untilByFrames("two tiles", () -> seen.getChildCount() == 2);
+		assertEquals("Pond in Box", String.valueOf(
+				seen.getChildAt(0).getContentDescription()));
+		assertEquals("Pond in ShaderEditor", String.valueOf(
+				seen.getChildAt(1).getContentDescription()));
+		ReflectionHelpers.<FolderActions>getField(drawer, "folderActions")
+				.delete(browser.folder().key(), browser.folder().project(),
+						List.of(ProjectPath.of("Box/Pond")), "Pond", true);
+		untilByFrames("a question", () -> ShadowDialog
+				.getLatestDialog() != null);
+		assertEquals("Delete Pond in Box?", String.valueOf(
+				((TextView) ShadowDialog.getLatestDialog().findViewById(
+						androidx.appcompat.R.id.alertTitle)).getText()));
 	}
 
 	private static void touch(View view, int action, float x, float y) {

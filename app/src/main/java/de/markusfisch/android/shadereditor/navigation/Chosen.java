@@ -112,6 +112,32 @@ public final class Chosen {
 				: path + row.main().substring(row.key().length());
 	}
 
+	/**
+	 * Whether shown has another called as the one at path of key is, which
+	 * a question about it has to tell apart.
+	 */
+	public static boolean twin(List<Entry> shown, String key, String path) {
+		for (Entry one : shown) {
+			if (one.key.equals(key) && one.path.equals(path)) {
+				for (Entry other : shown) {
+					if (other.name.equals(one.name) &&
+							!id(other).equals(id(one))) {
+						return true;
+					}
+				}
+				return false;
+			}
+		}
+		return false;
+	}
+
+	/** The folder path lies in, by its name; place where that is all. */
+	public static String holder(String path, String place) {
+		int slash = path.lastIndexOf('/');
+		return slash < 0 ? place
+				: path.substring(path.lastIndexOf('/', slash - 1) + 1, slash);
+	}
+
 	private static String id(Entry entry) {
 		return entry.key + "\n" + entry.path;
 	}

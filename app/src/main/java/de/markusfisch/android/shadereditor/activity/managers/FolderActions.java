@@ -98,6 +98,13 @@ final class FolderActions {
 		default void written(@NonNull Runnable then) {
 			then.run();
 		}
+
+		/** What a question calls the file at path of key, called name. */
+		@NonNull
+		default String called(@NonNull String key, @NonNull ProjectPath path,
+				@NonNull String name) {
+			return name;
+		}
 	}
 
 	/** Takes the folder of level, named name, chosen in chooser. */
@@ -739,10 +746,11 @@ final class FolderActions {
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
 			boolean folders, @NonNull Runnable settled) {
+		String said = paths.size() == 1
+				? host.called(key, paths.get(0), name) : name(paths);
 		if (folders || paths.size() > 1) {
 			settled.run();
-			question(key, project, paths, paths.size() == 1 ? name
-					: name(paths), folders, this::readers,
+			question(key, project, paths, said, folders, this::readers,
 					readToDelete(project, paths));
 			return;
 		}
@@ -779,7 +787,7 @@ final class FolderActions {
 					readers(asked.told) == null &&
 					uses(project, path) == null &&
 					!isWallpaper(key, asked, paths)) {
-				Deleting.delete(activity, holds, project, paths, name, false,
+				Deleting.delete(activity, holds, project, paths, said, false,
 						results -> deleted(key, project, results));
 				asked.end();
 			} else {
@@ -788,7 +796,7 @@ final class FolderActions {
 					chosen = null;
 					forced.add(asked);
 				}
-				question(key, project, paths, name, false, this::readers,
+				question(key, project, paths, said, false, this::readers,
 						asked);
 			}
 		};
