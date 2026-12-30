@@ -93,6 +93,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// what is wrong with it changes, with which the sound is to be built.
 	@Nullable
 	private PassCopies handedOn;
+	// That, and what the sounds before it read that may be heard still.
+	private final List<PassCopies> readers = new ArrayList<>();
 	// Of a sound: what it reads of the picture, else null.
 	@Nullable
 	private PassCopies copies;
@@ -328,6 +330,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		handedOn = heard.isEmpty() ? null
 				: new PassCopies(device, plan, formats);
+		if (handedOn != null) {
+			readers.add(handedOn);
+		}
 		// Location 0, the one the screen is, is always among them.
 		direct = !outputRead && schedule.locations(output) == 1 &&
 				plan.format(output, 0) == HostDirective.Format.RGBA8 &&
@@ -973,6 +978,18 @@ final class PlanRuntime implements ShaderSwap.Build {
 		this.copies = passes.get(0).copies = copies;
 	}
 
+	// GL thread, once this build has targets and draws in the place of
+	// before, whose sound is heard until that of this one is built, and on
+	// where it has a mistake.
+	void handOnAsBefore(@NonNull PlanRuntime before) {
+		for (var each : before.readers) {
+			if (!each.isLeft() && madeSizes != null) {
+				each.follow(plan, madeSizes);
+				readers.add(each);
+			}
+		}
+	}
+
 	// GL thread. Whether the next frame is the one before, drawn again only
 	// because its sound did not have it.
 	void drawSame(boolean same) {
@@ -982,12 +999,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// GL thread, after the passes drew and before their frame is swapped, or
 	// with swapped after it. False when it is to be tried again.
 	boolean handOn(boolean swapped) {
-		return handedOn == null || handedOn.offer((pass, output) -> {
-			var target = targets[pass];
-			return target == null || !target.has(output) ? null
-					: swapped ? target.completed(output)
-					: target.drawn(output);
-		}, same);
+		boolean all = true;
+		for (var each : readers) {
+			all &= each.offer((pass, output) -> {
+				var target = targets[pass];
+				return target == null || !target.has(output) ||
+						takesTurns(pass) ? null
+						: swapped ? target.completed(output)
+						: target.drawn(output);
+			}, same);
+		}
+		return all;
 	}
 
 	@NonNull
@@ -1304,8 +1326,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 			handedOn.setSizes(sizes);
 			if (!handedOn.problems().equals(problems)) {
 				handedOn = new PassCopies(device, plan, formats);
-				handedOn.setSizes(sizes);
+				readers.add(handedOn);
 			}
+		}
+		for (var each : readers) {
+			each.setSizes(sizes);
 		}
 		madeSizes = sizes;
 		madeMipmaps = mipmaps;
@@ -1618,6 +1643,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 		// A step or the frame drawn again is the one looked at: its value
 		// is taken whatever the time of the last.
 		probeFresh = how != Playback.Draw.FRAME;
+		for (var each : readers) {
+			// It may read what this build's own sound does not.
+			watched |= each != handedOn && !each.isLeft();
+		}
 		boolean looked = watched || until[shown] != null;
 		if (looked || how == Playback.Draw.FRAME) {
 			arrange(looked);
@@ -2338,8 +2367,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			reset = true;
 			return false;
 		}
-		if (handedOn != null) {
-			handedOn.restart();
+		for (var each : readers) {
+			each.restart();
 		}
 		initialize(pipeline, builtins, frame, false);
 		var passes = new HashMap<ProjectPath, Integer>();
@@ -2450,8 +2479,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (keep != null) {
 			stateTurn = keep.turn();
 		}
-		if (handedOn != null) {
-			handedOn.restart();
+		for (var each : readers) {
+			each.restart();
 		}
 		if (madeSizes != null) {
 			reset = true;
@@ -2649,9 +2678,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		decoded.cancel();
 		releaseLook();
 		releaseValue();
-		if (handedOn != null) {
+		for (var each : readers) {
 			// Its sound may be heard until the next is built.
-			handedOn.release();
+			each.release();
 		}
 		if (copies != null) {
 			copies.leave(device);
@@ -2688,8 +2717,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@Override
 	public void discard() {
 		decoded.cancel();
-		if (handedOn != null) {
-			handedOn.discard();
+		for (var each : readers) {
+			each.discard();
 		}
 		if (look != null) {
 			look.discard();

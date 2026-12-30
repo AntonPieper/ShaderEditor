@@ -1310,6 +1310,35 @@ public class SoundMakerTest {
 		assertEquals(1, contexts.get());
 	}
 
+	private void frames(ShaderEngine engine, int count) {
+		for (int i = 0; i < count; ++i) {
+			engine.drawFrame();
+			until(device.blocks.size() + 1);
+		}
+	}
+
+	// A held string of a harp would sound for ever.
+	@Test
+	public void theSoundHeardOnOverAMistakeGoesOnReadingThePicture()
+			throws ReflectiveOperationException {
+		var engine = runs(50);
+		sound.setAudible(true);
+		untilHeat(engine);
+		device.fail("createProgram", 1);
+		engine.setPlan(prepare("main.frag",
+				lines("#pragma se sound \"Song.frag\"", MAIN),
+				"Song.frag", READS_HEAT + "uniform float typo;" + MAIN,
+				"heat.frag", lines("uniform float time;", MAIN)),
+				1f, "main.frag", null);
+		frames(engine, 10);
+		assertEquals(true, sound.runs());
+		assertFalse(sound.problems().isEmpty());
+		int before = picture.reads;
+		frames(engine, 10);
+		assertTrue(picture.reads > before);
+		assertNotEquals(FakeGlDevice.EMPTY, lastHeat());
+	}
+
 	// A new sound waits for its first picture, and the view grows too large.
 	@Test
 	public void aSoundThatWaitsIsNotHeardBlackOnceItNoLongerFits() {

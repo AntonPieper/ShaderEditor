@@ -464,8 +464,8 @@ public class PassCopiesTest {
 		assertNotSame(fitting, large);
 		assertFalse(large.problems().isEmpty());
 		assertTrue(device.fences.isEmpty());
-		// The sound before is heard on, with what it had.
-		assertEquals(1f, read(), 1e-3f);
+		// The sound before is heard on, and reads black.
+		assertNull(read());
 		engine.resize(50, 100);
 		copies = engine.runtime.handedOn();
 		assertNotSame(large, copies);
@@ -501,6 +501,83 @@ public class PassCopiesTest {
 		present();
 		assertEquals(1f, read(), 1e-3f);
 		assertFalse(engine.runtime.owes());
+	}
+
+	// The build after it, with another sound that is never heard.
+	private void goOn(String song, String... files) {
+		var before = engine.runtime;
+		var old = copies;
+		show(song, files);
+		engine.runtime.handOnAsBefore(before);
+		before.release();
+		copies = old;
+	}
+
+	@Test
+	public void theSoundBeforeReadsThePassesOfTheNextBuild() {
+		show(lines("#pragma se input \"heat.frag\"", "uniform sampler2D heat;",
+				"#pragma se input \"air.frag\"", "uniform sampler2D air;",
+				MAIN), "heat.frag", lines("#pragma se pass size=8x8",
+				"uniform float time;", MAIN), "air.frag",
+				lines("#pragma se pass size=8x8", "uniform float time;", MAIN));
+		copies.want(true);
+		int heat = passOf("heat.frag");
+		int air = passOf("air.frag");
+		draw(0, 1);
+		draw(1, 1);
+		assertEquals(1f, read(heat), 1e-3f);
+		// Without the line of heat.frag, which nobody else reads; and air.frag
+		// of another size and at another place.
+		goOn(lines("#pragma se input \"air.frag\"", "uniform sampler2D air;",
+				MAIN), "air.frag", lines("#pragma se pass size=4x4",
+				"uniform float time;", MAIN));
+		draw(0, 2);
+		draw(1, 2);
+		assertEquals(2f, read(air), 1e-3f);
+		assertNull("it is gone", read(heat));
+		// And the one after that, which has both again.
+		goOn(READS, "heat.frag", lines("#pragma se pass size=8x8",
+				"uniform float time;", MAIN));
+		draw(0, 3);
+		draw(1, 3);
+		assertEquals(3f, read(heat), 1e-3f);
+		assertNull("it is gone", read(air));
+		// Of another format it is another.
+		goOn(READS, "heat.frag", lines(
+				"#pragma se pass size=8x8",
+				"#pragma se output format=rgba16f",
+				"uniform float time;", MAIN));
+		draw(0, 4);
+		draw(1, 4);
+		assertNull(read(heat));
+	}
+
+	private int passOf(String file) {
+		for (int i = 0; ; ++i) {
+			if (engine.runtime.fileOf(i).toString().equals(file)) {
+				return i;
+			}
+		}
+	}
+
+	// The running pass is not drawn past its texture then.
+	@Test
+	public void theSoundBeforeReadsTheScreensPassOfTheNextBuild() {
+		show(lines("#pragma se input \"main.frag\"",
+				"uniform sampler2D main_;", MAIN));
+		copies.want(true);
+		int main = passOf("main.frag");
+		draw(0, 1);
+		draw(1, 1);
+		assertEquals(1f, read(main), 1e-3f);
+		goOn(MAIN);
+		draw(0, 2);
+		draw(1, 2);
+		assertEquals(2f, read(main), 1e-3f);
+		copies.leave(heard);
+		int before = device.reads;
+		draw(2, 2);
+		assertEquals(before, device.reads);
 	}
 
 	@Test

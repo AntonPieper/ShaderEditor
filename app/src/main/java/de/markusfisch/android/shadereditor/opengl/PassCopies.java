@@ -64,11 +64,15 @@ final class PassCopies {
 	@Nullable
 	private final ReadBack back;
 	private volatile boolean wanted;
+	private volatile boolean left;
 	private volatile List<ProjectDiagnostic> problems = List.of();
 	@Nullable
 	private volatile Runnable onWanted;
-	// The picture's: what is read of a frame, and which textures were asked
-	// for last, with the picture each held.
+	// The picture's: where the passes read are in the plan that draws, -1
+	// where one is gone; what is read of a frame, and which textures were
+	// asked for last, with the picture each held.
+	@NonNull
+	private final int[] passes;
 	private List<Level> levels = List.of();
 	private long size;
 	@NonNull
@@ -94,6 +98,10 @@ final class PassCopies {
 		reads = plan.sound().reads();
 		sources = new GlTexture2D[reads.size()];
 		sent = new int[2 * reads.size()];
+		passes = new int[reads.size()];
+		for (int i = 0; i < passes.length; ++i) {
+			passes[i] = reads.get(i).pass();
+		}
 		textures = new GlTexture2D[reads.size()];
 		back = formats.glesVersion() >= 3 && device.copiesTexels()
 				? new ReadBack(device) : null;
@@ -150,6 +158,39 @@ final class PassCopies {
 		return problems;
 	}
 
+	// Whether no sound reads them any more.
+	boolean isLeft() {
+		return left;
+	}
+
+	// The picture's thread: another build draws now, for a sound that is not
+	// this one. Where a pass is gone, or of another format, it reads black.
+	void follow(@NonNull RenderPlan next, @NonNull RenderPlan.Size[] sizes) {
+		for (int i = 0; i < passes.length; ++i) {
+			passes[i] = -1;
+			for (int pass = 0; pass < next.passes().size(); ++pass) {
+				if (isSame(reads.get(i), next, pass)) {
+					passes[i] = pass;
+				}
+			}
+		}
+		setSizes(sizes);
+	}
+
+	private boolean isSame(@NonNull RenderPlan.Drawn read,
+			@NonNull RenderPlan next, int pass) {
+		var was = plan.passes().get(read.pass());
+		var is = next.passes().get(pass);
+		var before = plan.programs().get(was.program());
+		var now = next.programs().get(is.program());
+		return now.file().equals(before.file()) &&
+				now.outputs().size() == before.outputs().size() &&
+				is.perFrame() == was.perFrame() &&
+				is.target().levels() == was.target().levels() &&
+				next.format(pass, read.output()) ==
+						plan.format(read.pass(), read.output());
+	}
+
 	// The picture's thread: its targets, by pass, are others now.
 	void setSizes(@NonNull RenderPlan.Size[] sizes) {
 		if (back == null) {
@@ -161,7 +202,10 @@ final class PassCopies {
 		long most = 0;
 		int largest = 0;
 		for (int i = 0; i < reads.size(); ++i) {
-			var whole = sizes[reads.get(i).pass()];
+			var whole = passes[i] < 0 ? null : sizes[passes[i]];
+			if (whole == null) {
+				continue;
+			}
 			long before = all;
 			for (int level = 0; level < target(i).levels(whole); ++level) {
 				int width = Math.max(1, whole.width() >> level);
@@ -176,6 +220,10 @@ final class PassCopies {
 		}
 		this.levels = levels;
 		size = all;
+		if (levels.isEmpty() || size > MOST) {
+			// It reads none, and not for ever the one before.
+			newest.set(NONE);
+		}
 		problems = size <= MOST ? List.of()
 				: said(ProjectDiagnostic.Severity.ERROR,
 						reads.subList(largest, largest + 1),
@@ -191,7 +239,7 @@ final class PassCopies {
 	// drawn again. False when the sound does not have that frame yet, and it
 	// is to be offered again.
 	boolean offer(@NonNull Drawn drawn, boolean same) {
-		if (back == null) {
+		if (back == null || levels.isEmpty()) {
 			return true;
 		} else if (!wanted || !problems.isEmpty()) {
 			forget();
@@ -200,8 +248,10 @@ final class PassCopies {
 		collect();
 		boolean known = true;
 		for (int i = 0; i < sources.length; ++i) {
-			var read = reads.get(i);
-			var source = drawn.of(read.pass(), read.output());
+			if (passes[i] < 0) {
+				continue;
+			}
+			var source = drawn.of(passes[i], reads.get(i).output());
 			if (source == null || !source.isValid()) {
 				return true;
 			}
@@ -234,8 +284,10 @@ final class PassCopies {
 
 	private void send() {
 		for (int i = 0; i < sources.length; ++i) {
-			sent[2 * i] = sources[i].getId();
-			sent[2 * i + 1] = sources[i].picture();
+			if (passes[i] >= 0) {
+				sent[2 * i] = sources[i].getId();
+				sent[2 * i + 1] = sources[i].picture();
+			}
 		}
 	}
 
@@ -320,7 +372,7 @@ final class PassCopies {
 					bytes.slice().order(ByteOrder.nativeOrder()));
 		}
 		for (int i = 0; i < textures.length; ++i) {
-			if (generates(i)) {
+			if (textures[i] != null && generates(i)) {
 				device.updateMipmap(textures[i]);
 			}
 		}
@@ -348,6 +400,7 @@ final class PassCopies {
 	// The sound's thread, which reads them no more.
 	void leave(@NonNull GlDevice device) {
 		wanted = false;
+		left = true;
 		drop(device);
 	}
 

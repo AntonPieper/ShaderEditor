@@ -122,6 +122,9 @@ final class SoundMaker {
 	// Any thread. What is heard goes on until this one is built, unless it
 	// restarts: then it ends now, and this one begins at sample 0.
 	synchronized void offer(@NonNull Offer offer) {
+		if (offered != null && offered.copies != null) {
+			offered.copies.leave(device);
+		}
 		offered = new Offer(offer.shader, offer.picture, offer.copies,
 				offer.restarts ||
 				offered != null && offered.restarts);
@@ -469,6 +472,9 @@ final class SoundMaker {
 
 	// The sound before it, if any, is heard on.
 	private void fail(@NonNull List<ProjectDiagnostic> problems) {
+		if (asked.copies != null) {
+			asked.copies.leave(device);
+		}
 		tell(problems);
 		if (current == null) {
 			tellRuns(false);

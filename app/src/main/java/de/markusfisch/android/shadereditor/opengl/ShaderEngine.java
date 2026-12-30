@@ -2051,6 +2051,9 @@ public final class ShaderEngine {
 		tellOrientation(next.orientation());
 		next.setOwnSound(sound);
 		sound.setRead(next.readsOwnSound());
+		if (drawing != null) {
+			next.handOnAsBefore(drawing);
+		}
 		sound.show(shown.shader().shader(), samePicture, next.handedOn());
 		tellSound();
 		built = errors;
