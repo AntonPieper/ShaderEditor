@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -38,6 +39,8 @@ public class EngineRestTest {
 	private final List<Long> due = new ArrayList<>();
 	private final List<Boolean> paces = new ArrayList<>();
 	private long now = 5000000000L;
+	// Once, as a frame that began asks for the time, before it takes a touch.
+	private Runnable inFrame;
 
 	@Before
 	public void show() {
@@ -405,6 +408,11 @@ public class EngineRestTest {
 
 		@Override
 		public long nanoTime() {
+			var once = inFrame;
+			inFrame = null;
+			if (once != null) {
+				once.run();
+			}
 			return now;
 		}
 
@@ -492,6 +500,33 @@ public class EngineRestTest {
 		untilNoneIsDue();
 		assertTrue("the frame of the touch", device.reads > before);
 		assertTrue(device.readBuffers.isEmpty());
+	}
+
+	// The frame that is drawn again for the sound draws the new touch.
+	@Test
+	public void aTouchWithinAFrameDrawnForTheSoundReachesIt()
+			throws Exception {
+		restsWithASoundThatReads(lines("#version 300 es",
+				"uniform highp vec2 touch;", "out highp vec4 color;",
+				"void main() {}"));
+		for (boolean paused : new boolean[]{false, true}) {
+			device.fencesPass = false;
+			engine.pointer(new Touch(2, new float[]{3f, 1f, 1f}, 1));
+			frame();
+			frame();
+			int before = device.reads;
+			inFrame = () -> engine.pointer(
+					new Touch(2, new float[]{paused ? 5f : 4f, 1f, 1f}, 1));
+			frame();
+			assertNull(inFrame);
+			engine.setPaused(paused);
+			device.fencesPass = true;
+			for (int i = 0; i < 5; ++i) {
+				frame();
+			}
+			assertTrue("paused " + paused, device.reads > before);
+			assertTrue(device.readBuffers.isEmpty());
+		}
 	}
 
 	private void untilNoneIsDue() {

@@ -984,14 +984,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 	void handOnAsBefore(@NonNull PlanRuntime before) {
 		for (var each : before.readers) {
 			if (!each.isLeft() && madeSizes != null) {
-				each.follow(plan, madeSizes);
+				each.follow(plan, schedule, madeSizes);
 				readers.add(each);
 			}
 		}
 	}
 
-	// GL thread. Whether the next frame is the one before, drawn again only
-	// because its sound did not have it.
+	// GL thread, before draw(). Whether it is the frame before, drawn again
+	// only because its sound did not have it.
 	void drawSame(boolean same) {
 		this.same = same;
 	}
@@ -1007,7 +1007,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 						takesTurns(pass) ? null
 						: swapped ? target.completed(output)
 						: target.drawn(output);
-			}, same);
+			}, same && !swapped);
 		}
 		return all;
 	}
@@ -1325,6 +1325,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 			var problems = handedOn.problems();
 			handedOn.setSizes(sizes);
 			if (!handedOn.problems().equals(problems)) {
+				for (int i = readers.size() - 1; i >= 0; --i) {
+					if (readers.get(i).isLeft()) {
+						readers.remove(i).release();
+					}
+				}
 				handedOn = new PassCopies(device, plan, formats);
 				readers.add(handedOn);
 			}

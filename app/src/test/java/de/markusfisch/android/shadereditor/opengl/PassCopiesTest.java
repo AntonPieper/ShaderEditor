@@ -16,6 +16,7 @@ import org.junit.Test;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -550,6 +551,54 @@ public class PassCopiesTest {
 		draw(0, 4);
 		draw(1, 4);
 		assertNull(read(heat));
+	}
+
+	// The pass is there, and one output of it goes on.
+	@Test
+	public void anOutputTheNextBuildDoesNotReadIsBlackToTheSoundBefore() {
+		var two = lines("#version 300 es", "precision highp float;",
+				"#pragma se pass size=8x8", "uniform float time;",
+				"layout(location=0) out vec4 one;",
+				"layout(location=1) out vec4 other;", MAIN);
+		var both = lines("#version 300 es", "precision highp float;",
+				"#pragma se input \"heat.frag\" output=one",
+				"uniform sampler2D heat;",
+				"#pragma se input \"heat.frag\" output=other",
+				"uniform sampler2D more;", "out vec4 color;", MAIN);
+		show(both, "heat.frag", two);
+		copies.want(true);
+		int heat = passOf("heat.frag");
+		draw(0, 1);
+		draw(1, 1);
+		assertEquals(1f, read(heat), 1e-3f);
+		assertNotNull(copies.get(heat, 1));
+		goOn(lines("#version 300 es", "precision highp float;",
+				"#pragma se input \"heat.frag\" output=one",
+				"uniform sampler2D heat;", "out vec4 color;", MAIN),
+				"heat.frag", two);
+		draw(0, 2);
+		draw(1, 2);
+		assertEquals(2f, read(heat), 1e-3f);
+		assertNull(copies.get(heat, 1));
+	}
+
+	@Test
+	public void eachSizeTooLargeLeavesNothingBehind()
+			throws ReflectiveOperationException {
+		showHeat();
+		var field = PlanRuntime.class.getDeclaredField("readers");
+		field.setAccessible(true);
+		for (int i = 0; i < 20; ++i) {
+			engine.resize(200 + 8 * i, 200);
+			// As the sound does, where it cannot be built.
+			engine.runtime.handedOn().leave(heard);
+		}
+		// That of the sound before, and at most the last two.
+		assertTrue(((List<?>) field.get(engine.runtime)).size() <= 3);
+		engine.resize(50, 100);
+		draw(0, 1);
+		draw(1, 1);
+		assertEquals(1f, read(), 1e-3f);
 	}
 
 	private int passOf(String file) {

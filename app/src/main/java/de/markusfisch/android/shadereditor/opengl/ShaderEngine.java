@@ -1284,13 +1284,15 @@ public final class ShaderEngine {
 			watch(build, now, pauseChanged);
 			return;
 		}
-		build.drawSame(asks == asksSeen && now < sameUntil);
-		asksSeen = asks;
-		sameUntil = Long.MIN_VALUE;
 		var frame = inputs.capture(draw, now, fTimeMax);
 		frame.soundSample = sound.heard(draw, soundSeconds(frame));
 		// Once for every program the frame draws.
 		sources.update(now);
+		// Not where something was asked for until here, which this frame may
+		// have; nor is the next, which may have it first.
+		build.drawSame(this.asks.get() == asksSeen && now < sameUntil);
+		asksSeen = asks;
+		sameUntil = Long.MIN_VALUE;
 		// Watched, the pictures are read from the textures: drawing to the
 		// screen would draw the running pass a second time for them.
 		var watcher = watching.get();

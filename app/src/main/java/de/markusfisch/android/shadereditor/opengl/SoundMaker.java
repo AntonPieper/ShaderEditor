@@ -122,9 +122,7 @@ final class SoundMaker {
 	// Any thread. What is heard goes on until this one is built, unless it
 	// restarts: then it ends now, and this one begins at sample 0.
 	synchronized void offer(@NonNull Offer offer) {
-		if (offered != null && offered.copies != null) {
-			offered.copies.leave(device);
-		}
+		leaveOffered();
 		offered = new Offer(offer.shader, offer.picture, offer.copies,
 				offer.restarts ||
 				offered != null && offered.restarts);
@@ -134,6 +132,13 @@ final class SoundMaker {
 			runs = null;
 		}
 		player.wake();
+	}
+
+	// It was not taken, and is not going to be.
+	private synchronized void leaveOffered() {
+		if (offered != null && offered.copies != null) {
+			offered.copies.leave(device);
+		}
 	}
 
 	// Any thread. Only a sound that was built opens the loudspeaker.
@@ -207,6 +212,7 @@ final class SoundMaker {
 				make(first);
 			}
 		}
+		leaveOffered();
 		sources.stop();
 		release(next);
 		release(current);

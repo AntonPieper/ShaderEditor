@@ -1354,4 +1354,16 @@ public class SoundMakerTest {
 		assertEquals(plain,
 				device.blocks.get(device.blocks.size() - 1).program());
 	}
+
+	// Else every later build goes on handing it its passes.
+	@Test
+	public void aSoundThatEndsBeforeItIsTakenLeavesWhatItReads() {
+		var ended = new Semaphore(0);
+		opening = ended::acquireUninterruptibly;
+		var engine = shows(READS_HEAT);
+		sound.end();
+		ended.release();
+		contextClosed.acquireUninterruptibly();
+		assertTrue(engine.runtime.handedOn().isLeft());
+	}
 }

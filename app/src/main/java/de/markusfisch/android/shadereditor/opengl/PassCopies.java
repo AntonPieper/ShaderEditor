@@ -164,12 +164,16 @@ final class PassCopies {
 	}
 
 	// The picture's thread: another build draws now, for a sound that is not
-	// this one. Where a pass is gone, or of another format, it reads black.
-	void follow(@NonNull RenderPlan next, @NonNull RenderPlan.Size[] sizes) {
+	// this one. Where a pass is gone, of another format, or without the
+	// output, as nobody else reads it, it reads black.
+	void follow(@NonNull RenderPlan next, @NonNull PassSchedule schedule,
+			@NonNull RenderPlan.Size[] sizes) {
 		for (int i = 0; i < passes.length; ++i) {
 			passes[i] = -1;
 			for (int pass = 0; pass < next.passes().size(); ++pass) {
-				if (isSame(reads.get(i), next, pass)) {
+				if (isSame(reads.get(i), next, pass) &&
+						(schedule.locations(pass) >> reads.get(i).output() &
+								1) == 1) {
 					passes[i] = pass;
 				}
 			}
@@ -260,13 +264,13 @@ final class PassCopies {
 					sent[2 * i + 1] == source.picture();
 		}
 		if (known || same && asked) {
-			send();
+			// Not noted as sent: if something changed within that frame after
+			// all, the next one offered finds another picture.
 			return back.underWay() == 0;
 		}
 		asked = false;
 		if (back.underWay() < UNDER_WAY && device.copiesTexels()) {
 			ask();
-			send();
 			asked = true;
 		}
 		return false;
@@ -280,9 +284,6 @@ final class PassCopies {
 					level.width, level.height, format(level.read)));
 		}
 		back.ask(parts);
-	}
-
-	private void send() {
 		for (int i = 0; i < sources.length; ++i) {
 			if (passes[i] >= 0) {
 				sent[2 * i] = sources[i].getId();
