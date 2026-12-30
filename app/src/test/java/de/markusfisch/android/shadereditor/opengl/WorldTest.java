@@ -35,26 +35,26 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Format;
  * picture of the world would show there, of which only the window goes on.
  */
 public class WorldTest {
-	private static final int WIDTH = 16;
-	private static final int HEIGHT = 24;
-	private static final int WORLD_WIDTH = 72;
-	private static final int WORLD_HEIGHT = 88;
+	static final int WIDTH = 16;
+	static final int HEIGHT = 24;
+	static final int WORLD_WIDTH = 72;
+	static final int WORLD_HEIGHT = 88;
 	private static final TargetFormats ALL = TargetFormats.of(3,
 			"GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float");
 
 	// The large picture of one pass, last and in the frame before.
-	private static final class Large {
-		private final int width;
-		private final int height;
-		private final Format format;
-		private final int seed;
+	static final class Large {
+		final int width;
+		final int height;
+		final Format format;
+		final int seed;
 		// Of cells.frag, how many of its pixels one of these is.
-		private final int part;
-		private int[] last;
-		private int[] before;
-		private boolean kept;
+		final int part;
+		int[] last;
+		int[] before;
+		boolean kept;
 
-		private Large(int part, @NonNull Format format, int seed) {
+		Large(int part, @NonNull Format format, int seed) {
 			this.part = part;
 			this.format = format;
 			this.seed = seed;
@@ -69,7 +69,7 @@ public class WorldTest {
 		}
 
 		@NonNull
-		private Large keep() {
+		Large keep() {
 			kept = true;
 			return this;
 		}
@@ -93,31 +93,31 @@ public class WorldTest {
 
 	// Holds the numbers of every texture as the bits its format has, draws
 	// the passes below, and with each the same in the large picture.
-	private static final class Screen extends FakeGlDevice {
-		private final Map<Integer, int[]> pixels = new HashMap<>();
-		private final Map<Integer, GlTexture2D> textures = new HashMap<>();
-		private final Large cells;
-		private final Large small;
-		private final Random random = new Random(5);
-		private FakeEngine engine;
-		private int[] part;
+	static final class Screen extends FakeGlDevice {
+		final Map<Integer, int[]> pixels = new HashMap<>();
+		final Map<Integer, GlTexture2D> textures = new HashMap<>();
+		final Large cells;
+		final Large small;
+		final Random random = new Random(5);
+		FakeEngine engine;
+		int[] part;
 		// The corner the eye asks for, and where the passes last were.
-		private int wishX;
-		private int wishY;
-		private int x = -1;
-		private int y;
-		private int cornerX;
-		private int cornerY;
-		private int drawn;
-		private int compared;
+		int wishX;
+		int wishY;
+		int x = -1;
+		int y;
+		int cornerX;
+		int cornerY;
+		int drawn;
+		int compared;
 		// In how many calls a fence passes, and the pages do a task, on
 		// average; and what is on its way there.
-		private int slow = 1;
+		int slow = 1;
 		// Whether the GPU gives none of it.
-		private boolean loses;
-		private final Set<Integer> flying = new HashSet<>();
+		boolean loses;
+		final Set<Integer> flying = new HashSet<>();
 
-		private Screen(@NonNull Large cells, @NonNull Large small) {
+		Screen(@NonNull Large cells, @NonNull Large small) {
 			this.cells = cells;
 			this.small = small;
 		}
@@ -169,7 +169,7 @@ public class WorldTest {
 			part = null;
 		}
 
-		private boolean isIn(int x, int y) {
+		boolean isIn(int x, int y) {
 			return part == null || x >= part[0] && x < part[0] + part[2] &&
 					y >= part[1] && y < part[1] + part[3];
 		}
@@ -281,7 +281,7 @@ public class WorldTest {
 			return null;
 		}
 
-		private int[] read(@NonNull Draw draw, @NonNull String sampler) {
+		int[] read(@NonNull Draw draw, @NonNull String sampler) {
 			return pixels.get(draw.units().get(programs.get(draw.program())
 					.getTextureUnit(sampler)));
 		}
@@ -391,7 +391,7 @@ public class WorldTest {
 		}
 
 		// All is as it started, or only what the window does not show.
-		private void sow(boolean outside) {
+		void sow(boolean outside) {
 			for (var of : new Large[]{cells, small}) {
 				for (int i = 0; i < of.last.length; ++i) {
 					int u = i / 4 % of.width;
@@ -404,7 +404,7 @@ public class WorldTest {
 			}
 		}
 
-		private boolean isInWindow(int x, int y) {
+		boolean isInWindow(int x, int y) {
 			return x >= cornerX && x < cornerX + WIDTH && y >= cornerY &&
 					y < cornerY + HEIGHT;
 		}
@@ -434,7 +434,7 @@ public class WorldTest {
 
 		// Goes on by itself and its left neighbour, none at the edge of the
 		// window.
-		private int cell(@NonNull int[] from, int stride, int width, int x,
+		int cell(@NonNull int[] from, int stride, int width, int x,
 				int y, int c, int frame) {
 			boolean edge = (x - (stride > width ? cornerX : 0)) == 0;
 			int at = (y * stride + x) * 4 + c;
@@ -519,7 +519,7 @@ public class WorldTest {
 	}
 
 	@NonNull
-	private static FakeEngine link(@NonNull Screen device,
+	static FakeEngine link(@NonNull Screen device,
 			@NonNull String cells, @NonNull String small) {
 		int part = device.small.part;
 		var one = device.cells.format;
@@ -562,13 +562,13 @@ public class WorldTest {
 	}
 
 	@NonNull
-	private static Screen screen(int part, @NonNull Format cells,
+	static Screen screen(int part, @NonNull Format cells,
 			@NonNull Format small) {
 		return new Screen(new Large(1, cells, 1).keep(),
 				new Large(part, small, 2).keep());
 	}
 
-	private static void draw(@NonNull Screen device, int frames) {
+	static void draw(@NonNull Screen device, int frames) {
 		int compared = device.compared;
 		for (int i = 0; i < frames; ++i) {
 			while (!TASKS.isEmpty() && (device.slow == 1 ||
@@ -583,12 +583,12 @@ public class WorldTest {
 		assertEquals(compared + frames, device.compared);
 	}
 
-	private static void assertAt(@NonNull Screen device, int x, int y) {
+	static void assertAt(@NonNull Screen device, int x, int y) {
 		assertEquals(x + "," + y, device.x + "," + device.y);
 	}
 
 	// Goes to x and y, which are whole steps.
-	private static void go(@NonNull Screen device, int x, int y) {
+	static void go(@NonNull Screen device, int x, int y) {
 		device.wishX = x;
 		device.wishY = y;
 		draw(device, 5);

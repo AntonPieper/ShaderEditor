@@ -1284,7 +1284,7 @@ public class KeepTest extends StateFixture {
 		var look = new KeepLook(device);
 		assertFalse(look.begin(List.of(new KeepLook.Part("a",
 				ProjectPath.of("sim.frag"), 0, HostDirective.Format.R16F, null,
-				0, 2048, 4096)), keep, 0, true, null));
+				0, 2048, 4096)), keep, 0, true, null, null));
 		assertFalse(look.isBusy());
 	}
 

@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.project.KeptStore;
+import de.markusfisch.android.shadereditor.project.KeptWorld;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Seconds;
@@ -46,6 +48,7 @@ public final class Keep {
 		@NonNull
 		KeptStore.Kept read() throws IOException;
 
+		// Any thread.
 		@Nullable
 		byte[] bytes(@NonNull KeptStore.Value value) throws IOException;
 
@@ -146,6 +149,11 @@ public final class Keep {
 		// what it holds.
 		default boolean isReadOnly() {
 			return false;
+		}
+
+		// Any thread. Whether a world may grow.
+		default boolean hasRoom() {
+			return true;
 		}
 
 		default boolean isNew() throws IOException {
@@ -280,6 +288,11 @@ public final class Keep {
 	// Of the looks begun, the newest that was taken.
 	private int looks;
 	private int taken;
+	// Looks with a world that is not compared yet, and the last one that
+	// was and is to be written; that on DISK only.
+	private int worlds;
+	@Nullable
+	private WorldPages.Save saved;
 	// The renames so far, as a build has the names of when it was made; how
 	// many of them, and of the Restarts, values does not know yet.
 	private final List<Move> moves = new ArrayList<>();
@@ -349,6 +362,9 @@ public final class Keep {
 		if (values == null || moving > 0) {
 			return unread;
 		}
+		if (worlds > 0 && KeptWorld.isIn(names)) {
+			return false;
+		}
 		for (var name : names) {
 			var value = isRestarting() ? null : values.get(name);
 			if (value != null && !found.containsKey(name) &&
@@ -415,8 +431,22 @@ public final class Keep {
 			}
 		}
 		var bytes = storage.bytes(value);
+		var pieces = new HashMap<KeptStore.Value, byte[]>();
+		if (KeptWorld.isWorld(name)) {
+			var world = KeptWorld.parse(bytes);
+			bytes = world != null ? bytes : null;
+			// What the first frame shows, as that waits for no storage.
+			for (var page : world != null ? world.shown()
+					: List.<KeptStore.Value>of()) {
+				var piece = storage.bytes(page);
+				if (piece != null) {
+					pieces.put(page, piece);
+				}
+			}
+		}
 		synchronized (this) {
 			if (bytes != null) {
+				held.putAll(pieces);
 				held.put(value, bytes);
 			} else if (values != null) {
 				values.remove(name);
@@ -444,6 +474,43 @@ public final class Keep {
 			}
 			load(List.of(name));
 		}
+	}
+
+	// Whether something is kept under name.
+	synchronized boolean has(@NonNull String name) {
+		return !isRestarting() && (worlds > 0 || found.containsKey(name) ||
+				values != null && values.containsKey(name));
+	}
+
+	// Not on DISK, which may be busy with the pages of the same world: a
+	// page of a world, or null, which is told.
+	@Nullable
+	byte[] piece(@NonNull KeptStore.Value value) {
+		synchronized (this) {
+			var bytes = held.get(value);
+			if (bytes != null) {
+				return bytes;
+			}
+		}
+		try {
+			var bytes = storage.bytes(value);
+			if (bytes != null) {
+				return bytes;
+			}
+		} catch (IOException e) {
+			// As one that is gone.
+		}
+		damaged();
+		return null;
+	}
+
+	// Any thread.
+	void damaged() {
+		DISK.execute(() -> set(Said.of(Said.Kind.KEEP_DAMAGED)));
+	}
+
+	boolean hasRoom() {
+		return storage.hasRoom();
 	}
 
 	// How many renames there were: what a build made now knows.
@@ -514,9 +581,17 @@ public final class Keep {
 	// era; an older look than was taken is dropped. needed: a build may ask
 	// for it soon. write: whether it is also to be written, not only to add to
 	// the last seconds. shot: the screen then, null for none.
-	synchronized void take(int look, int era,
+	void take(int look, int era,
 			@NonNull Map<String, byte[]> all, boolean needed,
 			boolean write, @Nullable Shot shot) {
+		take(look, era, all, needed, write, shot, null, null);
+	}
+
+	// The same with what world is saved of it, once that is there.
+	synchronized void take(int look, int era,
+			@NonNull Map<String, byte[]> all, boolean needed,
+			boolean write, @Nullable Shot shot, @Nullable String world,
+			@Nullable WorldPages.Save save) {
 		if (values == null || look <= taken) {
 			return;
 		}
@@ -524,19 +599,58 @@ public final class Keep {
 		for (var move : moves.subList(era, moves.size())) {
 			all = KeptStore.renamed(all, move.from, move.to);
 		}
+		var file = world != null ? Map.of(world, true)
+				: Map.<String, Boolean>of();
+		for (var move : moves.subList(era, moves.size())) {
+			file = KeptStore.renamed(file, move.from, move.to);
+		}
+		worlds += file.size();
+		var worldNow = file;
 		found.putAll(all);
 		this.needed |= needed;
 		var named = all;
 		int of = turn;
 		DISK.execute(() -> {
-			// Another state runs by now: this one was written before.
-			if (of == turn) {
-				if (write) {
-					this.shot = shot;
+			try {
+				// Another state runs by now: this one was written before.
+				if (of == turn) {
+					if (write) {
+						this.shot = shot;
+					}
+					compare(save == null ? named
+							: with(named, worldNow.keySet(), save), write);
 				}
-				compare(named, write);
+			} catch (InterruptedException | IOException e) {
+				// All of one frame or nothing.
+				synchronized (this) {
+					found.values().removeAll(named.values());
+				}
+				missed();
+			} finally {
+				synchronized (this) {
+					worlds -= worldNow.size();
+				}
 			}
 		});
+	}
+
+	// What a look found, and the world, which the pages packed meanwhile.
+	private Map<String, byte[]> with(@NonNull Map<String, byte[]> found,
+			@NonNull Set<String> world, @NonNull WorldPages.Save save)
+			throws InterruptedException, IOException {
+		var index = save.await();
+		if (index == null) {
+			throw new IOException("no memory");
+		}
+		var all = new LinkedHashMap<>(found);
+		for (var name : world) {
+			all.put(name, index);
+		}
+		synchronized (this) {
+			held.putAll(save.pieces);
+		}
+		saved = save;
+		return all;
 	}
 
 	// GL thread. What was to be kept could not be read: told until a look
@@ -586,7 +700,9 @@ public final class Keep {
 		for (var bytes : own.values()) {
 			length += bytes.length;
 		}
-		timed = !own.isEmpty() && length <= Seconds.LARGEST;
+		// A world went on meanwhile, so it has none.
+		timed = !own.isEmpty() && length <= Seconds.LARGEST &&
+				!KeptWorld.isIn(own.keySet());
 		try {
 			if (timed) {
 				prepareSeconds(own);
@@ -618,7 +734,15 @@ public final class Keep {
 					changed = true;
 				}
 			}
-			held.keySet().retainAll(values.values());
+			var wanted = new HashSet<>(values.values());
+			for (var one : values.entrySet()) {
+				var world = KeptWorld.isWorld(one.getKey())
+						? KeptWorld.parse(held.get(one.getValue())) : null;
+				if (world != null) {
+					wanted.addAll(world.pages().values());
+				}
+			}
+			held.keySet().retainAll(wanted);
 			looked(changed);
 			// A picture of what was there before shows the wrong one.
 			if (changed && !write) {
@@ -732,6 +856,7 @@ public final class Keep {
 				}
 				if (bytes != null) {
 					present.put(one.getKey(), bytes);
+					putShown(present, one.getKey(), bytes);
 				}
 			}
 			var own = KeptStore.part(present, false);
@@ -740,7 +865,8 @@ public final class Keep {
 				length += bytes.length;
 			}
 			Seconds.Walk walk = null;
-			if (!own.isEmpty() && length <= Seconds.LARGEST) {
+			if (!own.isEmpty() && length <= Seconds.LARGEST &&
+					!KeptWorld.isIn(own.keySet())) {
 				prepareSeconds(own);
 				walk = seconds != null && !seconds.isEmpty()
 						? seconds.walk() : null;
@@ -757,6 +883,19 @@ public final class Keep {
 					? a.left ? -1 : 1 : Long.compare(b.when, a.when));
 			return new Way(present, walk, earlier, turn);
 		});
+	}
+
+	// With world, the pages its window shows, each under its content.
+	private void putShown(@NonNull Map<String, byte[]> picture,
+			@NonNull String name, @NonNull byte[] world) throws IOException {
+		var index = KeptWorld.isWorld(name) ? KeptWorld.parse(world) : null;
+		for (var page : index != null ? index.shown()
+				: List.<KeptStore.Value>of()) {
+			byte[] bytes = storage.bytes(page);
+			if (bytes != null) {
+				picture.put(page.content(), bytes);
+			}
+		}
 	}
 
 	// The earlier picture id, of what present names; what it has not stays
@@ -777,6 +916,7 @@ public final class Keep {
 					byte[] bytes = storage.bytes(one.getValue());
 					if (bytes != null) {
 						picture.put(one.getKey(), bytes);
+						putShown(picture, one.getKey(), bytes);
 					}
 				}
 				return picture;
@@ -923,6 +1063,7 @@ public final class Keep {
 					values.clear();
 				}
 				held.clear();
+				saved = null;
 				pause = SHORTEST_NS;
 				forgetPace();
 				// One that is still to be done has the painting.
@@ -1021,6 +1162,10 @@ public final class Keep {
 		synchronized (this) {
 			if (!unwritten || values == null) {
 				drop();
+				if (stored && saved != null) {
+					saved.stored();
+				}
+				saved = null;
 				return;
 			}
 			dropWaiting(values);
@@ -1072,6 +1217,10 @@ public final class Keep {
 				}
 			}
 			drop();
+		}
+		if (written != null && saved != null) {
+			saved.stored();
+			saved = null;
 		}
 		if (failed) {
 			set(Said.of(Said.Kind.KEEP_NOT_WRITTEN));
@@ -1458,6 +1607,7 @@ public final class Keep {
 		}
 		leaving = Leaving.NOTHING;
 		lost = null;
+		saved = null;
 		onProblem.run();
 		read(List.of());
 		return known;

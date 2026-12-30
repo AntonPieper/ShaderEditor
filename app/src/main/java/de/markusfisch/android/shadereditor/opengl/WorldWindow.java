@@ -13,9 +13,12 @@ import java.nio.ByteOrder;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 
 import de.markusfisch.android.shadereditor.opengl.WorldPages.Layer;
+import de.markusfisch.android.shadereditor.project.KeptWorld;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // Where the window of a world is (world=, SPEC 5). The pass that says it is
@@ -42,8 +45,9 @@ final class WorldWindow {
 		GlTexture2D of(@NonNull Layer layer);
 	}
 
-	// What left with a move, by its place in the world, on its way from
-	// the GPU: in buffer, of which the first at bytes are in raw.
+	// What left with a move, or of a look all that is there, by its place in
+	// the world, on its way from the GPU: in buffer, of which the first at
+	// bytes are in raw.
 	private static final class Strip {
 		private final Part part;
 		private final int size;
@@ -52,6 +56,9 @@ final class WorldWindow {
 		private ByteBuffer mapped;
 		private byte[] raw;
 		private int at;
+		// Of a look, and whether it is all of it.
+		private boolean seen;
+		private boolean last;
 
 		private Strip(@NonNull Part part, int size) {
 			this.part = part;
@@ -96,6 +103,21 @@ final class WorldWindow {
 	@Nullable
 	private WorldPages.Found found;
 	private boolean told;
+	// Null where nothing outlives the shader.
+	@Nullable
+	private Keep keep;
+	// The place it may not go to now, and whether that is to be told.
+	private boolean stands;
+	private boolean noRoom;
+	private boolean toldRoom;
+	// While a look is under way: whether it came to nothing, and where the
+	// window was. Then what is saved of it.
+	private boolean looking;
+	private boolean lookFailed;
+	private int lookX;
+	private int lookY;
+	@Nullable
+	private WorldPages.Save save;
 	private final ArrayDeque<Look> looks = new ArrayDeque<>();
 	private int x;
 	private int y;
@@ -124,12 +146,20 @@ final class WorldWindow {
 	private WorldPages noPages() {
 		// A phone with little memory has less for one app than that.
 		return new WorldPages(layers, world.step(), Math.min(
-				64 * WorldPages.MEGABYTE, Runtime.getRuntime().maxMemory() / 4));
+				64 * WorldPages.MEGABYTE, Runtime.getRuntime().maxMemory() / 4),
+				keep);
+	}
+
+	// Before it starts: from now on keep has the storage for it.
+	void keepIn(@NonNull Keep keep) {
+		this.keep = keep;
+		pages = noPages();
 	}
 
 	// Whether other has the same pictures and keeps the same of them.
 	boolean isLike(@NonNull WorldWindow other) {
-		return world.equals(other.world) && layers.equals(other.layers);
+		return world.equals(other.world) && layers.equals(other.layers) &&
+				keep == other.keep;
 	}
 
 	@NonNull
@@ -186,6 +216,33 @@ final class WorldWindow {
 		y = wishY;
 	}
 
+	// A reset, or a look back: all as it was kept, and the window where it
+	// was; takeFound() has what it shows. texels as WorldPages.open(). False
+	// where nothing that fits is kept.
+	boolean open(@Nullable byte[] kept, @NonNull Map<String, byte[]> texels) {
+		var was = KeptWorld.parse(kept);
+		if (was == null) {
+			return false;
+		}
+		drop();
+		pages = noPages();
+		int across = world.size().width() / world.step();
+		int up = world.size().height() / world.step();
+		if (was.width() != width || was.height() != height ||
+				was.x() > across - width || was.y() > up - height ||
+				!pages.open(was, across, up, texels)) {
+			Objects.requireNonNull(keep).damaged();
+			pages = noPages();
+			return false;
+		}
+		told = false;
+		x = wishX = was.x();
+		y = wishY = was.y();
+		movedX = movedY = 0;
+		found = pages.findNow(new Part(x, y, width, height));
+		return true;
+	}
+
 	// The pass that says it was drawn.
 	void ask() {
 		asked = true;
@@ -221,8 +278,11 @@ final class WorldWindow {
 	}
 
 	private void wish(@NonNull ByteBuffer pixel) {
+		int x = wishX;
+		int y = wishY;
 		wishX = inside(pixel.getInt(0), world.size().width(), width);
 		wishY = inside(pixel.getInt(4), world.size().height(), height);
+		stands &= wishX == x && wishY == y;
 	}
 
 	// What a shader made of a place below 0 is a very large number.
@@ -245,8 +305,8 @@ final class WorldWindow {
 		}
 		land(SLICE);
 		movedX = movedY = 0;
-		if (asking == null && (wishX != x || wishY != y) &&
-				inHand.get() <= MOST) {
+		if (asking == null && (wishX != x || wishY != y) && !stands &&
+				inHand.get() <= MOST && !pages.isBehind()) {
 			goX = wishX;
 			goY = wishY;
 			var parts = new ArrayList<Part>();
@@ -260,8 +320,16 @@ final class WorldWindow {
 		if (asking == null || !asking.isDone()) {
 			return false;
 		}
+		if (asking.refused) {
+			stands = goX == wishX && goY == wishY;
+			noRoom |= asking.noRoom;
+			asking = null;
+			return false;
+		}
 		found = asking;
 		asking = null;
+		// There was room again.
+		toldRoom &= found.whole;
 		movedX = goX - x;
 		movedY = goY - y;
 		x = goX;
@@ -317,6 +385,78 @@ final class WorldWindow {
 			}
 			put(strip);
 		}
+	}
+
+	// After a frame: all of the window as it is now is on its way into the
+	// pages, which are saved then. Only where the GPU copies behind it.
+	@RequiresApi(Build.VERSION_CODES.N)
+	void look(@NonNull Pictures pictures) {
+		for (var strip : beginLook()) {
+			strips.add(strip);
+			copy(strip, at(strip.part, -x, -y), pictures);
+		}
+	}
+
+	// The same at once, waiting for the GPU. Null where it cannot be read.
+	@Nullable
+	WorldPages.Save lookNow(@NonNull Pictures pictures) {
+		land(ALL);
+		for (var strip : beginLook()) {
+			try {
+				read(strip, at(strip.part, -x, -y), pictures);
+			} catch (OutOfMemoryError e) {
+				// It is not saved.
+			}
+			inHand.addAndGet(strip.size);
+			put(strip);
+		}
+		return takeSave();
+	}
+
+	// In strips across the window, so that no piece of memory is large.
+	@NonNull
+	private List<Strip> beginLook() {
+		looking = true;
+		lookFailed = false;
+		save = null;
+		lookX = x;
+		lookY = y;
+		// Perhaps there is room by now.
+		stands = false;
+		long row = 0;
+		for (var layer : layers) {
+			row += size(new Part(0, 0, width, 1), layer);
+		}
+		int rows = (int) Math.max(1, SLICE / row);
+		var look = new ArrayList<Strip>();
+		for (int v = 0; v < height; v += rows) {
+			int count = Math.min(rows, height - v);
+			var strip = new Strip(new Part(x, y + v, width, count),
+					(int) (row * count));
+			strip.seen = true;
+			strip.last = v + count == height;
+			look.add(strip);
+		}
+		return look;
+	}
+
+	// Takes a slice more of the look; whether there is more.
+	boolean isLooking() {
+		land(SLICE);
+		return looking;
+	}
+
+	// What the look saves, or null where it came to nothing.
+	@Nullable
+	WorldPages.Save takeSave() {
+		var save = this.save;
+		this.save = null;
+		return save;
+	}
+
+	// Whether the pages are to be looked at and written before their time.
+	boolean isUrgent() {
+		return pages.isUrgent();
 	}
 
 	@RequiresApi(Build.VERSION_CODES.N)
@@ -375,8 +515,11 @@ final class WorldWindow {
 		for (int left = most; left > 0 && !strips.isEmpty(); ) {
 			var strip = strips.element();
 			if (strip.mapped == null) {
-				if (most != ALL && !device.hasPassed(strip.fence)) {
+				if (most != ALL && (!device.hasPassed(strip.fence) ||
+						strip.seen && inHand.get() > MOST)) {
 					return;
+				} else if (strip.seen) {
+					inHand.addAndGet(strip.size);
 				}
 				device.deleteFence(strip.fence);
 				strip.mapped = device.mapBuffer(strip.buffer, strip.size);
@@ -406,19 +549,40 @@ final class WorldWindow {
 
 	private void put(@NonNull Strip strip) {
 		strips.remove(strip);
-		pages.put(strip.part, strip.raw, () -> inHand.addAndGet(-strip.size));
+		Runnable stored = () -> inHand.addAndGet(-strip.size);
+		if (!strip.seen) {
+			pages.put(strip.part, strip.raw, stored);
+			return;
+		}
+		if (strip.raw != null) {
+			pages.put(strip.part, strip.raw, true, stored);
+		} else {
+			lookFailed = true;
+			stored.run();
+		}
+		if (strip.last && looking) {
+			looking = false;
+			save = lookFailed ? null
+					: pages.save(lookX, lookY, width, height);
+		}
 	}
 
 	// What the last move found, by its place in the window; once.
 	@NonNull
 	List<WorldPages.Piece> takeFound() {
+		var pieces = found();
+		found = null;
+		return pieces;
+	}
+
+	@NonNull
+	List<WorldPages.Piece> found() {
 		var pieces = new ArrayList<WorldPages.Piece>();
 		if (found != null) {
 			for (var piece : found.pieces) {
 				pieces.add(new WorldPages.Piece(at(piece.at(), -x, -y),
 						piece.texels()));
 			}
-			found = null;
 		}
 		return pieces;
 	}
@@ -442,9 +606,19 @@ final class WorldWindow {
 		return pages.megabytes();
 	}
 
+	// Whether it is to be told, once, that the phone is too full for new
+	// land.
+	boolean takeNoRoom() {
+		boolean tell = noRoom && !toldRoom;
+		toldRoom |= noRoom;
+		noRoom = false;
+		return tell;
+	}
+
 	// Whether another frame is to come, whatever the picture does.
 	boolean isBusy() {
-		return asked || !looks.isEmpty() || wishX != x || wishY != y ||
+		return asked || !looks.isEmpty() ||
+				(wishX != x || wishY != y) && !stands ||
 				(movedX | movedY) != 0 || asking != null ||
 				!strips.isEmpty();
 	}
@@ -496,7 +670,8 @@ final class WorldWindow {
 	}
 
 	private void drop() {
-		asked = false;
+		asked = stands = looking = false;
+		save = null;
 		asking = found = null;
 		for (var look : looks) {
 			device.deleteFence(look.fence);
@@ -504,7 +679,9 @@ final class WorldWindow {
 		}
 		looks.clear();
 		for (var strip : strips) {
-			inHand.addAndGet(-strip.size);
+			if (!strip.seen || strip.mapped != null) {
+				inHand.addAndGet(-strip.size);
+			}
 			if (strip.mapped == null) {
 				device.deleteFence(strip.fence);
 			}
@@ -522,6 +699,7 @@ final class WorldWindow {
 
 	// After the context was lost with what it had.
 	void discard() {
+		looking = false;
 		looks.clear();
 		strips.clear();
 	}

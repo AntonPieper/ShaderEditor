@@ -1369,19 +1369,22 @@ public final class ShaderEngine {
 			if (!look.step()) {
 				build.missedKept();
 			}
-		} else if (build.drewKept() && now - looked >= keep.pause() &&
-				canLook()) {
+		} else if (build.drewKept() && canLook() &&
+				(now - looked >= keep.pause() || build.isUrgent())) {
 			looked = now;
 			stirred = false;
-			boolean write = wrote == Long.MIN_VALUE ||
+			var parts = build.looksAt();
+			var world = build.looksAtWorld();
+			// A world and the rest are of one frame, also on the storage.
+			boolean write = wrote == Long.MIN_VALUE || world != null ||
 					now - wrote >= keep.writePause();
 			if (write) {
 				wrote = now;
 			}
-			if (!look.begin(build.looksAt(), keep, build.stateTurn(), write,
+			if (!look.begin(parts, keep, build.stateTurn(), write,
 					write ? build.shootSmall(renderPipeline,
 							inputs.getSurfaceWidth(),
-							inputs.getSurfaceHeight()) : null)) {
+							inputs.getSurfaceHeight()) : null, world)) {
 				build.missedKept();
 			}
 		}
@@ -1478,7 +1481,8 @@ public final class ShaderEngine {
 			var parts = build.looksAt();
 			if (!look.now(parts, keep, build.stateTurn(), pasts, needed,
 					build.needsFrame() ? null
-							: renderPipeline.shoot(build.picture()))) {
+							: renderPipeline.shoot(build.picture()),
+					build.looksAtWorld())) {
 				build.missedKept();
 				keep.missed();
 				return false;

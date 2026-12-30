@@ -20,6 +20,7 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.KeptStore;
+import de.markusfisch.android.shadereditor.project.KeptWorld;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
@@ -430,6 +431,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// until then: what both keep goes from texture to texture.
 	void setKeep(@NonNull Keep keep, @Nullable PlanRuntime before) {
 		this.keep = keep;
+		if (window != null) {
+			window.keepIn(keep);
+		}
 		era = keep.era();
 		stateTurn = keep.turn();
 		toLoad = keptNames();
@@ -497,6 +501,69 @@ final class PlanRuntime implements ShaderSwap.Build {
 				(goesOn[pass] || drawn && !reset);
 	}
 
+	// GL thread, after looksAt(). The world of the frame drawn last, or null
+	// where nothing of one is kept.
+	@Nullable
+	KeepLook.World looksAtWorld() {
+		var name = worldName();
+		return name == null || !drawn || reset ? null
+				: new KeepLook.World(name, window, layer ->
+						targets[layer.pass()].completed(layer.location()));
+	}
+
+	// GL thread. Whether it is to be looked at before its time.
+	boolean isUrgent() {
+		return worldName() != null && window.isUrgent();
+	}
+
+	private boolean isKeptInWorld(int pass) {
+		if (window != null) {
+			for (var layer : window.layers()) {
+				if (layer.pass() == pass) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	// What the world is kept under: all outputs of it that are kept
+	// together, as a page has a part of each. Null without one.
+	@Nullable
+	private String worldName() {
+		if (window == null || keep == null || window.layers().isEmpty()) {
+			return null;
+		}
+		var world = plan.world();
+		var size = plan.passes().get(world.pass()).target()
+				.size(new RenderPlan.Size(1, 1));
+		var said = new StringBuilder();
+		said.append(size.width()).append('x').append(size.height())
+				.append(" of ").append(world.size().width()).append('x')
+				.append(world.size().height()).append(' ')
+				.append(world.step());
+		for (var layer : window.layers()) {
+			said.append('\n').append(keep.now(fileOf(layer.pass()), era))
+					.append('\n').append(outputName(layer.pass(),
+							layer.location()))
+					.append(' ').append(layer.format()).append(' ')
+					.append(layer.unit());
+		}
+		return KeptWorld.name(keep.now(fileOf(world.pass()), era).toString(),
+				said.toString());
+	}
+
+	@NonNull
+	private String outputName(int pass, int location) {
+		String name = "";
+		for (var output : plan.programs().get(
+				plan.passes().get(pass).program()).outputs()) {
+			name = Math.max(0, output.location()) == location ? output.name()
+					: name;
+		}
+		return name;
+	}
+
 	// The outputs and levels kept of pass, in the frame completed last.
 	@NonNull
 	private List<KeepLook.Part> partsOf(int pass) {
@@ -522,8 +589,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@NonNull
 	private List<String> names(int pass) {
 		var target = plan.passes().get(pass).target();
-		var outputs = plan.programs().get(plan.passes().get(pass).program())
-				.outputs();
 		var names = new ArrayList<String>();
 		var file = keep != null ? keep.now(fileOf(pass), era) : fileOf(pass);
 		var kept = plan.passes().get(pass).keep();
@@ -532,11 +597,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if ((keeps(pass) & 1 << at) == 0) {
 				continue;
 			}
-			String name = "";
-			for (var output : outputs) {
-				name = Math.max(0, output.location()) == at ? output.name()
-						: name;
-			}
+			String name = outputName(pass, at);
 			// The same on every screen.
 			var size = target.size(new RenderPlan.Size(1, 1));
 			for (int level = 0; level < target.levels(size); ++level) {
@@ -556,6 +617,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (int pass : schedule.frame) {
 			names.addAll(names(pass));
 		}
+		var world = worldName();
+		if (world != null) {
+			names.add(world);
+		}
 		return names;
 	}
 
@@ -566,7 +631,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var said = keep != null ? keep.problem() : null;
 		for (int i = 0; said != null && i < passes.size(); ++i) {
 			var kept = plan.passes().get(i).keep();
-			if (keeps(i) != 0 && kept != null) {
+			if ((keeps(i) != 0 || isKeptInWorld(i)) && kept != null) {
 				return new ProjectDiagnostic(ProjectDiagnostic.Severity
 						.WARNING, said, kept.file(), kept.line());
 			}
@@ -577,6 +642,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// GL thread. Whether other draws into all that this one keeps, so that
 	// nothing of it has to be read before this one goes.
 	boolean handsOnKept(@NonNull PlanRuntime other) {
+		if (worldName() != null && window != other.window) {
+			return false;
+		}
 		for (int pass : schedule.frame) {
 			if (keeps(pass) != 0 && targets[pass] != null &&
 					!Arrays.asList(other.targets).contains(targets[pass])) {
@@ -588,6 +656,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	// GL thread. The same of its own targets, once they are made anew.
 	boolean staysKept() {
+		if (worldName() != null) {
+			return false;
+		}
 		for (int pass : schedule.frame) {
 			if (keeps(pass) != 0 && !isWhollyKept(pass)) {
 				return false;
@@ -632,6 +703,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// GL thread. Puts picture, by the names of the store, into what is
 	// kept, as the next frame is to go on from it.
 	void showKept(@NonNull Map<String, byte[]> picture) {
+		var world = worldName();
+		if (world != null && window.open(picture.get(world), picture)) {
+			for (int pass : schedule.frame) {
+				putFound(pass);
+			}
+			window.takeFound();
+		}
 		for (int pass : schedule.frame) {
 			if (keeps(pass) != 0 && holdsKept(pass)) {
 				put(pass, picture::get);
@@ -649,6 +727,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	// Of pass, in place of what it starts as.
 	private void putKept(int pass) {
+		putFound(pass);
 		if (keep == null || keeps(pass) == 0) {
 			return;
 		} else if (goesOn[pass]) {
@@ -1241,6 +1320,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 				!Objects.equals(from.plan.world(), plan.world())) {
 			return false;
 		}
+		var world = worldName();
+		if (world != null && from.window != null &&
+				!window.isLike(from.window) && keep.has(world)) {
+			// The text keeps again what it did before: all of that.
+			return false;
+		}
 		for (int i = 0; i < targets.length; ++i) {
 			var target = from.targets[i];
 			var pass = plan.passes().get(i).target();
@@ -1571,11 +1656,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			holds |= window.isBusy();
 			int full = window.takeFull();
 			if (full > 0) {
-				var said = passes.get(plan.world().pass()).pass.target();
-				late.add(new ProjectDiagnostic(
-						ProjectDiagnostic.Severity.WARNING,
-						Said.of(Said.Kind.WORLD_FULL, full), said.file(),
-						said.line()));
+				warnWorld(Said.of(Said.Kind.WORLD_FULL, full));
+			}
+			if (window.takeNoRoom()) {
+				warnWorld(Said.of(Said.Kind.WORLD_NO_ROOM));
 			}
 		}
 		if (look != null && !look.isHeld() &&
@@ -1613,6 +1697,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 			drawing = -1;
 			initializing = false;
 		}
+	}
+
+	private void warnWorld(@NonNull Said why) {
+		var said = passes.get(plan.world().pass()).pass.target();
+		late.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+				why, said.file(), said.line()));
 	}
 
 	private void scale(@NonNull FrameInputs frame, int pass, int width,
@@ -1663,7 +1753,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			start(pipeline, builtins, frame, part);
 			device.endPart();
 		}
-		putFound();
+		putFound(window.takeFound(), -1);
 		for (var part : window.arrived()) {
 			for (int pass = 0; pass < targets.length; ++pass) {
 				if (moves(pass) && isHeldByFps(pass)) {
@@ -1680,11 +1770,21 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
-	private void putFound() {
+	// What the window found, for pass, that goes on from it.
+	private void putFound(int pass) {
+		if (isKeptInWorld(pass) && putFound(window.found(), pass)) {
+			targets[pass].goOnFromKept();
+		}
+	}
+
+	private boolean putFound(@NonNull List<WorldPages.Piece> found, int pass) {
 		var window = Objects.requireNonNull(this.window);
-		for (var piece : window.takeFound()) {
+		for (var piece : found) {
 			for (int i = 0; i < piece.texels().size(); ++i) {
 				var layer = window.layers().get(i);
+				if (pass >= 0 && layer.pass() != pass) {
+					continue;
+				}
 				var at = window.inPixels(piece.at(), layer.pass());
 				device.writeTexels(targets[layer.pass()].completed(
 								layer.location()), 0, at.x(), at.y(),
@@ -1692,6 +1792,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 						formats.type(layer.format()), piece.texels().get(i));
 			}
 		}
+		return !found.isEmpty();
 	}
 
 	// Whether the picture of pass before goes along with the window.
@@ -2419,10 +2520,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		drawAll();
+		var world = placed ? worldName() : null;
+		boolean opened = world != null &&
+				window.open(keep.get(world), Map.of());
 		for (int pass : schedule.frame) {
 			putKept(pass);
 		}
-		if (window != null && placed) {
+		if (window != null && placed && !opened) {
 			int said = plan.world().window();
 			start(said, pipeline, builtins, frame,
 					new boolean[targets.length]);
@@ -2432,6 +2536,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			window.start(targets[said].drawn(plan.world().output()));
 		}
 		start(pipeline, builtins, frame, null);
+		if (opened) {
+			window.takeFound();
+		}
 		Arrays.fill(goesOn, false);
 	}
 
@@ -2450,7 +2557,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			if (part == null ? !goesOn[pass] : moves(pass)) {
 				start(pass, pipeline, builtins, frame, drawn);
-				putKept(pass);
+				if (part == null) {
+					putKept(pass);
+				}
 			}
 		}
 	}
@@ -2501,7 +2610,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var target = targets[pass];
 		int runs = initializing || still[pass] && schedule.textures(pass) == 1
 				? 1 : plan.passes().get(pass).target().steps();
-		drewKept |= keep != null && !initializing && keeps(pass) != 0;
+		drewKept |= keep != null && !initializing &&
+				(keeps(pass) != 0 || isKeptInWorld(pass));
 		if (window != null && !initializing && pass == plan.world().window()) {
 			window.ask();
 		}

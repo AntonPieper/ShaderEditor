@@ -1836,6 +1836,8 @@
 	<string name="said_window_pass">window= braucht einen anderen Pass mit einem Pixel, size=1x1, und einer Ausgabe, out uvec2: der linken unteren Ecke. %1$s ist keiner</string>
 	<string name="said_world_start">In einer Welt beginnt eine Ausgabe als Shader ihrer Größe, der neues Land nach origin zeichnet, und %1$s ist keiner: der braucht size=\"%2$s\"</string>
 	<string name="said_world_full">Die Welt behält %1$s MB im Speicher: was am längsten verlassen ist, wird vergessen</string>
+	<string name="said_world_no_room">Auf diesem Handy ist weniger als 1 GB frei, darum geht das Fenster nicht auf neues Land weiter; was bekannt ist, bleibt</string>
+	<string name="said_world_shared">keep=shared geht nicht mit world=: jeder Zustand hat seine eigene Welt, also keep=yes schreiben</string>
 	<string name="said_tiles_picture">%1$s ist ein Bild; where= nennt einen Pass, dessen Rot sagt, wo dieser gezeichnet wird</string>
 	<string name="said_tiles_outputs">where= braucht einen Pass mit einer Ausgabe, %1$s hat aber %2$s</string>
 	<string name="said_tiles_vertex">where= gilt für einen Pass, der sein Ziel ganz bedeckt, und %1$s sagt, was dieser zeichnet; entferne where=</string>

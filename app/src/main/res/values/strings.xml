@@ -1834,6 +1834,8 @@
 	<string name="said_window_pass">window= needs another pass of one pixel, size=1x1, with one output, out uvec2: the lower left corner. %1$s is none</string>
 	<string name="said_world_start">In a world an output starts as a shader of its size, which draws new land by origin, and %1$s is none: that needs size=\"%2$s\"</string>
 	<string name="said_world_full">The world keeps %1$s MB in memory: what was left longest ago is forgotten</string>
+	<string name="said_world_no_room">Less than 1 GB of this phone is free, so the window does not go on to new land; what is known stays</string>
+	<string name="said_world_shared">keep=shared does not go with world=: each state has a world of its own, so write keep=yes</string>
 	<string name="said_tiles_picture">%1$s is a picture; where= names a pass, whose red says where this one is drawn</string>
 	<string name="said_tiles_outputs">where= needs a pass with one output, and %1$s has %2$s</string>
 	<string name="said_tiles_vertex">where= is of a pass that covers its target, and %1$s says what this one draws; remove where=</string>

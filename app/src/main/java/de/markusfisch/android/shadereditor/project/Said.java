@@ -958,6 +958,10 @@ public record Said(Kind kind, List<Object> values) {
 				"none: that needs size=\"%2$s\""),
 		WORLD_FULL("The world keeps %1$s MB in memory: what was left " +
 				"longest ago is forgotten"),
+		WORLD_NO_ROOM("Less than 1 GB of this phone is free, so the window " +
+				"does not go on to new land; what is known stays"),
+		WORLD_SHARED("keep=shared does not go with world=: each state has " +
+				"a world of its own, so write keep=yes"),
 		OWN_TILES("%1$s cannot say its own tiles: name a small pass that " +
 				"reads it with frame=previous"),
 		TILES_PICTURE("%1$s is a picture; where= names a pass, whose " +
