@@ -23,6 +23,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.google.android.material.button.MaterialButton;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -39,6 +40,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -68,9 +70,24 @@ public class ChoosingTest extends DrawerOnScreen {
 	private static final String TEXT = "void main() {\n" +
 			"\tgl_FragColor = vec4(1.0);\n}\n";
 
+	private final long answersMs = FolderActions.answersMs;
+
 	@Before
 	public void touched() {
 		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+	}
+
+	// A new screen's frames run the clock past how long Delete waits, however
+	// fast storage is in real time; then it asks, and a turn drops what the
+	// screen before asked. Here no Delete gives up on storage.
+	@Before
+	public void waitsForStorage() {
+		FolderActions.answersMs = Long.MAX_VALUE / 2;
+	}
+
+	@After
+	public void waitsAsTheAppDoes() {
+		FolderActions.answersMs = answersMs;
 	}
 
 	// Two folders and count loose shaders in one, which is entered.
@@ -398,6 +415,33 @@ public class ChoosingTest extends DrawerOnScreen {
 		work();
 		assertEquals(before + 1, ShadowDialog.getShownDialogs().size());
 		assertTrue(there("Box/Reef"));
+	}
+
+	// Storage that opens the folder for the new screen and then is slow.
+	@Test
+	public void aDeleteThatTurnedAsksWhereStorageIsSlow() throws IOException {
+		FolderActions.answersMs = answersMs;
+		in(2);
+		hold("s0.frag");
+		Screens.until("the button",
+				() -> view(R.id.choosing_delete).isEnabled());
+		CountDownLatch look = slowStorage();
+		view(R.id.choosing_delete).performClick();
+		turn("+land");
+		CountDownLatch read = slowStorage();
+		int before = ShadowDialog.getShownDialogs().size();
+		look.countDown();
+		ShadowPausedLooper main = (ShadowPausedLooper) Shadows.shadowOf(
+				Looper.getMainLooper());
+		Screens.until("it asks", () -> {
+			main.idleFor(Duration.ofMillis(answersMs));
+			return ShadowDialog.getShownDialogs().size() > before;
+		});
+		assertTrue(there("Box/s0.frag"));
+		read.countDown();
+		((AlertDialog) ShadowDialog.getLatestDialog())
+				.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		Screens.until("it goes", () -> !there("Box/s0.frag"));
 	}
 
 	@Test

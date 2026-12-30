@@ -597,7 +597,7 @@ public class AsksAtOnceTest {
 	}
 
 	private static void waited() {
-		main().idleFor(Duration.ofMillis(FolderActions.ANSWERS_MS));
+		main().idleFor(Duration.ofMillis(FolderActions.answersMs));
 	}
 
 	// The question of a Delete, there by now with or without the answers.
