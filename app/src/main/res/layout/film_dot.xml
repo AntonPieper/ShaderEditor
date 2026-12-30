@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Over the picture while a film of it is made; a tap ends that. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/film_dot"
+	android:layout_width="wrap_content"
+	android:layout_height="@dimen/se_tap_target"
+	android:layout_gravity="top|end"
+	android:background="@drawable/background_film"
+	android:clickable="true"
+	android:drawablePadding="8dp"
+	android:focusable="true"
+	android:fontFeatureSettings="tnum"
+	android:gravity="center"
+	android:minWidth="64dp"
+	android:paddingHorizontal="12dp"
+	android:textAppearance="?attr/textAppearanceBodyMedium"
+	android:textColor="@color/se_on_surface"
+	android:visibility="gone"
+	app:drawableStartCompat="@drawable/film_dot" />

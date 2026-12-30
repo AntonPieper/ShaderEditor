@@ -79,6 +79,7 @@ public final class FullScreen {
 	private final WindowInsetsControllerCompat bars;
 	private final Runnable limitPicture;
 	private final Runnable toggleAdjust;
+	private final Filming filming;
 	private Runnable showError = () -> {
 	};
 	private Runnable onStart = () -> {
@@ -111,6 +112,7 @@ public final class FullScreen {
 		this.limitPicture = limitPicture;
 		this.toggleAdjust = toggleAdjust;
 		picture = activity.findViewById(R.id.preview);
+		filming = new Filming(activity, picture);
 		barsGround = activity.findViewById(R.id.full_screen_bars_ground);
 		barsGround.setBelow(bar.needsGroundBelow());
 		bar.setActions(this::end, toggleAdjust, () -> {
@@ -379,6 +381,23 @@ public final class FullScreen {
 		afterFirst = afterwards;
 	}
 
+	/**
+	 * Film the picture alone, touched as one likes, in a file called name:
+	 * {@link Filming#setOnFilm}. False where this device cannot.
+	 */
+	public boolean film(@NonNull String name) {
+		if (!filming.start(name)) {
+			return false;
+		}
+		start();
+		return true;
+	}
+
+	@NonNull
+	public Filming filming() {
+		return filming;
+	}
+
 	/** Give back what was in sight. */
 	public void end() {
 		if (!state.active) {
@@ -387,6 +406,7 @@ public final class FullScreen {
 		if (state.bar.isAside()) {
 			toggleAdjust.run();
 		}
+		filming.end();
 		state.active = false;
 		picture.holdAtSides(false);
 		holdOrientation();
