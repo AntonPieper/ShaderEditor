@@ -265,6 +265,36 @@ public class SearchCodeTest extends DrawerOnScreen {
 				"own.frag|// valueNoise"));
 	}
 
+	// A query no name matches: between a letter and its lines there is
+	// nothing but the reading of the texts.
+	@Test
+	public void theLinesStayWhileTheNextLetterIsSearched() throws IOException {
+		start();
+		file("a.frag", "// qqstays\n" + MAIN, 1);
+		openSearch();
+		search("qqstay");
+		until("a.frag|// qqstays");
+
+		Executor looks = FolderSource.LOOKS;
+		Deque<Runnable> jobs = new ArrayDeque<>();
+		FolderSource.LOOKS = jobs::add;
+		try {
+			search("qqstays");
+			// The names are answered; the texts are not read yet.
+			jobs.remove().run();
+			work();
+			assertEquals(List.of("a.frag|// qqstays"), code());
+			assertNull(browser.listing().notice());
+			while (!jobs.isEmpty()) {
+				jobs.remove().run();
+				work();
+			}
+		} finally {
+			FolderSource.LOOKS = looks;
+		}
+		assertEquals(List.of("a.frag|// qqstays"), code());
+	}
+
 	@Test
 	public void aLineOfCodeIsChosenAsItsFile() throws IOException {
 		start();

@@ -1081,7 +1081,15 @@ final class GoToFile {
 
 	private void answered(@NonNull Finding.Result answer, boolean partial,
 			boolean all) {
-		coded = all || !CodeSearch.searches(answer.query());
+		boolean searched = all || !CodeSearch.searches(answer.query());
+		// Nothing by name, and the texts are still read for this word: what
+		// stands stays until that has something, or the list would blink
+		// with every letter.
+		if (!searched && answer.count() == 0 && result != null &&
+				walk != null && !walk.stopped) {
+			return;
+		}
+		coded = searched;
 		boolean other = result == null ||
 				!result.query().equals(answer.query());
 		// The first one after a rotation goes back to where it was.
