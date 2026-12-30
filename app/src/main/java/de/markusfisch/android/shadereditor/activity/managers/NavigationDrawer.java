@@ -1674,7 +1674,8 @@ public class NavigationDrawer implements ShaderList {
 		zips.open(uri, null);
 	}
 
-	// Where New creates; the top before the library is known.
+	// Where New creates, but beside a shader and not inside its folder;
+	// the top before the library is known.
 	@NonNull
 	private Level unpackIn() {
 		Level shown = browser.level();
@@ -1683,7 +1684,7 @@ public class NavigationDrawer implements ShaderList {
 		}
 		return shown.key() != null && browser.listing() != null &&
 				!browser.listing().readOnly()
-				? shown
+				? outsideProject(shown)
 				: libraryKey != null ? Level.root(libraryKey) : Level.TOP;
 	}
 

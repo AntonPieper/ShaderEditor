@@ -5,6 +5,7 @@ import android.content.res.Resources;
 import android.text.Layout;
 import android.text.SpannableString;
 import android.text.Spanned;
+import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
@@ -36,7 +37,8 @@ import de.markusfisch.android.shadereditor.navigation.PathText;
  * nothing is cut. Up to half of the height there is it grows, only
  * beyond that it scrolls, with its end in sight. A tap on a part goes to
  * its level; the last part is the level shown, a heading and no button.
- * Over a page it is {@link #setOneLine one line} instead.
+ * Over a page it is {@link #setOneLine one line} instead, where a part
+ * that the edge would cut is shortened in its middle.
  */
 public class Breadcrumbs extends ScrollView {
 	/** Goes to the level of a part. */
@@ -135,6 +137,10 @@ public class Breadcrumbs extends ScrollView {
 				part.setOnClickListener(v -> listener.onGo(crumb.level()));
 				ViewCompat.setAccessibilityDelegate(part, BUTTON);
 			}
+			if (line != null) {
+				part.setSingleLine(true);
+				part.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+			}
 			row.addView(part);
 		}
 		toEnd = true;
@@ -162,7 +168,39 @@ public class Breadcrumbs extends ScrollView {
 											R.dimen.navigation_path_line))),
 					MeasureSpec.AT_MOST);
 		}
+		if (line != null) {
+			for (int i = 0; i < row.getChildCount(); ++i) {
+				TextView part = (TextView) row.getChildAt(i);
+				if (part.getMaxWidth() != Integer.MAX_VALUE) {
+					part.setMaxWidth(Integer.MAX_VALUE);
+				}
+			}
+		}
 		super.onMeasure(widthSpec, heightSpec);
+		if (line != null && shortenCut()) {
+			super.onMeasure(widthSpec, heightSpec);
+		}
+	}
+
+	// Where the one line, at its end, would cut a part above the level
+	// shown in two, that part is shortened in its middle instead, so that
+	// it starts at the edge.
+	private boolean shortenCut() {
+		int over = row.getMeasuredWidth() - getMeasuredWidth();
+		int end = 0;
+		for (int i = 0; over > 0 && i < row.getChildCount() - 1; ++i) {
+			TextView part = (TextView) row.getChildAt(i);
+			int start = end;
+			end += part.getMeasuredWidth();
+			if (end > over) {
+				if (start == over) {
+					return false;
+				}
+				part.setMaxWidth(end - over);
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@Override

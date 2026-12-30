@@ -31,6 +31,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.fakes.RoboCursor;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -44,6 +45,9 @@ import java.util.function.Supplier;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.navigation.Kept;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Zips;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
@@ -265,6 +269,36 @@ public class ZipOpeningTest {
 	public void forget() {
 		ReflectionHelpers.setStaticField(ZipOpening.class, "left", null);
 		ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
+	}
+
+	// Shared while the drawer shows the files of a shader, as of the one
+	// that was just shared.
+	@Test
+	public void theZipIsOfferedBesideTheShaderNotInItsFolder()
+			throws IOException {
+		File shader = new File(library(), "Aurora");
+		assertTrue(shader.mkdirs());
+		assertTrue(new File(shader, "main.frag").createNewFile());
+		NavigationDrawer drawer = (NavigationDrawer) drawer();
+		FolderBrowser browser = ReflectionHelpers.getField(drawer, "browser");
+		until("the library is known", () -> ReflectionHelpers.getField(drawer,
+				"libraryKey") != null);
+		String key = ReflectionHelpers.getField(drawer, "libraryKey");
+		ReflectionHelpers.callInstanceMethod(drawer, "reread",
+				ClassParameter.from(String.class, key),
+				ClassParameter.from(ProjectPath.class,
+						ProjectPath.of("Aurora/main.frag")));
+		browser.go(Level.folder(key, "Aurora"));
+		until("it is read", () -> browser.listing() != null &&
+				Kept.of(key).known != null &&
+				Kept.of(key).known.of("Aurora") != null);
+
+		share(tide());
+		awaitChooser();
+		inChooser(R.id.chooser_use).performClick();
+
+		until("unpacked", () -> new File(library(), "Low tide").exists());
+		assertFalse(new File(shader, "Low tide").exists());
 	}
 
 	private void share(byte[] zip) {

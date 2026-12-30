@@ -11,6 +11,7 @@ import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.HorizontalScrollView;
 import android.widget.TextView;
 
 import org.junit.Test;
@@ -90,5 +91,24 @@ public class PathLinesTest {
 			assertEquals("cut at " + font, line.length(),
 					text.getLineEnd(last));
 		}
+	}
+
+	// Over a page, at the largest font, the parent is shortened rather
+	// than cut off at the edge.
+	@Test
+	public void theOneLineCutsNoPartAtItsEdge() {
+		header(2, "ShaderEditor", "Meins.frag");
+		path.setOneLine();
+		path.show(List.of(new Crumb("ShaderEditor", Level.TOP),
+				new Crumb("Meins.frag2", Level.TOP)), level -> {
+		});
+		HorizontalScrollView scroll = (HorizontalScrollView) path.getChildAt(0);
+		parts = (ViewGroup) scroll.getChildAt(0);
+		lay();
+		TextView parent = (TextView) parts.getChildAt(0);
+		assertTrue(parent.getLeft() >= scroll.getScrollX());
+		assertTrue(parent.getLayout().getEllipsisCount(0) > 0);
+		TextView shown = (TextView) parts.getChildAt(1);
+		assertEquals(0, shown.getLayout().getEllipsisCount(0));
 	}
 }

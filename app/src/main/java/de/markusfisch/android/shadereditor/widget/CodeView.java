@@ -1689,6 +1689,22 @@ public class CodeView extends View {
 		docs.arrived();
 	}
 
+	// A finger can put the caret where the view, panned to the side for a
+	// longer line, does not show it: at the end of a short or empty one.
+	private void showHiddenCaret() {
+		Text text = document.text();
+		int head = document.selection().head();
+		float x = xOf(head);
+		if (x >= getScrollX() + textLeft(text.lineCount()) &&
+				x <= getScrollX() + getWidth() - insets.right) {
+			return;
+		}
+		if (fitsFromTheLineStart(text.lineOf(head))) {
+			scrollInside(0, getScrollY());
+		}
+		bringCaretIntoView();
+	}
+
 	// Before the view goes to x to show the caret at head.
 	private void holdSideways(int x, int head) {
 		int before = sidewaysBefore < 0 ? getScrollX() : sidewaysBefore;
@@ -3868,6 +3884,7 @@ public class CodeView extends View {
 		// First, so that what the tap's listener writes moves the caret too.
 		select(offset, offset, y);
 		tappedDx = page ? xOf(offset) - getScrollX() - x : 0;
+		showHiddenCaret();
 		OnTap heard = onTap;
 		if (heard != null && heard.onTap(offset)) {
 			return;
@@ -3966,6 +3983,7 @@ public class CodeView extends View {
 		if (touched == null) {
 			return;
 		}
+		showHiddenCaret();
 		showCaretHandle();
 		if (tapped && touched.isEmpty()) {
 			toggleToolbar();
