@@ -38,6 +38,7 @@ public class LibraryBundledUpdateTest {
 
 	private ProjectOnDisk disk;
 	private File root;
+	private WaitingUpdates updates;
 
 	private static File assets() {
 		return ExamplesTest.folder().getParentFile();
@@ -65,6 +66,7 @@ public class LibraryBundledUpdateTest {
 
 	// A project with a copy of drag@1.
 	private void open() throws IOException {
+		updates = new WaitingUpdates(new File("/updates"), new MemoryDisk());
 		File at = folder.newFolder();
 		disk = new ProjectOnDisk(at, Long.MAX_VALUE,
 				"Sunset/main.frag", "#include <drag/drag.glsl>\n" +
@@ -93,8 +95,8 @@ public class LibraryBundledUpdateTest {
 		assertTrue(new File(root, COPY + "/" + file).delete());
 	}
 
-	private DirectoryProjectFiles files() {
-		return new DirectoryProjectFiles(root);
+	private ProjectStore files() {
+		return WaitingUpdates.in(new DirectoryProjectFiles(root), updates);
 	}
 
 	private OpenProject.FolderTexts texts() {
@@ -134,19 +136,19 @@ public class LibraryBundledUpdateTest {
 		tune();
 		String mine = copy("drag.frag");
 		String tuned = copy("dragging.glsl");
-		LibraryUpdate.Side take = compare().take();
+		LibraryUpdate.Compared compared = compare();
+		LibraryUpdate.Side take = compared.take();
 		assertNull(take.refused());
 		assertEquals(Map.of("drag.frag", KEPT, "drag.glsl", CHANGES,
 				"dragging.glsl", MERGED, "read.glsl", NEW), take.files());
 		assertEquals(Set.of(), take.lost());
-		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(), take,
-				false);
+		UpdateLog applied = Applying.take(files(), compared, false);
 		assertEquals(mine, copy("drag.frag"));
 		assertEquals(now("drag.glsl"), copy("drag.glsl"));
 		assertEquals(edit(now("dragging.glsl"), "-dt / 0.047", "-dt / 0.1"),
 				copy("dragging.glsl"));
 		assertEquals(now("read.glsl"), copy("read.glsl"));
-		assertNull(applied.takeBack(files()));
+		assertNull(Applying.undo(files(), applied, COPY));
 		assertEquals(tuned, copy("dragging.glsl"));
 		assertNull(copy("read.glsl"));
 	}
@@ -156,13 +158,14 @@ public class LibraryBundledUpdateTest {
 		open();
 		put("dragging.glsl", edit(old("dragging.glsl"),
 				"#include \"drag.glsl\"", "#include \"mine.glsl\""));
-		LibraryUpdate.Side take = compare().take();
+		LibraryUpdate.Compared compared = compare();
+		LibraryUpdate.Side take = compared.take();
 		assertTrue(take.isOpen());
 		assertEquals("dragging.glsl", take.clashes().get(0).file());
 		assertEquals(Set.of(), take.lost());
 		String mine = copy("dragging.glsl");
 		assertThrows(LibraryAdding.Refused.class, () ->
-				LibraryUpdate.apply(files(), take, false));
+				Applying.take(files(), compared, false));
 		assertEquals(mine, copy("dragging.glsl"));
 	}
 
@@ -174,11 +177,12 @@ public class LibraryBundledUpdateTest {
 		delete("LICENSE");
 		// Unchanged in version 2, whose drag.glsl names it.
 		delete("drag.frag");
-		LibraryUpdate.Side take = compare().take();
+		LibraryUpdate.Compared compared = compare();
+		LibraryUpdate.Side take = compared.take();
 		assertFalse(take.files().containsKey("LICENSE"));
 		assertFalse(take.files().containsKey("mine.glsl"));
 		assertEquals(NEW, take.files().get("drag.frag"));
-		LibraryUpdate.apply(files(), take, false);
+		Applying.take(files(), compared, false);
 		assertNull(copy("LICENSE"));
 		assertEquals("float mine;\n", copy("mine.glsl"));
 		assertEquals(now("drag.frag"), copy("drag.frag"));
@@ -188,10 +192,10 @@ public class LibraryBundledUpdateTest {
 	public void aFileChangedWhileTheSheetIsOpenIsNotLost() throws Exception {
 		open();
 		tune();
-		LibraryUpdate.Side take = compare().take();
+		LibraryUpdate.Compared compared = compare();
 		put("drag.frag", "// later\n");
 		try {
-			LibraryUpdate.apply(files(), take, false);
+			Applying.take(files(), compared, false);
 			fail();
 		} catch (LibraryAdding.Refused e) {
 			assertEquals("// later\n", copy("drag.frag"));
@@ -237,19 +241,19 @@ public class LibraryBundledUpdateTest {
 		assertTrue(new File(root, COPY + "/drag.frag").renameTo(
 				new File(root, COPY + "/Drag.frag")));
 		Map<String, String> before = copies();
-		LibraryUpdate.Side take = compare().take();
+		LibraryUpdate.Compared compared = compare();
+		LibraryUpdate.Side take = compared.take();
 		assertEquals(GOES, take.files().get("READ.glsl"));
 		assertEquals(NEW, take.files().get("read.glsl"));
 		assertEquals(Set.of("READ.glsl", "Drag.frag"), take.lost());
-		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(), take,
-				true);
+		UpdateLog applied = Applying.take(files(), compared, true);
 		assertEquals(now("read.glsl"), copies().get("read.glsl"));
 		assertEquals(now("drag.frag"), copies().get("drag.frag"));
 		assertFalse(copies().containsKey("READ.glsl"));
 		assertEquals("float mine;\n", new String(Files.readAllBytes(
 				new File(root, take.keep() + "/READ.glsl").toPath()),
 				StandardCharsets.UTF_8));
-		assertNull(applied.takeBack(files()));
+		assertNull(Applying.undo(files(), applied, COPY));
 		assertEquals(before, copies());
 	}
 
@@ -273,9 +277,9 @@ public class LibraryBundledUpdateTest {
 						.toPath(), ("{\"libraries\": {\"drag\": " +
 						"\"shadereditor/drag@" + version + "\"}}\n")
 						.getBytes(StandardCharsets.UTF_8));
-				LibraryUpdate.Side take = compare().take();
-				if (take.changes()) {
-					LibraryUpdate.apply(files(), take, false);
+				LibraryUpdate.Compared compared = compare();
+				if (compared.take().changes()) {
+					Applying.take(files(), compared, false);
 				}
 				assertEquals(version + left, now("drag.glsl"),
 						copy("drag.glsl"));
@@ -318,27 +322,21 @@ public class LibraryBundledUpdateTest {
 		return copies;
 	}
 
-	// The manifest still says version 1, so the same merge runs again from
-	// the same base and comes to the same end.
 	@Test
-	public void cutOffAnywhereItRunsAgainToTheSameEnd() throws Exception {
+	public void cutOffAnywhereItGoesOnToTheSameEnd() throws Exception {
 		open();
 		tune();
-		LibraryUpdate.apply(files(), compare().take(), false);
+		Applying.take(files(), compare(), false);
 		Map<String, String> end = copies();
 		boolean killed = true;
 		for (int n = 0; killed; ++n) {
 			open();
 			tune();
 			try {
-				LibraryUpdate.apply(dying(n), compare().take(), false);
+				Applying.take(dying(n), compare(), false);
 				killed = false;
 			} catch (Killed e) {
-				LibraryUpdate.Side take = compare().take();
-				assertEquals("after " + n, Set.of(), take.lost());
-				if (take.changes()) {
-					LibraryUpdate.apply(files(), take, false);
-				}
+				Applying.goOn(files(), COPY);
 			}
 			assertEquals("after " + n, end, copies());
 		}

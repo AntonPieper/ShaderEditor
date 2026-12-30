@@ -252,6 +252,16 @@ public interface ProjectStore extends ProjectFiles {
 		return unsupported();
 	}
 
+	/**
+	 * The file at path if it is at expectedRevision, or, for null, the folder
+	 * there if it is empty; else it is refused as {@link Refusal#CONFLICT}.
+	 * Never with anything in it: a storage that cannot tell in one step
+	 * whether a folder is empty refuses it as {@link Refusal#UNSUPPORTED}.
+	 */
+	default Change delete(ProjectPath path, String expectedRevision) {
+		return unsupported();
+	}
+
 	private static Change unsupported() {
 		return new Refused(Refusal.UNSUPPORTED,
 				Said.of(Said.Kind.READ_ONLY_STORAGE));

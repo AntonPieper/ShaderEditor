@@ -251,6 +251,8 @@ public final class SafProjectFiles implements ProjectStore {
 			}
 			return new Done(ProjectFiles.revision(bytes));
 		} catch (IOException | RuntimeException e) {
+			// They may be what was wrong: the next look sees what is there.
+			forgetListings();
 			return refused(e);
 		}
 	}
@@ -600,11 +602,34 @@ public final class SafProjectFiles implements ProjectStore {
 		}
 	}
 
+	private interface Check {
+		// document is null where nothing is.
+		boolean goes(Document document) throws IOException;
+	}
+
 	@Override
 	public Change delete(ProjectPath path) {
+		return delete(path, document -> true);
+	}
+
+	// Of the document that goes, as a kept listing may name another. A
+	// provider deletes a folder with all that came into it.
+	@Override
+	public Change delete(ProjectPath path, String expectedRevision) {
+		return expectedRevision == null ? new Refused(Refusal.UNSUPPORTED,
+				Said.of(Said.Kind.STORAGE_CANNOT_DELETE, path.toString()))
+				: delete(path, document -> document != null &&
+						!document.folder() && isAt(resolver, document.id(),
+						expectedRevision));
+	}
+
+	private Change delete(ProjectPath path, Check check) {
 		try {
 			Document document = find(changeableRoot(), StoreProblem.segments(path));
-			if (document == null) {
+			if (!check.goes(document)) {
+				throw new StoreProblem(Refusal.CONFLICT,
+						Said.Kind.CHANGED_SINCE, path.toString());
+			} else if (document == null) {
 				throw new StoreProblem(Refusal.ABSENT, Said.Kind.NOTHING_THERE,
 						path.toString());
 			} else if (!offers(document, writable).delete()) {

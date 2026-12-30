@@ -12,6 +12,7 @@ import android.content.DialogInterface;
 import android.graphics.Bitmap;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CompoundButton;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
@@ -292,7 +293,7 @@ public class UpdateMergeTest {
 		Screens.until("the offer", () -> browser.listing() != null &&
 				browser.listing().intro() != null &&
 				browser.listing().intro().text().equals(
-						"An update of it waits"));
+						"An update or merge of it waits"));
 		assertTrue(browser.listing().intro().waits());
 		compare();
 		Screens.until("the question", () ->
@@ -343,7 +344,7 @@ public class UpdateMergeTest {
 		Screens.until("it is known what goes", () -> asks.getButton(
 				DialogInterface.BUTTON_POSITIVE).isEnabled());
 		assertTrue(asks.<TextView>findViewById(android.R.id.message).getText()
-				.toString().contains("The update you began goes too"));
+				.toString().contains("What you began to update or merge goes too"));
 		asks.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
 		until("both are gone", store ->
 				!new File(folder, "Sun/lib/noise").exists() &&
@@ -638,6 +639,117 @@ public class UpdateMergeTest {
 	private UpdateMerge merge() {
 		return ReflectionHelpers.getField(ReflectionHelpers.getField(
 				library(), "drawer"), "updateMerge");
+	}
+
+	// The copy and the library of one's own have something each.
+	private void ownLibrary() throws IOException {
+		write("Sun/shader-project.json",
+				"{\"libraries\": {\"noise\": \"../noise\"}}\n");
+		write(FILE, "float a;\nfloat mine;\nfloat z;\n");
+		write("noise/noise.glsl", "float a;\nfloat its;\nfloat z;\n");
+		write("noise/more.glsl", "float more;\n");
+		Screens.until("the library", () -> files().key() != null);
+		compare();
+		Screens.until("the sheet", () -> button(R.id.library_both) != null);
+	}
+
+	@Test
+	public void aCopyAndMyLibraryAreMergedIntoTheCopy() throws IOException {
+		ownLibrary();
+		assertEquals("Merge both\nThe result goes into Sun. " +
+						"My library stays as it is",
+				button(R.id.library_both).getText().toString());
+		button(R.id.library_both).performClick();
+		untilSheet("Decide");
+		button(R.id.library_apply).performClick();
+		shows(HIDDEN);
+		Screens.until("the bar", this::bar);
+		assertEquals("Sun", said(R.id.merge_bar_yours));
+		assertEquals("Library", said(R.id.merge_bar_theirs));
+		assertEquals("Both", said(R.id.merge_bar_both));
+		press(R.id.merge_bar_both);
+		assertEquals("On to the merge", said(R.id.merge_bar_next));
+		// It goes on where another screen left it.
+		screen.recreate();
+		shows(HIDDEN);
+		Screens.until("the bar", this::bar);
+		press(R.id.merge_bar_next);
+		untilSheet("Merge");
+		assertEquals(View.GONE, ShadowDialog.getLatestDialog().findViewById(
+				R.id.library_sides).getVisibility());
+		button(R.id.library_apply).performClick();
+		shows(FILE);
+		until("it is over", store -> !waits(store));
+		assertEquals("float a;\nfloat mine;\nfloat its;\nfloat z;\n",
+				read(FILE));
+		assertEquals("float more;\n", read("Sun/lib/noise/more.glsl"));
+		assertEquals("float a;\nfloat its;\nfloat z;\n",
+				read("noise/noise.glsl"));
+		untilMessage("Updated noise");
+		press(com.google.android.material.R.id.snackbar_action);
+		until("it waits again", UpdateMergeTest::waits);
+		Screens.until("the copy", () -> {
+			try {
+				return read(FILE).equals("float a;\nfloat mine;\nfloat z;\n");
+			} catch (IOException e) {
+				return false;
+			}
+		});
+	}
+
+	@Test
+	public void aTurnKeepsTheThirdChoiceAndTheOldFilesAreKept()
+			throws IOException {
+		ownLibrary();
+		button(R.id.library_both).performClick();
+		untilSheet("Decide");
+		Dialog before = ShadowDialog.getLatestDialog();
+		screen.recreate();
+		Screens.until("another sheet", () -> ShadowDialog.getLatestDialog() !=
+				before && button(R.id.library_both) != null);
+		untilSheet("Decide");
+		assertTrue(((CompoundButton) button(R.id.library_both)).isChecked());
+		button(R.id.library_apply).performClick();
+		shows(HIDDEN);
+		Screens.until("the bar", this::bar);
+		press(R.id.merge_bar_theirs);
+		press(R.id.merge_bar_next);
+		untilSheet("Merge");
+		assertTrue(((CompoundButton) button(R.id.library_keep)).isChecked());
+		button(R.id.library_apply).performClick();
+		until("it is over", store -> !waits(store));
+		assertEquals("float a;\nfloat its;\nfloat z;\n", read(FILE));
+		assertEquals("float a;\nfloat mine;\nfloat z;\n",
+				read("Sun/lib/noise old/noise.glsl"));
+	}
+
+	@Test
+	public void aMergeWithMyLibraryIsGivenUp() throws IOException {
+		ownLibrary();
+		button(R.id.library_both).performClick();
+		untilSheet("Decide");
+		button(R.id.library_apply).performClick();
+		shows(HIDDEN);
+		FolderBrowser browser = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(library(), "drawer"), "browser");
+		browser.go(Level.folder(files().key(), "Sun/lib/noise"));
+		Screens.until("the offer", () -> browser.listing() != null &&
+				browser.listing().intro() != null &&
+				browser.listing().intro().waits());
+		assertFalse(browser.listing().intro().published());
+		compare();
+		untilSheet("Decide");
+		assertEquals("Abort merge",
+				button(R.id.library_cancel).getText().toString());
+		button(R.id.library_cancel).performClick();
+		AlertDialog asks = (AlertDialog) ShadowDialog.getLatestDialog();
+		assertEquals("noise stays as it is. What you decided is lost.",
+				asks.<TextView>findViewById(android.R.id.message).getText()
+						.toString());
+		asks.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		shows(FILE);
+		until("it is gone", store -> !waits(store));
+		assertEquals("float a;\nfloat mine;\nfloat z;\n", read(FILE));
 	}
 
 	private void untilMessage(String says) {

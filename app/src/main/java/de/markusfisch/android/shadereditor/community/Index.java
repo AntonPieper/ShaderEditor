@@ -106,12 +106,6 @@ public final class Index {
 			String licence, int version, Zip zip, Map<String, String> needs,
 			boolean demo, String picture, Map<Integer, Zip> versions,
 			List<String> was) {
-		/** The same as it was in version, of which zip is the ZIP. */
-		Library at(int version, Zip zip) {
-			return new Library(id, name, author, licence, version, zip, needs,
-					demo, picture, versions, was);
-		}
-
 		/** Whether its folder was name before it was renamed. */
 		boolean hadName(String name) {
 			for (String id : was) {
