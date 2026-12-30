@@ -107,9 +107,36 @@ public class PathLinesTest {
 		lay();
 		TextView parent = (TextView) parts.getChildAt(0);
 		assertTrue(parent.getLeft() >= scroll.getScrollX());
-		assertTrue(parent.getLayout().getEllipsisCount(0) > 0);
+		assertTrue(parent.getText().toString().contains("\u2026"));
 		TextView shown = (TextView) parts.getChildAt(1);
 		assertEquals(0, shown.getLayout().getEllipsisCount(0));
+	}
+
+	// Android 6's own ellipsis lost the slash: the name is cut in the
+	// text itself, and the slash stands behind it.
+	@Test
+	@Config(sdk = 23)
+	public void aShortenedParentKeepsItsSlash() {
+		header(1.3f, "x");
+		path.setOneLine();
+		path.show(List.of(new Crumb("Eine sehr lange Sammlung von "
+				.repeat(30) + "Ordnernamen hier", Level.TOP),
+				new Crumb("innen", Level.TOP)), level -> {
+		});
+		parts = (ViewGroup) ((ViewGroup) path.getChildAt(0)).getChildAt(0);
+		lay();
+		TextView parent = (TextView) parts.getChildAt(0);
+		String text = parent.getText().toString();
+		assertTrue(text, text.contains("\u2026") &&
+				text.endsWith("\u00a0/\u202c"));
+		assertEquals(0, parent.getLayout().getEllipsisCount(0));
+		assertTrue(parent.getLayout().getLineWidth(0) <= parent.getWidth());
+		// Given the room again, it is whole again.
+		header.measure(View.MeasureSpec.makeMeasureSpec(5000,
+						View.MeasureSpec.EXACTLY),
+				View.MeasureSpec.makeMeasureSpec(700,
+						View.MeasureSpec.EXACTLY));
+		assertTrue(!parent.getText().toString().contains("\u2026"));
 	}
 
 	// Beside the signs the parent would be cut: the path takes the line
@@ -179,7 +206,7 @@ public class PathLinesTest {
 		ViewGroup both = (ViewGroup) ((ViewGroup) crumbs.getChildAt(0))
 				.getChildAt(0);
 		assertTrue(((View) crumbs.getParent()).getTop() > 0);
-		assertTrue(((TextView) both.getChildAt(0)).getLayout()
-				.getEllipsisCount(0) > 0);
+		assertTrue(((TextView) both.getChildAt(0)).getText().toString()
+				.contains("\u2026"));
 	}
 }

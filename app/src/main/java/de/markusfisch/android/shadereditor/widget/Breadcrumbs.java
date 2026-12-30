@@ -2,11 +2,6 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
 import android.content.res.Resources;
-import android.text.Layout;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.TextUtils;
-import android.text.style.ForegroundColorSpan;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -28,7 +23,6 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Level;
-import de.markusfisch.android.shadereditor.navigation.PathText;
 
 /**
  * The path to the level shown, whole, from the top: one part per level,
@@ -115,20 +109,10 @@ public class Breadcrumbs extends ScrollView {
 		for (int i = 0; i < count; ++i) {
 			Crumb crumb = crumbs.get(i);
 			boolean last = i == count - 1;
-			TextView part = (TextView) inflater.inflate(last
+			PathPart part = (PathPart) inflater.inflate(last
 					? R.layout.navigation_crumb_shown
 					: R.layout.navigation_crumb, row, false);
-			if (last) {
-				part.setText(PathText.part(crumb.name(), false));
-			} else {
-				SpannableString text = new SpannableString(
-						PathText.part(crumb.name(), true));
-				text.setSpan(new ForegroundColorSpan(dim),
-						PathText.separatorAt(crumb.name().length()),
-						text.length() - 1,
-						Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-				part.setText(text);
-			}
+			part.setName(crumb.name(), !last, dim);
 			part.setContentDescription(getContext().getString(
 					R.string.nav_path_part, crumb.name(), i + 1, count));
 			if (last) {
@@ -139,7 +123,6 @@ public class Breadcrumbs extends ScrollView {
 			}
 			if (line != null) {
 				part.setSingleLine(true);
-				part.setEllipsize(TextUtils.TruncateAt.MIDDLE);
 			}
 			row.addView(part);
 		}
@@ -159,10 +142,7 @@ public class Breadcrumbs extends ScrollView {
 	}
 
 	private int wholeWidth(int i) {
-		TextView part = (TextView) row.getChildAt(i);
-		return (int) Math.ceil(Layout.getDesiredWidth(part.getText(),
-				part.getPaint())) + part.getCompoundPaddingLeft() +
-				part.getCompoundPaddingRight();
+		return ((PathPart) row.getChildAt(i)).wholeWidth();
 	}
 
 	@Override
@@ -205,12 +185,12 @@ public class Breadcrumbs extends ScrollView {
 		for (int i = 0; i < parent; ++i) {
 			start += row.getChildAt(i).getMeasuredWidth();
 		}
-		TextView part = (TextView) row.getChildAt(parent);
+		PathPart part = (PathPart) row.getChildAt(parent);
 		int end = start + part.getMeasuredWidth();
 		if (start >= over || end <= over) {
 			return false;
 		}
-		part.setMaxWidth(end - over);
+		part.setMaxWidth(Math.max(end - over, part.leastWidth()));
 		return true;
 	}
 
