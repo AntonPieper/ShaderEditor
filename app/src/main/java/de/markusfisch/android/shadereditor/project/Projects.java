@@ -1395,7 +1395,7 @@ public final class Projects {
 			from = keptBy != null ? kept(keptBy) : null;
 		}
 		return from == null ? null : (to, entry) -> from.copyRunning(
-				from.open(entry), to, to.open(entry), file -> file);
+				from.open(entry), to, to.open(entry), file -> file, true);
 	}
 
 	/** The numbers chosen for a file of the library as it is saved. */
