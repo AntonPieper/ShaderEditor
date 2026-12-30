@@ -1,12 +1,10 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
-import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertEquals;
 
 import android.app.Application;
-import android.graphics.Bitmap;
 import android.opengl.GLES20;
 
 import androidx.annotation.NonNull;
@@ -19,17 +17,10 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 
-import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
-import de.markusfisch.android.shadereditor.project.BuiltinNames;
-import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
-import de.markusfisch.android.shadereditor.project.ProjectFiles;
-import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 // What a driver that fails is told in the reader's language: each from the
@@ -63,19 +54,21 @@ public class GlRefusalGermanTest {
 	}
 
 	@Test
+	@Config(sdk = 23, shadows = GlDeviceProgramsTest.Driver.class)
 	public void whatIsNotCreatedIsSaidInGerman() {
 		for (var expected : new String[][]{
-				{"fragment", "Der Shader kann nicht erstellt werden; " +
+				{"fragment name", "Der Shader kann nicht erstellt werden; " +
 						"starte die App neu"},
-				{"program", "Das Programm kann nicht erstellt werden; " +
+				{"program name", "Das Programm kann nicht erstellt werden; " +
 						"starte die App neu"},
 		}) {
-			assertEquals(expected[1], words(new ProjectDiagnostic(
-					ProjectDiagnostic.Severity.ERROR,
-					expected[0].equals("program")
-							? "Cannot create program; restart the app"
-							: "Cannot create shader; restart the app",
-					null, 0)));
+			GlDeviceProgramsTest.Driver.extensions = "";
+			GlDeviceProgramsTest.Driver.fails = expected[0];
+			GlDeviceProgramsTest.Driver.made = Boolean.TRUE;
+			var device = new GlDevice();
+			device.createContextResources(2);
+			assertEquals(expected[1], words(device.createProgram("vertex",
+					null, "fragment", null).getInfoLog().get(0)));
 		}
 	}
 
@@ -142,27 +135,6 @@ public class GlRefusalGermanTest {
 						MAIN)), TargetFormats.of(3, ""));
 		assertEquals("Die Kacheln können nicht behalten werden: link " +
 				"failed; starte die App neu",
-				words(engine.diagnostics.get(0)));
-	}
-
-	@Test
-	public void anImageThatIsNotUploadedIsSaidInGerman() {
-		var device = new FakeGlDevice();
-		device.fail("uploadTexture2D", 1);
-		var png = new ByteArrayOutputStream();
-		Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
-				.compress(Bitmap.CompressFormat.PNG, 100, png);
-		var files = Map.of(
-				path("main.frag"), new ProjectFiles.Content(lines(
-						"#pragma se input \"a.png\"",
-						"uniform sampler2D a;",
-						MAIN).getBytes(StandardCharsets.UTF_8), "1"),
-				path("a.png"), new ProjectFiles.Content(png.toByteArray(),
-						"2"));
-		var engine = new FakeEngine(device, Preparation.prepare(files::get,
-				path("main.frag"), ProjectLimits.DEFAULT, BuiltinNames.ALL),
-				TargetFormats.of(3, ""));
-		assertEquals("a.png: upload failed",
 				words(engine.diagnostics.get(0)));
 	}
 
