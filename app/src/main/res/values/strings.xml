@@ -1316,6 +1316,9 @@
 	<string name="share_without_state">Share without the state</string>
 	<string name="share_state_too_many_parts">The world has too many parts</string>
 	<string name="share_state_too_much">%1$s, too much for one file</string>
+	<string name="states_writing">Writing the state…</string>
+	<string name="states_taking_in">Taking in the state…</string>
+	<string name="states_cancelled_shader">The shader was added without its state.</string>
 	<string name="states_not_taken">State not taken in: %1$s</string>
 	<string name="said_state_damaged">the state in it is damaged</string>
 	<string name="said_no_state_to_send">the shader does not run, or this state has no picture that fits it</string>
@@ -1459,6 +1462,30 @@
 	<string name="said_folder_closed">the folder was closed</string>
 	<string name="said_out_of_memory">it does not fit into memory</string>
 	<string name="said_nothing_created">nothing can be created in this folder</string>
+	<string name="said_not_open_in_editor">not open in the editor</string>
+	<string name="said_not_a_shader">%1$s is no shader</string>
+	<string name="said_not_in_project">This file is in no project: a main.frag or shader-project.json in a folder makes it one</string>
+	<string name="said_names_no_library">%1$s names no library of yours for it</string>
+	<string name="said_folder_loading">the folder is still loading, try again</string>
+	<string name="said_storage_no_answer">the storage did not answer</string>
+	<string name="said_move_needs_android_7">moving needs Android 7</string>
+	<string name="said_storage_would_not_delete">the storage refused</string>
+	<string name="said_app_storage_not_written">the app\'s storage cannot be written</string>
+	<string name="said_too_many_to_send">these are more than %1$s files</string>
+	<string name="said_manifest_version">Unsupported projectVersion %1$s, this app reads version 1; update the app; if no newer app wrote this, write 1</string>
+	<string name="said_manifest_entry_path">Invalid entry: %1$s</string>
+	<string name="said_manifest_libraries">\"libraries\" must be an object, found %1$s; write \"name\": \"source\" pairs between { and }</string>
+	<string name="said_manifest_folder">\"%1$s\" is not the name of a folder in lib/; use a plain folder name, not hidden</string>
+	<string name="said_manifest_library_twice">Duplicate library \"%1$s\"; delete one of the two entries</string>
+	<string name="said_manifest_key_twice">Duplicate key \"%1$s\"; delete one of the two</string>
+	<string name="said_manifest_nested">It is nested too deeply; remove some brackets</string>
+	<string name="said_manifest_control">Control character in string; remove it or close the quote</string>
+	<string name="said_manifest_escape">Invalid escape sequence in string; write \\\\ for a backslash</string>
+	<string name="said_manifest_end">The file ends too early; add what is missing</string>
+	<string name="said_manifest_list_comma">Expected \',\' or \']\'</string>
+	<string name="said_storage_did_not_rename">the storage did not rename it to %1$s</string>
+	<string name="said_storage_did_not_move">the storage did not move it</string>
+	<string name="said_line_says">%1$s line %2$s: %3$s</string>
 	<string name="said_no_room_to_copy">there is no room to copy it</string>
 	<string name="said_not_listed_name">%1$s cannot be listed</string>
 	<string name="said_name_not_copied">%1$s: its name cannot be copied</string>
@@ -1560,6 +1587,7 @@
 	<string name="said_made_newer">it was made by a newer version of ShaderEditor (format %1$s)</string>
 	<string name="said_library_empty">the library holds no files</string>
 	<string name="said_no_room_for_more">%1$s, and this phone has no room for more</string>
+	<string name="said_needs_room">it needs %1$s of free space</string>
 	<string name="said_old_lines_apart">its lines cannot be told apart after conversion</string>
 	<string name="said_old_rewritten">line %1$s has the character %2$s in text the conversion rewrites</string>
 	<string name="said_old_outside">line %1$s has the character %2$s and is not part of the converted shader</string>
@@ -1856,6 +1884,7 @@
 	<string name="said_world_step">The window would move by %1$s pixels at once so that this pass moves by whole ones, and 32 is the most: write a scale such as 0.5, 0.25 or 0.125</string>
 	<string name="said_world_step_axis">The window would move by %1$s pixels at once so that this pass moves by whole ones in %2$s, and 32 is the most: write a scale such as 0.5x0.25 or 0.25x0.125</string>
 	<string name="said_world_whole">The window moves by %1$s pixels, so that the smaller passes of its size move by whole ones: size= and world= need multiples of %1$s</string>
+	<string name="said_world_named">%1$s, which another pass takes its size from, has to be a whole number of pixels: size= needs multiples of %2$s</string>
 	<string name="said_window_pass">window= needs another pass of one pixel, size=1x1, with one output, out highp uvec2: the lower left corner. %1$s is none</string>
 	<string name="said_world_start">In a world an output starts as a shader of its size, which draws new land by origin, and %1$s is none: that needs size=\"%2$s\"</string>
 	<string name="said_world_full">The world keeps %1$s MB in memory: what was left longest ago is forgotten</string>
@@ -1885,7 +1914,9 @@
 	<string name="said_sound_all_heard">A sound cannot read all that was heard; the block of samples before is se input self frame=previous</string>
 	<string name="said_sound_hears_it">A sound cannot read the %1$s, which would hear it; read it in a pass of the picture</string>
 	<string name="said_sound_no_camera_it">A sound cannot read the camera, remove it</string>
-	<string name="said_sound_no_passes">A sound reads pictures and texts but no passes; the block of samples before is se input self frame=previous</string>
+	<string name="said_sound_pass_frame">A sound reads the picture finished last, remove frame=</string>
+	<string name="said_sound_reads_black">%1$s reads black in a sound: this device does not hand on what a pass draws</string>
+	<string name="said_sound_reads_large">%1$s is %2$s KB of the %3$s KB this sound reads of a frame, and it can read %4$s KB: read it through a smaller pass</string>
 	<string name="said_is_model">%1$s is a model, which this version does not use yet; it cannot be an input</string>
 	<string name="said_without_quotes">%1$s (the %2$s is read without quotes)</string>
 	<string name="said_neither">%1$s is neither a picture (PNG, JPEG) nor text</string>

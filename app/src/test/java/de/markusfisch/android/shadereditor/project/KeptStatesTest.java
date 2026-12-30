@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 // Several states of a shader: each is whole or as it was.
 public class KeptStatesTest {
@@ -231,7 +232,8 @@ public class KeptStatesTest {
 		assertSlot(8);
 		File out = new File(folder.getRoot(), "out");
 		assertEquals(List.of(SAND), List.copyOf(kept.export(open(POND), 1,
-				Set.of(SAND, SLOT), "Pond", out).values().keySet()));
+				Set.of(SAND, SLOT), "Pond", out,
+				new AtomicBoolean()).values().keySet()));
 
 		kept.leave(open(POND), false);
 		assertTrue(kept.read(open(POND)).values().isEmpty());

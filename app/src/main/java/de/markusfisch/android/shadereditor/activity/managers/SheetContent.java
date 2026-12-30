@@ -269,41 +269,47 @@ public final class SheetContent {
 		int visibility = opened.isEmpty() ? View.GONE : View.VISIBLE;
 		find(R.id.sheet_seen_head).setVisibility(visibility);
 		find(R.id.sheet_seen_scroll).setVisibility(visibility);
+		// The same shaders keep their tiles: one made anew under a finger
+		// would not get the tap, and a picture can be read at any time.
 		if (same(opened, shown)) {
+			List<Projects.Seen> before = shown;
+			shown = List.copyOf(opened);
+			for (int i = 0; i < shown.size(); ++i) {
+				if (!Objects.equals(before.get(i).shot(), shown.get(i).shot())) {
+					showPicture(seen.getChildAt(i), shown.get(i));
+				}
+			}
 			nameSeen();
 			return;
 		}
 		shown = List.copyOf(opened);
 		seen.removeAllViews();
 		LayoutInflater inflater = activity.getLayoutInflater();
-		for (Projects.Seen one : shown) {
+		for (int i = 0; i < shown.size(); ++i) {
+			// What the tile stands for, as last read.
+			int index = i;
 			View tile = inflater.inflate(R.layout.sheet_seen_tile, seen, false);
 			tile.<FileNameView>findViewById(R.id.seen_name).setTwoLines(true);
-			byte[] png = one.png();
-			if (png != null) {
-				((ImageView) tile.findViewById(R.id.seen_picture))
-						.setImageBitmap(BitmapFactory.decodeByteArray(png, 0,
-								png.length));
-			}
+			showPicture(tile, shown.get(i));
 			tile.setOnLongClickListener(v -> {
-				choose(one);
+				choose(shown.get(index));
 				return true;
 			});
 			tile.setOnKeyListener((v, code, event) -> {
 				if (code == KeyEvent.KEYCODE_SPACE && event.getAction() ==
 						KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-					choose(one);
+					choose(shown.get(index));
 				}
 				return code == KeyEvent.KEYCODE_SPACE;
 			});
 			tile.setOnClickListener(v -> {
 				if (choice != null && choice.isOn()) {
-					choose(one);
+					choose(shown.get(index));
 					return;
 				}
 				close.run();
 				if (subject != null) {
-					subject.open(one);
+					subject.open(shown.get(index));
 				}
 			});
 			ViewCompat.setAccessibilityDelegate(tile,
@@ -320,13 +326,22 @@ public final class SheetContent {
 							activity.getString(R.string.nav_choose)));
 					boolean on = choice != null && choice.isOn();
 					info.setCheckable(on);
-					info.setChecked(on && choice.has(one));
+					info.setChecked(on && choice.has(shown.get(index)));
 				}
 			});
 			seen.addView(tile);
 		}
 		nameSeen();
 		choiceChanged();
+	}
+
+	private static void showPicture(@NonNull View tile,
+			@NonNull Projects.Seen one) {
+		byte[] png = one.png();
+		((ImageView) tile.findViewById(R.id.seen_picture)).setImageBitmap(
+				png != null
+						? BitmapFactory.decodeByteArray(png, 0, png.length)
+						: null);
 	}
 
 	/** Calls the tiles as what the folders hold says now; reads nothing. */
@@ -357,8 +372,7 @@ public final class SheetContent {
 		boolean same = a.size() == b.size();
 		for (int i = 0; same && i < a.size(); ++i) {
 			same = a.get(i).id().equals(b.get(i).id()) &&
-					a.get(i).path().equals(b.get(i).path()) &&
-					Objects.equals(a.get(i).shot(), b.get(i).shot());
+					a.get(i).path().equals(b.get(i).path());
 		}
 		return same;
 	}

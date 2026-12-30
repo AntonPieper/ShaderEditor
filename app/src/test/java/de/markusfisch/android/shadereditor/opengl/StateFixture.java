@@ -131,12 +131,18 @@ abstract class StateFixture {
 		return device.texels.get(draw.units().values().iterator().next());
 	}
 
-	// The engine of the view a turn makes.
+	// The view a turn makes goes on with the engine and its context.
 	@NonNull
 	ShaderEngine turn() {
-		engine = engine();
-		engine.onContextCreated(glesVersion);
-		engine.onSurfaceChanged(4, 8);
+		return turn(4, 8);
+	}
+
+	@NonNull
+	ShaderEngine turn(int width, int height) {
+		engine.endScreen();
+		engine.leaveScreen();
+		now += SECOND;
+		engine.onSurfaceChanged(width, height);
 		return engine;
 	}
 

@@ -714,7 +714,7 @@ public class DeleteWaitsTest {
 	}
 
 	private static void waited() {
-		main().idleFor(Duration.ofMillis(FolderActions.ANSWERS_MS));
+		main().idleFor(Duration.ofMillis(FolderActions.answersMs));
 	}
 
 	private static AlertDialog latest() {

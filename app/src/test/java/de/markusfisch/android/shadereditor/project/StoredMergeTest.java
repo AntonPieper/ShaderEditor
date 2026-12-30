@@ -869,6 +869,75 @@ public class StoredMergeTest {
 				StoredMerge.name("2")));
 	}
 
+	// Where a side holds a line that also stands behind the conflict, a
+	// blank one or "}", comparing the texts alone pairs the two.
+	@Test
+	public void noLineCrossesTheEndOfAnOpenConflict() {
+		// The blank line that ends the file's side is the one that stored
+		// has behind what it added.
+		assertAllYours("b1\n", "", "b1\n", "\nt2\n", "\n\t\nt2\nz3");
+		// Yours begins with the blank line that stands behind the conflict.
+		assertAllYours("\nm\n}\n\nz", "\nz", "\nm\n}\n", "x\n", "\nx\nz");
+		// The file has its blank line before its side or behind it, at the
+		// same cost: what may belong to the conflict is asked about.
+		assertAllYours("m\n\nz", "\nz", "m\n", "x\n", "\na\nx\nz");
+	}
+
+	// Two functions change places in the file: front and back each keep
+	// another one, and a conflict that takes both asks about half the file.
+	@Test
+	public void functionsThatChangePlacesDoNotWidenAConflict() {
+		String head = function("h", 5);
+		String a = function("a", 20);
+		String b = function("b", 20);
+		String tail = function("t", 5);
+		for (String line : new String[]{"\ta7;\n", "\tb7;\n"}) {
+			String read = head + a + b + tail;
+			int at = read.substring(0, read.indexOf(line)).split("\n").length;
+			Document merged = new Document(Text.of(read.replace(line,
+					"<<<<<<< yours " + at + ",1\nown;\n=======\n" + line +
+							">>>>>>> " + StoredMerge.name("1") + "\n")));
+			for (Document.Change change : StoredMerge.merge(merged.text(), "1",
+					true, Text.of(read), Text.of(head + b + a + tail), "2")
+					.changes()) {
+				merged.replace(change.start(), change.start() +
+						change.removed().length(), change.inserted());
+			}
+			Conflicts open = Conflicts.of(merged.text(),
+					StoredMerge.name("2"));
+			assertEquals(1, open.count());
+			// Not more than one function, as comparing from one end asks.
+			int asked = open.get(0).end() - open.get(0).start() - 2;
+			assertTrue(line + asked, asked <= 20);
+		}
+	}
+
+	private static String function(String name, int lines) {
+		StringBuilder text = new StringBuilder("float " + name + "() {\n");
+		for (int i = 0; i < lines - 2; ++i) {
+			text.append("\t").append(name).append(i).append(";\n");
+		}
+		return text.append("}\n").toString();
+	}
+
+	// Merge again over one conflict, open since the file had file in place
+	// of nothing before read, and take yours.
+	private static void assertAllYours(String expected, String read,
+			String yours, String file, String stored) {
+		int lines = file.split("\n", -1).length - 1;
+		Document merged = new Document(Text.of("<<<<<<< yours 0," + lines +
+				"\n" + yours + "=======\n" + file + ">>>>>>> " +
+				StoredMerge.name("1") + "\n" + read));
+		for (Document.Change change : StoredMerge.merge(merged.text(), "1",
+				true, Text.of(file + read), Text.of(stored), "2").changes()) {
+			merged.replace(change.start(), change.start() +
+					change.removed().length(), change.inserted());
+		}
+		Conflicts open = Conflicts.of(merged.text(), StoredMerge.name("2"));
+		open.decide(merged, 0, open.count(), Side.OURS, false);
+		assertEquals(expected, merged.text().toString());
+	}
+
 	// Though the one below, a deletion, has no place that is known.
 	@Test
 	public void askedAgainAboveADeletionYoursIsYoursAlone()

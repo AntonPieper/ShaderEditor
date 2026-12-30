@@ -579,10 +579,12 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public boolean share(@Nullable SharedState.Outgoing state) {
+					public boolean share(@Nullable SharedState.Outgoing state,
+							@Nullable LongWait waits) {
 						if (open instanceof ProjectFile file) {
-							return share.share(file, files.key(), state);
+							return share.share(file, files.key(), state, waits);
 						} else if (state != null) {
+							waits.end();
 							state.discard();
 						}
 						return true;

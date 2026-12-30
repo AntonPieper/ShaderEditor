@@ -650,24 +650,38 @@ final class PassGraph {
 			}
 		}
 		// A pass only named on the way has a whole size, though it never
-		// moves.
+		// moves. All of them are in need, or the size it asks for is refused
+		// again.
+		boolean odd = (size.width() % step | size.height() % step) != 0;
 		long need = step;
+		Node unwhole = null;
 		for (Node node : nodes) {
 			// Above the world there is no share of it.
 			for (Node of = problem == null && node != world &&
 					share(node) != null ? node.sized : null;
 					of != null && of != world; of = of.sized) {
 				long[][] share = share(of);
+				long part = lcm(share[0][1], share[1][1]);
+				need = lcm(need, part);
 				if ((size.width() % share[0][1] |
-						size.height() % share[1][1]) != 0) {
-					need = lcm(need, lcm(share[0][1], share[1][1]));
+						size.height() % share[1][1]) != 0 ||
+						odd && step % part != 0) {
+					unwhole = of;
 				}
 			}
 		}
-		if (problem == null && (need != step || (size.width() % step |
-				size.height() % step | whole.width() % step |
-				whole.height() % step) != 0)) {
-			problem = Said.of(Said.Kind.WORLD_WHOLE, need);
+		if (problem == null && unwhole != null) {
+			// need is a multiple of step, so size= is told once; world= is
+			// not the named pass's matter.
+			problem = Said.of(Said.Kind.WORLD_NAMED, unwhole.file.toString(),
+					need);
+			if ((whole.width() % step | whole.height() % step) != 0) {
+				error(said.file(), said.line(),
+						Said.of(Said.Kind.WORLD_WHOLE, step));
+			}
+		} else if (problem == null && (odd ||
+				(whole.width() % step | whole.height() % step) != 0)) {
+			problem = Said.of(Said.Kind.WORLD_WHOLE, step);
 		}
 		if (problem != null) {
 			error(said.file(), said.line(), problem);
@@ -896,8 +910,9 @@ final class PassGraph {
 		}
 	}
 
-	// The shader se sound names in the file that runs: its inputs
-	// are pictures and its own block before. A pass that another reads
+	// The shader se sound names in the file that runs: its inputs are
+	// pictures, texts, its own block before and passes of the picture, which
+	// are drawn for it where nothing else reads them. A pass that another reads
 	// keeps its own line for when it runs itself.
 	private void findSound() {
 		HostDirectives.Reference from = entry.source != null
@@ -977,14 +992,12 @@ final class PassGraph {
 			Said why = notInASound(node, input);
 			if (why != null) {
 				error(input.file(), input.line(), why);
-			} else if (input.as() != null && input.source() != null &&
-					pictures.contains(input.source())) {
-				error(input.file(), input.line(),
-						pictureAs(input.as(), input.source()));
 			}
-			Node self = input.isSelf() ? node : null;
-			node.inputs.add(new Edge(input, self, check(node, input, self)));
-			node.history |= self != null;
+			Node producer = why != null ? null : input.isSelf() ? node
+					: source(input.source(), input.file(), input.line(), input);
+			node.inputs.add(new Edge(input, producer,
+					check(node, input, producer)));
+			node.history |= producer == node;
 		}
 		sayAtTheInclude(node.source, problems);
 		addBackbuffer(node);
@@ -1018,22 +1031,15 @@ final class PassGraph {
 			return Said.of(Said.Kind.SOUND_HEARS_IT, input.word());
 		} else if (input.texture() == TextureKind.EXTERNAL) {
 			return Said.of(Said.Kind.SOUND_NO_CAMERA_IT);
-		} else if (input.source() == null) {
+		} else if (input.source() == null || input.readsText()) {
 			return null;
+		} else if (node.file.equals(input.source())) {
+			return Said.of(Said.Kind.READS_ITSELF_PREVIOUS,
+					input.source().toString());
 		}
-		ProjectFiles.Read read = files.read(input.source());
-		if (!(read instanceof ProjectFiles.Content content)) {
-			return CapturedFiles.said(input.source(), read);
-		}
-		FileKind kind = FileKind.of(content.bytes());
-		if (kind == FileKind.PICTURE) {
-			pictures.add(input.source());
-			return null;
-		} else if (kind == FileKind.TEXT && input.readsText()) {
-			texts.add(input.source());
-			return null;
-		}
-		return Said.of(Said.Kind.SOUND_NO_PASSES);
+		// The picture finished last is the only one there is.
+		return input.frame() != null
+				? Said.of(Said.Kind.SOUND_PASS_FRAME) : null;
 	}
 
 	// The file at path, null for none, when one is there, readable or not.
@@ -1449,6 +1455,14 @@ final class PassGraph {
 		Deque<Node> queue = new ArrayDeque<>();
 		entry.perFrame = true;
 		queue.add(entry);
+		if (sound != null) {
+			for (Edge edge : sound.inputs) {
+				if (edge.producer != null && edge.producer != sound) {
+					edge.producer.perFrame = true;
+					queue.add(edge.producer);
+				}
+			}
+		}
 		while (!queue.isEmpty()) {
 			Node drawn = queue.remove();
 			if (drawn.window != null && !drawn.window.perFrame) {
@@ -1502,9 +1516,10 @@ final class PassGraph {
 		}
 		List<Node> sorted = new ArrayList<>(nodes);
 		Collections.sort(sorted, BY_PATH);
-		// Passes are few, so scan for the first ready one by path; a loop
-		// that was begun is finished first.
-		List<Node> order = new ArrayList<>();
+		// Scan for the first ready one by path; a loop that was begun is
+		// finished first. A set, as it is asked for every link of every node
+		// at every place: a list took most of the time of 500 passes.
+		Set<Node> order = new LinkedHashSet<>();
 		RenderPlan.Loop begun = null;
 		while (order.size() < sorted.size()) {
 			Node next = null;
@@ -1518,11 +1533,11 @@ final class PassGraph {
 			order.add(next);
 			begun = next.loop;
 		}
-		return order;
+		return new ArrayList<>(order);
 	}
 
 	private static boolean ready(Node node, Map<Node, Set<Link>> links,
-			List<Node> placed) {
+			Set<Node> placed) {
 		for (Link link : out(links, node)) {
 			if (!placed.contains(link.to)) {
 				return false;

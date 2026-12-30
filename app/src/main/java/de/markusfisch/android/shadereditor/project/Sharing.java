@@ -348,11 +348,15 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				library, quality, app, time, null);
 	}
 
-	/** As write(), with a state of the shader in it. */
+	/**
+	 * As write(), with a state of the shader in it, which is given up, with
+	 * nothing left, once it is not wanted any more.
+	 */
 	public File write(File shared, String name, String project,
 			LibrarySettings library, float quality, String app, long time,
-			SharedState.Outgoing state) throws IOException {
-		return write(null, List.of(), () -> true, shared, name, project,
+			SharedState.Outgoing state, ShareList.Wanted wanted)
+			throws IOException {
+		return write(null, List.of(), wanted, shared, name, project,
 				library, quality, app, time, state);
 	}
 

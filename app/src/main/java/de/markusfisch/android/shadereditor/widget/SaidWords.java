@@ -192,6 +192,26 @@ public final class SaidWords {
 			case FOLDER_CLOSED -> R.string.said_folder_closed;
 			case OUT_OF_MEMORY -> R.string.said_out_of_memory;
 			case NOTHING_CREATED -> R.string.said_nothing_created;
+			case NOT_OPEN_IN_EDITOR ->
+					R.string.said_not_open_in_editor;
+			case NOT_A_SHADER ->
+					R.string.said_not_a_shader;
+			case NOT_IN_PROJECT ->
+					R.string.said_not_in_project;
+			case NAMES_NO_LIBRARY ->
+					R.string.said_names_no_library;
+			case FOLDER_LOADING ->
+					R.string.said_folder_loading;
+			case STORAGE_NO_ANSWER ->
+					R.string.said_storage_no_answer;
+			case MOVE_NEEDS_ANDROID_7 ->
+					R.string.said_move_needs_android_7;
+			case STORAGE_WOULD_NOT_DELETE ->
+					R.string.said_storage_would_not_delete;
+			case APP_STORAGE_NOT_WRITTEN ->
+					R.string.said_app_storage_not_written;
+			case TOO_MANY_TO_SEND ->
+					R.string.said_too_many_to_send;
 			case NO_ROOM_TO_COPY -> R.string.said_no_room_to_copy;
 			case NOT_LISTED_NAME -> R.string.said_not_listed_name;
 			case NAME_NOT_COPIED -> R.string.said_name_not_copied;
@@ -219,6 +239,7 @@ public final class SaidWords {
 			case NEEDS_ADDED -> R.string.said_needs_added;
 			case NEEDS_FIRST -> R.string.said_needs_first;
 			case LINE_WRONG -> R.string.said_line_wrong;
+			case LINE_SAYS -> R.string.said_line_says;
 			case SAVE_FIRST -> R.string.said_save_first;
 			case OUTSIDE_LIBRARY -> R.string.said_outside_library;
 			case OTHER_SOURCE -> R.string.said_other_source;
@@ -293,6 +314,7 @@ public final class SaidWords {
 			case MADE_NEWER -> R.string.said_made_newer;
 			case LIBRARY_EMPTY -> R.string.said_library_empty;
 			case NO_ROOM_FOR_MORE -> R.string.said_no_room_for_more;
+			case NEEDS_ROOM -> R.string.said_needs_room;
 			case OLD_LINES_APART -> R.string.said_old_lines_apart;
 			case OLD_REWRITTEN -> R.string.said_old_rewritten;
 			case OLD_OUTSIDE -> R.string.said_old_outside;
@@ -591,6 +613,7 @@ public final class SaidWords {
 			case WORLD_STEP -> R.string.said_world_step;
 			case WORLD_STEP_AXIS -> R.string.said_world_step_axis;
 			case WORLD_WHOLE -> R.string.said_world_whole;
+			case WORLD_NAMED -> R.string.said_world_named;
 			case WINDOW_PASS -> R.string.said_window_pass;
 			case WORLD_START -> R.string.said_world_start;
 			case WORLD_FULL -> R.string.said_world_full;
@@ -620,7 +643,9 @@ public final class SaidWords {
 			case SOUND_ALL_HEARD -> R.string.said_sound_all_heard;
 			case SOUND_HEARS_IT -> R.string.said_sound_hears_it;
 			case SOUND_NO_CAMERA_IT -> R.string.said_sound_no_camera_it;
-			case SOUND_NO_PASSES -> R.string.said_sound_no_passes;
+			case SOUND_PASS_FRAME -> R.string.said_sound_pass_frame;
+			case SOUND_READS_BLACK -> R.string.said_sound_reads_black;
+			case SOUND_READS_LARGE -> R.string.said_sound_reads_large;
 			case IS_MODEL -> R.string.said_is_model;
 			case WITHOUT_QUOTES -> R.string.said_without_quotes;
 			case NEITHER -> R.string.said_neither;
@@ -724,6 +749,21 @@ public final class SaidWords {
 			case MANIFEST_KEY -> R.string.said_manifest_key;
 			case MANIFEST_ENTRY -> R.string.said_manifest_entry;
 			case MANIFEST_LIBRARY -> R.string.said_manifest_library;
+			case MANIFEST_VERSION -> R.string.said_manifest_version;
+			case MANIFEST_ENTRY_PATH -> R.string.said_manifest_entry_path;
+			case MANIFEST_LIBRARIES -> R.string.said_manifest_libraries;
+			case MANIFEST_FOLDER -> R.string.said_manifest_folder;
+			case MANIFEST_LIBRARY_TWICE -> R.string.said_manifest_library_twice;
+			case MANIFEST_KEY_TWICE -> R.string.said_manifest_key_twice;
+			case MANIFEST_NESTED -> R.string.said_manifest_nested;
+			case MANIFEST_CONTROL -> R.string.said_manifest_control;
+			case MANIFEST_ESCAPE -> R.string.said_manifest_escape;
+			case MANIFEST_END -> R.string.said_manifest_end;
+			case MANIFEST_LIST_COMMA -> R.string.said_manifest_list_comma;
+			case STORAGE_DID_NOT_RENAME ->
+					R.string.said_storage_did_not_rename;
+			case STORAGE_DID_NOT_MOVE ->
+					R.string.said_storage_did_not_move;
 			case REASON -> R.string.said_reason;
 		};
 	}

@@ -1266,6 +1266,9 @@
 	<string name="share_without_state">不含狀態分享</string>
 	<string name="share_state_too_many_parts">世界的分塊太多</string>
 	<string name="share_state_too_much">%1$s，一個檔案裝不下</string>
+	<string name="states_writing">正在寫入狀態…</string>
+	<string name="states_taking_in">正在匯入狀態…</string>
+	<string name="states_cancelled_shader">已新增著色器，但未附狀態。</string>
 	<string name="states_not_taken">未接收狀態：%1$s</string>
 	<string name="said_state_damaged">其中的狀態已損毀</string>
 	<string name="said_no_state_to_send">著色器未執行，或此狀態中沒有與其相符的畫面</string>
@@ -1409,6 +1412,30 @@
 	<string name="said_folder_closed">資料夾已關閉</string>
 	<string name="said_out_of_memory">記憶體放不下</string>
 	<string name="said_nothing_created">無法在此資料夾中建立內容</string>
+	<string name="said_not_open_in_editor">未在編輯器中開啟</string>
+	<string name="said_not_a_shader">%1$s 不是著色器</string>
+	<string name="said_not_in_project">此檔案不屬於任何專案：資料夾中有 main.frag 或 shader-project.json 即成為專案</string>
+	<string name="said_names_no_library">%1$s 沒有為它指定任何你的函式庫</string>
+	<string name="said_folder_loading">資料夾仍在載入，請重試</string>
+	<string name="said_storage_no_answer">儲存空間沒有回應</string>
+	<string name="said_move_needs_android_7">移動需要 Android 7</string>
+	<string name="said_storage_would_not_delete">儲存空間拒絕了此操作</string>
+	<string name="said_app_storage_not_written">無法寫入應用程式的儲存空間</string>
+	<string name="said_too_many_to_send">這些超過了 %1$s 個檔案</string>
+	<string name="said_manifest_version">不支援的 projectVersion %1$s，本應用程式讀取版本 1；請更新應用程式；如果這不是較新版本的應用程式寫的，請寫 1</string>
+	<string name="said_manifest_entry_path">entry 無效：%1$s</string>
+	<string name="said_manifest_libraries">\"libraries\" 必須是物件，實際是 %1$s；請在 { 和 } 之間寫 \"名稱\": \"來源\" 配對</string>
+	<string name="said_manifest_folder">\"%1$s\" 不是 lib/ 中的資料夾名稱；請使用一般且非隱藏的資料夾名稱</string>
+	<string name="said_manifest_library_twice">函式庫 \"%1$s\" 出現了兩次；請刪除其中一項</string>
+	<string name="said_manifest_key_twice">鍵 \"%1$s\" 出現了兩次；請刪除其中一個</string>
+	<string name="said_manifest_nested">巢狀層數過多；請刪掉一些括號</string>
+	<string name="said_manifest_control">字串中有控制字元；請刪除它或補上引號</string>
+	<string name="said_manifest_escape">字串中的跳脫序列無效；反斜線請寫 \\\\</string>
+	<string name="said_manifest_end">檔案過早結束；請補上缺少的內容</string>
+	<string name="said_manifest_list_comma">應為 \',\' 或 \']\'</string>
+	<string name="said_storage_did_not_rename">儲存空間未能將它重新命名為 %1$s</string>
+	<string name="said_storage_did_not_move">儲存空間未能移動它</string>
+	<string name="said_line_says">%1$s 第 %2$s 行：%3$s</string>
 	<string name="said_no_room_to_copy">沒有足夠的空間複製</string>
 	<string name="said_not_listed_name">無法讀取 %1$s 的內容</string>
 	<string name="said_name_not_copied">%1$s：此名稱無法複製</string>
@@ -1508,6 +1535,7 @@
 	<string name="said_made_newer">ZIP 由較新版本的 ShaderEditor 製作（格式 %1$s），請更新應用程式</string>
 	<string name="said_library_empty">著色器庫裡沒有檔案</string>
 	<string name="said_no_room_for_more">%1$s，而且手機沒有更多空間</string>
+	<string name="said_needs_room">需要 %1$s 可用空間</string>
 	<string name="said_old_lines_apart">轉換後無法分辨它的各行</string>
 	<string name="said_old_rewritten">第 %1$s 行在轉換要改寫的文字中含有字元 %2$s，請刪除</string>
 	<string name="said_old_outside">第 %1$s 行含有字元 %2$s，且不在轉換後的著色器中，請刪除</string>
@@ -1802,6 +1830,7 @@
 	<string name="said_world_step">要讓本通道按整像素移動，視窗須一次移動 %1$s 像素，而上限為 32：請寫 0.5、0.25 或 0.125 之類的 scale</string>
 	<string name="said_world_step_axis">要讓本通道在 %2$s 方向按整像素移動，視窗須一次移動 %1$s 像素，而上限為 32：請寫 0.5x0.25 或 0.25x0.125 之類的 scale</string>
 	<string name="said_world_whole">視窗每次移動 %1$s 像素，使沿用其尺寸的較小通道按整像素移動：size= 與 world= 須為 %1$s 的倍數</string>
+	<string name="said_world_named">另一通道沿用其尺寸的 %1$s 必須是整數像素：size= 須為 %2$s 的倍數</string>
 	<string name="said_window_pass">window= 需要另一個單像素通道，即 size=1x1 且只有一個輸出 out highp uvec2（左下角）。%1$s 不是</string>
 	<string name="said_world_start">在世界中，輸出須以與其尺寸相同的著色器開始，由它按 origin 繪製新區域，而 %1$s 不是：它需要 size=\"%2$s\"</string>
 	<string name="said_world_full">世界在記憶體中保留 %1$s MB：最早離開的部分會被遺忘</string>
@@ -1831,7 +1860,9 @@
 	<string name="said_sound_all_heard">聲音不能讀取全部已聽到的內容；前一個取樣區塊是 se input self frame=previous</string>
 	<string name="said_sound_hears_it">聲音不能讀取 %1$s，否則會聽到自身；請在畫面的通道中讀取</string>
 	<string name="said_sound_no_camera_it">聲音不能讀取相機，請移除</string>
-	<string name="said_sound_no_passes">聲音可以讀取圖片和文字但不能讀取通道；前一個取樣區塊是 se input self frame=previous</string>
+	<string name="said_sound_pass_frame">聲音讀取最後完成的畫面，請移除 frame=</string>
+	<string name="said_sound_reads_black">%1$s 在聲音中讀到黑色：此裝置無法傳遞通道繪製的內容</string>
+	<string name="said_sound_reads_large">此聲音每幀讀取 %3$s KB，其中 %1$s 佔 %2$s KB，而最多可讀取 %4$s KB：請透過更小的通道讀取它</string>
 	<string name="said_is_model">%1$s 是模型，目前版本尚不使用；不能作為輸入</string>
 	<string name="said_without_quotes">%1$s（%2$s 讀取時不加引號）</string>
 	<string name="said_neither">%1$s 既不是圖片（PNG、JPEG）也不是文字</string>

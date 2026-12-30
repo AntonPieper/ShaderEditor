@@ -8,10 +8,12 @@ import java.io.EOFException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +21,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.Inflater;
@@ -119,7 +123,18 @@ public final class KeptStore implements PictureStore.Follower {
 		boolean is(File place, long bytes);
 	}
 
-	/** A world takes more than a file to be sent may have. */
+	/** The phone has not the room to send a state. */
+	public static final class NoRoom extends IOException {
+		/** How much it takes. */
+		public final long bytes;
+
+		private NoRoom(long bytes) {
+			super("there is no room to send the state");
+			this.bytes = bytes;
+		}
+	}
+
+	/** A state takes more than a file to be sent may have. */
 	public static final class TooLarge extends IOException {
 		/** Of all that would be sent of the state, each piece once. */
 		public final long bytes;
@@ -127,9 +142,9 @@ public final class KeptStore implements PictureStore.Follower {
 		public final boolean parts;
 
 		private TooLarge(long bytes) {
-			super("the world is too large to be sent");
+			super("the state is too large to be sent");
 			this.bytes = bytes;
-			parts = bytes <= SharedState.MOST_WORLD;
+			parts = bytes <= SharedState.MOST_STATE;
 		}
 	}
 
@@ -148,6 +163,12 @@ public final class KeptStore implements PictureStore.Follower {
 			this.file = file;
 		}
 	}
+
+	// Files found not to hold what their name says, which the next write of
+	// that content writes over: deleted, the earlier pictures that name them
+	// would go. Of the process, as each caller has a KeptStore of its own.
+	private static final Set<String> DAMAGED =
+			Collections.synchronizedSet(new HashSet<String>());
 
 	private final ShaderPlaces places;
 	// Null for the follower itself.
@@ -199,8 +220,15 @@ public final class KeptStore implements PictureStore.Follower {
 	public byte[] bytes(Open shader, Value value) throws IOException {
 		synchronized (store.lock()) {
 			File place = stored(shader);
-			return place != null
-					? unpack(new File(place, value.content), value) : null;
+			if (place == null) {
+				return null;
+			}
+			File file = new File(place, value.content);
+			byte[] bytes = unpack(file, value);
+			if (bytes == null && file.isFile()) {
+				DAMAGED.add(file.getPath());
+			}
+			return bytes;
 		}
 	}
 
@@ -214,13 +242,26 @@ public final class KeptStore implements PictureStore.Follower {
 		// 512 bytes of its own a large picture takes seconds.
 		try (var in = new InflaterInputStream(new FileInputStream(file),
 				inflater, BUFFER)) {
+			return unpacked(in, value);
+		} finally {
+			inflater.end();
+		}
+	}
+
+	// Null where the packing in is broken or holds something else.
+	static byte[] unpacked(InputStream in, Value value) throws IOException {
+		try {
 			byte[] bytes = new byte[value.length];
 			new DataInputStream(in).readFully(bytes);
 			return value.equals(Value.of(bytes)) ? bytes : null;
 		} catch (EOFException | ZipException e) {
 			return null;
-		} finally {
-			inflater.end();
+		} catch (IOException e) {
+			// Android 6 says broken packing like this.
+			if (e.getCause() instanceof DataFormatException) {
+				return null;
+			}
+			throw e;
 		}
 	}
 
@@ -296,29 +337,37 @@ public final class KeptStore implements PictureStore.Follower {
 		return true;
 	}
 
-	/** Which state holds what arrived, the one that ran, and whether new. */
-	public record Arrived(int number, int ran, boolean added) {
+	/**
+	 * Which state holds what arrived, the one that ran, whether it is new,
+	 * and its name, or null.
+	 */
+	public record Arrived(int number, int ran, boolean added, String name) {
 	}
 
 	/**
-	 * A state from elsewhere: the one that holds the same already, else a
-	 * new one. The one that runs stays. fresh: the shader is new, so that
+	 * A state from elsewhere: the one that holds the same already, of
+	 * several the one that runs, else a new one. The one that runs stays. fresh: the shader is new, so that
 	 * what arrives is its first state.
 	 */
 	public Arrived arrive(Open shader, Map<String, Value> values, Bytes bytes,
 			String name, byte[] shot, boolean fresh) throws IOException {
 		synchronized (store.lock()) {
 			int ran = running(shader);
+			State same = null;
 			for (State state : states(shader)) {
 				// What waits under other names beside it says nothing.
-				if (values(shader, state.number()).entrySet()
-						.containsAll(values.entrySet())) {
-					return new Arrived(state.number(), ran, false);
+				if ((same == null || state.number() == ran) &&
+						values(shader, state.number()).entrySet()
+								.containsAll(values.entrySet())) {
+					same = state;
 				}
+			}
+			if (same != null) {
+				return new Arrived(same.number(), ran, false, same.name());
 			}
 			int number = fresh && isEmpty(shader) ? ran : next(shader);
 			add(shader, number, values, bytes, name, shot);
-			return new Arrived(number, ran, true);
+			return new Arrived(number, ran, true, name);
 		}
 	}
 
@@ -348,20 +397,26 @@ public final class KeptStore implements PictureStore.Follower {
 	 * picture.
 	 */
 	public SharedState.Outgoing export(Open shader, int number,
-			Set<String> names, String called, File folder) throws IOException {
+			Set<String> names, String called, File folder,
+			AtomicBoolean cancelled) throws IOException {
 		synchronized (store.lock()) {
 			File place = stored(shader);
 			if (place == null) {
 				throw unwritable();
 			}
-			// Before anything is made.
-			measure(place, number, names);
+			// Before anything is made. The pictures are put aside, and the
+			// ZIP is made of them: twice the state at most.
+			long bytes = measure(place, number, names);
+			if (full.is(place, 2 * bytes)) {
+				throw new NoRoom(2 * bytes);
+			}
 			if (!folder.isDirectory() && !folder.mkdirs()) {
 				throw unwritable();
 			}
 			boolean whole = false;
 			try {
-				var state = export(place, number, names, called, folder);
+				var state = export(place, number, names, called, folder,
+						cancelled);
 				whole = true;
 				return state;
 			} finally {
@@ -373,12 +428,13 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
-	// Thrown where no file may have the state: counted as SharedState does
-	// when it arrives, by the pages as they are, not as the storage packs them.
-	private static void measure(File place, int number, Set<String> names)
+	// How large the state number is, counted as SharedState does when it
+	// arrives, by the pictures as they are, not as the storage packs them.
+	// Thrown where no file may have it.
+	private static long measure(File place, int number, Set<String> names)
 			throws IOException {
 		Set<Value> sent = new HashSet<>();
-		boolean over = false;
+		boolean parts = false;
 		for (var value : read(place, file(LIST, number)).values()
 				.entrySet()) {
 			if (!names.contains(KeptWorld.among(names, value.getKey()))) {
@@ -388,26 +444,26 @@ public final class KeptStore implements PictureStore.Follower {
 			var world = KeptWorld.isWorld(value.getKey())
 					? world(place, value.getValue()) : null;
 			if (world != null) {
-				long bytes = 0;
 				for (Value page : world.pages().values()) {
-					bytes += page.length();
 					sent.add(page);
 				}
-				over |= bytes > SharedState.MOST_WORLD ||
-						world.pages().size() > SharedState.MOST_PAGES;
+				parts |= world.pages().size() > SharedState.MOST_PAGES;
 			}
 		}
-		if (over) {
-			long all = 0;
-			for (Value value : sent) {
-				all += value.length();
-			}
+		long all = 0;
+		for (Value value : sent) {
+			all += value.length();
+		}
+		if (parts || all > SharedState.MOST_STATE || sent.size() >
+				SharedState.MOST_PICTURES + SharedState.MOST_PAGES) {
 			throw new TooLarge(all);
 		}
+		return all;
 	}
 
 	private static SharedState.Outgoing export(File place, int number,
-			Set<String> names, String called, File folder) throws IOException {
+			Set<String> names, String called, File folder,
+			AtomicBoolean cancelled) throws IOException {
 		Map<String, Value> values = new LinkedHashMap<>();
 		for (var value : read(place, file(LIST, number)).values()
 				.entrySet()) {
@@ -418,10 +474,12 @@ public final class KeptStore implements PictureStore.Follower {
 				var world = world(place, value.getValue());
 				if (world != null) {
 					for (Value page : world.pages().values()) {
+						going(cancelled);
 						export(place, page, folder);
 					}
 				}
 			}
+			going(cancelled);
 			export(place, value.getValue(), folder);
 			values.put(value.getKey(), value.getValue());
 		}
@@ -429,6 +487,12 @@ public final class KeptStore implements PictureStore.Follower {
 		return new SharedState.Outgoing(values, folder, name != null
 				? new String(name, StandardCharsets.UTF_8) : called,
 				StateFile.read(new File(place, file(SHOT, number))));
+	}
+
+	private static void going(AtomicBoolean cancelled) throws IOException {
+		if (cancelled.get()) {
+			throw new IOException("cancelled");
+		}
 	}
 
 	private static void export(File place, Value value, File folder)
@@ -549,7 +613,8 @@ public final class KeptStore implements PictureStore.Follower {
 				}
 				for (Value page : world != null ? world.pages().values()
 						: List.<Value>of()) {
-					if (!there.contains(page.content)) {
+					if (!there.contains(page.content) || DAMAGED.contains(
+							new File(place, page.content).getPath())) {
 						put(place, page, bytes, values);
 					}
 				}
@@ -574,19 +639,21 @@ public final class KeptStore implements PictureStore.Follower {
 	private boolean put(File place, Value value, Bytes bytes,
 			Map<String, Value> values) throws IOException {
 		File file = new File(place, value.content);
-		// One that is there is whole: it was named in one rename.
-		if (file.isFile()) {
+		// One that is there is whole, as it was named in one rename, unless
+		// it was found damaged since.
+		if (file.isFile() && !DAMAGED.contains(file.getPath())) {
 			return true;
 		}
 		byte[] all = bytes.of(value);
 		if (all == null) {
-			return false;
+			return file.isFile();
 		}
 		if (!replace(place, file, out -> pack(all, out), values)) {
 			// What was written of it before may be the room it lacks.
 			clean(place);
 			throw unwritable();
 		}
+		DAMAGED.remove(file.getPath());
 		return true;
 	}
 
@@ -1043,15 +1110,9 @@ public final class KeptStore implements PictureStore.Follower {
 				throw unwritable();
 			}
 			Map<String, Value> own = part(values, false);
-			for (var entry : own.entrySet()) {
-				var value = entry.getValue();
-				File file = new File(place, value.content);
-				if (!file.isFile()) {
-					byte[] all = bytes.of(value);
-					if (all == null || !replace(place, file,
-							out -> pack(all, out), own)) {
-						throw unwritable();
-					}
+			for (var value : own.values()) {
+				if (!put(place, value, bytes, own)) {
+					throw unwritable();
 				}
 			}
 			int running = running(place);

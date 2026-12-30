@@ -327,7 +327,7 @@ public class PreparationTest {
 						"{\n\"projectVersion\": 2\n}"));
 		assertNull(preparation.plan());
 		assertEquals(List.of("ERROR shader-project.json:2 Unsupported " +
-				"projectVersion 2, this app reads version 1"),
+				"projectVersion 2, this app reads version 1; update the app; if no newer app wrote this, write 1"),
 				messages(preparation));
 		assertEquals(List.of("shader-project.json", "main.frag", "a.png"),
 				filePaths(preparation));
@@ -1009,10 +1009,46 @@ public class PreparationTest {
 		// Not drawn per frame, it has no runs a frame either.
 		assertSoundError("Song.frag", 1, "remove se pass",
 				"#pragma se pass steps=4");
-		assertSoundError("Song.frag", 1, "reads pictures and texts but no passes",
-				"#pragma se input \"b.frag\"", "uniform sampler2D b;");
+		assertSoundError("Song.frag", 1, "remove frame=",
+				"#pragma se input \"b.frag\" frame=previous",
+				"uniform sampler2D b;");
+		assertSoundError("Song.frag", 1, "self frame=previous",
+				"#pragma se input \"Song.frag\"", "uniform sampler2D b;");
 		assertSoundError("Song.frag", 1, "A sound has no sound itself",
 				"#pragma se sound \"b.frag\"");
+	}
+
+	// What only the sound reads is drawn in every frame like any other pass,
+	// and what that reads with it.
+	@Test
+	public void aSoundReadsPassesOfThePicture() {
+		var preparation = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines("#pragma se sound \"Song.frag\"",
+						MAIN))
+				.put("Song.frag", lines("#pragma se input \"heat.frag\"",
+						"uniform sampler2D heat;",
+						"#pragma se input \"heat.frag\" mipmap=linear",
+						"uniform sampler2D all;",
+						"#pragma se input self frame=previous",
+						"uniform sampler2D before;", MAIN))
+				.put("heat.frag", lines("#pragma se input \"fire.frag\"",
+						"uniform sampler2D fire;", MAIN))
+				.put("fire.frag", MAIN));
+		assertEquals(List.of(), messages(preparation));
+		var plan = preparation.plan();
+		assertEquals(3, plan.passes().size());
+		for (var pass : plan.passes()) {
+			assertTrue(pass.perFrame());
+		}
+		var inputs = plan.sound().plan().passes().get(0).inputs();
+		var heat = inputs.get(0).source();
+		assertEquals(RenderPlan.Source.Kind.DRAWN, heat.kind());
+		assertEquals("heat.frag", heat.image().toString());
+		assertEquals("heat.frag", plan.programs().get(plan.passes()
+				.get(heat.pass()).program()).file().toString());
+		assertEquals(RenderPlan.Source.pass(0), inputs.get(2).source());
+		assertEquals(List.of(new RenderPlan.Drawn(heat.pass(), 0, true)),
+				plan.sound().reads());
 	}
 
 	// Whether a sound reads micAmplitude or the camera is what GL says
@@ -1153,6 +1189,31 @@ public class PreparationTest {
 
 	private static byte[] bytes(String text) {
 		return text.getBytes(StandardCharsets.UTF_8);
+	}
+
+	// A folder is listed once for a build and not for each of its files:
+	// 500 of them took seconds.
+	@Test
+	public void readsInOneWalk() {
+		MemoryProjectFiles walked = new MemoryProjectFiles()
+				.put("main.frag", lines(input("a.frag", "a"),
+						input("b.frag", "b"), MAIN))
+				.put("a.frag", MAIN)
+				.put("b.frag", lines("#include \"b.glsl\"", MAIN))
+				.put("b.glsl", "\n");
+		int[] walks = {0};
+		MemoryProjectFiles files = new MemoryProjectFiles() {
+			@Override
+			public ProjectStore walk() {
+				++walks[0];
+				return walked;
+			}
+		};
+		for (ProjectFiles each : List.of(files, new SideThatRuns(files))) {
+			assertEquals(List.of("a.frag", "b.frag", "main.frag"),
+					programFiles(prepare(each).plan()));
+		}
+		assertEquals(2, walks[0]);
 	}
 
 	private static String input(String source, String name) {

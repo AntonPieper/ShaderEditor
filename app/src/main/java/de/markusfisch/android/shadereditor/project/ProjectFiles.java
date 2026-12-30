@@ -56,6 +56,17 @@ public interface ProjectFiles {
 		return null;
 	}
 
+	/**
+	 * These files to read many files with, by one thread, in time linear in
+	 * them where each read would list its folder again. It may not see a
+	 * change made to a folder after it read in it, so it is made anew for
+	 * each walk, and it changes nothing. The walk of a walk goes on with what
+	 * that one listed.
+	 */
+	default ProjectFiles walk() {
+		return this;
+	}
+
 	// null when there is no file at path.
 	Read read(ProjectPath path);
 

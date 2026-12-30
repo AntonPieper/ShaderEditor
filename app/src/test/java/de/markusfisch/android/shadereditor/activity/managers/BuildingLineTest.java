@@ -5,6 +5,10 @@ import android.view.View;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import com.google.android.material.snackbar.Snackbar;
 
 import android.os.Looper;
 import android.os.SystemClock;
@@ -40,8 +44,10 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
@@ -263,6 +269,21 @@ public class BuildingLineTest {
 		assertEquals(0, announced());
 		drawn(58);
 		assertLine("58 fps");
+	}
+
+	// A tap in the list closes the sheet over the code, and the bar is in
+	// sight before the sheet stands.
+	@Test
+	public void theBarNamesTheTappedShaderWhileTheSheetStillMoves() {
+		ShaderSheet sheet = ReflectionHelpers.getField(frame(), "sheet");
+		var read = new CountDownLatch(1);
+		hold(read);
+		ReflectionHelpers.setField(sheet, "moving", true);
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertEquals("two.frag", ((FileNameView) screen.get()
+				.findViewById(R.id.bar_name)).getName());
+		read.countDown();
 	}
 
 	@Test
@@ -549,6 +570,218 @@ public class BuildingLineTest {
 						"extraKeysManager"), "files"), "nameActs").size());
 		read.countDown();
 		Screens.until("its own menu", names::isLongClickable);
+	}
+
+	// The line is of the file still open, the name already of the other.
+	@Test
+	public void theOldFilesLineDoesNotStandBesideTheTappedName() {
+		frame().setProblems(List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.ERROR, "wrong",
+				ProjectPath.parse("one.frag").value(), 19, "wrong")));
+		round();
+		View state = screen.get().findViewById(R.id.bar_state);
+		assertEquals(View.VISIBLE, state.getVisibility());
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(100));
+		assertEquals("two.frag", name());
+		assertEquals(View.GONE, state.getVisibility());
+		read.countDown();
+	}
+
+	// Without a rate the line says what folder the open file is in.
+	@Test
+	public void theOldFilesFolderDoesNotStandUnderTheTappedName() {
+		rate(null);
+		String folder = line();
+		assertFalse(folder.isEmpty());
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(100));
+		assertEquals("two.frag", name());
+		assertLine("");
+		assertEquals(folder, ((TextView) screen.get()
+				.findViewById(R.id.sheet_line)).getText().toString());
+		read.countDown();
+		Screens.until("two.frag is shown", () -> line().equals(folder));
+	}
+
+	// The error is not said over the picture; why it stops is.
+	@Test
+	public void fullScreenSaysWhyBesideAnError() {
+		code();
+		full();
+		var error = new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				"wrong", ProjectPath.parse("one.frag").value(), 3, "wrong");
+		report(error);
+		assertEquals("", message());
+		report(error, noRoom());
+		assertSaysNoRoom();
+	}
+
+	@Test
+	public void fullScreenSaysOnceThatTheWorldsWindowWaits() {
+		full();
+		report(notRead());
+		assertSaysWaits();
+		after(10_000);
+		assertEquals("", message());
+		// Read, and then not again.
+		report();
+		report(notRead());
+		assertEquals("", message());
+	}
+
+	// The engine's order: "no room" is of the build, what is kept is last.
+	@Test
+	public void noRoomIsSaidAfterTheWindowWaits() {
+		full();
+		report(notRead());
+		assertSaysWaits();
+		after(10_000);
+		report(noRoom(), notRead());
+		assertSaysNoRoom();
+	}
+
+	@Test
+	public void noRoomIsNotHiddenByAPartThatStillWaits() {
+		full();
+		report(notRead());
+		after(10_000);
+		report(noRoom(), notRead());
+		assertSaysNoRoom();
+	}
+
+	@Test
+	public void eachReasonIsSaidOnceWhileAPartComesAndGoes() {
+		full();
+		report(noRoom());
+		assertSaysNoRoom();
+		after(10_000);
+		for (int i = 0; i < 4; ++i) {
+			report(noRoom(), notRead());
+			if (i == 0) {
+				assertSaysWaits();
+			} else {
+				assertEquals("", message());
+			}
+			after(10_000);
+			report(noRoom());
+			assertEquals("", message());
+			after(10_000);
+		}
+	}
+
+	private static ProjectDiagnostic notRead() {
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+				Said.of(Said.Kind.WORLD_NOT_READ),
+				ProjectPath.parse("one.frag").value(), 1);
+	}
+
+	private void assertSaysWaits() {
+		assertTrue(message(), message().contains(screen.get()
+				.getString(R.string.said_world_not_read)));
+	}
+
+	// Full screen has no line in the code to say it.
+	@Test
+	public void fullScreenSaysWhyTheWorldsWindowStops() {
+		full();
+		report(noRoom());
+		assertSaysNoRoom();
+		assertTrue(frame().fullScreen().isActive());
+	}
+
+	// One that is not said there stands before it in every report.
+	@Test
+	public void anotherWarningFirstReportedInFullScreenIsPassedOver() {
+		full();
+		report(unsetTime());
+		assertEquals("", message());
+		report(unsetTime(), noRoom());
+		assertSaysNoRoom();
+	}
+
+	// The screen made anew knows of no warning.
+	@Test
+	public void aTurnInFullScreenKeepsNoOtherWarningInTheWay() {
+		code();
+		report(unsetTime());
+		full();
+		screen.recreate();
+		round();
+		Screens.awaitFirstFile(screen);
+		round();
+		assertTrue(frame().fullScreen().isActive());
+		report(unsetTime());
+		report(unsetTime(), noRoom());
+		assertSaysNoRoom();
+	}
+
+	// The engine says it once: nothing is reported as Full screen starts.
+	@Test
+	public void aWindowStoppedBehindTheCodeIsExplainedOnceInFullScreen() {
+		code();
+		report(noRoom());
+		full();
+		assertSaysNoRoom();
+		after(10_000);
+		assertEquals("", message());
+		report(noRoom());
+		assertEquals("", message());
+		code();
+		full();
+		assertEquals("", message());
+	}
+
+	private void full() {
+		frame().fullScreen().start();
+		round();
+		assertTrue(frame().fullScreen().isActive());
+	}
+
+	// The first picture of all may have brought Full screen by itself.
+	private void code() {
+		frame().fullScreen().end();
+		round();
+	}
+
+	private void report(ProjectDiagnostic... all) {
+		ShaderEngine.Listener listener = ReflectionHelpers.getField(engine(),
+				"listener");
+		listener.onDiagnostics(List.of(all));
+		round();
+	}
+
+	private static ProjectDiagnostic noRoom() {
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+				Said.of(Said.Kind.WORLD_NO_ROOM),
+				ProjectPath.parse("one.frag").value(), 1);
+	}
+
+	private static ProjectDiagnostic unsetTime() {
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+				Said.of(Said.Kind.UNSET_TYPE, "time", "uniform float time"),
+				ProjectPath.parse("one.frag").value(), 2);
+	}
+
+	// What the message over the screen says, "" without one.
+	private String message() {
+		Snackbar message = (Snackbar) screen.get().getWindow()
+				.getDecorView().getTag(R.id.message_kept);
+		return message == null || !message.isShownOrQueued() ? ""
+				: ((TextView) message.getView().findViewById(
+				com.google.android.material.R.id.snackbar_text))
+				.getText().toString();
+	}
+
+	private void assertSaysNoRoom() {
+		assertTrue(message(), message().contains(screen.get()
+				.getString(R.string.said_world_no_room)));
 	}
 
 	// What a file that arrives takes, its title says at once.

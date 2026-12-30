@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.DeflaterOutputStream;
 
 import de.markusfisch.android.shadereditor.project.KeptStore.Value;
@@ -515,7 +516,8 @@ public class KeptWorldTest {
 
 	private File shared() throws IOException {
 		return shared(kept.export(kept.open(POND), 1, Set.of(EYE, WORLD),
-				"Dunes", folder.newFolder()));
+				"Dunes", folder.newFolder(),
+				new AtomicBoolean()));
 	}
 
 	private File shared(SharedState.Outgoing state) throws IOException {
@@ -524,7 +526,7 @@ public class KeptWorldTest {
 			files.put("Pond/" + name + ".frag", name.getBytes());
 		}
 		return new Sharing(POND, files, List.of()).write(folder.newFolder(),
-				"Pond", null, null, 1f, "1", 1, state);
+				"Pond", null, null, 1f, "1", 1, state, () -> true);
 	}
 
 	@Test
@@ -569,7 +571,8 @@ public class KeptWorldTest {
 		write(tick(1));
 		var index = tick.values.get(WORLD);
 		var state = kept.export(kept.open(POND), 1, Set.of(EYE, WORLD),
-				"Dunes", folder.newFolder());
+				"Dunes", folder.newFolder(),
+				new AtomicBoolean());
 		try (var out = new DeflaterOutputStream(new FileOutputStream(
 				new File(state.folder(), index.content())))) {
 			out.write(tick.bytes.get(index));
@@ -587,25 +590,48 @@ public class KeptWorldTest {
 	@Test
 	public void aWorldTooLargeForAFileIsNotSent() throws IOException {
 		var tick = tick(1);
-		var noise = new byte[13 << 20];
 		var random = new Random(1);
 		for (int i = 0; i < 5; ++i) {
-			random.nextBytes(noise);
-			tick.pages.put(KeptWorld.at(i * SIDE, 8), tick.add(noise.clone()));
+			tick.pages.put(KeptWorld.at(i * SIDE, 8),
+					claims(tick, random, 210 << 20));
 		}
 		tick.values.put(WORLD, tick.add(new KeptWorld(1, 0, 4, 4, SIDE,
 				tick.pages).bytes()));
 		write(tick);
 		var out = new File(folder.newFolder(), "state");
 		var large = assertThrows(KeptStore.TooLarge.class, () -> kept.export(
-				kept.open(POND), 1, Set.of(EYE, WORLD), "Dunes", out));
-		assertTrue(large.bytes + " B", large.bytes > 5L * noise.length);
+				kept.open(POND), 1, Set.of(EYE, WORLD), "Dunes", out,
+				new AtomicBoolean()));
+		assertTrue(large.bytes + " B", large.bytes > 5L * (210 << 20));
+		assertFalse(large.parts);
 		assertFalse("nothing is made", out.exists());
 		// Another state of the shader goes as before.
 		var small = tick(2);
 		kept.add(kept.open(POND), 2, small.values, small.bytes::get, null,
 				null);
-		kept.export(kept.open(POND), 2, Set.of(EYE, WORLD), "Dunes", out);
+		kept.export(kept.open(POND), 2, Set.of(EYE, WORLD), "Dunes", out,
+				new AtomicBoolean());
+	}
+
+	// Ordinary pictures count as a world does: else a file is sent that
+	// nobody can open.
+	@Test
+	public void picturesTooLargeForAFileAreNotSent() throws IOException {
+		var tick = tick(1);
+		var random = new Random(1);
+		Set<String> names = new HashSet<>();
+		for (int i = 0; i < 70; ++i) {
+			String name = "Pond/eye" + i + ".frag\nc 2048x2048 RGBA8";
+			names.add(name);
+			tick.values.put(name, claims(tick, random,
+					SharedState.MOST_PASS));
+		}
+		write(tick);
+		var out = new File(folder.newFolder(), "state");
+		var large = assertThrows(KeptStore.TooLarge.class, () -> kept.export(
+				kept.open(POND), 1, names, "Dunes", out, new AtomicBoolean()));
+		assertFalse(large.parts);
+		assertFalse("nothing is made", out.exists());
 	}
 
 	// Pages the storage packs once more count as they are, as who receives
@@ -613,10 +639,12 @@ public class KeptWorldTest {
 	@Test
 	public void aWorldIsCountedAsWhoReceivesItCounts() throws IOException {
 		var tick = tick(1);
-		var flat = new byte[14 << 20];
+		var flat = new byte[1 << 20];
 		for (int i = 0; i < 5; ++i) {
 			flat[0] = (byte) i;
-			tick.pages.put(KeptWorld.at(i * SIDE, 8), tick.add(flat.clone()));
+			var page = new Value(Value.of(flat).content(), 210 << 20);
+			tick.bytes.put(page, flat.clone());
+			tick.pages.put(KeptWorld.at(i * SIDE, 8), page);
 		}
 		tick.values.put(WORLD, tick.add(new KeptWorld(1, 0, 4, 4, SIDE,
 				tick.pages).bytes()));
@@ -628,9 +656,7 @@ public class KeptWorldTest {
 	@Test
 	public void pagesAlikeAreSaidOnce() throws IOException {
 		var tick = tick(1);
-		var noise = new byte[14 << 20];
-		new Random(1).nextBytes(noise);
-		var page = tick.add(noise);
+		var page = claims(tick, new Random(1), 1_100_000_000);
 		for (int i = 0; i < 5; ++i) {
 			tick.pages.put(KeptWorld.at(i * SIDE, 8), page);
 		}
@@ -638,7 +664,93 @@ public class KeptWorldTest {
 				tick.pages).bytes()));
 		write(tick);
 		var large = assertThrows(KeptStore.TooLarge.class, this::shared);
-		assertTrue(large.bytes + " B", large.bytes < 2L * noise.length);
+		assertTrue(large.bytes + " B", large.bytes < 2_200_000_000L);
+	}
+
+	// The sender needs the pictures put aside and the ZIP: twice the state.
+	@Test
+	public void withoutRoomNothingIsMadeToSend() throws IOException {
+		write(tick(1));
+		long[] asked = {0};
+		var full = new KeptStore(store.folder(), store, (place, bytes) -> {
+			asked[0] = bytes;
+			return true;
+		});
+		var out = new File(folder.newFolder(), "state");
+		var lacks = assertThrows(KeptStore.NoRoom.class, () -> full.export(
+				full.open(POND), 1, Set.of(EYE, WORLD), "Dunes", out,
+				new AtomicBoolean()));
+		assertTrue(lacks.bytes > 0);
+		assertEquals(asked[0], lacks.bytes);
+		assertFalse("nothing is made", out.exists());
+	}
+
+	@Test
+	public void cancelledNothingStaysPutAside() throws IOException {
+		write(tick(1));
+		var out = new File(folder.newFolder(), "state");
+		assertThrows(IOException.class, () -> kept.export(kept.open(POND), 1,
+				Set.of(EYE, WORLD), "Dunes", out, new AtomicBoolean(true)));
+		assertFalse(out.exists());
+	}
+
+	// Cancelled between two entries of the ZIP, the ZIP goes.
+	@Test
+	public void cancelledNoHalfZipStays() throws IOException {
+		write(tick(1));
+		var state = kept.export(kept.open(POND), 1, Set.of(EYE, WORLD),
+				"Dunes", folder.newFolder(), new AtomicBoolean());
+		var into = folder.newFolder();
+		int[] asked = {0};
+		assertThrows(IOException.class, () -> new Sharing(POND, Map.of(
+				"Pond/main.frag", new byte[1], "Pond/eye.frag", new byte[1],
+				"Pond/cells.frag", new byte[1], "Pond/small.frag", new byte[1]),
+				List.of()).write(into, "Pond", null, null, 1f, "1", 1, state,
+				() -> ++asked[0] < 4));
+		assertTrue(asked[0] >= 4);
+		assertEquals(0, into.listFiles().length);
+	}
+
+	// More than what 64 MB of heap hold goes out and comes in, every page.
+	@Test
+	public void aWorldOfSeventyMegabytesArrivesWhole() throws IOException {
+		var tick = tick(1);
+		var random = new Random(1);
+		var noise = new byte[2 << 20];
+		for (int i = 0; i < 35; ++i) {
+			random.nextBytes(noise);
+			tick.pages.put(KeptWorld.at(i * SIDE, 8), tick.add(noise.clone()));
+		}
+		tick.values.put(WORLD, tick.add(new KeptWorld(1, 0, 4, 4, SIDE,
+				tick.pages).bytes()));
+		write(tick);
+		var unzip = new Unzip(folder.newFolder());
+		try (var in = new FileInputStream(shared())) {
+			assertNull(unzip.read(in, "Pond.zip", "Untitled"));
+		}
+		var state = unzip.state();
+		var there = Previews.store(folder.newFolder());
+		var to = new KeptStore(there.folder(), there);
+		to.arrive(to.open(POND), state.values(), state::bytes, null, null,
+				true);
+		var values = to.values(to.open(POND), 1);
+		var index = KeptWorld.parse(to.bytes(to.open(POND),
+				values.get(WORLD)));
+		for (var page : tick.pages.entrySet()) {
+			var is = index.pages().get(page.getKey());
+			assertEquals(page.getValue(), is);
+			assertArrayEquals(tick.bytes.get(page.getValue()),
+					to.bytes(to.open(POND), is));
+		}
+	}
+
+	// A page that says it holds more than it takes on the storage.
+	private static Value claims(Tick tick, Random random, int length) {
+		var some = new byte[64];
+		random.nextBytes(some);
+		var page = new Value(Value.of(some).content(), length);
+		tick.bytes.put(page, some);
+		return page;
 	}
 
 	// It can come from anybody.

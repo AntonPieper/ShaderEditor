@@ -42,11 +42,11 @@ public record SharedState(ProjectPath entry,
 
 	// The most one pass keeps, all its outputs and levels (SPEC 5).
 	static final int MOST_PASS = 1 << 24;
-	// And all passes of a state together: it is packed again when taken in.
-	private static final long MOST_STATE = 8L * MOST_PASS;
-	private static final int MOST_PICTURES = 256;
-	// The pages of a world, and how many: one takes some kilobytes.
-	static final long MOST_WORLD = 1 << 26;
+	// And all of a state together, the pages of its worlds included: with the
+	// shader it fits the 1 GiB a ZIP may hold.
+	static final long MOST_STATE = 1_000_000_000;
+	static final int MOST_PICTURES = 256;
+	// How many pages a world has: one takes some kilobytes.
 	static final int MOST_PAGES = 1 << 14;
 	private static final int MOST_LIST = 1 << 17;
 	private static final int MOST_SHOT = 1 << 20;
@@ -229,11 +229,8 @@ public record SharedState(ProjectPath entry,
 					if (world == null || world.pages().size() > MOST_PAGES) {
 						throw damaged();
 					}
-					long pages = 0;
 					for (KeptStore.Value page : world.pages().values()) {
-						pages += page.length();
-						if (pages > MOST_WORLD || !page.equals(
-								pictures.get(page.content()))) {
+						if (!page.equals(pictures.get(page.content()))) {
 							throw damaged();
 						}
 						taken.put(page, parts.get(FOLDER + page.content()));

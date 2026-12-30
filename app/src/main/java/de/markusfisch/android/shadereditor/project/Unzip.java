@@ -68,7 +68,7 @@ public final class Unzip {
 		cancelled = true;
 	}
 
-	boolean isCancelled() {
+	public boolean isCancelled() {
 		return cancelled;
 	}
 
@@ -129,7 +129,7 @@ public final class Unzip {
 	 * there is no list to be had, as of a pipe.
 	 */
 	static Said refusal(FileChannel file) {
-		List<String> names = listed(file);
+		List<String> names = listed(file, new long[1]);
 		if (names == null) {
 			// What does not add up is for read() to tell.
 			return null;
@@ -143,14 +143,29 @@ public final class Unzip {
 		return names.isEmpty() ? null : NO_SHADER;
 	}
 
+	/**
+	 * Why the ZIP in file, which carries a state, is not taken where there
+	 * are free bytes: what it says it holds is there twice until it is in.
+	 * Else null. One that says less than it holds is stopped as it is read.
+	 */
+	static Said lacksRoom(FileChannel file, long free) {
+		long[] bytes = {0};
+		if (listed(file, bytes) == null || bytes[0] <= free / 2) {
+			return null;
+		}
+		return Said.of(Said.Kind.NEEDS_ROOM,
+				(2 * bytes[0] + 999_999) / 1_000_000 + " MB");
+	}
+
 	/** Whether the list of entries of the ZIP in file has a state. */
 	static boolean carriesState(FileChannel file) {
-		List<String> names = listed(file);
+		List<String> names = listed(file, new long[1]);
 		return names != null && names.contains(SharedState.LIST);
 	}
 
-	// The names the list at the end has, or null.
-	private static List<String> listed(FileChannel file) {
+	// The names the list at the end has, or null; unpacked gets the bytes it
+	// says they take.
+	private static List<String> listed(FileChannel file, long[] unpacked) {
 		try {
 			// The record at the end, after which only a comment may come.
 			ByteBuffer tail = bytes(file, Math.max(0, file.size() - 0x10015),
@@ -180,6 +195,7 @@ public final class Unzip {
 				list.position(at + 46);
 				list.get(name);
 				names.add(new String(name, StandardCharsets.UTF_8));
+				unpacked[0] += list.getInt(at + 24) & 0xffffffffL;
 				at += 46 + name.length + (list.getShort(at + 30) & 0xffff) +
 						(list.getShort(at + 32) & 0xffff);
 			}

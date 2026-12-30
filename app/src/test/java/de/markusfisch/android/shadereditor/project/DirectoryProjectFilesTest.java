@@ -577,6 +577,85 @@ public class DirectoryProjectFilesTest {
 		assertEquals(Set.of("main.frag", "a.glsl"), onDisk(""));
 	}
 
+	// Sharing 2000 shaders took 7 s when each build listed the folder anew.
+	@Test
+	public void aWalkOfAWalkListsNothingAgain() throws IOException {
+		put("a.glsl", "a");
+		put("b.glsl", "b");
+		int[] listings = {0};
+		File counted = new File(root.getCanonicalPath()) {
+			@Override
+			public File getCanonicalFile() {
+				return this;
+			}
+
+			@Override
+			public String[] list() {
+				++listings[0];
+				return super.list();
+			}
+		};
+		ProjectStore walk = new DirectoryProjectFiles(counted).walk();
+		assertEquals("a", read(walk, "a.glsl"));
+		assertEquals("b", read(walk.walk(), "b.glsl"));
+		ProjectFiles over = new FilesOver(Set.of(path("own.glsl"),
+				path("a.glsl")), Set.of(path("a.glsl")),
+				path -> new Content(bytes("own"), "own"), walk).walk();
+		assertEquals("own", text(((Content) over.read(path("own.glsl")))
+				.bytes()));
+		assertNull(over.read(path("a.glsl")));
+		assertEquals("b", text(((Content) over.read(path("b.glsl")))
+				.bytes()));
+		assertEquals(1, listings[0]);
+		ProjectFiles anew = new FilesOver(Set.of(), Set.of(), path -> null,
+				new DirectoryProjectFiles(counted)).walk();
+		anew.read(path("a.glsl"));
+		anew.read(path("b.glsl"));
+		assertEquals(2, listings[0]);
+	}
+
+	@Test
+	public void whatIsDeletedDuringAWalkIsNotFound() throws IOException {
+		put("main.frag", "main");
+		File gone = put("gone.glsl", "gone");
+		link("dangling.glsl", new File(outside, "missing.glsl"));
+		ProjectStore walk = files.walk();
+		assertEquals("main", read(walk, "main.frag"));
+		assertTrue(gone.delete());
+		assertNull(walk.read(path("gone.glsl")));
+		assertFailed("dangling.glsl is a link",
+				walk.read(path("dangling.glsl")));
+	}
+
+	@Test
+	public void aFolderDeletedDuringAWalkIsNotFound() throws IOException {
+		File a = put("sub/a.glsl", "a");
+		File b = put("sub/b.glsl", "b");
+		ProjectStore walk = files.walk();
+		assertEquals("a", read(walk, "sub/a.glsl"));
+		assertTrue(a.delete());
+		assertTrue(b.delete());
+		assertTrue(a.getParentFile().delete());
+		assertNull(walk.read(path("sub/b.glsl")));
+	}
+
+	@Test
+	public void aFolderRefusingItsListingDuringAWalkSaysSo()
+			throws IOException {
+		put("sub/a.glsl", "a");
+		File b = put("sub/b.glsl", "b");
+		ProjectStore walk = files.walk();
+		assertEquals("a", read(walk, "sub/a.glsl"));
+		assertTrue(b.delete());
+		File sub = b.getParentFile();
+		assertTrue(sub.setReadable(false));
+		try {
+			assertFailed("cannot list sub", walk.read(path("sub/b.glsl")));
+		} finally {
+			assertTrue(sub.setReadable(true));
+		}
+	}
+
 	private boolean foldsCase() throws IOException {
 		File probe = temp.newFolder("probe");
 		assertTrue(new File(probe, "case").createNewFile());

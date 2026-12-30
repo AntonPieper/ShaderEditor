@@ -11,7 +11,8 @@ public final class Worlds {
 
 	/**
 	 * Adds to values and bytes a world of file with pages of length bytes
-	 * each, all alike in size, and returns its name.
+	 * each, all alike in size, and returns its name. Where length is more
+	 * than a pass may hold, a page only claims it and takes a few bytes.
 	 */
 	public static String put(Map<String, KeptStore.Value> values,
 			Map<KeptStore.Value, byte[]> bytes, String file, int pages,
@@ -22,10 +23,16 @@ public final class Worlds {
 		for (int i = 0; i < pages; ++i) {
 			// Few large ones differ; many small ones are one piece.
 			if (i == 0 || length > 1024) {
-				one = new byte[length];
+				one = new byte[Math.min(length, 1024)];
+				if (length <= SharedState.MOST_PASS) {
+					one = new byte[length];
+				}
 				random.nextBytes(one);
 			}
 			var page = KeptStore.Value.of(one);
+			if (length > SharedState.MOST_PASS) {
+				page = new KeptStore.Value(page.content(), length);
+			}
 			bytes.put(page, one);
 			all.put(KeptWorld.at(i * 4, 0), page);
 		}

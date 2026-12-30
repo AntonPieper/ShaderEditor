@@ -44,6 +44,7 @@ import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
+import de.markusfisch.android.shadereditor.widget.LastingEngine;
 import de.markusfisch.android.shadereditor.widget.QualityChip;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 import de.markusfisch.android.shadereditor.widget.ShareRules;
@@ -62,6 +63,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		void onDrawnOnChange();
 
 		void onInfoLog(@NonNull List<ProjectDiagnostic> infoLog);
+
+		// Full screen is on: say what only it has to.
+		void onFullScreen();
 
 		// How what runs wants the screen held, null for any way.
 		void onOrientation(@Nullable HostDirective.Orientation orientation);
@@ -154,6 +158,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private float quality = 1f;
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
 	private final RestedErrors errors;
+	// Until the first resume: what runs drew on the screen before.
+	private boolean drew;
 	// The request of the engine that settled last.
 	private int settledRequest = -1;
 	private int given;
@@ -217,6 +223,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			@NonNull QualityChip qualitySpinner,
 			@NonNull Listener listener) {
 		this.shaderView = shaderView;
+		drew = shaderView.lastIn(new ViewModelProvider(activity)
+				.get(LastingEngine.class));
 		this.qualitySpinner = qualitySpinner;
 		this.listener = listener;
 		errors = new RestedErrors(mainHandler, listener);
@@ -259,8 +267,10 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	}
 
 	public void onResume() {
-		// The engine loads the shader again when it resumes.
-		settledRequest = -1;
+		// It tells again when it resumes; what drew before a turn is no
+		// build to be waited for.
+		settledRequest = drew ? shaderView.getEngine().requested() : -1;
+		drew = false;
 		resumed = true;
 		if (visible) {
 			listener.onShaderLoading(shaderSource);

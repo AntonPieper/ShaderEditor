@@ -25,7 +25,7 @@ final class CapturedFiles implements ProjectFiles {
 	static final String NOT_FOUND = "File not found: ";
 
 	CapturedFiles(ProjectFiles files, ProjectLimits limits) {
-		this.files = files;
+		this.files = files.walk();
 		this.limit = limits.filesRead();
 	}
 

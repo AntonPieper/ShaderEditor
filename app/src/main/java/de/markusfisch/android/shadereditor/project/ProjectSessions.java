@@ -12,7 +12,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -218,7 +220,11 @@ public final class ProjectSessions {
 		} catch (IOException e) {
 			return false;
 		}
-		return replace(dir, RECENT, bytes.toByteArray());
+		if (!replace(dir, RECENT, bytes.toByteArray())) {
+			return false;
+		}
+		named(new Recent(id, locator(id), name, location, opened, false));
+		return true;
 	}
 
 	// Returns whether it is kept.
@@ -246,6 +252,20 @@ public final class ProjectSessions {
 		return recent;
 	}
 
+	// By session folder, as last read or written here: asked at a tap, on
+	// the main thread, of what a list showed.
+	private static final Map<File, String> NAMES = new ConcurrentHashMap<>();
+
+	// Null for a session that no list was read of.
+	public String shownName(String id) {
+		File folder = file(id, null);
+		return folder != null ? NAMES.get(folder) : null;
+	}
+
+	private void named(Recent session) {
+		NAMES.put(file(session.id(), null), session.shownName());
+	}
+
 	// Null when it is not listed.
 	public Recent recent(String id) {
 		File file = file(id, RECENT);
@@ -263,7 +283,11 @@ public final class ProjectSessions {
 			}
 			Recent session = new Recent(id, locator, recent.readUTF(),
 					recent.readUTF(), recent.readLong(), holdsText(id));
-			return recent.read() < 0 ? session : null;
+			if (recent.read() >= 0) {
+				return null;
+			}
+			named(session);
+			return session;
 		} catch (IOException e) {
 			return null;
 		}

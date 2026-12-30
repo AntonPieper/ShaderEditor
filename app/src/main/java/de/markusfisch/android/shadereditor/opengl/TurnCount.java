@@ -1,13 +1,6 @@
 package de.markusfisch.android.shadereditor.opengl;
 
-import android.opengl.GLES20;
-import android.opengl.GLES30;
-
 import androidx.annotation.NonNull;
-
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.util.ArrayDeque;
 
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
@@ -18,17 +11,10 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 // what is wished for in one frame alone is not lost, and then the last holds.
 // GL thread only.
 final class TurnCount {
-	private record Look(int buffer, long fence) {
-	}
-
-	// Four whole numbers.
-	private static final int PIXEL = 16;
-
 	@NonNull
 	final RenderPlan.Loop loop;
 	@NonNull
-	private final GlDevice device;
-	private final ArrayDeque<Look> looks = new ArrayDeque<>();
+	private final ReadBack looks;
 	// What the loop makes next, and what the pass said last.
 	private int said;
 	private int last;
@@ -43,7 +29,7 @@ final class TurnCount {
 	private int turns;
 
 	TurnCount(@NonNull GlDevice device, @NonNull RenderPlan.Loop loop) {
-		this.device = device;
+		looks = new ReadBack(device);
 		this.loop = loop;
 		said = turns = last = loop.turns();
 	}
@@ -63,16 +49,9 @@ final class TurnCount {
 	// it. Whether it makes another number than the last.
 	boolean take(boolean asked) {
 		int most = -1;
-		while (!looks.isEmpty() && device.hasPassed(looks.peek().fence)) {
-			var look = looks.remove();
-			device.deleteFence(look.fence);
-			var pixel = device.mapBuffer(look.buffer, PIXEL);
-			if (pixel != null) {
-				last = read(pixel.order(ByteOrder.nativeOrder()));
-				most = Math.max(most, last);
-			}
-			// Which unmaps it.
-			device.deleteReadBuffer(look.buffer);
+		for (int[] pixel; (pixel = looks.takePixel()) != null; ) {
+			last = read(pixel[0]);
+			most = Math.max(most, last);
 		}
 		if (most >= 0) {
 			said = made ? most : Math.max(said, most);
@@ -113,45 +92,26 @@ final class TurnCount {
 			return;
 		}
 		asked = false;
-		if (device.copiesTexels()) {
-			int buffer = device.createReadBuffer(PIXEL);
-			device.copyTexels(pixel, 0, 0, 0, 1, 1, GLES30.GL_RGBA_INTEGER,
-					GLES20.GL_UNSIGNED_INT, buffer, 0);
-			looks.add(new Look(buffer, device.createFence()));
-			return;
-		}
-		// Android 6 has to wait for it.
-		var texel = ByteBuffer.allocateDirect(PIXEL)
-				.order(ByteOrder.nativeOrder());
-		var framebuffer = device.createFramebuffer();
-		if (device.attachColor(framebuffer, pixel) == null &&
-				device.readTexels(0, 0, 1, 1, GLES30.GL_RGBA_INTEGER,
-						GLES20.GL_UNSIGNED_INT, texel) == null) {
-			last = read(texel);
+		var now = looks.askPixel(pixel);
+		if (now != null) {
+			last = read(now[0]);
 			said = made ? last : Math.max(said, last);
 			made = false;
 		}
-		device.bindFramebuffer(null);
-		device.deleteFramebuffer(framebuffer);
 	}
 
 	// What a shader made of a number below 0 is a very large one.
-	private int read(@NonNull ByteBuffer pixel) {
-		int number = pixel.getInt(0);
+	private int read(int number) {
 		return number < 0 ? loop.turns() : Math.min(number, loop.turns());
 	}
 
 	// Whether another frame is to come to make what was said.
 	boolean isBusy() {
-		return !looks.isEmpty() || said != turns || said != last;
+		return looks.underWay() > 0 || said != turns || said != last;
 	}
 
 	private void drop() {
-		for (var look : looks) {
-			device.deleteFence(look.fence);
-			device.deleteReadBuffer(look.buffer);
-		}
-		looks.clear();
+		looks.drop();
 		asked = false;
 	}
 
@@ -161,6 +121,6 @@ final class TurnCount {
 
 	// After the context was lost with what it had.
 	void discard() {
-		looks.clear();
+		looks.discard();
 	}
 }

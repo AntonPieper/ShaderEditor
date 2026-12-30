@@ -121,6 +121,9 @@ final class ZipOpening {
 	// starts it over.
 	@Nullable
 	private Job taking;
+	// The wait for a state, which is read and then taken in.
+	@Nullable
+	private LongWait waits;
 
 	ZipOpening(@NonNull AppCompatActivity activity,
 			@NonNull Projects projects, @NonNull Host host) {
@@ -181,6 +184,7 @@ final class ZipOpening {
 
 	void destroy() {
 		destroyed = true;
+		unwait();
 		if (front == this) {
 			front = null;
 			// Not asked for by any screen to come.
@@ -327,6 +331,7 @@ final class ZipOpening {
 
 	// Ends it; what it made goes.
 	private void drop() {
+		unwait();
 		projects.discard(job.zip);
 		job = null;
 	}
@@ -387,8 +392,10 @@ final class ZipOpening {
 			// The chooser was shown before that was known: it is not wanted,
 			// unless its list names a state it does not have.
 			close();
+			await(of);
 			return;
 		}
+		unwait();
 		if (chooser == null) {
 			if (!ready && saved == null) {
 				return;
@@ -419,13 +426,49 @@ final class ZipOpening {
 		}
 	}
 
+	private void await(@NonNull Job of) {
+		if (waits == null) {
+			waits = new LongWait(activity, R.string.states_taking_in,
+					() -> giveUp(of));
+			waits.show();
+		}
+	}
+
+	// Cancel: while it is read all of it goes; while it is taken in, what
+	// does that stops, and then discards it.
+	private void giveUp(@NonNull Job of) {
+		waits = null;
+		if (job != of) {
+			return;
+		}
+		if (!of.read) {
+			drop();
+		} else {
+			of.zip.cancel();
+			job = null;
+			ShaderEditorApp.preferences.setUnpacked(of.id);
+		}
+	}
+
+	private void unwait() {
+		if (waits != null) {
+			waits.end();
+			waits = null;
+		}
+	}
+
 	private void take(@NonNull Job of) {
+		await(of);
 		if (!ready || taking == of) {
 			return;
 		}
 		taking = of;
 		close();
 		host.onState(of.zip, () -> {
+			// Another may be read by now, with a wait of its own.
+			if (job == of) {
+				unwait();
+			}
 			ShaderEditorApp.preferences.setUnpacked(of.id);
 			projects.discard(of.zip);
 			if (job == of) {

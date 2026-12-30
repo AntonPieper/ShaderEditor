@@ -93,7 +93,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 
 	@Override
 	public ProjectStore walk() {
-		return new DirectoryProjectFiles(root, new HashMap<>(), noProject);
+		return listed != null ? this
+				: new DirectoryProjectFiles(root, new HashMap<>(), noProject);
 	}
 
 	@Override
@@ -579,6 +580,12 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		}
 		File found = entry != null ? new File(folder, entry) : null;
 		if (found != null && isLink(found)) {
+			// Deleted since a walk listed it, unless it is a dangling link.
+			// Its folder may have gone too, and cannot be listed then.
+			if (listed != null && !found.exists() && (!folder.isDirectory() ||
+					!Arrays.asList(names(folder)).contains(entry))) {
+				return null;
+			}
 			throw new StoreProblem(Refusal.FAILED, Said.Kind.IS_A_LINK, name);
 		}
 		return found;

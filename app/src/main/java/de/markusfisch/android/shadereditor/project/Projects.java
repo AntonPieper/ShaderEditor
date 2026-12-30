@@ -297,6 +297,10 @@ public final class Projects {
 				boolean state = carriesState(context.getContentResolver(), uri);
 				main.post(() -> peeked.done(state));
 				Said refusal = refusal(context.getContentResolver(), uri);
+				if (refusal == null && state) {
+					refusal = lacksRoom(context.getContentResolver(), uri,
+							context.getCacheDir().getUsableSpace());
+				}
 				if (refusal != null) {
 					return refusal;
 				}
@@ -307,6 +311,10 @@ public final class Projects {
 					}
 					Said read = zip.read(in, told != null ? told : name,
 							untitled);
+					// What it wrote after it was discarded.
+					if (zip.isCancelled()) {
+						zip.discard();
+					}
 					return read;
 				} catch (IOException e) {
 					return Said.of(Said.Kind.NOT_READ_FILE,
@@ -331,6 +339,19 @@ public final class Projects {
 		}
 	}
 
+	// See Unzip.lacksRoom. Off the main thread.
+	private static Said lacksRoom(ContentResolver resolver, Uri uri,
+			long free) {
+		try (ParcelFileDescriptor file = resolver.openFileDescriptor(uri, "r");
+				FileInputStream in = file != null
+						? new FileInputStream(file.getFileDescriptor())
+						: null) {
+			return in != null ? Unzip.lacksRoom(in.getChannel(), free) : null;
+		} catch (IOException | RuntimeException e) {
+			return null;
+		}
+	}
+
 	/** Where a shared state went: entry runs in the folder key. */
 	public record Arrival(String key, ProjectPath entry,
 			Map<String, KeptStore.Value> values, boolean added,
@@ -343,12 +364,15 @@ public final class Projects {
 	 */
 	public void arrive(Unzip zip, String library, Callback<Arrival> done) {
 		QUEUE.execute(() -> {
-			StateArrival.Place place = guarded(() -> StateArrival.place(
-					zip.archive(), library(),
-					examplesId != null ? AssetProjectFiles.of(
-							context.getAssets(), EXAMPLES) : null),
-					problem -> new StateArrival.Place(false, null, null,
-							false, Said.reason(problem)));
+			// Cancelled before it came to the library: nothing is added.
+			StateArrival.Place place = zip.isCancelled()
+					? new StateArrival.Place(false, null, null, false, null)
+					: guarded(() -> StateArrival.place(
+							zip.archive(), library(),
+							examplesId != null ? AssetProjectFiles.of(
+									context.getAssets(), EXAMPLES) : null),
+							problem -> new StateArrival.Place(false, null,
+									null, false, Said.reason(problem)));
 			String key = place.examples() ? examplesId : library;
 			main.post(() -> done.done(new Arrival(key, place.entry(),
 					place.values(), place.added(), place.problem())));
@@ -1053,10 +1077,9 @@ public final class Projects {
 	}
 
 	// What the list of recents calls the place of the session id, null for
-	// one it does not have. Reads two small files.
+	// one that no list was read of. Reads nothing.
 	public String shownName(String id) {
-		Recent recent = sessions.recent(id);
-		return recent != null ? recent.shownName() : null;
+		return sessions.shownName(id);
 	}
 
 	// Null while isLibrary() is false for every key.

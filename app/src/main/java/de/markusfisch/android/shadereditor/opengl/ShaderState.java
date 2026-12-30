@@ -111,19 +111,6 @@ public final class ShaderState {
 		pasts = null;
 	}
 
-	long bytes() {
-		var pasts = this.pasts;
-		long bytes = window != null ? window.bytes() : 0;
-		for (int i = 0; pasts != null && i < pasts.size(); ++i) {
-			for (var frame : pasts.get(i).frames()) {
-				for (var texels : frame) {
-					bytes += texels.length;
-				}
-			}
-		}
-		return bytes;
-	}
-
 	// GL thread. The texels of a level of texture, or null when this device
 	// cannot read them.
 	@Nullable

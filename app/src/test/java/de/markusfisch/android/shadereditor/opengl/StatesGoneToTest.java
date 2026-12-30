@@ -25,6 +25,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -269,7 +270,10 @@ public class StatesGoneToTest extends StateFixture {
 		assertTrue(engine.keepNow(run.keep));
 		settle();
 		var one = engine;
-		var window = turn();
+		var window = engine();
+		window.onContextCreated(glesVersion);
+		window.onSurfaceChanged(4, 8);
+		engine = window;
 		window.setPlan(sim(KEEP), 1f, run, null);
 		awaitBuild();
 		assertTexels("rgba8", first, shown());
@@ -311,7 +315,8 @@ public class StatesGoneToTest extends StateFixture {
 		var names = engine.keptNames(run.keep);
 		assertEquals(1, names.size());
 		SharedState.Outgoing sent = run.keep.share(1, names, "Sent",
-				folder.newFolder());
+				folder.newFolder(),
+				new AtomicBoolean());
 		assertEquals(names, sent.values().keySet());
 		float[] later = paint();
 		assertTrue(engine.keepNow(run.keep));
@@ -337,7 +342,8 @@ public class StatesGoneToTest extends StateFixture {
 		float[] first = paint();
 		assertTrue(engine.keepNow(run.keep));
 		SharedState.Outgoing sent = run.keep.share(1,
-				engine.keptNames(run.keep), "Sent", folder.newFolder());
+				engine.keptNames(run.keep), "Sent", folder.newFolder(),
+				new AtomicBoolean());
 		leave();
 		// What that run still writes is written before it is cleared.
 		run.keep.settle();

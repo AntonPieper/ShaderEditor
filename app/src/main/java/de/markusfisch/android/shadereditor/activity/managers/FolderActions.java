@@ -55,8 +55,9 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
  * thread.
  */
 final class FolderActions {
-	// How long Delete waits to learn whether it has to ask.
-	static final long ANSWERS_MS = 500;
+	// How long Delete waits to learn whether it has to ask. Not final for
+	// tests: their clock is run by frames, storage answers in real time.
+	static long answersMs = 500;
 
 	// The files a copy is being saved of, and whether to tell it.
 	private final Map<String, Boolean> copying = new HashMap<>();
@@ -806,7 +807,7 @@ final class FolderActions {
 			if (settle == now) {
 				now.run();
 			}
-		}, ANSWERS_MS);
+		}, answersMs);
 	}
 
 	// Whether what the wallpaper shows is at or under one of paths.

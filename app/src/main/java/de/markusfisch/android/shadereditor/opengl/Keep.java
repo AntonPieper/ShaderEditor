@@ -20,6 +20,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.KeptWorld;
@@ -141,7 +142,8 @@ public final class Keep {
 
 		default SharedState.Outgoing export(int number,
 				@NonNull Set<String> names, @NonNull String called,
-				@NonNull File folder) throws IOException {
+				@NonNull File folder, @NonNull AtomicBoolean cancelled)
+				throws IOException {
 			throw new UnsupportedOperationException();
 		}
 
@@ -529,13 +531,30 @@ public final class Keep {
 			var bytes = storage.bytes(value);
 			if (bytes == null) {
 				damaged();
-			} else if (isTold(Said.Kind.WORLD_NOT_READ)) {
-				DISK.execute(() -> takeBack(Said.Kind.WORLD_NOT_READ));
+			} else {
+				pageRead(true);
 			}
 			return bytes;
 		} catch (IOException e) {
-			DISK.execute(() -> set(Said.of(Said.Kind.WORLD_NOT_READ)));
+			pageRead(false);
 			throw e;
+		}
+	}
+
+	// Any thread. Whether what is there of a world could be read just now.
+	void pageRead(boolean read) {
+		if (!read) {
+			DISK.execute(() -> {
+				synchronized (this) {
+					// That nothing is kept says more, and stays.
+					if (values == null) {
+						return;
+					}
+				}
+				set(Said.of(Said.Kind.WORLD_NOT_READ));
+			});
+		} else if (isTold(Said.Kind.WORLD_NOT_READ)) {
+			DISK.execute(() -> takeBack(Said.Kind.WORLD_NOT_READ));
 		}
 	}
 
@@ -1096,7 +1115,9 @@ public final class Keep {
 		}
 		taken = looks;
 		boolean stays = again && undoable;
-		if (values == null || values.isEmpty() && found.isEmpty()) {
+		// A world is in neither until it is written.
+		if (values == null || values.isEmpty() && found.isEmpty() &&
+				worlds.isEmpty()) {
 			undoable = stays;
 			return stays;
 		}
@@ -1572,7 +1593,8 @@ public final class Keep {
 	// what runs is written before. names: those of what keeps now.
 	@NonNull
 	public SharedState.Outgoing share(int number, @NonNull Set<String> names,
-			@NonNull String called, @NonNull File folder) throws IOException {
+			@NonNull String called, @NonNull File folder,
+			@NonNull AtomicBoolean cancelled) throws IOException {
 		return onDisk(() -> {
 			read(List.of());
 			if (number == storage.running()) {
@@ -1586,7 +1608,7 @@ public final class Keep {
 				writeLeft(number, left.get(number));
 				left.remove(number);
 			}
-			return storage.export(number, names, called, folder);
+			return storage.export(number, names, called, folder, cancelled);
 		});
 	}
 

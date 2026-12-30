@@ -30,6 +30,8 @@ final class BarLine {
 	private long noticeUntil;
 	private boolean unseen;
 	private boolean stuck;
+	// Whether the bar names a shader tapped, not the one this is said of.
+	private boolean tapped;
 	private boolean fails;
 	private boolean paused;
 	private boolean building;
@@ -44,6 +46,11 @@ final class BarLine {
 	void setOwn(@Nullable CharSequence own, boolean stuck) {
 		this.own = own;
 		this.stuck = stuck;
+	}
+
+	/** What is said of the file is not said beside another's name. */
+	void setTapped(boolean tapped) {
+		this.tapped = tapped;
 	}
 
 	void setRate(@Nullable String rate) {
@@ -95,7 +102,9 @@ final class BarLine {
 				: fails ? view.getContext().getText(R.string.bar_fails)
 				: paused ? view.getContext().getText(R.string.passes_paused)
 				: rate != null && !unseen ? rate : own;
-		sheet.setLine(line, (fails || stuck) && !says && !builds
+		boolean ofFile = !says && !builds && (stuck || line == own);
+		sheet.setLine(line, tapped && ofFile ? null : line,
+				(fails || stuck) && !says && !builds
 				? ContextCompat.getColor(view.getContext(), R.color.se_warning)
 				: MaterialColors.getColor(view, com.google.android.material
 						.R.attr.colorOnSurfaceVariant), line == rate || builds);

@@ -14,6 +14,7 @@ import android.net.Uri;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -63,6 +64,8 @@ public class StateSharingTest {
 			"#pragma se output keep=yes\n" + StateWorld.PAST;
 	private static final ProjectPath POND = ProjectPath.of("Pond/main.frag");
 	private static final String NAME = "Pond/main.frag\ngl_FragColor 4x2 RGBA8";
+	private static final String THERE =
+			"Pond was there already and stayed as it is";
 
 	@Rule
 	public final StateWorld world = new StateWorld();
@@ -100,15 +103,38 @@ public class StateSharingTest {
 	}
 
 	@Test
-	public void theSameOnceMoreIsOnlyOpened() throws Exception {
+	public void theSameAsAnEarlierStateIsGoneBackToWithUndo()
+			throws Exception {
 		File zip = shared();
 		press(0);
 		keep(new byte[]{2});
+		kept().name(open(), 1, "Calm");
 		takeIn(zip);
 		assertEquals(1, kept().running(open()));
 		assertEquals(2, states().size());
-		assertNull(world.activity().findViewById(
-				com.google.android.material.R.id.snackbar_text));
+		assertEquals("Back to Calm", message());
+		action().performClick();
+		settle();
+		assertEquals(2, kept().running(open()));
+		assertEquals(2, states().size());
+	}
+
+	@Test
+	public void ofTwoThatHoldItTheOneThatRunsStays() throws Exception {
+		File zip = shared();
+		press(0);
+		keep(new byte[]{1});
+		takeIn(zip);
+		assertEquals(2, kept().running(open()));
+		assertEquals(THERE, message());
+	}
+
+	@Test
+	public void theSameOverTheSameSaysThatItIsThere() throws Exception {
+		File zip = shared();
+		takeIn(zip);
+		assertEquals(1, states().size());
+		assertEquals(THERE, message());
 	}
 
 	@Test
@@ -230,12 +256,12 @@ public class StateSharingTest {
 	// Named with its size, with nothing made, and the shader goes alone.
 	@Test
 	public void aWorldTooLargeIsSaidAndItsShaderGoesAlone() throws Exception {
-		large(5, 13 << 20);
+		large(5, 210 << 20);
 		var before = kept().values(open(), 1);
 		press(2);
 		var sheet = latest();
 		assertEquals(List.of("Share Pond", "Shader with the state “Pond”\n" +
-				"68 MB, too much for one file"), lines(sheet));
+				"1.1 GB, too much for one file"), lines(sheet));
 		assertNothingMade();
 		assertEquals("Share without the state", button(sheet).getText()
 				.toString());
@@ -263,7 +289,7 @@ public class StateSharingTest {
 
 	@Test
 	public void theSheetStaysThroughATurnUntilItIsPutAway() throws Exception {
-		large(5, 13 << 20);
+		large(5, 210 << 20);
 		press(2);
 		var first = latest();
 		world.turn();
@@ -290,7 +316,7 @@ public class StateSharingTest {
 
 	@Test
 	public void noSheetComesOverAShaderThatTookOver() throws Exception {
-		large(5, 13 << 20);
+		large(5, 210 << 20);
 		world.view.hold = true;
 		press(2);
 		var done = world.view.done;
@@ -304,7 +330,7 @@ public class StateSharingTest {
 
 	@Test
 	public void theSheetClosesWhenAnotherShaderTakesOver() throws Exception {
-		large(5, 13 << 20);
+		large(5, 210 << 20);
 		press(2);
 		var sheet = latest();
 		world.open("Sea/main.frag");
@@ -318,7 +344,7 @@ public class StateSharingTest {
 	@Test
 	public void aTapWhileSomethingElseIsSharedKeepsTheSheet()
 			throws Exception {
-		large(5, 13 << 20);
+		large(5, 210 << 20);
 		press(2);
 		var sheet = latest();
 		Object share = StateWorld.field(world.library(), "share");
@@ -337,7 +363,7 @@ public class StateSharingTest {
 	// It says something, and there is nothing to do with it.
 	@Test
 	public void theRowIsReadAsALine() throws Exception {
-		large(5, 13 << 20);
+		large(5, 210 << 20);
 		press(2);
 		lines(latest());
 		RecyclerView list = latest().findViewById(R.id.share_list);
@@ -345,6 +371,98 @@ public class StateSharingTest {
 		assertFalse(info.isClickable());
 		assertFalse(info.isCheckable());
 		assertEquals("android.widget.TextView", info.getClassName().toString());
+	}
+
+	// While it is written the dialog stands; Cancel sends and leaves nothing.
+	@Test
+	public void cancelledWhileItIsWrittenNothingIsSentOrLeft()
+			throws Exception {
+		world.write("Pond/main.frag", KEEPS);
+		world.start("Pond/main.frag");
+		keep(new byte[]{1});
+		world.view.marked = Set.of(NAME);
+		world.view.hold = true;
+		press(2);
+		cancel("Writing the state…");
+		world.view.done.run();
+		settle();
+		assertNothingMade();
+	}
+
+	@Test
+	public void cancelledWhileItIsTakenInNoStateComesOfIt() throws Exception {
+		File zip = shared();
+		keep(new byte[]{2});
+		world.view.hold = true;
+		send(zip);
+		world.until(() -> world.view.done != null);
+		var done = world.view.done;
+		cancel("Taking in the state…");
+		world.view.hold = false;
+		done.run();
+		settle();
+		assertEquals(1, states().size());
+		assertEquals(Map.of(NAME, KeptStore.Value.of(new byte[]{2})),
+				kept().values(open(), 1));
+		assertNothingUnpacked();
+	}
+
+	// The shader is whole by then and stays, without a state.
+	@Test
+	public void cancelledAfterTheShaderWasAddedItHasNoState()
+			throws Exception {
+		File zip = shared();
+		world.open("Sea/main.frag");
+		File main = new File(world.library, "Pond/main.frag");
+		main.delete();
+		main.getParentFile().delete();
+		remove(StateWorld.<File>field(StateWorld.field(kept(), "places"),
+				"folder"));
+		world.view.hold = true;
+		send(zip);
+		world.until(() -> world.view.done != null);
+		var done = world.view.done;
+		cancel("Taking in the state…");
+		world.view.hold = false;
+		done.run();
+		settle();
+		until(() -> "Pond/main.frag".equals(world.shown()));
+		assertEquals("The shader was added without its state.", message());
+		assertTrue(kept().isEmpty(open()));
+		assertNothingUnpacked();
+	}
+
+	@Test
+	public void withoutRoomItSaysHowMuchAndSendsNothing() throws Exception {
+		world.write("Pond/main.frag", KEEPS);
+		world.start("Pond/main.frag");
+		keep(new byte[]{1});
+		world.view.marked = Set.of(NAME);
+		world.view.refusal = ReflectionHelpers.callConstructor(
+				KeptStore.NoRoom.class, ReflectionHelpers.ClassParameter.from(
+						long.class, 600_000_000L));
+		press(2);
+		assertEquals("Not shared: it needs 600 MB of free space", message());
+		assertNothingMade();
+	}
+
+	private void cancel(String title) {
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		var dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+		assertTrue(dialog.isShowing());
+		assertEquals(title, ((TextView) dialog.findViewById(
+				androidx.appcompat.R.id.alertTitle)).getText().toString());
+		dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+		settle();
+		assertFalse(dialog.isShowing());
+	}
+
+	private void assertNothingUnpacked() {
+		File folder = new File(world.activity().getCacheDir(), "unzip");
+		world.until(() -> {
+			File[] left = folder.listFiles();
+			return left == null || left.length == 0;
+		});
 	}
 
 	// A world of pages of length bytes, in the state that runs.

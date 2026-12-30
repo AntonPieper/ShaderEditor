@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -183,8 +184,10 @@ public final class KeptStorage implements Keep.Storage {
 
 	@Override
 	public SharedState.Outgoing export(int number, @NonNull Set<String> names,
-			@NonNull String called, @NonNull File folder) throws IOException {
-		return store().export(shader, number, names, called, folder);
+			@NonNull String called, @NonNull File folder,
+			@NonNull AtomicBoolean cancelled) throws IOException {
+		return store().export(shader, number, names, called, folder,
+				cancelled);
 	}
 
 	@Override

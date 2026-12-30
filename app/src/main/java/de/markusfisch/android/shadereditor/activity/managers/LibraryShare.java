@@ -128,13 +128,17 @@ final class LibraryShare {
 	/**
 	 * Share what runs of file with one state of it, which is discarded once
 	 * it was sent or could not be. Null for the shader alone. False where
-	 * something else is being shared, and nothing is done then.
+	 * something else is being shared, and nothing is done then. waits is the
+	 * wait for a state that was begun.
 	 */
 	boolean share(@NonNull ProjectFile file, @Nullable String key,
-			@Nullable SharedState.Outgoing state) {
+			@Nullable SharedState.Outgoing state, @Nullable LongWait waits) {
 		OpenProject project = file.getProject();
 		ProjectPath running = project.running();
 		if (sharing || running == null) {
+			if (waits != null) {
+				waits.end();
+			}
 			if (state != null) {
 				state.discard();
 			}
@@ -149,8 +153,9 @@ final class LibraryShare {
 		project.share(UniformTable.builtins(), running,
 				projects.numbers(project, UniformTable.builtins()),
 				(shared, problem) -> {
-					if (!answers() || shared == null) {
-						if (shared == null) {
+					if (!answers() || shared == null || waits.isCancelled()) {
+						waits.end();
+						if (shared == null && !waits.isCancelled()) {
 							failed(problem);
 						}
 						state.discard();
@@ -163,6 +168,7 @@ final class LibraryShare {
 					Runnable send = () -> {
 						sent[0] = true;
 						sharing = true;
+						waits.show();
 						pack(files -> {
 							try {
 								return shared.write(new File(
@@ -170,16 +176,19 @@ final class LibraryShare {
 										name, root,
 										library ? files.settings() : null,
 										quality, BuildConfig.VERSION_NAME,
-										System.currentTimeMillis(), state);
+										System.currentTimeMillis(), state,
+										() -> !waits.isCancelled());
 							} finally {
 								state.discard();
 							}
 						}, activity.getString(R.string.share_with_state,
-								state.name()), null);
+								state.name()), null, waits);
 					};
 					if (shared.missing().isEmpty()) {
 						send.run();
 					} else {
+						// The question stands in its place.
+						waits.end();
 						ask(shared.missing(), List.of(), send)
 								.setOnDismissListener(d -> {
 									if (!sent[0]) {
@@ -241,7 +250,7 @@ final class LibraryShare {
 									library ? files.settings() : null, 1f,
 									BuildConfig.VERSION_NAME,
 									System.currentTimeMillis(), () -> true),
-									null, null);
+									null, null, null);
 							// Once that is through the same queue.
 							holds.hold(project);
 							projects.onLibrary(files -> null, why -> null,
@@ -537,16 +546,17 @@ final class LibraryShare {
 		pack(files -> shared.write(new File(activity.getCacheDir(), FOLDER),
 				name, root, library ? files.settings() : null, quality,
 				BuildConfig.VERSION_NAME, System.currentTimeMillis()),
-				null, more);
+				null, more, null);
 	}
 
 	private interface Packing {
 		File pack(@NonNull Library files) throws IOException;
 	}
 
-	// says: what the sheet of apps says of it, or null.
+	// says: what the sheet of apps says of it, or null. waits: where it is
+	// a wait that can be given up, or null.
 	private void pack(@NonNull Packing packing, @Nullable String says,
-			@Nullable Bundle more) {
+			@Nullable Bundle more, @Nullable LongWait waits) {
 		projects.onLibrary(files -> {
 			try {
 				return new Written(packing.pack(files), null);
@@ -554,7 +564,22 @@ final class LibraryShare {
 				return new Written(null, StoreProblem.said(e));
 			}
 		}, problem -> new Written(null, Said.told(problem)), written -> {
-			if (!answers()) {
+			boolean answers = answers();
+			if (waits != null) {
+				waits.end();
+				if (waits.isCancelled()) {
+					// It was whole just then.
+					if (written.zip() != null) {
+						projects.onLibrary(files -> {
+							Sharing.discard(written.zip());
+							return null;
+						}, problem -> null, done -> {
+						});
+					}
+					return;
+				}
+			}
+			if (!answers) {
 				return;
 			} else if (written.zip() == null) {
 				failed(written.problem());

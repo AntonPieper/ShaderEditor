@@ -88,8 +88,9 @@ class FakeGlDevice extends GlDevice {
 	// it more; draws change nothing of it.
 	static final int LEVEL = 1 << 20;
 	final Map<Integer, float[]> texels = new HashMap<>();
-	// Calls of readTexels().
+	// Calls of readTexels(), and those that send pixels.
 	int reads;
+	int uploads;
 	// The size of the texture of each framebuffer attachment.
 	private final Map<Integer, Integer> widths = new HashMap<>();
 	// Whether reading pixels back fails.
@@ -101,7 +102,7 @@ class FakeGlDevice extends GlDevice {
 	final java.util.Set<Integer> live = new java.util.HashSet<>();
 	// Textures that were allocated or attached.
 	final List<Integer> touched = new ArrayList<>();
-	private int failAfter;
+	int failAfter;
 	private int[] viewport;
 	private final List<Cell> cells = new ArrayList<>();
 	private final Map<Integer, Integer> units = new HashMap<>();
@@ -396,6 +397,7 @@ class FakeGlDevice extends GlDevice {
 	@Override
 	String uploadTexture2D(@NonNull GlTexture2D texture, int width, int height,
 			@NonNull Buffer rgba) {
+		++uploads;
 		texture.setSize(width, height);
 		return fails("uploadTexture2D") ? "upload failed" : null;
 	}
@@ -410,6 +412,7 @@ class FakeGlDevice extends GlDevice {
 	@Override
 	String uploadWholeTexture2D(@NonNull GlTexture2D texture, int width,
 			int height, int bytes, @NonNull Buffer data) {
+		++uploads;
 		texture.setSize(width, height);
 		texture.setWhole(true);
 		var read = ((java.nio.ByteBuffer) data).duplicate()
@@ -439,6 +442,7 @@ class FakeGlDevice extends GlDevice {
 	@Override
 	String uploadHalfFloats(@NonNull GlTexture2D texture, int width,
 			int height, int type, @NonNull Buffer data) {
+		++uploads;
 		var values = new short[data.remaining()];
 		((java.nio.ShortBuffer) data).duplicate().get(values);
 		halves.add(new Halves(texture.getId(), width, height, values,
@@ -450,6 +454,7 @@ class FakeGlDevice extends GlDevice {
 	@Override
 	String uploadCubemapFace(@NonNull GlCubemap cubemap, int face, int side,
 			@NonNull Buffer rgba) {
+		++uploads;
 		cubemap.setSideLength(side);
 		return null;
 	}
@@ -673,6 +678,7 @@ class FakeGlDevice extends GlDevice {
 	@Override
 	String writeTexels(@NonNull GlTexture2D texture, int level, int x, int y,
 			int width, int rows, int layout, int type, @NonNull Buffer pixels) {
+		++uploads;
 		var in = (java.nio.ByteBuffer) pixels;
 		int channels = layout == GLES20.GL_RGBA ||
 				layout == GLES30.GL_RGBA_INTEGER ? 4
