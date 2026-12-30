@@ -337,6 +337,8 @@ public class CommunityTurnTest extends DrawerOnScreen {
 	private void open(String place) {
 		start();
 		Catalog catalog = catalog();
+		// The site may answer late.
+		Screens.holdBack(ReflectionHelpers.getField(catalog, "threads"));
 		Catalog.Opening opening = ReflectionHelpers.getField(catalog,
 				"opening");
 		ReflectionHelpers.setField(catalog, "opening",
