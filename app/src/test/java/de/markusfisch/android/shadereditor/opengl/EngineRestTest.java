@@ -8,6 +8,7 @@ import android.content.Context;
 import android.hardware.Sensor;
 
 import androidx.annotation.NonNull;
+import androidx.core.util.Consumer;
 import androidx.lifecycle.LifecycleOwner;
 
 import org.junit.Before;
@@ -15,10 +16,12 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Semaphore;
 
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.SensorEvents;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
@@ -416,5 +419,107 @@ public class EngineRestTest {
 		public SensorRegistry sensors() {
 			return sensors;
 		}
+
+		@NonNull
+		@Override
+		public SoundPlayer.Opener speaker() {
+			return new SoundPlayer.Opener() {
+				@Override
+				public int rate() {
+					return 48000;
+				}
+
+				@Override
+				public SoundPlayer.Speaker open(
+						@NonNull Consumer<SoundPlayer.Loss> lost) {
+					return null;
+				}
+			};
+		}
+	}
+
+	// Drawn again it is the same picture: its sound has it already.
+	private void restsWithASoundThatReads(String heat, String... more)
+			throws ReflectiveOperationException {
+		var field = ShaderEngine.class.getDeclaredField("sound");
+		field.setAccessible(true);
+		// Whose thread stops at its context: this test is the sound.
+		field.set(engine, new EngineSound(new Host(), new EngineInputs(),
+				() -> new SoundContext() {
+					@NonNull
+					@Override
+					public GlDevice device() {
+						return new FakeGlDevice();
+					}
+
+					@Override
+					public int open() {
+						new Semaphore(0).acquireUninterruptibly();
+						return 0;
+					}
+
+					@Override
+					public void close() {
+					}
+				}, () -> { }, why -> { }));
+		device.extensions = "GL_EXT_color_buffer_half_float";
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		var files = new ArrayList<>(List.of("main.frag", lines(
+				"#version 300 es", "#pragma se sound \"Song.frag\"",
+				"#pragma se input \"heat.frag\"",
+				"uniform highp sampler2D heat;", "out highp vec4 color;",
+				"void main() {}"), "Song.frag", lines(
+				"#pragma se input \"heat.frag\"", "uniform sampler2D heat;",
+				"void main() {}"), "heat.frag", heat));
+		files.addAll(List.of(more));
+		engine.setPlan(prepare(files.toArray(new String[0])), 1f,
+				"main.frag", null);
+		frame();
+		var shaders = ShaderEngine.class.getDeclaredField("shaders");
+		shaders.setAccessible(true);
+		var current = ShaderSwap.class.getDeclaredMethod("current");
+		current.setAccessible(true);
+		var copies = ((PlanRuntime) current.invoke(shaders.get(engine)))
+				.handedOn();
+		copies.want(true);
+		untilNoneIsDue();
+		assertTrue(copies.hasArrived(new FakeGlDevice()));
+		// And the newest: what a touch changed.
+		int before = device.reads;
+		touch();
+		frame();
+		untilNoneIsDue();
+		assertTrue("the frame of the touch", device.reads > before);
+		assertTrue(device.readBuffers.isEmpty());
+	}
+
+	private void untilNoneIsDue() {
+		for (int i = 0; i < 100; ++i) {
+			frame();
+			if (!due.isEmpty() && due.get(due.size() - 1) > now) {
+				return;
+			}
+		}
+		throw new AssertionError("never rests");
+	}
+
+	@Test
+	public void aClockThatStandsRestsWithItsSound() throws Exception {
+		engine.setSpeed(0f);
+		restsWithASoundThatReads(lines("#version 300 es",
+				"uniform highp float time;", "uniform highp vec2 touch;",
+				"out highp vec4 color;", "void main() {}"));
+	}
+
+	@Test
+	public void aReaderOfAHeldPastRestsWithItsSound() throws Exception {
+		restsWithASoundThatReads(lines("#version 300 es",
+				"#pragma se input \"slow.frag\" frame=previous",
+				"uniform highp sampler2D slow;", "uniform highp vec2 touch;",
+				"out highp vec4 color;", "void main() {}"), "slow.frag",
+				lines("#version 300 es", "#pragma se pass fps=5",
+						"uniform highp vec2 touch;", "out highp vec4 color;",
+						"void main() {}"));
 	}
 }

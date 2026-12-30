@@ -89,8 +89,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// By pass; null where the schedule needs none or before they are made.
 	@NonNull
 	private final PassTarget[] targets;
-	// What the sound of this picture reads of it, else null. Another once it
-	// fits or no longer does, with which the sound is to be built.
+	// What the sound of this picture reads of it, else null. Another once
+	// what is wrong with it changes, with which the sound is to be built.
 	@Nullable
 	private PassCopies handedOn;
 	// Of a sound: what it reads of the picture, else null.
@@ -116,6 +116,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private boolean stillDrawn;
 	// Whether its sound did not get the frame shown last.
 	private boolean owes;
+	private boolean same;
 	// Whether a pass was held in the frame drawn last.
 	private boolean holds;
 	// The sizes of the targets, or null while there are none.
@@ -972,6 +973,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 		this.copies = passes.get(0).copies = copies;
 	}
 
+	// GL thread. Whether the next frame is the one before, drawn again only
+	// because its sound did not have it.
+	void drawSame(boolean same) {
+		this.same = same;
+	}
+
 	// GL thread, after the passes drew and before their frame is swapped, or
 	// with swapped after it. False when it is to be tried again.
 	boolean handOn(boolean swapped) {
@@ -980,7 +987,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			return target == null || !target.has(output) ? null
 					: swapped ? target.completed(output)
 					: target.drawn(output);
-		});
+		}, same);
 	}
 
 	@NonNull
@@ -1293,9 +1300,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		if (handedOn != null) {
-			boolean fits = handedOn.fits();
+			var problems = handedOn.problems();
 			handedOn.setSizes(sizes);
-			if (handedOn.fits() != fits) {
+			if (!handedOn.problems().equals(problems)) {
 				handedOn = new PassCopies(device, plan, formats);
 				handedOn.setSizes(sizes);
 			}

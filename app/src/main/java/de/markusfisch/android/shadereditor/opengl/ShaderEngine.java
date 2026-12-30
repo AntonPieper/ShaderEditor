@@ -420,6 +420,12 @@ public final class ShaderEngine {
 	private volatile boolean forTimes;
 	private long lastTimes;
 	private final AtomicInteger steps = new AtomicInteger();
+	// How often a frame was asked for as something changed. GL thread: how
+	// often before the last one, and until when a picture that rests is the
+	// same, drawn again only as its sound did not have it.
+	private final AtomicInteger asks = new AtomicInteger();
+	private int asksSeen;
+	private long sameUntil = Long.MIN_VALUE;
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private volatile boolean restartsAgain;
 	private volatile boolean restartsAnyway;
@@ -1054,6 +1060,8 @@ public final class ShaderEngine {
 	}
 
 	private void drawNextFrame() {
+		// Before anything is read that is set first and then asked for.
+		int asks = this.asks.get();
 		if (hidden) {
 			hidden = false;
 			cameBack = true;
@@ -1276,6 +1284,9 @@ public final class ShaderEngine {
 			watch(build, now, pauseChanged);
 			return;
 		}
+		build.drawSame(asks == asksSeen && now < sameUntil);
+		asksSeen = asks;
+		sameUntil = Long.MIN_VALUE;
 		var frame = inputs.capture(draw, now, fTimeMax);
 		frame.soundSample = sound.heard(draw, soundSeconds(frame));
 		// Once for every program the frame draws.
@@ -1349,13 +1360,17 @@ public final class ShaderEngine {
 			// the frame a touch began in, and a lifted finger is in one.
 			// And until it is known what the passes take, or that the
 			// GPU cannot tell.
-			boolean again = first || build.holds() || build.owes() ||
+			boolean again = first || build.holds() ||
 					cameToRest || !still ||
 					(frame.touchBegan || frame.lifted > 0) &&
 							reads.contains(Change.TOUCH);
 			again |= look.isBusy();
 			long next = Math.min(nextLook(build, now),
 					Change.next(reads, now, frame.time, wall, speed));
+			if (!again) {
+				sameUntil = next;
+				again = build.owes();
+			}
 			boolean waiting = timer.isWaiting();
 			forTimes = !again && (waiting || unseen < next);
 			pacer.onFrameDue(again || waiting ? now : Math.min(unseen, next));
@@ -1819,6 +1834,7 @@ public final class ShaderEngine {
 	private void changed(@NonNull Change change) {
 		stirred = true;
 		if (reads.contains(change)) {
+			asks.incrementAndGet();
 			unsettled = 0;
 		}
 		var keep = keeping;
@@ -2352,6 +2368,7 @@ public final class ShaderEngine {
 	}
 
 	private void requestRender() {
+		asks.incrementAndGet();
 		var requester = renderRequester;
 		if (requester != null) {
 			requester.run();

@@ -1309,4 +1309,20 @@ public class SoundMakerTest {
 		until(device.blocks.size() + 4);
 		assertEquals(1, contexts.get());
 	}
+
+	// A new sound waits for its first picture, and the view grows too large.
+	@Test
+	public void aSoundThatWaitsIsNotHeardBlackOnceItNoLongerFits() {
+		show("uniform int soundSample;");
+		sound.setAudible(true);
+		until(4);
+		int plain = device.blocks.get(3).program();
+		var engine = shows(READS_HEAT, 50);
+		until(device.blocks.size() + 6);
+		engine.resize(300, 100);
+		// The engine offers the sound anew only a moment later.
+		until(device.blocks.size() + 6);
+		assertEquals(plain,
+				device.blocks.get(device.blocks.size() - 1).program());
+	}
 }

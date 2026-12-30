@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
@@ -12,6 +13,7 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 
 import org.junit.Test;
 
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -30,6 +32,12 @@ public class PassCopiesTest {
 		final Set<Long> passed = new HashSet<>();
 		final Set<Long> fences = new HashSet<>();
 		boolean fast = true;
+		boolean maps = true;
+
+		@Override
+		ByteBuffer mapBuffer(int buffer, int size) {
+			return maps ? super.mapBuffer(buffer, size) : null;
+		}
 
 		@Override
 		long createFence() {
@@ -466,6 +474,33 @@ public class PassCopiesTest {
 		draw(2, 2);
 		draw(3, 2);
 		assertEquals(2f, read(), 1e-3f);
+	}
+
+	@Test
+	public void tooLargeAtAnotherSizeSaysTheSizeItHasNow() {
+		showHeat();
+		engine.resize(200, 200);
+		var large = engine.runtime.handedOn();
+		var said = large.problems();
+		engine.resize(400, 400);
+		assertNotSame(large, engine.runtime.handedOn());
+		assertNotEquals(said, engine.runtime.handedOn().problems());
+	}
+
+	// At the frame a picture rests at, no other follows by itself.
+	@Test
+	public void aFrameThatCouldNotBeMappedIsAskedForAgain() {
+		showHeat();
+		device.maps = false;
+		draw(0, 1);
+		present();
+		assertNull(read());
+		assertTrue(engine.runtime.owes());
+		device.maps = true;
+		present();
+		present();
+		assertEquals(1f, read(), 1e-3f);
+		assertFalse(engine.runtime.owes());
 	}
 
 	@Test

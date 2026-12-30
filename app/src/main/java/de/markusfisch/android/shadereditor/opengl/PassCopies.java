@@ -75,6 +75,8 @@ final class PassCopies {
 	private final GlTexture2D[] sources;
 	@NonNull
 	private final int[] sent;
+	// Whether the frame offered last was asked for.
+	private boolean asked;
 	// The newest the sound has not taken, and bytes to write into again.
 	private final AtomicReference<Texels> newest = new AtomicReference<>();
 	private final AtomicReference<ByteBuffer> spare = new AtomicReference<>();
@@ -148,11 +150,6 @@ final class PassCopies {
 		return problems;
 	}
 
-	// The picture's thread. Whether it is little enough to be read.
-	boolean fits() {
-		return size <= MOST;
-	}
-
 	// The picture's thread: its targets, by pass, are others now.
 	void setSizes(@NonNull RenderPlan.Size[] sizes) {
 		if (back == null) {
@@ -179,7 +176,7 @@ final class PassCopies {
 		}
 		this.levels = levels;
 		size = all;
-		problems = fits() ? List.of()
+		problems = size <= MOST ? List.of()
 				: said(ProjectDiagnostic.Severity.ERROR,
 						reads.subList(largest, largest + 1),
 						Said.Kind.SOUND_READS_LARGE, kilobytes(most),
@@ -190,9 +187,10 @@ final class PassCopies {
 		return (bytes + 1023) / 1024;
 	}
 
-	// The picture's thread, after a frame drew. False when the sound does not
-	// have that frame yet, and it is to be offered again.
-	boolean offer(@NonNull Drawn drawn) {
+	// The picture's thread, after a frame drew; same: what was offered last,
+	// drawn again. False when the sound does not have that frame yet, and it
+	// is to be offered again.
+	boolean offer(@NonNull Drawn drawn, boolean same) {
 		if (back == null) {
 			return true;
 		} else if (!wanted || !problems.isEmpty()) {
@@ -211,10 +209,14 @@ final class PassCopies {
 			known &= sent[2 * i] == source.getId() &&
 					sent[2 * i + 1] == source.picture();
 		}
-		if (known) {
+		if (known || same && asked) {
+			send();
 			return back.underWay() == 0;
-		} else if (back.underWay() < UNDER_WAY && device.copiesTexels()) {
+		}
+		asked = back.underWay() < UNDER_WAY && device.copiesTexels();
+		if (asked) {
 			ask();
+			send();
 		}
 		return false;
 	}
@@ -227,10 +229,19 @@ final class PassCopies {
 					level.width, level.height, format(level.read)));
 		}
 		back.ask(parts);
+	}
+
+	private void send() {
 		for (int i = 0; i < sources.length; ++i) {
 			sent[2 * i] = sources[i].getId();
 			sent[2 * i + 1] = sources[i].picture();
 		}
+	}
+
+	// The next frame is asked for whatever it holds.
+	private void unsend() {
+		Arrays.fill(sent, 0);
+		asked = false;
 	}
 
 	// Lays down the newest that is there.
@@ -249,16 +260,17 @@ final class PassCopies {
 			var texels = new Texels(bytes, levels);
 			if (back.done(mapped != null)) {
 				texels = newest.getAndSet(texels);
+			} else {
+				unsend();
 			}
 			spare.set(texels != null ? texels.bytes : null);
 		}
 	}
 
-	// What is under way is not taken, and the next frame is asked for
-	// whatever it holds.
+	// What is under way is not taken.
 	private void forget() {
 		back.drop();
-		Arrays.fill(sent, 0);
+		unsend();
 	}
 
 	// The picture begins anew: until its first frame the sound reads black.
@@ -314,10 +326,10 @@ final class PassCopies {
 	}
 
 	// The sound's thread. Whether there is a picture to read, or never
-	// will be.
+	// will be. One that no longer fits is offered anew.
 	boolean hasArrived(@NonNull GlDevice device) {
 		take(device);
-		return holds || !problems.isEmpty();
+		return holds || back == null;
 	}
 
 	// The sound's thread. Null, which reads black, before the first.
