@@ -40,9 +40,6 @@ final class WorldWindow {
 	// What a state holds of it.
 	record Kept(@NonNull RenderPlan.World world, int x, int y, int movedX,
 			int movedY, @NonNull List<Layer> layers, @NonNull WorldPages pages) {
-		long bytes() {
-			return pages.bytes();
-		}
 	}
 
 	interface Pictures {

@@ -168,6 +168,15 @@ final class CameraSource implements Counted {
 		}
 	}
 
+	// The screen goes that its camera is bound to: the next one opens it.
+	void leaveScreen() {
+		close();
+	}
+
+	boolean isClosed() {
+		return listener == null;
+	}
+
 	void reopen() {
 		close();
 		turn.reset(sources.getDeviceRotation());

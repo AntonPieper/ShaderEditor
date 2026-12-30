@@ -60,15 +60,35 @@ final class ContextEngineHost implements EngineHost {
 			Executors.newSingleThreadExecutor();
 
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
+	// The screen's, or the app's between two screens (LastingEngine).
 	@NonNull
-	private final Context context;
-
+	private volatile Context context;
 	@NonNull
-	private final PictureCover cover;
+	private volatile PictureCover cover;
+	// Main thread only. What was asked and not granted, by permission: the
+	// next screen asks it again, as its answer would come to the one before.
+	private final HashMap<String, Runnable> asked = new HashMap<>();
 
 	ContextEngineHost(@NonNull Context context, @NonNull PictureCover cover) {
 		this.context = context;
 		this.cover = cover;
+	}
+
+	// Main thread. The screen ends and the engine does not.
+	void leaveScreen() {
+		context = context.getApplicationContext();
+	}
+
+	// Main thread. The engine draws on in another screen.
+	void moveTo(@NonNull Context context, @NonNull PictureCover cover) {
+		this.context = context;
+		cover.goOnFrom(this.cover);
+		this.cover = cover;
+		var again = new ArrayList<>(asked.values());
+		asked.clear();
+		for (var ask : again) {
+			ask.run();
+		}
 	}
 
 	@NonNull
@@ -80,13 +100,15 @@ final class ContextEngineHost implements EngineHost {
 	@NonNull
 	@Override
 	public Runnable watchCovered(@NonNull Runnable changed) {
-		return cover.watch(changed);
+		cover.watch(changed);
+		// Whichever cover it is by then.
+		return () -> cover.unwatch(changed);
 	}
 
 	@NonNull
 	@Override
 	public Context context() {
-		return context;
+		return context.getApplicationContext();
 	}
 
 	@Override
@@ -125,6 +147,8 @@ final class ContextEngineHost implements EngineHost {
 			if (activity.isFinishing()) {
 				return;
 			}
+			asked.put(permission, () ->
+					onPlaybackPermissionNeeded(granted, denied));
 			if (requested.contains(permission)) {
 				ask.run();
 			} else if (!explained) {
@@ -174,6 +198,8 @@ final class ContextEngineHost implements EngineHost {
 				granted.run();
 				return;
 			}
+			asked.put(permission, () ->
+					onPermissionNeeded(permission, granted, denied));
 			if (asking.contains(permission)) {
 				// Asked by the activity before this one, as before a
 				// rotation: its answer comes here.
