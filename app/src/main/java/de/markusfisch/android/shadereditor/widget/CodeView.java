@@ -2266,8 +2266,12 @@ public class CodeView extends View {
 	@RequiresApi(Build.VERSION_CODES.N)
 	@Override
 	public PointerIcon onResolvePointerIcon(MotionEvent event, int index) {
+		// Android asks what lies beneath where what lies over has no sign
+		// of its own: over a sheet or a bar this is none of the text.
 		if (document != null && event.isFromSource(InputDevice.SOURCE_MOUSE) &&
-				event.getX(index) >= textLeft(document.text().lineCount())) {
+				event.getX(index) >= textLeft(document.text().lineCount()) &&
+				PictureCover.isBare(this, event.getX(index),
+						event.getY(index))) {
 			return PointerIcon.getSystemIcon(getContext(),
 					PointerIcon.TYPE_TEXT);
 		}

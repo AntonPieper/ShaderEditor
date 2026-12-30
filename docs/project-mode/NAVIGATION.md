@@ -391,6 +391,7 @@ One that is held is marked, and nothing opens; each tap marks one more, or no lo
 - **Done at once:** ten that are moved or deleted are one question and one Undo. Where a name is taken in the folder, none is moved and the chooser says which. Undo of a move moves nothing where one is gone since, or its old name is taken, and says which. Where storage refuses one half way, it says which and offers Undo again for the rest. A screen turned while files move tells it once they moved.
 - **It ends** with ✕, Back or Escape, before Back does anything else, with the last one unmarked, on another level, on the way to the shader and once something was done. Search results are marked where they stand. A turn and Home keep the marks; the end of the process drops them. One that another app deleted meanwhile is marked no longer.
 - **Without holding:** "Choose" in the list's ⋮ begins with none. TalkBack reads each as a checkbox and names its long press "Choose"; Space marks the one with the focus.
+- **With a mouse** (2026-12-30): over a tile, a row or a picture of Last opened the pointer is a hand, and the right button there does what a long press does. Over a sheet or a bar that lies over the code it is no text sign.
 - While one marks, Explore, "All" and the order are dimmed: they lead away. New is not there.
 
 ### 6.4 The sections
