@@ -969,6 +969,111 @@ public class HalfUpdateTest {
 		}
 	}
 
+	// As the app of before said what it was doing, in the copy and its storage.
+	private void mark(String says) throws Exception {
+		write(COPY + "/.updating", says);
+		new WaitingUpdates(updates, Disk.REAL).write(COPY,
+				WaitingUpdates.MARK, says.getBytes(StandardCharsets.UTF_8));
+	}
+
+	// The files are from an app of before that was killed.
+	@Test
+	public void whereItHadNothingToWriteWhatWasDecidedWaitsOn()
+			throws Exception {
+		for (int version = 1; version <= 2; ++version) {
+			open();
+			for (String name : List.of("glow", "more", "calm", "gone")) {
+				write(COPY + "/" + name + ".glsl", name + "\n");
+				write(site, "1/glow/" + name + ".glsl", name + "\n");
+				write(site, "2/glow/" + name + ".glsl", name + "\n");
+			}
+			write(site, "1/glow/pic.png", "\0pic1");
+			write(site, "2/glow/pic.png", "\0pic2");
+			write(COPY + "/pic.png", "\0pic mine");
+			decide(2, new TreeSet<>());
+			Map<String, String> before = copy();
+			mark("mira/glow@2\n" +
+					"mira/glow@1 mira/glow@2\n" +
+					"6ae0af2104cf7d24 5 6ae0af2104cf7d24 calm.glsl\n" +
+					"1f3cdc834b8edae3 5 1f3cdc834b8edae3 glow.glsl\n" +
+					"35ef77c891c8ab82 5 35ef77c891c8ab82 gone.glsl\n" +
+					"4e3bdfff42c40143 5 4e3bdfff42c40143 more.glsl\n" +
+					"e8132ed1c8ffc91c 9 e8132ed1c8ffc91c pic.png\n" + "end");
+			new WaitingUpdates(updates, Disk.REAL).write(COPY,
+					WaitingUpdates.WRITING, new byte[4]);
+			manifest(version);
+			LibraryUpdate.Compared compared = compare(2);
+			assertEquals(Set.of(), open(compared));
+			assertFalse(compared.cut() || compared.unknown());
+			// Its line was the last there was to write.
+			assertEquals(version == 1, waits());
+			if (version == 1) {
+				Applying.take(files(), compared, false);
+			}
+			assertEquals(before, copy());
+			assertFalse(waits());
+			assertEquals("mira/glow@2", published().value);
+			assertFalse(new File(root, COPY + "/.updating").exists());
+		}
+	}
+
+	@Test
+	public void oneWithoutConflictsIsMergedOnWhereverItWasCutOff()
+			throws Exception {
+		Map<String, String> after = new TreeMap<>(Map.of(
+				"calm.glsl", "calm of2\n",
+				"glow.glsl", "a of2\nsame\nsame\nb of2\nend\nsame mine\n",
+				"more.glsl", "more of2\n",
+				"new.glsl", "new\n",
+				"own.glsl", "own\n"));
+		for (int n = 0; n <= 7; ++n) {
+			open();
+			write(site, "2/glow/new.glsl", "new\n");
+			write(COPY + "/glow.glsl",
+					"a\nsame\nsame\nb\nend\nsame mine\n");
+			write(COPY + "/more.glsl", "more\n");
+			write(COPY + "/gone.glsl", "gone\n");
+			write(COPY + "/own.glsl", "own\n");
+			mark("mira/glow@2\n" +
+					"mira/glow@1 mira/glow@2\n" +
+					"978e509bf0929bba 9 6ae0af2104cf7d24 calm.glsl\n" +
+					"ed00e46452bfdd37 36 d4a89521bb8bd968 glow.glsl\n" +
+					"40e99703ffb6b75b 9 4e3bdfff42c40143 more.glsl\n" +
+					"dbb79d755c0d5783 4 - new.glsl\n" +
+					"79ec906cf323b1cd 4 79ec906cf323b1cd own.glsl\n" + "end");
+			int i = 0;
+			for (Map.Entry<String, String> file : after.entrySet()) {
+				if (i++ < n) {
+					write(COPY + "/" + file.getKey(), file.getValue());
+				}
+			}
+			if (n > 5) {
+				assertTrue(new File(root, COPY + "/gone.glsl").delete());
+			}
+			if (n > 6) {
+				manifest(2);
+			}
+			LibraryUpdate.Compared compared = compare(2);
+			assertEquals("after " + n, Set.of(), open(compared));
+			assertFalse("after " + n, compared.cut() || compared.unknown());
+			if (n < 6) {
+				Applying.take(files(), compared, false);
+			}
+			assertEquals("after " + n, after, copy());
+			assertFalse(new File(root, COPY + "/.updating").exists());
+		}
+		// A part of a file is of nobody knows what.
+		write(COPY + "/calm.glsl", "calm o");
+		mark("mira/glow@2\n" +
+				"mira/glow@1 mira/glow@2\n" +
+				"978e509bf0929bba 9 6ae0af2104cf7d24 calm.glsl\n" +
+				"ed00e46452bfdd37 36 d4a89521bb8bd968 glow.glsl\n" +
+				"40e99703ffb6b75b 9 4e3bdfff42c40143 more.glsl\n" +
+				"dbb79d755c0d5783 4 - new.glsl\n" +
+				"79ec906cf323b1cd 4 79ec906cf323b1cd own.glsl\n" + "end");
+		assertTrue(compare(2).unknown());
+	}
+
 	@Test
 	public void aDamagedUpdateIsNotTakenForNone() throws Exception {
 		decide(2, new TreeSet<>());

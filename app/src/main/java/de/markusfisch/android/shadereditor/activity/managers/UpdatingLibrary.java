@@ -862,11 +862,15 @@ final class UpdatingLibrary {
 			kept += (kept.isEmpty() ? "" : ", ") +
 					LibraryUpdateSheet.shown(folder);
 		}
+		ProjectPath old = log.replaced();
 		if (why != null) {
 			// The files are there, the manifest's lines are not.
 			host.tell(R.string.library_half, undo, name, log.withKept(why));
 		} else if (!kept.isEmpty()) {
 			host.tell(R.string.library_kept, undo, name, kept);
+		} else if (old != null) {
+			host.tell(R.string.library_replaced, undo, name,
+					LibraryUpdateSheet.shown(old));
 		} else if (!log.isUndo()) {
 			host.tell(log.version() > 0 ? R.string.library_is_version
 					: R.string.library_updated, undo, name, log.version());

@@ -131,7 +131,7 @@ public final class UpdateLog {
 			}
 		}
 		now.values().removeAll(Collections.singleton(null));
-		if (!compared.merges() && LibraryUpdate.isCut(files, side.from())) {
+		if (!compared.merges() && LibraryUpdate.isMarked(files, side.from())) {
 			// Both are the same then, whatever was cut off before.
 			ProjectPath mark = LibraryUpdate.below(side.from(),
 					LibraryUpdate.UPDATING);
@@ -271,6 +271,14 @@ public final class UpdateLog {
 		return kept;
 	}
 
+	/** The folder of the files it replaced, or null. */
+	public ProjectPath replaced() {
+		One first = undo || own().isEmpty() ? null : own().get(0);
+		return first != null && first.path.getFileName().equals(
+				LibraryUpdate.ASIDE) ? ProjectPath.of(first.path.getFolder())
+				: null;
+	}
+
 	/** why, with where the rest is that it did not know. */
 	public Said withKept(Said why) {
 		for (ProjectPath folder : kept()) {
@@ -394,7 +402,8 @@ public final class UpdateLog {
 			throws LibraryAdding.Refused {
 		ProjectPath mark = LibraryUpdate.below(target,
 				LibraryUpdate.UPDATING);
-		boolean marks = !written && !this.files.isEmpty();
+		boolean marks = !written && (!this.files.isEmpty() ||
+				LibraryUpdate.isMarked(files, target));
 		if (marks && !change(files, mark, new byte[0],
 				revision(LibraryUpdate.content(files, mark)))) {
 			return false;
@@ -699,17 +708,25 @@ public final class UpdateLog {
 
 	// The copy says that it was cut off, and nothing here how. An app of
 	// before kept what it was writing: that is put back, and what was decided
-	// waits on, or it goes on where all was written. Without that no text that
-	// was decided is known to be in the copy, which stays as it is.
+	// waits on, or it goes on where all was written. It also waits on where
+	// nothing was to be written, or each file is whole. Without that no text
+	// that was decided is known to be in the copy, which stays as it is.
 	private static UpdateLog missing(ProjectStore files, ProjectPath copy)
 			throws LibraryAdding.Refused {
-		HalfUpdate half = LibraryUpdate.isCut(files, copy)
+		HalfUpdate half = LibraryUpdate.isMarked(files, copy)
 				? HalfUpdate.read(files, copy) : null;
 		if (half == null || !HalfUpdate.waits(files, copy)) {
 			return null;
 		}
 		Map<String, byte[][]> writing = HalfUpdate.ask(files, copy,
 				updates -> updates.writing(copy));
+		if ((writing != null ? writing.isEmpty()
+				: !LibraryUpdate.isCut(files, copy)) &&
+				half.was.equals(LibraryUpdate.was(files, copy))) {
+			return null;
+		} else if (writing == null) {
+			writing = Map.of();
+		}
 		boolean done = true;
 		for (Map.Entry<String, byte[][]> file : writing.entrySet()) {
 			done &= Arrays.equals(file.getValue()[1], bytes(files,

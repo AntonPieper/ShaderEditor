@@ -37,6 +37,7 @@ public final class LibraryUpdate {
 	 * UpdateLog lies in the one that was cut off alone.
 	 */
 	static final String UPDATING = ".updating";
+	private static final String END = "\nend";
 	/** Hidden in a folder of old files kept: the app laid it aside. */
 	static final String ASIDE = ".aside";
 
@@ -355,8 +356,8 @@ public final class LibraryUpdate {
 						copy.getFileName()));
 			}
 			if (published != null) {
-				throw new Published(published, isCut(stored, copy),
-						HalfUpdate.read(stored, copy));
+				throw new Published(version(stored, copy, published),
+						isCut(stored, copy), HalfUpdate.read(stored, copy));
 			}
 			String value = origin(text, copy.getFileName());
 			if (value == null) {
@@ -473,13 +474,23 @@ public final class LibraryUpdate {
 		return HalfUpdate.COPY.equals(was);
 	}
 
-	// The version that the manifest names, or what stands for one of a copy
-	// of a library of one's own; null for none.
-	private static String version(ProjectStore files, ProjectPath manifest,
-			ProjectPath copy) throws LibraryAdding.Refused {
-		String value = named(text(files, manifest), copy.getFileName());
-		return value != null && value.startsWith("../") ? HalfUpdate.COPY
+	// The version of the copy that the manifest says value of, unless its files
+	// are known to be of another, or what stands for one where it is of a
+	// library of one's own; null for none.
+	static String version(ProjectStore stored, ProjectPath copy,
+			String value) {
+		String made = value != null ? made(stored, copy) : null;
+		return made != null ? made
+				: value != null && value.startsWith("../") ? HalfUpdate.COPY
 				: value;
+	}
+
+	/** The version the stored files of copy are of, or null. */
+	static String was(ProjectStore stored, ProjectPath copy)
+			throws LibraryAdding.Refused {
+		ProjectPath manifest = manifestOf(copy);
+		return manifest == null ? null : version(stored, copy,
+				named(text(stored, manifest), copy.getFileName()));
 	}
 
 	/**
@@ -498,7 +509,8 @@ public final class LibraryUpdate {
 			throws LibraryAdding.Refused {
 		ProjectStore files = folder.files();
 		ProjectPath manifest = manifestOf(copy);
-		String was = version(files, manifest, copy);
+		String says = named(text(files, manifest), copy.getFileName());
+		String was = version(stored, copy, says);
 		if (was == null || !was.equals(asked)) {
 			throw changed(manifest);
 		}
@@ -518,7 +530,6 @@ public final class LibraryUpdate {
 		boolean cut = isCut(stored, copy);
 		boolean bundled = LibraryAdding.isBundled(was);
 		boolean own = library.value().equals(HalfUpdate.LIBRARY);
-		String says = named(text(files, manifest), copy.getFileName());
 		if (own && half == null && !empty) {
 			half = HalfUpdate.ofOwn(copy, library, says, whole);
 			library = half.source;
@@ -577,7 +588,8 @@ public final class LibraryUpdate {
 		HalfUpdate half = HalfUpdate.read(stored, copy);
 		ProjectPath manifest = manifestOf(copy);
 		String was = manifest == null ? null
-				: version(folder.files(), manifest, copy);
+				: version(stored, copy, named(text(folder.files(), manifest),
+						copy.getFileName()));
 		if (half == null || !half.was.equals(was) ||
 				UpdateLog.lies(stored, copy)) {
 			return null;
@@ -673,15 +685,64 @@ public final class LibraryUpdate {
 		return content != null ? SourceText.decode(content.bytes()) : null;
 	}
 
-	/** Whether the files of folder are of two versions. */
+	/** Whether nobody knows of which versions the files of folder are. */
 	static boolean isCut(ProjectStore files, ProjectPath folder) {
+		return isMarked(files, folder) && made(files, folder) == null;
+	}
+
+	// An app of before said in the mark, and in its storage, what it was doing:
+	// from which version to which, and what each file was, by its hash, and
+	// was to be. Where each is one of the two, they are of the version this
+	// returns, and what is new in them is as if the user had written it; else
+	// null.
+	private static String made(ProjectStore files, ProjectPath folder) {
+		try {
+			ProjectPath manifest = manifestOf(folder);
+			String mark = isMarked(files, folder) && manifest != null
+					? text(files, below(folder, UPDATING)) : null;
+			if (mark != null && !mark.endsWith(END) &&
+					files.updates() != null) {
+				byte[] whole = HalfUpdate.ask(files, folder, updates ->
+						updates.read(folder, WaitingUpdates.MARK));
+				mark = whole != null ? SourceText.decode(whole) : null;
+			}
+			if (mark == null || !mark.endsWith(END)) {
+				return null;
+			}
+			String says = named(text(files, manifest), folder.getFileName());
+			String[] lines = mark.split("\n");
+			String[] versions = lines[1].split(" ");
+			boolean done = versions[1].equals(says);
+			if (!done && !versions[0].equals(says)) {
+				return null;
+			}
+			// It names no folder where it was undone, so what waits is back.
+			done &= !lines[0].isEmpty() || !HalfUpdate.waits(files, folder);
+			for (int i = 2; i < lines.length - 1; ++i) {
+				String[] file = lines[i].split(" ", 4);
+				byte[] is = bytes(files, below(folder, file[3]));
+				String hash = is != null
+						? LibraryThreeWay.hash(file[3], is) : "-";
+				if (!hash.equals(file[0]) && !hash.equals(file[2])) {
+					return null;
+				}
+				done &= hash.equals(file[0]);
+			}
+			return versions[done ? 1 : 0];
+		} catch (LibraryAdding.Refused | IndexOutOfBoundsException e) {
+			return null;
+		}
+	}
+
+	/** Whether folder says that somebody replaces, or did, its files. */
+	static boolean isMarked(ProjectStore files, ProjectPath folder) {
 		ProjectPath mark = below(folder, UPDATING);
 		return files.exists(mark) &&
 				!(files.list(mark) instanceof ProjectStore.Entries);
 	}
 
 	private static void unmark(ProjectStore files, ProjectPath folder) {
-		if (isCut(files, folder)) {
+		if (isMarked(files, folder)) {
 			files.delete(below(folder, UPDATING));
 		}
 	}

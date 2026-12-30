@@ -1259,6 +1259,7 @@
 	<string name="library_comparing">Сравнение: %1$s…</string>
 	<string name="library_half">%1$s: изменено частично: %2$s</string>
 	<string name="library_kept">%1$s: готово. Изменённое за это время лежит в %2$s</string>
+	<string name="library_replaced">%1$s: готово. Старые файлы лежат в %2$s</string>
 	<string name="library_demo">Что делает %1$s</string>
 	<string name="library_demo_live">Работает</string>
 	<string name="library_demo_touch">Работает · коснитесь</string>

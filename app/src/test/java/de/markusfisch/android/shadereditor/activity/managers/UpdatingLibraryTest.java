@@ -198,6 +198,8 @@ public class UpdatingLibraryTest {
 						: message == R.string.library_half ? "half "
 						: message == R.string.library_kept
 								? "kept " + args[1] + " "
+						: message == R.string.library_replaced
+								? "old " + args[1] + " "
 						: message == R.string.library_half_gone ? "cut, gone "
 						: message == R.string.library_half_renamed
 								? "cut, now " + args[1] + " "
@@ -577,6 +579,18 @@ public class UpdatingLibraryTest {
 		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
 		run();
 		assertEquals(Set.of(), compared.yours());
+	}
+
+	@Test
+	public void whereTheOldFilesAreIsSaid() throws Exception {
+		unchangedNoise();
+		chosen.apply(compared.take(), true);
+		run();
+		assertEquals("old Sunset/lib/noise old noise",
+				told.get(told.size() - 1));
+		undo.run();
+		run();
+		assertFalse(new File(root, "Sunset/lib/noise old").exists());
 	}
 
 	private Document noise() throws Exception {
