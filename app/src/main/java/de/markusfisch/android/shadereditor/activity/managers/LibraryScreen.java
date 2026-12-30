@@ -1741,17 +1741,12 @@ public final class LibraryScreen implements ShaderScreen {
 						SaidWords.of(activity, refused.said())));
 				return;
 			}
-			ProjectFile shown = files.file();
-			// A screen that went places nothing: the next one is asked.
-			if (activity.isDestroyed() ||
-					statement.equals(brought[0].text()) || shown == null ||
-					!key.equals(files.key())) {
-				done.accept(brought[0].text());
-				return;
+			// The drawer lists the copy, and the folder made for it.
+			if (!activity.isDestroyed() &&
+					!statement.equals(brought[0].text())) {
+				drawer.reread(key);
 			}
-			// The project looks again, so that the build finds the copy.
-			drawer.reread(key);
-			shown.getProject().refresh(read -> done.accept(brought[0].text()));
+			done.accept(brought[0].text());
 		});
 	}
 

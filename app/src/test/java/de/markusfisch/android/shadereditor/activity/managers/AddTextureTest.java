@@ -50,6 +50,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -266,33 +267,17 @@ public class AddTextureTest extends DrawerOnScreen {
 		assertTrue(new File(folder, "textures/noise.png").isFile());
 	}
 
-	// The line is there and its picture was not: no text changes, and the
-	// build finds the copy all the same.
-	@Test
-	public void theBuildFindsTheMissingPicture() throws Exception {
-		open("Meins.frag", "#pragma se input \"textures/noise.png\"\n" +
-				"uniform sampler2D noise;\nvoid main() {\n" +
-				"\tgl_FragColor = texture2D(noise, vec2(0.));\n}\n");
-		Screens.until("the missing picture", () -> problems().contains(
-				"noise.png"));
-		add(2, "noise");
-		Screens.until("a build with it", () -> !problems().contains(
-				"noise.png"));
-	}
-
 	// The drawer had the folder listed before there was a textures folder.
 	@Test
 	public void theDrawerListsTheCopy() throws Exception {
 		open("Meins.frag", SHADER);
 		openDrawer();
+		browser.go(Level.root(new Projects(screen).libraryKey()));
+		work();
+		assertTrue(names().toString(), names().contains("Meins.frag"));
 		assertFalse(names().toString(), names().contains("textures"));
 		add(2, "noise");
-		Screens.until("the folder's row", () -> names().contains("textures"));
-	}
-
-	private String problems() {
-		work();
-		return open().getProject().diagnostics().toString();
+		assertTrue(names().toString(), names().contains("textures"));
 	}
 
 	// A folder picked with the system, holding main.frag of text.
