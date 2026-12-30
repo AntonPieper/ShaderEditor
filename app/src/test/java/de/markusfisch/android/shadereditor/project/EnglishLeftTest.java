@@ -79,7 +79,7 @@ public class EnglishLeftTest {
 		ContentDocumentResolver resolver = ContentDocumentResolver.forTree(
 				RuntimeEnvironment.getApplication().getContentResolver(),
 				TREE);
-		assertEquals("Lese- oder Schreibfehler: der Ordner wird noch geladen, versuche es " +
+		assertEquals("der Ordner wird noch geladen, versuche es " +
 				"noch einmal", words(assertThrows(IOException.class,
 				() -> resolver.children("root")), Said.Kind.LOST_FOLDER));
 	}
@@ -90,7 +90,7 @@ public class EnglishLeftTest {
 		ContentDocumentResolver resolver = ContentDocumentResolver.forTree(
 				RuntimeEnvironment.getApplication().getContentResolver(),
 				TREE);
-		assertEquals("Lese- oder Schreibfehler: zum Verschieben braucht es Android 7",
+		assertEquals("zum Verschieben braucht es Android 7",
 				words(assertThrows(IOException.class,
 						() -> resolver.move("a", "root", "b")),
 						Said.Kind.LOST_FOLDER));

@@ -1463,7 +1463,7 @@
 	<string name="said_folder_loading">the folder is still loading, try again</string>
 	<string name="said_storage_no_answer">the storage did not answer</string>
 	<string name="said_move_needs_android_7">moving needs Android 7</string>
-	<string name="said_storage_would_not_delete">cannot delete</string>
+	<string name="said_storage_would_not_delete">the storage refused</string>
 	<string name="said_app_storage_not_written">the app\'s storage cannot be written</string>
 	<string name="said_too_many_to_send">these are more than %1$s files</string>
 	<string name="said_no_room_to_copy">there is no room to copy it</string>

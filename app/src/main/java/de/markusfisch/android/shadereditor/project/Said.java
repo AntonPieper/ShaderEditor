@@ -217,7 +217,7 @@ public record Said(Kind kind, List<Object> values) {
 		FOLDER_LOADING("the folder is still loading, try again"),
 		STORAGE_NO_ANSWER("the storage did not answer"),
 		MOVE_NEEDS_ANDROID_7("moving needs Android 7"),
-		STORAGE_WOULD_NOT_DELETE("cannot delete"),
+		STORAGE_WOULD_NOT_DELETE("the storage refused"),
 		APP_STORAGE_NOT_WRITTEN("the app's storage cannot be written"),
 		TOO_MANY_TO_SEND("these are more than %1$s files"),
 		NO_ROOM_TO_COPY("there is no room to copy it"),

@@ -1469,7 +1469,7 @@
 	<string name="said_folder_loading">der Ordner wird noch geladen, versuche es noch einmal</string>
 	<string name="said_storage_no_answer">der Speicher hat nicht geantwortet</string>
 	<string name="said_move_needs_android_7">zum Verschieben braucht es Android 7</string>
-	<string name="said_storage_would_not_delete">lässt sich nicht löschen</string>
+	<string name="said_storage_would_not_delete">der Speicher hat es abgelehnt</string>
 	<string name="said_app_storage_not_written">der Speicher der App lässt sich nicht beschreiben</string>
 	<string name="said_too_many_to_send">das sind mehr als %1$s Dateien</string>
 	<string name="said_no_room_to_copy">zum Kopieren ist nicht genug Platz</string>

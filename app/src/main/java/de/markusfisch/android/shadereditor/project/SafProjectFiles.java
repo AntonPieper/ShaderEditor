@@ -673,11 +673,11 @@ public final class SafProjectFiles implements ProjectStore {
 				: Said.of(Said.Kind.STORAGE_FAILED);
 	}
 
-	// One of the app's own sentences is worded, too.
+	// One of the app's own sentences is worded and says enough alone.
 	private static Said ioError(String message) {
 		Said own = Said.fixed(message);
-		return new Said(Said.Kind.IO_ERROR_SAYS,
-				List.of(own != null ? own : message));
+		return own != null ? own
+				: Said.of(Said.Kind.IO_ERROR_SAYS, message);
 	}
 
 	// When that fails, the document may hold part of them, which the

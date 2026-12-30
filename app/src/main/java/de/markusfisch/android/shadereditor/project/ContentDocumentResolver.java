@@ -228,7 +228,7 @@ public final class ContentDocumentResolver implements DocumentResolver {
 	@Override
 	public void delete(String id) throws IOException {
 		if (!DocumentsContract.deleteDocument(resolver, uri(id))) {
-			throw new IOException("cannot delete");
+			throw new IOException("the storage refused");
 		}
 	}
 

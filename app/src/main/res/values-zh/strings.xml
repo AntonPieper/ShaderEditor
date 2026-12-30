@@ -1413,7 +1413,7 @@
 	<string name="said_folder_loading">文件夹仍在加载，请重试</string>
 	<string name="said_storage_no_answer">存储没有响应</string>
 	<string name="said_move_needs_android_7">移动需要 Android 7</string>
-	<string name="said_storage_would_not_delete">无法删除</string>
+	<string name="said_storage_would_not_delete">存储拒绝了此操作</string>
 	<string name="said_app_storage_not_written">无法写入应用的存储空间</string>
 	<string name="said_too_many_to_send">这些超过了 %1$s 个文件</string>
 	<string name="said_no_room_to_copy">没有足够的空间复制</string>
