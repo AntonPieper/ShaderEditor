@@ -865,6 +865,23 @@ public class KeptWorldTest {
 		state.pinned().release();
 	}
 
+	// Also what no catch is for: up to 1 GB would stay until the process ends.
+	@Test
+	public void outOfMemoryNoHalfZipStays() throws IOException {
+		write(tick(1));
+		var state = pinned();
+		var into = folder.newFolder();
+		assertThrows(OutOfMemoryError.class, () -> new Sharing(POND, Map.of(
+				"Pond/main.frag", new byte[1], "Pond/eye.frag", new byte[1],
+				"Pond/cells.frag", new byte[1], "Pond/small.frag", new byte[1]),
+				List.of()).write(into, "Pond", null, null, 1f, "1", 1, state,
+				() -> {
+					throw new OutOfMemoryError();
+				}));
+		state.pinned().release();
+		assertEquals(0, into.listFiles().length);
+	}
+
 	// Cancelled between two entries of the ZIP, the ZIP goes.
 	@Test
 	public void cancelledNoHalfZipStays() throws IOException {

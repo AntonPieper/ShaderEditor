@@ -573,6 +573,24 @@ public class StateSharingTest {
 		assertNothingMade();
 	}
 
+	// The usual order: the answer comes before Android has ended the screen
+	// that is left.
+	@Test
+	public void tooLargeSaidToAScreenThatIsLeft() throws Exception {
+		large(5, 210 << 20);
+		world.view.hold = true;
+		press(2);
+		var done = world.view.done;
+		world.leave();
+		done.run();
+		StateWorld.<org.robolectric.android.controller.ActivityController<?>>
+				field(world, "screen").destroy();
+		world.start("Pond/main.frag");
+		settle();
+		assertEquals("Not shared: 1.10 GB, too much for one file", message());
+		assertStays();
+	}
+
 	// In its last step there is no more Cancel.
 	@Test
 	public void theLastStepHasNoCancel() throws Exception {

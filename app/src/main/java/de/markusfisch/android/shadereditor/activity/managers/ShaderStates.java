@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.util.Supplier;
 import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
@@ -604,8 +605,9 @@ public final class ShaderStates {
 				job.pinned(out[0], problem instanceof KeptStore.NoRoom full
 						? Said.of(Said.Kind.NEEDS_ROOM,
 						(full.bytes + 999_999) / 1_000_000) : null);
-			} else if (model.screen == null) {
-				// Android ended the screen: the next one says why not.
+			} else if (model.screen == null || !model.screen.activity.getLifecycle()
+					.getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
+				// Nobody looks, and Android may end it: said when one does.
 				job.pinned(null, Said.told(large.parts ? activity.getString(
 						R.string.share_state_too_many_parts)
 						: activity.getString(R.string.share_state_too_much,
@@ -614,9 +616,7 @@ public final class ShaderStates {
 				job.cancel();
 				// A turn may have come while it was measured.
 				model.large = new Large(shader.keep, name, large);
-				if (model.screen != null) {
-					model.screen.showLarge();
-				}
+				model.screen.showLarge();
 			}
 		});
 	}
