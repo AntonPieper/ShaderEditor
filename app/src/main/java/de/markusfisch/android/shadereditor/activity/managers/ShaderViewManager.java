@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.util.Consumer;
+import androidx.core.util.Predicate;
 import androidx.core.util.Supplier;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
@@ -176,6 +177,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	// yet, or null when it is for the engine's newest request.
 	@Nullable
 	private ProjectFileManager.Opening tapped;
+	private Predicate<ProjectPath> reading = path -> false;
 	private long saidAt;
 	// Between onResume() and onPause().
 	private boolean resumed;
@@ -306,7 +308,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderSource = null;
 		tellPlan(picture);
 		boolean counts = tapped != null;
-		tapped = null;
+		planned();
 		++given;
 		listener.onShaderLoading(null);
 		shaderView.setPlan(preparation, quality, picture, earlier);
@@ -329,11 +331,14 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void continuePlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @NonNull List<Tuning> tunings,
 			@Nullable Tuning.Listener heard) {
-		tapped = null;
+		planned();
 		++given;
 		shaderView.continuePlan(preparation, quality, picture, tunings,
 				heard);
-		await();
+		// The one still read counts from its tap.
+		if (tapped == null) {
+			await();
+		}
 	}
 
 	/**
@@ -524,6 +529,19 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		}
 	}
 
+	/** Take whether the file at a path is asked for and not shown yet. */
+	void setReading(@NonNull Predicate<ProjectPath> reading) {
+		this.reading = reading;
+	}
+
+	// What the engine is given ends the record of the shader tapped,
+	// but not while that is still read: it is of another file then.
+	private void planned() {
+		if (tapped != null && !reading.test(tapped.path())) {
+			tapped = null;
+		}
+	}
+
 	/** Return the shader tapped that the engine does not have yet. */
 	@Nullable
 	ProjectFileManager.Opening opening() {
@@ -663,9 +681,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderSource = null;
 		tellPlan(null);
 		showPicture(false);
-		tapped = null;
-		opened.untold = false;
-		endBuild();
+		planned();
+		if (tapped == null) {
+			opened.untold = false;
+			endBuild();
+		}
 		listener.onLastPicture(false);
 		errors.forget();
 		listener.onNothingReported();

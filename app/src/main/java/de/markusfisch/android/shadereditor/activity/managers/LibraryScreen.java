@@ -680,6 +680,7 @@ public final class LibraryScreen implements ShaderScreen {
 						given.run();
 					}
 				}, shaderViewManager);
+		shaderViewManager.setReading(files::reads);
 		tuningBar = activity.findViewById(R.id.tuning_bar);
 		// Over the code, never over the toolbar or Find above it.
 		tuningBar.setCeiling(activity.findViewById(R.id.content_frame));

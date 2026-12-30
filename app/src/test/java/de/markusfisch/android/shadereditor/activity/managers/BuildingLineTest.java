@@ -31,6 +31,7 @@ import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -419,6 +420,76 @@ public class BuildingLineTest {
 		after(700);
 		assertLine(building());
 		assertEquals(0, announced());
+	}
+
+	// The build of the shader before is not that of the one still read.
+	@Test
+	public void theBuildOfTheFirstLeavesTheSecondStillRead() {
+		int before = shownNotPrepared();
+		ProjectFileManager files = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		Object built = files.build();
+		Screens.untilJust("two is prepared", () -> files.build() != built);
+		assertEquals("too late", before, engine().requested());
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("three.frag");
+		var main = Shadows.shadowOf(Looper.getMainLooper());
+		Screens.untilJust("the plan of two",
+				() -> engine().requested() != before);
+		main.idleFor(Duration.ofMillis(400));
+		// Told directly: round() would wait for the thread held.
+		ShaderEngine.Listener listener = ReflectionHelpers.getField(engine(),
+				"listener");
+		listener.onSettled(engine().requested(), true);
+		listener.onFramesPerSecond(57);
+		main.idleFor(Duration.ofMillis(1500));
+		assertEquals("three.frag", name());
+		assertLine(building());
+		int two = engine().requested();
+		read.countDown();
+		Screens.until("three runs", () -> engine().requested() != two);
+		after(700);
+		assertEquals(1, announced());
+	}
+
+	@Test
+	public void aJumpElsewhereWhileTheTappedIsReadLeavesNothingOfIt() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		((ProjectFileManager) ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files"))
+				.openAt(ProjectPath.parse("three.frag").value(), 1, 0);
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(400));
+		assertEquals("one.frag", name());
+		assertLine("58 fps");
+		assertEquals(0, announced());
+		read.countDown();
+	}
+
+	// A main file of another project is called as its folder before that
+	// project is read. The examples open at API 23 only.
+	@Test
+	@Config(sdk = 23)
+	public void aMainFileOfAnotherProjectIsNamedByItsFolder()
+			throws IOException {
+		var other = new AtomicReference<String>();
+		new Projects(RuntimeEnvironment.getApplication()).examples("Examples",
+				other::set);
+		Screens.until("examples", () -> other.get() != null);
+		var assets = RuntimeEnvironment.getApplication().getAssets();
+		String group = assets.list("examples")[0];
+		String folder = assets.list("examples/" + group)[0];
+		var read = new CountDownLatch(1);
+		hold(read);
+		((ProjectFileManager) ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files"))
+				.open(other.get(), ProjectPath.parse(
+						group + "/" + folder + "/main.frag").value(), false);
+		assertEquals(folder, name());
+		read.countDown();
 	}
 
 	// two.frag was said while it was read; its text shows, its build is

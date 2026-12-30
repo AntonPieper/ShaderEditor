@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.git.GitFeature;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
@@ -358,11 +359,19 @@ public final class ProjectFileManager {
 			asks(path);
 			listener.onOpening(new Opening(key, path,
 					file != null && key.equals(this.key)
-							? file.called(path) : path.getFileName()));
+							? file.called(path) : told(path.toString())));
 		} else {
 			replaces();
 		}
 		open(key, path, single, true, null);
+	}
+
+	// Of a project not read yet: a main file as its folder, as a row.
+	@NonNull
+	private static String told(@NonNull String path) {
+		return PathName.is(path)
+				? path.substring(PathName.start(path), PathName.end(path))
+				: path;
 	}
 
 	// Not a note, nor what the running shader reads and a tap only shows.
@@ -381,10 +390,12 @@ public final class ProjectFileManager {
 		ProjectFile shown = file;
 		if (shown == null) {
 			return;
-		} else if (path.equals(shown.getPath())) {
+		}
+		// Before the file asked for is another.
+		replaces();
+		if (path.equals(shown.getPath())) {
 			// A file asked for before no longer comes.
 			++asked;
-			replaces();
 			arrived();
 			return;
 		}
@@ -506,10 +517,12 @@ public final class ProjectFileManager {
 		ProjectFile shown = file;
 		if (shown == null) {
 			return;
-		} else if (path.equals(shown.getPath())) {
+		}
+		// Before the file asked for is another.
+		replaces();
+		if (path.equals(shown.getPath())) {
 			// A file asked for before no longer comes.
 			++asked;
-			replaces();
 			arrived();
 			editor.navigateTo(line, column);
 			return;
