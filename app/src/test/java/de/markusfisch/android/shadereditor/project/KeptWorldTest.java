@@ -596,10 +596,16 @@ public class KeptWorldTest {
 		tick.values.put(WORLD, tick.add(new KeptWorld(1, 0, 4, 4, SIDE,
 				tick.pages).bytes()));
 		write(tick);
-		var out = folder.newFolder();
-		assertThrows(KeptStore.TooLarge.class, () -> kept.export(
+		var out = new File(folder.newFolder(), "state");
+		var large = assertThrows(KeptStore.TooLarge.class, () -> kept.export(
 				kept.open(POND), 1, Set.of(EYE, WORLD), "Dunes", out));
-		assertFalse("no part is left", out.exists());
+		assertTrue(large.bytes + " B", large.bytes > 5L * noise.length);
+		assertFalse("nothing is made", out.exists());
+		// Another state of the shader goes as before.
+		var small = tick(2);
+		kept.add(kept.open(POND), 2, small.values, small.bytes::get, null,
+				null);
+		kept.export(kept.open(POND), 2, Set.of(EYE, WORLD), "Dunes", out);
 	}
 
 	// It can come from anybody.

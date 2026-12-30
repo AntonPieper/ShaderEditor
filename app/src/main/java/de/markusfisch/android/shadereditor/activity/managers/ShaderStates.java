@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.app.Dialog;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
@@ -67,6 +68,13 @@ public final class ShaderStates {
 		private ShaderStates screen;
 		@Nullable
 		private Sought sought;
+		// The sheet of a state too large to be sent, until it is put away.
+		@Nullable
+		private Large large;
+	}
+
+	private record Large(@NonNull Keep keep, @NonNull String name,
+			long bytes) {
 	}
 
 	// The way back that is to stand again: of which shader, with the texts it
@@ -116,6 +124,8 @@ public final class ShaderStates {
 	private int count;
 	// Which look the count is of.
 	private int looks;
+	@Nullable
+	private Dialog largeSheet;
 	// Whether the way back is being read for its sheet.
 	private boolean opening;
 	private volatile boolean destroyed;
@@ -134,8 +144,8 @@ public final class ShaderStates {
 		// back as it was.
 		void setAside(boolean aside);
 
-		// Send what runs with this state.
-		void share(@NonNull SharedState.Outgoing state);
+		// Send what runs with this state, or without one where it is null.
+		void share(@Nullable SharedState.Outgoing state);
 
 		// Open the file at entry of the folder key, which a state arrived
 		// for, and have the drawer read its folder anew.
@@ -154,6 +164,7 @@ public final class ShaderStates {
 		model = new ViewModelProvider(activity).get(Model.class);
 		model.screen = this;
 		main.post(this::tell);
+		main.post(this::showLarge);
 		activity.getLifecycle().addObserver(new DefaultLifecycleObserver() {
 			@Override
 			public void onPause(@NonNull LifecycleOwner owner) {
@@ -192,6 +203,12 @@ public final class ShaderStates {
 		destroyed = true;
 		if (model.screen == this) {
 			model.screen = null;
+		}
+		// The screen made again shows it anew.
+		if (largeSheet != null) {
+			largeSheet.setOnDismissListener(null);
+			largeSheet.dismiss();
+			largeSheet = null;
 		}
 		// A turn tells it again, as its Undo is not to be lost.
 		if (said != null && said.isShownOrQueued()) {
@@ -579,10 +596,12 @@ public final class ShaderStates {
 		SharedState.Outgoing[] out = {null};
 		view.onKept(shader.keep, () -> out[0] = shader.keep.share(number,
 				view.keptNames(shader.keep), name, folder), problem -> {
-			if (problem instanceof KeptStore.TooLarge && !destroyed) {
-				Message.show(activity, activity.getString(
-						R.string.said_larger_than, name,
-						String.valueOf(KeptStore.TooLarge.MOST)));
+			if (problem instanceof KeptStore.TooLarge large) {
+				// A turn may have come while it was measured.
+				model.large = new Large(shader.keep, name, large.bytes);
+				if (model.screen != null) {
+					model.screen.showLarge();
+				}
 			} else if (problem != null) {
 				failed();
 			} else if (destroyed || another(shader.keep)) {
@@ -591,6 +610,24 @@ public final class ShaderStates {
 				states.share(out[0]);
 			}
 		});
+	}
+
+	// Says how large the state is, and offers the shader without it.
+	private void showLarge() {
+		Large large = model.large;
+		if (destroyed || largeSheet != null || large == null) {
+			return;
+		}
+		largeSheet = ShareSheet.tooLarge(activity, large.name, large.bytes,
+				() -> {
+					// Else another shader came to run behind the sheet.
+					if (!another(large.keep)) {
+						states.share(null);
+					}
+				}, () -> {
+					largeSheet = null;
+					model.large = null;
+				});
 	}
 
 	/**

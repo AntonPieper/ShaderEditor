@@ -2,13 +2,19 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.view.ViewGroup;
 import android.widget.TextView;
+
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
@@ -29,6 +35,9 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -42,6 +51,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Worlds;
 import de.markusfisch.android.shadereditor.project.Zips;
 
 // A state is given away by its button and comes in again.
@@ -214,6 +224,105 @@ public class StateSharingTest {
 		Files.write(copy.toPath(), Files.readAllBytes(
 				zipIn(shared).toPath()));
 		return copy;
+	}
+
+	// Named with its size, with nothing made, and the shader goes alone.
+	@Test
+	public void aWorldTooLargeIsSaidAndItsShaderGoesAlone() throws Exception {
+		large(5, 13 << 20);
+		var before = kept().values(open(), 1);
+		press(2);
+		var sheet = latest();
+		assertEquals(List.of("Share Pond", "Shader with the state “Pond”\n" +
+				"68 MB, too much for one file"), lines(sheet));
+		assertNothingMade();
+		assertEquals("Share without the state", button(sheet).getText()
+				.toString());
+		button(sheet).performClick();
+		settle();
+		Intent chooser = Shadows.shadowOf(world.activity())
+				.getNextStartedActivity();
+		assertNull(chooser.getStringExtra(Intent.EXTRA_METADATA_TEXT));
+		assertEquals(KEEPS, chooser.<Intent>getParcelableExtra(
+				Intent.EXTRA_INTENT).getStringExtra(Intent.EXTRA_TEXT));
+		assertEquals(before, kept().values(open(), 1));
+		assertEquals(1, states().size());
+		assertFalse(sheet.isShowing());
+	}
+
+	// Small ones, but more than can arrive.
+	@Test
+	public void tooManyPagesAreTooMuchToo() throws Exception {
+		large((1 << 14) + 1, 3);
+		press(2);
+		assertTrue(lines(latest()).get(1).endsWith(
+				", too much for one file"));
+		assertNothingMade();
+	}
+
+	@Test
+	public void theSheetStaysThroughATurnUntilItIsPutAway() throws Exception {
+		large(5, 13 << 20);
+		press(2);
+		var first = latest();
+		world.turn();
+		settle();
+		var again = latest();
+		assertNotSame(first, again);
+		assertTrue(again.isShowing());
+		assertEquals(lines(first), lines(again));
+		button(again).performClick();
+		settle();
+		assertEquals(KEEPS, Shadows.shadowOf(world.activity())
+				.getNextStartedActivity()
+				.<Intent>getParcelableExtra(Intent.EXTRA_INTENT)
+				.getStringExtra(Intent.EXTRA_TEXT));
+		press(2);
+		again = latest();
+		again.cancel();
+		settle();
+		world.turn();
+		settle();
+		assertSame(again, latest());
+		assertFalse(again.isShowing());
+	}
+
+	// A world of pages of length bytes, in the state that runs.
+	private void large(int pages, int length) throws Exception {
+		world.write("Pond/main.frag", KEEPS);
+		world.start("Pond/main.frag");
+		Map<String, KeptStore.Value> values = new LinkedHashMap<>();
+		Map<KeptStore.Value, byte[]> bytes = new HashMap<>();
+		String name = Worlds.put(values, bytes, "Pond/main.frag", pages,
+				length);
+		kept().write(open(), values, bytes::get);
+		world.view.marked = Set.of(name);
+	}
+
+	private void assertNothingMade() {
+		File[] made = new File(world.activity().getCacheDir(), "share")
+				.listFiles();
+		assertTrue(made == null || made.length == 0);
+		assertNull(Shadows.shadowOf(world.activity())
+				.peekNextStartedActivity());
+	}
+
+	private static BottomSheetDialog latest() {
+		return (BottomSheetDialog) ShadowDialog.getLatestDialog();
+	}
+
+	private static TextView button(BottomSheetDialog sheet) {
+		return sheet.findViewById(R.id.share_send);
+	}
+
+	private static List<String> lines(BottomSheetDialog sheet) {
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		RecyclerView list = sheet.findViewById(R.id.share_list);
+		List<String> lines = new ArrayList<>();
+		for (int i = 0; i < list.getChildCount(); ++i) {
+			lines.add(((TextView) list.getChildAt(i)).getText().toString());
+		}
+		return lines;
 	}
 
 	// A button above the states: New, Duplicate, Share.

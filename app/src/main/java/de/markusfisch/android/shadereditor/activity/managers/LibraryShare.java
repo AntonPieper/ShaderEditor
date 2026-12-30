@@ -100,6 +100,12 @@ final class LibraryShare {
 
 	/** Share file of the folder key, unless something is being shared. */
 	void share(@NonNull ProjectFile file, @Nullable String key) {
+		share(file, key, file.getPath());
+	}
+
+	// path: what of the project of file is shared.
+	private void share(@NonNull ProjectFile file, @Nullable String key,
+			@NonNull ProjectPath path) {
 		if (sharing) {
 			return;
 		}
@@ -108,7 +114,7 @@ final class LibraryShare {
 		boolean library = projects.isLibrary(key);
 		float quality = file.getQuality();
 		ProjectPath running = project.running();
-		project.share(UniformTable.builtins(), file.getPath(),
+		project.share(UniformTable.builtins(), path,
 				projects.numbers(project, UniformTable.builtins()),
 				(shared, problem) -> shared(shared, problem, project.id(), library ||
 						file.isSingle() ? null : project.name(), library,
@@ -121,13 +127,18 @@ final class LibraryShare {
 
 	/**
 	 * Share what runs of file with one state of it, which is discarded once
-	 * it was sent or could not be.
+	 * it was sent or could not be. Null for the shader alone.
 	 */
 	void share(@NonNull ProjectFile file, @Nullable String key,
-			@NonNull SharedState.Outgoing state) {
+			@Nullable SharedState.Outgoing state) {
 		OpenProject project = file.getProject();
 		ProjectPath running = project.running();
-		if (sharing || running == null) {
+		if (state == null) {
+			if (running != null) {
+				share(file, key, running);
+			}
+			return;
+		} else if (sharing || running == null) {
 			state.discard();
 			return;
 		}

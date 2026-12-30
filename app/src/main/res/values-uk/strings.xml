@@ -1393,6 +1393,8 @@
 	<string name="states_shader_added">Шейдер додано разом зі станом: %1$s</string>
 	<string name="states_only_shader">Шейдер додано без стану. Можливо, у телефоні немає місця.</string>
 	<string name="share_with_state">Шейдер зі станом «%1$s»</string>
+	<string name="share_without_state">Поділитися без стану</string>
+	<string name="share_state_too_much">%1$s — забагато для одного файла</string>
 	<string name="states_not_taken">Стан не прийнято: %1$s</string>
 	<string name="said_state_damaged">стан у ньому пошкоджено</string>
 	<string name="said_no_state_to_send">шейдер не працює, або в цьому стані немає зображення, яке до нього підходить</string>

@@ -13,8 +13,10 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -116,23 +118,131 @@ final class ShareSheet {
 		RecyclerView files = view.findViewById(R.id.share_list);
 		files.setLayoutManager(new LinearLayoutManager(context));
 		files.setAdapter(adapter);
+		dialog = new BottomSheetDialog(context);
+		send.setOnClickListener(v -> host.onShare(more()));
+		present(dialog, title, view);
+		dialog.setOnDismissListener(d -> {
+			showing = false;
+			host.onDismissed();
+		});
+		sum();
+		dialog.show();
+	}
+
+	/**
+	 * Of a state called name that takes bytes, more than one file may have:
+	 * it says so, and alone shares the shader without it.
+	 */
+	@SuppressLint("InflateParams")
+	@NonNull
+	static BottomSheetDialog tooLarge(@NonNull Context context,
+			@NonNull String name, long bytes, @NonNull Runnable alone,
+			@NonNull Runnable dismissed) {
+		String title = context.getString(R.string.share_named, name);
+		View view = LayoutInflater.from(context).inflate(
+				R.layout.sheet_share, null);
+		RecyclerView list = view.findViewById(R.id.share_list);
+		list.setLayoutManager(new LinearLayoutManager(context));
+		TextView heading = (TextView) LayoutInflater.from(context).inflate(
+				R.layout.row_go_to_heading, list, false);
+		asTitle(heading);
+		heading.setText(title);
+		MaterialCheckBox state = (MaterialCheckBox) LayoutInflater.from(
+				context).inflate(R.layout.row_share, list, false);
+		asMissing(state);
+		state.setEnabled(false);
+		state.setText(under(context.getString(R.string.share_with_state, name),
+				context.getString(R.string.share_state_too_much,
+						SizeWords.of(context, bytes))));
+		// A line that says something, with nothing to tick.
+		ViewCompat.setAccessibilityDelegate(state,
+				new AccessibilityDelegateCompat() {
+					@Override
+					public void onInitializeAccessibilityNodeInfo(
+							@NonNull View host,
+							@NonNull AccessibilityNodeInfoCompat info) {
+						super.onInitializeAccessibilityNodeInfo(host, info);
+						info.setClassName(TextView.class.getName());
+						info.setCheckable(false);
+						info.setEnabled(true);
+					}
+				});
+		List<View> shown = List.of(heading, state);
+		list.setAdapter(new RecyclerView.Adapter<Holder>() {
+			@NonNull
+			@Override
+			public Holder onCreateViewHolder(@NonNull ViewGroup parent,
+					int at) {
+				return new Holder(shown.get(at));
+			}
+
+			@Override
+			public void onBindViewHolder(@NonNull Holder holder, int at) {
+			}
+
+			@Override
+			public int getItemViewType(int at) {
+				return at;
+			}
+
+			@Override
+			public int getItemCount() {
+				return shown.size();
+			}
+		});
+		var dialog = new BottomSheetDialog(context);
+		TextView send = view.findViewById(R.id.share_send);
+		send.setText(R.string.share_without_state);
+		send.setOnClickListener(v -> {
+			dialog.dismiss();
+			alone.run();
+		});
+		present(dialog, title, view);
+		dialog.setOnDismissListener(d -> dismissed.run());
+		dialog.show();
+		return dialog;
+	}
+
+	private static void present(@NonNull BottomSheetDialog dialog,
+			@NonNull String title, @NonNull View view) {
 		ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
 			v.setPadding(0, 0, 0, insets.getInsets(
 					WindowInsetsCompat.Type.navigationBars()).bottom);
 			return insets;
 		});
-		dialog = new BottomSheetDialog(context);
-		send.setOnClickListener(v -> host.onShare(more()));
 		dialog.setTitle(title);
 		dialog.setContentView(view);
-		dialog.setOnDismissListener(d -> {
-			showing = false;
-			host.onDismissed();
-		});
 		dialog.getBehavior().setSkipCollapsed(true);
 		dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
-		sum();
-		dialog.show();
+	}
+
+	private static void asTitle(@NonNull TextView view) {
+		ViewCompat.setAccessibilityHeading(view, true);
+		view.setPadding(view.getPaddingLeft(), 0, view.getPaddingRight(), 0);
+		TextViewCompat.setTextAppearance(view,
+				com.google.android.material.R.style
+						.TextAppearance_Material3_TitleLarge);
+	}
+
+	private static void asMissing(@NonNull MaterialCheckBox box) {
+		box.setButtonDrawable(R.drawable.ic_warning);
+		box.setButtonIconDrawable(null);
+		box.setButtonTintList(ColorStateList.valueOf(MaterialColors.getColor(
+				box, androidx.appcompat.R.attr.colorError)));
+	}
+
+	// A name, and smaller under it what is said of it.
+	@NonNull
+	private static CharSequence under(@NonNull String name,
+			@Nullable String under) {
+		SpannableStringBuilder text = new SpannableStringBuilder(name);
+		if (under != null) {
+			int from = text.append('\n').length();
+			text.append(under);
+			text.setSpan(new RelativeSizeSpan(.85f), from, text.length(),
+					Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+		}
+		return text;
 	}
 
 	/** The names of the lines ticked. */
@@ -236,14 +346,7 @@ final class ShareSheet {
 				: fixed || line.bytes() < 0
 				? null
 				: SizeWords.of(context, line.bytes());
-		SpannableStringBuilder text = new SpannableStringBuilder(line.name());
-		if (under != null) {
-			int from = text.append('\n').length();
-			text.append(under);
-			text.setSpan(new RelativeSizeSpan(.85f), from, text.length(),
-					Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-		}
-		return text;
+		return under(line.name(), under);
 	}
 
 	private static final class Holder extends RecyclerView.ViewHolder {
@@ -278,21 +381,13 @@ final class ShareSheet {
 			if (title) {
 				ViewCompat.setAccessibilityHeading(view, true);
 				if (type == TITLE) {
-					view.setPadding(view.getPaddingLeft(), 0,
-							view.getPaddingRight(), 0);
-					TextViewCompat.setTextAppearance(view,
-							com.google.android.material.R.style
-									.TextAppearance_Material3_TitleLarge);
+					asTitle(view);
 				}
 				return new Holder(view);
 			}
 			MaterialCheckBox box = (MaterialCheckBox) view;
 			if (type == MISSING) {
-				box.setButtonDrawable(R.drawable.ic_warning);
-				box.setButtonIconDrawable(null);
-				box.setButtonTintList(ColorStateList.valueOf(
-						MaterialColors.getColor(box, androidx.appcompat.R
-								.attr.colorError)));
+				asMissing(box);
 			}
 			return new Holder(box);
 		}

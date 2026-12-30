@@ -121,11 +121,12 @@ public final class KeptStore implements PictureStore.Follower {
 
 	/** A world takes more than a file to be sent may have. */
 	public static final class TooLarge extends IOException {
-		/** In MiB. */
-		public static final long MOST = SharedState.MOST_WORLD >> 20;
+		/** Of all that would be sent of the state. */
+		public final long bytes;
 
-		private TooLarge() {
+		private TooLarge(long bytes) {
 			super("the world is too large to be sent");
+			this.bytes = bytes;
 		}
 	}
 
@@ -347,7 +348,12 @@ public final class KeptStore implements PictureStore.Follower {
 			Set<String> names, String called, File folder) throws IOException {
 		synchronized (store.lock()) {
 			File place = stored(shader);
-			if (place == null || !folder.isDirectory() && !folder.mkdirs()) {
+			if (place == null) {
+				throw unwritable();
+			}
+			// Before anything is made.
+			measure(place, number, names);
+			if (!folder.isDirectory() && !folder.mkdirs()) {
 				throw unwritable();
 			}
 			boolean whole = false;
@@ -364,6 +370,34 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
+	// What would be sent of the state, thrown where no file may have it.
+	private static void measure(File place, int number, Set<String> names)
+			throws IOException {
+		long all = 0;
+		boolean over = false;
+		for (var value : read(place, file(LIST, number)).values()
+				.entrySet()) {
+			if (!names.contains(KeptWorld.among(names, value.getKey()))) {
+				continue;
+			}
+			all += new File(place, value.getValue().content).length();
+			var world = KeptWorld.isWorld(value.getKey())
+					? world(place, value.getValue()) : null;
+			if (world != null) {
+				long bytes = 0;
+				for (Value page : world.pages().values()) {
+					bytes += new File(place, page.content).length();
+				}
+				all += bytes;
+				over |= bytes > SharedState.MOST_WORLD ||
+						world.pages().size() > SharedState.MOST_PAGES;
+			}
+		}
+		if (over) {
+			throw new TooLarge(all);
+		}
+	}
+
 	private static SharedState.Outgoing export(File place, int number,
 			Set<String> names, String called, File folder) throws IOException {
 		Map<String, Value> values = new LinkedHashMap<>();
@@ -374,15 +408,7 @@ public final class KeptStore implements PictureStore.Follower {
 			}
 			if (KeptWorld.isWorld(value.getKey())) {
 				var world = world(place, value.getValue());
-				long bytes = 0;
-				for (Value page : world != null ? world.pages().values()
-						: List.<Value>of()) {
-					bytes += new File(place, page.content).length();
-				}
-				if (bytes > SharedState.MOST_WORLD || world != null &&
-						world.pages().size() > SharedState.MOST_PAGES) {
-					throw new TooLarge();
-				} else if (world != null) {
+				if (world != null) {
 					for (Value page : world.pages().values()) {
 						export(place, page, folder);
 					}

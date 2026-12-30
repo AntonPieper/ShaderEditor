@@ -1319,6 +1319,8 @@
 	<string name="states_shader_added">Shader mit seinem Zustand hinzugefügt: %1$s</string>
 	<string name="states_only_shader">Der Shader wurde ohne seinen Zustand hinzugefügt. Das Telefon ist vielleicht voll.</string>
 	<string name="share_with_state">Shader mit dem Zustand „%1$s“</string>
+	<string name="share_without_state">Ohne den Zustand teilen</string>
+	<string name="share_state_too_much">%1$s, zu viel für eine Datei</string>
 	<string name="states_not_taken">Zustand nicht übernommen: %1$s</string>
 	<string name="said_state_damaged">der Zustand darin ist beschädigt</string>
 	<string name="said_no_state_to_send">der Shader läuft nicht, oder dieser Zustand hat kein Bild, das zu ihm passt</string>
