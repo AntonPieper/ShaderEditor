@@ -10,13 +10,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 /**
  * The room of the bar that decides: one row where all of it fits, else
  * its line above its buttons, and these one under another where they do
- * not fit side by side. Over a keyboard the line alone is left, and
- * sideways nothing.
+ * not fit side by side. A keyboard takes none of it: the choices are
+ * what it is for, and the row of keys gives way to them (CodeRoom).
  */
 public final class DecidingBar extends LinearLayout {
 	private View line;
@@ -65,13 +64,6 @@ public final class DecidingBar extends LinearLayout {
 
 	@Override
 	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-		boolean types = SoftKeyboard.takesRoom(this);
-		var screen = getResources().getConfiguration();
-		if (types && screen.screenWidthDp > screen.screenHeightDp) {
-			setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), 0);
-			return;
-		}
-		buttons.setVisibility(types ? GONE : VISIBLE);
 		int room = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() -
 				getPaddingRight();
 		int sum = buttons.getPaddingLeft() + buttons.getPaddingRight();
@@ -81,7 +73,7 @@ public final class DecidingBar extends LinearLayout {
 				sum += wanted(button);
 			}
 		}
-		boolean oneRow = !types && wanted(line) + sum <= room;
+		boolean oneRow = wanted(line) + sum <= room;
 		boolean beside = sum <= room;
 		setOrientation(oneRow ? HORIZONTAL : VERTICAL);
 		size(line, oneRow ? 0 : LayoutParams.MATCH_PARENT, oneRow ? 1 : 0);

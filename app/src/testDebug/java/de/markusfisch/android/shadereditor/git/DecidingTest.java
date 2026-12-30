@@ -719,7 +719,7 @@ public class DecidingTest {
 
 	@Test
 	@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
-	public void sidewaysOneRowAndNothingOverAKeyboard() throws Exception {
+	public void sidewaysOneRowAlsoOverAKeyboard() throws Exception {
 		merge();
 		start();
 		assertEquals(view(R.id.merge_bar_line).getTop() +
@@ -727,21 +727,25 @@ public class DecidingTest {
 				view(R.id.merge_bar_buttons).getTop() +
 						view(R.id.merge_bar_buttons).getHeight() / 2f, 6);
 		assertWhole(R.id.merge_bar_both);
+		int whole = view(R.id.merge_bar).getHeight();
 		keyboard(true);
-		assertEquals(0, view(R.id.merge_bar).getHeight());
-		keyboard(false);
+		assertEquals(whole, view(R.id.merge_bar).getHeight());
+		assertWhole(R.id.merge_bar_yours);
+		assertWhole(R.id.merge_bar_theirs);
 		assertWhole(R.id.merge_bar_both);
+		keyboard(false);
 	}
 
 	@Test
-	public void overAKeyboardOneLineIsLeft() throws Exception {
+	public void overAKeyboardTheChoicesStay() throws Exception {
 		merge();
 		start();
 		int whole = view(R.id.merge_bar).getHeight();
 		keyboard(true);
-		assertEquals(view(R.id.merge_bar_line).getHeight(),
-				view(R.id.merge_bar).getHeight());
-		assertTrue(view(R.id.merge_bar).getHeight() < whole);
+		assertEquals(whole, view(R.id.merge_bar).getHeight());
+		assertWhole(R.id.merge_bar_yours);
+		assertWhole(R.id.merge_bar_theirs);
+		assertWhole(R.id.merge_bar_both);
 		keyboard(false);
 	}
 
