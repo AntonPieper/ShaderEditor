@@ -308,7 +308,9 @@ public final class Screens extends ExternalResource {
 		Deque<Object> next = new ArrayDeque<>(roots);
 		while (!next.isEmpty()) {
 			Object object = next.pop();
-			if (!seen.add(object)) {
+			// An enum leads to no thread, but each of its constants to all
+			// the others: with those of Said a walk took 90 ms.
+			if (object instanceof Enum || !seen.add(object)) {
 				continue;
 			} else if (object instanceof ExecutorService threads) {
 				if (!threads.isShutdown()) {
