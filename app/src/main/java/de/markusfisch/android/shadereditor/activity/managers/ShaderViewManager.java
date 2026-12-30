@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.util.Consumer;
+import androidx.core.util.Predicate;
 import androidx.core.util.Supplier;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
@@ -172,9 +173,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	}
 
 	private Word word = Word.NONE;
-	// Whether it is for a shader tapped, which the engine does not have
-	// yet, else for the engine's newest request.
-	private boolean read;
+	// The shader tapped that it is for, which the engine does not have
+	// yet, or null when it is for the engine's newest request.
+	@Nullable
+	private ProjectFileManager.Opening tapped;
+	private Predicate<ProjectPath> reading = path -> false;
 	private long saidAt;
 	// Between onResume() and onPause().
 	private boolean resumed;
@@ -304,14 +307,14 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		setQuality(quality);
 		shaderSource = null;
 		tellPlan(picture);
-		boolean tapped = read;
-		read = false;
+		boolean counts = tapped != null;
+		planned();
 		++given;
 		listener.onShaderLoading(null);
 		shaderView.setPlan(preparation, quality, picture, earlier);
 		showPicture(true);
 		// A tapped one counts from the tap.
-		if (!tapped || word == Word.NONE) {
+		if (!counts || word == Word.NONE) {
 			await();
 		}
 	}
@@ -328,11 +331,14 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void continuePlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @NonNull List<Tuning> tunings,
 			@Nullable Tuning.Listener heard) {
-		read = false;
+		planned();
 		++given;
 		shaderView.continuePlan(preparation, quality, picture, tunings,
 				heard);
-		await();
+		// The one still read counts from its tap.
+		if (tapped == null) {
+			await();
+		}
 	}
 
 	/**
@@ -511,17 +517,41 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		soundListener = listener;
 	}
 
-	/** A shader tapped is read: it is said to be built from now on. */
-	void awaitOpening() {
-		read = true;
-		opened.untold = true;
-		await();
+	/**
+	 * A shader tapped is read: it is said to be built from now on. Tapped
+	 * again, it is the same opening.
+	 */
+	void awaitOpening(@NonNull ProjectFileManager.Opening opening) {
+		if (!opening.equals(tapped)) {
+			tapped = opening;
+			opened.untold = true;
+			await();
+		}
+	}
+
+	/** Take whether the file at a path is asked for and not shown yet. */
+	void setReading(@NonNull Predicate<ProjectPath> reading) {
+		this.reading = reading;
+	}
+
+	// What the engine is given ends the record of the shader tapped,
+	// but not while that is still read: it is of another file then.
+	private void planned() {
+		if (tapped != null && !reading.test(tapped.path())) {
+			tapped = null;
+		}
+	}
+
+	/** Return the shader tapped that the engine does not have yet. */
+	@Nullable
+	ProjectFileManager.Opening opening() {
+		return tapped;
 	}
 
 	/** What was tapped is not given to the engine after all. */
 	void endOpening() {
-		if (read) {
-			read = false;
+		if (tapped != null) {
+			tapped = null;
 			opened.untold = false;
 			if (shaderView.getEngine().requested() == 0 ||
 					hasShaderSettled()) {
@@ -531,7 +561,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	}
 
 	// A newer tap or request: BUILDING_MS count from it, and one said
-	// stays, with the newer one's opening said at once.
+	// stays; the newer one's opening is said if it takes that long too.
 	private void await() {
 		mainHandler.removeCallbacks(ended);
 		if (word == Word.NONE || word == Word.AWAITED) {
@@ -541,13 +571,14 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		} else {
 			word = Word.SAID;
 			if (opened.untold) {
-				say();
+				mainHandler.removeCallbacks(say);
+				mainHandler.postDelayed(say, BUILDING_MS);
 			}
 		}
 	}
 
 	private void say() {
-		if (resumed && (read ? visible : showsPicture() &&
+		if (resumed && (tapped != null ? visible : showsPicture() &&
 				shaderView.getEngine().requested() > 0 &&
 				!hasShaderSettled())) {
 			if (word == Word.AWAITED) {
@@ -597,7 +628,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		if (picture != null && !picture.equals(opened.picture)) {
 			opened.picture = picture;
 			// Of one tapped, that was settled at the tap.
-			if (!read) {
+			if (tapped == null) {
 				opened.untold = true;
 			}
 		}
@@ -650,9 +681,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderSource = null;
 		tellPlan(null);
 		showPicture(false);
-		read = false;
-		opened.untold = false;
-		endBuild();
+		planned();
+		if (tapped == null) {
+			opened.untold = false;
+			endBuild();
+		}
 		listener.onLastPicture(false);
 		errors.forget();
 		listener.onNothingReported();
@@ -663,7 +696,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		apply();
 		if (!visible) {
 			endBuild();
-		} else if (read) {
+		} else if (tapped != null) {
 			await();
 		}
 	}
@@ -998,7 +1031,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 					settledRequest = request;
 					if (hasShaderSettled()) {
 						// Not of the one being read.
-						if (!read) {
+						if (tapped == null) {
 							opened.untold = false;
 							end(drew);
 						}

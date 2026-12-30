@@ -233,7 +233,7 @@ public record HostDirective(
 	public record Target(
 			ProjectPath file,
 			int line,
-			Double scale,
+			RenderPlan.Scale scale,
 			Integer width,
 			Integer height,
 			Filter present,
@@ -246,7 +246,8 @@ public record HostDirective(
 			ProjectPath tiles,
 			RenderPlan.Size world,
 			ProjectPath window) {
-		public Target(ProjectPath file, int line, Double scale, Integer width,
+		public Target(ProjectPath file, int line, RenderPlan.Scale scale,
+				Integer width,
 				Integer height, Filter present, Integer fps, Integer steps,
 				Integer levels, Order order, Orientation orientation) {
 			this(file, line, scale, width, height, present, fps, steps, levels,
@@ -667,7 +668,7 @@ public record HostDirective(
 			}
 			ProjectPath of = named ? path(written) : null;
 			name(of);
-			Double scale = scale(options.get("scale"));
+			RenderPlan.Scale scale = scale(options.get("scale"));
 			int[] size = named ? null : size("size", written);
 			Filter present = choice(options, "present", Filter.values());
 			Integer fps = whole(options, "fps", MAX_FPS, 30);
@@ -988,15 +989,26 @@ public record HostDirective(
 			return choice(options, "format", floats.toArray(new Format[0]));
 		}
 
-		private Double scale(String value) {
+		// One number, or WIDTHxHEIGHT.
+		private RenderPlan.Scale scale(String value) {
 			if (value == null) {
 				return null;
-			} else if (!DECIMAL.matcher(value).matches()) {
+			}
+			String[] axes = value.split("x", 3);
+			Double x = share(value, axes.length > 2 ? value : axes[0]);
+			Double y = x == null || axes.length == 1 ? x
+					: share(value, axes[1]);
+			return y != null ? new RenderPlan.Scale(x, y) : null;
+		}
+
+		// What axis says, in value; else null and an error.
+		private Double share(String value, String axis) {
+			if (!DECIMAL.matcher(axis).matches()) {
 				error(Said.Kind.WRITE_SCALE,
 					value);
 				return null;
 			}
-			BigDecimal scale = new BigDecimal(value);
+			BigDecimal scale = new BigDecimal(axis);
 			if (scale.scale() > 6) {
 				error(Said.Kind.SCALE_DIGITS,
 					value);

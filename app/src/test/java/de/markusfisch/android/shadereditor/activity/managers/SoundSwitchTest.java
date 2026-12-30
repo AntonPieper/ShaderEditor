@@ -420,6 +420,21 @@ public class SoundSwitchTest {
 		assertTrue(chip.isShown());
 	}
 
+	// The way to a note's page gives way before its name is cut. Text
+	// widths are real from Android 8 on only.
+	@Test
+	@Config(sdk = 35, qualifiers = "de-w360dp-h780dp-port-xhdpi")
+	public void theButtonOfANoteGivesWayBeforeItsName() {
+		open("notes.md");
+		settle();
+		var name = (TextView) view(R.id.bar_name);
+		var button = (TextView) view(R.id.bar_state);
+		assertTrue(button.isShown());
+		assertEquals("notes.md", name.getText().toString());
+		assertEquals("", button.getText().toString());
+		assertFalse(button.getContentDescription().toString().isEmpty());
+	}
+
 	// Play must not keep its word for the room of a switch that goes.
 	@Test
 	@Config(qualifiers = "de-w360dp-h780dp-port-xhdpi", fontScale = 2f)

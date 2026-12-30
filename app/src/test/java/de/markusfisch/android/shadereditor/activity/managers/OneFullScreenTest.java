@@ -112,10 +112,10 @@ public class OneFullScreenTest {
 				R.id.bar_state);
 		assertEquals(View.VISIBLE, state.getVisibility());
 		assertEquals(screen.get().getString(R.string.markdown_show_rendered),
-				state.getText().toString());
+				String.valueOf(state.getContentDescription()));
 		state.performClick();
 		assertEquals(screen.get().getString(R.string.markdown_show_text),
-				state.getText().toString());
+				String.valueOf(state.getContentDescription()));
 		assertFalse(fullScreen().isActive());
 		assertFalse(editor().isCodeVisible());
 		open("plain.frag");

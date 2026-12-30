@@ -955,6 +955,9 @@ public record Said(Kind kind, List<Object> values) {
 		WORLD_STEP("The window would move by %1$s pixels at once so that " +
 				"this pass moves by whole ones, and 32 is the most: " +
 				"write a scale such as 0.5, 0.25 or 0.125"),
+		WORLD_STEP_AXIS("The window would move by %1$s pixels at once so " +
+				"that this pass moves by whole ones in %2$s, and 32 is the " +
+				"most: write a scale such as 0.5x0.25 or 0.25x0.125"),
 		WORLD_WHOLE("The window moves by %1$s pixels, so that the smaller " +
 				"passes of its size move by whole ones: size= and " +
 				"world= need multiples of %1$s"),

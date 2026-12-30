@@ -215,7 +215,7 @@ final class PassSchedule {
 			// while another reads that.
 			boolean startsApart = drawnOnReset[i] && readOnReset[i];
 			boolean moves = plan.world() != null &&
-					plan.world().units().get(i) > 0;
+					plan.world().has(i);
 			history[i] = read[i] || startsApart || moves && initialized[i];
 			past[i] |= startsApart;
 			// Runs that read one another take turns in two textures, and

@@ -319,9 +319,11 @@ public class HostCompletionTest {
 				words("#pragma se input \"blur.frag\" frame=p|"));
 		assertEquals(List.of("clamp", "repeat", "mirror"),
 				words("#pragma se input \"a.png\" wrap=repeat,|"));
-		assertEquals(List.of("1", "0.5", "0.25", "0.125", "0.0625", "0.03125"),
+		assertEquals(List.of("1", "0.5", "0.25", "0.125", "0.0625", "0.03125",
+						"0.5x0.25"),
 				words("#pragma se pass scale=|"));
-		assertEquals(List.of("0.5", "0.25", "0.125", "0.0625", "0.03125"),
+		assertEquals(List.of("0.5", "0.25", "0.125", "0.0625", "0.03125",
+						"0.5x0.25"),
 				words("#pragma se pass scale=0.|"));
 		assertEquals(List.of("60", "30", "20", "15", "5", "1"),
 				words("#pragma se pass fps=|"));
