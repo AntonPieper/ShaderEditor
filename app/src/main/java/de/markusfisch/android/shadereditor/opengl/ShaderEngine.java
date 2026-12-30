@@ -2163,6 +2163,8 @@ public final class ShaderEngine {
 		} else if (build.handedOn() != handedOn) {
 			sound.show(shaders.currentRevision().shader().shader(), true,
 					build.handedOn());
+			// What was wrong with the one before is no longer said.
+			report(shaders.currentRevision(), diagnostics());
 		}
 		return true;
 	}
