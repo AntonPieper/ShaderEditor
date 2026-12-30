@@ -914,12 +914,19 @@ public class LibraryUpdateTest {
 				LibraryAdding.Refused.class,
 				() -> Applying.take(store, compareIn(store), false));
 		assertTrue(refused.getMessage(), refused.getMessage().contains(
-				"the folder " + folder + " is in the way; rename it to " + to));
+				"the folder " + folder + " is in the way; give it any other " +
+						"name first, then rename it to " + to));
 		assertFalse(UpdateLog.lies(store, COPY));
 	}
 
+	// As the message says: Android's own provider refuses the short way.
 	private static void rename(ProjectStore store, String from, String to) {
+		ProjectPath other = ProjectPath.of(COPY + "/other");
 		assertTrue(store.rename(ProjectPath.of(from), ProjectPath.of(to))
+				instanceof ProjectStore.Refused);
+		assertTrue(store.rename(ProjectPath.of(from), other)
+				instanceof ProjectStore.Done);
+		assertTrue(store.rename(other, ProjectPath.of(to))
 				instanceof ProjectStore.Done);
 	}
 

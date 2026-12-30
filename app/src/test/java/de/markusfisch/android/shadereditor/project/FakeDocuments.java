@@ -172,10 +172,15 @@ class FakeDocuments implements DocumentResolver {
 			}
 		}
 		Node node = node("rename", id);
-		if (taken(node.parent, name, node)) {
+		String stored = name;
+		// Android's own looks for a free name, and finds node itself, too.
+		for (int i = 1; foldsCase && taken(node.parent, stored, null); ++i) {
+			stored = name + " (" + i + ")";
+		}
+		if (taken(node.parent, stored, node)) {
 			throw new IllegalStateException("name is taken");
 		}
-		node.name = name;
+		node.name = stored;
 		return id;
 	}
 

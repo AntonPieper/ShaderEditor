@@ -1549,7 +1549,7 @@
 	<string name="said_kept_in">изменённое за это время лежит в %1$s</string>
 	<string name="said_named_twice">%1$s называет библиотеку %2$s дважды; удалите одну из двух записей</string>
 	<string name="said_old_in">старые файлы лежат в %1$s</string>
-	<string name="said_folder_in_the_way">мешает папка %1$s; переименуйте её в %2$s</string>
+	<string name="said_folder_in_the_way">мешает папка %1$s; сначала дайте ей любое другое имя, затем переименуйте её в %2$s</string>
 	<string name="said_changed_since">%1$s с тех пор изменён; сравните ещё раз</string>
 	<string name="said_changed_elsewhere">%1$s изменён и в другом месте; откройте файл и выберите, что останется</string>
 	<string name="said_move_by_hand">это хранилище не умеет перемещать файлы: положите шейдер в отдельную папку под именем %1$s</string>
