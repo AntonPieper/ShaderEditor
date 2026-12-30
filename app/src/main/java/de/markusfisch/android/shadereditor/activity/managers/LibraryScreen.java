@@ -2598,11 +2598,14 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 
 			@Override
-			public void onOpening(boolean opening) {
-				if (opening) {
-					shaderViewManager.awaitOpening();
+			public void onOpening(
+					@Nullable ProjectFileManager.Opening opening) {
+				if (opening != null) {
+					shaderViewManager.awaitOpening(opening,
+							LibraryScreen.this::showOpenTitle);
 				} else {
 					shaderViewManager.endOpening();
+					showOpenTitle();
 				}
 			}
 
@@ -2946,8 +2949,12 @@ public final class LibraryScreen implements ShaderScreen {
 				edited != null ? edited.getProject() : null,
 				edited != null ? edited.getPath() : null,
 				drawer.rowFiles(files.rowOpener));
+		// A shader tapped is named from the tap on, while it is read.
+		ProjectFileManager.Opening opening = shaderViewManager.opening();
+		String tapped = opening != null && files.reads(opening.path())
+				? opening.name() : null;
 		if (!open.hasText()) {
-			frame.showOpen(open.getTitle(),
+			frame.showOpen(tapped != null ? tapped : open.getTitle(),
 					open instanceof NothingOpen none &&
 							none.state() == OpenState.MOVING
 							? activity.getString(R.string.library_moving)
@@ -2959,7 +2966,7 @@ public final class LibraryScreen implements ShaderScreen {
 				shaderManager.getSelectedShaderId() > 0
 				? activity.getString(R.string.library_not_moved_line)
 				: open.getSubtitle();
-		String name = edited != null
+		String name = tapped != null ? tapped : edited != null
 				? edited.called(edited.getPath())
 				: open.getTitle();
 		// Beside its own name the folder of a main file says nothing.

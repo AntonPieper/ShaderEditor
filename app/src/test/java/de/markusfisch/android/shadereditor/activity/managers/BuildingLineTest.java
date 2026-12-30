@@ -40,6 +40,7 @@ import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 // The bar's line says "Building" while the newest build has neither drawn
@@ -328,6 +329,132 @@ public class BuildingLineTest {
 		after(300);
 		assertLine(building());
 		assertEquals(1, announced());
+	}
+
+	@Test
+	public void theNewNameStandsAndIsSpokenFromTheTapOn() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		assertEquals("two.frag", name());
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(300));
+		assertEquals("two.frag, " + building(), lastSaid());
+		read.countDown();
+	}
+
+	@Test
+	public void aShaderThatCannotBeReadGivesTheOldNameBack() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("none.frag");
+		assertEquals("none.frag", name());
+		read.countDown();
+		Screens.untilOnClock("none.frag fails",
+				() -> name().equals("one.frag"));
+	}
+
+	@Test
+	public void theSecondTappedIsSpokenByItsOwnName() {
+		open("two.frag");
+		after(300);
+		open("three.frag");
+		after(300);
+		assertEquals("three.frag, " + building(), lastSaid());
+		assertEquals(2, announced());
+	}
+
+	@Test
+	public void aQuickSecondAfterASlowFirstIsNotSpoken() {
+		open("two.frag");
+		after(300);
+		assertEquals(1, announced());
+		settled(true);
+		open("three.frag");
+		settled(true);
+		engineRate(60);
+		after(700);
+		assertEquals(0, announced());
+		assertNotEquals(building(), line());
+	}
+
+	@Test
+	public void tappedAgainWhileItIsReadItIsSpokenOnce() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(300));
+		assertEquals(1, announced());
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(500));
+		assertLine(building());
+		assertEquals(0, announced());
+		read.countDown();
+	}
+
+	@Test
+	public void tappedAgainWhileItIsPreparedItIsSpokenOnce() {
+		int before = shownNotPrepared();
+		tap("two.frag");
+		Screens.until("runs", () -> engine().requested() != before);
+		after(700);
+		assertLine(building());
+		assertEquals(0, announced());
+	}
+
+	@Test
+	public void aNoteTappedWhileItIsPreparedKeepsTheWord() throws Exception {
+		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		Files.write(new File(folder, "notes.md").toPath(),
+				"# Notes\n".getBytes(StandardCharsets.UTF_8));
+		int before = shownNotPrepared();
+		tap("notes.md");
+		Screens.until("runs", () -> engine().requested() != before);
+		after(700);
+		assertLine(building());
+		assertEquals(0, announced());
+	}
+
+	// two.frag was said while it was read; its text shows, its build is
+	// still prepared.
+	private int shownNotPrepared() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		int before = engine().requested();
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(310));
+		assertEquals(1, announced());
+		read.countDown();
+		ProjectFileManager files = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		Screens.untilJust("shown", () -> files.file().getPath().toString()
+				.equals("two.frag") && "two.frag".equals(String.valueOf(
+				files.file().getProject().running())));
+		assertEquals("too late", before, engine().requested());
+		return before;
+	}
+
+	private String name() {
+		return ((FileNameView) screen.get().findViewById(R.id.bar_name))
+				.getName();
+	}
+
+	private String lastSaid() {
+		var manager = RuntimeEnvironment.getApplication()
+				.getSystemService(AccessibilityManager.class);
+		String said = "";
+		for (AccessibilityEvent event : Shadows.shadowOf(manager)
+				.getSentAccessibilityEvents()) {
+			if (event.getEventType() ==
+					AccessibilityEvent.TYPE_ANNOUNCEMENT) {
+				said = String.join("", event.getText());
+			}
+		}
+		return said;
 	}
 
 	// Run by hand: a key typed while what was opened is prepared drops that
