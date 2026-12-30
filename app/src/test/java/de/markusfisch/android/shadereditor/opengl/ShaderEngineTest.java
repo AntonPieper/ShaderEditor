@@ -7,6 +7,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -21,6 +22,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Executor;
 
@@ -437,8 +439,6 @@ public class ShaderEngineTest {
 
 	@Test
 	public void aPictureIsOfTheScreenAtItsSize() {
-		var encoding = new ArrayList<Runnable>();
-		encoder = encoding::add;
 		// At half the quality: the picture is as large as the screen, and
 		// what the shader drew is copied, not drawn again.
 		engine.setPlan(prepare("main.frag", TIME), .5f, "main.frag", null);
@@ -446,23 +446,21 @@ public class ShaderEngineTest {
 		now += SECOND;
 		engine.drawFrame();
 		int before = device.draws.size();
-		engine.takePicture(png -> {
-		});
+		var taken = new ArrayList<ShaderEngine.Screenshot>();
+		engine.takePicture("main.frag", taken::add);
 		assertEquals(before + 1, device.draws.size());
 		assertEquals("8x4", device.draws.get(before).viewport());
-		assertEquals(1, encoding.size());
+		assertNotNull(taken.get(0));
 	}
 
 	@Test
 	public void aPictureOfAFrameOnlyOnTheScreenIsOfTheFrameSeen() {
-		var encoding = new ArrayList<Runnable>();
-		encoder = encoding::add;
 		run(TIME);
 		now += SECOND;
 		engine.drawFrame();
 		var seen = device.draws.get(device.draws.size() - 1);
 		int before = device.draws.size();
-		engine.takePicture(png -> {
+		engine.takePicture("main.frag", png -> {
 		});
 		// Drawn again into its texture with the same inputs, then copied.
 		assertEquals(before + 2, device.draws.size());
@@ -471,16 +469,46 @@ public class ShaderEngineTest {
 		assertArrayEquals(seen.uniforms().get("time"),
 				again.uniforms().get("time"), 0f);
 		// Once: the texture holds it now.
-		engine.takePicture(png -> {
+		engine.takePicture("main.frag", png -> {
 		});
 		assertEquals(before + 3, device.draws.size());
 	}
 
 	@Test
+	public void anotherShaderThatStillBuildsIsNotThePicture() {
+		engine.setPlan(prepare("main.frag", TIME), 1f, "main.frag", null);
+		engine.drawFrame();
+		engine.setPlan(prepare("other.frag", TOUCH), 1f, "other.frag", null);
+		var answers = new ArrayList<ShaderEngine.Screenshot>();
+		engine.takePicture("other.frag", answers::add);
+		assertEquals(Collections.singletonList(null), answers);
+	}
+
+	// The same where the host runs it and the engine has no plan of it yet.
+	@Test
+	public void theScreenIsNoPictureOfAShaderNotGivenYet() {
+		run(TIME);
+		var answers = new ArrayList<ShaderEngine.Screenshot>();
+		engine.takePicture("other.frag", answers::add);
+		assertEquals(Collections.singletonList(null), answers);
+	}
+
+	@Test
+	public void aBrokenBuildOfTheSameShaderLeavesItsPicture() {
+		run(TIME);
+		engine.setPlan(prepare("main.frag", "no shader"), 1f, "main.frag",
+				null);
+		engine.drawFrame();
+		var answers = new ArrayList<ShaderEngine.Screenshot>();
+		engine.takePicture("main.frag", answers::add);
+		assertNotNull(answers.get(0));
+	}
+
+	@Test
 	public void noPictureIsTakenOfAnEmptyScreen() {
 		engine.drawFrame();
-		var answers = new ArrayList<byte[]>();
-		engine.takePicture(answers::add);
+		var answers = new ArrayList<ShaderEngine.Screenshot>();
+		engine.takePicture("main.frag", answers::add);
 		assertEquals(1, answers.size());
 		assertNull(answers.get(0));
 	}

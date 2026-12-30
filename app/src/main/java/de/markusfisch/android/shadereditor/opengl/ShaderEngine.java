@@ -4,6 +4,7 @@ import android.opengl.GLES20;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -448,6 +449,8 @@ public final class ShaderEngine {
 	// that replaced its own waits for the camera.
 	@Nullable
 	private PassTarget standing;
+	// Whether it was drawn by another picture than the current one.
+	private boolean standingOfAnother;
 	// GL thread. The camera was waited for, so a frame is to be drawn.
 	private boolean awaited;
 	// The formats that formats says are drawn into, for any thread.
@@ -1938,24 +1941,34 @@ public final class ShaderEngine {
 		}
 	}
 
-	// GL thread, between frames. A PNG of the picture on the screen, at the
-	// surface's size, or null where the screen is empty. No frame is made
-	// for it, so nothing moves on; one that went straight to the screen is
-	// drawn once more into its texture, as for a thumbnail.
-	public void takePicture(@NonNull ThumbnailCallback callback) {
+	/** The pixels taken off the screen. */
+	public interface Screenshot {
+		// Any thread but the main one, as it takes long. An opaque PNG, or
+		// null where there is no memory for it.
+		@Nullable
+		byte[] png();
+	}
+
+	// GL thread, between frames. What is on the screen, at the surface's
+	// size, or null where it is not the picture asked for, or nothing. No
+	// frame is made for it, so nothing moves on; one that went straight to
+	// the screen is drawn once more into its texture, as for a thumbnail.
+	public void takePicture(@NonNull Object picture,
+			@NonNull Consumer<Screenshot> taken) {
 		var build = shaders.current();
-		if (build != null) {
-			build.keepPicture();
+		var revision = shaders.currentRevision();
+		if (build == null || revision == null ||
+				!revision.shader().picture().equals(picture) ||
+				standing != null && standingOfAnother) {
+			taken.accept(null);
+			return;
 		}
+		build.keepPicture();
 		int width = inputs.getSurfaceWidth();
 		int height = inputs.getSurfaceHeight();
 		var pixels = renderPipeline.readScreen(width, height);
-		if (pixels == null) {
-			callback.onThumbnail(null);
-			return;
-		}
-		host.thumbnailEncoder().execute(() -> callback.onThumbnail(
-				ShaderRenderPipeline.encodeScreen(pixels, width, height)));
+		taken.accept(pixels == null ? null : () ->
+				ShaderRenderPipeline.encodeScreen(pixels, width, height));
 	}
 
 	// A picture that goes on from the one before, such as a simulation's,
@@ -2112,6 +2125,7 @@ public final class ShaderEngine {
 		if (paused && drawing != null && !drawing.needsFrame()) {
 			releaseStanding();
 			standing = drawing.keepOutput();
+			standingOfAnother = !samePicture;
 		}
 		// Unless a newer request superseded it while it uploaded.
 		if (shaders.swapIfComplete() == null) {

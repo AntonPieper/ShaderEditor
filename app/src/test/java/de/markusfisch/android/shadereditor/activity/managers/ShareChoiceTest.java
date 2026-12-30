@@ -14,10 +14,12 @@ import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Looper;
+import android.view.View;
 import android.widget.ListView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.util.Consumer;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -37,9 +39,11 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -59,9 +63,12 @@ public class ShareChoiceTest {
 	private ProjectHolds holds;
 	private LibraryShare share;
 	private ProjectFile file;
+	private ProjectFile.Listener listener;
 	// What the preview shows, and how often it was asked for.
 	private byte[] onScreen;
 	private int shots;
+	// What the preview is given to draw.
+	private ProjectHolds.Picture drawn;
 
 	@Rule
 	public final Screens screens = new Screens();
@@ -93,23 +100,48 @@ public class ShareChoiceTest {
 		boolean[] loaded = {false};
 		project[0].load(TIDE, TEXT.length(), problem -> loaded[0] = true);
 		until("the file", () -> loaded[0]);
+		listener = (ProjectFile.Listener) Proxy.newProxyInstance(
+				ProjectFile.Listener.class.getClassLoader(),
+				new Class<?>[]{ProjectFile.Listener.class},
+				(proxy, method, args) -> null);
 		file = new ProjectFile(activity, project[0], TIDE, false, () -> true,
-				(ProjectFile.Listener) Proxy.newProxyInstance(
-						ProjectFile.Listener.class.getClassLoader(),
-						new Class<?>[]{ProjectFile.Listener.class},
-						(proxy, method, args) -> null));
+				listener);
 		var png = new ByteArrayOutputStream();
 		Bitmap.createBitmap(3, 5, Bitmap.Config.ARGB_8888)
 				.compress(Bitmap.CompressFormat.PNG, 100, png);
 		onScreen = png.toByteArray();
+		drawn = holds.picture(project[0], TIDE);
 		share = screen();
 	}
 
 	private LibraryShare screen() {
+		return screen(taken -> {
+			byte[] now = onScreen;
+			taken.accept(now == null ? null : () -> now);
+		});
+	}
+
+	private LibraryShare screen(
+			Consumer<Consumer<ShaderEngine.Screenshot>> camera) {
 		return new LibraryShare(activity, holds,
-				new NavigationManager(activity), () -> file, callback -> {
-					++shots;
-					callback.onThumbnail(onScreen);
+				new NavigationManager(activity), () -> file,
+				new LibraryShare.Preview() {
+					@Override
+					public String key() {
+						return projects.libraryKey();
+					}
+
+					@Override
+					public ProjectHolds.Picture picture() {
+						return drawn;
+					}
+
+					@Override
+					public void take(Object picture,
+							Consumer<ShaderEngine.Screenshot> taken) {
+						++shots;
+						camera.accept(taken);
+					}
 				});
 	}
 
@@ -260,5 +292,98 @@ public class ShareChoiceTest {
 		share.save(state);
 		assertTrue(state.isEmpty());
 		assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+	}
+
+	@Test
+	public void codeGoesOutWhereThePictureCannotBeWritten()
+			throws IOException {
+		assertTrue(new File(activity.getCacheDir(), "share").createNewFile());
+		share.share(file, projects.libraryKey());
+		tap(choice(), 0);
+		assertEquals(TEXT, sent().getStringExtra(Intent.EXTRA_TEXT));
+	}
+
+	@Test
+	public void aPictureThatCannotBeWrittenSaysSoWhenItIsAskedFor()
+			throws IOException {
+		assertTrue(new File(activity.getCacheDir(), "share").createNewFile());
+		share.share(file, projects.libraryKey());
+		tap(choice(), 1);
+		String said = activity.getString(R.string.not_shared, "").trim();
+		until("the sentence", () -> shownText(said));
+		assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+	}
+
+	@Test
+	public void theChoiceDoesNotWaitForThePng() throws InterruptedException {
+		var written = new CountDownLatch(1);
+		LibraryShare slow = screen(taken -> taken.accept(() -> {
+			try {
+				written.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+			return onScreen;
+		}));
+		slow.share(file, projects.libraryKey());
+		AlertDialog dialog = choice();
+		tap(dialog, 1);
+		// Waits without a word, and takes no second Share meanwhile.
+		assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+		slow.share(file, projects.libraryKey());
+		assertEquals(1, shots);
+		written.countDown();
+		assertEquals("image/png", sent().getType());
+	}
+
+	@Test
+	public void noPictureIsTakenOfWhatDoesNotRun() {
+		share.share(projects.libraryKey(),
+				List.of(ProjectPath.of("other.frag")), "other");
+		sent();
+		assertEquals(0, shots);
+	}
+
+	@Test
+	public void aSecondTapTakesNoSecondPicture() {
+		share.share(projects.libraryKey(), List.of(TIDE), "Low tide");
+		share.share(projects.libraryKey(), List.of(TIDE), "Low tide");
+		choice();
+		assertEquals(1, shots);
+	}
+
+	@Test
+	public void theScreenOfAnotherShaderIsNotOffered() {
+		drawn = holds.picture(file.getProject(),
+				ProjectPath.of("other.frag"));
+		share.share(file, projects.libraryKey());
+		assertEquals(TEXT, sent().getStringExtra(Intent.EXTRA_TEXT));
+		assertNull(ShadowDialog.getLatestDialog());
+		assertEquals(0, shots);
+	}
+
+	@Test
+	public void codeAfterATurnOfAFileOpenedOnItsOwnOffersNoMore() {
+		file = new ProjectFile(activity, file.getProject(), TIDE, true,
+				() -> true, listener);
+		share.share(file, projects.libraryKey());
+		choice();
+		Bundle state = new Bundle();
+		share.save(state);
+		share.close();
+		screen().restore(state, true);
+		tap(choice(), 0);
+		Intent[] started = {null};
+		until("what was started", () -> (started[0] = Shadows.shadowOf(activity)
+				.getNextStartedActivity()) != null);
+		assertNull(started[0].getParcelableArrayExtra(
+				Intent.EXTRA_CHOOSER_CUSTOM_ACTIONS));
+	}
+
+	private boolean shownText(String said) {
+		var found = new ArrayList<View>();
+		activity.getWindow().getDecorView().findViewsWithText(found, said,
+				View.FIND_VIEWS_WITH_TEXT);
+		return !found.isEmpty();
 	}
 }

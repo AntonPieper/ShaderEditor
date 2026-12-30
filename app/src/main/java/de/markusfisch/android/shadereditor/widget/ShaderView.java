@@ -15,6 +15,7 @@ import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -232,14 +233,15 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	/**
-	 * A PNG of the picture on the screen, or null where there is none; see
+	 * What is on the screen, if that is picture; see
 	 * ShaderEngine.takePicture(). The answer comes on another thread.
 	 */
-	public void requestPicture(@NonNull ShaderEngine.ThumbnailCallback callback) {
+	public void requestPicture(@NonNull Object picture,
+			@NonNull Consumer<ShaderEngine.Screenshot> taken) {
 		if (surface) {
-			queueEvent(() -> engine.takePicture(callback));
+			queueEvent(() -> engine.takePicture(picture, taken));
 		} else {
-			callback.onThumbnail(null);
+			taken.accept(null);
 		}
 	}
 

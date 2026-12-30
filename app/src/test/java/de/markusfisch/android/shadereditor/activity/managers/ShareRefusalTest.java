@@ -71,7 +71,7 @@ public class ShareRefusalTest {
 		until("the library", () -> projects.libraryKey() != null);
 		share = new LibraryShare(activity, holds,
 				new NavigationManager(activity), () -> null,
-				callback -> callback.onThumbnail(null));
+				new NoPreview());
 	}
 
 	private void write(String path, byte[] bytes) {

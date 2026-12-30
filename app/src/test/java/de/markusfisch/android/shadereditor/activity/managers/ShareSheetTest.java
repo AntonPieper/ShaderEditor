@@ -92,7 +92,7 @@ public class ShareSheetTest {
 		until("the library", () -> projects.libraryKey() != null);
 		share = new LibraryShare(activity, holds,
 				new NavigationManager(activity), () -> null,
-				callback -> callback.onThumbnail(null));
+				new NoPreview());
 	}
 
 	private static BottomSheetDialog sheet() {
@@ -206,7 +206,7 @@ public class ShareSheetTest {
 
 		LibraryShare again = new LibraryShare(activity, holds,
 				new NavigationManager(activity), () -> null,
-				callback -> callback.onThumbnail(null));
+				new NoPreview());
 		again.restore(state, true);
 		BottomSheetDialog sheet = sheet();
 		assertFalse(((CheckBox) row(sheet, "a.txt")).isChecked());
