@@ -19,11 +19,13 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -60,10 +62,17 @@ public class ChannelRowTest extends DrawerOnScreen {
 				labels(view.fixesOf(line - 1)));
 		picture();
 
+		// There is no context here; a device that draws half floats.
+		Object shown = ReflectionHelpers.getField(ReflectionHelpers
+				.<Object>getField(ReflectionHelpers.<Object>getField(screen,
+						"screen"), "shaderViewManager"), "shaderView");
+		ReflectionHelpers.setField(ReflectionHelpers.<Object>getField(shown,
+				"engine"), "drawn", Set.of(HostDirective.Format.RGBA8,
+				HostDirective.Format.RGBA16F));
 		view.applyFixOf(line - 1, 0);
 		work();
 		assertEquals(file.replace("uniform sampler2D iChannel0;",
-				"#pragma se input self frame=previous\n" +
+				"#pragma se input self frame=previous filter=linear\n" +
 						"uniform sampler2D iChannel0;")
 				.replace("out vec4 shaderToyColor;",
 						"#pragma se output format=rgba16f\n" +

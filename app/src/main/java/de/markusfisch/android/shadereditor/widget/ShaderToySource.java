@@ -87,8 +87,9 @@ public final class ShaderToySource {
 		return converted;
 	}
 
-	private static void replace(Document document, String converted,
-			int caret) {
+	/** Put converted in place of the whole text, as one undo step. */
+	public static void replace(@NonNull Document document,
+			@NonNull String converted, int caret) {
 		document.beginBatch();
 		document.replace(0, document.text().length(), Text.of(converted));
 		document.select(caret, caret);

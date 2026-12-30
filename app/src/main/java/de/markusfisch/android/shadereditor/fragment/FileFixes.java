@@ -16,6 +16,7 @@ import de.markusfisch.android.shadereditor.editor.UseBuiltin;
 import de.markusfisch.android.shadereditor.opengl.UniformWarnings;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
@@ -196,24 +197,25 @@ final class FileFixes implements CodeView.RowFix {
 		}
 		CodeView.Fix picture = CodeView.Fix.of(
 				context.getString(R.string.fix_picture));
-		// A cube map is a picture only.
-		return isCube(sampler) ? List.of(picture) : List.of(
+		return !readsMore(sampler) ? List.of(picture) : List.of(
 				CodeView.Fix.of(context.getString(R.string.fix_own_picture)),
 				picture,
 				CodeView.Fix.of(context.getString(R.string.fix_shader)));
 	}
 
-	private boolean isCube(@NonNull String sampler) {
-		return "samplerCube".equals(AttachInput.type(
-				host.document().text().toString(), sampler));
+	// Whether sampler is a channel that can read a picture or a shader: a
+	// cube map is a picture only.
+	private boolean readsMore(@NonNull String sampler) {
+		return UniformWarnings.channel(sampler) &&
+				!"samplerCube".equals(AttachInput.type(
+						host.document().text().toString(), sampler));
 	}
 
 	// Returns whether the text was changed; Add to shader opens a screen.
 	boolean applyToWarning(@NonNull String message, int index) {
 		String sampler = attachable(message);
 		if (sampler != null) {
-			boolean channel = UniformWarnings.channel(sampler) &&
-					!isCube(sampler);
+			boolean channel = readsMore(sampler);
 			if (channel && index == 0) {
 				return readOwnPicture(sampler);
 			}
@@ -235,7 +237,8 @@ final class FileFixes implements CodeView.RowFix {
 	private boolean readOwnPicture(@NonNull String sampler) {
 		AttachInput.Edit edit = AttachInput.edit(
 				host.document().text().toString(), sampler,
-				"#pragma se input self frame=previous\nuniform sampler2D " +
+				"#pragma se input self frame=previous filter=linear\n" +
+						"uniform sampler2D " +
 						sampler + ";");
 		if (edit == null) {
 			return false;
@@ -243,7 +246,11 @@ final class FileFixes implements CodeView.RowFix {
 		Document document = host.document();
 		document.beginBatch();
 		document.replace(edit.start(), edit.end(), Text.of(edit.text()));
-		keepState(document);
+		// Not where the device is known not to draw half floats.
+		if (host.links().drawnFormats().contains(
+				HostDirective.Format.RGBA16F)) {
+			keepState(document);
+		}
 		document.endBatch();
 		return true;
 	}

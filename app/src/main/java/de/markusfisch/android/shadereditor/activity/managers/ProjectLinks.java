@@ -317,10 +317,6 @@ final class ProjectLinks implements FileLinks {
 				InsertTexture.Target.of(project, file, "").isShader();
 	}
 
-	void attachInput(@NonNull String sampler) {
-		attachInput(sampler, false);
-	}
-
 	@Override
 	public void attachInput(@NonNull String sampler, boolean shaders) {
 		Document document = project != null && file != null

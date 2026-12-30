@@ -28,6 +28,7 @@ import org.robolectric.annotation.Config;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -53,12 +54,21 @@ public class FileFixesTest {
 		}
 	}
 
-	// Its own last picture, tapped on the row of iChannel0.
 	private static boolean ownPicture(Document document) {
+		return ownPicture(document, Set.of(HostDirective.Format.RGBA8,
+				HostDirective.Format.RGBA16F));
+	}
+
+	// Its own last picture, tapped on the row of iChannel0.
+	private static boolean ownPicture(Document document,
+			Set<HostDirective.Format> drawn) {
 		FileLinks links = (FileLinks) Proxy.newProxyInstance(
 				FileLinks.class.getClassLoader(), new Class<?>[]{FileLinks.class},
-				(proxy, method, args) ->
-						method.getName().equals("canAttachInput") ? true : null);
+				(proxy, method, args) -> switch (method.getName()) {
+					case "canAttachInput" -> true;
+					case "drawnFormats" -> drawn;
+					default -> null;
+				});
 		return new FileFixes(RuntimeEnvironment.getApplication(),
 				new FileFixes.Host() {
 					@Override
@@ -130,7 +140,21 @@ public class FileFixesTest {
 		Document document = new Document(Text.of(changed));
 		assertTrue(ownPicture(document));
 		assertEquals(changed.replace("uniform sampler2D iChannel0;",
-				"#pragma se input self frame=previous\n" +
+				"#pragma se input self frame=previous filter=linear\n" +
+						"uniform sampler2D iChannel0;"),
+				document.text().toString());
+	}
+
+	@Test
+	public void whereHalfFloatsAreNotDrawnTheShaderStaysAsItWas() {
+		String tab = ShaderToyProject.tab("void mainImage(out vec4 c, " +
+				"in vec2 f) { c = texture(iChannel0, f); }\n", false, null)
+				.text();
+		Document document = new Document(Text.of(tab));
+		assertTrue(ownPicture(document,
+				Set.of(HostDirective.Format.RGBA8)));
+		assertEquals(tab.replace("uniform sampler2D iChannel0;",
+				"#pragma se input self frame=previous filter=linear\n" +
 						"uniform sampler2D iChannel0;"),
 				document.text().toString());
 	}
