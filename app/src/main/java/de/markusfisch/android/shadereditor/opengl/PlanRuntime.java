@@ -346,9 +346,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private List<WorldPages.Layer> layers() {
 		var layers = new ArrayList<WorldPages.Layer>();
 		for (int pass = 0; pass < targets.length; ++pass) {
-			int unit = plan.world().units().get(pass);
+			var unit = plan.world().units().get(pass);
 			var keep = plan.passes().get(pass).keep();
-			int kept = unit > 0 && keep != null && schedule.keepsHistory(pass)
+			int kept = unit.width() > 0 && keep != null && schedule.keepsHistory(pass)
 					? keep.locations() & schedule.locations(pass) : 0;
 			for (int at = 0; kept >> at != 0; ++at) {
 				if ((kept & 1 << at) != 0) {
@@ -582,9 +582,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	@NonNull
 	private String nameOf(@NonNull WorldPages.Layer layer) {
+		var unit = layer.unit();
 		return "\n" + keep.now(fileOf(layer.pass()), era) + "\n" +
 				outputName(layer.pass(), layer.location()) + " " +
-				layer.format() + " " + layer.unit();
+				layer.format() + " " + (unit.width() == unit.height() ? ""
+				: unit.width() + "x") + unit.height();
 	}
 
 	// The pages have the outputs in the order their name was given, which a

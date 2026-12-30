@@ -263,7 +263,8 @@ public class WorldPagesTest {
 		var window = new WorldWindow(says, new RenderPlan(List.of(),
 				List.of(pass), 0, List.of(), List.of(), null, null,
 				new RenderPlan.World(0, new RenderPlan.Size(2 * width, height),
-						1, 0, 1, List.of(1, 0))),
+						1, 0, 1, List.of(new RenderPlan.Size(1, 1),
+								new RenderPlan.Size(0, 0)))),
 				List.of(new Layer(0, 0, Format.R32UI, 1)));
 		window.keepIn(keep);
 		window.ask();

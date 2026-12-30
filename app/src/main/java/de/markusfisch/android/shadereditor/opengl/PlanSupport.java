@@ -100,7 +100,7 @@ final class PlanSupport {
 			for (var start : pass.starts()) {
 				// In a world both have one size, and nothing is stretched.
 				boolean stretched = plan.world() == null ||
-						plan.world().units().get(i) == 0;
+						!plan.world().has(i);
 				var problem = startsAs(plan, plan.format(i,
 						start.location()).whole, start.source(), stretched,
 						formats);

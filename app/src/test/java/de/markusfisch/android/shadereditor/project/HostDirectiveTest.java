@@ -133,15 +133,15 @@ public class HostDirectiveTest {
 	@Test
 	public void parsesEveryTargetProperty() {
 		Target scaled = target("scale=0.5 present=linear");
-		assertEquals(0.5, scaled.scale(), 0);
+		assertEquals(0.5, scaled.scale().x(), 0);
 		assertNull(scaled.width());
 		assertEquals(Filter.LINEAR, scaled.present());
 		Target sized = target("size=320x200 present=nearest");
 		assertNull(sized.scale());
 		assertEquals(320, (int) sized.width());
 		assertEquals(200, (int) sized.height());
-		assertEquals(0.25, target("scale=.25").scale(), 0);
-		assertEquals(1.0, target("scale=1").scale(), 0);
+		assertEquals(0.25, target("scale=.25").scale().x(), 0);
+		assertEquals(1.0, target("scale=1").scale().x(), 0);
 		var output = parse("se output format=rgba16f initial=\"start.png\"")
 				.output();
 		assertEquals(Format.RGBA16F, output.format());

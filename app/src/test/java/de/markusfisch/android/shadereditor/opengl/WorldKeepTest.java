@@ -32,7 +32,9 @@ import de.markusfisch.android.shadereditor.opengl.WorldTest.Large;
 import de.markusfisch.android.shadereditor.opengl.WorldTest.Screen;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.KeptStore;
+import de.markusfisch.android.shadereditor.project.KeptWorld;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.TestStores;
 
@@ -130,7 +132,7 @@ public class WorldKeepTest {
 	}
 
 	private static Large like(@NonNull Large now) {
-		var next = new Large(now.part, now.format, now.seed).keep();
+		var next = new Large(now.share, now.format, now.seed).keep();
 		next.last = now.last.clone();
 		next.before = now.last.clone();
 		return next;
@@ -215,7 +217,7 @@ public class WorldKeepTest {
 	@Test
 	public void anEditThatMovesThePassesWaitsForNoWrite() throws Exception {
 		var device = WorldTest.screen(2, Format.RGBA8, Format.R16F);
-		device.twin = new Large(2, Format.R16F, 2).keep();
+		device.twin = new Large(.5, Format.R16F, 2).keep();
 		start(device, false);
 		wander(5);
 		leave();
@@ -274,7 +276,7 @@ public class WorldKeepTest {
 	@Test
 	public void anotherOrderOfThePassesIsTheSameWorld() throws Exception {
 		var device = WorldTest.screen(2, Format.RGBA8, Format.R16F);
-		device.twin = new Large(2, Format.R16F, 2).keep();
+		device.twin = new Large(.5, Format.R16F, 2).keep();
 		var order = "";
 		for (int run = 0; run < 4; ++run) {
 			device.ahead = run % 2 > 0;
@@ -414,6 +416,68 @@ public class WorldKeepTest {
 		leave();
 		start(was, false);
 		wander(6);
+	}
+
+	// The pages of both take as many bytes, so only the name tells them apart.
+	@Test
+	public void aShareForEachAxisIsAWorldOfItsOwn() throws Exception {
+		var wide = WorldTest.screen(new RenderPlan.Scale(.5, .25),
+				Format.RGBA8, Format.R16F);
+		start(wide, false);
+		wander(6);
+		leave();
+		assertTrue(name().endsWith(" R16F 2x1"));
+		wide = like(screen);
+		var tall = WorldTest.screen(new RenderPlan.Scale(.25, .5),
+				Format.RGBA8, Format.R16F);
+		start(tall, false);
+		draw(1);
+		WorldTest.assertAt(screen, 0, 0);
+		wander(6);
+		leave();
+		assertTrue(name().endsWith(" R16F 1x2"));
+		tall = like(screen);
+		for (var one : new Screen[]{wide, tall}) {
+			start(one, false);
+			draw(1);
+			WorldTest.assertAt(screen, one.cornerX, one.cornerY);
+			wander(6);
+		}
+	}
+
+	// One number for both, as what is kept was named before there were two.
+	@Test
+	public void anEqualShareForBothAxesIsTheSameWorld() throws Exception {
+		start(WorldTest.screen(new RenderPlan.Scale(.5), Format.RGBA8,
+				Format.R16F), false);
+		wander(6);
+		leave();
+		var name = name();
+		assertTrue(name.endsWith(" RGBA8 2\nsmall.frag\ncolor R16F 1"));
+		var next = WorldTest.screen(new RenderPlan.Scale(.5, .5),
+				Format.RGBA8, Format.R16F);
+		var was = like(screen);
+		next.cells.last = was.cells.last;
+		next.cells.before = was.cells.before;
+		next.small.last = was.small.last;
+		next.small.before = was.small.before;
+		next.cornerX = next.wishX = was.cornerX;
+		next.cornerY = next.wishY = was.cornerY;
+		next.drawn = was.drawn;
+		start(next, false);
+		assertEquals(name, name());
+		draw(1);
+		WorldTest.assertAt(screen, was.cornerX, was.cornerY);
+		wander(6);
+	}
+
+	private String name() {
+		for (var name : screen.engine.runtime.keptNames()) {
+			if (KeptWorld.isWorld(name)) {
+				return name;
+			}
+		}
+		throw new AssertionError("no world");
 	}
 
 	@Test

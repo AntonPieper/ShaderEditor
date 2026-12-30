@@ -30,16 +30,17 @@ import java.util.Set;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 /**
  * A window that moves in its world shows, pixel for pixel, what one large
  * picture of the world would show there, of which only the window goes on.
  */
 public class WorldTest {
-	static final int WIDTH = 16;
-	static final int HEIGHT = 24;
-	static final int WORLD_WIDTH = 72;
-	static final int WORLD_HEIGHT = 88;
+	static final int WIDTH = 32;
+	static final int HEIGHT = 64;
+	static final int WORLD_WIDTH = 96;
+	static final int WORLD_HEIGHT = 128;
 	private static final TargetFormats ALL = TargetFormats.of(3,
 			"GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float");
 
@@ -49,24 +50,46 @@ public class WorldTest {
 		final int height;
 		final Format format;
 		final int seed;
-		// Of cells.frag, how many of its pixels one of these is.
-		final int part;
+		// Its size beside that of cells.frag.
+		final RenderPlan.Scale share;
 		int[] last;
 		int[] before;
 		boolean kept;
 
-		Large(int part, @NonNull Format format, int seed) {
-			this.part = part;
+		Large(double share, @NonNull Format format, int seed) {
+			this(new RenderPlan.Scale(share), format, seed);
+		}
+
+		Large(@NonNull RenderPlan.Scale share, @NonNull Format format, int seed) {
+			this.share = share;
 			this.format = format;
 			this.seed = seed;
-			width = WORLD_WIDTH / part;
-			height = WORLD_HEIGHT / part;
+			width = across(WORLD_WIDTH);
+			height = up(WORLD_HEIGHT);
 			last = new int[width * height * 4];
 			for (int i = 0; i < last.length; ++i) {
 				last[i] = land(i % (width * 4) / 4, i / (width * 4), i % 4,
 						seed, format);
 			}
 			before = last.clone();
+		}
+
+		// Pixels of cells.frag in its own.
+		private int across(int x) {
+			return (int) (x * share.x());
+		}
+
+		private int up(int y) {
+			return (int) (y * share.y());
+		}
+
+		// The pixel of cells.frag it reads at one of its own.
+		private int cellX(int x) {
+			return (int) (x / share.x());
+		}
+
+		private int cellY(int y) {
+			return (int) (y / share.y());
 		}
 
 		private void sow() {
@@ -84,7 +107,7 @@ public class WorldTest {
 	}
 
 	private static int mix(int a, int b, int c, int d) {
-		return Arrays.hashCode(new int[]{a, b, c, d}) * 0x9e3779b1;
+		return ((((31 + a) * 31 + b) * 31 + c) * 31 + d) * 0x9e3779b1;
 	}
 
 	// The bits of a number that the format holds and that is one.
@@ -382,21 +405,20 @@ public class WorldTest {
 				}
 				case "small.frag" -> {
 					step(draw, small);
-					int part = small.part;
 					var before = read(draw, "before");
 					var now = read(draw, "cells");
-					paint(into, (x, y, c) -> bits(mix(before[(y * WIDTH /
-							part + x) * 4 + c], now[(y * part * WIDTH + x *
-							part) * 4], c, 3), small.format));
+					paint(into, (x, y, c) -> bits(mix(before[(y * small.across(
+							WIDTH) + x) * 4 + c], now[(small.cellY(y) * WIDTH +
+							small.cellX(x)) * 4], c, 3), small.format));
 					goOn(small, i -> bits(mix(small.last[at(small, i)],
-							cells.last[at(cells, new int[]{i[0] * part,
-									i[1] * part, 0})], i[2], 3),
+							cells.last[at(cells, new int[]{small.cellX(i[0]),
+									small.cellY(i[1]), 0})], i[2], 3),
 							small.format));
 				}
 				case "twin.frag" -> {
 					step(draw, twin);
 					var before = read(draw, "before");
-					int width = WIDTH / twin.part;
+					int width = twin.across(WIDTH);
 					paint(into, (x, y, c) -> bits(mix(before[(y * width + x) *
 							4 + c], 0, c, 5), twin.format));
 					goOn(twin, i -> bits(mix(twin.last[at(twin, i)], 0, i[2],
@@ -442,7 +464,7 @@ public class WorldTest {
 
 		private void step(@NonNull Draw draw, @NonNull Large of) {
 			var origin = draw.uniforms().get("origin");
-			move((int) origin[0] * of.part, (int) origin[1] * of.part);
+			move(of.cellX((int) origin[0]), of.cellY((int) origin[1]));
 		}
 
 		// What leaves the window stays as it is, or if it is not kept is as it
@@ -453,14 +475,13 @@ public class WorldTest {
 			}
 			for (var of : all()) {
 				for (int i = 0; i < of.last.length; ++i) {
-					int u = i / 4 % of.width * of.part;
-					int v = i / 4 / of.width * of.part;
-					boolean was = isInWindow(u, v);
-					boolean is = u >= x && u < x + WIDTH && v >= y &&
-							v < y + HEIGHT;
+					int u = i / 4 % of.width;
+					int v = i / 4 / of.width;
+					boolean was = isInWindow(of, u, v, cornerX, cornerY);
+					boolean is = isInWindow(of, u, v, x, y);
 					if (!was || !is) {
 						of.last[i] = of.kept ? of.last[i] : WorldTest.land(
-								u / of.part, v / of.part, i % 4, of.seed,
+								u, v, i % 4, of.seed,
 								of.format);
 						of.before[i] = of.last[i];
 					}
@@ -481,7 +502,7 @@ public class WorldTest {
 				for (int i = 0; i < of.last.length; ++i) {
 					int u = i / 4 % of.width;
 					int v = i / 4 / of.width;
-					if (!outside || !isInWindow(u * of.part, v * of.part)) {
+					if (!outside || !isInWindow(of, u, v, cornerX, cornerY)) {
 						of.before[i] = of.last[i] = WorldTest.land(u, v, i % 4,
 								of.seed, of.format);
 					}
@@ -489,9 +510,11 @@ public class WorldTest {
 			}
 		}
 
-		boolean isInWindow(int x, int y) {
-			return x >= cornerX && x < cornerX + WIDTH && y >= cornerY &&
-					y < cornerY + HEIGHT;
+		// Whether the pixel u, v of of is in the window at x, y.
+		private static boolean isInWindow(@NonNull Large of, int u, int v,
+				int x, int y) {
+			return u >= of.across(x) && u < of.across(x + WIDTH) &&
+					v >= of.up(y) && v < of.up(y + HEIGHT);
 		}
 
 		interface Cell {
@@ -500,11 +523,11 @@ public class WorldTest {
 
 		private void goOn(@NonNull Large of, @NonNull Cell cell) {
 			var next = of.last.clone();
-			for (int y = 0; y < HEIGHT / of.part; ++y) {
-				for (int x = 0; x < WIDTH / of.part; ++x) {
+			for (int y = 0; y < of.up(HEIGHT); ++y) {
+				for (int x = 0; x < of.across(WIDTH); ++x) {
 					for (int c = 0; c < 4; ++c) {
-						var at = new int[]{x + cornerX / of.part,
-								y + cornerY / of.part, c};
+						var at = new int[]{x + of.across(cornerX),
+								y + of.up(cornerY), c};
 						next[at(of, at)] = cell.of(at);
 					}
 				}
@@ -529,15 +552,15 @@ public class WorldTest {
 
 		private void compare(@NonNull String what, @NonNull Large of,
 				@NonNull int[] large, @NonNull int[] window) {
-			int width = WIDTH / of.part;
+			int width = of.across(WIDTH);
 			for (int i = 0; i < window.length; ++i) {
 				if (i % 4 < of.format.channels) {
 					int u = i / 4 % width;
 					int v = i / 4 / width;
 					assertEquals(what + " at " + u + "," + v + " of " +
 							cornerX + "," + cornerY + " after " + drawn,
-							large[at(of, new int[]{u + cornerX / of.part,
-									v + cornerY / of.part, i % 4})], window[i]);
+							large[at(of, new int[]{u + of.across(cornerX),
+									v + of.up(cornerY), i % 4})], window[i]);
 				}
 			}
 		}
@@ -606,10 +629,10 @@ public class WorldTest {
 	@NonNull
 	static FakeEngine link(@NonNull Screen device,
 			@NonNull String cells, @NonNull String small) {
-		int part = device.small.part;
 		var one = device.cells.format;
 		var two = device.small.format;
-		String share = "size=\"cells.frag\" scale=" + 1.0 / part;
+		String share = "size=\"cells.frag\" scale=" +
+				device.small.share;
 		var engine = new FakeEngine(device, TestProjects.prepare(
 				"eye.frag", TestProjects.lines("#version 300 es",
 						"#pragma se pass size=1x1", "uniform float time;",
@@ -662,8 +685,14 @@ public class WorldTest {
 	@NonNull
 	static Screen screen(int part, @NonNull Format cells,
 			@NonNull Format small) {
+		return screen(new RenderPlan.Scale(1.0 / part), cells, small);
+	}
+
+	@NonNull
+	static Screen screen(@NonNull RenderPlan.Scale share,
+			@NonNull Format cells, @NonNull Format small) {
 		return new Screen(new Large(1, cells, 1).keep(),
-				new Large(part, small, 2).keep());
+				new Large(share, small, 2).keep());
 	}
 
 	static void draw(@NonNull Screen device, int frames) {
@@ -711,6 +740,61 @@ public class WorldTest {
 						device.y + (way / 3 - 1) * 8);
 				go(device, 24, 32);
 			}
+		}
+	}
+
+	// The parts of a picture that has several side by side, and lists of
+	// tiles, each with its step.
+	static final double[][] SHARES = {{.5, .625, 8}, {.5, .25, 4},
+			{.25, .5, 4}, {.125, .0625, 16}, {.0625, .03125, 32},
+			{.03125, .0625, 32}};
+
+	@Test
+	public void movesInEveryDirectionWithAShareByAxis() {
+		for (int n = 0; n < SHARES.length * 2; ++n) {
+			var share = new RenderPlan.Scale(SHARES[n / 2][0],
+					SHARES[n / 2][1]);
+			var device = screen(share, Format.RGBA8, Format.RG16F);
+			device.where = n % 2 > 0;
+			engine(device, "", n % 2 > 0 ? " fps=20" : "");
+			int step = (int) SHARES[n / 2][2];
+			go(device, 32, 32);
+			for (int i = 0; i < 18; ++i) {
+				int way = i % 9;
+				// Both parities of the pair.
+				draw(device, i / 9);
+				go(device, 32 + (way % 3 - 1) * step,
+						32 + (way / 3 - 1) * step);
+				go(device, 32, 32);
+			}
+			// Farther than the window, there and back.
+			go(device, 0, 0);
+			go(device, 64, 64);
+			go(device, 0, 64);
+			go(device, 64, 0);
+		}
+	}
+
+	@Test
+	public void aShareByAxisGoesOnOverATurnAndAnEdit() {
+		for (int n = 0; n < SHARES.length * 2; ++n) {
+			var device = screen(new RenderPlan.Scale(SHARES[n / 2][0],
+					SHARES[n / 2][1]), Format.R8, Format.RGBA32UI);
+			device.copiesTexels = n % 2 == 0;
+			device.slow = 3;
+			engine(device, "", "");
+			for (int i = 0; i < 20; ++i) {
+				device.wishX = random.nextInt(WORLD_WIDTH);
+				device.wishY = random.nextInt(WORLD_HEIGHT);
+				draw(device, 1 + random.nextInt(9));
+				if (i % 2 > 0) {
+					engine(device, "", "");
+				} else {
+					device.engine.resize(20 + i % 4, 20);
+					device.engine.resize(WIDTH, HEIGHT);
+				}
+			}
+			draw(device, 9);
 		}
 	}
 
@@ -821,7 +905,7 @@ public class WorldTest {
 	@Test
 	public void goesOnAtItsPlaceAfterAnEdit() {
 		var device = new Screen(new Large(1, Format.RG32UI, 1).keep(),
-				new Large(4, Format.RG32F, 0).keep());
+				new Large(.25, Format.RG32F, 0).keep());
 		device.slow = 3;
 		engine(device, "", " fps=20");
 		for (int i = 0; i < 40; ++i) {
@@ -944,7 +1028,7 @@ public class WorldTest {
 	@Test
 	public void whatIsForgottenIsSaidOnce() {
 		var device = new Screen(new Large(1, Format.RGBA8, 1).keep(),
-				new Large(2, Format.R8, 2).keep());
+				new Large(.5, Format.R8, 2).keep());
 		device.loses = true;
 		var engine = engine(device, "", "");
 		// None of it comes back.

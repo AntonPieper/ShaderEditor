@@ -3,8 +3,6 @@ package de.markusfisch.android.shadereditor.project;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -42,10 +40,8 @@ public final class PassLine {
 
 	/** The property that makes a pass scale its project's size. */
 	@NonNull
-	public static String scaleProperty(double scale) {
-		return "scale=" + new BigDecimal(scale)
-				.setScale(6, RoundingMode.HALF_UP)
-				.stripTrailingZeros().toPlainString();
+	public static String scaleProperty(@NonNull RenderPlan.Scale scale) {
+		return "scale=" + scale.written();
 	}
 
 	/**

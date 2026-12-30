@@ -48,8 +48,8 @@ final class PassGraph {
 
 		// The pass that says which part of its world it is, or null.
 		Node window;
-		// How many of its pixels a step of the world is, 0 outside of it.
-		int unit;
+		// How many of its pixels a step of the world is, 0x0 outside of it.
+		RenderPlan.Size unit;
 
 		private Node(ProjectPath file) {
 			this.file = file;
@@ -610,18 +610,24 @@ final class PassGraph {
 				: null;
 		step = 1;
 		for (Node node : nodes) {
-			long[] share = share(node);
+			long[][] share = share(node);
 			if (share == null || problem != null) {
 				continue;
 			}
-			long next = step / gcd(step, share[1]) * share[1];
 			HostDirective.Target line = node.target();
-			if (next > MAX_STEP) {
-				error(line.file(), line.line(), Said.of(Said.Kind.WORLD_STEP,
-						next));
-				return;
+			// One step for both axes.
+			for (long[] axis : share) {
+				long next = step / gcd(step, axis[1]) * axis[1];
+				if (next > MAX_STEP) {
+					error(line.file(), line.line(),
+							Arrays.equals(share[0], share[1])
+									? Said.of(Said.Kind.WORLD_STEP, next)
+									: Said.of(Said.Kind.WORLD_STEP_AXIS, next,
+									axis == share[0] ? "x" : "y"));
+					return;
+				}
+				step = (int) next;
 			}
-			step = (int) next;
 			if (node.levels() > 1 && node.history) {
 				error(line.file(), line.line(),
 						Said.of(Said.Kind.WORLD_LEVELS));
@@ -632,8 +638,8 @@ final class PassGraph {
 						Said.of(Said.Kind.WORLD_SHARED));
 			}
 			for (Start start : node.starts) {
-				long[] other = start.pass != null ? share(start.pass) : null;
-				if (!Arrays.equals(other, share) || start.pass.levels() > 1) {
+				long[][] other = start.pass != null ? share(start.pass) : null;
+				if (!Arrays.deepEquals(other, share) || start.pass.levels() > 1) {
 					error(start.said.file(), start.said.line(), Said.of(
 							Said.Kind.WORLD_START, start.said.initial()
 									.toString(), node.file.toString()));
@@ -649,9 +655,15 @@ final class PassGraph {
 			return;
 		}
 		for (Node node : nodes) {
-			long[] share = share(node);
-			node.unit = share != null ? (int) (step / share[1] * share[0]) : 0;
+			long[][] share = share(node);
+			node.unit = share != null
+					? new RenderPlan.Size(unit(share[0]), unit(share[1]))
+					: new RenderPlan.Size(0, 0);
 		}
+	}
+
+	private int unit(long[] axis) {
+		return (int) (step / axis[1] * axis[0]);
 	}
 
 	// Whether it is a pixel of two whole numbers, and no part of the world.
@@ -665,14 +677,21 @@ final class PassGraph {
 				outputs.get(0).type().equals("uvec2");
 	}
 
-	// How large node is beside the window of the world, as a fraction in
-	// lowest terms, or null where it does not take its size from it.
-	private long[] share(Node node) {
-		long[] of = node == world ? new long[]{1, 1}
+	// How wide and how high node is beside the window of the world, as
+	// fractions in lowest terms, or null where it does not take its size
+	// from it.
+	private long[][] share(Node node) {
+		long[][] of = node == world ? new long[][]{{1, 1}, {1, 1}}
 				: node.sized != null ? share(node.sized) : null;
-		Double scale = node.target() != null ? node.target().scale() : null;
-		if (of == null || node == world || scale == null ||
-				of[1] > MAX_STEP) {
+		RenderPlan.Scale scale = node.target() != null
+				? node.target().scale() : null;
+		return of == null || node == world || scale == null ? of
+				: new long[][]{share(of[0], scale.x()),
+				share(of[1], scale.y())};
+	}
+
+	private static long[] share(long[] of, double scale) {
+		if (of[1] > MAX_STEP) {
 			return of;
 		}
 		// With at most six digits after the point.
