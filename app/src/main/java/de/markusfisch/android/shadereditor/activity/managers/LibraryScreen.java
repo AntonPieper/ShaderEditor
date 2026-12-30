@@ -565,7 +565,13 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void take(@NonNull Object picture,
 							@NonNull Consumer<ShaderEngine.Screenshot> taken) {
-						shaderViewManager.requestPicture(picture, taken);
+						// The GL thread answers behind a build, which may
+						// take seconds with nothing to see of Share.
+						if (shaderViewManager.hasShaderSettled()) {
+							shaderViewManager.requestPicture(picture, taken);
+						} else {
+							taken.accept(null);
+						}
 					}
 				});
 		undo = new RestartUndo(activity, shaderViewManager,
