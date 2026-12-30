@@ -666,12 +666,19 @@ final class PassGraph {
 				}
 			}
 		}
-		if (problem == null && (size.width() % step | size.height() % step |
-				whole.width() % step | whole.height() % step) != 0) {
-			problem = Said.of(Said.Kind.WORLD_WHOLE, step);
-		} else if (problem == null && unwhole != null) {
+		if (problem == null && unwhole != null) {
+			// need is a multiple of step, so size= is told once; world= is
+			// not the named pass's matter.
 			problem = Said.of(Said.Kind.WORLD_NAMED, unwhole.file.toString(),
 					need);
+			if ((whole.width() % step | whole.height() % step) != 0) {
+				error(said.file(), said.line(),
+						Said.of(Said.Kind.WORLD_WHOLE, step));
+			}
+		} else if (problem == null && (size.width() % step |
+				size.height() % step | whole.width() % step |
+				whole.height() % step) != 0) {
+			problem = Said.of(Said.Kind.WORLD_WHOLE, step);
 		}
 		if (problem != null) {
 			error(said.file(), said.line(), problem);

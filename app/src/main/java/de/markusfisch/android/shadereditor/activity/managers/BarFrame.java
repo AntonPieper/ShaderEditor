@@ -442,6 +442,7 @@ public final class BarFrame implements Frame {
 	@Override
 	public void showTapped(@Nullable CharSequence name) {
 		tapped = name;
+		line.setTapped(name != null);
 		extraKeysManager.setNamesAnother(name != null);
 		nameBar();
 		showState();

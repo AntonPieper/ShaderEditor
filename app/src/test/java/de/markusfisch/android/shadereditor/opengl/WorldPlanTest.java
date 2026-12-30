@@ -237,6 +237,22 @@ public class WorldPlanTest {
 	}
 
 	@Test
+	public void aSizeThatFitsNeitherIsToldOnce() {
+		assertError("size= needs multiples of 10", "cells.frag", 2, prepare(
+				cells("size=27x27 world=300x300 window=\"eye.frag\""),
+				small("scale=0.4 size=\"half.frag\""), "half.frag",
+				small("scale=0.5 size=\"cells.frag\"")));
+		// What world= needs is told in the same round.
+		var errors = prepare(
+				cells("size=27x27 world=303x300 window=\"eye.frag\""),
+				small("scale=0.4 size=\"half.frag\""), "half.frag",
+				small("scale=0.5 size=\"cells.frag\"")).diagnostics();
+		assertEquals(errors.toString(), 2, errors.size());
+		assertTrue(errors.toString(), errors.toString().contains(
+				"size= and world= need multiples of 5"));
+	}
+
+	@Test
 	public void aPassOnlyNamedNeedNotMoveByWholePixels() {
 		// 5x40 and 2x16, both whole, named a tenth and drawn 0.4 of it.
 		assertEquals(25, prepare(cells(

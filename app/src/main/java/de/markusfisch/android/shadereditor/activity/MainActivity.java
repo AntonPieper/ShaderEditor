@@ -740,12 +740,17 @@ public class MainActivity extends AppCompatActivity {
 				infoLog = screen.placed(infoLog);
 				stops = null;
 				for (var diagnostic : infoLog) {
-					if (diagnostic.said() != null && diagnostic.said().kind() ==
-							Said.Kind.WORLD_NO_ROOM) {
+					Said why = diagnostic.said();
+					if (why != null && (why.kind() == Said.Kind.WORLD_NO_ROOM ||
+							why.kind() == Said.Kind.WORLD_NOT_READ)) {
 						stops = diagnostic;
 					}
 				}
-				if (stops == null) {
+				// What cannot be read may be read, and then not again: said
+				// once all the same.
+				if (stops == null && saidOverPicture != null &&
+						saidOverPicture.said().kind() !=
+								Said.Kind.WORLD_NOT_READ) {
 					saidOverPicture = null;
 				}
 				var read = screen.placed(lateWarnings);
@@ -770,12 +775,16 @@ public class MainActivity extends AppCompatActivity {
 					// The build of another file is not of the error
 					// the bar tells, whatever time it has left.
 					errorBanner.reported(lastError);
-					if (lastError != null && (late || screen.isTuning()) &&
-							lastError.equals(before)) {
-						return;
-					}
 					ProjectDiagnostic error = lastError;
-					tells = error == null ? null : () -> tellError(error);
+					if (frame.fullScreen().isActive()) {
+						// No error is said there, why a world stops is.
+						tells = this::onFullScreen;
+					} else if (error != null && (late || screen.isTuning()) &&
+							error.equals(before)) {
+						return;
+					} else {
+						tells = error == null ? null : () -> tellError(error);
+					}
 				} else {
 					errorBanner.reported(null);
 					// One that no longer holds goes at once, as when

@@ -134,7 +134,9 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 					? libraries.value.members
 					: Map.<String, Member>of()).entrySet()) {
 				Value value = one.getValue().value;
-				entries.put(nfc(one.getKey()), value.type == Type.STRING
+				// As written: two forms of a letter are two lines, as two
+				// cases are, and both are seen.
+				entries.put(one.getKey(), value.type == Type.STRING
 						? value.text
 						: text.substring(value.start, value.end));
 			}

@@ -576,6 +576,62 @@ public class BuildingLineTest {
 		read.countDown();
 	}
 
+	// Without a rate the line says what folder the open file is in.
+	@Test
+	public void theOldFilesFolderDoesNotStandUnderTheTappedName() {
+		rate(null);
+		String folder = line();
+		assertFalse(folder.isEmpty());
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(100));
+		assertEquals("two.frag", name());
+		assertLine("");
+		assertEquals(folder, ((TextView) screen.get()
+				.findViewById(R.id.sheet_line)).getText().toString());
+		read.countDown();
+		Screens.until("two.frag is shown", () -> line().equals(folder));
+	}
+
+	// The error is not said over the picture; why it stops is.
+	@Test
+	public void fullScreenSaysWhyBesideAnError() {
+		code();
+		full();
+		var error = new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				"wrong", ProjectPath.parse("one.frag").value(), 3, "wrong");
+		report(error);
+		assertEquals("", message());
+		report(error, noRoom());
+		assertSaysNoRoom();
+	}
+
+	@Test
+	public void fullScreenSaysOnceThatTheWorldsWindowWaits() {
+		full();
+		report(notRead());
+		assertSaysWaits();
+		after(10_000);
+		assertEquals("", message());
+		// Read, and then not again.
+		report();
+		report(notRead());
+		assertEquals("", message());
+	}
+
+	private static ProjectDiagnostic notRead() {
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+				Said.of(Said.Kind.WORLD_NOT_READ),
+				ProjectPath.parse("one.frag").value(), 1);
+	}
+
+	private void assertSaysWaits() {
+		assertTrue(message(), message().contains(screen.get()
+				.getString(R.string.said_world_not_read)));
+	}
+
 	// Full screen has no line in the code to say it.
 	@Test
 	public void fullScreenSaysWhyTheWorldsWindowStops() {
