@@ -247,22 +247,35 @@ final class WorldWindow {
 		if (was == null) {
 			return false;
 		}
-		drop();
-		pages = noPages();
+		// A reset lets the old pages go first: memory may be what is short.
+		if (texels.isEmpty()) {
+			drop();
+			pages = noPages();
+		}
+		var next = noPages();
 		int across = world.size().width() / world.step();
 		int up = world.size().height() / world.step();
 		if (was.width() != width || was.height() != height ||
 				was.x() > across - width || was.y() > up - height ||
-				!pages.open(was, across, up, texels)) {
+				!next.open(was, across, up, texels)) {
 			Objects.requireNonNull(keep).damaged();
+			drop();
 			pages = noPages();
 			return false;
 		}
+		var read = next.findNow(new Part(was.x(), was.y(), width, height));
+		// A look back, which brings pages along, shows nothing then: only a
+		// reset goes without what is kept.
+		if (read.unread && !texels.isEmpty()) {
+			return false;
+		}
+		drop();
+		pages = next;
 		told = false;
 		x = wishX = was.x();
 		y = wishY = was.y();
 		movedX = movedY = 0;
-		found = pages.findNow(new Part(x, y, width, height));
+		found = read;
 		return hasRead();
 	}
 
@@ -381,6 +394,9 @@ final class WorldWindow {
 		}
 		if (asking == null || !asking.isDone()) {
 			return false;
+		}
+		if (keep != null) {
+			keep.pageRead(!asking.unread);
 		}
 		if (asking.refused) {
 			stands = goX == wishX && goY == wishY;

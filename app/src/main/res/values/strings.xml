@@ -1863,7 +1863,7 @@
 	<string name="said_world_step">The window would move by %1$s pixels at once so that this pass moves by whole ones, and 32 is the most: write a scale such as 0.5, 0.25 or 0.125</string>
 	<string name="said_world_step_axis">The window would move by %1$s pixels at once so that this pass moves by whole ones in %2$s, and 32 is the most: write a scale such as 0.5x0.25 or 0.25x0.125</string>
 	<string name="said_world_whole">The window moves by %1$s pixels, so that the smaller passes of its size move by whole ones: size= and world= need multiples of %1$s</string>
-	<string name="said_world_named">%1$s, which another pass takes its size from, is not a whole number of pixels: size= needs multiples of %2$s</string>
+	<string name="said_world_named">%1$s, which another pass takes its size from, has to be a whole number of pixels: size= needs multiples of %2$s</string>
 	<string name="said_window_pass">window= needs another pass of one pixel, size=1x1, with one output, out highp uvec2: the lower left corner. %1$s is none</string>
 	<string name="said_world_start">In a world an output starts as a shader of its size, which draws new land by origin, and %1$s is none: that needs size=\"%2$s\"</string>
 	<string name="said_world_full">The world keeps %1$s MB in memory: what was left longest ago is forgotten</string>
