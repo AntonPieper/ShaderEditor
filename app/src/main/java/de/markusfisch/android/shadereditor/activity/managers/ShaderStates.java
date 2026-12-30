@@ -740,6 +740,9 @@ public final class ShaderStates {
 						R.string.states_shader_added, stem));
 			} else if (arrived.added()) {
 				screen.offerArrived(keep, arrived, name);
+			} else {
+				Message.show(screen.activity, screen.activity.getString(
+						R.string.library_was_there, stem));
 			}
 		});
 	}
