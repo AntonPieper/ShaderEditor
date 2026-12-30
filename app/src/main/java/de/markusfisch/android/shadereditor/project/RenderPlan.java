@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
  * @param orientation how the running shader wants the screen held while its
  *                 picture is alone on it (SPEC 5), null for any way
  * @param sound  what makes its sound, or null
+ * @param world  the larger picture that passes are a part of, or null
  */
 public record RenderPlan(
 		List<Program> programs,
@@ -34,7 +35,8 @@ public record RenderPlan(
 		List<Integer> reset,
 		List<Control> controls,
 		HostDirective.Orientation orientation,
-		Sound sound) {
+		Sound sound,
+		World world) {
 	/** The samples a block of a sound has, one a pixel. */
 	public static final int SOUND_BLOCK = 256;
 
@@ -57,7 +59,7 @@ public record RenderPlan(
 					pass.draw(), pass.loop(), pass.keep()));
 		}
 		return new RenderPlan(programs, linked, output, reset, controls,
-				orientation, sound);
+				orientation, sound, world);
 	}
 
 	public RenderPlan {
@@ -69,7 +71,7 @@ public record RenderPlan(
 
 	public RenderPlan(List<Program> programs, List<Pass> passes, int output,
 			List<Integer> reset) {
-		this(programs, passes, output, reset, List.of(), null, null);
+		this(programs, passes, output, reset, List.of(), null, null, null);
 	}
 
 	/** The programs of the picture and of its sound, each file once. */
@@ -93,6 +95,26 @@ public record RenderPlan(
 	 * line of file that names it.
 	 */
 	public record Sound(RenderPlan plan, ProjectPath file, int line) {
+	}
+
+	/**
+	 * A picture larger than the pass that says it, which is a window in it,
+	 * with all passes of its size.
+	 *
+	 * @param pass   the one whose line says world=
+	 * @param size   of the whole
+	 * @param window the pass whose output at the location output, a pixel of
+	 *               two whole numbers, is the lower left corner
+	 * @param step   the corner is a multiple of it, as both sizes are, so
+	 *               that every pass moves by whole pixels
+	 * @param units  by pass, how many of its pixels a step is, 0 for one
+	 *               that is no part of it
+	 */
+	public record World(int pass, Size size, int window, int output, int step,
+			List<Integer> units) {
+		public World {
+			units = List.copyOf(units);
+		}
 	}
 
 	/**

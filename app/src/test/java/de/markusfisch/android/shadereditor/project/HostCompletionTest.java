@@ -247,8 +247,16 @@ public class HostCompletionTest {
 						"as="),
 				words("#pragma se input \"blur.frag\" filter=linear |"));
 		assertEquals(List.of("present=", "fps=", "steps=", "levels=",
-						"where=", "orientation="),
+						"where=", "world=", "window=", "orientation="),
 				words("#pragma se pass size=64x64 |"));
+		assertFalse(words("#pragma se pass world=64x64 |")
+				.contains("levels="));
+		assertEquals("#pragma se pass window=\"|",
+				choose("#pragma se pass wi|", "window="));
+		assertEquals(words("#pragma se pass where=\"|"),
+				words("#pragma se pass window=\"|"));
+		assertEquals(List.of("16384x16384", "4096x4096"),
+				words("#pragma se pass world=|"));
 		// Parts of one picture, or several pictures.
 		assertFalse(words("#pragma se pass levels=7 |").contains("where="));
 		assertFalse(words("#pragma se pass where=\"blur.frag\" |")

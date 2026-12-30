@@ -41,6 +41,7 @@ public record HostDirective(
 	public static final String SOUND = "rawSound";
 	public static final String PLAYBACK = "rawPlayback";
 	static final String WHERE_KEY = "where";
+	static final String WINDOW_KEY = "window";
 	/** The uniform in which a pass reads what where= names. */
 	public static final String TILES = "se_tiles";
 	// The sources a word names.
@@ -226,6 +227,8 @@ public record HostDirective(
 	 * it is drawn a second, steps how many times it runs when it is,
 	 * levels how many mip levels of it are drawn, in order. tiles is the
 	 * pass that says where it is drawn at all, null for everywhere.
+	 * world is the larger picture it is a part of, or null, and window the
+	 * pass that says which part.
 	 */
 	public record Target(
 			ProjectPath file,
@@ -240,12 +243,14 @@ public record HostDirective(
 			Order order,
 			Orientation orientation,
 			ProjectPath of,
-			ProjectPath tiles) {
+			ProjectPath tiles,
+			RenderPlan.Size world,
+			ProjectPath window) {
 		public Target(ProjectPath file, int line, Double scale, Integer width,
 				Integer height, Filter present, Integer fps, Integer steps,
 				Integer levels, Order order, Orientation orientation) {
 			this(file, line, scale, width, height, present, fps, steps, levels,
-					order, orientation, null, null);
+					order, orientation, null, null, null, null);
 		}
 	}
 
@@ -312,7 +317,7 @@ public record HostDirective(
 			"as");
 	static final List<String> PASS_KEYS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
-			WHERE_KEY, "orientation");
+			WHERE_KEY, "world", WINDOW_KEY, "orientation");
 	static final List<String> OUTPUT_KEYS = List.of("format", "initial", "keep");
 	static final List<String> CONTROL_KEYS = List.of(
 			"min", "max", "choices");
@@ -326,6 +331,8 @@ public record HostDirective(
 	public static final int MAX_FPS = 240;
 	/** Most runs of one pass in a frame, and of all passes of a build. */
 	public static final int MAX_STEPS = 64;
+	// Of a world, a side: a page beyond its end is still a whole number.
+	public static final int MAX_WORLD = 1 << 30;
 	public static final int MAX_RUNS = 512;
 	/** More than the largest texture of any device has. */
 	private static final int MAX_LEVELS = 16;
@@ -661,7 +668,7 @@ public record HostDirective(
 			ProjectPath of = named ? path(written) : null;
 			name(of);
 			Double scale = scale(options.get("scale"));
-			int[] size = named ? null : size(written);
+			int[] size = named ? null : size("size", written);
 			Filter present = choice(options, "present", Filter.values());
 			Integer fps = whole(options, "fps", MAX_FPS, 30);
 			Integer steps = whole(options, "steps", MAX_STEPS, 8);
@@ -678,12 +685,26 @@ public record HostDirective(
 			}
 			Orientation orientation = choice(options, "orientation",
 					Orientation.values());
+			int[] world = size("world", options.get("world"));
+			String corner = options.get(WINDOW_KEY);
+			ProjectPath window = corner != null ? path(corner) : null;
+			name(window);
+			if (options.containsKey("world") != (corner != null)) {
+				error(Said.Kind.WORLD_AND_WINDOW);
+			} else if (world != null &&
+					Math.max(world[0], world[1]) > MAX_WORLD) {
+				error(Said.Kind.WORLD_LARGE, options.get("world"), MAX_WORLD);
+			} else if (world != null && levels != null && levels > 1) {
+				error(Said.Kind.WORLD_LEVELS);
+			}
 			if (diagnostics.size() == errors) {
 				target = new Target(at.file(), at.line(), scale,
 						size != null ? size[0] : null,
 						size != null ? size[1] : null,
 						present, fps, steps, levels, order, orientation, of,
-						tiles);
+						tiles, world != null
+								? new RenderPlan.Size(world[0], world[1])
+								: null, window);
 			}
 		}
 
@@ -1011,14 +1032,14 @@ public record HostDirective(
 			return number.intValue();
 		}
 
-		private int[] size(String value) {
+		private int[] size(String key, String value) {
 			if (value == null) {
 				return null;
 			}
 			Matcher m = SIZE.matcher(value);
 			if (!m.matches()) {
-				error(Said.Kind.WRITE_SIZE,
-					value);
+				error(key.equals("size") ? Said.Kind.WRITE_SIZE
+						: Said.Kind.WRITE_WORLD, value);
 				return null;
 			}
 			try {
@@ -1027,11 +1048,9 @@ public record HostDirective(
 				if (size[0] > 0 && size[1] > 0) {
 					return size;
 				}
-				error(Said.Kind.SIZE_POSITIVE,
-					value);
+				error(Said.Kind.SIZE_POSITIVE, key, value);
 			} catch (NumberFormatException e) {
-				error(Said.Kind.SIZE_TOO_LARGE,
-					value);
+				error(Said.Kind.SIZE_TOO_LARGE, key, value);
 			}
 			return null;
 		}

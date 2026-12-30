@@ -183,6 +183,8 @@
 	<string name="start_random">Random value from 0.0 to 1.0, initialized at load</string>
 	<string name="screen_in_pixels">Size of the whole picture in pixels, also in a smaller pass</string>
 	<string name="screen_turn">How the screen is turned: 0 to 3 quarter turns</string>
+	<string name="world_origin">Lower left corner of the window in the world of world=, in pixels of the pass that reads it</string>
+	<string name="world_moved">How far that window went since the frame before, mostly 0</string>
 	<string name="is_wallpaper">Whether the shader runs as a live wallpaper: 1 or 0</string>
 	<string name="utc_offset">Seconds local time is ahead of UTC, summer time included</string>
 	<string name="lock_screen">1 while the lock screen shows, else 0</string>
@@ -1733,6 +1735,8 @@
 	<string name="said_scale_and_size">scale and size=WIDTHxHEIGHT cannot be combined, write one; scale= is a share of the screen or of a pass named by size=\"matter.frag\"</string>
 	<string name="said_order_needs_levels">order= says how levels= are drawn, write both, for example levels=7 order=up</string>
 	<string name="said_where_or_levels">where= draws parts of one picture and levels= several pictures, write one of them</string>
+	<string name="said_world_and_window">world= and window= go together: world= is the size of the whole, and window= names the pass that says which part is seen</string>
+	<string name="said_world_levels">levels= cannot stand beside world=, nor in a pass of its size whose previous frame is read</string>
 	<string name="said_target_gone">#pragma se target is gone, write %1$s</string>
 	<string name="said_target_gone_output">#pragma se target is gone, write #pragma se output%1$s above the output</string>
 	<string name="said_target_gone_both">#pragma se target is gone, write #pragma se pass%1$s and #pragma se output%2$s above the output</string>
@@ -1761,8 +1765,9 @@
 	<string name="said_scale_digits">scale=%1$s has more than six digits after the decimal point</string>
 	<string name="said_scale_range">scale=%1$s must be greater than 0 and at most 1, use size=WIDTHxHEIGHT for other sizes</string>
 	<string name="said_write_size">Invalid size=%1$s, write size=WIDTHxHEIGHT such as size=256x256, or the pass whose size it takes, size=\"matter.frag\"</string>
-	<string name="said_size_positive">size=%1$s must be positive in both dimensions</string>
-	<string name="said_size_too_large">size=%1$s is too large</string>
+	<string name="said_write_world">Invalid world=%1$s, write the size of the whole world, such as world=16384x16384</string>
+	<string name="said_size_positive">%1$s=%2$s must be positive in both dimensions</string>
+	<string name="said_size_too_large">%1$s=%2$s is too large</string>
 	<string name="said_name_first">The name must come right after #pragma se %1$s, before any option</string>
 	<string name="said_path_first">The path must come right after #pragma se %1$s, before any option</string>
 	<string name="said_unexpected_token">Unexpected \'%1$s\' in #pragma se %2$s, write options as key=value</string>
@@ -1836,6 +1841,16 @@
 	<string name="said_reads_itself_previous">%1$s reads itself by its name: write se input self frame=previous</string>
 	<string name="said_input_twice">%1$s is an input in %2$s:%3$s already, which reads it otherwise; write it once</string>
 	<string name="said_own_tiles">%1$s cannot say its own tiles: name a small pass that reads it with frame=previous</string>
+	<string name="said_world_follows_screen">world= needs a size that is the same on every screen, such as size=768x1408</string>
+	<string name="said_world_small">world=%1$s is smaller than this pass, which is %2$s</string>
+	<string name="said_world_large">world=%1$s is too large, a side has at most %2$s pixels</string>
+	<string name="said_world_highp">This shader\'s world is %2$s pixels long, and without highp %1$s may be 16 bits and end at 32767; declare it uniform highp ivec2 %1$s;</string>
+	<string name="said_world_twice">%1$s says world= on line %2$s already, and a shader has one</string>
+	<string name="said_world_step">The window would move by %1$s pixels at once so that this pass moves by whole ones, and 32 is the most: write a scale such as 0.5, 0.25 or 0.125</string>
+	<string name="said_world_whole">The window moves by %1$s pixels, so that the smaller passes of its size move by whole ones: size= and world= need multiples of %1$s</string>
+	<string name="said_window_pass">window= needs another pass of one pixel, size=1x1, with one output, out highp uvec2: the lower left corner. %1$s is none</string>
+	<string name="said_world_start">In a world an output starts as a shader of its size, which draws new land by origin, and %1$s is none: that needs size=\"%2$s\"</string>
+	<string name="said_world_full">The world keeps %1$s MB in memory: what was left longest ago is forgotten</string>
 	<string name="said_tiles_picture">%1$s is a picture; where= names a pass, whose red says where this one is drawn</string>
 	<string name="said_tiles_outputs">where= needs a pass with one output, and %1$s has %2$s</string>
 	<string name="said_tiles_vertex">where= is of a pass that covers its target, and %1$s says what this one draws; remove where=</string>
