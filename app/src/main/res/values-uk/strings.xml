@@ -1557,6 +1557,8 @@
 	<string name="said_manifest_escape">Неправильна керівна послідовність у рядку; для зворотної скісної риски пишіть \\\\</string>
 	<string name="said_manifest_end">Файл обривається завчасно; допишіть те, чого бракує</string>
 	<string name="said_manifest_list_comma">Очікується \',\' або \']\'</string>
+	<string name="said_storage_did_not_rename">сховище не перейменувало на %1$s</string>
+	<string name="said_storage_did_not_move">сховище не перемістило це</string>
 	<string name="said_no_room_to_copy">для копіювання бракує місця</string>
 	<string name="said_not_listed_name">не вдається прочитати вміст %1$s</string>
 	<string name="said_name_not_copied">%1$s: таку назву скопіювати не можна</string>

@@ -1247,6 +1247,8 @@ public record Said(Kind kind, List<Object> values) {
 				"backslash"),
 		MANIFEST_END("The file ends too early; add what is missing"),
 		MANIFEST_LIST_COMMA("Expected ',' or ']'"),
+		STORAGE_DID_NOT_RENAME("the storage did not rename to %1$s"),
+		STORAGE_DID_NOT_MOVE("the storage did not move it"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 

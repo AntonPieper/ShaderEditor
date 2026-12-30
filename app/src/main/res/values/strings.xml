@@ -1477,6 +1477,8 @@
 	<string name="said_manifest_escape">Invalid escape sequence in string; write \\\\ for a backslash</string>
 	<string name="said_manifest_end">The file ends too early; add what is missing</string>
 	<string name="said_manifest_list_comma">Expected \',\' or \']\'</string>
+	<string name="said_storage_did_not_rename">the storage did not rename to %1$s</string>
+	<string name="said_storage_did_not_move">the storage did not move it</string>
 	<string name="said_no_room_to_copy">there is no room to copy it</string>
 	<string name="said_not_listed_name">%1$s cannot be listed</string>
 	<string name="said_name_not_copied">%1$s: its name cannot be copied</string>

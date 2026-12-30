@@ -206,13 +206,13 @@ public final class ContentDocumentResolver implements DocumentResolver {
 				folder
 						? DocumentsContract.Document.MIME_TYPE_DIR
 						: "application/octet-stream",
-				name), "cannot create " + name);
+				name), Said.of(Said.Kind.STORAGE_CANNOT_CREATE, name));
 	}
 
 	@Override
 	public String rename(String id, String name) throws IOException {
 		return id(DocumentsContract.renameDocument(resolver, uri(id), name),
-				"cannot rename to " + name);
+				Said.of(Said.Kind.STORAGE_DID_NOT_RENAME, name));
 	}
 
 	@Override
@@ -222,7 +222,8 @@ public final class ContentDocumentResolver implements DocumentResolver {
 			throw new IOException("moving needs Android 7");
 		}
 		return id(DocumentsContract.moveDocument(resolver, uri(id),
-				uri(fromFolderId), uri(toFolderId)), "cannot move");
+				uri(fromFolderId), uri(toFolderId)),
+				Said.of(Said.Kind.STORAGE_DID_NOT_MOVE));
 	}
 
 	@Override
@@ -260,9 +261,9 @@ public final class ContentDocumentResolver implements DocumentResolver {
 				: cursor.getLong(column);
 	}
 
-	private static String id(Uri uri, String failure) throws IOException {
+	private static String id(Uri uri, Said failure) throws IOException {
 		if (uri == null) {
-			throw new IOException(failure);
+			throw new StoreProblem(ProjectStore.Refusal.FAILED, failure);
 		}
 		return DocumentsContract.getDocumentId(uri);
 	}

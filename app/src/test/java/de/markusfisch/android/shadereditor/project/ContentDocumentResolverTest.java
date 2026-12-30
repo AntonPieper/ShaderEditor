@@ -90,6 +90,12 @@ public class ContentDocumentResolverTest {
 			return cursor;
 		}
 
+		// A change that is answered with no document.
+		@Override
+		public Bundle call(String method, String argument, Bundle extras) {
+			return new Bundle();
+		}
+
 		@Override
 		public String getType(Uri uri) {
 			return null;

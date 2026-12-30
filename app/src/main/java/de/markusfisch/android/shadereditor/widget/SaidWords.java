@@ -758,6 +758,10 @@ public final class SaidWords {
 			case MANIFEST_ESCAPE -> R.string.said_manifest_escape;
 			case MANIFEST_END -> R.string.said_manifest_end;
 			case MANIFEST_LIST_COMMA -> R.string.said_manifest_list_comma;
+			case STORAGE_DID_NOT_RENAME ->
+					R.string.said_storage_did_not_rename;
+			case STORAGE_DID_NOT_MOVE ->
+					R.string.said_storage_did_not_move;
 			case REASON -> R.string.said_reason;
 		};
 	}

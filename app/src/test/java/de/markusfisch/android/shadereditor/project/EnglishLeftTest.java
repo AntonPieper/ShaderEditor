@@ -171,6 +171,28 @@ public class EnglishLeftTest {
 				? read.value().problem() : read.diagnostic()).words()));
 	}
 
+	// A storage that answers with no document.
+	@Test
+	public void whatTheStorageDoesNotMakeIsSaidInGerman() {
+		Robolectric.buildContentProvider(
+				ContentDocumentResolverTest.Loading.class).create("loading");
+		ContentDocumentResolver resolver = ContentDocumentResolver.forTree(
+				RuntimeEnvironment.getApplication().getContentResolver(),
+				TREE);
+		assertEquals("der Speicher kann a.frag hier nicht erstellen",
+				words(assertThrows(IOException.class,
+						() -> resolver.create("root", "a.frag", false)),
+						Said.Kind.LOST_FOLDER));
+		assertEquals("der Speicher hat nicht in b.frag umbenannt",
+				words(assertThrows(IOException.class,
+						() -> resolver.rename("a", "b.frag")),
+						Said.Kind.LOST_FOLDER));
+		assertEquals("der Speicher hat es nicht verschoben",
+				words(assertThrows(IOException.class,
+						() -> resolver.move("a", "root", "b")),
+						Said.Kind.LOST_FOLDER));
+	}
+
 	private static String words(IOException e, Said.Kind lost) {
 		return words(SafProjectFiles.said(e, Said.of(lost)));
 	}

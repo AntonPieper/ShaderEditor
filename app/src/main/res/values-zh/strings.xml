@@ -1427,6 +1427,8 @@
 	<string name="said_manifest_escape">字符串中的转义无效；反斜杠请写 \\\\</string>
 	<string name="said_manifest_end">文件过早结束；请补上缺少的内容</string>
 	<string name="said_manifest_list_comma">应为 \',\' 或 \']\'</string>
+	<string name="said_storage_did_not_rename">存储未能重命名为 %1$s</string>
+	<string name="said_storage_did_not_move">存储未能移动它</string>
 	<string name="said_no_room_to_copy">没有足够的空间复制</string>
 	<string name="said_not_listed_name">无法读取 %1$s 的内容</string>
 	<string name="said_name_not_copied">%1$s：此名称无法复制</string>

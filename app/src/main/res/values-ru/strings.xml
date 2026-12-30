@@ -1557,6 +1557,8 @@
 	<string name="said_manifest_escape">Неверная управляющая последовательность в строке; для обратной косой черты пишите \\\\</string>
 	<string name="said_manifest_end">Файл обрывается раньше времени; допишите недостающее</string>
 	<string name="said_manifest_list_comma">Ожидается \',\' или \']\'</string>
+	<string name="said_storage_did_not_rename">хранилище не переименовало в %1$s</string>
+	<string name="said_storage_did_not_move">хранилище не переместило это</string>
 	<string name="said_no_room_to_copy">для копирования не хватает места</string>
 	<string name="said_not_listed_name">не удаётся прочитать содержимое %1$s</string>
 	<string name="said_name_not_copied">%1$s: такое имя скопировать нельзя</string>

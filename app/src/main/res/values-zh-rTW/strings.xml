@@ -1427,6 +1427,8 @@
 	<string name="said_manifest_escape">字串中的跳脫序列無效；反斜線請寫 \\\\</string>
 	<string name="said_manifest_end">檔案過早結束；請補上缺少的內容</string>
 	<string name="said_manifest_list_comma">應為 \',\' 或 \']\'</string>
+	<string name="said_storage_did_not_rename">儲存空間未能重新命名為 %1$s</string>
+	<string name="said_storage_did_not_move">儲存空間未能移動它</string>
 	<string name="said_no_room_to_copy">沒有足夠的空間複製</string>
 	<string name="said_not_listed_name">無法讀取 %1$s 的內容</string>
 	<string name="said_name_not_copied">%1$s：此名稱無法複製</string>

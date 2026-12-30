@@ -1483,6 +1483,8 @@
 	<string name="said_manifest_escape">Eine ungültige Escape-Folge im Text; schreibe \\\\ für einen Backslash</string>
 	<string name="said_manifest_end">Die Datei endet zu früh; ergänze, was fehlt</string>
 	<string name="said_manifest_list_comma">\',\' oder \']\' erwartet</string>
+	<string name="said_storage_did_not_rename">der Speicher hat nicht in %1$s umbenannt</string>
+	<string name="said_storage_did_not_move">der Speicher hat es nicht verschoben</string>
 	<string name="said_no_room_to_copy">zum Kopieren ist nicht genug Platz</string>
 	<string name="said_not_listed_name">der Inhalt von %1$s lässt sich nicht lesen</string>
 	<string name="said_name_not_copied">%1$s: diesen Namen kann eine Kopie nicht tragen</string>
