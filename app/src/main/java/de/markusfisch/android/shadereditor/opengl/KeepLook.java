@@ -35,6 +35,11 @@ final class KeepLook {
 		}
 	}
 
+	// What is kept of a world, under name.
+	record World(@NonNull String name, @NonNull WorldWindow window,
+			@NonNull WorldWindow.Pictures pictures) {
+	}
+
 	// Pixels one frame takes out: under a millisecond on a slow phone.
 	private static final int SLICE = 1 << 16;
 	// Most bytes the GPU holds for a look, as it gives four numbers a pixel
@@ -62,22 +67,28 @@ final class KeepLook {
 	private int pixel;
 	private ByteBuffer texels;
 	private Map<String, byte[]> found;
+	// Not null while it is on its way into its pages.
+	private World world;
 
 	KeepLook(@NonNull GlDevice device) {
 		this.device = device;
 	}
 
 	boolean isBusy() {
-		return buffer != 0;
+		return buffer != 0 || world != null;
 	}
 
 	// False where it cannot.
 	// turn: of what the textures hold (Keep.turn()). write: see Keep.take().
 	// shot: the screen, small, or null.
 	boolean begin(@NonNull List<Part> parts, @NonNull Keep keep, int turn,
-			boolean write, @Nullable GlTexture2D shot) {
-		if (parts.isEmpty()) {
+			boolean write, @Nullable GlTexture2D shot,
+			@Nullable World world) {
+		if (parts.isEmpty() && world == null) {
 			return true;
+		}
+		if (world != null) {
+			world.window.beginsLook();
 		}
 		parts = with(parts, shot);
 		long all = 0;
@@ -95,6 +106,13 @@ final class KeepLook {
 		number = keep.nextLook(turn);
 		era = keep.era();
 		found = new LinkedHashMap<>();
+		this.world = world;
+		if (world != null) {
+			world.window.look(world.pictures);
+			if (size == 0) {
+				return true;
+			}
+		}
 		buffer = device.createReadBuffer(size);
 		int offset = 0;
 		for (var part : parts) {
@@ -109,6 +127,9 @@ final class KeepLook {
 
 	// Once a frame while it is busy. False when it came to nothing.
 	boolean step() {
+		if (buffer == 0) {
+			return takeWithWorld();
+		}
 		if (fence != 0) {
 			if (!device.hasPassed(fence)) {
 				return true;
@@ -151,6 +172,11 @@ final class KeepLook {
 		}
 		mapped = null;
 		boolean whole = device.unmapBuffer(buffer);
+		if (whole && world != null) {
+			device.deleteReadBuffer(buffer);
+			buffer = 0;
+			return true;
+		}
 		if (whole) {
 			keep.take(number, era, found, false, write, shotOf(found));
 		}
@@ -158,17 +184,35 @@ final class KeepLook {
 		return whole;
 	}
 
+	// Once all else was taken out.
+	private boolean takeWithWorld() {
+		if (world.window.isLooking()) {
+			return true;
+		}
+		var save = world.window.takeSave();
+		if (save != null) {
+			keep.take(number, era, found, false, write, shotOf(found),
+					world.name, save);
+		}
+		drop();
+		return save != null;
+	}
+
 	// The same at once, waiting for the GPU but for what pasts, read of the
 	// same frame, have. All of it or nothing: what is kept is of one frame.
 	// False for nothing.
 	boolean now(@NonNull List<Part> parts, @NonNull Keep keep, int turn,
 			@Nullable List<ShaderState.Past> pasts, boolean needed,
-			@Nullable GlTexture2D shot) {
+			@Nullable GlTexture2D shot, @Nullable World world) {
+		if (world != null) {
+			world.window.beginsLook();
+		}
 		int era = keep.era();
 		int number = keep.nextLook(turn);
 		var found = new LinkedHashMap<String, byte[]>();
 		try {
-			for (var part : parts.isEmpty() ? parts : with(parts, shot)) {
+			for (var part : parts.isEmpty() && world == null ? parts
+					: with(parts, shot)) {
 				var texels = past(part, pasts);
 				if (texels == null) {
 					texels = ShaderState.read(device, part.texture,
@@ -182,8 +226,13 @@ final class KeepLook {
 		} catch (OutOfMemoryError e) {
 			return false;
 		}
-		if (!found.isEmpty()) {
-			keep.take(number, era, found, needed, true, shotOf(found));
+		var save = world != null ? world.window.lookNow(world.pictures) : null;
+		if (world != null && save == null) {
+			return false;
+		}
+		if (!found.isEmpty() || world != null) {
+			keep.take(number, era, found, needed, true, shotOf(found),
+					world != null ? world.name : null, save);
 		}
 		return true;
 	}
@@ -244,5 +293,6 @@ final class KeepLook {
 		found = null;
 		parts = null;
 		keep = null;
+		world = null;
 	}
 }

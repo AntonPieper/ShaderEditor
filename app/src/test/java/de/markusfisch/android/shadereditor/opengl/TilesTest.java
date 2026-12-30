@@ -76,6 +76,19 @@ public class TilesTest {
 			this.allBusy = allBusy;
 		}
 
+		// How many turns a loop makes.
+		private final Random turns = new Random(4);
+		private int none;
+
+		@Override
+		String readTexels(int x, int y, int width, int rows, int layout,
+				int type, @NonNull java.nio.Buffer buffer) {
+			int next = turns.nextInt(4);
+			none += next == 0 ? 1 : 0;
+			((java.nio.ByteBuffer) buffer).putInt(0, next);
+			return null;
+		}
+
 		@Override
 		void beginQuery(int query) {
 			assertEquals("one at a time", 0, this.query);
@@ -593,11 +606,38 @@ public class TilesTest {
 	// Screen checks every pixel of every draw.
 	@Test
 	public void whatRestsKeepsThePictureDrawnLast() {
+		whatRestsStays(false);
+	}
+
+	// Nor where a loop makes another number of turns in every frame, or none,
+	// with the small pass in the loop or outside of it.
+	@Test
+	public void whatRestsStaysWhereALoopMakesNoTurn() {
+		whatRestsStays(true);
+	}
+
+	private static void whatRestsStays(boolean counted) {
 		var random = new Random(6);
 		int made = 0;
 		int copied = 0;
+		int none = 0;
 		for (int i = 0; i < 800; ++i) {
 			var files = graph(random);
+			if (counted) {
+				if (!String.join("", files).contains("se loop 2 ")) {
+					continue;
+				}
+				for (int k = 1; k < files.length; k += 2) {
+					files[k] = files[k].replace("se loop 2 ",
+							"se loop 3 turns=\"count.frag\" ");
+				}
+				files = Arrays.copyOf(files, files.length + 2);
+				files[files.length - 2] = "count.frag";
+				files[files.length - 1] = "#version 300 es\n" +
+						"#pragma se pass size=1x1\nuniform highp int frame;" +
+						"\nout highp uint n;\n" +
+						"void main() {}\n";
+			}
 			var preparation = prepare(files);
 			if (preparation.plan() == null) {
 				continue;
@@ -616,9 +656,11 @@ public class TilesTest {
 						"\n", files), e);
 			}
 			copied += screen.copied;
+			none += screen.none;
 		}
-		assertTrue(made + " made", made > 400);
-		assertTrue(copied + " copied", copied > 2000);
+		assertTrue(made + " made", made > (counted ? 40 : 400));
+		assertTrue(copied + " copied", copied > (counted ? 100 : 2000));
+		assertEquals(counted, none > 40);
 	}
 
 	// Masks that a finger or a busy tile alone changes, some of a chain.

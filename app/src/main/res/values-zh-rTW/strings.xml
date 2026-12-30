@@ -752,6 +752,7 @@
 	<plurals name="passes_runs">
 		<item quantity="other">執行 %d 次</item>
 	</plurals>
+	<string name="passes_runs_up_to">最多%s</string>
 	<string name="passes_key">讀取上一個影格</string>
 	<string name="passes_first_frame">第一個影格</string>
 	<string name="passes_key_badge">讀取上一個影格</string>
@@ -1128,7 +1129,6 @@
 	<string name="library_file_kept">保留，含你的改動</string>
 	<string name="library_file_merged">將變更，你的改動會保留</string>
 	<string name="library_file_yours">你改過它，你的改動會移除</string>
-	<string name="library_file_cut">寫入中斷後你又改過它：結尾可能遺失</string>
 	<string name="library_keep">同時保留舊檔案</string>
 	<string name="library_keep_in">在 %1$s 中</string>
 	<string name="library_old_name">%s 舊版</string>
@@ -1143,6 +1143,8 @@
 	<string name="library_call_twice">你已有 %1$s，而它在 %2$s 中是新增的</string>
 	<string name="library_comparing">正在比較 %1$s…</string>
 	<string name="library_half">%1$s 只變更了一部分：%2$s</string>
+	<string name="library_kept">%1$s 已完成。期間更改的內容在 %2$s</string>
+	<string name="library_replaced">%1$s 現在是版本 %2$d。舊檔案在 %3$s</string>
 	<string name="library_demo">%1$s 的效果</string>
 	<string name="library_demo_live">執行中</string>
 	<string name="library_demo_touch">執行中 · 觸控試試</string>
@@ -1165,14 +1167,25 @@
 	<string name="library_abort_what">%1$s 仍為版本 %2$d。你已做的選擇會遺失。</string>
 	<string name="library_abort_lost">你所做的選擇將會遺失。</string>
 	<string name="library_abort_not">保留</string>
-	<string name="library_waits">它的一個更新正在等待</string>
+	<string name="library_waits">它有一個更新或合併正在等待</string>
 	<string name="library_keep_deciding">繼續選擇</string>
 	<string name="library_decided_goes">你之後又改過它，已做的選擇會移除</string>
-	<string name="library_delete_update">已開始的更新和你做的選擇也會一併刪除。</string>
+	<string name="library_delete_update">已開始的更新或合併和你做的選擇也會一併刪除。</string>
 	<string name="library_both_changed">你和版本 %1$d 都改過</string>
 	<string name="library_version">版本 %1$d</string>
 	<string name="library_changed_by_you">你改過</string>
 	<string name="library_not_in_version">版本 %1$d 中沒有</string>
+	<string name="library_merge">合併兩者</string>
+	<string name="library_merge_what">結果放入 %1$s。我的函式庫保持不變</string>
+	<string name="library_merge_now">合併</string>
+	<string name="library_to_merge">前往合併</string>
+	<string name="library_merge_go_on">繼續合併</string>
+	<string name="library_merge_abort">中止合併</string>
+	<string name="library_merge_abort_ask">中止合併？</string>
+	<string name="library_merge_abort_what">%1$s 保持不變。你已做的選擇會遺失。</string>
+	<string name="library_both_have">兩邊都有，但不相同</string>
+	<string name="library_side">函式庫</string>
+	<string name="library_file_only">保留，僅此副本中有</string>
 	<string name="library_looks">之後，你的著色器畫面可能會有變化。</string>
 	<string name="library_up_to_date">%1$s 已是最新</string>
 	<string name="library_is_version">%1$s 現在是版本 %2$d</string>
@@ -1404,6 +1417,10 @@
 	<string name="said_was_closed">%1$s 已關閉</string>
 	<string name="said_too_many_files">其中的檔案將超過 %1$s 個；請把你自己的檔案移出 lib/%2$s</string>
 	<string name="said_not_named">%1$s 不再是此專案的函式庫</string>
+	<string name="said_kept_in">期間更改的內容在 %1$s</string>
+	<string name="said_named_twice">%1$s 中函式庫 %2$s 出現了兩次；請刪除其中一項</string>
+	<string name="said_old_in">舊檔案在 %1$s</string>
+	<string name="said_folder_in_the_way">資料夾 %1$s 造成衝突；請先將其改為任意其他名稱，再重新命名為 %2$s</string>
 	<string name="said_changed_since">%1$s 在此期間被修改過；請重新比較</string>
 	<string name="said_changed_elsewhere">%1$s 在別處也被修改了；請開啟它並選擇保留哪一份</string>
 	<string name="said_move_by_hand">此儲存空間無法移動檔案：請把著色器以 %1$s 的名稱放進單獨的資料夾</string>
@@ -1674,7 +1691,8 @@
 	<string name="said_target_gone_both">#pragma se target 已移除，請寫 #pragma se pass%1$s，並在輸出上方寫 #pragma se output%2$s</string>
 	<string name="said_output_needs">#pragma se output 需要格式或初始內容，例如 #pragma se output format=rgba16f</string>
 	<string name="said_loop_needs">#pragma se loop 需要輪數以及與本檔案輪流執行的檔案，例如 #pragma se loop 8 \"magnetic.frag\"</string>
-	<string name="said_loop_turns">迴圈最少 2 輪、最多 %1$s 輪，不能是 %2$s</string>
+	<string name="said_loop_turns">迴圈最少 %3$s 輪、最多 %1$s 輪，不能是 %2$s</string>
+	<string name="said_loop_count">turns= 需要迴圈之外的另一個單像素通道，即 size=1x1 且只有一個輸出 out highp uint：迴圈的輪數。%1$s 不是</string>
 	<string name="said_loop_alone">迴圈由多個檔案組成，請列出其他檔案；若只讓本通道執行 %1$s 次，請寫 #pragma se pass steps=%1$s</string>
 	<string name="said_loop_itself">本檔案本來就在自己的迴圈中，請移除 %1$s</string>
 	<string name="said_loop_twice">%1$s 列出了兩次，但每輪只輪到一次；若要每輪執行 2 次，請在其中寫 #pragma se pass steps=2</string>
@@ -1777,12 +1795,16 @@
 	<string name="said_world_large">world=%1$s 過大，每邊最多 %2$s 像素</string>
 	<string name="said_world_highp">此著色器的世界長 %2$s 像素；不寫 highp 時 %1$s 可能只有 16 位元，到 32767 為止；請宣告為 uniform highp ivec2 %1$s;</string>
 	<string name="said_world_twice">%1$s 第 %2$s 行已寫了 world=，一個著色器只有一個世界</string>
+	<string name="said_world_unread">%1$s 寫了 world=，但沒有任何通道讀取它，所以它不會被繪製，此通道也不屬於它的世界：請在某個會繪製的通道中把它作為輸入</string>
 	<string name="said_world_step">要讓本通道按整像素移動，視窗須一次移動 %1$s 像素，而上限為 32：請寫 0.5、0.25 或 0.125 之類的 scale</string>
 	<string name="said_world_step_axis">要讓本通道在 %2$s 方向按整像素移動，視窗須一次移動 %1$s 像素，而上限為 32：請寫 0.5x0.25 或 0.25x0.125 之類的 scale</string>
 	<string name="said_world_whole">視窗每次移動 %1$s 像素，使沿用其尺寸的較小通道按整像素移動：size= 與 world= 須為 %1$s 的倍數</string>
 	<string name="said_window_pass">window= 需要另一個單像素通道，即 size=1x1 且只有一個輸出 out highp uvec2（左下角）。%1$s 不是</string>
 	<string name="said_world_start">在世界中，輸出須以與其尺寸相同的著色器開始，由它按 origin 繪製新區域，而 %1$s 不是：它需要 size=\"%2$s\"</string>
 	<string name="said_world_full">世界在記憶體中保留 %1$s MB：最早離開的部分會被遺忘</string>
+	<string name="said_world_no_room">這支手機的可用空間不足 1 GB，因此視窗不再進入新的區域；已知的部分會保留</string>
+	<string name="said_world_not_read">世界的一部分現在無法讀取，因此視窗會等待；這部分保持上次寫入時的樣子</string>
+	<string name="said_world_shared">keep=shared 不能與 world= 一起使用：每個狀態都有自己的世界，請寫 keep=yes</string>
 	<string name="said_tiles_picture">%1$s 是圖片；where= 指向一個通道，其紅色分量說明本通道在哪裡繪製</string>
 	<string name="said_tiles_outputs">where= 需要只有一個輸出的通道，而 %1$s 有 %2$s</string>
 	<string name="said_tiles_vertex">where= 用於覆蓋整個目標的通道，而 %1$s 指定了本通道畫什麼；請移除 where=</string>

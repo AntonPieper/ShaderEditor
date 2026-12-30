@@ -260,6 +260,11 @@ final class ValueLook {
 		return behind;
 	}
 
+	// Whether the next picture is captured, however fresh it is.
+	boolean isDue() {
+		return !held || now - capturedAt >= PERIOD_NS;
+	}
+
 	// As VertexLook.capture(), of the pass's finest level with its width
 	// and height. fresh: whatever the time of the last.
 	void capture(@NonNull ActiveBuiltins builtins, @NonNull FrameInputs frame,
@@ -269,8 +274,7 @@ final class ValueLook {
 			@NonNull PlanPass.Outputs outputs,
 			@NonNull FullScreenQuad quad, int width, int height,
 			boolean fresh) {
-		behind = program != null && held && !fresh &&
-				now - capturedAt < PERIOD_NS;
+		behind = program != null && !fresh && !isDue();
 		if (program == null || behind) {
 			return;
 		}

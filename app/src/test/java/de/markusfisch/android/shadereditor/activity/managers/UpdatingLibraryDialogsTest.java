@@ -31,7 +31,6 @@ import org.robolectric.shadows.ShadowDialog;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -207,10 +206,11 @@ public class UpdatingLibraryDialogsTest {
 				ProjectPath.of("glow"), compared.manifest(),
 				new LibraryUpdate.Side(take.target(), take.from(), null,
 						take.changed(), take.files(), take.lost(),
-						take.keep(), take.mark(), take.note(), take.needed(),
+						take.keep(), take.pattern(), take.needed(),
 						take.older(), calls, take.names(), take.written(),
-						take.old(), take.clashes(), take.dropped()), compared.put(), compared.was(), null,
-				Set.of(), null, false, null), "Sunset", (OnApply) (side, keep) -> {
+						take.stands(), take.clashes(), take.dropped()),
+				compared.put(), compared.was(), null, Set.of(), null, false,
+				null, false), "Sunset", (OnApply) (side, keep) -> {
 		});
 		((CompoundButton) dialog().findViewById(R.id.library_take))
 				.setChecked(true);
@@ -227,18 +227,17 @@ public class UpdatingLibraryDialogsTest {
 				ProjectPath.of("mira/glow@3"), compared.manifest(),
 				new LibraryUpdate.Side(take.target(), take.from(), null,
 						take.changed(), take.files(), Set.of(),
-						take.keep(), null, "",
-						take.needed(), List.of(
+						take.keep(), "", take.needed(), List.of(
 								new LibraryAdding.Older("mist", 1, 2)),
 						take.calls(), take.names(), take.written(),
-						take.old(),
+						take.stands(),
 						List.of(), Set.of("mine.glsl")), new LibraryUpdate.Side(take.target(),
 						take.from(), null, take.changed(), Map.of(),
-						Set.of(), take.keep(), null, "", List.of(), List.of(),
+						Set.of(), take.keep(), "", List.of(), List.of(),
 						take.calls(), Map.of(), Map.of(), Map.of(),
 						List.of(), Set.of()),
 				"mira/glow@2", "mira/glow@3", Set.of("glow.glsl"),
-				null, false, null),
+				null, false, null, false),
 				"Sunset",
 				(OnApply) (side, keep) -> asked.add(side.target() + " " + keep));
 		Dialog sheet = dialog();
@@ -261,36 +260,6 @@ public class UpdatingLibraryDialogsTest {
 		assertEquals(List.of("Sunset/lib/glow true"), asked);
 	}
 
-	// Also where the same file has a conflict, which says nothing of that.
-	@Test
-	public void aFileCutOffAndTypedInIsNamedOnce() {
-		LibraryUpdate.Side take = compared.take();
-		byte[] text = "a\n".getBytes(StandardCharsets.UTF_8);
-		for (List<HalfUpdate.Clash> clashes : List.of(
-				List.<HalfUpdate.Clash>of(), List.of(new HalfUpdate.Clash(
-						"glow.glsl", text, text, text, 1, null, null)))) {
-			dialogs.ended();
-			dialogs.show(new LibraryUpdate.Compared(COPY,
-					ProjectPath.of("mira/glow@3"), compared.manifest(),
-					new LibraryUpdate.Side(take.target(), take.from(), null,
-							take.changed(), Map.of("glow.glsl",
-							LibraryUpdate.State.CUT), Set.of(), take.keep(),
-							"mira/glow@3", "", List.of(), List.of(),
-							take.calls(), Map.of(), take.written(), take.old(),
-							clashes, Set.of()), compared.put(), "mira/glow@2",
-					"mira/glow@3", Set.of("glow.glsl"), null, false, null),
-					"Sunset", (OnApply) (side, keep) -> {
-			});
-			ViewGroup files = dialog().findViewById(R.id.library_files);
-			assertEquals(1, files.getChildCount());
-			assertEquals("glow.glsl\ncut off, then changed by you: " +
-							"its end may be missing",
-					((TextView) files.getChildAt(0)).getText().toString());
-			assertEquals(activity.getColor(R.color.se_warning),
-					tint(files.getChildAt(0)));
-		}
-	}
-
 	// Both go: what was decided of it, and what was typed in it since.
 	@Test
 	public void allThatGoesOfAFileIsNamed() {
@@ -301,11 +270,11 @@ public class UpdatingLibraryDialogsTest {
 				new LibraryUpdate.Side(take.target(), take.from(), null,
 						take.changed(), Map.of("glow.glsl",
 						LibraryUpdate.State.CHANGES), Set.of("glow.glsl"),
-						take.keep(), "mira/glow@3", "", List.of(), List.of(),
-						take.calls(), Map.of(), take.written(), take.old(),
+						take.keep(), "", List.of(), List.of(),
+						take.calls(), Map.of(), take.written(), take.stands(),
 						List.of(), Set.of("glow.glsl")), compared.put(),
 				"mira/glow@2", "mira/glow@3", Set.of("glow.glsl"), null,
-				false, null), "Sunset", (OnApply) (side, keep) -> {
+				false, null, false), "Sunset", (OnApply) (side, keep) -> {
 		});
 		ViewGroup files = dialog().findViewById(R.id.library_files);
 		assertEquals(2, files.getChildCount());
@@ -327,7 +296,8 @@ public class UpdatingLibraryDialogsTest {
 		LibraryUpdate.Compared known = published("mira/glow@2", Set.of());
 		assertFalse(ticked(new LibraryUpdate.Compared(known.copy(),
 				known.library(), known.manifest(), known.take(), known.put(),
-				known.was(), known.published(), Set.of(), null, false, null)));
+				known.was(), known.published(), Set.of(), null, false, null,
+				false)));
 		assertFalse(ticked(published("shadereditor/glow@1", Set.of())));
 		assertTrue(ticked(published("shadereditor/glow@1",
 				Set.of("glow.glsl"))));
@@ -379,7 +349,7 @@ public class UpdatingLibraryDialogsTest {
 		return new LibraryUpdate.Compared(COPY, ProjectPath.of("mira/glow@3"),
 				compared.manifest(), compared.take(), compared.put(), was,
 				was.substring(0, was.indexOf('@')) + "@3", yours, null,
-				!was.startsWith("shadereditor/"), null);
+				!was.startsWith("shadereditor/"), null, false);
 	}
 
 	private static int tint(View row) {

@@ -224,6 +224,12 @@ public record Said(Kind kind, List<Object> values) {
 		TOO_MANY_FILES("it would hold more than %1$s files; move files of " +
 				"your own out of lib/%2$s"),
 		NOT_NAMED("%1$s is not one of the libraries of this project any more"),
+		KEPT_IN("what was changed in between is in %1$s"),
+		NAMED_TWICE("%1$s names the library %2$s twice; delete one of the " +
+				"two entries"),
+		OLD_IN("the old files are in %1$s"),
+		FOLDER_IN_THE_WAY("the folder %1$s is in the way; give it any other " +
+				"name first, then rename it to %2$s"),
 		CHANGED_SINCE("%1$s was changed since; compare again"),
 		CHANGED_ELSEWHERE("%1$s was changed elsewhere too; open it and " +
 				"choose which stays"),
@@ -732,7 +738,11 @@ public record Said(Kind kind, List<Object> values) {
 		LOOP_NEEDS("#pragma se loop needs a number of turns and the files " +
 				"that take turns with this one, for example #pragma se " +
 				"loop 8 \"magnetic.frag\""),
-		LOOP_TURNS("A loop has at least 2 and at most %1$s turns, not %2$s"),
+		LOOP_TURNS("A loop has at least %3$s and at most %1$s turns, not " +
+				"%2$s"),
+		LOOP_COUNT("turns= needs another pass of one pixel, size=1x1, " +
+				"outside of the loop, with one output, out highp uint: how " +
+				"many turns it makes. %1$s is none"),
 		LOOP_ALONE("A loop is of several files, name the others; to run " +
 				"this pass alone %1$s times write #pragma se pass " +
 				"steps=%1$s"),
@@ -948,6 +958,9 @@ public record Said(Kind kind, List<Object> values) {
 				"uniform highp ivec2 %1$s;"),
 		WORLD_TWICE("%1$s says world= on line %2$s already, and a shader " +
 				"has one"),
+		WORLD_UNREAD("%1$s says world=, but nothing reads it, so it is not " +
+				"drawn and this pass is no part of its world: give a pass " +
+				"that is drawn an input of it"),
 		WORLD_STEP("The window would move by %1$s pixels at once so that " +
 				"this pass moves by whole ones, and 32 is the most: " +
 				"write a scale such as 0.5, 0.25 or 0.125"),
@@ -965,6 +978,12 @@ public record Said(Kind kind, List<Object> values) {
 				"none: that needs size=\"%2$s\""),
 		WORLD_FULL("The world keeps %1$s MB in memory: what was left " +
 				"longest ago is forgotten"),
+		WORLD_NO_ROOM("Less than 1 GB of this phone is free, so the window " +
+				"does not go on to new land; what is known stays"),
+		WORLD_NOT_READ("A part of the world cannot be read now, so the " +
+				"window waits, and that part stays as it was written last"),
+		WORLD_SHARED("keep=shared does not go with world=: each state has " +
+				"a world of its own, so write keep=yes"),
 		OWN_TILES("%1$s cannot say its own tiles: name a small pass that " +
 				"reads it with frame=previous"),
 		TILES_PICTURE("%1$s is a picture; where= names a pass, whose " +

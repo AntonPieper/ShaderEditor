@@ -62,6 +62,10 @@ final class Earlier {
 			this.common = common;
 		}
 
+		boolean holdsWorld() {
+			return KeptWorld.isIn(values.keySet());
+		}
+
 		/** How long it stood, as far as now says. */
 		long stoodAt(long now) {
 			return Math.max(stood, quiet < 0 ? Math.max(0, now - when) : quiet);
@@ -232,7 +236,8 @@ final class Earlier {
 		double least = Double.POSITIVE_INFINITY;
 		for (int i = 1; i < shots.size(); ++i) {
 			Shot shot = shots.get(i);
-			if (shot.left) {
+			// Nobody gets a world back that somebody left and that went.
+			if (shot.left || shot.was && shot.holdsWorld()) {
 				continue;
 			}
 			long newer = i + 1 < shots.size() ? shots.get(i + 1).run : run;
@@ -258,7 +263,7 @@ final class Earlier {
 		return bytes != null ? parse(bytes) : new Earlier();
 	}
 
-	static Earlier parse(byte[] bytes) {
+	static Earlier parse(byte[] bytes) throws KeptStore.Newer {
 		var earlier = new Earlier();
 		try (var data = KeptStore.opened(bytes)) {
 			earlier.when = data.readLong();
@@ -285,6 +290,8 @@ final class Earlier {
 				earlier.shots.add(shot);
 			}
 			return earlier;
+		} catch (KeptStore.Newer e) {
+			throw e;
 		} catch (IOException e) {
 			return new Earlier();
 		}

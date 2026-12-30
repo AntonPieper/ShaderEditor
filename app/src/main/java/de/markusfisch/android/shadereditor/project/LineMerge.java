@@ -25,7 +25,6 @@ final class LineMerge {
 	static final int MOST_CHANGES = 4_000;
 	// In the lines and marks of rebased alone: a byte is less.
 	private static final String OWN = "\uffff";
-	private static final byte[] BOM = {(byte) 0xef, (byte) 0xbb, (byte) 0xbf};
 	private static final Pattern PLACE = Pattern.compile(
 			"<<<<<<< -(\\d{1,9}),(\\d{1,9})\n");
 
@@ -135,6 +134,55 @@ final class LineMerge {
 						StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1));
 		return joined == null ? null
 				: joined.getBytes(StandardCharsets.ISO_8859_1);
+	}
+
+	/**
+	 * Both texts, of which none before both is known: what they have alike
+	 * once, and round each place where they differ the marks of rebased. Null:
+	 * no texts, too much is other, or they differ and name is null.
+	 */
+	static byte[] apart(byte[] ours, byte[] theirs, String name) {
+		if (!isText(ours) || !isText(theirs)) {
+			return null;
+		}
+		List<String> one = ended(lines(ours));
+		List<String> two = ended(lines(theirs));
+		List<Hunk> hunks = hunks(one, two);
+		if (hunks == null || name == null && !hunks.isEmpty()) {
+			return null;
+		}
+		boolean ruled = isRuled(one) || isRuled(two);
+		StringBuilder text = new StringBuilder();
+		int done = 0;
+		for (Hunk hunk : hunks) {
+			String at = " -" + hunk.start + "," + (hunk.end - hunk.start);
+			append(text, one, done, hunk.start);
+			text.append("<<<<<<<").append(at).append("\n");
+			append(text, one, hunk.start, hunk.end);
+			text.append("=======").append(ruled ? at : "").append("\n");
+			append(text, two, hunk.from, hunk.to);
+			text.append(">>>>>>> ").append(name).append("\n");
+			done = hunk.end;
+		}
+		append(text, one, done, one.size());
+		return text.toString().getBytes(StandardCharsets.ISO_8859_1);
+	}
+
+	/** Whether file, or a line of it, is not in other; null: no file. */
+	static boolean adds(byte[] file, byte[] other) {
+		if (other == null || same(file, other)) {
+			return other == null;
+		} else if (!isText(file) || !isText(other)) {
+			return true;
+		}
+		List<Hunk> hunks = hunks(ended(lines(plain(other))),
+				ended(lines(plain(file))));
+		for (Hunk hunk : hunks != null ? hunks : List.<Hunk>of()) {
+			if (hunk.to > hunk.from) {
+				return true;
+			}
+		}
+		return hunks == null;
 	}
 
 	/**
@@ -406,18 +454,6 @@ final class LineMerge {
 	static boolean same(byte[] one, byte[] other) {
 		return Arrays.equals(one, other) ||
 				Arrays.equals(plain(one), plain(other));
-	}
-
-	/**
-	 * The length of file whatever its line ends and byte order mark are, also
-	 * of a text that ends within a character.
-	 */
-	static int length(byte[] file) {
-		int length = file.length;
-		for (byte one : file) {
-			length -= one == '\r' ? 1 : 0;
-		}
-		return LibraryUpdate.begins(file, BOM) ? length - BOM.length : length;
 	}
 
 	/** The plain text with line ends as the first of as is. */

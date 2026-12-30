@@ -128,7 +128,15 @@ public class HostCompletionTest {
 				words("#pragma se loop 8 \"blur.frag\" \"|"));
 		assertEquals(List.of("Blur.frag"), words(
 				"#pragma se loop 8 \"blu|\" \"seed.frag\""));
-		assertEquals(List.of(), words("#pragma se loop 8 |"));
+		assertEquals("#pragma se loop 8 turns=\"|",
+				choose("#pragma se loop 8 |", "turns="));
+		assertEquals(List.of("Blur.frag"),
+				words("#pragma se loop 8 turns=\"blu|\""));
+		assertEquals(List.of(),
+				words("#pragma se loop 8 turns=\"seed.frag\" |"));
+		assertEquals("#pragma se loop 8 turns=\"song.frag\" \"a.frag\"",
+				retargeted("#pragma se loop 8 turns=\"seed.frag\" \"a.frag\"",
+						INK, path("fx/seed.frag"), path("fx/song.frag")));
 		// A file moved is named anew wherever the line names it.
 		assertEquals("#pragma se loop 8 \"a.frag\" \"song.frag\" // seed",
 				retargeted("#pragma se loop 8 \"a.frag\" \"seed.frag\" // seed",

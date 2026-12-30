@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -13,8 +14,6 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Map;
@@ -39,12 +38,10 @@ public class LibraryUpdateCommunityTest {
 	public final TemporaryFolder folder = new TemporaryFolder();
 
 	private File root;
+	private WaitingUpdates updates;
 	// How the lines of the library end, and a file the editor has open.
 	private String end = "\n";
 	private String open;
-
-	private static final class Killed extends RuntimeException {
-	}
 
 	private Map<String, String> version(int number) {
 		Map<String, String> files = new TreeMap<>();
@@ -91,6 +88,7 @@ public class LibraryUpdateCommunityTest {
 	// A copy of version 1 with a line of the user's and a file of theirs.
 	private void open() throws IOException {
 		root = new File(folder.newFolder(), "project");
+		updates = new WaitingUpdates(new File("/updates"), new MemoryDisk());
 		write("Sunset/main.frag", "void main() {}\n");
 		manifest(1);
 		for (Map.Entry<String, String> file : version(1).entrySet()) {
@@ -101,8 +99,8 @@ public class LibraryUpdateCommunityTest {
 		write(COPY + "/mine.glsl", "float mine;\n");
 	}
 
-	private DirectoryProjectFiles files() {
-		return new DirectoryProjectFiles(root);
+	private ProjectStore files() {
+		return WaitingUpdates.in(new DirectoryProjectFiles(root), updates);
 	}
 
 	private OpenProject.FolderTexts texts() throws IOException {
@@ -118,8 +116,7 @@ public class LibraryUpdateCommunityTest {
 		return texts[0];
 	}
 
-	// As the app does it: the manifest and the mark say which version is the
-	// base and, after a cut, which one the update goes to.
+	// As the app does it: the manifest says which version is the base.
 	private LibraryUpdate.Compared compare(int newest, boolean gone)
 			throws Exception {
 		OpenProject.FolderTexts texts = texts();
@@ -131,11 +128,10 @@ public class LibraryUpdateCommunityTest {
 		} catch (LibraryUpdate.Published e) {
 			published = e;
 		}
-		int to = published.to > 0 ? published.to : newest;
 		return LibraryUpdate.comparePublished(files(), texts,
-				ProjectPath.of(COPY), published.value, site(to), gone ? null
-						: site(published.base), null, 9_000_000_000_000L,
-				"%s old");
+				ProjectPath.of(COPY), published.value, site(newest),
+				gone || published.base == 0 ? null : site(published.base),
+				null, 9_000_000_000_000L, "%s old");
 	}
 
 	private Map<String, String> all() throws IOException {
@@ -149,33 +145,10 @@ public class LibraryUpdateCommunityTest {
 		return all;
 	}
 
-	private ProjectStore dying(int left) {
-		int[] changes = {left};
-		ProjectStore files = files();
-		return (ProjectStore) Proxy.newProxyInstance(
-				getClass().getClassLoader(), new Class<?>[]{ProjectStore.class},
-				(proxy, method, arguments) -> {
-					if ((method.getName().equals("write") ||
-							method.getName().equals("delete")) &&
-							changes[0]-- <= 0) {
-						throw new Killed();
-					}
-					try {
-						return method.invoke(files, arguments);
-					} catch (InvocationTargetException e) {
-						throw e.getCause();
-					}
-				});
-	}
-
-	// The update to version to, and the manifest that says it.
 	private void update(int to) throws Exception {
 		LibraryUpdate.Compared compared = compare(to, false);
 		assertNull(compared.take().refused());
-		LibraryUpdate.apply(files(), compared.take(), false);
-		manifest(LibraryAdding.version(compared.published()));
-		LibraryUpdate.named(files(), ProjectPath.of(COPY), null,
-				null);
+		assertEquals(to, Applying.take(files(), compared, false).version());
 	}
 
 	@Test
@@ -198,144 +171,22 @@ public class LibraryUpdateCommunityTest {
 		LibraryUpdate.Compared compared = compare(2, true);
 		assertTrue(compared.unknown());
 		assertNull(compared.take().lost());
-		LibraryUpdate.apply(files(), compared.take(), false);
+		Applying.take(files(), compared, false);
 		assertEquals(version(2), all());
 	}
 
-	// Cut off at each change of files; the site has version 3 by then.
+	// Files of two versions, and nothing says which file is of which.
 	@Test
-	public void whatWasCutOffGoesToTheSameEndWhenANewerVersionCame()
-			throws Exception {
-		open();
-		update(2);
-		Map<String, String> two = all();
-		update(3);
-		Map<String, String> three = all();
-		boolean killed = true;
-		for (int n = 0; killed; ++n) {
-			open();
-			try {
-				LibraryUpdate.apply(dying(n), compare(2, false).take(), false);
-				killed = false;
-			} catch (Killed e) {
-				LibraryUpdate.Compared compared = compare(3, false);
-				if (compared.cut()) {
-					assertEquals("after " + n, "mira/glow@2",
-							compared.published());
-				}
-			}
-			if (killed) {
-				update(3);
-				if (!all().equals(three)) {
-					update(3);
-				}
-			} else {
-				manifest(2);
-				LibraryUpdate.named(files(), ProjectPath.of(COPY), null,
-				null);
-				assertEquals(two, all());
-				update(3);
-			}
-			assertEquals("after " + n, three, all());
-		}
-	}
-
-	// The version the cut update went to is gone: nothing is merged twice.
-	@Test
-	public void withoutTheVersionItWentToNothingIsMerged() throws Exception {
-		open();
-		try {
-			LibraryUpdate.apply(dying(2), compare(2, false).take(), false);
-			throw new AssertionError("not killed");
-		} catch (Killed e) {
-			OpenProject.FolderTexts texts = texts();
-			LibraryUpdate.Compared compared = LibraryUpdate.comparePublished(
-					files(), texts, ProjectPath.of(COPY), "mira/glow@1",
-					site(3), site(1), null, 0, "%s old");
-			assertTrue(compared.unknown());
-			assertNull(compared.take().lost());
-		}
-	}
-
-	// What is missing in it is not what the user deleted.
-	@Test
-	public void anEmptyCopyThatWasCutOffStillTakesAll() throws Exception {
-		boolean killed = true;
-		for (int n = 0; killed; ++n) {
-			open();
-			for (File file : new File(root, COPY).listFiles()) {
-				assertTrue(file.delete());
-			}
-			try {
-				LibraryUpdate.apply(dying(n), compare(3, false).take(), false);
-				killed = false;
-			} catch (Killed e) {
-				LibraryUpdate.apply(files(), compare(3, false).take(), false);
-			}
-			assertEquals("after " + n, version(3), all());
-		}
-	}
-
-	// Files of several versions are never merged, though the site has the
-	// version the manifest names.
-	@Test
-	public void aReplacementThatWasCutOffIsNotMergedLater() throws Exception {
-		boolean killed = true;
-		for (int n = 0; killed; ++n) {
-			open();
-			try {
-				LibraryUpdate.apply(dying(n), compare(2, true).take(), false);
-				killed = false;
-			} catch (Killed e) {
-				// The next look finds the version again.
-			}
-			LibraryUpdate.Compared compared = compare(3, false);
-			assertEquals("after " + n, n > 0, compared.unknown());
-			if (n > 0) {
-				assertNull(compared.take().lost());
-				LibraryUpdate.apply(files(), compared.take(), false);
-				assertEquals("after " + n, version(3), all());
-				manifest(3);
-				// Killed before the mark went: all was done.
-				assertEquals(false, compare(3, false).unknown());
-			}
-		}
-	}
-
-	// As an app of before there was a merge left it.
-	@Test
-	public void theMarkOfAnOlderAppIsOneOfAReplacement() throws Exception {
+	public void whatAnOlderAppLeftCutOffIsReplacedAsAWhole() throws Exception {
 		open();
 		write(COPY + "/.updating", "mira/glow@2");
-		assertTrue(compare(3, false).unknown());
-	}
-
-	// Killed once the manifest was stored, before the mark went.
-	@Test
-	public void theMarkOfADoneUpdateHidesNothingOfTheNext() throws Exception {
-		open();
-		LibraryUpdate.apply(files(), compare(2, false).take(), false);
-		manifest(2);
 		LibraryUpdate.Compared compared = compare(3, false);
-		assertEquals(Set.of("glow.glsl", "mine.glsl"), compared.yours());
-		assertEquals(LibraryUpdate.State.MERGED,
-				compared.take().files().get("glow.glsl"));
-	}
-
-	// What was typed into an empty copy that was cut off is the user's.
-	@Test
-	public void whatIsWrittenAfterTheCutCountsAsTheUsers() throws Exception {
-		open();
-		for (File file : new File(root, COPY).listFiles()) {
-			assertTrue(file.delete());
-		}
-		try {
-			LibraryUpdate.apply(dying(3), compare(2, false).take(), false);
-			throw new AssertionError("not killed");
-		} catch (Killed e) {
-			write(COPY + "/glow.glsl", "float mine;\n");
-			assertEquals(Set.of("glow.glsl"), compare(2, false).yours());
-		}
+		assertTrue(compared.unknown() && compared.cut());
+		assertNull(compared.take().lost());
+		assertNull(compared.later());
+		Applying.take(files(), compared, false);
+		assertEquals(version(3), all());
+		assertFalse(compare(3, false).cut());
 	}
 
 	// It needs a library whose folder has the name the old files would get.
@@ -347,7 +198,7 @@ public class LibraryUpdateCommunityTest {
 				"glow.glsl", ONE.replace("2.0", "7.0"));
 		SiteLibrary helper = new SiteLibrary("tim/helper", 1, Map.of(),
 				"glow.glsl", "float helper;\n");
-		LibraryUpdate.Side take = LibraryUpdate.comparePublished(files(),
+		LibraryUpdate.Compared compared = LibraryUpdate.comparePublished(files(),
 				texts(), ProjectPath.of(COPY), "mira/glow@1",
 				new LibraryAdding.Source(ZipProjectFiles.library("glow",
 						Map.of(need, "tim/helper@1"), Map.of(
@@ -356,11 +207,11 @@ public class LibraryUpdateCommunityTest {
 								need, ZipProjectFiles.of(
 										helper.files.get(helper.zip)))),
 						ProjectPath.of("glow"), "glow", "mira/glow@2", false,
-						Set.of()), site(1), null, 0, "%s old").take();
-		LibraryUpdate.apply(files(), take, true);
+						Set.of()), site(1), null, 0, "%s old");
+		Applying.take(files(), compared, true);
 		assertEquals(ONE.replace("1.0", "1.5"), new String(
-				Files.readAllBytes(new File(root, take.keep() + "/glow.glsl")
-						.toPath()), StandardCharsets.UTF_8));
+				Files.readAllBytes(new File(root, compared.take().keep() +
+						"/glow.glsl").toPath()), StandardCharsets.UTF_8));
 	}
 
 	// The editor's text has no such line ends, the library's files do.
@@ -379,9 +230,6 @@ public class LibraryUpdateCommunityTest {
 			update(2);
 			assertEquals(file, TWO.replace("1.0", "1.5").replace("\n", end),
 					all().get("glow.glsl"));
-			// The same again, with the file open after a kill.
-			open();
-			LibraryUpdate.apply(files(), compare(2, false).take(), false);
 			assertTrue(file, compare(2, false).same());
 		}
 	}
@@ -405,14 +253,14 @@ public class LibraryUpdateCommunityTest {
 	public void aByteOrderMarkIsNoChangeEither() throws Exception {
 		open();
 		String old = "float a;\nfloat b;\n\n\nfloat c;\n";
-		LibraryUpdate.Side take = LibraryUpdate.comparePublished(files(),
+		LibraryUpdate.Compared compared = LibraryUpdate.comparePublished(files(),
 				write(old.replace("float c", "float mine")),
 				ProjectPath.of(COPY), "mira/glow@1",
 				glow(2, "\ufeff" + old.replace("float b", "float d")),
-				glow(1, "\ufeff" + old), null, 0, "%s old").take();
+				glow(1, "\ufeff" + old), null, 0, "%s old");
 		assertEquals(LibraryUpdate.State.MERGED,
-				take.files().get("glow.glsl"));
-		LibraryUpdate.apply(files(), take, false);
+				compared.take().files().get("glow.glsl"));
+		Applying.take(files(), compared, false);
 		assertEquals("float a;\nfloat d;\n\n\nfloat mine;\n",
 				all().get("glow.glsl"));
 	}
@@ -420,12 +268,12 @@ public class LibraryUpdateCommunityTest {
 	@Test
 	public void aLibraryMayChangeAllItsLineEnds() throws Exception {
 		open();
-		LibraryUpdate.Side take = LibraryUpdate.comparePublished(files(),
+		LibraryUpdate.Compared compared = LibraryUpdate.comparePublished(files(),
 				texts(), ProjectPath.of(COPY), "mira/glow@1",
 				glow(2, TWO.replace("\n", "\r\n")), glow(1, ONE), null, 0,
-				"%s old").take();
-		assertEquals(Set.of(), take.lost());
-		LibraryUpdate.apply(files(), take, false);
+				"%s old");
+		assertEquals(Set.of(), compared.take().lost());
+		Applying.take(files(), compared, false);
 		assertEquals(TWO.replace("1.0", "1.5").replace("\n", "\r\n"),
 				all().get("glow.glsl"));
 	}

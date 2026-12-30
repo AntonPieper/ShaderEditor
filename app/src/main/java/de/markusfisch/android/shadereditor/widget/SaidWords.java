@@ -205,6 +205,10 @@ public final class SaidWords {
 			case WAS_CLOSED -> R.string.said_was_closed;
 			case TOO_MANY_FILES -> R.string.said_too_many_files;
 			case NOT_NAMED -> R.string.said_not_named;
+			case KEPT_IN -> R.string.said_kept_in;
+			case FOLDER_IN_THE_WAY -> R.string.said_folder_in_the_way;
+			case NAMED_TWICE -> R.string.said_named_twice;
+			case OLD_IN -> R.string.said_old_in;
 			case CHANGED_SINCE -> R.string.said_changed_since;
 			case CHANGED_ELSEWHERE -> R.string.said_changed_elsewhere;
 			case MOVE_BY_HAND -> R.string.said_move_by_hand;
@@ -479,6 +483,7 @@ public final class SaidWords {
 			case OUTPUT_NEEDS -> R.string.said_output_needs;
 			case LOOP_NEEDS -> R.string.said_loop_needs;
 			case LOOP_TURNS -> R.string.said_loop_turns;
+			case LOOP_COUNT -> R.string.said_loop_count;
 			case LOOP_ALONE -> R.string.said_loop_alone;
 			case LOOP_ITSELF -> R.string.said_loop_itself;
 			case LOOP_TWICE -> R.string.said_loop_twice;
@@ -582,12 +587,16 @@ public final class SaidWords {
 			case WORLD_LARGE -> R.string.said_world_large;
 			case WORLD_HIGHP -> R.string.said_world_highp;
 			case WORLD_TWICE -> R.string.said_world_twice;
+			case WORLD_UNREAD -> R.string.said_world_unread;
 			case WORLD_STEP -> R.string.said_world_step;
 			case WORLD_STEP_AXIS -> R.string.said_world_step_axis;
 			case WORLD_WHOLE -> R.string.said_world_whole;
 			case WINDOW_PASS -> R.string.said_window_pass;
 			case WORLD_START -> R.string.said_world_start;
 			case WORLD_FULL -> R.string.said_world_full;
+			case WORLD_NO_ROOM -> R.string.said_world_no_room;
+			case WORLD_NOT_READ -> R.string.said_world_not_read;
+			case WORLD_SHARED -> R.string.said_world_shared;
 			case TILES_PICTURE -> R.string.said_tiles_picture;
 			case TILES_OUTPUTS -> R.string.said_tiles_outputs;
 			case TILES_VERTEX -> R.string.said_tiles_vertex;

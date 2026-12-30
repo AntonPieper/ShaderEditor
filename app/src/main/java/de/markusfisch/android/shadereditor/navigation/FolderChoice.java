@@ -83,7 +83,7 @@ public final class FolderChoice {
 			// Nothing can be moved into Explore, nor made there.
 			if (item.tap() == Tap.READ_README ||
 					item.tap() == Tap.COMPARE || item.tap() == Tap.UPDATE ||
-					item.tap() == Tap.GO_ON ||
+					item.tap() == Tap.GO_ON || item.tap() == Tap.MERGE_ON ||
 					item.row() != null && Explore.isLine(item.row())) {
 				continue;
 			}

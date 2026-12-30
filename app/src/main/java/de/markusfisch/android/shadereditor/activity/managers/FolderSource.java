@@ -1135,7 +1135,7 @@ final class FolderSource {
 				// Also where nothing names it any more, so that it can be
 				// given up.
 				boolean waits = folder != null && listed != null &&
-						HalfUpdate.waits(listed.files(), folder);
+						HalfUpdate.isIn(listed.files(), folder);
 				// One the app brings needs no site.
 				String published = entry != null && (waits || LibraryAdding
 						.isBundled(entry) || CommunityHold.isOffered(context))

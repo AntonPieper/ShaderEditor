@@ -244,6 +244,11 @@ final class PassSchedule {
 		if (plan.world() != null) {
 			locations[plan.world().window()] |= 1 << plan.world().output();
 		}
+		for (var pass : passes) {
+			if (pass.isCounted()) {
+				locations[pass.loop().count()] |= 1 << pass.loop().output();
+			}
+		}
 		// The running file with several out variables keeps each of them:
 		// the sheet shows what it writes, also what nothing reads.
 		var written = plan.programs().get(passes.get(plan.output())
@@ -261,8 +266,8 @@ final class PassSchedule {
 
 	// What is drawn in tiles, a past, what a reset draws or reads, what is
 	// held by fps=, and a loop, whose picture goes along with the state, are
-	// kept, and so are the running
-	// picture and the one that says where a window is. What the running reads
+	// kept, and so are the running picture and those that say where a window
+	// is and how many turns a loop makes. What the running reads
 	// stays to the end of the frame: it may be drawn once more
 	// (PlanRuntime.keepPicture).
 	@NonNull
@@ -281,6 +286,12 @@ final class PassSchedule {
 				until[i] = new int[Integer.SIZE -
 						Integer.numberOfLeadingZeros(locations[i])];
 				Arrays.fill(until[i], i);
+			}
+		}
+		for (var pass : passes) {
+			if (pass.isCounted()) {
+				// Read after the frame.
+				until[pass.loop().count()] = null;
 			}
 		}
 		for (int i = 0; i < until.length; ++i) {

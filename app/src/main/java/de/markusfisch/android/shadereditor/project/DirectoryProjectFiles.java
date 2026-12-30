@@ -447,12 +447,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			tree(file, tree);
 			for (File each : tree) {
 				if (!each.delete()) {
-					// What keeps it, where that is a folder of the project.
-					File parent = each.getParentFile();
-					Said problem = !parent.canWrite() && !parent.equals(root())
-							? Said.of(Said.Kind.NAME_READ_ONLY_FOLDER,
-									parent.getName())
-							: Said.of(Said.Kind.CANNOT_DELETE, each.getName());
+					Said problem = whyStays(each);
 					throw each == tree.get(0)
 							? new StoreProblem(Refusal.FAILED, problem)
 							: new StoreProblem(Refusal.PARTIAL,
@@ -464,6 +459,37 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		} catch (IOException e) {
 			return refused(e);
 		}
+	}
+
+	// Never what is in it: the file system refuses a folder that is not
+	// empty, whatever came into it or is in no list.
+	@Override
+	public Change delete(ProjectPath path, String expectedRevision) {
+		boolean folder = expectedRevision == null;
+		try {
+			changes();
+			File file = find(path);
+			if (file != null && file.isDirectory() == folder && (folder ||
+					revision(file).equals(expectedRevision))) {
+				if (file.delete()) {
+					return new Done(null);
+				} else if (folder ? names(file).length == 0 : file.isFile()) {
+					throw new StoreProblem(Refusal.FAILED, whyStays(file));
+				}
+			}
+			throw new StoreProblem(Refusal.CONFLICT,
+					Said.Kind.CHANGED_SINCE, path.toString());
+		} catch (IOException e) {
+			return refused(e);
+		}
+	}
+
+	// What keeps it, where that is a folder of the project.
+	private Said whyStays(File file) throws IOException {
+		File parent = file.getParentFile();
+		return !parent.canWrite() && !parent.equals(root())
+				? Said.of(Said.Kind.NAME_READ_ONLY_FOLDER, parent.getName())
+				: Said.of(Said.Kind.CANNOT_DELETE, file.getName());
 	}
 
 	// As the file system resolves it.

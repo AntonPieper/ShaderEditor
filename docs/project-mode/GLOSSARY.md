@@ -78,14 +78,14 @@ The output texture of a Pass File, configured by `#pragma se pass`: scale or siz
 _Avoid_: Render target when you mean the Running Shader
 
 **Loop**, **Turn**:
-Pass files that are drawn one after the other several times in a frame, said by `se loop` in one of them; each time through is a turn. One pass alone has `steps`, its runs.
+Pass files that are drawn one after the other several times in a frame, said by `se loop` in one of them; each time through is a turn. With `turns=` a pass of one pixel says how many. One pass alone has `steps`, its runs.
 
 **Tile**:
 A part of a target that is drawn or rests as a whole, said by a pixel of the small pass that `where=` names, the target's **mask**.
 _Avoid_: Block, chunk
 
 **World**, **Window**:
-A picture larger than the pass that is drawn, said by `world=`, and the part of it that the pass and all passes of its size are at the moment (SPEC 5). It moves by whole **steps**.
+A picture larger than the pass that is drawn, said by `world=`, and the part of it that the pass and all passes of its size are at the moment (SPEC 5). It moves by whole **steps**. What is kept of it lies in square **pages**.
 _Avoid_: Map, viewport, camera
 
 **History**:

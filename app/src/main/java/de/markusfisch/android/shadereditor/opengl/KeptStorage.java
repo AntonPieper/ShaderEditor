@@ -12,7 +12,8 @@ import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.SharedState;
 
-// Keep's way to the KeptStore of one shader. Used on Keep's thread.
+// Keep's way to the KeptStore of one shader. Used on Keep's thread, but for
+// what a world asks.
 public final class KeptStorage implements Keep.Storage {
 	/** The shader, found when it is first needed. */
 	public interface Shader {
@@ -46,8 +47,19 @@ public final class KeptStorage implements Keep.Storage {
 		return readOnly;
 	}
 
+	// Any thread.
+	@Override
+	public boolean hasRoom() {
+		try {
+			return store().hasRoom();
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	// Also the pages of a world are read, on their own thread.
 	@NonNull
-	private KeptStore store() throws IOException {
+	private synchronized KeptStore store() throws IOException {
 		var store = source.store();
 		if (shader == null) {
 			shader = store.open(source.path());

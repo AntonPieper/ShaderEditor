@@ -1347,7 +1347,7 @@ public final class ShaderEngine {
 					(frame.touchBegan || frame.lifted > 0) &&
 							reads.contains(Change.TOUCH);
 			again |= look.isBusy();
-			long next = Math.min(nextLook(build),
+			long next = Math.min(nextLook(build, now),
 					Change.next(reads, now, frame.time, wall, speed));
 			boolean waiting = timer.isWaiting();
 			forTimes = !again && (waiting || unseen < next);
@@ -1369,19 +1369,31 @@ public final class ShaderEngine {
 			if (!look.step()) {
 				build.missedKept();
 			}
-		} else if (build.drewKept() && now - looked >= keep.pause() &&
-				canLook()) {
+		} else if (!canLook()) {
+			// Android 6 waits for the GPU at each move too. Else nothing
+			// is written while it runs, and a world stands once it is full.
+			// The first time at once, as the world stands until it is through.
+			if (!keep.isSaving() && (build.isUrgent(false) ||
+					build.isUrgent(true) && now - looked >= keep.pause())) {
+				looked = now;
+				lookNow(build, null, false);
+			}
+		} else if (build.drewKept() && !keep.isSaving() &&
+				(now - looked >= keep.pause() || build.isUrgent(false))) {
 			looked = now;
 			stirred = false;
-			boolean write = wrote == Long.MIN_VALUE ||
+			var parts = build.looksAt();
+			var world = build.looksAtWorld();
+			// A world and the rest are of one frame, also on the storage.
+			boolean write = wrote == Long.MIN_VALUE || world != null ||
 					now - wrote >= keep.writePause();
 			if (write) {
 				wrote = now;
 			}
-			if (!look.begin(build.looksAt(), keep, build.stateTurn(), write,
+			if (!look.begin(parts, keep, build.stateTurn(), write,
 					write ? build.shootSmall(renderPipeline,
 							inputs.getSurfaceWidth(),
-							inputs.getSurfaceHeight()) : null)) {
+							inputs.getSurfaceHeight()) : null, world)) {
 				build.missedKept();
 			}
 		}
@@ -1457,11 +1469,13 @@ public final class ShaderEngine {
 	}
 
 	// When a picture that rests is drawn next for what it keeps.
-	private long nextLook(@NonNull PlanRuntime build) {
+	private long nextLook(@NonNull PlanRuntime build, long now) {
 		var keep = build.keep();
 		return keep != null && !keep.isReadOnly() && build.drewKept() &&
 				(stirred || keep.isChanging()) && canLook()
-				? looked + keep.pause() : Long.MAX_VALUE;
+				// None begins while a world is written: asked again later.
+				? Math.max(looked + keep.pause(), keep.isSaving()
+						? now + 1000000000L : 0) : Long.MAX_VALUE;
 	}
 
 	// What the frame drawn last kept, at once: before its textures go or
@@ -1478,7 +1492,8 @@ public final class ShaderEngine {
 			var parts = build.looksAt();
 			if (!look.now(parts, keep, build.stateTurn(), pasts, needed,
 					build.needsFrame() ? null
-							: renderPipeline.shoot(build.picture()))) {
+							: renderPipeline.shoot(build.picture()),
+					build.looksAtWorld())) {
 				build.missedKept();
 				keep.missed();
 				return false;

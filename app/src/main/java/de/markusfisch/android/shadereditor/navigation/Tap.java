@@ -25,6 +25,8 @@ public enum Tap {
 	UPDATE,
 	/** Go on with the update of that library, which waits. */
 	GO_ON,
+	/** The same of a merge with a library of one's own. */
+	MERGE_ON,
 	/** Shows more rows of the level. */
 	MORE,
 	/** Says why the editor cannot open the file, or what it waits for. */

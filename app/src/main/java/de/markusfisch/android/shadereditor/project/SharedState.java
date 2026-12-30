@@ -45,6 +45,9 @@ public record SharedState(ProjectPath entry,
 	// And all passes of a state together: it is packed again when taken in.
 	private static final long MOST_STATE = 8L * MOST_PASS;
 	private static final int MOST_PICTURES = 256;
+	// The pages of a world, and how many: one takes some kilobytes.
+	static final long MOST_WORLD = 1 << 26;
+	static final int MOST_PAGES = 1 << 14;
 	private static final int MOST_LIST = 1 << 17;
 	private static final int MOST_SHOT = 1 << 20;
 	private static final int MOST_NAME = 1024;
@@ -114,7 +117,7 @@ public record SharedState(ProjectPath entry,
 				}
 			}
 			if (parts.containsKey(name) || picture &&
-					pictures.size() >= MOST_PICTURES) {
+					pictures.size() >= MOST_PICTURES + MOST_PAGES) {
 				throw damaged();
 			}
 			File file = new File(folder, "state-" + parts.size());
@@ -189,7 +192,12 @@ public record SharedState(ProjectPath entry,
 			}
 			ProjectPath entry = path(text(ENTRY), files);
 			byte[] list = read(LIST);
-			KeptStore.Kept kept = list != null ? KeptStore.parse(list) : null;
+			KeptStore.Kept kept;
+			try {
+				kept = list != null ? KeptStore.parse(list) : null;
+			} catch (IOException e) {
+				throw damaged();
+			}
 			// What all states share is nobody's to bring.
 			if (kept != null) {
 				kept = new KeptStore.Kept(
@@ -216,6 +224,21 @@ public record SharedState(ProjectPath entry,
 				}
 				passes.put(pass, all);
 				taken.put(value, parts.get(FOLDER + value.content()));
+				if (KeptWorld.isWorld(one.getKey())) {
+					var world = KeptWorld.parse(read(FOLDER + value.content()));
+					if (world == null || world.pages().size() > MOST_PAGES) {
+						throw damaged();
+					}
+					long pages = 0;
+					for (KeptStore.Value page : world.pages().values()) {
+						pages += page.length();
+						if (pages > MOST_WORLD || !page.equals(
+								pictures.get(page.content()))) {
+							throw damaged();
+						}
+						taken.put(page, parts.get(FOLDER + page.content()));
+					}
+				}
 			}
 			return new SharedState(entry,
 					new LinkedHashMap<>(kept.values()), taken,

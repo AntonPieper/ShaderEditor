@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -41,6 +42,7 @@ import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.UpdateLog;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 import de.markusfisch.android.shadereditor.widget.LibraryUpdateSheet;
@@ -75,6 +77,9 @@ public class UpdatingLibraryTest {
 	private LibraryUpdate.Compared compared;
 	private LibraryUpdateSheet.Chosen chosen;
 	private UpdatingLibrary updating;
+	// Whether a question to give up stays open, and its yes.
+	private boolean hold;
+	private Runnable confirm;
 	// What the site was asked for, what it answers, and when.
 	private final List<String> asked = new ArrayList<>();
 	private PublishedLibrary site;
@@ -115,7 +120,11 @@ public class UpdatingLibraryTest {
 				Runnable yes) {
 			told.add("abandon " + of + " " + (because != null
 					? because.english() : version));
-			yes.run();
+			if (hold) {
+				confirm = yes;
+			} else {
+				yes.run();
+			}
 		}
 
 		@Override
@@ -187,6 +196,12 @@ public class UpdatingLibraryTest {
 								? "now " + args[1] + " "
 						: message == R.string.library_gone ? "gone "
 						: message == R.string.library_half ? "half "
+						: message == R.string.library_kept
+								? "kept " + (args[1] instanceof Said said
+										? said.english() : args[1]) + " "
+						: message == R.string.library_replaced
+								? "version " + args[1] + ", old in " +
+										args[2] + " "
 						: message == R.string.library_half_gone ? "cut, gone "
 						: message == R.string.library_half_renamed
 								? "cut, now " + args[1] + " "
@@ -195,6 +210,8 @@ public class UpdatingLibraryTest {
 				if (message == R.string.library_not_updated &&
 						args[1] instanceof Said said) {
 					why = said.kind().name();
+				} else if (message == R.string.library_half) {
+					why = ((Said) args[1]).english();
 				}
 				undo = action != null ? action : undo;
 			}
@@ -215,7 +232,7 @@ public class UpdatingLibraryTest {
 			public void main(Runnable task) {
 				queue.add(task);
 			}
-		}, (id, above, base, to, done) -> {
+		}, (id, above, base, done) -> {
 			asked.add(id + " above " + above);
 			waits = () -> done.done(site, down);
 			return () -> asked.add("ended");
@@ -303,6 +320,141 @@ public class UpdatingLibraryTest {
 				names.text().toString().contains("zoe/noise@9"));
 	}
 
+	// Its marks are in no file until all is decided, whoever writes.
+	@Test
+	public void aFileBeingMergedWithStorageIsNotCompared() throws Exception {
+		Document text = load(file);
+		text.replace(0, 0, Text.of("float mine;\n"));
+		disk.settle();
+		disk.write(file.toString(), "float other;\n" + OLD);
+		disk.project.refresh(read -> {
+		});
+		disk.settle();
+		disk.project.resolve(file, OpenProject.Choice.MERGE,
+				disk.project.seen(file));
+		disk.settle();
+		assertNotNull(disk.project.openMerge(file));
+		compare();
+		assertEquals(List.of("cannot compare glow"), told);
+		disk.restart();
+		compare();
+		assertEquals("also before it is opened again",
+				List.of("cannot compare glow", "cannot compare glow"), told);
+	}
+
+	private void mergeWithStorage(ProjectPath path) throws Exception {
+		disk.write(path.toString(), "float a;\n");
+		load(path).replace(0, 0, Text.of("float mine;\n"));
+		disk.settle();
+		disk.write(path.toString(), "float other;\nfloat a;\n");
+		disk.project.refresh(read -> {
+		});
+		disk.settle();
+		disk.project.resolve(path, OpenProject.Choice.MERGE,
+				disk.project.seen(path));
+		disk.settle();
+		assertNotNull(disk.project.openMerge(path));
+	}
+
+	@Test
+	public void theMarksOfAMergeWithStorageReachNoShader() throws Exception {
+		assertTrue(new File(root, "glow/lib/noise").mkdirs());
+		mergeWithStorage(ProjectPath.of("glow/lib/noise/noise.glsl"));
+		disk.write("glow/glow.glsl", "#include <noise/noise.glsl>\n" + NEW);
+		compare();
+		assertEquals(Said.Kind.CHANGED_ELSEWHERE,
+				compared.merge().take().refused().kind());
+		assertEquals(Said.Kind.CHANGED_ELSEWHERE,
+				compared.take().refused().kind());
+	}
+
+	private void merging(String decided) throws Exception {
+		compare();
+		assertNotNull(compared.merge());
+		chosen.decide(null);
+		run();
+		draft(HIDDEN, decided);
+		compare();
+		assertTrue(compared.merges());
+	}
+
+	@Test
+	public void anOldQuestionGivesUpNoLaterMerge() throws Exception {
+		hold = true;
+		merging("float first;\n");
+		chosen.abort();
+		Runnable old = confirm;
+		chosen.abort();
+		confirm.run();
+		run();
+		assertFalse(HalfUpdate.waits(store(), copy));
+		merging("float later;\n");
+		int before = told.size();
+		old.run();
+		run();
+		assertEquals("float later;\n", draft(HIDDEN));
+		assertEquals("said, and shown anew", List.of("not updated glow",
+				"show Sunset"), told.subList(before, told.size()));
+	}
+
+	@Test
+	public void anOldSheetChangesNoLaterChoice() throws Exception {
+		Files.write(new File(root, copy + "/pic.png").toPath(),
+				new byte[]{0, 1});
+		Files.write(new File(root, "glow/pic.png").toPath(),
+				new byte[]{0, 2});
+		merging("float both;\n");
+		LibraryUpdateSheet.Chosen old = chosen;
+		HalfUpdate.Clash picture = compared.take().clashes().get(1);
+		chosen.choose(picture, HalfUpdate.Choice.YOURS);
+		run();
+		old.choose(picture, HalfUpdate.Choice.THEIRS);
+		run();
+		assertEquals(HalfUpdate.Choice.YOURS,
+				compared.take().clashes().get(1).choice());
+	}
+
+	// The manifest named a published one meanwhile, and names mine again.
+	@Test
+	public void anOldMergeTakesNoUpdateThatWaits() throws Exception {
+		disk.write("glow/glow.glsl", OLD);
+		disk.write("glow/theirs.glsl", "float t;\n");
+		disk.write(copy + "/mine.glsl", "float m;\n");
+		compare();
+		LibraryUpdateSheet.Chosen old = chosen;
+		LibraryUpdate.Side side = compared.merge().take();
+		assertFalse(side.isOpen());
+		updateWithConflicts();
+		chosen.decide(null);
+		run();
+		draft(HIDDEN, "float published;\n");
+		disk.write(manifest.toString(), MANIFEST);
+		hold = true;
+		old.apply(side, true);
+		run();
+		assertEquals("float published;\n", draft(HIDDEN));
+		assertFalse(new File(root, copy + "/theirs.glsl").exists());
+		assertEquals("abandon " + copy + " a later update of glow waits",
+				told.get(told.size() - 1));
+	}
+
+	@Test
+	public void theFolderChosenForAMergeIsWrittenWithIt() throws Exception {
+		assertTrue(new File(root, "glow").renameTo(new File(root, "light")));
+		compare();
+		updating.compare("key", copy, "key", "light", asker);
+		run();
+		chosen.decide(null);
+		run();
+		draft(HIDDEN, "float both;\n");
+		compare();
+		chosen.apply(compared.take(), true);
+		run();
+		assertEquals("float both;\n", disk.stored(file.toString()));
+		assertEquals("../light", LibraryUpdate.origin(
+				load(manifest).text().toString(), "glow"));
+	}
+
 	// The folder was chosen anew, and then another window says a third one.
 	@Test
 	public void aLineWrittenWhileTheSheetIsOpenIsNotWrittenOver()
@@ -336,7 +488,6 @@ public class UpdatingLibraryTest {
 		names.replace(0, names.text().length(), Text.of(newer));
 		run();
 		assertEquals("half noise", told.get(told.size() - 1));
-		assertTrue(mark.exists());
 		undo.run();
 		run();
 		assertEquals(old, disk.stored("Sunset/lib/noise/noise.glsl"));
@@ -430,6 +581,40 @@ public class UpdatingLibraryTest {
 		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
 		run();
 		assertEquals(Set.of(), compared.yours());
+	}
+
+	@Test
+	public void whereTheOldFilesAreIsSaid() throws Exception {
+		unchangedNoise();
+		chosen.apply(compared.take(), true);
+		run();
+		assertEquals("version 2, old in Sunset / lib / noise old noise",
+				told.get(told.size() - 1));
+		undo.run();
+		run();
+		assertFalse(new File(root, "Sunset/lib/noise old").exists());
+	}
+
+	// Kept on purpose, cut off, and a line typed before the next look.
+	@Test
+	public void theOldFilesAreNamedBesideWhatIsKept() throws Exception {
+		unchangedNoise();
+		String noise = "Sunset/lib/noise/noise.glsl";
+		UpdateLog.begin(store(), compared, compared.take(), true);
+		disk.write(noise, "float typed;\n");
+		String says = disk.stored(manifest.toString());
+		disk.write(manifest.toString(), "{");
+		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
+		run();
+		assertTrue(why, why.contains(
+				"the old files are in Sunset/lib/noise old;"));
+		disk.write(manifest.toString(), says);
+		updating.compare("key", ProjectPath.of("Sunset/lib/noise"), asker);
+		run();
+		assertEquals("kept Sunset / lib / noise old 2; the old files are in " +
+				"Sunset / lib / noise old noise", told.get(told.size() - 1));
+		assertEquals("float typed;\n",
+				disk.stored("Sunset/lib/noise old 2/noise.glsl"));
 	}
 
 	private Document noise() throws Exception {
@@ -561,7 +746,7 @@ public class UpdatingLibraryTest {
 	}
 
 	@Test
-	public void unsavedTextIsReplacedAndComesBack() throws Exception {
+	public void unsavedTextIsSavedFirstAndComesBack() throws Exception {
 		Document document = load(file);
 		document.replace(0, 0, Text.of("// mine\n"));
 		compare();
@@ -574,8 +759,7 @@ public class UpdatingLibraryTest {
 		undo.run();
 		run();
 		assertEquals("// mine\n" + OLD, document.text().toString());
-		assertTrue(disk.project.unsaved().contains(file));
-		assertEquals(OLD, disk.stored(file.toString()));
+		assertEquals("// mine\n" + OLD, disk.stored(file.toString()));
 	}
 
 	@Test
@@ -589,7 +773,7 @@ public class UpdatingLibraryTest {
 		run();
 		assertEquals("not undone " + file + " was changed since", told.get(told.size() - 1));
 		assertEquals("// more\n" + NEW, document.text().toString());
-		assertEquals(NEW, disk.stored(file.toString()));
+		assertEquals("// more\n" + NEW, disk.stored(file.toString()));
 	}
 
 	@Test
@@ -694,7 +878,8 @@ public class UpdatingLibraryTest {
 		assertEquals(OLD, disk.stored(file.toString()));
 		chosen.apply(compared.take(), true);
 		run();
-		assertEquals("version 5 glow", told.get(1));
+		assertEquals("version 5, old in Sunset / lib / glow old glow",
+				told.get(1));
 		assertEquals(NEW, document.text().toString());
 		assertEquals(OLD, disk.stored("Sunset/lib/glow old/fog.glsl"));
 		assertFalse(new File(root, "Sunset/lib/glow/fog.glsl").exists());
@@ -787,7 +972,7 @@ public class UpdatingLibraryTest {
 
 	// Another window wrote the library's line while the files came.
 	@Test
-	public void whatWasDecidedStaysWhereTheLineIsNotWritten()
+	public void whatWasDecidedComesBackWhereTheLineIsNotWritten()
 			throws Exception {
 		updateWithConflicts();
 		chosen.choose(compared.take().clashes().get(1),
@@ -805,8 +990,7 @@ public class UpdatingLibraryTest {
 		run();
 		assertEquals("half glow", told.get(told.size() - 1));
 		assertEquals("float both;\n", disk.stored(file.toString()));
-		assertTrue(HalfUpdate.waits(store(), copy));
-		assertEquals("float both;\n", draft(HIDDEN));
+		assertFalse(HalfUpdate.waits(store(), copy));
 		undo.run();
 		run();
 		assertEquals("float mine;\n", disk.stored(file.toString()));
@@ -817,51 +1001,16 @@ public class UpdatingLibraryTest {
 		assertFalse(compared.take().isOpen());
 	}
 
-	// All is written but the manifest, and one file was typed in since.
-	@Test
-	public void aFileThatMayLackItsEndIsShownWhereNothingElseIsToDo()
-			throws Exception {
-		String wave = "Sunset/lib/glow/wave.glsl";
-		String old = "float w;\n\n\nfloat x;\nfloat y;\n";
-		disk.write(file.toString(), "float mine;\n");
-		disk.write(wave, old + "float my;\n");
-		publish("mira/glow", 5, "glow.glsl", "float its;\n", "wave.glsl",
-				old.replace("float w", "float v"));
-		half = true;
-		LibraryAdding.Source base = published("mira/glow", 3, "glow.glsl",
-				"float a;\n", "wave.glsl", old).source();
-		half = false;
-		site = new PublishedLibrary(site.library(), site.source(), null, base);
-		update();
-		chosen.decide(null);
-		run();
-		draft(HIDDEN, "float both;\n");
-		compare();
-		LibraryUpdate.apply(store(), compared.take(), false);
-		disk.write(wave, "float v;\n\n\nfloat typed; // longer than it was\n");
-		disk.restart();
-		compare();
-		assertEquals("show Sunset", told.get(told.size() - 1));
-		assertEquals(LibraryUpdate.State.CUT,
-				compared.take().files().get("wave.glsl"));
-		assertTrue(compared.take().written().isEmpty());
-		assertFalse(compared.take().isOpen());
-		chosen.apply(compared.take(), false);
-		run();
-		assertEquals("version 5 glow", told.get(told.size() - 1));
-		assertFalse(HalfUpdate.waits(store(), copy));
-		assertFalse(new File(root, copy + "/.updating").exists());
-	}
-
 	@Test
 	public void anUpdateIsGivenUpAndOneOfAnotherVersionIsAskedAbout()
 			throws Exception {
 		updateWithConflicts();
 		chosen.decide("glow.glsl");
 		run();
+		compare();
 		chosen.abort();
 		run();
-		assertEquals("abandon " + copy + " 3", told.get(2));
+		assertEquals("abandon " + copy + " 3", told.get(told.size() - 1));
 		assertFalse(HalfUpdate.waits(store(), copy));
 		assertEquals("float mine;\n", disk.stored(file.toString()));
 		update();
@@ -996,26 +1145,96 @@ public class UpdatingLibraryTest {
 	}
 
 	@Test
-	public void anUpdateThatCannotBeReadCanBeGivenUpUnlessItIsCutOff()
+	public void anUpdateThatCannotBeReadCanBeGivenUp() throws Exception {
+		for (String damaged : new String[]{"zip", "log"}) {
+			open();
+			updateWithConflicts();
+			chosen.decide(null);
+			run();
+			try (Stream<Path> all = Files.walk(
+					root.getParentFile().toPath())) {
+				for (Path zip : all.filter(path -> path.endsWith(
+						".shadereditor-update/zip")).toList()) {
+					Files.write(zip.resolveSibling(damaged),
+							new byte[]{'P', 'K'});
+				}
+			}
+			disk.write(copy + "/.updating", "");
+			compare();
+			assertEquals("abandon " + copy +
+							" the update that waits is damaged",
+					told.get(told.size() - 1));
+			assertFalse(HalfUpdate.waits(store(), copy));
+			assertEquals("float mine;\n", disk.stored(file.toString()));
+			update();
+			assertTrue(compared.cut());
+		}
+	}
+
+	@Test
+	public void whatWasBegunIsFinishedWhereWhatWaitedIsDamaged()
 			throws Exception {
 		updateWithConflicts();
 		chosen.decide(null);
 		run();
+		draft(HIDDEN, "float both;\n");
+		compare();
+		chosen.choose(compared.take().clashes().get(1),
+				HalfUpdate.Choice.YOURS);
+		run();
+		UpdateLog.begin(store(), compared, compared.take(), false);
+		// The app was killed there: only the app's storage has the rest.
+		disk.write(file.toString(), "float b");
+		assertFalse(LibraryUpdate.canAbort(store(), copy));
 		try (Stream<Path> all = Files.walk(root.getParentFile().toPath())) {
 			for (Path zip : all.filter(path -> path.endsWith(
 					".shadereditor-update/zip")).toList()) {
 				Files.write(zip, new byte[]{'P', 'K'});
 			}
 		}
-		disk.write(copy + "/.updating", "\nmira/glow@3 mira/glow@5\nend");
+		assertFalse(LibraryUpdate.canAbort(store(), copy));
 		compare();
-		assertEquals("cannot compare glow", told.get(told.size() - 1));
-		assertTrue(HalfUpdate.waits(store(), copy));
-		assertTrue(new File(root, copy + "/.updating").delete());
-		compare();
-		assertEquals("abandon " + copy + " the update that waits is damaged",
+		assertEquals("kept Sunset / lib / glow old glow",
 				told.get(told.size() - 1));
-		assertFalse(HalfUpdate.waits(store(), copy));
+		assertFalse(UpdateLog.lies(store(), copy));
+		assertEquals("float both;\n", disk.stored(file.toString()));
+		undo.run();
+		run();
+		assertEquals("float mine;\n", disk.stored(file.toString()));
+		assertTrue(HalfUpdate.waits(store(), copy));
+	}
+
+	@Test
+	public void whereTheManifestIsBrokenBothAreSaid() throws Exception {
+		publish("mira/glow", 5, "glow.glsl", "float its;\n");
+		update();
+		UpdateLog.begin(store(), compared, compared.take(), false);
+		disk.write(file.toString(), "float typed;\n");
+		disk.write(manifest.toString(), "{");
+		compare();
+		String last = told.get(told.size() - 1);
+		assertTrue(last, last.startsWith("half glow"));
+		assertTrue(why, why.contains("glow old"));
+		assertTrue(UpdateLog.lies(store(), copy));
+		disk.write(manifest.toString(),
+				"{\"libraries\": {\"glow\": \"mira/glow@3\"}}\n");
+		compare();
+		assertFalse(UpdateLog.lies(store(), copy));
+		assertTrue(disk.stored(manifest.toString()).contains("mira/glow@5"));
+	}
+
+	@Test
+	public void aCopyThatLeftLibIsFinished() throws Exception {
+		compare();
+		UpdateLog.begin(store(), compared, compared.take(), false);
+		ProjectPath to = ProjectPath.of("glow2");
+		disk.project.rename(copy, to, done -> {
+		});
+		run();
+		assertTrue(UpdateLog.lies(store(), to));
+		compare(to);
+		assertFalse(UpdateLog.lies(store(), to));
+		assertEquals(NEW, disk.stored("glow2/glow.glsl"));
 	}
 
 	@Test
@@ -1105,6 +1324,23 @@ public class UpdatingLibraryTest {
 				.contains("\"mira/glow@5\""));
 	}
 
+	// An app of before wrote all of version 5 but the manifest's line.
+	@Test
+	public void whatWasWrittenButNotNamedIsAskedForAndNamed()
+			throws Exception {
+		publish("mira/glow", 5, "glow.glsl", NEW);
+		disk.write(file.toString(), NEW);
+		disk.write(copy + "/.updating",
+				"mira/glow@5\nmira/glow@3 mira/glow@5\n" +
+				"505667ebd46812f5 1 66cbfba9e0b1898e glow.glsl\nend");
+		update();
+		assertEquals(List.of("mira/glow above 0"), asked);
+		assertEquals(List.of("current glow"), told);
+		assertTrue(load(manifest).text().toString()
+				.contains("\"mira/glow@5\""));
+		assertFalse(new File(root, copy + "/.updating").exists());
+	}
+
 	@Test
 	public void renamedAndTakenDownLeaveTheCopy() throws Exception {
 		publish("mira/light", 5, "light.glsl", NEW);
@@ -1131,21 +1367,6 @@ public class UpdatingLibraryTest {
 		assertEquals(List.of("cut, now light glow", "cut, gone glow"), told);
 	}
 
-	// All was done but for the mark: nothing is half.
-	@Test
-	public void aFinishedOneThatIsRenamedOrTakenDownIsNotSaidToBeHalf()
-			throws Exception {
-		String mark = "mira/glow@3\nmira/glow@2 mira/glow@3\nend";
-		disk.write("Sunset/lib/glow/.updating", mark);
-		publish("mira/light", 5, "light.glsl", NEW);
-		update();
-		disk.write("Sunset/lib/glow/.updating", mark);
-		site = null;
-		down = new Site.Failure(Site.Failure.Why.GONE, "gone", null);
-		update();
-		assertEquals(List.of("now light glow", "gone glow"), told);
-	}
-
 	// The files came, and a kill before the manifest was stored.
 	@Test
 	public void theLineOfANeededLibraryIsWrittenLater() throws Exception {
@@ -1167,7 +1388,8 @@ public class UpdatingLibraryTest {
 		ProjectPath spectrum = ProjectPath.of("Sunset/lib/spectrum");
 		updating.compare("key", spectrum, asker);
 		run();
-		LibraryUpdate.apply(store(), compared.take(), false);
+		UpdateLog.begin(store(), compared, compared.take(), false);
+		UpdateLog.finish(store(), spectrum);
 		updating.compare("key", spectrum, asker);
 		run();
 		String text = load(manifest).text().toString();

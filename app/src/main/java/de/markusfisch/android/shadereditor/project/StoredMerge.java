@@ -75,6 +75,20 @@ public final class StoredMerge {
 		return own;
 	}
 
+	/**
+	 * Whether content is unsaved text with a mark of any such merge: it is for
+	 * nobody to write into another file.
+	 */
+	static boolean isOpen(ProjectFiles.Content content) {
+		for (String line : content.text() != null
+				? content.text().toString().split("\n") : new String[0]) {
+			if (begins(line) || line.startsWith(END + Conflicts.STORED)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** name while text has a mark of the merge it is of, else null. */
 	static String open(Text text, String name) {
 		return open(text, name, 0, text.lineCount() - 1);

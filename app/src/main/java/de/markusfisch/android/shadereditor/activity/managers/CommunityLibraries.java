@@ -34,12 +34,12 @@ final class CommunityLibraries {
 		@NonNull
 		default Runnable fetch(@NonNull String id, int above,
 				@NonNull Done done) {
-			return fetch(id, above, 0, 0, done);
+			return fetch(id, above, 0, done);
 		}
 
 		/** For an update, see {@link Site#library}. */
 		@NonNull
-		Runnable fetch(@NonNull String id, int above, int base, int to,
+		Runnable fetch(@NonNull String id, int above, int base,
 				@NonNull Done done);
 	}
 
@@ -54,7 +54,7 @@ final class CommunityLibraries {
 			return null;
 		}
 		Handler main = new Handler(Looper.getMainLooper());
-		return (id, above, base, to, done) -> {
+		return (id, above, base, done) -> {
 			Catalog catalog = new ViewModelProvider(activity)
 					.get(CommunityHold.class)
 					.catalog(activity.getApplicationContext(), projects);
@@ -63,7 +63,7 @@ final class CommunityLibraries {
 			// What is stored says where the site is; it asks nobody.
 			catalog.read(() -> {
 				if (!ended.get()) {
-					request[0] = catalog.site().library(id, above, base, to,
+					request[0] = catalog.site().library(id, above, base,
 							(library, failure) -> main.post(() -> {
 								if (!ended.getAndSet(true)) {
 									done.done(library, failure);

@@ -33,6 +33,25 @@ final class MemoryDisk implements Disk {
 	private long clock;
 	private int temps;
 
+	// All files, for restore: no array of them is ever written into.
+	Map<File, byte[]> all() {
+		return new HashMap<>(files);
+	}
+
+	void restore(Map<File, byte[]> all) {
+		files.clear();
+		written.clear();
+		dirs.clear();
+		children.clear();
+		all.forEach((file, bytes) -> {
+			for (File d = file.getParentFile(); d != null && dirs.add(d);
+					d = d.getParentFile()) {
+				added(d);
+			}
+			put(file, bytes);
+		});
+	}
+
 	private File at(File file) {
 		File at = paths.get(file.getPath());
 		if (at == null) {

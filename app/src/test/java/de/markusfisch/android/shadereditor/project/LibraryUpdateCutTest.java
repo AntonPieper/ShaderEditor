@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -33,6 +34,7 @@ public class LibraryUpdateCutTest {
 
 	private String name;
 	private File root;
+	private WaitingUpdates updates;
 
 	private static File assets() {
 		return ExamplesTest.folder().getParentFile();
@@ -59,6 +61,7 @@ public class LibraryUpdateCutTest {
 	private void open(String name, int version) throws Exception {
 		this.name = name;
 		root = new File(folder.newFolder(), "project");
+		updates = new WaitingUpdates(new File("/updates"), new MemoryDisk());
 		write("Sunset/main.frag", "void main() {}\n");
 		manifest(version);
 		Map<String, byte[]> now = LibraryAdding.files(source(), source()
@@ -92,8 +95,8 @@ public class LibraryUpdateCutTest {
 		write(copy() + "/" + file, text.replace(from, to));
 	}
 
-	private DirectoryProjectFiles files() {
-		return new DirectoryProjectFiles(root);
+	private ProjectStore files() {
+		return WaitingUpdates.in(new DirectoryProjectFiles(root), updates);
 	}
 
 	private OpenProject.FolderTexts texts() throws IOException {
@@ -114,10 +117,15 @@ public class LibraryUpdateCutTest {
 				source(), null, earlier(), 9_000_000_000_000L, "%s old");
 	}
 
-	private LibraryUpdate.Side take() throws Exception {
-		LibraryUpdate.Side take = compare(texts()).take();
-		assertNull(take.refused());
-		return take;
+	private LibraryUpdate.Compared compared() throws Exception {
+		LibraryUpdate.Compared compared = compare(texts());
+		assertNull(compared.take().refused());
+		return compared;
+	}
+
+	private String line(String library) throws IOException {
+		return LibraryUpdate.named(read(new File(root,
+				"Sunset/shader-project.json")), library);
 	}
 
 	private Map<String, String> all() throws IOException {
@@ -157,17 +165,16 @@ public class LibraryUpdateCutTest {
 		void make() throws Exception;
 	}
 
-	// Cut off at each change, an update, and one that goes on after its Undo
-	// was cut off, comes to the end of one that is not; also where that is
-	// cut off at each change, too.
-	private void cutAnywhere(String name, int version, Change change)
-			throws Exception {
+	// Cut off at each change, and once more as it goes on, an update comes to
+	// the end of one that is not, and an Undo to what was there.
+	private Map<String, String> cutAnywhere(String name, int version,
+			Change change) throws Exception {
 		open(name, version);
 		change.make();
-		LibraryUpdate.apply(files(), take(), false);
+		Map<String, String> before = all();
+		Applying.take(files(), compared(), false);
 		Map<String, String> end = all();
-		assertEquals("only the manifest is missing", Map.of(),
-				take().written());
+		assertTrue(compared().same());
 		for (boolean undo : new boolean[]{false, true}) {
 			boolean killed = true;
 			for (int n = 0; killed; ++n) {
@@ -179,32 +186,28 @@ public class LibraryUpdateCutTest {
 					String at = name + " undo " + undo + " after " + n + ", " +
 							m;
 					try {
-						LibraryUpdate.apply(dying(m), take(), false);
+						if (killed) {
+							Applying.goOn(dying(m), copy());
+						}
 						again = false;
 					} catch (Killed e) {
-						// Once more.
+						Applying.goOn(files(), copy());
 					}
-					LibraryUpdate.Compared compared = compare(texts());
-					LibraryUpdate.Side take = compared.take();
-					assertEquals(at, Set.of(), take.lost() != null
-							? take.lost() : compared.yours());
-					LibraryUpdate.apply(files(), take, false);
-					assertEquals(at, end, all());
+					assertEquals(at, undo ? before : end, all());
+					assertFalse(at, UpdateLog.lies(files(), copy()));
 				}
 			}
 		}
+		return end;
 	}
 
 	// Whether the update, or its Undo, was killed after n changes.
 	private boolean cut(boolean undo, int n) throws Exception {
 		try {
-			LibraryUpdate.Applied applied = LibraryUpdate.apply(
-					undo ? files() : dying(n), take(), false);
+			UpdateLog applied = Applying.take(undo ? files() : dying(n),
+					compared(), false);
 			if (undo) {
-				manifest(BundledVersions.version(name));
-				LibraryUpdate.named(files(), copy(), null,
-				null);
-				assertNull(applied.takeBack(dying(n)));
+				assertNull(Applying.undo(dying(n), applied, copy()));
 			}
 			return false;
 		} catch (Killed e) {
@@ -232,14 +235,9 @@ public class LibraryUpdateCutTest {
 		cutAnywhere("spectrum", 3, () -> write(copy() + "/mine.glsl",
 				"float mine;\n"));
 		// Its line in the manifest, too.
-		assertEquals(Map.of("fft", "shadereditor/fft@2"), take().names());
-		// Part of a file, as a storage that writes in place leaves it.
-		manifest(3);
-		LibraryUpdate.named(files(), copy(), null,
-				null);
-		write("Sunset/lib/fft/fft.glsl", "");
-		LibraryUpdate.apply(files(), take(), false);
-		assertTrue(all().get("fft/fft.glsl").contains("fftSteps"));
+		open("spectrum", 3);
+		Applying.take(files(), compared(), false);
+		assertEquals("shadereditor/fft@2", line("fft"));
 	}
 
 	// Nothing was cut off: the user deleted it, and it stays so.
@@ -247,47 +245,10 @@ public class LibraryUpdateCutTest {
 	public void aFileDeletedFromANeededLibraryStaysDeleted()
 			throws Exception {
 		open("spectrum", 4);
-		LibraryUpdate.apply(files(), take(), false);
-		LibraryUpdate.named(files(), copy(), null,
-				null);
-		write("Sunset/shader-project.json", "{\"libraries\": {" +
-				"\"spectrum\": \"shadereditor/spectrum@4\", " +
-				"\"fft\": \"shadereditor/fft@2\"}}\n");
+		Applying.take(files(), compared(), false);
 		assertTrue(compare(texts()).same());
 		assertTrue(new File(root, "Sunset/lib/fft/LICENSE").delete());
 		assertTrue(compare(texts()).same());
-	}
-
-	private void cutIn(String path, String whole) throws IOException {
-		write(path, whole.substring(0, whole.length() / 2));
-	}
-
-	@Test
-	public void aFileThatIsThereInPartIsNotTheUsers() throws Exception {
-		open("drag", 1);
-		edit("dragging.glsl", "-dt / 0.047", "-dt / 0.1");
-		Map<String, String> mine = all();
-		LibraryUpdate.apply(files(), take(), false);
-		Map<String, String> end = all();
-		// Not yet written, it is merged; written in part, the rest is gone.
-		cutIn(copy() + "/drag.glsl", end.get("drag/drag.glsl"));
-		write(copy() + "/dragging.glsl", mine.get("drag/dragging.glsl"));
-		LibraryUpdate.Side take = take();
-		assertEquals(Set.of(), take.lost());
-		LibraryUpdate.apply(files(), take, false);
-		assertEquals(end, all());
-		cutIn(copy() + "/dragging.glsl", end.get("drag/dragging.glsl"));
-		take = take();
-		assertEquals(Set.of("dragging.glsl"), take.lost());
-		// The next one is cut off before it comes to that file.
-		try {
-			LibraryUpdate.apply(dying(1), take, false);
-			fail("not killed");
-		} catch (Killed e) {
-			LibraryUpdate.apply(files(), take(), false);
-			assertEquals(now("drag/dragging.glsl"),
-					all().get("drag/dragging.glsl"));
-		}
 	}
 
 	private static String now(String file) throws IOException {
@@ -295,31 +256,15 @@ public class LibraryUpdateCutTest {
 	}
 
 	@Test
-	public void aMarkThatIsThereInPartIsNone() throws Exception {
-		open("drag", 1);
-		edit("drag.frag", "0.8)", "2.5)");
-		LibraryUpdate.apply(files(), take(), false);
-		Map<String, String> end = all();
-		String mark = copy() + "/.updating";
-		String text = read(new File(root, mark));
-		for (int n = 0; n < text.length(); ++n) {
-			write(mark, text.substring(0, n));
-			LibraryUpdate.apply(files(), take(), false);
-			assertEquals("of " + n, end, all());
-		}
-	}
-
-	@Test
 	public void anEmptyCopyThatWasCutOffStillTakesAll() throws Exception {
 		for (int version = 1; version <= 2; ++version) {
 			int is = version;
-			cutAnywhere("drag", version, () -> {
+			assertEquals(5, cutAnywhere("drag", version, () -> {
 				for (String file : all().keySet()) {
 					assertTrue(new File(root, "Sunset/lib/" + file).delete());
 				}
 				manifest(is);
-			});
-			assertEquals(5, all().size());
+			}).size());
 		}
 	}
 
@@ -328,17 +273,8 @@ public class LibraryUpdateCutTest {
 		open("drag", 2);
 		Map<String, String> end = all();
 		write(copy() + "/drag.glsl", "");
-		LibraryUpdate.apply(files(), take(), false);
+		Applying.take(files(), compared(), false);
 		assertEquals(end, all());
-	}
-
-	// The next version of the library may come before the mark went.
-	@Test
-	public void aMarkOfADoneUpdateSaysNothingLater() throws Exception {
-		open("spectrum", 3);
-		write(copy() + "/.updating", "shadereditor/spectrum@3\n" +
-				"shadereditor/spectrum@2 shadereditor/spectrum@3\nend");
-		assertNull(take().mark());
 	}
 
 	// It counts as changed by what the manifest says it is, name for name.
@@ -398,17 +334,17 @@ public class LibraryUpdateCutTest {
 			open("spectrum", 3);
 			File fft = new File(root, "Sunset/lib/fft");
 			assertTrue(fft.mkdirs());
-			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
-					take(), false);
+			UpdateLog applied = Applying.take(files(),
+					compared(), false);
 			try {
-				assertNull(applied.takeBack(dying(n)));
+				assertNull(Applying.undo(dying(n), applied, copy()));
 				killed = false;
 			} catch (Killed e) {
-				// Where it was is what matters.
+				Applying.goOn(files(), copy());
 			}
 			assertTrue("after " + n, fft.isDirectory());
+			assertEquals("after " + n, 0, fft.list().length);
 		}
-		assertEquals(0, new File(root, "Sunset/lib/fft").list().length);
 	}
 
 	// The manifest still names the version from before the folder went.
@@ -421,12 +357,12 @@ public class LibraryUpdateCutTest {
 					"\"spectrum\": \"shadereditor/spectrum@3\", " +
 					"\"fft\": \"shadereditor/fft@1\"}}\n");
 			killed = cut(false, n);
-			LibraryUpdate.Side take = take();
-			LibraryUpdate.apply(files(), take, false);
+			if (killed) {
+				Applying.goOn(files(), copy());
+			}
 			assertEquals("after " + n, now("fft/fft.glsl"),
 					all().get("fft/fft.glsl"));
-			assertEquals("after " + n, "shadereditor/fft@2",
-					take.names().get("fft"));
+			assertEquals("after " + n, "shadereditor/fft@2", line("fft"));
 		}
 	}
 
@@ -435,42 +371,18 @@ public class LibraryUpdateCutTest {
 		lines(3, 1);
 	}
 
-	// So it is where the Undo was cut off.
-	@Test
-	public void aNeededLibraryIsFinishedAfterACutUndo() throws Exception {
-		boolean killed = true;
-		for (int n = 0; killed; ++n) {
-			withOldFft();
-			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
-					take(), false);
-			try {
-				assertNull(applied.takeBack(dying(n)));
-				killed = false;
-			} catch (Killed e) {
-				// Once more, below.
-			}
-			LibraryUpdate.Side take = take();
-			LibraryUpdate.apply(files(), take, false);
-			assertEquals("after " + n, now("fft/fft.glsl"),
-					all().get("fft/fft.glsl"));
-			assertEquals("after " + n, "shadereditor/fft@2",
-					take.names().get("fft"));
-			assertEquals(List.of(), List.of(new File(root, "Sunset/lib/fft")
-					.list((at, name) -> name.startsWith("."))));
-		}
-	}
-
 	// An Undo that the storage refused is asked for again.
 	@Test
 	public void anUndoThatFailedGoesOn() throws Exception {
 		for (int n = 0; n < 6; ++n) {
 			withOldFft();
 			Map<String, String> before = all();
-			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
-					take(), false);
-			applied.takeBack(refusing(n));
-			assertNull("after " + n, applied.takeBack(files()));
-			applied.named(files());
+			UpdateLog applied = Applying.take(files(),
+					compared(), false);
+			if (Applying.undo(refusing(n), applied, copy()) != null) {
+				assertNull("after " + n, Applying.undo(files(), applied,
+						copy()));
+			}
 			assertEquals("after " + n, before, all());
 			assertTrue(!new File(root, "Sunset/lib/fft").exists());
 		}
@@ -497,40 +409,13 @@ public class LibraryUpdateCutTest {
 				"\", \"fft\": \"shadereditor/fft@" + fft + "\"}}\n");
 	}
 
-	private boolean hasMark(String library) {
-		return new File(root, "Sunset/lib/" + library + "/.updating").exists();
-	}
-
-	// The manifest says the new versions until the Undo is done.
-	@Test
-	public void noMarkIsLeftAfterACutUndo() throws Exception {
-		boolean killed = true;
-		for (int n = 0; killed; ++n) {
-			withOldFft();
-			LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
-					take(), false);
-			lines(4, 2);
-			LibraryUpdate.named(files(), copy(), null, null);
-			try {
-				assertNull(applied.takeBack(dying(n)));
-				killed = false;
-			} catch (Killed e) {
-				LibraryUpdate.apply(files(), take(), false);
-				LibraryUpdate.named(files(), copy(), null, null);
-				take();
-				assertEquals(now("fft/fft.glsl"), all().get("fft/fft.glsl"));
-				assertTrue("after " + n, !hasMark("fft") &&
-						!hasMark("spectrum"));
-			}
-		}
-	}
-
 	// Refused halfway, and one file cannot be taken back.
 	@Test
 	public void whatCouldNotBePutBackIsFinished() throws Exception {
 		int halves = 0;
 		for (int n = 0; n < 9; ++n) {
 			withOldFft();
+			Map<String, String> before = all();
 			int[] writes = {n};
 			ProjectStore files = files();
 			ProjectStore refusing = (ProjectStore) Proxy.newProxyInstance(
@@ -546,49 +431,16 @@ public class LibraryUpdateCutTest {
 									ProjectStore.Refusal.FAILED, "no")
 									: method.invoke(files, arguments));
 			try {
-				LibraryUpdate.apply(refusing, take(), false);
+				Applying.take(refusing, compared(), false);
 			} catch (LibraryUpdate.Half e) {
 				++halves;
-				LibraryUpdate.apply(files(), take(), false);
-				assertEquals("after " + n, now("fft/fft.glsl"),
-						all().get("fft/fft.glsl"));
+				Applying.goOn(files(), copy());
+				assertEquals("after " + n, before, all());
 			} catch (LibraryAdding.Refused e) {
 				// All was put back.
 			}
 		}
 		assertTrue(halves > 0);
-	}
-
-	// At the retry the site has a newer one of what comes along.
-	@Test
-	public void aMarkOfAnotherVersionIsNotInTheWay() throws Exception {
-		withOldFft();
-		write("Sunset/lib/fft/.updating", "shadereditor/fft@9\nneeded");
-		cut(false, 1);
-		LibraryUpdate.apply(files(), take(), false);
-		assertEquals(now("fft/fft.glsl"), all().get("fft/fft.glsl"));
-		assertTrue(!hasMark("fft"));
-	}
-
-	// What tells of an update of its own that was cut off is still wanted.
-	@Test
-	public void aNeededLibraryKeepsTheMarkOfItsOwnUpdate() throws Exception {
-		for (String mark : List.of("shadereditor/fft@2\n", "", "\n" +
-				"shadereditor/fft@1 shadereditor/fft@2\nend")) {
-			for (boolean cut : new boolean[]{false, true}) {
-				withOldFft();
-				LibraryUpdate.apply(files(), take(), false);
-				lines(3, 2);
-				write("Sunset/lib/fft/.updating", mark);
-				if (cut) {
-					cut(false, 1);
-				}
-				LibraryUpdate.apply(files(), take(), false);
-				take();
-				assertEquals(mark, read(new File(root,
-						"Sunset/lib/fft/.updating")));
-			}
-		}
 	}
 
 	// An older version that begins as the new one does is no half of it.
@@ -599,12 +451,11 @@ public class LibraryUpdateCutTest {
 			withOldFft();
 			String old = now("fft/fft.glsl").substring(0, 40);
 			write("Sunset/lib/fft/fft.glsl", old);
-			assertEquals(1, take().older().size());
+			assertEquals(1, compared().take().older().size());
 			killed = cut(false, n);
-			LibraryUpdate.Side take = take();
-			assertEquals("after " + n, List.of(), take.needed());
-			assertEquals("after " + n, 1, take.older().size());
-			LibraryUpdate.apply(files(), take, false);
+			if (killed) {
+				Applying.goOn(files(), copy());
+			}
 			assertEquals("after " + n, old, all().get("fft/fft.glsl"));
 		}
 	}
@@ -614,6 +465,7 @@ public class LibraryUpdateCutTest {
 	public void aFullLibraryThatWasCutOffIsFinished() throws Exception {
 		name = "glow";
 		root = new File(folder.newFolder(), "project");
+		updates = new WaitingUpdates(new File("/updates"), new MemoryDisk());
 		write("Sunset/main.frag", "void main() {}\n");
 		write("Sunset/shader-project.json",
 				"{\"libraries\": {\"glow\": \"mira/glow@1\"}}\n");
@@ -627,23 +479,23 @@ public class LibraryUpdateCutTest {
 			write(copy() + "/mine" + i + ".glsl", "float mine" + i + ";\n");
 		}
 		try {
-			LibraryUpdate.apply(dying(2), community(), false);
+			Applying.take(dying(2), community(), false);
 			fail("not cut off");
 		} catch (Killed e) {
 			assertEquals(most + 1, all().size());
 		}
-		LibraryUpdate.apply(files(), community(), false);
+		Applying.goOn(files(), copy());
 		assertEquals(most, new File(root, copy().toString()).list(
 				(at, name) -> !name.startsWith(".")).length);
 	}
 
-	private LibraryUpdate.Side community() throws Exception {
-		LibraryUpdate.Side take = LibraryUpdate.comparePublished(files(),
+	private LibraryUpdate.Compared community() throws Exception {
+		LibraryUpdate.Compared compared = LibraryUpdate.comparePublished(files(),
 				new OpenProject.FolderTexts(Map.of(), Map.of(), List.of(),
 						null, files()), copy(), "mira/glow@1", glow("new", 2),
-				glow("base", 1), null, 9_000_000_000_000L, "%s old").take();
-		assertNull(take.refused());
-		return take;
+				glow("base", 1), null, 9_000_000_000_000L, "%s old");
+		assertNull(compared.take().refused());
+		return compared;
 	}
 
 	private LibraryAdding.Source glow(String at, int version) {

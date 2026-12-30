@@ -42,6 +42,7 @@ public record HostDirective(
 	public static final String PLAYBACK = "rawPlayback";
 	static final String WHERE_KEY = "where";
 	static final String WINDOW_KEY = "window";
+	static final String TURNS_KEY = "turns";
 	/** The uniform in which a pass reads what where= names. */
 	public static final String TILES = "se_tiles";
 	// The sources a word names.
@@ -304,9 +305,12 @@ public record HostDirective(
 		}
 	}
 
-	/** The file the line is in and files draw in turns, turns times. */
+	/**
+	 * The file the line is in and files draw in turns, turns times, or as
+	 * often as the pass count says, null for none, and at most that.
+	 */
 	public record Loop(ProjectPath file, int line, int turns,
-			List<ProjectPath> files) {
+			List<ProjectPath> files, ProjectPath count) {
 		public Loop {
 			files = List.copyOf(files);
 		}
@@ -334,7 +338,7 @@ public record HostDirective(
 	public static final int MAX_STEPS = 64;
 	// Of a world, a side: a page beyond its end is still a whole number.
 	public static final int MAX_WORLD = 1 << 30;
-	public static final int MAX_RUNS = 512;
+	public static final int MAX_RUNS = 1024;
 	/** More than the largest texture of any device has. */
 	private static final int MAX_LEVELS = 16;
 	private static final Pattern MISSPELLED = Pattern.compile(
@@ -756,18 +760,30 @@ public record HostDirective(
 			}
 		}
 
-		// #pragma se loop TURNS "b.frag" ["c.frag" ...]
+		// #pragma se loop TURNS [turns="count.frag"] "b.frag" ["c.frag" ...]
 		private void loop(List<String> tokens) {
 			String turns = tokens.size() > 2 ? tokens.get(2) : "";
 			if (!WHOLE.matcher(turns).matches()) {
 				error(Said.Kind.LOOP_NEEDS);
 				return;
 			}
+			List<String> counts = new ArrayList<>();
+			List<String> others = new ArrayList<>();
+			for (String token : tokens.subList(3, tokens.size())) {
+				(token.startsWith(TURNS_KEY + "=") ? counts : others)
+						.add(token);
+			}
+			// One that says its number may make a single turn, or none, and
+			// be a loop of its own.
+			int least = counts.isEmpty() ? 2 : 1;
 			BigDecimal number = new BigDecimal(turns);
-			if (number.compareTo(BigDecimal.valueOf(2)) < 0 ||
+			if (number.compareTo(BigDecimal.valueOf(least)) < 0 ||
 					number.compareTo(BigDecimal.valueOf(MAX_STEPS)) > 0) {
 				error(Said.Kind.LOOP_TURNS,
-					MAX_STEPS, turns);
+					MAX_STEPS, turns, least);
+				return;
+			} else if (counts.size() > 1) {
+				error(Said.Kind.REPEATED_KEY, TURNS_KEY);
 				return;
 			} else if (tokens.size() == 3) {
 				error(Said.Kind.LOOP_ALONE,
@@ -775,7 +791,8 @@ public record HostDirective(
 				return;
 			}
 			int errors = diagnostics.size();
-			for (String token : tokens.subList(3, tokens.size())) {
+			List<ProjectPath> files = new ArrayList<>();
+			for (String token : others) {
 				ProjectPath path = path(token);
 				ProjectPath file = path != null
 						? ShaderLanguage.passFile(path) : null;
@@ -784,16 +801,20 @@ public record HostDirective(
 				} else if (file.equals(ShaderLanguage.passFile(at.file()))) {
 					error(Said.Kind.LOOP_ITSELF,
 					token);
-				} else if (named.contains(file)) {
+				} else if (files.contains(file)) {
 					error(Said.Kind.LOOP_TWICE,
 					file.toString());
 				} else {
-					named.add(file);
+					files.add(file);
 				}
 			}
+			ProjectPath count = counts.isEmpty() ? null : path(
+					counts.get(0).substring(TURNS_KEY.length() + 1));
+			named.addAll(files);
+			name(count);
 			if (diagnostics.size() == errors) {
 				loop = new Loop(at.file(), at.line(), number.intValue(),
-						named);
+						files, count);
 			}
 		}
 

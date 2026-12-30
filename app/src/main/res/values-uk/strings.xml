@@ -837,6 +837,7 @@
 		<item quantity="many">%d запусків</item>
 		<item quantity="other">%d запуску</item>
 	</plurals>
+	<string name="passes_runs_up_to">до %s</string>
 	<string name="passes_key">читає попередній кадр</string>
 	<string name="passes_first_frame">перший кадр</string>
 	<string name="passes_key_badge">читає попередній кадр</string>
@@ -1246,7 +1247,6 @@
 	<string name="library_file_kept">залишиться з вашими змінами</string>
 	<string name="library_file_merged">зміниться, ваші зміни залишаться</string>
 	<string name="library_file_yours">змінений вами, ваші зміни зникнуть</string>
-	<string name="library_file_cut">записаний не до кінця, потім змінений вами: кінця може бракувати</string>
 	<string name="library_keep">Зберегти й старі файли</string>
 	<string name="library_keep_in">у %1$s</string>
 	<string name="library_old_name">%s (стара версія)</string>
@@ -1261,6 +1261,8 @@
 	<string name="library_call_twice">%1$s є й у вас, а в %2$s це ім’я нове</string>
 	<string name="library_comparing">Порівняння: %1$s…</string>
 	<string name="library_half">%1$s: змінено частково: %2$s</string>
+	<string name="library_kept">%1$s: готово. Змінене за цей час лежить у %2$s</string>
+	<string name="library_replaced">%1$s: тепер версія %2$d. Старі файли лежать у %3$s</string>
 	<string name="library_demo">Що робить %1$s</string>
 	<string name="library_demo_live">Працює</string>
 	<string name="library_demo_touch">Працює · торкніться</string>
@@ -1283,14 +1285,25 @@
 	<string name="library_abort_what">%1$s залишиться версією %2$d. Прийняті рішення буде втрачено.</string>
 	<string name="library_abort_lost">Ваші рішення буде втрачено.</string>
 	<string name="library_abort_not">Залишити</string>
-	<string name="library_waits">Її оновлення чекає</string>
+	<string name="library_waits">Її оновлення або об’єднання чекає</string>
 	<string name="library_keep_deciding">Вирішувати далі</string>
 	<string name="library_decided_goes">змінений вами пізніше, прийняті рішення зникнуть</string>
-	<string name="library_delete_update">Розпочате оновлення і прийняті рішення теж буде видалено.</string>
+	<string name="library_delete_update">Розпочате оновлення або об’єднання і прийняті рішення теж буде видалено.</string>
 	<string name="library_both_changed">Змінено вами та версією %1$d</string>
 	<string name="library_version">Версія %1$d</string>
 	<string name="library_changed_by_you">змінений вами</string>
 	<string name="library_not_in_version">немає у версії %1$d</string>
+	<string name="library_merge">Об’єднати обидві</string>
+	<string name="library_merge_what">Результат потрапить до %1$s. Моя бібліотека залишиться як є</string>
+	<string name="library_merge_now">Об’єднати</string>
+	<string name="library_to_merge">До об’єднання</string>
+	<string name="library_merge_go_on">Продовжити об’єднання</string>
+	<string name="library_merge_abort">Перервати об’єднання</string>
+	<string name="library_merge_abort_ask">Перервати об’єднання?</string>
+	<string name="library_merge_abort_what">%1$s залишиться як є. Прийняті рішення буде втрачено.</string>
+	<string name="library_both_have">Є в обох, але відрізняється</string>
+	<string name="library_side">Бібліотека</string>
+	<string name="library_file_only">залишиться, є лише в цій копії</string>
 	<string name="library_looks">Після цього шейдер може виглядати інакше.</string>
 	<string name="library_up_to_date">%1$s: новішої версії немає</string>
 	<string name="library_is_version">%1$s: тепер версія %2$d</string>
@@ -1534,6 +1547,10 @@
 	<string name="said_was_closed">%1$s закрили</string>
 	<string name="said_too_many_files">у ній було б понад %1$s файлів; перенесіть власні файли з lib/%2$s</string>
 	<string name="said_not_named">%1$s більше не належить до бібліотек цього проєкту</string>
+	<string name="said_kept_in">змінене за цей час лежить у %1$s</string>
+	<string name="said_named_twice">%1$s називає бібліотеку %2$s двічі; видаліть один із двох записів</string>
+	<string name="said_old_in">старі файли лежать у %1$s</string>
+	<string name="said_folder_in_the_way">заважає папка %1$s; спершу дайте їй будь-яку іншу назву, потім перейменуйте її на %2$s</string>
 	<string name="said_changed_since">%1$s відтоді змінено; порівняйте ще раз</string>
 	<string name="said_changed_elsewhere">%1$s змінено і в іншому місці; відкрийте файл і виберіть, що залишиться</string>
 	<string name="said_move_by_hand">це сховище не вміє переміщувати файли: покладіть шейдер в окрему теку під назвою %1$s</string>
@@ -1804,7 +1821,8 @@
 	<string name="said_target_gone_both">#pragma se target більше немає, напишіть #pragma se pass%1$s і над виходом #pragma se output%2$s</string>
 	<string name="said_output_needs">#pragma se output потрібен формат або початковий вміст, наприклад #pragma se output format=rgba16f</string>
 	<string name="said_loop_needs">#pragma se loop потрібно число кіл і файли, що чергуються з цим, наприклад #pragma se loop 8 \"magnetic.frag\"</string>
-	<string name="said_loop_turns">Кількість кіл у циклі — від 2 до %1$s, а не %2$s</string>
+	<string name="said_loop_turns">Кількість кіл у циклі — від %3$s до %1$s, а не %2$s</string>
+	<string name="said_loop_count">turns= потребує іншого проходу з одного пікселя, size=1x1, поза циклом, з одним виходом out highp uint: скільки кіл робить цикл. %1$s не такий</string>
 	<string name="said_loop_alone">Цикл складається з кількох файлів, назвіть інші; щоб лише цей прохід виконувати кілька разів (%1$s), напишіть #pragma se pass steps=%1$s</string>
 	<string name="said_loop_itself">Цей файл і так у своєму циклі, приберіть %1$s</string>
 	<string name="said_loop_twice">%1$s названо двічі, але ходить по черзі один раз; щоб виконувати його 2 рази за коло, напишіть там #pragma se pass steps=2</string>
@@ -1907,12 +1925,16 @@
 	<string name="said_world_large">world=%1$s завеликий, сторона не більша за %2$s пікселів</string>
 	<string name="said_world_highp">Світ цього шейдера завдовжки %2$s пікселів, а %1$s без highp може бути 16-бітним і закінчуватися на 32767; оголосіть uniform highp ivec2 %1$s;</string>
 	<string name="said_world_twice">%1$s уже задає world= у рядку %2$s, а шейдер має один світ</string>
+	<string name="said_world_unread">%1$s задає world=, але цей файл ніхто не читає, тому він не малюється, і цей прохід не входить до його світу: додайте його як input у прохід, що малюється</string>
 	<string name="said_world_step">Вікно зсувалося б одразу на %1$s пікс., щоб цей прохід зсувався на цілі, а межа 32: напишіть масштаб на зразок 0.5, 0.25 або 0.125</string>
 	<string name="said_world_step_axis">Вікно зсувалося б одразу на %1$s пікс., щоб цей прохід зсувався по %2$s на цілі, а межа 32: напишіть масштаб на зразок 0.5x0.25 або 0.25x0.125</string>
 	<string name="said_world_whole">Вікно зсувається на %1$s пікс., щоб менші проходи його розміру зсувалися на цілі: size= і world= мають бути кратні %1$s</string>
 	<string name="said_window_pass">window= потребує іншого проходу з одного пікселя, size=1x1, з одним виходом out highp uvec2: лівим нижнім кутом. %1$s не такий</string>
 	<string name="said_world_start">У світі вихід починається з шейдера його розміру, що малює нову землю за origin, а %1$s не такий: йому потрібно size=\"%2$s\"</string>
 	<string name="said_world_full">Світ зберігає в пам’яті %1$s МБ: залишене найдавніше забувається</string>
+	<string name="said_world_no_room">На цьому телефоні вільно менше ніж 1 ГБ, тому вікно не йде на нову землю; усе відоме залишається</string>
+	<string name="said_world_not_read">Частину світу зараз не вдається прочитати, тому вікно чекає, а ця частина залишається такою, якою її записано востаннє</string>
+	<string name="said_world_shared">keep=shared не поєднується з world=: кожен стан має власний світ, пишіть keep=yes</string>
 	<string name="said_tiles_picture">%1$s це зображення; where= називає прохід, червоний канал якого каже, де малювати цей</string>
 	<string name="said_tiles_outputs">where= потрібен прохід з одним виходом, а в %1$s: %2$s</string>
 	<string name="said_tiles_vertex">where= для проходу, що покриває ціль, а %1$s задає, що малює цей; приберіть where=</string>
