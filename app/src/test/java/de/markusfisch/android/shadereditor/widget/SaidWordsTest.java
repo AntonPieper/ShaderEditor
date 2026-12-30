@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.database.sqlite.SQLiteCantOpenDatabaseException;
 import android.system.ErrnoException;
 import android.system.OsConstants;
 
@@ -17,11 +18,13 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
+import de.markusfisch.android.shadereditor.project.StoreProblem;
 
 // A kind without words does not compile; this holds the words to it.
 @RunWith(RobolectricTestRunner.class)
@@ -58,6 +61,30 @@ public class SaidWordsTest {
 				}
 			}
 		}
+	}
+
+	@Test
+	public void anExceptionWithoutWordsIsNotSaidAsNull() {
+		Said error = Said.of(Said.Kind.IO_ERROR);
+		assertEquals(error, Said.caught(new IOException()));
+		assertEquals(error, Said.words(new IOException()));
+		assertEquals(error, StoreProblem.said(new IOException()));
+	}
+
+	@Test
+	public void aDatabaseThatDoesNotOpenIsSaidWithoutItsPlace() {
+		assertEquals(Said.of(Said.Kind.SYSTEM_FAILED), Said.caught(
+				new SQLiteCantOpenDatabaseException(
+						"Cannot open database '/data/data/x/databases/a.db'")));
+	}
+
+	@Test
+	public void theSitesOwnSentenceStandsForABrokenConnection() {
+		var broken = new IOException("broken");
+		broken.initCause(new ErrnoException("read", OsConstants.ECONNRESET));
+		assertEquals(Said.reason("the connection broke off"), new Site.Failure(
+				Site.Failure.Why.OFFLINE, "the connection broke off", broken)
+				.said());
 	}
 
 	// Android's words name a file by its place in the app's storage.
