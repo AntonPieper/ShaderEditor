@@ -25,9 +25,10 @@ public final class CodeSearch {
 	/** So many files are kept: each row is some 300 bytes. */
 	public static final int MOST = 1000;
 
-	// Before and after the match, what is shown of its line.
+	// Before the match and from it on, what is shown of its line: two lines
+	// of a row on a narrow screen, with how many more.
 	private static final int BEFORE = 16;
-	private static final int AFTER = 80;
+	private static final int AFTER = 36;
 
 	/**
 	 * A file that holds the query: the first line that does, from 1, the

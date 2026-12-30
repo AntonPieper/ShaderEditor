@@ -1823,7 +1823,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? SENTENCE
 					: row.placeAt() > 0 || face.inside() != null
 					? 1
-					: said instanceof Spannable ? Integer.MAX_VALUE : 2);
+					// A line of code is cut already, to two lines' length.
+					: said instanceof Spannable && row.placeAt() != Row.CODE
+					? Integer.MAX_VALUE : 2);
 			detail.setText(said);
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
 			stress(item);
