@@ -456,6 +456,9 @@ public class WorldKeepTest {
 			screen.wishX = screen.wishY = 0;
 			draw(2);
 			turn(30, 20, anew);
+			// What the turn's look could not store is told from the disk
+			// thread and then the worker: before what the frames find.
+			keep.settle();
 			draw(6);
 			WorldTest.assertAt(screen, 64, 64);
 			keep.settle();
