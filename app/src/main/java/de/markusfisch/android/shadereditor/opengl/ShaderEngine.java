@@ -598,6 +598,9 @@ public final class ShaderEngine {
 		if (camera != null) {
 			camera.leaveScreen();
 		}
+		// What no frame answered would hold who asked.
+		answerThumbnails(thumbnails.close(), null);
+		thumbnails.open();
 		shaders.cancel();
 		// One that ended may be drawn at another size.
 		goesOver = making != null || shaders.next() != null ||

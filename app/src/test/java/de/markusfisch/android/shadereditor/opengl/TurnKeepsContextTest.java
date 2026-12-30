@@ -5,6 +5,7 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
@@ -240,6 +241,21 @@ public class TurnKeepsContextTest extends StateFixture {
 		assertNothingMade();
 		turn();
 		assertFalse(engine.goesOn(text, .5f));
+	}
+
+	// Its request would wait in the engine, and hold the screen.
+	@Test
+	public void aPictureThatCouldNotBeTakenIsAnsweredAsTheScreenGoes()
+			throws Exception {
+		start(full(FIXED));
+		engine.setPlan(full(FIXED + "\n// edited"), 1f, "main.frag", null);
+		var answers = new ArrayList<byte[]>();
+		engine.requestThumbnail(answers::add);
+		turn();
+		assertEquals(1, answers.size());
+		assertNull(answers.get(0));
+		engine.requestThumbnail(answers::add);
+		assertEquals("the next screen's waits", 1, answers.size());
 	}
 
 	// The screen that ended hears nothing more.
