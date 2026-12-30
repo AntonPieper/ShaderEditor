@@ -95,7 +95,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	/** A Delete of what is at paths of the folder key, one shown as name. */
 	private record Deletion(@NonNull String key,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
-			boolean folders) {
+			int folders) {
 	}
 
 	/** What storage says of one of them. */
@@ -640,12 +640,21 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 			}
 			return;
 		}
-		boolean folders = false;
+		// One marked inside a marked folder goes with it.
+		List<ProjectPath> paths = chosen.paths();
+		String name = one != null ? called(one) : "";
+		int folders = 0;
 		for (Chosen.Entry entry : all) {
-			folders |= entry.folder();
+			if (paths.contains(entry.at())) {
+				if (entry.folder()) {
+					++folders;
+				}
+				if (paths.size() == 1) {
+					name = called(entry);
+				}
+			}
 		}
-		var deletion = new Deletion(chosen.key(), chosen.paths(),
-				one != null ? called(one) : "", folders);
+		var deletion = new Deletion(chosen.key(), paths, name, folders);
 		if (goes(deletion)) {
 			reach(deletion);
 		}
@@ -654,8 +663,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	/** Delete the file at path of project, as its row says. */
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path) {
-		var deletion = new Deletion(key, List.of(path), path.getFileName(),
-				false);
+		var deletion = new Deletion(key, List.of(path), path.getFileName(), 0);
 		if (goes(deletion)) {
 			delete(project, deletion);
 		}

@@ -98,6 +98,16 @@ final class FolderActions {
 		default void written(@NonNull Runnable then) {
 			then.run();
 		}
+
+		/**
+		 * The line a question about the file at path of key, called name,
+		 * begins with where the name does not say which is meant, or null.
+		 */
+		@Nullable
+		default String where(@NonNull String key, @NonNull ProjectPath path,
+				@NonNull String name) {
+			return null;
+		}
 	}
 
 	/** Takes the folder of level, named name, chosen in chooser. */
@@ -728,7 +738,7 @@ final class FolderActions {
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
 			boolean folders) {
-		delete(key, project, paths, name, folders, () -> {
+		delete(key, project, paths, name, folders ? paths.size() : 0, () -> {
 		});
 	}
 
@@ -738,11 +748,13 @@ final class FolderActions {
 	 */
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
-			boolean folders, @NonNull Runnable settled) {
-		if (folders || paths.size() > 1) {
+			int folders, @NonNull Runnable settled) {
+		String where = paths.size() == 1
+				? host.where(key, paths.get(0), name) : null;
+		if (folders > 0 || paths.size() > 1) {
 			settled.run();
 			question(key, project, paths, paths.size() == 1 ? name
-					: name(paths), folders, this::readers,
+					: name(paths), where, folders, this::readers,
 					readToDelete(project, paths));
 			return;
 		}
@@ -779,7 +791,8 @@ final class FolderActions {
 					readers(asked.told) == null &&
 					uses(project, path) == null &&
 					!isWallpaper(key, asked, paths)) {
-				Deleting.delete(activity, holds, project, paths, name, false,
+				Deleting.delete(activity, holds, project, paths, name, where,
+						false,
 						results -> deleted(key, project, results));
 				asked.end();
 			} else {
@@ -788,7 +801,7 @@ final class FolderActions {
 					chosen = null;
 					forced.add(asked);
 				}
-				question(key, project, paths, name, false, this::readers,
+				question(key, project, paths, name, where, 0, this::readers,
 						asked);
 			}
 		};
@@ -825,6 +838,12 @@ final class FolderActions {
 	}
 
 	@NonNull
+	private static CharSequence after(@Nullable String where,
+			@NonNull CharSequence text) {
+		return where != null ? join(where, text) : text;
+	}
+
+	@NonNull
 	private static CharSequence join(@NonNull String first,
 			@Nullable CharSequence then) {
 		return then != null ? first + "\n\n" + then : first;
@@ -843,7 +862,8 @@ final class FolderActions {
 					Said.of(Said.Kind.FOLDER_CLOSED))));
 			return;
 		}
-		question(key, project, List.of(path), path.getFileName(), true, all -> {
+		question(key, project, List.of(path), path.getFileName(),
+				host.where(key, path, path.getFileName()), 1, all -> {
 			OpenProject.Readers told = all.get(0);
 			List<HostDirectives.Reference> lines = new ArrayList<>();
 			for (HostDirectives.Reference line : told.lines()) {
@@ -867,18 +887,19 @@ final class FolderActions {
 	// only once all that was told, or that who uses it is not known.
 	private void question(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
-			boolean folders, @NonNull Uses uses, @NonNull Reading asked) {
+			@Nullable String where, int folders, @NonNull Uses uses,
+			@NonNull Reading asked) {
 		int count = paths.size();
 		AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))
 				// Replaced once the dialog is there.
-				.setMessage(say(count, R.string.nav_reading_by,
-						R.string.nav_reading_by_several))
+				.setMessage(after(where, say(count, R.string.nav_reading_by,
+						R.string.nav_reading_by_several)))
 				.setPositiveButton(R.string.nav_delete, (d, which) ->
 						// Asked again where Undo went since this was told.
 						Deleting.delete(activity, holds, project, paths, name,
-								Boolean.FALSE.equals(asked.undoable),
+								where, Boolean.FALSE.equals(asked.undoable),
 								results -> deleted(key, project, results)))
 				.setNegativeButton(android.R.string.cancel, null)
 				.create();
@@ -926,10 +947,11 @@ final class FolderActions {
 				told = join(activity.getString(
 						R.string.library_delete_update), told);
 			}
-			if (folders) {
-				told = join(say(count, R.string.nav_delete_folder,
+			if (folders > 0) {
+				told = join(say(folders, R.string.nav_delete_folder,
 						R.string.nav_delete_folders), told);
 			}
+			told = after(where, told);
 			if (message != null && !TextUtils.equals(message.getText(),
 					told)) {
 				dialog.setMessage(told);

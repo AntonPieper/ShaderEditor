@@ -32,8 +32,10 @@ import java.util.Objects;
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.widget.ShortText;
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Chosen;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
@@ -125,6 +127,9 @@ public final class SheetContent {
 	@NonNull
 	private Consumer<Projects.Seen> onSeen = before -> {
 	};
+	// What the places the tiles lie in are called.
+	@NonNull
+	private Chosen.Places places = entry -> List.of();
 	// What the strip shows, which is not made again for the same.
 	private List<Projects.Seen> shown = List.of();
 	@Nullable
@@ -344,20 +349,53 @@ public final class SheetContent {
 						: null);
 	}
 
+	/** What stands in Last opened. */
+	@NonNull
+	List<Projects.Seen> shown() {
+		return shown;
+	}
+
 	/** Calls the tiles as what the folders hold says now; reads nothing. */
 	void nameSeen() {
 		for (int i = 0; i < seen.getChildCount(); ++i) {
 			View tile = seen.getChildAt(i);
 			String called = nameOf(shown.get(i));
-			if (!called.contentEquals(String.valueOf(
+			// As the list's pictures: a shader without its ending, and the
+			// whole name to hear, with where it lies if two sound alike.
+			String said = said(shown.get(i), called);
+			if (!said.contentEquals(String.valueOf(
 					tile.getContentDescription()))) {
-				// As the list's pictures: a shader without its ending, and
-				// the whole name to hear.
 				tile.<FileNameView>findViewById(R.id.seen_name).setName(
 						Naming.shown(called));
-				tile.setContentDescription(called);
+				tile.setContentDescription(said);
 			}
 		}
+	}
+
+	// The name to hear, with where it lies if two tiles sound alike.
+	@NonNull
+	private String said(@NonNull Projects.Seen one, @NonNull String called) {
+		List<Chosen.Entry> entries = new ArrayList<>();
+		for (Projects.Seen seen : shown) {
+			entries.add(entry(seen));
+		}
+		Chosen.Entry entry = entry(one);
+		String in = Chosen.where(entries, entry.key(), entry.path(), called,
+				places);
+		return in != null
+				? called + ", " + activity.getString(R.string.nav_in_folder, in)
+				: called;
+	}
+
+	/** What the tile of seen stands for. */
+	@NonNull
+	static Chosen.Entry entry(@NonNull Projects.Seen seen) {
+		return Chosen.seen(seen.id(), seen.path().toString(), nameOf(seen),
+				seen.site(), false);
+	}
+
+	void setPlaces(@NonNull Chosen.Places places) {
+		this.places = places;
 	}
 
 	/** What the sheet calls it. */
