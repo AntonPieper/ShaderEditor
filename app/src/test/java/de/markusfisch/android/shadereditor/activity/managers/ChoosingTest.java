@@ -90,6 +90,18 @@ public class ChoosingTest extends DrawerOnScreen {
 		FolderActions.answersMs = answersMs;
 	}
 
+	private static final List<CountDownLatch> held = new ArrayList<>();
+
+	// A test that fails while it holds the storage would leave the end of
+	// the screens waiting for it for ever, and its failure untold.
+	@After
+	public void letsTheStorageGo() {
+		for (CountDownLatch goesOn : held) {
+			goesOn.countDown();
+		}
+		held.clear();
+	}
+
 	// Two folders and count loose shaders in one, which is entered.
 	private void in(int count) throws IOException {
 		start();
@@ -377,6 +389,7 @@ public class ChoosingTest extends DrawerOnScreen {
 	// Holds the storage until what is returned is counted down.
 	private static CountDownLatch slowStorage() {
 		CountDownLatch goesOn = new CountDownLatch(1);
+		held.add(goesOn);
 		ExecutorService storage = ReflectionHelpers.getStaticField(
 				Projects.class, "QUEUE");
 		storage.execute(() -> {
