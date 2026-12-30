@@ -19,7 +19,7 @@ public class WorldPlanTest {
 	private static final String EYE = TestProjects.lines(
 			"#version 300 es",
 			"#pragma se pass size=1x1",
-			"out uvec2 corner;",
+			"out highp uvec2 corner;",
 			"void main() { corner = uvec2(0u); }");
 	private static final String MAIN = TestProjects.lines(
 			"#version 300 es",
@@ -137,7 +137,7 @@ public class WorldPlanTest {
 						"#pragma se pass size=1x1",
 						"#pragma se input \"cells.frag\"",
 						"uniform sampler2D cells;",
-						"out uvec2 corner;",
+						"out highp uvec2 corner;",
 						"void main() { corner = uvec2(texelFetch(cells,",
 						"ivec2(0), 0).xy); }"));
 		assertTrue(plan.world().window() > plan.world().pass());
@@ -158,6 +158,8 @@ public class WorldPlanTest {
 				"window=\"eye.frag\"", none);
 		assertError("world=99999999999x1 is too large", "size=64x32 " +
 				"world=99999999999x1 window=\"eye.frag\"", none);
+		assertError("at most 1073741824 pixels", "size=64x32 " +
+				"world=128x1073741825 window=\"eye.frag\"", none);
 		assertError("same on every screen", "world=128x64 " +
 				"window=\"eye.frag\"", none);
 		assertError("same on every screen", "scale=0.5 world=128x64 " +
@@ -200,5 +202,12 @@ public class WorldPlanTest {
 	public void aWindowThatIsNoFileIsSaidLikeAnyInput() {
 		assertNull(prepare(cells("size=64x32 world=128x64 " +
 				"window=\"gone.frag\""), small("size=8x8")).plan());
+	}
+
+	@Test
+	public void aWindowThatIsAPictureIsSaidAtItsLine() {
+		assertError("eye.png is none", "cells.frag", 2, prepare(
+				cells("size=64x32 world=128x64 window=\"eye.png\""),
+				small("size=8x8"), "eye.png", ""));
 	}
 }

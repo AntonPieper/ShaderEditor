@@ -579,6 +579,8 @@ public final class SaidWords {
 			case OWN_TILES -> R.string.said_own_tiles;
 			case WORLD_FOLLOWS_SCREEN -> R.string.said_world_follows_screen;
 			case WORLD_SMALL -> R.string.said_world_small;
+			case WORLD_LARGE -> R.string.said_world_large;
+			case WORLD_HIGHP -> R.string.said_world_highp;
 			case WORLD_TWICE -> R.string.said_world_twice;
 			case WORLD_STEP -> R.string.said_world_step;
 			case WORLD_WHOLE -> R.string.said_world_whole;

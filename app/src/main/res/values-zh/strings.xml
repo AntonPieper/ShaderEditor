@@ -1774,10 +1774,12 @@
 	<string name="said_own_tiles">%1$s 不能指定自己的图块：请指定一个用 frame=previous 读取它的小通道</string>
 	<string name="said_world_follows_screen">world= 需要在每个屏幕上都相同的尺寸，如 size=768x1408</string>
 	<string name="said_world_small">world=%1$s 小于本通道的尺寸 %2$s</string>
+	<string name="said_world_large">world=%1$s 过大，每边最多 %2$s 像素</string>
+	<string name="said_world_highp">此着色器的世界长 %2$s 像素；不写 highp 时 %1$s 可能只有 16 位，到 32767 为止；请声明为 uniform highp ivec2 %1$s;</string>
 	<string name="said_world_twice">%1$s 第 %2$s 行已写了 world=，一个着色器只有一个世界</string>
 	<string name="said_world_step">要让本通道按整像素移动，窗口须一次移动 %1$s 像素，而上限为 32：请写 0.5、0.25 或 0.125 之类的 scale</string>
 	<string name="said_world_whole">窗口每次移动 %1$s 像素，使沿用其尺寸的较小通道按整像素移动：size= 与 world= 须为 %1$s 的倍数</string>
-	<string name="said_window_pass">window= 需要另一个单像素通道，即 size=1x1 且只有一个输出 out uvec2（左下角）。%1$s 不是</string>
+	<string name="said_window_pass">window= 需要另一个单像素通道，即 size=1x1 且只有一个输出 out highp uvec2（左下角）。%1$s 不是</string>
 	<string name="said_world_start">在世界中，输出须以与其尺寸相同的着色器开始，由它按 origin 绘制新区域，而 %1$s 不是：它需要 size=\"%2$s\"</string>
 	<string name="said_world_full">世界在内存中保留 %1$s MB：最早离开的部分会被遗忘</string>
 	<string name="said_world_no_room">这部手机的可用空间不足 1 GB，因此窗口不再进入新的区域；已知的部分会保留</string>

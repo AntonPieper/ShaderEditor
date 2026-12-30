@@ -76,7 +76,7 @@ public class PresetUniformAdapter extends BaseAdapter implements Filterable {
 		var uniforms = new ArrayList<Uniform>();
 		for (UniformDef uniform : UniformTable.BUILTINS) {
 			uniforms.add(new Uniform(
-					uniform.getType().getKeyword(),
+					uniform.getTypeWords(),
 					uniform.getDeclarator(),
 					strings.get(uniform.getDescription())));
 		}

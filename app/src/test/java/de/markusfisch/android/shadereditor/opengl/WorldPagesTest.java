@@ -24,6 +24,7 @@ import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.opengl.WorldPages.Layer;
 import de.markusfisch.android.shadereditor.opengl.WorldWindow.Part;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.KeptWorld;
@@ -85,6 +86,18 @@ public class WorldPagesTest {
 		int y = random.nextInt(HEIGHT);
 		return new Part(x, y, 1 + random.nextInt(WIDTH - x),
 				1 + random.nextInt(HEIGHT - y));
+	}
+
+	@Test
+	public void theLargestWorldHasAnEnd() {
+		var pages = new WorldPages(List.of(new Layer(0, 0, Format.R8, 1)), 1,
+				1 << 20, null);
+		int end = HostDirective.MAX_WORLD;
+		var part = new Part(end - 16, end - 2, 16, 2);
+		var texels = new byte[32];
+		random.nextBytes(texels);
+		put(pages, part, texels);
+		assertArrayEquals(texels, find(pages, part));
 	}
 
 	// With pages packed after every task, some or none.

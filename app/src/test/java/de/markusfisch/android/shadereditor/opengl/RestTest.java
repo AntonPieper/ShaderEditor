@@ -243,6 +243,7 @@ public class RestTest {
 		private final Pictures device = new Pictures();
 		private final FakeEngine engine;
 		private final boolean rests;
+		private int last;
 
 		private Run(@NonNull Preparation preparation, boolean rests) {
 			this.rests = rests;
@@ -256,6 +257,9 @@ public class RestTest {
 			frame.pointerCount = finger > 0 ? 1 : 0;
 			frame.touchX = finger;
 			frame.touchY = finger * 2;
+			frame.touchStartY = 5;
+			frame.touchBegan = finger > 0 && finger != last;
+			last = finger;
 			frame.timeDelta = 1f / 60;
 			frame.time = device.frames / 60f;
 			frame.frame = device.frames;
@@ -368,6 +372,26 @@ public class RestTest {
 			run.frame(3, false);
 		}
 		assertTrue(run.engine.runtime.isStill());
+	}
+
+	// What is told of a frame between two of its own draws is gone again in
+	// the next, which no value of a frame says.
+	@Test
+	public void aFileOfFewerFramesRestsToo() {
+		for (int seed = 0; seed < 40; ++seed) {
+			var preparation = prepare("main.frag", lines("#version 300 es",
+					"#pragma se input \"last.frag\"",
+					"uniform highp sampler2D last;",
+					"#pragma se input \"held.frag\"",
+					"uniform highp sampler2D held;", "out highp vec4 color;",
+					"void main() {}"), "last.frag", lines("#version 300 es",
+					"#pragma se pass fps=" + (13 + seed % 40),
+					"uniform vec4 mouse;",
+					"out highp vec4 color;", "void main() {}"), "held.frag",
+					reads("", "#pragma se pass fps=20\nuniform vec2 touch;"),
+					"fade.frag", FADE);
+			assertTrue(same("seed " + seed, preparation, seed) > 100);
+		}
 	}
 
 	// One that reads the frame is never asked about; one that never comes

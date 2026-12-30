@@ -184,6 +184,27 @@ public class WorldKeepTest {
 		}
 	}
 
+	// The phone is turned, and the app is left before the next frame: what was
+	// drawn since the last write is not lost, though a turn writes nothing.
+	@Test
+	public void aTurnIsNoWriteAndLosesNothing() throws Exception {
+		var device = WorldTest.screen(2, Format.RGBA8, Format.R16F);
+		for (int run = 0; run < 6; ++run) {
+			start(device, false);
+			wander(5);
+			leave();
+			wander(5);
+			screen.engine.resize(20 + run % 2, 20);
+			assertTrue(screen.engine.runtime.staysKept());
+			assertTrue(screen.engine.runtime.needsFrame());
+			if (run > 2) {
+				wander(5);
+			}
+			leave();
+			device = like(screen);
+		}
+	}
+
 	@Test
 	public void undoOfARestartHasTheWorldAgain() throws Exception {
 		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);

@@ -331,6 +331,8 @@ public record HostDirective(
 	public static final int MAX_FPS = 240;
 	/** Most runs of one pass in a frame, and of all passes of a build. */
 	public static final int MAX_STEPS = 64;
+	// Of a world, a side: a page beyond its end is still a whole number.
+	public static final int MAX_WORLD = 1 << 30;
 	public static final int MAX_RUNS = 512;
 	/** More than the largest texture of any device has. */
 	private static final int MAX_LEVELS = 16;
@@ -689,6 +691,9 @@ public record HostDirective(
 			name(window);
 			if (options.containsKey("world") != (corner != null)) {
 				error(Said.Kind.WORLD_AND_WINDOW);
+			} else if (world != null &&
+					Math.max(world[0], world[1]) > MAX_WORLD) {
+				error(Said.Kind.WORLD_LARGE, options.get("world"), MAX_WORLD);
 			} else if (world != null && levels != null && levels > 1) {
 				error(Said.Kind.WORLD_LEVELS);
 			}

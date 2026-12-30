@@ -68,6 +68,13 @@ public class WorldTest {
 			before = last.clone();
 		}
 
+		private void sow() {
+			for (int i = 0; i < last.length; ++i) {
+				before[i] = last[i] = land(i / 4 % width, i / 4 / width,
+						i % 4, seed, format);
+			}
+		}
+
 		@NonNull
 		Large keep() {
 			kept = true;
@@ -113,6 +120,11 @@ public class WorldTest {
 		// In how many calls a fence passes, and the pages do a task, on
 		// average; and what is on its way there.
 		int slow = 1;
+		// Whether cells.frag has where=, and how often it drew only its busy
+		// tiles and kept some.
+		private boolean where;
+		private int tiles;
+		private int copied;
 		// Whether the GPU gives none of it.
 		boolean loses;
 		final Set<Integer> flying = new HashSet<>();
@@ -289,6 +301,40 @@ public class WorldTest {
 		@Override
 		void draw(@NonNull FullScreenQuad quad) {
 			super.draw(quad);
+			drawn();
+		}
+
+		// 0 for a tile that rests, by its place in the world and the draw.
+		private static int busy(int x, int y, int frame) {
+			return Integer.remainderUnsigned(mix(x, y, frame, 9), 3) == 0
+					? 255 : 0;
+		}
+
+		@Override
+		void drawArrays(int mode, int count, int copies) {
+			super.drawArrays(mode, count, copies);
+			var draw = draws.get(draws.size() - 1);
+			if (programs.get(draw.program()).getTextureUnit("se_from0") < 0) {
+				drawn();
+				return;
+			}
+			draws.clear();
+			int says = (int) draw.uniforms().get(Tiles.AREA)[2];
+			var now = read(draw, "se_tiles");
+			var was = read(draw, "se_before");
+			var from = read(draw, "se_from0");
+			var into = Objects.requireNonNull(target(0));
+			var there = pixels.get(into.getId());
+			assertFalse("onto itself", from == there);
+			++copied;
+			paint(into, (x, y, c) -> {
+				int at = (y / 4 * (WIDTH / 4) + x / 4) * 4;
+				return ((says & (now[at] != 0 ? 4 : was[at] != 0 ? 3 : 1)) != 0
+						? from : there)[(y * WIDTH + x) * 4 + c];
+			});
+		}
+
+		private void drawn() {
 			var draw = draws.get(draws.size() - 1);
 			draws.clear();
 			String file = "";
@@ -303,13 +349,25 @@ public class WorldTest {
 						(x, y, c) -> c == 0 ? wishX : c == 1 ? wishY : 0);
 				case "land.frag" -> land(into, draw, cells);
 				case "sown.frag" -> land(into, draw, small);
+				case "busy.frag" -> {
+					var o = draw.uniforms().get("origin");
+					paint(into, (x, y, c) -> c > 0 ? 0 : busy(x + (int) o[0],
+							y + (int) o[1], frame));
+				}
 				case "cells.frag" -> {
 					step(draw, cells);
 					var before = read(draw, "before");
-					paint(into, (x, y, c) -> cell(before, WIDTH, WIDTH, x, y,
-							c, frame));
-					goOn(cells, i -> cell(cells.last, cells.width, WIDTH,
-							i[0], i[1], i[2], frame));
+					boolean all = !where ||
+							draw.uniforms().get(Tiles.AREA)[2] == 0;
+					tiles += all ? 0 : 1;
+					var mask = all ? null : read(draw, "se_tiles");
+					var there = pixels.get(into.getId());
+					paint(into, (x, y, c) -> all || mask[(y / 4 * (WIDTH / 4) +
+							x / 4) * 4] != 0 ? cell(before, WIDTH, WIDTH, x, y,
+							c, frame) : there[(y * WIDTH + x) * 4 + c]);
+					goOn(cells, i -> all || busy(i[0] / 4, i[1] / 4, frame) != 0
+							? cell(cells.last, cells.width, WIDTH, i[0], i[1],
+							i[2], frame) : cells.last[at(cells, i)]);
 					++drawn;
 				}
 				case "small.frag" -> {
@@ -528,13 +586,16 @@ public class WorldTest {
 		var engine = new FakeEngine(device, TestProjects.prepare(
 				"eye.frag", TestProjects.lines("#version 300 es",
 						"#pragma se pass size=1x1", "uniform float time;",
-						"out uvec2 corner;",
+						"out highp uvec2 corner;",
 						"void main() { corner = uvec2(time); }"),
 				"land.frag", pass("size=\"cells.frag\"", one, ""),
 				"sown.frag", pass(share, two, ""),
+				"busy.frag", pass("size=\"cells.frag\" scale=0.25" + cells,
+						Format.R8, "", "uniform highp int frame;"),
 				"cells.frag", pass("size=" + WIDTH + "x" + HEIGHT + " world=" +
 								WORLD_WIDTH + "x" + WORLD_HEIGHT +
-								" window=\"eye.frag\"" + cells, one,
+								" window=\"eye.frag\"" + (device.where
+								? " where=\"busy.frag\"" : "") + cells, one,
 						" initial=\"land.frag\"" + keep(device.cells),
 						input("self frame=previous", "before", one)),
 				"small.frag", pass(share + small, two,
@@ -543,7 +604,8 @@ public class WorldTest {
 						input("self frame=previous", "before", two),
 						input("\"cells.frag\"", "cells", one)),
 				"main.frag", TestProjects.lines("#version 300 es",
-						"uniform ivec2 origin;", "uniform ivec2 moved;",
+						"uniform highp ivec2 origin;",
+						"uniform highp ivec2 moved;",
 						input("\"cells.frag\"", "cells", one),
 						input("\"cells.frag\" frame=previous", "cells2", one),
 						input("\"small.frag\"", "small", two),
@@ -597,8 +659,9 @@ public class WorldTest {
 
 	@Test
 	public void movesInEveryDirectionAtEveryScale() {
-		for (int part = 1; part <= 8; part *= 2) {
-			var device = screen(part, Format.RGBA8, Format.R32F);
+		for (int n = 0; n < 8; ++n) {
+			var device = screen(1 << n / 2, Format.RGBA8, Format.R32F);
+			device.where = n % 2 > 0;
 			device.wishX = 24;
 			device.wishY = 32;
 			engine(device, "", "");
@@ -620,9 +683,10 @@ public class WorldTest {
 		for (var format : Format.values()) {
 			var device = screen(2, format,
 					Format.values()[11 - format.ordinal()]);
+			device.where = format.ordinal() % 3 > 0;
 			engine(device, "", "");
 			go(device, 8, 8);
-			go(device, 6, 14);
+			go(device, 4, 12);
 			go(device, 0, 0);
 		}
 	}
@@ -658,11 +722,12 @@ public class WorldTest {
 	public void movesInAnyFrameHoweverLateTheGpuAndThePagesAre() {
 		var all = new String[][]{{"", ""}, {"", " fps=16"},
 				{" fps=20", ""}, {" fps=16", " fps=20"}};
-		for (int n = 0; n < 16; ++n) {
-			var held = all[n / 4];
+		for (int n = 0; n < 32; ++n) {
+			var held = all[n / 4 % 4];
 			var device = screen(2, Format.RG8, Format.R16F);
 			device.cells.kept = (n & 1) == 0;
 			device.small.kept = (n & 2) == 0;
+			device.where = n > 15;
 			device.slow = 3;
 			engine(device, held[0], held[1]);
 			for (int i = 0; i < 120; ++i) {
@@ -678,12 +743,15 @@ public class WorldTest {
 			device.slow = 1;
 			draw(device, 9);
 			assertTrue(device.flying.isEmpty());
+			assertTrue(device.tiles + " " + device.copied, !device.where ||
+					device.tiles > 20 && device.copied > 20);
 		}
 	}
 
 	@Test
 	public void goesOnAtItsPlaceAfterALostContext() {
 		var device = screen(2, Format.RGBA16F, Format.R8);
+		device.where = true;
 		device.slow = 3;
 		engine(device, "", " fps=20");
 		int lost = 0;
@@ -725,6 +793,43 @@ public class WorldTest {
 			device.wishY = random.nextInt(WORLD_HEIGHT - HEIGHT);
 			draw(device, 1 + random.nextInt(4));
 			engine(device, "", " fps=20");
+		}
+	}
+
+	// Which is a reset; what is kept of the world, and its window, are not
+	// part of it.
+	@Test
+	public void whatIsKeptGoesOnWhereThePhoneIsTurned() {
+		for (int n = 0; n < 6; ++n) {
+			var device = screen(2, Format.RGBA8, Format.R32F);
+			device.cells.kept = n % 3 != 1;
+			device.small.kept = n % 3 != 2;
+			device.where = n > 2;
+			device.slow = 3;
+			engine(device, "", " fps=20");
+			for (int i = 0; i < 40; ++i) {
+				device.wishX = random.nextInt(WORLD_WIDTH - WIDTH);
+				device.wishY = random.nextInt(WORLD_HEIGHT - HEIGHT);
+				draw(device, 1 + random.nextInt(9));
+				// Also twice before a frame.
+				for (int turn = i % 3; turn < 3; ++turn) {
+					device.engine.resize(20 + (i + turn) % 2, 20);
+				}
+				assertTrue(device.engine.runtime.needsFrame());
+				var gone = !device.cells.kept ? device.cells
+						: !device.small.kept ? device.small : null;
+				if (gone != null) {
+					gone.sow();
+				}
+			}
+			draw(device, 9);
+			device.engine.runtime.restart();
+			device.sow(false);
+			device.x = -1;
+			device.wishX = 8;
+			device.wishY = 12;
+			draw(device, 1);
+			assertAt(device, 8, 12);
 		}
 	}
 
@@ -818,6 +923,125 @@ public class WorldTest {
 		assertTrue("moved is to be 0 again", device.engine.runtime.holds());
 	}
 
+	private static final String END = "out vec4 color;\n" +
+			"void main() { color = vec4(0); }";
+
+	// A world with main.frag, whose eye reads the touch, and more files.
+	private static FakeEngine touched(@NonNull String eye,
+			@NonNull String world, @NonNull String main,
+			@NonNull String... more) {
+		var files = new String[more.length + 6];
+		System.arraycopy(new String[]{
+				"eye.frag", TestProjects.lines("#version 300 es",
+						"#pragma se pass size=1x1" + eye, "uniform vec2 touch;",
+						"out highp uvec2 corner;",
+						"void main() { corner = uvec2(touch); }"),
+				"cells.frag", TestProjects.lines("#version 300 es",
+						"#pragma se pass size=16x16 world=" + world +
+								" window=\"eye.frag\"",
+						input("self frame=previous", "before", Format.RGBA8),
+						END),
+				"main.frag", TestProjects.lines("#version 300 es",
+						input("\"cells.frag\"", "cells", Format.RGBA8), main,
+						END)}, 0, files, 0, 6);
+		System.arraycopy(more, 0, files, 6, more.length);
+		var engine = new FakeEngine(new FakeGlDevice(),
+				TestProjects.prepare(files), ALL);
+		engine.resize(16, 16);
+		engine.device.samples = 0;
+		return engine;
+	}
+
+	private static void drawAt(@NonNull FakeEngine engine, int frame) {
+		TASKS.forEach(Runnable::run);
+		TASKS.clear();
+		engine.device.draws.clear();
+		engine.frame.timeDelta = 1 / 60f;
+		engine.draw(frame / 60f);
+	}
+
+	@Test
+	public void restsWithAnEyeOfFewerFrames() {
+		for (var fps : new String[]{"", " fps=30", " fps=7"}) {
+			var engine = touched(fps, "64x64", "uniform highp ivec2 origin;");
+			drawAt(engine, 0);
+			int eye = engine.draws("eye.frag").get(0).target();
+			for (int i = 1; i < 200; ++i) {
+				if (i == 101) {
+					// It wakes, goes there and rests again.
+					engine.frame.touchX = 8;
+					engine.device.texels.put(eye, new float[]{
+							Float.intBitsToFloat(8), 0, 0, 0});
+				}
+				drawAt(engine, i);
+				if (i % 100 > 50) {
+					assertFalse(fps + i, engine.runtime.holds());
+					assertEquals(fps + i, i / 100 * 8, engine.draws(
+							"main.frag").get(0).uniforms().get("origin")[0], 0);
+				}
+			}
+		}
+	}
+
+	// To a pass its own draws are the frames: it is told the way since its
+	// last one, in the first run.
+	@Test
+	public void movedAddsUpToTheWay() {
+		var past = input("self frame=previous", "before", Format.RGBA8);
+		for (int n = 0; n < 8; ++n) {
+			var options = new String[]{"", " fps=20", " steps=4",
+					" fps=25 steps=2"}[n / 2];
+			var engine = touched("", "64x64", input("\"list.frag\"", "list",
+					Format.RGBA8), "list.frag", TestProjects.lines(
+					"#version 300 es", "#pragma se pass size=4x4" + options,
+					n % 2 > 0 ? past : "", "uniform highp ivec2 moved;", END));
+			drawAt(engine, 0);
+			int eye = engine.draws("eye.frag").get(0).target();
+			float sum = 0;
+			float last = 0;
+			for (int i = 1; i < 99; ++i) {
+				engine.frame.touchX = Math.min(i, 40);
+				engine.device.texels.put(eye, new float[]{Float.intBitsToFloat(
+						Math.min(i, 40)), 0, 0, 0});
+				drawAt(engine, i);
+				for (var draw : engine.draws("list.frag")) {
+					sum += last = draw.uniforms().get("moved")[0];
+				}
+			}
+			assertEquals(options, 40, sum, 0);
+			assertEquals("before it rests" + options, 0, last, 0);
+			assertFalse(options, engine.runtime.holds());
+		}
+	}
+
+	// GLSL ES 3.00, 4.5.4: a whole number is mediump in a fragment shader.
+	@Test
+	public void aPlaceBeyond16BitsNeedsHighp() {
+		var both = "uniform ivec2 origin;\nuniform ivec2 moved;";
+		var engine = touched("", "32768x64", both);
+		assertEquals(engine.diagnostics.toString(), 2,
+				engine.diagnostics.size());
+		var said = engine.diagnostics.get(0);
+		assertEquals("main.frag", said.file().toString());
+		assertEquals(4, said.line());
+		assertTrue(said.message(), said.message().contains(
+				"declare it uniform highp ivec2 origin;"));
+		// Of half its pixels, which small.frag has itself.
+		engine = touched("", "65534x64", input("\"small.frag\"", "small",
+				Format.RGBA8) + both, "small.frag", pass(
+				"size=\"cells.frag\" scale=0.5", Format.RGBA8, "", both));
+		assertEquals(engine.diagnostics.toString(), 2,
+				engine.diagnostics.size());
+		assertEquals("main.frag", engine.diagnostics.get(0).file().toString());
+		assertEquals("main.frag", engine.diagnostics.get(1).file().toString());
+		for (var fine : new FakeEngine[]{touched("", "32767x64", both),
+				touched("", "65536x64", both.replace("ivec2", "highp ivec2")),
+				touched("", "65536x64", "precision highp int;\n" + both)}) {
+			assertEquals(fine.diagnostics.toString(), 0,
+					fine.diagnostics.size());
+		}
+	}
+
 	// What a pass with where= or fps= drew it must draw anew once the window
 	// went on: in the world, as nothing of it is moved, and with where= also
 	// outside, as what it shows went on.
@@ -832,7 +1056,7 @@ public class WorldTest {
 		var engine = new FakeEngine(device, TestProjects.prepare(
 				"eye.frag", TestProjects.lines("#version 300 es",
 						"#pragma se pass size=1x1", "uniform float time;",
-						"out uvec2 corner;",
+						"out highp uvec2 corner;",
 						"void main() { corner = uvec2(time); }"),
 				"cells.frag", cells, "busy.frag", busy,
 				"inside.frag", pass("size=\"cells.frag\" where=\"busy.frag\"",
@@ -874,7 +1098,7 @@ public class WorldTest {
 		var engine = new FakeEngine(device, TestProjects.prepare(
 				"eye.frag", TestProjects.lines("#version 300 es",
 						"#pragma se pass size=1x1", "uniform vec2 touch;",
-						"out uvec2 corner;",
+						"out highp uvec2 corner;",
 						"void main() { corner = uvec2(touch); }"),
 				"cells.frag", TestProjects.lines("#version 300 es",
 						"#pragma se pass size=16x16 world=64x64 " +

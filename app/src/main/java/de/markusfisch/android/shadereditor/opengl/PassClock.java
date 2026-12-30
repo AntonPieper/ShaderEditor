@@ -30,6 +30,12 @@ final class PassClock implements Cloneable {
 	// written to, so that a copy may share them.
 	private float[] missed = NONE;
 	private float[] caught = NONE;
+	// How far the window of a world went since it was drawn last, in pixels
+	// of the pass, and what the draw last was told of that.
+	private int wentX;
+	private int wentY;
+	private int movedX;
+	private int movedY;
 	// Of the draw last; none before the first and after a restart.
 	private boolean drawn;
 	private float time;
@@ -78,6 +84,10 @@ final class PassClock implements Cloneable {
 		clock.touched = before.touched;
 		clock.missed = before.missed;
 		clock.caught = before.caught;
+		clock.wentX = before.wentX;
+		clock.wentY = before.wentY;
+		clock.movedX = before.movedX;
+		clock.movedY = before.movedY;
 		clock.time = before.time;
 		clock.runtime = before.runtime;
 		clock.timeDelta = before.timeDelta;
@@ -106,6 +116,7 @@ final class PassClock implements Cloneable {
 	// The next frame is the pass's first, which is always due.
 	void restart() {
 		drawn = false;
+		wentX = wentY = 0;
 	}
 
 	boolean hasDrawn() {
@@ -120,6 +131,12 @@ final class PassClock implements Cloneable {
 
 	private static long delta(@NonNull FrameInputs in) {
 		return (long) (in.timeDelta * 1e9);
+	}
+
+	// Before advance(), where the window of a world went on.
+	void went(int x, int y) {
+		wentX += x;
+		wentY += y;
 	}
 
 	// Goes on by in, in which the pass is drawn when it is due.
@@ -155,6 +172,9 @@ final class PassClock implements Cloneable {
 		touched = false;
 		caught = missed;
 		missed = NONE;
+		movedX = wentX;
+		movedY = wentY;
+		wentX = wentY = 0;
 	}
 
 	// Whether the draw last has a finger that its frame did not.
@@ -162,10 +182,12 @@ final class PassClock implements Cloneable {
 		return caught.length > 0;
 	}
 
-	// Whether the draw last was told of a touch of a frame before it, so that
-	// the next one reads something else without another value in the frame.
+	// Whether the draw last was told of a touch or a move of a frame before
+	// it, or the next one will be, so that the next one reads something else
+	// without another value in the frame.
 	boolean isLate() {
-		return caughtUp() || fps > 0 && touchBegan;
+		return caughtUp() || missed.length > 0 || fps > 0 && (touchBegan ||
+				touched || (movedX | movedY | wentX | wentY) != 0);
 	}
 
 	// Keeps the fingers that left in a frame the pass is not drawn in, the
@@ -198,5 +220,7 @@ final class PassClock implements Cloneable {
 				runs;
 		in.frame = frame + run;
 		in.touchBegan = run == 0 && touchBegan;
+		in.movedX = run == 0 ? movedX : 0;
+		in.movedY = run == 0 ? movedY : 0;
 	}
 }

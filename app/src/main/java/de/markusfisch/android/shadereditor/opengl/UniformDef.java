@@ -220,6 +220,13 @@ public class UniformDef {
 		return type;
 	}
 
+	// The type as a shader is to write it: a place in a large world is
+	// beyond the 16 bits a whole number may have in a fragment shader.
+	@NonNull
+	public String getTypeWords() {
+		return (type == GlslType.IVEC2 ? "highp " : "") + type.getKeyword();
+	}
+
 	@NonNull
 	public String getDeclarator() {
 		return arrayLength > 0 ? name + "[" + arrayLength + "]" : name;

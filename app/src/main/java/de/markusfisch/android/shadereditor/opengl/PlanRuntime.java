@@ -318,6 +318,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		checkSteps(plan, passes, warnings);
+		for (int pass = 0; window != null && pass < passes.size(); ++pass) {
+			for (var name : List.of("origin", "moved")) {
+				var warning = passes.get(pass).placeWithoutHighp(name,
+						window.length(pass));
+				if (warning != null) {
+					warnings.add(warning);
+				}
+			}
+		}
 		var open = PlanBindings.openCamera(bindings);
 		camera = open != null
 				? new CameraSource.Binding(open, device.createExternalTexture())
@@ -506,9 +515,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@Nullable
 	KeepLook.World looksAtWorld() {
 		var name = worldName();
-		return name == null || !drawn || reset ? null
-				: new KeepLook.World(name, window, layer ->
-						targets[layer.pass()].completed(layer.location()));
+		if (name == null) {
+			return null;
+		}
+		for (var layer : window.layers()) {
+			if (!holdsKept(layer.pass())) {
+				return null;
+			}
+		}
+		return new KeepLook.World(name, window, layer ->
+				targets[layer.pass()].completed(layer.location()));
 	}
 
 	// GL thread. Whether it is to be looked at before its time.
@@ -656,9 +672,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	// GL thread. The same of its own targets, once they are made anew.
 	boolean staysKept() {
-		if (worldName() != null) {
-			return false;
-		}
 		for (int pass : schedule.frame) {
 			if (keeps(pass) != 0 && !isWhollyKept(pass)) {
 				return false;
@@ -695,6 +708,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 					shared[i] = target.share();
 					drewKept |= from.drewKept;
 				}
+			}
+		}
+		// Of a world its own only, as when the phone is turned: its sizes
+		// stay whatever the screen's are.
+		for (int i = 0; from == this && i < shared.length; ++i) {
+			if (isKeptInWorld(i) && holdsKept(i)) {
+				shared[i] = targets[i].share();
 			}
 		}
 		return shared;
@@ -1844,6 +1864,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 				continue;
 			} else if (clock != null && !(redraws && clock.hasDrawn())) {
+				if (window != null) {
+					clock.went(window.pixelsX(pass), window.pixelsY(pass));
+				}
 				clock.advance(frame);
 				// Once more without it, also where the picture rests.
 				holds |= !rests && clock.isLate();
@@ -2507,7 +2530,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return had;
 	}
 
-	// placed: the window of a world goes where its pass says that it starts.
+	// placed: the window of a world goes where its pass says that it starts,
+	// unless what it keeps goes on.
 	private void initialize(
 			@Nullable ShaderRenderPipeline pipeline,
 			@NonNull ActiveBuiltins builtins,
@@ -2520,13 +2544,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		drawAll();
-		var world = placed ? worldName() : null;
+		boolean stays = false;
+		for (int pass = 0; pass < targets.length; ++pass) {
+			stays |= goesOn[pass] && isKeptInWorld(pass);
+		}
+		var world = placed && !stays ? worldName() : null;
 		boolean opened = world != null &&
 				window.open(keep.get(world), Map.of());
 		for (int pass : schedule.frame) {
 			putKept(pass);
 		}
-		if (window != null && placed && !opened) {
+		if (window != null && placed && stays) {
+			window.stay();
+		} else if (window != null && placed && !opened) {
 			int said = plan.world().window();
 			start(said, pipeline, builtins, frame,
 					new boolean[targets.length]);
