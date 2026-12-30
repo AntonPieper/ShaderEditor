@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.KeptStore;
+import de.markusfisch.android.shadereditor.project.KeptWorld;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -120,6 +121,14 @@ public class KeepTest extends StateFixture {
 				if (!bytes.containsKey(one.getValue())) {
 					var all = of.of(one.getValue());
 					assertNotNull(one.getKey(), all);
+					var world = KeptWorld.isWorld(one.getKey())
+							? KeptWorld.parse(all) : null;
+					for (var page : world != null ? world.pages().values()
+							: List.<KeptStore.Value>of()) {
+						if (!bytes.containsKey(page)) {
+							bytes.put(page, of.of(page));
+						}
+					}
 					bytes.put(one.getValue(), all);
 				}
 			}
@@ -213,6 +222,29 @@ public class KeepTest extends StateFixture {
 			// The app carries bytes, no clock.
 			assertEquals(0f, last("state")[2], 0f);
 		}
+	}
+
+	// WorldKeepTest has all the rest of it, but looks by itself.
+	@Test
+	public void aWorldIsWrittenWhileItRunsAndIsThereAgain() throws Exception {
+		var world = prepare("main.frag", lines("#pragma se input \"sim.frag\"",
+						"uniform sampler2D sim;", "uniform int frame;",
+						"void main() { gl_FragColor = texture2D(sim, " +
+								"vec2(0.0)) * float(frame); }"),
+				"eye.frag", lines("#version 300 es",
+						"#pragma se pass size=1x1", "out uvec2 corner;",
+						"void main() { corner = uvec2(0); }"),
+				"sim.frag", past(KEEP.replace("4x2",
+						"4x2 world=64x64 window=\"eye.frag\"")));
+		startApp(world, 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		// Nobody leaves it.
+		frames(40);
+		settle();
+		assertTrue(KeptWorld.isIn(storage.stored.keySet()));
+		assertNull(run.keep.problem());
+		startApp(world, 1);
+		assertTexels("rgba8", pixels, device.texels.get(readBySim()));
 	}
 
 	// Behind the code the screen is darkened. The picture of an earlier

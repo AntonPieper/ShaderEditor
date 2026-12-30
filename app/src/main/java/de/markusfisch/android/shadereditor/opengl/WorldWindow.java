@@ -416,6 +416,10 @@ final class WorldWindow {
 	// In strips across the window, so that no piece of memory is large.
 	@NonNull
 	private List<Strip> beginLook() {
+		// What is still on its way of a look that was dropped ends nothing.
+		for (var strip : strips) {
+			strip.last = false;
+		}
 		looking = true;
 		lookFailed = false;
 		save = null;
