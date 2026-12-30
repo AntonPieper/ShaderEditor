@@ -13,12 +13,9 @@ import java.util.Set;
  */
 final class ShaderPlaces implements PictureStore.Follower {
 	private static final String PATH = "path";
-	// Beside the folder: places that went while files of them were pinned.
-	private static final String ASIDE = "-pinned";
-
-	/** Files of a place that stay, wherever the place goes. */
+	/** Files of a place that stay while it does. */
 	static final class Pin {
-		volatile File place;
+		final File place;
 		final Set<String> files = Collections.synchronizedSet(
 				new HashSet<String>());
 
@@ -68,11 +65,11 @@ final class ShaderPlaces implements PictureStore.Follower {
 			ProjectPath now = move.moved(shader);
 			File there = now != null ? place(now) : null;
 			if (there == null) {
-				drop(place);
+				delete(place);
 			} else {
 				// One already there was of a file this one replaced.
 				followed &= there.equals(place) ||
-						drop(there) && move(place, there);
+						delete(there) && place.renameTo(there);
 				followed = followed && name(there, now);
 			}
 		}
@@ -102,42 +99,6 @@ final class ShaderPlaces implements PictureStore.Follower {
 	static void release(Pin pin) {
 		synchronized (PINS) {
 			PINS.remove(pin);
-		}
-	}
-
-	// Deletes the places that went and have no pin.
-	void sweep() {
-		File[] left = aside().listFiles();
-		for (File place : left != null ? left : new File[0]) {
-			if (pinned(place).isEmpty()) {
-				delete(place);
-			}
-		}
-	}
-
-	private File aside() {
-		return new File(folder.getPath() + ASIDE);
-	}
-
-	// Deletes place, or puts it aside while files of it are pinned.
-	private boolean drop(File place) {
-		return pinned(place).isEmpty() ? delete(place)
-				: (aside().isDirectory() || aside().mkdirs()) &&
-						move(place, new File(aside(),
-								String.valueOf(System.nanoTime())));
-	}
-
-	private static boolean move(File from, File to) {
-		synchronized (PINS) {
-			if (!from.renameTo(to)) {
-				return false;
-			}
-			for (Pin pin : PINS) {
-				if (pin.place.equals(from)) {
-					pin.place = to;
-				}
-			}
-			return true;
 		}
 	}
 

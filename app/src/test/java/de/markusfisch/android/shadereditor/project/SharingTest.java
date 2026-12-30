@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
+import android.app.Application;
+
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -7,9 +9,12 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.runner.RunWith;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -19,6 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
 public class SharingTest {
 	private static final long TIME = 1794751402000L;
 	private static final long DAY = 24 * 60 * 60 * 1000L;

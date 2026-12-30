@@ -59,6 +59,7 @@ public final class Unzip {
 	private long taken;
 	private volatile Consumer<Integer> onDone;
 	private volatile int done;
+	private volatile KeptStore.Arrived added;
 	private LibraryImport.Archive archive;
 	// The one folder everything is in, with its slash, or "".
 	private String top;
@@ -88,6 +89,12 @@ public final class Unzip {
 
 	void setSize(long size) {
 		this.size = size;
+	}
+
+	/** A screen made again finds the state this ZIP added: still as new. */
+	public KeptStore.Arrived added(KeptStore.Arrived now) {
+		added = now.added() ? now : added;
+		return added != null && added.number() == now.number() ? added : now;
 	}
 
 	/** So many bytes of all of the state are kept. */

@@ -260,6 +260,9 @@ final class ZipOpening {
 			started.percent = percent;
 			if (job == started && front != null && front.waits != null) {
 				front.waits.setDone(percent);
+				if (percent == 100) {
+					front.unwait();
+				}
 			}
 		}));
 	}
@@ -438,7 +441,8 @@ final class ZipOpening {
 	}
 
 	private void await(@NonNull Job of) {
-		if (waits == null) {
+		// At 100 the state is in: nothing is left to cancel.
+		if (waits == null && of.percent < 100) {
 			waits = new LongWait(activity, R.string.states_taking_in,
 					() -> giveUp(of));
 			waits.setDone(of.percent);
