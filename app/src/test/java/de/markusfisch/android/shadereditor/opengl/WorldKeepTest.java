@@ -416,6 +416,8 @@ public class WorldKeepTest {
 		var build = screen.engine.runtime;
 		assertTrue(look.now(build.looksAt(), keep, build.stateTurn(), null,
 				false, null, build.looksAtWorld()));
+		// With no room for pages the window stands until that is stored.
+		keep.settle();
 		draw(6);
 		WorldTest.assertAt(screen, 0, 0);
 		keep.settle();
