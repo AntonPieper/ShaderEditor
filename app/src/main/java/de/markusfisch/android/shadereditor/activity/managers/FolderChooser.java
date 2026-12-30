@@ -5,6 +5,7 @@ import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -74,6 +75,8 @@ final class FolderChooser {
 	}
 
 	private static final float MAX_HEIGHT = .9f;
+	// The title's 22 sp, a third larger.
+	private static final float TITLE_MAX_DP = 22 * 1.3f;
 
 	private final BottomSheetDialog dialog;
 	private final FolderBrowser browser;
@@ -325,6 +328,11 @@ final class FolderChooser {
 		dialog.setTitle(text);
 		TextView title = view.findViewById(R.id.chooser_title);
 		title.setText(text);
+		// A heading needs no more than this: at twice the size it took
+		// three lines, and the list was one row.
+		title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.min(
+				title.getTextSize(), TITLE_MAX_DP *
+						title.getResources().getDisplayMetrics().density));
 		title.setVisibility(View.VISIBLE);
 		ViewCompat.setAccessibilityHeading(title, true);
 	}

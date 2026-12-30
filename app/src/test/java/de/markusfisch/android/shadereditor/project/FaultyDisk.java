@@ -311,9 +311,11 @@ final class FaultyDisk implements Disk {
 
 	@Override
 	public InputStream open(File file) throws IOException {
-		// The check of a journal is a read like any other.
+		// The check of a journal is a read like any other, and the path a
+		// history is of.
 		String name = file.getName();
-		return name.contains(".journal") || name.endsWith(".replaced")
+		return name.contains(".journal") || name.endsWith(".replaced") ||
+				name.endsWith(".history") || name.endsWith(".read")
 				? new ByteArrayInputStream(read(file, Long.MAX_VALUE))
 				: disk.open(file);
 	}
