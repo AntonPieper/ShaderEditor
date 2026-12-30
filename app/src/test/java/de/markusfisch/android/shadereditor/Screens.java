@@ -16,6 +16,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -109,6 +110,25 @@ public final class Screens extends ExternalResource {
 				.<Object>getField(screen.get(), "shaderViewManager"),
 				"endBuild");
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	/**
+	 * Run until no thread of the app has work and nothing is due here. What
+	 * a screen shows of an opened file comes from reads that answer late, as
+	 * the row of its files does.
+	 */
+	public static void settle(ActivityController<?> screen) {
+		ShadowLooper main = Shadows.shadowOf(Looper.getMainLooper());
+		do {
+			main.idle();
+			Object queue = ReflectionHelpers.getStaticField(Projects.class,
+					"QUEUE");
+			Object looks = ReflectionHelpers.getStaticField(ReflectionHelpers
+					.loadClass(Screens.class.getClassLoader(),
+							"de.markusfisch.android.shadereditor.activity" +
+									".managers.FolderSource"), "LOOKS");
+			finishThreads(List.of(screen.get(), queue, looks));
+		} while (!main.isIdle());
 	}
 
 	private static Object library(ActivityController<?> screen) {

@@ -774,6 +774,8 @@ public class LastOpenedScreenTest {
 		} catch (InterruptedException | ExecutionException e) {
 			throw new AssertionError(e);
 		}
+		// The row of the open file's folder, and what a tap reads.
+		Screens.finish((ExecutorService) FolderSource.LOOKS);
 		main.poll(1);
 		main.idle();
 	}

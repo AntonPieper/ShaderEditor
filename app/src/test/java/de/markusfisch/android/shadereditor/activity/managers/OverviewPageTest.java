@@ -62,6 +62,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -3287,6 +3288,8 @@ public class OverviewPageTest {
 					"READER"));
 			Screens.finish(ReflectionHelpers.getField(field(field(
 					screen.get(), "screen"), "drawer"), "listings"));
+			// The row of the open file's folder, and what a tap reads.
+			Screens.finish((ExecutorService) FolderSource.LOOKS);
 			readPictures();
 			Shadows.shadowOf(Looper.getMainLooper())
 					.idleFor(Duration.ofMillis(60));
