@@ -53,6 +53,7 @@ import de.markusfisch.android.shadereditor.widget.ShaderView;
 // as Android keeps every list it shows.
 public final class Screens extends ExternalResource {
 	private final List<ActivityController<?>> built = new ArrayList<>();
+	private static final List<Object> held = new ArrayList<>();
 
 	public <T extends Activity> ActivityController<T> build(Class<T> type) {
 		return build(type, null);
@@ -126,6 +127,14 @@ public final class Screens extends ExternalResource {
 			finishThreads(screen);
 			still = main.isIdle() ? still + 1 : 0;
 		}
+	}
+
+	/**
+	 * threads have a job that ends only when the test lets it: no wait here
+	 * is for them, until the test is over.
+	 */
+	public static void holdBack(Object threads) {
+		held.add(threads);
 	}
 
 	/** What each of the app's threads was given is done. */
@@ -295,6 +304,7 @@ public final class Screens extends ExternalResource {
 	// list of them goes out of date.
 	public static void finishThreads(Collection<?> roots) {
 		Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+		seen.addAll(held);
 		Deque<Object> next = new ArrayDeque<>(roots);
 		while (!next.isEmpty()) {
 			Object object = next.pop();
@@ -358,6 +368,7 @@ public final class Screens extends ExternalResource {
 
 	@Override
 	protected void before() {
+		held.clear();
 		forgetProjects();
 		forgetAdded();
 		forgetMessages();

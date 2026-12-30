@@ -71,6 +71,8 @@ public class CommunitySearchTest extends DrawerOnScreen {
 		file("water.frag", "void main() {}\n", 1);
 		Catalog catalog = ReflectionHelpers.getField(drawer.others(),
 				"catalog");
+		// The site may answer late.
+		Screens.holdBack(ReflectionHelpers.getField(catalog, "threads"));
 		Catalog.Opening opening = ReflectionHelpers.getField(catalog,
 				"opening");
 		ReflectionHelpers.setField(catalog, "opening",
