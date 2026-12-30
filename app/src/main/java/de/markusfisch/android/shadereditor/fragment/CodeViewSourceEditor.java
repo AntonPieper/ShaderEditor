@@ -1029,7 +1029,7 @@ final class CodeViewSourceEditor {
 	 */
 	public boolean applyFix(@NonNull ProjectDiagnostic error, int index) {
 		if (error.severity() == ProjectDiagnostic.Severity.WARNING) {
-			return fixes.applyToWarning(error.message());
+			return fixes.applyToWarning(error.message(), index);
 		}
 		int line = marks.lineOf(error.line() - 1, error.message());
 		if (line >= 0) {
@@ -1289,7 +1289,8 @@ final class CodeViewSourceEditor {
 			String converted = now == converting || converting != null &&
 					source.equals(converting.toString())
 					? null
-					: ShaderToySource.convert(document, source, inserted);
+					: ShaderToySource.convert(document, source, inserted,
+					projectMode);
 			if (converted != null) {
 				converting = now;
 				view.bringCaretIntoView();

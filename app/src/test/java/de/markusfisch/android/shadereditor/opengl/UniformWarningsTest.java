@@ -337,6 +337,18 @@ public class UniformWarningsTest {
 	}
 
 	@Test
+	public void aChannelNobodyWiredIsSaidToBeSo() {
+		var warnings = UniformWarnings.check(
+				List.of(uniform("iChannel0", GLES20.GL_SAMPLER_2D)),
+				UniformTable.BUILTINS, Set.of(), UniformWarnings.ADD_INPUT,
+				"uniform sampler2D iChannel0;\n", null);
+		assertEquals("iChannel0 is not connected",
+				warnings.get(0).message());
+		assertEquals("iChannel0",
+				UniformWarnings.unattached(warnings.get(0).message()));
+	}
+
+	@Test
 	public void warningsNeverMakeErrors() {
 		var warnings = UniformWarnings.check(
 				List.of(uniform("tmie", GLES20.GL_FLOAT),

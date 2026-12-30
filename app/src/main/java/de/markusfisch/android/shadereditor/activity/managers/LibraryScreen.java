@@ -2475,7 +2475,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void replace(@NonNull String sampler) {
-						links.attachInput(sampler);
+						links.attachInput(sampler, false);
 					}
 				});
 	}

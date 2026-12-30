@@ -1,5 +1,20 @@
 package de.markusfisch.android.shadereditor.fragment;
 
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.ProjectLimits;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
+import de.markusfisch.android.shadereditor.project.BuiltinNames;
+import static org.junit.Assert.assertTrue;
+import org.junit.rules.TemporaryFolder;
+import org.junit.Rule;
+import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
+import java.io.IOException;
+import java.io.File;
 import static org.junit.Assert.assertEquals;
 
 import android.app.Application;
@@ -13,6 +28,7 @@ import org.robolectric.annotation.Config;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -24,6 +40,49 @@ import de.markusfisch.android.shadereditor.widget.CodeView;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class FileFixesTest {
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+
+	private ProjectFiles files(String main) {
+		try {
+			File root = folder.newFolder();
+			Files.write(new File(root, "main.frag").toPath(),
+					main.getBytes(StandardCharsets.UTF_8));
+			return new DirectoryProjectFiles(root);
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private static boolean ownPicture(Document document) {
+		return ownPicture(document, Set.of(HostDirective.Format.RGBA8,
+				HostDirective.Format.RGBA16F));
+	}
+
+	// Its own last picture, tapped on the row of iChannel0.
+	private static boolean ownPicture(Document document,
+			Set<HostDirective.Format> drawn) {
+		FileLinks links = (FileLinks) Proxy.newProxyInstance(
+				FileLinks.class.getClassLoader(), new Class<?>[]{FileLinks.class},
+				(proxy, method, args) -> switch (method.getName()) {
+					case "canAttachInput" -> true;
+					case "drawnFormats" -> drawn;
+					default -> null;
+				});
+		return new FileFixes(RuntimeEnvironment.getApplication(),
+				new FileFixes.Host() {
+					@Override
+					public FileLinks links() {
+						return links;
+					}
+
+					@Override
+					public Document document() {
+						return document;
+					}
+				}, null).applyToWarning("iChannel0 is not connected", 0);
+	}
+
 	@Test
 	public void cutsTheNameButNotUseOrTheExtension() {
 		CodeView.Fix fix = FileFixes.use("Use lib/sdf_shapes.glsl",
@@ -41,6 +100,63 @@ public class FileFixesTest {
 		// A dot that starts a name is no extension.
 		CodeView.Fix hidden = FileFixes.use("Use .hidden", ".hidden");
 		assertEquals("Use .hidden".length(), hidden.cutEnd());
+	}
+
+	// A value in alpha, a negative speed, a count above 1.
+	@Test
+	public void theOwnLastPictureKeepsWhatABufferKeeps() {
+		for (String state : new String[]{
+				"c = vec4(0.0, 0.0, 0.0, p.a * 0.99);",
+				"c = vec4(p.x - 0.01);",
+				"c = vec4(p.x + 1.0);"}) {
+			String code = "void mainImage(out vec4 c, in vec2 f) {\n\tvec4 p = " +
+					"texelFetch(iChannel0, ivec2(f), 0);\n\t" + state + "\n}\n";
+			String tab = ShaderToyProject.tab(code, false, null).text();
+			Document document = new Document(Text.of(tab));
+			assertTrue(ownPicture(document));
+
+			RenderPlan plan = Preparation.prepare(
+					files(document.text().toString()),
+					ProjectPath.of("main.frag"), ProjectLimits.DEFAULT,
+					BuiltinNames.ALL).plan();
+			RenderPlan.Pass pass = plan.passes().get(0);
+			assertEquals(HostDirective.Format.RGBA16F,
+					plan.format(0, 0));
+			assertTrue(pass.inputs().toString(),
+					pass.inputs().toString().contains("PREVIOUS"));
+			assertTrue(document.text().toString().contains(
+					"shaderToyColor = color;"));
+			document.undo();
+			assertEquals(tab, document.text().toString());
+		}
+	}
+
+	// A file that is no longer as the conversion wrote it gets the input.
+	@Test
+	public void aChangedFileGetsOnlyItsOwnPictureAsInput() {
+		String changed = ShaderToyProject.tab("void mainImage(out vec4 c, " +
+				"in vec2 f) { c = texture(iChannel0, f); }\n", false, null)
+				.text().replace("vec4(color.rgb, 1.0);", "color.bgra;");
+		Document document = new Document(Text.of(changed));
+		assertTrue(ownPicture(document));
+		assertEquals(changed.replace("uniform sampler2D iChannel0;",
+				"#pragma se input self frame=previous filter=linear\n" +
+						"uniform sampler2D iChannel0;"),
+				document.text().toString());
+	}
+
+	@Test
+	public void whereHalfFloatsAreNotDrawnTheShaderStaysAsItWas() {
+		String tab = ShaderToyProject.tab("void mainImage(out vec4 c, " +
+				"in vec2 f) { c = texture(iChannel0, f); }\n", false, null)
+				.text();
+		Document document = new Document(Text.of(tab));
+		assertTrue(ownPicture(document,
+				Set.of(HostDirective.Format.RGBA8)));
+		assertEquals(tab.replace("uniform sampler2D iChannel0;",
+				"#pragma se input self frame=previous filter=linear\n" +
+						"uniform sampler2D iChannel0;"),
+				document.text().toString());
 	}
 
 	@Test

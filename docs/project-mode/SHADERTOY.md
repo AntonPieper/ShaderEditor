@@ -8,7 +8,7 @@ Status: design for the offline import decided on 2026-11-15. Nothing here uses t
 - **What it becomes.** Image is `main.frag`. Buffer A to D are `bufferA.frag` to `bufferD.frag`. Common is `common.glsl`, included by every pass. The author's code is not edited: the import puts its lines above it, as ShaderToy does.
 - **What it is honest about.** Whatever cannot be carried over is named three times: in a dialog right after the import, in the folder's `README.md`, and in a comment at the line. Nothing is replaced by a guess. A missing texture reads black and says so.
 - **What is not supported.** ShaderToy's own pictures, cubemaps, volumes, music and videos (the app does not ship or fetch them), the keyboard, the webcam, the microphone, sound output, cubemap passes.
-- **Pasting a single tab** works as it does today.
+- **Pasting or sharing a single tab** writes what the import writes for a tab; a channel is not connected until a tap says what it reads.
 - **Frame time.** `iTimeDelta` and `iFrameRate` are two builtins of the app, `timeDelta` and `frameRate`, with ShaderToy's rules; every shader may use them.
 - **Checked against the site itself.** The mapping was read in the script ShaderToy's own pages run, in a browser, without a login or a key (2026-11-15). Section 7 says what that covered and what is still unverified.
 - **Several tabs without JSON** (copying each tab's code on the phone) need a small form in the New sheet. The converter for it is built and tested; the form is not wanted (section 8).
@@ -194,7 +194,7 @@ It stands above the code, as on the site, so that a macro of the shader (`#defin
 
 The app neither ships nor fetches ShaderToy's media: their licence is not known (the research could not read it), and fetching is network use.
 
-Such a channel is declared without an input. The engine then gives it an empty texture that reads black, and warns by itself: "Nothing provides iChannel1, so it reads black; attach an image to it with #pragma se input "path"". The project builds and runs.
+Such a channel is declared without an input. The engine then gives it an empty texture that reads black, and warns by itself: "iChannel1 is not connected". The project builds and runs.
 
 Above the declaration the import leaves what it knows and a line ready to be switched on:
 
@@ -317,7 +317,11 @@ What a text is, is told from its content (SPEC 2.1), never from a name: it is Sh
 
 The app is offered for `.json` files (types `application/json`, `text/json`) only in builds that have project mode on.
 
-**Today's paste of one tab** works as before: text that defines `mainImage` and no `main`, put into a shader of the library's root, is wrapped in one step that Undo takes back. It reads the same table of inputs, so `iTimeDelta` and `iFrameRate` are renamed to `timeDelta` and `frameRate` there too. Release builds have only this, as before. In a folder, the error row of such a file offers **Convert from Shadertoy**, which writes the file as the import writes a tab, above, with one difference: it does not know what a channel reads, so it only declares it and the engine's warning says it reads black. Where `common.glsl` stands beside the file, it is included as the import includes it, with the inputs it names.
+**Paste or Share of one tab.** In project mode, text that defines `mainImage` and no `main` (pasted into a shader of the library's root, or shared) is written as the import writes a tab (2.5): `#version 300 es`, its precisions and inputs, the code untouched, one Undo. The error row's **Convert from Shadertoy** writes the same, with `common.glsl` included where it stands beside the file. Release builds keep their old wrapping in GLSL ES 1.00. A `#version` line of the tab's own is dropped; `texture2D` and `textureCube` of older tabs are defined as `texture`.
+
+**A channel nobody wired** reads black and draws. Its row says "iChannel0 is not connected" and offers **Its own last picture** (`#pragma se input self frame=previous filter=linear`; on ShaderToy only a buffer reads that, so where the lines of the conversion still stand the file is written as a buffer too: `format=rgba16f` and the alpha as drawn, which the screen and the thumbnail ignore), **Picture…** and **Shader…** (the pages of Add to shader), each one Undo; a `samplerCube` only **Picture…** (a pasted channel is one where only `textureCube` reads it). The format is written only where the phone draws `rgba16f`. A channel the tab declares itself is not declared again. Nothing is asked at the paste.
+
+Such a picture starts as (0, 0, 0, 1), not ShaderToy's (0, 0, 0, 0): another start needs a second file (`initial="empty.frag"`), which a tap does not make.
 
 ## 5. Not done, and why
 
