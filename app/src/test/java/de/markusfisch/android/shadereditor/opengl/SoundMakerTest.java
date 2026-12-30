@@ -1362,8 +1362,8 @@ public class SoundMakerTest {
 		opening = ended::acquireUninterruptibly;
 		var engine = shows(READS_HEAT);
 		sound.end();
+		assertTrue(engine.runtime.handedOn().isLeft());
 		ended.release();
 		contextClosed.acquireUninterruptibly();
-		assertTrue(engine.runtime.handedOn().isLeft());
 	}
 }

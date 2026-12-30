@@ -134,6 +134,12 @@ final class SoundMaker {
 		player.wake();
 	}
 
+	// Any thread. Its own ends once it is through with what it does.
+	void end() {
+		player.end();
+		leaveOffered();
+	}
+
 	// It was not taken, and is not going to be.
 	private synchronized void leaveOffered() {
 		if (offered != null && offered.copies != null) {
@@ -212,7 +218,6 @@ final class SoundMaker {
 				make(first);
 			}
 		}
-		leaveOffered();
 		sources.stop();
 		release(next);
 		release(current);

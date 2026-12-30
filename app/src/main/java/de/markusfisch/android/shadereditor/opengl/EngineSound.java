@@ -125,7 +125,7 @@ final class EngineSound implements SoundTexture.Samples {
 	// Nothing draws any more.
 	synchronized void end() {
 		if (maker != null) {
-			maker.player.end();
+			maker.end();
 			maker = null;
 		}
 	}
