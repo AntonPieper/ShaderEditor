@@ -133,8 +133,18 @@ public class NavigationManager {
 	 */
 	public void shareArchive(@NonNull Uri uri, @Nullable String says,
 			@Nullable Bundle more) {
+		shareFile(uri, "application/zip", says, more);
+	}
+
+	/** The same of a picture. */
+	public void sharePicture(@NonNull Uri uri) {
+		shareFile(uri, "image/png", null, null);
+	}
+
+	private void shareFile(@NonNull Uri uri, @NonNull String type,
+			@Nullable String says, @Nullable Bundle more) {
 		Intent intent = new Intent(Intent.ACTION_SEND)
-				.setType("application/zip")
+				.setType(type)
 				.putExtra(Intent.EXTRA_STREAM, uri)
 				.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 		// The grant goes by this, also through the chooser.

@@ -70,7 +70,8 @@ public class ShareRefusalTest {
 		});
 		until("the library", () -> projects.libraryKey() != null);
 		share = new LibraryShare(activity, holds,
-				new NavigationManager(activity), () -> null);
+				new NavigationManager(activity), () -> null,
+				new NoPreview());
 	}
 
 	private void write(String path, byte[] bytes) {

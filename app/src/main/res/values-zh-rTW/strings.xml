@@ -1040,6 +1040,9 @@
 	<string name="share_unticked_message">未勾選，但已勾選的著色器會讀取：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
 	<string name="share_more_files">新增更多檔案</string>
+	<string name="share_as_code">程式碼</string>
+	<string name="share_as_zip">ZIP 檔案</string>
+	<string name="share_as_picture">圖片</string>
 	<string name="share_named">分享 %1$s</string>
 	<string name="share_needed">%1$s 需要的檔案</string>
 	<string name="share_not_there">缺少或無法傳送</string>
