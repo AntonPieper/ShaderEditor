@@ -119,6 +119,16 @@ public final class KeptStore implements PictureStore.Follower {
 		boolean is(File place, long bytes);
 	}
 
+	/** A world takes more than a file to be sent may have. */
+	public static final class TooLarge extends IOException {
+		/** In MiB. */
+		public static final long MOST = SharedState.MOST_WORLD >> 20;
+
+		private TooLarge() {
+			super("the world is too large to be sent");
+		}
+	}
+
 	/** Written by a newer app: it is left as it is. */
 	static final class Newer extends IOException {
 		private Newer() {
@@ -349,6 +359,21 @@ public final class KeptStore implements PictureStore.Follower {
 				.entrySet()) {
 			if (!names.contains(value.getKey())) {
 				continue;
+			}
+			if (KeptWorld.isWorld(value.getKey())) {
+				var world = world(place, value.getValue());
+				long bytes = 0;
+				for (Value page : world != null ? world.pages().values()
+						: List.<Value>of()) {
+					bytes += new File(place, page.content).length();
+				}
+				if (bytes > SharedState.MOST_WORLD) {
+					throw new TooLarge();
+				} else if (world != null) {
+					for (Value page : world.pages().values()) {
+						export(place, page, folder);
+					}
+				}
 			}
 			export(place, value.getValue(), folder);
 			values.put(value.getKey(), value.getValue());

@@ -99,10 +99,9 @@ final class StateArrival {
 		Map<String, KeptStore.Value> values = new LinkedHashMap<>();
 		for (Map.Entry<String, KeptStore.Value> value :
 				state.values().entrySet()) {
-			String name = value.getKey();
-			int end = name.indexOf('\n');
-			values.put(under + moved(name.substring(0, end), unit, there) +
-					name.substring(end), value.getValue());
+			values.put(KeptStore.renamed(value.getKey(), file ->
+					ProjectPath.of(under + moved(file.toString(), unit,
+							there))), value.getValue());
 		}
 		return new Place(examples, ProjectPath.of(
 				under + moved(state.entry().toString(), unit, there)), values,

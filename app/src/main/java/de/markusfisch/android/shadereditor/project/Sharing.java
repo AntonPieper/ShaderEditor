@@ -477,10 +477,20 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			String key = value.getKey();
 			// A pass that does not go along takes nothing along.
 			if (files.containsKey(key.substring(0, key.indexOf('\n')))) {
-				values.put(in + key, value.getValue());
-				String at = SharedState.FOLDER + value.getValue().content();
-				pictures.put(at, value.getValue());
-				zipped.put(at, null);
+				values.put(KeptStore.renamed(key,
+						file -> ProjectPath.of(in + file)), value.getValue());
+				List<KeptStore.Value> pieces = new ArrayList<>();
+				pieces.add(value.getValue());
+				KeptWorld world = KeptWorld.isWorld(key)
+						? KeptWorld.parse(state.picture(value.getValue())) : null;
+				if (world != null) {
+					pieces.addAll(world.pages().values());
+				}
+				for (KeptStore.Value piece : pieces) {
+					String at = SharedState.FOLDER + piece.content();
+					pictures.put(at, piece);
+					zipped.put(at, null);
+				}
 			}
 		}
 		if (values.isEmpty()) {
