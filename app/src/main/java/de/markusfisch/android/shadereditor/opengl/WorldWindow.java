@@ -475,6 +475,12 @@ final class WorldWindow {
 		return takeSave();
 	}
 
+	// A look at all that is kept begins: where that gives nothing, the next
+	// one waits for its time.
+	void beginsLook() {
+		pages.ask();
+	}
+
 	// In strips across the window, so that no piece of memory is large.
 	@NonNull
 	private List<Strip> beginLook() {
@@ -737,6 +743,7 @@ final class WorldWindow {
 			return false;
 		}
 		drop();
+		// Each is another output, so none is there twice.
 		if (kept.layers.size() == layers.size() &&
 				kept.layers.containsAll(layers)) {
 			layers = kept.layers;

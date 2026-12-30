@@ -1456,20 +1456,7 @@ public class KeepTest extends StateFixture {
 	@Test
 	@Config(sdk = 23)
 	public void aFullWorldIsWrittenAgainAfterAFailure() throws Exception {
-		device.copiesTexels = false;
-		startApp(world(), 3);
-		var shaders = (ShaderSwap<?, ?>) ReflectionHelpers.getField(engine,
-				"shaders");
-		var window = ((PlanRuntime) shaders.current()).looksAtWorld().window();
-		// As in the app, with less memory.
-		var pages = new WorldPages(window.layers(), 1, 1 << 17, run.keep);
-		ReflectionHelpers.setField(window, "pages", pages);
-		var pixels = new byte[4 * 65536];
-		new Random(37).nextBytes(pixels);
-		pages.put(new WorldWindow.Part(256, 0, 256, 256), pixels, () -> {
-		});
-		afterPages();
-		assertTrue(pages.isBehind());
+		var pages = fullWorld();
 		storage.fails = true;
 		write("rgba8", 4 * 2, completed());
 		// At once, as the window stands.
@@ -1485,6 +1472,43 @@ public class KeepTest extends StateFixture {
 		afterPages();
 		assertFalse(pages.isBehind());
 		assertTrue(KeptWorld.isIn(storage.stored.keySet()));
+	}
+
+	// Each would wait for the GPU, for nothing.
+	@Test
+	@Config(sdk = 23)
+	public void aFullWorldThatCannotBeReadIsNotReadInEveryFrame()
+			throws Exception {
+		fullWorld();
+		device.readsBack = false;
+		int before = run.keep.nextLook();
+		ReflectionHelpers.setField(engine, "looked", now);
+		long start = now;
+		for (int i = 0; i < 40; ++i) {
+			frame();
+		}
+		int looks = run.keep.nextLook() - before - 1;
+		// The first at once, then one a second, as nothing is written.
+		assertTrue(looks + " in " + (now - start), looks > 1 &&
+				looks <= 1 + (now - start) / SECOND);
+	}
+
+	private WorldPages fullWorld() throws Exception {
+		device.copiesTexels = false;
+		startApp(world(), 3);
+		var shaders = (ShaderSwap<?, ?>) ReflectionHelpers.getField(engine,
+				"shaders");
+		var window = ((PlanRuntime) shaders.current()).looksAtWorld().window();
+		// As in the app, with less memory.
+		var pages = new WorldPages(window.layers(), 1, 1 << 17, run.keep);
+		ReflectionHelpers.setField(window, "pages", pages);
+		var pixels = new byte[4 * 65536];
+		new Random(37).nextBytes(pixels);
+		pages.put(new WorldWindow.Part(256, 0, 256, 256), pixels, () -> {
+		});
+		afterPages();
+		assertTrue(pages.isBehind());
+		return pages;
 	}
 
 	private static void afterPages() throws Exception {

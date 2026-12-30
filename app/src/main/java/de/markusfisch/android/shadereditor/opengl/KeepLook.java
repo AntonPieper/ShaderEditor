@@ -87,6 +87,9 @@ final class KeepLook {
 		if (parts.isEmpty() && world == null) {
 			return true;
 		}
+		if (world != null) {
+			world.window.beginsLook();
+		}
 		parts = with(parts, shot);
 		long all = 0;
 		for (var part : parts) {
@@ -201,6 +204,9 @@ final class KeepLook {
 	boolean now(@NonNull List<Part> parts, @NonNull Keep keep, int turn,
 			@Nullable List<ShaderState.Past> pasts, boolean needed,
 			@Nullable GlTexture2D shot, @Nullable World world) {
+		if (world != null) {
+			world.window.beginsLook();
+		}
 		int era = keep.era();
 		int number = keep.nextLook(turn);
 		var found = new LinkedHashMap<String, byte[]>();

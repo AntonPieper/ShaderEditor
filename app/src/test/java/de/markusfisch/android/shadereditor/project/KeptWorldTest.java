@@ -442,6 +442,25 @@ public class KeptWorldTest {
 		}
 	}
 
+	// A renamed pass can leave a world with two outputs of one name.
+	@Test
+	public void outputsOfOneNameAreCounted() {
+		String a = "\nPond/a.frag\nc R8 1";
+		String b = "\nPond/b.frag\nc R8 1";
+		var names = new ArrayList<String>();
+		for (String said : new String[]{a, a + a, a + b, a + a + b,
+				a + b + b}) {
+			names.add(KeptWorld.name("Pond/cells.frag", "4x4 of 64x64 1" +
+					said));
+		}
+		for (String name : names) {
+			for (String other : names) {
+				assertEquals(name.equals(other), KeptWorld.isSame(name, other));
+			}
+			assertEquals(name, KeptWorld.among(names, name));
+		}
+	}
+
 	// The one that moved is the newer, wherever it stands in the list.
 	@Test
 	public void aRenameOverAWorldOfAnotherOrderLeavesOne() {

@@ -205,13 +205,18 @@ final class WorldPages {
 				unsaved > limit / 2;
 	}
 
+	// A look begins, whatever comes of it.
+	void ask() {
+		asked = true;
+	}
+
 	// All as it is after what was put in so far, with the window at x and y.
 	// Between two pages others get their turn.
 	@NonNull
 	Save save(int x, int y, int width, int height) {
 		var save = new Save();
 		save.of = this;
-		asked = true;
+		ask();
 		worker.execute(() -> {
 			while (saving != null) {
 				saveOne();

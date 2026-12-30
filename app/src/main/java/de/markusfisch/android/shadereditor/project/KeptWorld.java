@@ -6,10 +6,9 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 
 import de.markusfisch.android.shadereditor.project.KeptStore.Value;
@@ -45,13 +44,15 @@ public record KeptWorld(int x, int y, int width, int height, int side,
 				parts(name).equals(parts(other));
 	}
 
-	// The file and size, and of each output its file and what it is.
-	private static Set<String> parts(String name) {
+	// The file and size, and of each output its file and what it is, sorted.
+	// Two may be alike, once a pass has the name of a deleted one.
+	private static List<String> parts(String name) {
 		String[] lines = name.split("\n", -1);
-		Set<String> parts = new HashSet<>();
+		List<String> parts = new ArrayList<>();
 		for (int i = 0; i + 1 < lines.length; i += 2) {
 			parts.add(lines[i] + "\n" + lines[i + 1]);
 		}
+		Collections.sort(parts);
 		return parts;
 	}
 
