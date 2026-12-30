@@ -684,9 +684,10 @@ public class ChoosingTest extends DrawerOnScreen {
 		in(3);
 		view(R.id.navigation_search).performClick();
 		((TextView) view(R.id.navigation_search_field)).setText("two");
+		// First by name; the word stands in the code of some examples too.
 		Screens.until("found", () -> {
 			work();
-			return names().size() == 1;
+			return !names().isEmpty() && names().get(0).startsWith("two");
 		});
 		hold(names().get(0));
 		assertOffers(true, true, true, true, true);

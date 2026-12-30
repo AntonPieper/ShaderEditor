@@ -478,8 +478,14 @@
 	<string name="nav_search_stopped">Suche angehalten</string>
 	<string name="search_none">Nichts hier passt zu „%1$s“</string>
 	<string name="nav_search_none">Nichts gefunden zu „%1$s“</string>
-	<string name="nav_search_what">Durchsucht deine Shader und Entdecken: Namen, Ordner und Wörter wie Wasser, Tippen oder Ton.</string>
+	<string name="nav_search_code">Im Code</string>
+	<string name="nav_search_none_code">Nichts zu „%1$s“ in Namen, Wörtern und Code</string>
+	<string name="nav_search_what">Durchsucht deine Shader und Entdecken: Namen, Ordner, Wörter wie Wasser, Berührung oder Ton und den Code.</string>
 	<string name="nav_search_cut">Zu viele Dateien: Nur die nächstgelegenen wurden durchsucht</string>
+	<plurals name="nav_search_more_lines">
+		<item quantity="one">%d weitere Zeile</item>
+		<item quantity="other">%d weitere Zeilen</item>
+	</plurals>
 	<plurals name="nav_search_copies">
 		<item quantity="one">Auch in %d weiteren Shader</item>
 		<item quantity="other">Auch in %d weiteren Shadern</item>
@@ -656,6 +662,20 @@
 	<string name="library_left">die Einstellungen wurden geschlossen; wähle die Datei erneut</string>
 	<string name="library_database_in_settings">Das ist eine Datenbanksicherung einer älteren Version: Importiere sie in den Einstellungen</string>
 	<string name="look_up">Doku</string>
+	<string name="comment_out">Auskommentieren</string>
+	<string name="comment_in">Einkommentieren</string>
+	<string name="a11y_lines_outdent">Zeilen ausrücken</string>
+	<string name="a11y_lines_indent">Zeilen einrücken</string>
+	<string name="a11y_lines_up">Zeilen nach oben</string>
+	<string name="a11y_lines_down">Zeilen nach unten</string>
+	<string name="a11y_lines_signs">Zeichen zeigen</string>
+	<string name="a11y_lines_tools">Zeilenwerkzeuge zeigen</string>
+	<string name="a11y_lines_commented_out">Zeilen auskommentiert</string>
+	<string name="a11y_lines_commented_in">Zeilen einkommentiert</string>
+	<string name="a11y_lines_outdented">Zeilen ausgerückt</string>
+	<string name="a11y_lines_indented">Zeilen eingerückt</string>
+	<string name="a11y_lines_moved_up">Zeilen nach oben verschoben</string>
+	<string name="a11y_lines_moved_down">Zeilen nach unten verschoben</string>
 	<string name="a11y_look_up">Doku zu %1$s</string>
 	<string name="a11y_doc_source">Quelltext zeigen</string>
 	<string name="a11y_doc_write">hier schreiben</string>

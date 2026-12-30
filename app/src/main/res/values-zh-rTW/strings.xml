@@ -451,8 +451,13 @@
 	<string name="nav_search_stopped">已停止搜尋</string>
 	<string name="search_none">沒有符合「%1$s」的內容</string>
 	<string name="nav_search_none">找不到“%1$s”</string>
-	<string name="nav_search_what">在你的著色器與「探索」中搜尋：名稱、資料夾，以及水、觸控或聲音等詞。</string>
+	<string name="nav_search_code">程式碼中</string>
+	<string name="nav_search_none_code">在名稱、詞語和程式碼中找不到「%1$s」</string>
+	<string name="nav_search_what">搜尋你的著色器和探索：名稱、資料夾、水、觸控、聲音等詞語，以及程式碼。</string>
 	<string name="nav_search_cut">檔案過多：只搜尋了最近的部分</string>
+	<plurals name="nav_search_more_lines">
+		<item quantity="other">另有 %d 行</item>
+	</plurals>
 	<plurals name="nav_search_copies">
 		<item quantity="other">另有 %d 個著色器包含</item>
 	</plurals>
@@ -622,6 +627,20 @@
 	<string name="library_left">設定已關閉，請重新選擇檔案</string>
 	<string name="library_database_in_settings">這是舊版本的資料庫備份：請在設定中匯入</string>
 	<string name="look_up">查詢</string>
+	<string name="comment_out">註解</string>
+	<string name="comment_in">取消註解</string>
+	<string name="a11y_lines_outdent">減少縮排</string>
+	<string name="a11y_lines_indent">增加縮排</string>
+	<string name="a11y_lines_up">上移行</string>
+	<string name="a11y_lines_down">下移行</string>
+	<string name="a11y_lines_signs">顯示符號</string>
+	<string name="a11y_lines_tools">顯示行工具</string>
+	<string name="a11y_lines_commented_out">已註解所選行</string>
+	<string name="a11y_lines_commented_in">已取消註解</string>
+	<string name="a11y_lines_outdented">已減少縮排</string>
+	<string name="a11y_lines_indented">已增加縮排</string>
+	<string name="a11y_lines_moved_up">已上移</string>
+	<string name="a11y_lines_moved_down">已下移</string>
 	<string name="a11y_look_up">查詢 %1$s</string>
 	<string name="a11y_doc_source">顯示原始文字</string>
 	<string name="a11y_doc_write">在此書寫</string>

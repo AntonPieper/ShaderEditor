@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Explore;
+import de.markusfisch.android.shadereditor.navigation.CodeSearch;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
 import de.markusfisch.android.shadereditor.navigation.Kept;
@@ -79,10 +80,23 @@ final class GoToFile {
 	// their tags say is told.
 	static final int TAGGED = 256 * 1024;
 	private static final int BATCH = 100;
+	// At most so often what was found in the texts so far is shown.
+	private static final long TELL_MILLIS = 300;
 	// So long what Explore holds waits for mine, which goes above it. What
 	// comes later goes below: a slow folder holds nothing back. A test has
 	// it wait until it says.
 	static long WAIT_MILLIS = 700;
+
+	// A place read, with the files of it that are read for their words and
+	// those saved since they were listed.
+	private record Source(Finding.Root root, OpenProject project,
+			List<OpenProject.Item> files, Map<String, Long> touched) {
+		// The order it is searched in: mine, the folder shown, which can be
+		// slow to read, the examples.
+		private int rank() {
+			return root.explore() ? 2 : root.here() != null ? 1 : 0;
+		}
+	}
 
 	// One reading of the folders, and the projects it holds open.
 	private static final class Walk {
@@ -111,6 +125,20 @@ final class GoToFile {
 		private final AtomicInteger read = new AtomicInteger();
 		private boolean cut;
 		private volatile boolean stopped;
+		// The places searched for their text, those of mine that are still
+		// read, and which are the examples'.
+		private final List<Source> sources = new ArrayList<>();
+		private final Set<String> explores = new HashSet<>();
+		private int mine;
+		// The search of the texts for one query, what it has found so far,
+		// the places it went through, whether it reads now and is done.
+		private volatile CodeSearch code;
+		private String coding;
+		private List<CodeSearch.Hit> hits = List.of();
+		private final Set<Source> searched =
+				Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+		private boolean busy;
+		private boolean coded;
 		// The examples' root, once read, and the list of Community that
 		// was taken beside it.
 		@Nullable
@@ -160,6 +188,8 @@ final class GoToFile {
 	private boolean held;
 	// Enter was pressed: what query names exactly opens once it is found.
 	private boolean entered;
+	// Whether result holds all the files whose text holds its query.
+	private boolean coded;
 	@Nullable
 	private String said;
 	// One typed in the field before a turn.
@@ -224,7 +254,8 @@ final class GoToFile {
 	boolean isSettling() {
 		return walk != null && !query.isEmpty() && settling(walk.stopped,
 				result != null, walk.reading, walk.waiting,
-				walk.found.size() + (held ? 1 : 0));
+				walk.found.size() + (held ? 1 : 0) +
+				(CodeSearch.searches(query) && !coded ? 1 : 0));
 	}
 
 	/**
@@ -376,6 +407,7 @@ final class GoToFile {
 		query = "";
 		result = null;
 		held = false;
+		coded = false;
 		entered = false;
 		said = null;
 		field.setText("");
@@ -502,7 +534,8 @@ final class GoToFile {
 				shaders -> context.getResources().getQuantityString(
 						R.plurals.nav_search_copies, shaders, shaders),
 				shaders -> context.getResources().getQuantityString(
-						R.plurals.nav_search_differ, shaders, shaders)));
+						R.plurals.nav_search_differ, shaders, shaders),
+				context.getString(R.string.nav_search_code)));
 		finding.speak(TagWords.language(Locale.getDefault()));
 		Walk walk = new Walk(finding);
 		this.walk = walk;
@@ -549,6 +582,13 @@ final class GoToFile {
 	private void read(@NonNull Walk walk, @NonNull String id,
 			@NonNull String key, boolean explore, @Nullable String here) {
 		++walk.reading;
+		// It is to be searched too.
+		walk.coded &= !CodeSearch.searches(query);
+		if (explore) {
+			walk.explores.add(id);
+		} else {
+			++walk.mine;
+		}
 		holds.look(id, opened -> {
 			OpenProject project = opened.project();
 			if (walk != this.walk) {
@@ -559,6 +599,7 @@ final class GoToFile {
 			} else if (project == null) {
 				++walk.unread;
 				--walk.reading;
+				walk.mine -= explore ? 0 : 1;
 				ask();
 				return;
 			}
@@ -665,9 +706,17 @@ final class GoToFile {
 						ask();
 					});
 				}
-				tags(walk, root, project, items, reads, place);
+				List<OpenProject.Item> files = readable(root, items, reads);
+				tags(walk, root, project, files, place);
 				handler.post(() -> {
+					// Not the place shown, read before it was known to be
+					// the examples'.
+					if (explore || !walk.explores.contains(id)) {
+						walk.sources.add(new Source(root, project, files,
+								place.touched));
+					}
 					--walk.reading;
+					walk.mine -= explore ? 0 : 1;
 					walk.cut = walk.read.get() > MOST;
 					ask();
 				});
@@ -681,17 +730,17 @@ final class GoToFile {
 		walk.found.add(others.into(walk.finding, walk.examples));
 	}
 
-	// Reads the shader files among items for their tags, off the main
-	// thread. A folder of Android's dialog is read slowly, which reads is
-	// false for: there only the shaders in the folder shown are. What
-	// place keeps of a file that is listed as it was is not read again.
-	private void tags(@NonNull Walk walk, @NonNull Finding.Root root,
-			@NonNull OpenProject project,
-			@NonNull List<OpenProject.Item> items, boolean reads,
-			@NonNull Kept place) {
+	// The shader files among items, whose text is read, in the order in
+	// which they rank, as what is told later comes below what was told
+	// before. A folder of Android's dialog is read slowly, which reads is
+	// false for: there only the shaders in the folder shown are.
+	@NonNull
+	private static List<OpenProject.Item> readable(@NonNull Finding.Root root,
+			@NonNull List<OpenProject.Item> items, boolean reads) {
 		String here = root.here();
+		List<OpenProject.Item> files = new ArrayList<>();
 		if (!reads && here == null) {
-			return;
+			return files;
 		}
 		Set<String> shaderFolders = new HashSet<>();
 		if (!reads) {
@@ -702,21 +751,32 @@ final class GoToFile {
 				}
 			}
 		}
-		// It keeps what it listed: else every file lists its folders again.
-		ProjectStore files = project.files().walk();
-		Map<String, Set<String>> batch = new HashMap<>();
-		// Most shaders have the same few.
-		Map<Set<String>, Set<String>> same = new HashMap<>();
-		// In the order in which they rank, as what is told later comes below
-		// what was told before.
-		List<OpenProject.Item> ordered = new ArrayList<>(items);
-		Collections.sort(ordered, (a, b) -> {
+		for (OpenProject.Item item : items) {
+			if (!item.folder() && Tags.isShader(item.path().toString()) &&
+					(reads || isShown(item.path(), here, shaderFolders))) {
+				files.add(item);
+			}
+		}
+		Collections.sort(files, (a, b) -> {
 			int order = Integer.compare(depth(a), depth(b));
 			return order != 0 ? order : String.CASE_INSENSITIVE_ORDER.compare(
 					a.path().toString(), b.path().toString());
 		});
+		return files;
+	}
+
+	// Reads files for their tags, off the main thread. What place keeps of
+	// a file that is listed as it was is not read again.
+	private void tags(@NonNull Walk walk, @NonNull Finding.Root root,
+			@NonNull OpenProject project,
+			@NonNull List<OpenProject.Item> files, @NonNull Kept place) {
+		// It keeps what it listed: else every file lists its folders again.
+		ProjectStore store = project.files().walk();
+		Map<String, Set<String>> batch = new HashMap<>();
+		// Most shaders have the same few.
+		Map<Set<String>, Set<String>> same = new HashMap<>();
 		int seen = 0;
-		for (OpenProject.Item item : ordered) {
+		for (OpenProject.Item item : files) {
 			if (walk.stopped) {
 				return;
 			}
@@ -725,8 +785,7 @@ final class GoToFile {
 				batch = new HashMap<>();
 			}
 			String path = item.path().toString();
-			if (item.folder() || !Tags.reads(path) ||
-					!reads && !isShown(item.path(), here, shaderFolders)) {
+			if (!Tags.reads(path)) {
 				continue;
 			}
 			// Saved since it was listed: neither its size nor what is kept
@@ -734,10 +793,7 @@ final class GoToFile {
 			boolean saved = place.touched.containsKey(path);
 			Kept.Tagged known = place.tagged.get(path);
 			if (saved || known == null || !known.file().equals(item)) {
-				byte[] text = files.head(item.path(),
-						!saved && item.size() >= 0
-								? (int) Math.min(item.size(), TAGGED)
-								: TAGGED);
+				byte[] text = head(store, item, saved);
 				if (text == null) {
 					continue;
 				}
@@ -763,6 +819,102 @@ final class GoToFile {
 		if (!batch.isEmpty()) {
 			tell(walk, root, batch);
 		}
+	}
+
+	// What of a file is read; saved says that its listed size is not right.
+	@Nullable
+	private static byte[] head(@NonNull ProjectStore store,
+			@NonNull OpenProject.Item item, boolean saved) {
+		return store.head(item.path(), !saved && item.size() >= 0
+				? (int) Math.min(item.size(), TAGGED)
+				: TAGGED);
+	}
+
+	// Searches the text of the files for query, a place at a time as they
+	// are read, mine before the examples, and anew for other words. Off the
+	// main thread, and no further once the query is another or the search
+	// stopped.
+	private void code(@NonNull Walk walk) {
+		if (walk.stopped) {
+			return;
+		}
+		if (!query.equals(walk.coding)) {
+			walk.coding = query;
+			walk.code = new CodeSearch(query);
+			walk.hits = List.of();
+			walk.searched.clear();
+			walk.busy = false;
+			walk.coded = !CodeSearch.searches(query);
+		}
+		if (walk.busy || walk.coded) {
+			return;
+		}
+		Source next = null;
+		for (Source source : walk.sources) {
+			if (!walk.searched.contains(source) &&
+					(!source.root().explore() || walk.mine == 0) &&
+					(next == null || source.rank() < next.rank())) {
+				next = source;
+			}
+		}
+		if (next == null) {
+			if (walk.reading == 0) {
+				walk.coded = true;
+				ask();
+			}
+			return;
+		}
+		walk.busy = true;
+		walk.searched.add(next);
+		Source source = next;
+		CodeSearch search = walk.code;
+		// With what is typed and not saved yet, taken on this thread.
+		ProjectStore store =
+				((ProjectStore) source.project().edited()).walk();
+		List<CodeSearch.Hit> hits = new ArrayList<>(walk.hits);
+		FolderSource.LOOKS.execute(() -> {
+			List<OpenProject.Item> files = new ArrayList<>(source.files());
+			// One's own before the copies of libraries.
+			Collections.sort(files, (a, b) -> Boolean.compare(
+					CodeSearch.isCopy(a.path().toString()),
+					CodeSearch.isCopy(b.path().toString())));
+			long told = SystemClock.uptimeMillis();
+			int toldOf = hits.size();
+			for (OpenProject.Item item : files) {
+				if (walk.stopped || walk.code != search ||
+						hits.size() == CodeSearch.MOST) {
+					break;
+				}
+				byte[] text = head(store, item, source.touched().containsKey(
+						item.path().toString()));
+				CodeSearch.Hit hit = text != null
+						? search.read(source.root(), item, text) : null;
+				if (hit != null) {
+					hits.add(hit);
+				}
+				// What is there shows while the rest of a big one is read.
+				if (hits.size() > toldOf &&
+						SystemClock.uptimeMillis() - told > TELL_MILLIS) {
+					toldOf = hits.size();
+					told = SystemClock.uptimeMillis();
+					tellCode(walk, search, hits, false);
+				}
+			}
+			tellCode(walk, search, hits, true);
+		});
+	}
+
+	private void tellCode(@NonNull Walk walk, @NonNull CodeSearch search,
+			@NonNull List<CodeSearch.Hit> hits, boolean done) {
+		List<CodeSearch.Hit> now = new ArrayList<>(hits);
+		handler.post(() -> {
+			if (walk == this.walk && walk.code == search) {
+				walk.hits = now;
+				walk.busy = !done;
+				walk.coded = now.size() == CodeSearch.MOST;
+				ask();
+			}
+		});
 	}
 
 	private static int depth(@NonNull OpenProject.Item item) {
@@ -860,8 +1012,15 @@ final class GoToFile {
 		walk.found = new ArrayList<>();
 		// All that was read by now is in found or taken already.
 		boolean partial = holds(walk);
+		boolean current = asked.equals(walk.coding);
+		List<CodeSearch.Hit> had = current ? walk.hits : List.of();
+		boolean done = current && walk.coded;
+		// Lines of code come after the examples' names had their time.
+		List<CodeSearch.Hit> hits = partial ? List.of() : had;
+		boolean all = !partial && done;
 		FolderSource.LOOKS.execute(() -> {
 			walk.finding.hold(partial);
+			walk.finding.code(hits);
 			for (Runnable add : found) {
 				add.run();
 			}
@@ -871,10 +1030,15 @@ final class GoToFile {
 				boolean newest = asked.equals(query) && most == shown &&
 						open.equals(opened);
 				if (walk == this.walk && newest) {
-					answered(answer, partial);
+					answered(answer, partial, all);
+					code(walk);
 				}
+				// Or more of the texts was read meanwhile.
 				if (walk == this.walk && (!newest || !walk.found.isEmpty() ||
-						partial && !holds(walk))) {
+						partial && !holds(walk) ||
+						asked.equals(walk.coding) &&
+								(walk.hits != had && !walk.hits.isEmpty() ||
+										walk.coded != done))) {
 					ask();
 				}
 			});
@@ -915,13 +1079,23 @@ final class GoToFile {
 		});
 	}
 
-	private void answered(@NonNull Finding.Result answer, boolean partial) {
+	private void answered(@NonNull Finding.Result answer, boolean partial,
+			boolean all) {
+		boolean searched = all || !CodeSearch.searches(answer.query());
+		held = partial;
+		// Nothing by name, and the texts are still read for this word: what
+		// stands stays until that has something, or the list would blink
+		// with every letter.
+		if (!searched && answer.count() == 0 && result != null &&
+				result.count() > 0 && walk != null && !walk.stopped) {
+			return;
+		}
+		coded = searched;
 		boolean other = result == null ||
 				!result.query().equals(answer.query());
 		// The first one after a rotation goes back to where it was.
 		boolean stays = !other || result == null && browser.isRestoring();
 		result = answer;
-		held = partial;
 		if (walk != null && answer.count() > 0) {
 			Walk first = walk;
 			first.log("first rows found");
@@ -934,7 +1108,7 @@ final class GoToFile {
 		}
 		enter();
 		if (walk != null && (walk.stopped ||
-				walk.reading == 0 && walk.found.isEmpty())) {
+				walk.reading == 0 && walk.found.isEmpty() && coded)) {
 			say(answer.count());
 		}
 	}
@@ -967,12 +1141,13 @@ final class GoToFile {
 				: null;
 		if (walk.stopped) {
 			return new Notice(Notice.Kind.SEARCH_STOPPED, line);
-		} else if (walk.reading > 0) {
+		} else if (walk.reading > 0 || !coded) {
 			return new Notice(Notice.Kind.SEARCHING, line);
 		}
 		if (found.count() == 0) {
-			String none = context.getString(R.string.nav_search_none,
-					found.query());
+			String none = context.getString(CodeSearch.searches(found.query())
+					? R.string.nav_search_none_code
+					: R.string.nav_search_none, found.query());
 			line = line != null ? none + "\n" + line : none;
 		}
 		if (walk.cut) {

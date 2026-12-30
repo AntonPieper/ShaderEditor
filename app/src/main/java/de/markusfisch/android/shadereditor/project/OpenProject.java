@@ -4852,6 +4852,17 @@ public final class OpenProject {
 					"editor:" + ProjectFiles.revision(bytes), text);
 		}
 
+		// A text that is being written is in memory and given whole: it can
+		// be longer than the file count was taken from.
+		@Override
+		public byte[] head(ProjectPath path, int count) {
+			return snapshot.containsKey(path) || journaled.contains(path)
+					? read(path, Document.MAX_BYTES) instanceof Content content
+							? content.bytes()
+							: null
+					: stored.head(path, count);
+		}
+
 		@Override
 		public Listing list(ProjectPath folder) {
 			return stored.list(folder);

@@ -231,6 +231,7 @@ public class MainActivity extends AppCompatActivity {
 		editorFragment.setOnNameListener(extraKeysManager::showName);
 		editorFragment.setOnMissingListener(extraKeysManager::setMissing);
 		editorFragment.setOnComment(extraKeysManager::setComment);
+		editorFragment.setOnLines(extraKeysManager::setLines);
 		extraKeysManager.setCodeShown(editorFragment::isCodeShown);
 		// The tuning bar and Find never stand together: tuning closes Find.
 		editorFragment.setOnTunableListener(
@@ -1233,6 +1234,13 @@ public class MainActivity extends AppCompatActivity {
 	@NonNull
 	private ShaderScreen.Host createScreenHost() {
 		return new ShaderScreen.Host() {
+			@Override
+			public void find(@NonNull String word) {
+				screen.showCode();
+				editorFragment.whenFindable(
+						code -> findBar().open(code, word));
+			}
+
 			@Override
 			public void showWallpaper() {
 				MainActivity.this.showWallpaper();

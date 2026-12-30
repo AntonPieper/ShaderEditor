@@ -82,6 +82,7 @@ import de.markusfisch.android.shadereditor.editor.AutoIndent;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.EditCommands;
 import de.markusfisch.android.shadereditor.editor.KeyCommands;
+import de.markusfisch.android.shadereditor.editor.LineTools;
 import de.markusfisch.android.shadereditor.editor.KeyboardSession;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
@@ -334,6 +335,8 @@ public class CodeView extends View {
 	private boolean writesDocs;
 	@Nullable
 	private OnComment onComment;
+	@Nullable
+	private Runnable onLines;
 	// What it heard last.
 	@Nullable
 	private Comment toldComment;
@@ -947,6 +950,70 @@ public class CodeView extends View {
 		tellComment();
 	}
 
+	/** Hears when what lineState() says may have changed. */
+	public void setOnLines(@Nullable Runnable onLines) {
+		this.onLines = onLines;
+		if (onLines != null) {
+			onLines.run();
+		}
+	}
+
+	/** What the tools for lines offer, null unless several are selected. */
+	@Nullable
+	public LineTools.State lineState() {
+		return document == null || docs.isWriting() ? null
+				: lineTools().state();
+	}
+
+	/** Does act to the lines of the selection or the caret, and says so. */
+	public boolean editLines(@NonNull LineTools.Act act) {
+		if (document == null || keys == null || !offersLines() || drops()) {
+			return false;
+		}
+		LineTools tools = lineTools();
+		int said = tools.said(act);
+		boolean shown = touched != null;
+		boolean done;
+		selecting = true;
+		try {
+			done = tools.run(act);
+		} finally {
+			selecting = false;
+		}
+		if (done) {
+			// The handles stay at the lines; the toolbar is in their way.
+			if (shown) {
+				touched = document.selection();
+				toolbar.close();
+			}
+			bringCaretIntoView();
+			invalidate();
+			announceForAccessibility(getContext().getString(said));
+		}
+		return done;
+	}
+
+	// Where nobody hears of lines, as in the released app, there are no acts
+	// on them; nor while a comment is written in as a page, whose end the
+	// lines would move past.
+	private boolean offersLines() {
+		return onLines != null && !docs.isWriting();
+	}
+
+	// Not while a finger or a mouse still drags the selection, so that the
+	// row changes once it is up.
+	private void tellLines() {
+		if (onLines != null && dragging == 0) {
+			onLines.run();
+		}
+	}
+
+	private LineTools lineTools() {
+		return new LineTools(document,
+				styles.syntax().indentation().lineComment(),
+				appearance.tabWidth);
+	}
+
 	/** What a link in a comment can lead to, asked when one has no target. */
 	public void setTargets(@NonNull Supplier<List<String>> targets) {
 		this.targets = targets;
@@ -990,6 +1057,7 @@ public class CodeView extends View {
 		if (onComment == null) {
 			return;
 		}
+		tellLines();
 		Comment comment = document == null || !docs.isAtComment() ? null
 				: docs.isBare() ? Comment.BARE
 				: docs.tools(MarkdownTool.asksTarget(document)
@@ -2332,6 +2400,7 @@ public class CodeView extends View {
 			default:
 				if (dragging == DRAG_DROP) {
 					dragging = 0;
+					tellLines();
 				}
 				return true;
 		}
@@ -2419,6 +2488,11 @@ public class CodeView extends View {
 			if (event.getRepeatCount() == 0) {
 				applyCaretLineFix(0);
 			}
+			return true;
+		}
+		LineTools.Act lineAct = LineTools.act(keyCode, event);
+		if (lineAct != null && offersLines() && !isReadOnly()) {
+			editLines(lineAct);
 			return true;
 		}
 		int c = event.getUnicodeChar(meta);
@@ -3202,6 +3276,8 @@ public class CodeView extends View {
 			return toLibrary();
 		} else if (describe(id)) {
 			return true;
+		} else if (id == R.id.comment_out || id == R.id.comment_in) {
+			return editLines(LineTools.Act.COMMENT);
 		}
 		KeyCommands.Command command = KeyCommands.contextMenuCommand(id);
 		boolean done;
@@ -3375,7 +3451,12 @@ public class CodeView extends View {
 		int describe = isReadOnly() || names() == null ? 0
 				: names().describes(true);
 		ids = own == 0 ? ids : with(ids, own);
-		return describe == 0 ? ids : with(ids, describe);
+		ids = describe == 0 ? ids : with(ids, describe);
+		LineTools tools = lineTools();
+		return selection.isEmpty() || !offersLines() || !tools.commentable()
+				? ids
+				: with(ids, tools.commented() ? R.id.comment_in
+						: R.id.comment_out);
 	}
 
 	private static int[] with(int[] ids, int own) {
@@ -3993,6 +4074,7 @@ public class CodeView extends View {
 		boolean tapped = dragging == DRAG_HANDLE && !moved;
 		boolean pressed = dragging == DRAG_WORDS;
 		dragging = 0;
+		tellLines();
 		dismissMagnifier();
 		invalidate();
 		if (touched == null) {
@@ -4182,6 +4264,7 @@ public class CodeView extends View {
 			case MotionEvent.ACTION_CANCEL:
 				ctrlClick = -1;
 				dragging = 0;
+				tellLines();
 				return true;
 			default:
 				return false;
