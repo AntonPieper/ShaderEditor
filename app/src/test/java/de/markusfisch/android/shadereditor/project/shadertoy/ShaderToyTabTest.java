@@ -132,6 +132,28 @@ public class ShaderToyTabTest {
 	}
 
 	@Test
+	public void aVersionLineGoesWhateverItSays() {
+		for (String line : new String[]{"#version 330 core",
+				"#version 450 compatibility", "#version 300 es /* x */",
+				"# version 100"}) {
+			Tab tab = ShaderToyProject.tab("// by me\n" + line + "\n" + TOY,
+					false, null);
+
+			assertEquals(line, 1,
+					tab.text().split("#\\s*version", -1).length - 1);
+		}
+	}
+
+	@Test
+	public void anOutputWithALocationIsNotDeclaredAgain() {
+		Tab tab = ShaderToyProject.tab(
+				"layout(location = 0) out vec4 shaderToyColor;\n" + TOY,
+				false, null);
+
+		assertEquals(TOY, code(tab));
+	}
+
+	@Test
 	public void mainImageWithACommentOrALineBreakBeforeTheParenthesis() {
 		String toy = "void mainImage // the entry\n(out vec4 c, in vec2 p)" +
 				" { c = vec4(iTime); }\n";

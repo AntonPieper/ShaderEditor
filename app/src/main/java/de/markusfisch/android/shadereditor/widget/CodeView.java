@@ -594,10 +594,10 @@ public class CodeView extends View {
 	// The selection the last touch made, while it is the document's.
 	private Document.Selection touched;
 	private boolean selecting;
-	// The selection, and touched, from before a drag of text came over the
-	// view, while it is over it or may come back.
+	// The selection, and whether it had handles, from before a drag of text
+	// came over the view, while it is over it or may come back.
 	private Document.Selection beforeDrag;
-	private Document.Selection touchedBeforeDrag;
+	private boolean handlesBeforeDrag;
 	private int revisionBeforeDrag;
 	// A request before the window has the focus is dropped.
 	private boolean keyboardOnFocus;
@@ -2377,7 +2377,7 @@ public class CodeView extends View {
 	// Takes text dragged over the view, as TextView does: the caret
 	// follows it, the text scrolls near an edge, and a drop moves text
 	// dragged from here and inserts text from elsewhere, as one step. A
-	// drag that ends without a drop here leaves the selection as it was.
+	// drag that ends with the text unchanged leaves the selection as it was.
 	@Override
 	public boolean onDragEvent(DragEvent event) {
 		if (document == null) {
@@ -2385,6 +2385,8 @@ public class CodeView extends View {
 		}
 		switch (event.getAction()) {
 			case DragEvent.ACTION_DRAG_STARTED:
+				// Of a drag whose end never came.
+				beforeDrag = null;
 				return onTap == null && !isReadOnly() &&
 						event.getClipDescription() != null &&
 						event.getClipDescription().hasMimeType("text/*");
@@ -2396,7 +2398,7 @@ public class CodeView extends View {
 				int offset = offsetAt(event.getX(), event.getY());
 				if (beforeDrag == null) {
 					beforeDrag = document.selection();
-					touchedBeforeDrag = touched;
+					handlesBeforeDrag = touched == document.selection();
 					revisionBeforeDrag = document.revision();
 				}
 				touch.dragHandle(offset, offset);
@@ -2411,7 +2413,6 @@ public class CodeView extends View {
 				return true;
 			case DragEvent.ACTION_DROP:
 				dragging = 0;
-				beforeDrag = null;
 				drop(event);
 				return true;
 			default:
@@ -2433,7 +2434,7 @@ public class CodeView extends View {
 			return;
 		}
 		select(before.anchor(), before.head());
-		touched = touchedBeforeDrag;
+		touched = handlesBeforeDrag ? document.selection() : null;
 		invalidate();
 	}
 

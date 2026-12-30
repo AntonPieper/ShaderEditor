@@ -63,10 +63,11 @@ public final class ShaderToyProject {
 	// A #version line, also below a comment, and the output a tab
 	// declares itself: both are stated above the tab's code.
 	private static final Pattern STATED_ABOVE = Pattern.compile(
-			"(?m)^[ \\t]*(?:#[ \\t]*version[ \\t]+\\d+(?:[ \\t]+es)?" +
-					"|out[ \\t]+(?:(?:highp|mediump)[ \\t]+)?vec4[ \\t]+" +
-					"shaderToyColor[ \\t]*;)" +
-					"[ \\t]*(?://[^\\r\\n]*)?(?:\\r?\\n|\\z)");
+			"(?m)^[ \\t]*(?:#[ \\t]*version[^\\r\\n]*" +
+					"|(?:layout\\s*\\([^)\\r\\n]*\\)\\s*)?out[ \\t]+" +
+					"(?:(?:highp|mediump)[ \\t]+)?vec4[ \\t]+" +
+					"shaderToyColor[ \\t]*;[ \\t]*(?://[^\\r\\n]*)?)" +
+					"(?:\\r?\\n|\\r|\\z)");
 	private static final Pattern BUFFER_NAME = Pattern.compile(
 			"(?i)\\bbuf(?:fer)?\\s*([a-z])\\b");
 	private static final Pattern BUFFER_SOURCE = Pattern.compile(
