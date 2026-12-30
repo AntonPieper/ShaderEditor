@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
+import android.view.View;
 import android.widget.TextView;
 
 import org.junit.Test;
@@ -289,10 +290,13 @@ public class SearchCodeTest extends DrawerOnScreen {
 			work();
 			assertEquals(List.of("a.frag|// qqstays"), code());
 			assertNull(browser.listing().notice());
+			View bar = screen.findViewById(R.id.page_reloading);
+			assertEquals(View.VISIBLE, bar.getVisibility());
 			while (!jobs.isEmpty()) {
 				jobs.remove().run();
 				work();
 			}
+			assertEquals(View.GONE, bar.getVisibility());
 		} finally {
 			FolderSource.LOOKS = looks;
 		}
