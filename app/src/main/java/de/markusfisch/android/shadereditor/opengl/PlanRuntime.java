@@ -248,7 +248,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int runs = plan.passes().get(i).runs();
 			var loop = plan.passes().get(i).loop();
 			if (loop != null && loop.isCounted()) {
-				clocks[i] = PassClock.counted(fps, runs);
+				clocks[i] = new PassClock(fps, runs);
 				if (i > 0 && plan.passes().get(i).takesTurnsWith(
 						plan.passes().get(i - 1))) {
 					counts[i] = counts[i - 1];
@@ -1576,11 +1576,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		holds = passFrame.listed = false;
 		Arrays.fill(held, false);
-		if (value != null && counts[value.pass] != null &&
-				lacksValue(value.pass)) {
-			// It is told by a draw alone.
-			counts[value.pass].drawAll();
-		}
 		if (rest != null) {
 			if (again) {
 				rest.wake();
@@ -1679,14 +1674,18 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// How many turns the loops make in this frame, before any is drawn.
 	private void countTurns(boolean redraws) {
 		for (var count : turnCounts) {
-			boolean changed = !redraws && count.take();
+			// A value is told by a draw alone.
+			boolean asked = value != null && counts[value.pass] == count &&
+					lacksValue(value.pass) && (redraws || value.isDue());
+			boolean changed = !redraws && count.take(asked);
 			for (int pass = 0; pass < counts.length; ++pass) {
 				if (counts[pass] != count) {
 					continue;
-				} else if (redraws) {
+				} else if (redraws && !still[pass]) {
+					// The clock of one that stands stopped at its only draw.
 					int steps = plan.passes().get(pass).target().steps();
 					count.again(Math.min(count.loop.turns(),
-							(clocks[pass].drew() + steps - 1) / steps));
+							(clocks[pass].drew() + steps - 1) / steps), asked);
 				} else if (changed && rest != null) {
 					rest.changed(pass);
 				}

@@ -130,14 +130,14 @@ public class LoopTest {
 			return fences.get(fence)[1] <= frame;
 		}
 
-		// The greatest of what arrived for this frame, else as before.
+		// The greatest of what arrived for this frame, else the last said.
 		private int turns(int most) {
 			int greatest = -1;
 			while (!looks.isEmpty() && looks.get(0)[1] <= frame) {
-				greatest = Math.max(greatest, looks.remove(0)[0]);
+				turns = Math.min(most, looks.remove(0)[0]);
+				greatest = Math.max(greatest, turns);
 			}
-			turns = greatest < 0 ? turns : Math.min(most, greatest);
-			return turns;
+			return greatest < 0 ? turns : greatest;
 		}
 	}
 

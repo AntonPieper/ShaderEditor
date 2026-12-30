@@ -19,8 +19,6 @@ final class PassClock implements Cloneable {
 	final int fps;
 	// The runs of a draw, of all its turns.
 	final int runs;
-	// Whether something else than fps= may leave out a frame too.
-	private boolean counted;
 	// The runs of the draw last, 0 where the last frame had none though due.
 	private int drew;
 	private long now;
@@ -57,14 +55,6 @@ final class PassClock implements Cloneable {
 		this.runs = drew = runs;
 	}
 
-	// Of a loop that makes as many turns as a pass says, runs at most.
-	@NonNull
-	static PassClock counted(int fps, int runs) {
-		var clock = new PassClock(fps, runs);
-		clock.counted = true;
-		return clock;
-	}
-
 	int drew() {
 		return drew;
 	}
@@ -88,7 +78,6 @@ final class PassClock implements Cloneable {
 			@NonNull EngineInputs.Clock picture) {
 		int fps = like.fps;
 		var clock = new PassClock(fps, like.runs);
-		clock.counted = like.counted;
 		clock.drawn = true;
 		if (before == null) {
 			clock.time = picture.time();
@@ -217,9 +206,8 @@ final class PassClock implements Cloneable {
 	// it, or the next one will be, so that the next one reads something else
 	// without another value in the frame.
 	boolean isLate() {
-		return caughtUp() || missed.length > 0 || (fps > 0 || counted) &&
-				(touchBegan || touched ||
-						(movedX | movedY | wentX | wentY) != 0);
+		return caughtUp() || missed.length > 0 || touchBegan || touched ||
+				(movedX | movedY | wentX | wentY) != 0;
 	}
 
 	// Keeps the fingers that left in a frame the pass is not drawn in, the

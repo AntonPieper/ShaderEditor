@@ -417,6 +417,7 @@ final class PassTarget {
 		current = from.current;
 		previous = from.previous;
 		spare = from.spare;
+		stayed = from.stayed;
 		from.finish();
 	}
 

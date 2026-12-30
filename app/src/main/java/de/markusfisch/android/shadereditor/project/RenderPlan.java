@@ -335,14 +335,6 @@ public record RenderPlan(
 		public boolean isCounted() {
 			return count >= 0;
 		}
-
-		// One of a fixed number reads as a plan always said.
-		@Override
-		public String toString() {
-			return "Loop[file=" + file + ", line=" + line + ", turns=" + turns +
-					(isCounted() ? ", count=" + count + ", output=" + output
-							: "") + "]";
-		}
 	}
 
 	/**
