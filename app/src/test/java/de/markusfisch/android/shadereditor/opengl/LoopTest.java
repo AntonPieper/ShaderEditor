@@ -94,7 +94,7 @@ public class LoopTest {
 	// Says numbers, each of which arrives when all before it did and some
 	// frames later. most tells what the loop is to make then.
 	private static final class Late extends FakeGlDevice {
-		private final Random random = new Random(3);
+		private final Random random;
 		private final List<int[]> looks = new ArrayList<>();
 		private final Map<Long, int[]> fences = new HashMap<>();
 		private int frame;
@@ -102,7 +102,8 @@ public class LoopTest {
 		private int turns;
 		private int said = -1;
 
-		private Late(int most) {
+		private Late(int most, int seed) {
+			random = new Random(seed);
 			turns = most;
 		}
 
@@ -150,7 +151,7 @@ public class LoopTest {
 			for (var p : graph) {
 				most = Math.max(most, p.turns);
 			}
-			var late = new Late(most);
+			var late = new Late(most, i);
 			var preparation = prepare(files.toArray(new String[0]));
 			assertNotNull(files + " " + preparation.diagnostics(),
 					preparation.plan());
@@ -534,8 +535,9 @@ public class LoopTest {
 	}
 
 	private static final String COUNT = lines("#version 300 es",
-			"#pragma se pass size=1x1", "out highp uint turns;",
-			"void main() { turns = 1u; }");
+			"#pragma se pass size=1x1", "uniform highp int frame;",
+			"out highp uint turns;",
+			"void main() { turns = uint(frame & 1); }");
 
 	private static FakeEngine counted(@NonNull FakeGlDevice device,
 			@NonNull String line, @NonNull String pass) {
@@ -624,19 +626,23 @@ public class LoopTest {
 		}
 	}
 
-	// A number said while fps= holds the loop waits for its draw.
+	// A number said while fps= holds the loop waits for its draw, in
+	// whichever frame between two of them it comes. One of no turn is due
+	// until it makes one, so this one always makes some.
 	@Test
 	public void aNumberWaitsForALoopThatFpsHolds() {
-		var device = new Said();
-		var engine = counted(device, LOOP, "#pragma se pass fps=20\n");
-		engine.frame.timeDelta = 1f / 60f;
-		assertEquals(8, turns(engine, false));
-		int most = 0;
-		for (int i = 0; i < 12; ++i) {
-			device.turns = i == 5 ? 4 : 0;
-			most = Math.max(most, turns(engine, false));
+		for (int at = 3; at < 9; ++at) {
+			var device = new Said();
+			var engine = counted(device, LOOP, "#pragma se pass fps=20\n");
+			engine.frame.timeDelta = 1f / 60f;
+			assertEquals(8, turns(engine, false));
+			int most = 0;
+			for (int i = 0; i < 15; ++i) {
+				device.turns = i == at ? 4 : 1;
+				most = Math.max(most, turns(engine, false));
+			}
+			assertEquals("said in frame " + at, 4, most);
 		}
-		assertEquals(4, most);
 	}
 
 	@Test
@@ -664,8 +670,10 @@ public class LoopTest {
 				"size=1x1, outside of the loop, with one output, out highp " +
 				"uint: how many turns it makes. ";
 		for (var count : List.of(COUNT.replace("1x1", "2x1"),
-				COUNT.replace("uint", "uvec2").replace("1u", "uvec2(1u)"),
-				COUNT.replace("uint", "vec4").replace("1u", "vec4(1.0)"))) {
+				COUNT.replace("uint turns", "uvec2 turns")
+						.replace("uint(", "uvec2("),
+				COUNT.replace("uint turns", "vec4 turns")
+						.replace("uint(", "vec4("))) {
 			assertEquals(List.of(none + "count.frag is none"), texts(prepare(
 					"main.frag", MAIN, "e.frag", LOOP + "\n" + E, "m.frag", M,
 					"count.frag", count).diagnostics()));

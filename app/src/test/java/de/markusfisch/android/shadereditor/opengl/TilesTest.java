@@ -634,7 +634,8 @@ public class TilesTest {
 				files = Arrays.copyOf(files, files.length + 2);
 				files[files.length - 2] = "count.frag";
 				files[files.length - 1] = "#version 300 es\n" +
-						"#pragma se pass size=1x1\nout highp uint n;\n" +
+						"#pragma se pass size=1x1\nuniform highp int frame;" +
+						"\nout highp uint n;\n" +
 						"void main() {}\n";
 			}
 			var preparation = prepare(files);

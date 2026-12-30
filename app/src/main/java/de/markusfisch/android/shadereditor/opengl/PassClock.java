@@ -217,8 +217,9 @@ final class PassClock implements Cloneable {
 	// it, or the next one will be, so that the next one reads something else
 	// without another value in the frame.
 	boolean isLate() {
-		return caughtUp() || missed.length > 0 || (fps > 0 || counted) && (touchBegan ||
-				touched || (movedX | movedY | wentX | wentY) != 0);
+		return caughtUp() || missed.length > 0 || (fps > 0 || counted) &&
+				(touchBegan || touched ||
+						(movedX | movedY | wentX | wentY) != 0);
 	}
 
 	// Keeps the fingers that left in a frame the pass is not drawn in, the

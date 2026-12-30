@@ -373,13 +373,13 @@ public class PassGraphTest {
 
 	@Test
 	public void everyLevelIsARun() {
-		String levels = "#pragma se pass levels=8 steps=32\n";
+		String levels = "#pragma se pass levels=8 steps=64\n";
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines(levels, input("a.glsl", "a"), MAIN))
-				.put("a.glsl", lines("#pragma se pass levels=8 steps=32",
+				.put("a.glsl", lines("#pragma se pass levels=8 steps=64",
 						MAIN));
 		assertEquals(List.of(), messages(discover(files)));
-		files.put("a.glsl", lines("#pragma se pass levels=9 steps=32",
+		files.put("a.glsl", lines("#pragma se pass levels=9 steps=64",
 				MAIN));
 		assertEquals(1, discover(files).diagnostics.size());
 	}

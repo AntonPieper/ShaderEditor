@@ -506,10 +506,11 @@ public class RestTest {
 	}
 
 	// Compared with a build whose pictures never are equal to the GPU. While
-	// nothing is told, a picture that rests does not change.
+	// nothing is told, a picture that rests does not change; and it rests as
+	// long as that build draws the same, but for the first frames of it.
 	@Test
 	public void aLoopWithTurnsRestsAndWakesByItsNumber() {
-		int less = 0;
+		int all = 0;
 		for (int seed = 0; seed < 80; ++seed) {
 			var preparation = countedPlan(seed);
 			assertNotNull(preparation.diagnostics().toString(),
@@ -520,6 +521,10 @@ public class RestTest {
 			var random = new Random(seed);
 			int finger = 0;
 			int told = 0;
+			int sleeps = 0;
+			int stood = 0;
+			int since = 0;
+			Map<String, Integer> was = null;
 			Map<String, Integer> slept = null;
 			for (var run : List.of(rests, draws)) {
 				run.engine.resize(32, 16);
@@ -542,11 +547,20 @@ public class RestTest {
 				slept = f > told + 1 && rests.engine.runtime.isStill() &&
 						!rests.engine.runtime.holds()
 						? new TreeMap<>(rests.device.last) : null;
+				since = draws.device.last.equals(was) ? since + 1 : 0;
+				was = new TreeMap<>(draws.device.last);
+				stood += since > 20 ? 1 : 0;
+				sleeps += slept != null ? 1 : 0;
 			}
-			less += rests.device.passDraws * 2 < draws.device.passDraws
-					? 1 : 0;
+			// Files with fps= in the loop read a past that is an older one.
+			if (preparation.plan().passes().stream().allMatch(
+					pass -> pass.target().fps() == 0)) {
+				assertTrue("plan " + seed + " slept " + sleeps + " of " +
+						stood, sleeps * 10 >= stood * 9);
+				all += stood;
+			}
 		}
-		assertTrue("rested " + less, less > 60);
+		assertTrue("stood " + all, all > 5000);
 	}
 
 	// The change is there at once, and a second later in slow.frag; what

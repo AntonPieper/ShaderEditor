@@ -129,7 +129,7 @@ public class HostCompletionTest {
 		assertEquals(List.of("Blur.frag"), words(
 				"#pragma se loop 8 \"blu|\" \"seed.frag\""));
 		assertEquals("#pragma se loop 8 turns=\"|",
-				choose("#pragma se loop 8 |", "turns=\""));
+				choose("#pragma se loop 8 |", "turns="));
 		assertEquals(List.of("Blur.frag"),
 				words("#pragma se loop 8 turns=\"blu|\""));
 		assertEquals(List.of(),
