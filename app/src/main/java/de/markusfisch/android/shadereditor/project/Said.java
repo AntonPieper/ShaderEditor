@@ -1230,6 +1230,23 @@ public record Said(Kind kind, List<Object> values) {
 		MANIFEST_KEY("Unknown key \"%1$s\""),
 		MANIFEST_ENTRY("\"entry\" must be a string, found %1$s"),
 		MANIFEST_LIBRARY("Library \"%1$s\": name it author/name@version or by a path that begins with ../"),
+		MANIFEST_VERSION("Unsupported projectVersion %1$s, this app reads version " +
+				"1; write 1 or update the app"),
+		MANIFEST_ENTRY_PATH("Invalid entry: %1$s"),
+		MANIFEST_LIBRARIES("\"libraries\" must be an object, found %1$s; write it " +
+				"between { and }"),
+		MANIFEST_FOLDER("\"%1$s\" is not the name of a folder in lib/; write " +
+				"only the folder's name"),
+		MANIFEST_LIBRARY_TWICE("Duplicate library \"%1$s\"; delete one of the two " +
+				"entries"),
+		MANIFEST_KEY_TWICE("Duplicate key \"%1$s\"; delete one of the two"),
+		MANIFEST_NESTED("It is nested too deeply; remove some brackets"),
+		MANIFEST_CONTROL("Control character in string; remove it or close the " +
+				"quote"),
+		MANIFEST_ESCAPE("Invalid escape sequence in string; write \\\\ for a " +
+				"backslash"),
+		MANIFEST_END("The file ends too early; add what is missing"),
+		MANIFEST_LIST_COMMA("Expected ',' or ']'"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 

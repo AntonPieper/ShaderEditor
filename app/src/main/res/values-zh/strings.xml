@@ -1416,6 +1416,17 @@
 	<string name="said_storage_would_not_delete">存储拒绝了此操作</string>
 	<string name="said_app_storage_not_written">无法写入应用的存储空间</string>
 	<string name="said_too_many_to_send">这些超过了 %1$s 个文件</string>
+	<string name="said_manifest_version">不支持的 projectVersion %1$s，本应用读取版本 1；请写 1 或更新应用</string>
+	<string name="said_manifest_entry_path">entry 无效：%1$s</string>
+	<string name="said_manifest_libraries">\"libraries\" 必须是对象，实际是 %1$s；请写在 { 和 } 之间</string>
+	<string name="said_manifest_folder">\"%1$s\" 不是 lib/ 中的文件夹名称；请只写文件夹名称</string>
+	<string name="said_manifest_library_twice">库 \"%1$s\" 出现了两次；请删除其中一项</string>
+	<string name="said_manifest_key_twice">键 \"%1$s\" 出现了两次；请删除其中一个</string>
+	<string name="said_manifest_nested">嵌套层数过多；请删掉一些括号</string>
+	<string name="said_manifest_control">字符串中有控制字符；请删除它或补上引号</string>
+	<string name="said_manifest_escape">字符串中的转义无效；反斜杠请写 \\\\</string>
+	<string name="said_manifest_end">文件过早结束；请补上缺少的内容</string>
+	<string name="said_manifest_list_comma">应为 \',\' 或 \']\'</string>
 	<string name="said_no_room_to_copy">没有足够的空间复制</string>
 	<string name="said_not_listed_name">无法读取 %1$s 的内容</string>
 	<string name="said_name_not_copied">%1$s：此名称无法复制</string>

@@ -262,7 +262,7 @@ public class ShareListTest {
 		write("Ink/main.frag", MAIN);
 		ShareList list = list("Ink", null);
 		assertEquals("Ink/main.frag", list.needed().entry().toString());
-		assertEquals("Unsupported projectVersion 7, this app reads version 1",
+		assertEquals("Unsupported projectVersion 7, this app reads version 1; write 1 or update the app",
 				list.others().get(0).problem().english());
 		write("Ink/shader-project.json", "{}");
 		assertNull(list("Ink", null).others().get(0).problem());

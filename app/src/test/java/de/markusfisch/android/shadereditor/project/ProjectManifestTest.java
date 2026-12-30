@@ -73,8 +73,8 @@ public class ProjectManifestTest {
 		assertError("{\"entry\" \"a.glsl\"}", "Expected ':' after key", 1);
 		assertError("{\"entry\":\"a.glsl\",}", "Expected a string in double quotes", 1);
 		assertError("{} {}", "Unexpected text after the JSON object", 1);
-		assertError("{\"entry\":\"a\nb\"}", "Control character in string", 1);
-		assertError("{\"entry\":\"a\\x\"}", "Invalid escape sequence in string", 1);
+		assertError("{\"entry\":\"a\nb\"}", "Control character in string; remove it or close the quote", 1);
+		assertError("{\"entry\":\"a\\x\"}", "Invalid escape sequence in string; write \\\\ for a backslash", 1);
 		assertError("{\"entry\":\"a.glsl", "Unterminated string", 1);
 		assertError("{'entry':1}", "Expected a string in double quotes", 1);
 	}
@@ -118,29 +118,29 @@ public class ProjectManifestTest {
 				".git"}) {
 			assertWarning("{\"libraries\": {\n\"" + key + "\": \"../x\",\n" +
 					"\"glow\": \"../glow\"}}",
-					"\"" + key + "\" is not the name of a folder in lib/", 2);
+					"\"" + key + "\" is not the name of a folder in lib/; write only the folder's name", 2);
 		}
 	}
 
 	@Test
 	public void warnsOfKeysEqualButForCaseOrForm() {
 		assertWarning("{\"libraries\": {\"glow\": \"../glow\",\n" +
-				"\"Glow\": \"../y\"}}", "Duplicate library \"Glow\"", 2);
-		assertEquals("Duplicate library \"cafe\u0301\"", parse(
+				"\"Glow\": \"../y\"}}", "Duplicate library \"Glow\"; delete one of the two entries", 2);
+		assertEquals("Duplicate library \"cafe\u0301\"; delete one of the two entries", parse(
 				"{\"libraries\": {\"caf\u00e9\": \"../x\",\n" +
 						"\"cafe\u0301\": \"../y\"}}").problem().message());
 		// The same key twice is no JSON object, as anywhere.
 		assertError("{\"libraries\": {\"a\": \"../x\",\n\"a\": \"../y\"}}",
-				"Duplicate key \"a\"", 2);
+				"Duplicate key \"a\"; delete one of the two", 2);
 	}
 
 	@Test
 	public void rejectsWhatIsNoJson() {
 		assertError("{\n\"libraries\": \"../glow\"}",
-				"\"libraries\" must be an object, found \"../glow\"", 2);
+				"\"libraries\" must be an object, found \"../glow\"; write it between { and }", 2);
 		assertError("{\"libraries\": [}", "Values must be strings or numbers", 1);
 		assertError("{\"libraries\": {\"a\": " + "[".repeat(100000),
-				"It is nested too deeply", 1);
+				"It is nested too deeply; remove some brackets", 1);
 	}
 
 	@Test
@@ -191,7 +191,7 @@ public class ProjectManifestTest {
 	@Test
 	public void rejectsDuplicateKeys() {
 		assertError("{\"entry\":\"a.glsl\",\n\"entry\":\"b.glsl\"}",
-				"Duplicate key \"entry\"", 2);
+				"Duplicate key \"entry\"; delete one of the two", 2);
 	}
 
 	@Test
@@ -203,13 +203,13 @@ public class ProjectManifestTest {
 	@Test
 	public void rejectsUnsupportedVersion() {
 		assertError("{\"projectVersion\":2}",
-				"Unsupported projectVersion 2, this app reads version 1", 1);
+				"Unsupported projectVersion 2, this app reads version 1; write 1 or update the app", 1);
 		assertError("{\"projectVersion\":1.0}",
-				"Unsupported projectVersion 1.0, this app reads version 1", 1);
+				"Unsupported projectVersion 1.0, this app reads version 1; write 1 or update the app", 1);
 		assertError("{\"projectVersion\":\"1\"}",
-				"Unsupported projectVersion \"1\", this app reads version 1", 1);
+				"Unsupported projectVersion \"1\", this app reads version 1; write 1 or update the app", 1);
 		assertError("{\"projectVersion\":null}",
-				"Unsupported projectVersion null, this app reads version 1", 1);
+				"Unsupported projectVersion null, this app reads version 1; write 1 or update the app", 1);
 	}
 
 	@Test

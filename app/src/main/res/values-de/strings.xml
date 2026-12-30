@@ -1472,6 +1472,17 @@
 	<string name="said_storage_would_not_delete">der Speicher hat es abgelehnt</string>
 	<string name="said_app_storage_not_written">der Speicher der App lässt sich nicht beschreiben</string>
 	<string name="said_too_many_to_send">das sind mehr als %1$s Dateien</string>
+	<string name="said_manifest_version">nicht unterstützte projectVersion %1$s, diese App liest Version 1; schreibe 1 oder aktualisiere die App</string>
+	<string name="said_manifest_entry_path">Ungültiges entry: %1$s</string>
+	<string name="said_manifest_libraries">\"libraries\" muss ein Objekt sein, gefunden: %1$s; schreibe es zwischen { und }</string>
+	<string name="said_manifest_folder">\"%1$s\" ist nicht der Name eines Ordners in lib/; schreibe nur den Namen des Ordners</string>
+	<string name="said_manifest_library_twice">Die Bibliothek \"%1$s\" steht doppelt da; lösche einen der beiden Einträge</string>
+	<string name="said_manifest_key_twice">Der Schlüssel \"%1$s\" steht doppelt da; lösche einen der beiden</string>
+	<string name="said_manifest_nested">Zu tief verschachtelt; entferne einige Klammern</string>
+	<string name="said_manifest_control">Ein Steuerzeichen im Text; entferne es oder schließe die Anführungszeichen</string>
+	<string name="said_manifest_escape">Eine ungültige Escape-Folge im Text; schreibe \\\\ für einen Backslash</string>
+	<string name="said_manifest_end">Die Datei endet zu früh; ergänze, was fehlt</string>
+	<string name="said_manifest_list_comma">\',\' oder \']\' erwartet</string>
 	<string name="said_no_room_to_copy">zum Kopieren ist nicht genug Platz</string>
 	<string name="said_not_listed_name">der Inhalt von %1$s lässt sich nicht lesen</string>
 	<string name="said_name_not_copied">%1$s: diesen Namen kann eine Kopie nicht tragen</string>

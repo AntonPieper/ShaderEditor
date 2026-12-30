@@ -747,6 +747,17 @@ public final class SaidWords {
 			case MANIFEST_KEY -> R.string.said_manifest_key;
 			case MANIFEST_ENTRY -> R.string.said_manifest_entry;
 			case MANIFEST_LIBRARY -> R.string.said_manifest_library;
+			case MANIFEST_VERSION -> R.string.said_manifest_version;
+			case MANIFEST_ENTRY_PATH -> R.string.said_manifest_entry_path;
+			case MANIFEST_LIBRARIES -> R.string.said_manifest_libraries;
+			case MANIFEST_FOLDER -> R.string.said_manifest_folder;
+			case MANIFEST_LIBRARY_TWICE -> R.string.said_manifest_library_twice;
+			case MANIFEST_KEY_TWICE -> R.string.said_manifest_key_twice;
+			case MANIFEST_NESTED -> R.string.said_manifest_nested;
+			case MANIFEST_CONTROL -> R.string.said_manifest_control;
+			case MANIFEST_ESCAPE -> R.string.said_manifest_escape;
+			case MANIFEST_END -> R.string.said_manifest_end;
+			case MANIFEST_LIST_COMMA -> R.string.said_manifest_list_comma;
 			case REASON -> R.string.said_reason;
 		};
 	}

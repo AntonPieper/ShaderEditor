@@ -107,6 +107,70 @@ public class EnglishLeftTest {
 				words(StoreProblem.said(e)));
 	}
 
+	@Test
+	public void whatTheManifestSaysWrongIsSaidInGerman() {
+		assertManifest("nicht unterstützte projectVersion 2, diese App liest " +
+				"Version 1; schreibe 1 oder aktualisiere die App",
+				"{\"projectVersion\": 2}");
+		assertManifest("Ungültiges entry: Der Pfad ist absolut: /a.frag",
+				"{\"entry\": \"/a.frag\"}");
+		assertManifest("\"libraries\" muss ein Objekt sein, gefunden: \"x\"; " +
+				"schreibe es zwischen { und }", "{\"libraries\": \"x\"}");
+		assertManifest("\"a/b\" ist nicht der Name eines Ordners in lib/; " +
+				"schreibe nur den Namen des Ordners",
+				"{\"libraries\": {\"a/b\": \"../b\"}}");
+		assertManifest("Die Bibliothek \"A\" steht doppelt da; lösche einen " +
+				"der beiden Einträge",
+				"{\"libraries\": {\"a\": \"../a\", \"A\": \"../a\"}}");
+		assertManifest("Der Schlüssel \"entry\" steht doppelt da; lösche " +
+				"einen der beiden",
+				"{\"entry\": \"a\", \"entry\": \"b\"}");
+		assertManifest("Zu tief verschachtelt; entferne einige Klammern",
+				"{\"libraries\": " + "[".repeat(40));
+		assertManifest("Ein Steuerzeichen im Text; entferne es oder " +
+				"schließe die Anführungszeichen", "{\"entry\": \"a\n\"}");
+		assertManifest("Eine ungültige Escape-Folge im Text; schreibe \\\\ " +
+				"für einen Backslash", "{\"entry\": \"a\\x\"}");
+		assertManifest("',' oder ']' erwartet",
+				"{\"libraries\": {\"a\": [1 2]}}");
+		assertManifest("Die Datei endet zu früh; ergänze, was fehlt",
+				"{\"entry\":");
+	}
+
+	// As the Problems list and the dialog of a library show them.
+	@Test
+	public void theManifestOfAProjectIsSaidInGermanWhereItIsShown()
+			throws IOException {
+		File files = folder.newFolder();
+		ProjectOnDisk disk = new ProjectOnDisk(files,
+				"main.frag", "void main() {}\n",
+				"shader-project.json", "{\"projectVersion\": 2}");
+		File project = new File(files, "project");
+		OpenProject.Build[] built = {null};
+		disk.project.prepare(BuiltinNames.ALL, Map.of(), false,
+				build -> built[0] = build);
+		disk.settle();
+		assertEquals("nicht unterstützte projectVersion 2, diese App liest " +
+				"Version 1; schreibe 1 oder aktualisiere die App",
+				words(built[0].preparation().diagnostics().get(0).words()));
+		assertEquals("shader-project.json, Zeile 1: nicht unterstützte " +
+				"projectVersion 2, diese App liest Version 1; schreibe 1 " +
+				"oder aktualisiere die App; korrigiere die Zeile",
+				words(assertThrows(LibraryAdding.Refused.class, () ->
+						LibraryAdding.add(new DirectoryProjectFiles(project),
+								ProjectPath.of("main.frag"), path -> null,
+								LibraryAdding.Source.bundled(
+										new DirectoryProjectFiles(project),
+										"noise"),
+								List.of("noise.glsl"))).said()));
+	}
+
+	private static void assertManifest(String german, String text) {
+		ProjectParseResult<ProjectManifest> read = ProjectManifest.parse(text);
+		assertEquals(german, words((read.isSuccess()
+				? read.value().problem() : read.diagnostic()).words()));
+	}
+
 	private static String words(IOException e, Said.Kind lost) {
 		return words(SafProjectFiles.said(e, Said.of(lost)));
 	}
