@@ -135,7 +135,7 @@ public class PathLinesTest {
 			TextView part = (TextView) both.getChildAt(i);
 			assertEquals(0, part.getLayout().getEllipsisCount(0));
 		}
-		assertTrue(crumbs.lastParts() + " of " + row.getWidth(),
+		assertTrue(crumbs.needed() + " of " + row.getWidth(),
 				((View) crumbs.getParent()).getTop() > 0);
 	}
 }

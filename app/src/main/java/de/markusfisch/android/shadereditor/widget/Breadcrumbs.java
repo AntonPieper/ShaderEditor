@@ -147,13 +147,13 @@ public class Breadcrumbs extends ScrollView {
 	}
 
 	/**
-	 * How wide the path has to be for the level shown and the one above it
-	 * to be seen whole.
+	 * How wide the path has to be for the level shown to be seen whole,
+	 * and of a path of two the one above it too.
 	 */
-	int lastParts() {
+	int needed() {
 		int width = 0;
 		int count = row.getChildCount();
-		for (int i = Math.max(0, count - 2); i < count; ++i) {
+		for (int i = count == 2 ? 0 : Math.max(0, count - 1); i < count; ++i) {
 			TextView part = (TextView) row.getChildAt(i);
 			width += (int) Math.ceil(Layout.getDesiredWidth(part.getText(),
 					part.getPaint())) + part.getCompoundPaddingLeft() +
