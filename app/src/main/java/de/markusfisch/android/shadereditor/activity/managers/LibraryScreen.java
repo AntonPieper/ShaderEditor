@@ -842,6 +842,8 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 		shaderManager.setOnGoneListener(this::showLibraryFile);
 		shaderManager.setPlacing(this::addAtFile);
+		// Without it a texture of the app is declared and never supplied.
+		shaderManager.setBringing(this::bring);
 		addingLibrary = new AddingLibrary(new LibraryHost());
 		CommunityLibraries.Fetcher community =
 				CommunityLibraries.of(activity, holds.projects());
