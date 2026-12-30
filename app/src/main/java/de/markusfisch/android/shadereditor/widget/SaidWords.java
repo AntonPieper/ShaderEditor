@@ -55,6 +55,7 @@ public final class SaidWords {
 			case READS_ZERO -> R.string.said_reads_zero;
 			case MEANT_ZERO -> R.string.said_meant_zero;
 			case READS_BLACK -> R.string.said_reads_black;
+			case CHANNEL_UNWIRED -> R.string.said_channel_unwired;
 			case MEANT_BLACK -> R.string.said_meant_black;
 			case ATTACH_INPUT -> R.string.said_attach_input;
 			case MOVE_INPUT -> R.string.said_move_input;

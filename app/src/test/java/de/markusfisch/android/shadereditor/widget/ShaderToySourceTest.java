@@ -14,6 +14,7 @@ import java.util.function.IntFunction;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
 
 public class ShaderToySourceTest {
 	@Test
@@ -178,6 +179,20 @@ public class ShaderToySourceTest {
 	// converts it once, and cutting the main() of the converted shader
 	// does not wrap it again.
 	@Test
+	public void projectModeWritesAPasteAsTheImportWritesATab() {
+		String toy = "void mainImage(out vec4 c, in vec2 p) {\n" +
+				"\tc = vec4(1 % 2);\n}\n";
+		Document document = new Document(Text.of(toy));
+
+		String converted = ShaderToySource.convert(document, toy,
+				new ArrayList<>(List.of(Text.of(toy))), true);
+
+		assertEquals(ShaderToyProject.tab(toy, false, null).text(),
+				converted);
+		assertEquals(converted.indexOf(toy), document.selection().start());
+	}
+
+	@Test
 	public void theNewEditorConvertsOnlyWhatAnEditPutIn() {
 		String toy = "void mainImage(out vec4 c, in vec2 p) {\n" +
 				"\tc = vec4(1.0);\n}\n";
@@ -192,7 +207,7 @@ public class ShaderToySourceTest {
 
 		document.replace(0, 0, Text.of(toy));
 		String converted = ShaderToySource.convert(document,
-				document.text().toString(), inserted);
+				document.text().toString(), inserted, false);
 		assertNotNull(converted);
 		assertEquals(converted, document.text().toString());
 		assertEquals(converted.indexOf("void main()"),
@@ -201,7 +216,7 @@ public class ShaderToySourceTest {
 		String cut = converted.substring(0, converted.indexOf("void main()"));
 		document.replace(cut.length(), document.text().length(), Text.EMPTY);
 		assertNull(ShaderToySource.convert(document,
-				document.text().toString(), inserted));
+				document.text().toString(), inserted, false));
 		assertEquals(cut, document.text().toString());
 	}
 }

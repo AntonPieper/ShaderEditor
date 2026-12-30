@@ -181,7 +181,7 @@ public class AddTextureTest extends DrawerOnScreen {
 			throws Exception {
 		open("Meins.frag", DECLARED);
 		ReflectionHelpers.<ProjectLinks>getField(library(), "links")
-				.attachInput("tex");
+				.attachInput("tex", false);
 		add(0, "noise", request(false));
 		assertEquals("#pragma se input \"textures/noise.png\"\n" + DECLARED,
 				text().replaceAll("(\\.png\")[^\n]*", "$1"));

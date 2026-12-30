@@ -123,7 +123,8 @@ public class ErrorAdapter extends ListAdapter<ErrorAdapter.Row, ErrorAdapter.Vie
 			fixRow = itemView.findViewById(R.id.error_fixes);
 			fixButtons = new Button[]{
 					itemView.findViewById(R.id.error_fix_0),
-					itemView.findViewById(R.id.error_fix_1)};
+					itemView.findViewById(R.id.error_fix_1),
+					itemView.findViewById(R.id.error_fix_2)};
 		}
 
 		public void update(@NonNull ProjectDiagnostic error,
@@ -195,6 +196,10 @@ public class ErrorAdapter extends ListAdapter<ErrorAdapter.Row, ErrorAdapter.Vie
 							return true;
 						}));
 			}
+			// Three do not fit side by side in every language.
+			((LinearLayout) fixRow).setOrientation(offered.size() > 2
+					? LinearLayout.VERTICAL
+					: LinearLayout.HORIZONTAL);
 			fixRow.setVisibility(offered.isEmpty() ? View.GONE : View.VISIBLE);
 			itemView.setContentDescription(spoken.isEmpty()
 					? null

@@ -264,7 +264,7 @@ public class CodeView extends View {
 		}
 	}
 
-	public static final int MAX_FIXES = 2;
+	public static final int MAX_FIXES = 3;
 	// The most lines of what setSaid() shows.
 	private static final int SAID_LINES = 16;
 
