@@ -124,6 +124,8 @@ public class WorldKeepTest {
 		next.cornerX = next.wishX = now.cornerX;
 		next.cornerY = next.wishY = now.cornerY;
 		next.drawn = now.drawn;
+		next.ahead = now.ahead;
+		next.twin = now.twin != null ? like(now.twin) : null;
 		return next;
 	}
 
@@ -212,7 +214,9 @@ public class WorldKeepTest {
 	// what the old one has in memory, while the storage does nothing at all.
 	@Test
 	public void anEditThatMovesThePassesWaitsForNoWrite() throws Exception {
-		start(WorldTest.screen(2, Format.RGBA8, Format.R16F), false);
+		var device = WorldTest.screen(2, Format.RGBA8, Format.R16F);
+		device.twin = new Large(2, Format.R16F, 2).keep();
+		start(device, false);
 		wander(5);
 		leave();
 		var gl = Executors.newSingleThreadExecutor();
@@ -229,6 +233,7 @@ public class WorldKeepTest {
 			});
 			try {
 				screen.more = !screen.more;
+				screen.ahead = edit % 4 > 1;
 				var engine = WorldTest.link(screen, "", "");
 				engine.runtime.setKeep(keep, before);
 				engine.frame.width = WorldTest.WIDTH;
@@ -244,8 +249,9 @@ public class WorldKeepTest {
 				before.release();
 				int x = screen.cornerX;
 				int y = screen.cornerY;
-				screen.cells.before = screen.cells.last.clone();
-				screen.small.before = screen.small.last.clone();
+				for (var of : screen.all()) {
+					of.before = of.last.clone();
+				}
 				screen.x = -1;
 				gl.submit(() -> {
 					draw(1);
@@ -261,6 +267,29 @@ public class WorldKeepTest {
 		leave();
 		start(like(screen), false);
 		wander(3);
+	}
+
+	// The pages have the outputs in the order they were drawn in when the
+	// world began, which an edit or a renamed pass changes.
+	@Test
+	public void anotherOrderOfThePassesIsTheSameWorld() throws Exception {
+		var device = WorldTest.screen(2, Format.RGBA8, Format.R16F);
+		device.twin = new Large(2, Format.R16F, 2).keep();
+		var order = "";
+		for (int run = 0; run < 4; ++run) {
+			device.ahead = run % 2 > 0;
+			start(device, false);
+			assertEquals(device.ahead, screen.engine.runtime.passes().stream()
+					.map(pass -> pass.pass.target().file().toString())
+					.filter("small.frag twin.frag"::contains)
+					.findFirst().get().equals("twin.frag"));
+			wander(6);
+			leave();
+			var names = String.join("", screen.engine.runtime.keptNames());
+			assertEquals(run == 0 ? names : order, names);
+			order = names;
+			device = like(screen);
+		}
 	}
 
 	@Test
@@ -326,17 +355,18 @@ public class WorldKeepTest {
 
 	// A wallpaper.
 	@Test
-	public void whoOnlyReadsGoesNowhereItDoesNotKnow() throws Exception {
+	public void whoOnlyReadsGoesNowhere() throws Exception {
 		start(WorldTest.screen(1, Format.RGBA8, Format.R8), false);
 		go(0, 0);
 		go(16, 0);
 		leave();
 		start(like(screen), true);
 		draw(2);
-		go(0, 0);
-		screen.wishX = 40;
-		draw(6);
-		WorldTest.assertAt(screen, 0, 0);
+		for (int x : new int[]{40, 0}) {
+			screen.wishX = x;
+			draw(6);
+			WorldTest.assertAt(screen, 16, 0);
+		}
 	}
 
 	// The sheet shows an earlier picture where it was, at once.

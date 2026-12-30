@@ -19,6 +19,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -26,6 +27,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -239,8 +241,10 @@ public class KeepTest extends StateFixture {
 		startApp(world, 3);
 		float[] pixels = write("rgba8", 4 * 2, completed());
 		// Nobody leaves it.
-		frames(40);
-		settle();
+		for (int i = 0; i < 40; ++i) {
+			frames(1);
+			settle();
+		}
 		assertTrue(KeptWorld.isIn(storage.stored.keySet()));
 		assertNull(run.keep.problem());
 		startApp(world, 1);
@@ -1434,5 +1438,92 @@ public class KeepTest extends StateFixture {
 		var some = java.util.Arrays.copyOf(all, pixels * 4);
 		device.texels.put(texture, some);
 		return some;
+	}
+
+	private static Preparation world() {
+		return prepare("main.frag", lines("#pragma se input \"sim.frag\"",
+				"uniform sampler2D sim;", "uniform int frame;",
+				"void main() { gl_FragColor = texture2D(sim, vec2(0.0)) * " +
+						"float(frame); }"),
+				"eye.frag", lines("#version 300 es",
+						"#pragma se pass size=1x1", "out uvec2 corner;",
+						"void main() { corner = uvec2(0); }"),
+				"sim.frag", past(KEEP.replace("4x2",
+						"4x2 world=4096x4096 window=\"eye.frag\"")));
+	}
+
+	// There nothing else is written while it runs.
+	@Test
+	@Config(sdk = 23)
+	public void aFullWorldIsWrittenAgainAfterAFailure() throws Exception {
+		device.copiesTexels = false;
+		startApp(world(), 3);
+		var shaders = (ShaderSwap<?, ?>) ReflectionHelpers.getField(engine,
+				"shaders");
+		var window = ((PlanRuntime) shaders.current()).looksAtWorld().window();
+		// As in the app, with less memory.
+		var pages = new WorldPages(window.layers(), 1, 1 << 17, run.keep);
+		ReflectionHelpers.setField(window, "pages", pages);
+		var pixels = new byte[4 * 65536];
+		new Random(37).nextBytes(pixels);
+		pages.put(new WorldWindow.Part(256, 0, 256, 256), pixels, () -> {
+		});
+		afterPages();
+		assertTrue(pages.isBehind());
+		storage.fails = true;
+		write("rgba8", 4 * 2, completed());
+		now += 65 * SECOND;
+		frame();
+		settle();
+		assertEquals(1, storage.writes);
+		assertTrue(pages.isBehind());
+		storage.fails = false;
+		now += 65 * SECOND;
+		frame();
+		settle();
+		afterPages();
+		assertFalse(pages.isBehind());
+		assertTrue(KeptWorld.isIn(storage.stored.keySet()));
+	}
+
+	private static void afterPages() throws Exception {
+		var done = new CountDownLatch(1);
+		WorldPages.worker.execute(done::countDown);
+		done.await();
+	}
+
+	// Each would hold the window once more, and a storage that hangs gives
+	// none of it back.
+	@Test
+	public void aWorldIsNotLookedAtWhileItIsWritten() throws Exception {
+		startApp(world(), 3);
+		settle();
+		var gate = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				gate.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+		});
+		int before = run.keep.nextLook();
+		try {
+			for (int i = 0; i < 45; ++i) {
+				now += 65 * SECOND;
+				frame();
+				afterPages();
+			}
+		} finally {
+			gate.countDown();
+		}
+		assertEquals(before + 2, run.keep.nextLook());
+		settle();
+		for (int i = 0; i < 9; ++i) {
+			now += 65 * SECOND;
+			frame();
+			afterPages();
+			settle();
+		}
+		assertTrue(run.keep.nextLook() > before + 3);
 	}
 }

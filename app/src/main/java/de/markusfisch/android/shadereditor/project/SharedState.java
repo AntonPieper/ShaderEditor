@@ -47,7 +47,7 @@ public record SharedState(ProjectPath entry,
 	private static final int MOST_PICTURES = 256;
 	// The pages of a world, and how many: one takes some kilobytes.
 	static final long MOST_WORLD = 1 << 26;
-	private static final int MOST_PAGES = 1 << 14;
+	static final int MOST_PAGES = 1 << 14;
 	private static final int MOST_LIST = 1 << 17;
 	private static final int MOST_SHOT = 1 << 20;
 	private static final int MOST_NAME = 1024;

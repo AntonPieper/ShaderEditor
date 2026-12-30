@@ -21,6 +21,7 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -125,6 +126,11 @@ public class WorldTest {
 		private boolean where;
 		// Whether a file outside of the world is drawn before all others.
 		boolean more;
+		// Not null where one more, twin.frag, goes on by itself alone, and
+		// whether it is drawn before small.frag.
+		@Nullable
+		Large twin;
+		boolean ahead;
 		private int tiles;
 		private int copied;
 		// Whether the GPU gives none of it.
@@ -387,6 +393,15 @@ public class WorldTest {
 									i[1] * part, 0})], i[2], 3),
 							small.format));
 				}
+				case "twin.frag" -> {
+					step(draw, twin);
+					var before = read(draw, "before");
+					int width = WIDTH / twin.part;
+					paint(into, (x, y, c) -> bits(mix(before[(y * width + x) *
+							4 + c], 0, c, 5), twin.format));
+					goOn(twin, i -> bits(mix(twin.last[at(twin, i)], 0, i[2],
+							5), twin.format));
+				}
 				case "main.frag" -> {
 					step(draw, cells);
 					var origin = draw.uniforms().get("origin");
@@ -403,6 +418,9 @@ public class WorldTest {
 					compare("small", small, small.last, read(draw, "small"));
 					compare("small before", small, small.before,
 							read(draw, "small2"));
+					if (twin != null) {
+						compare("twin", twin, twin.last, read(draw, "twin"));
+					}
 					++compared;
 				}
 				default -> {
@@ -433,7 +451,7 @@ public class WorldTest {
 			if (x == cornerX && y == cornerY) {
 				return;
 			}
-			for (var of : new Large[]{cells, small}) {
+			for (var of : all()) {
 				for (int i = 0; i < of.last.length; ++i) {
 					int u = i / 4 % of.width * of.part;
 					int v = i / 4 / of.width * of.part;
@@ -452,9 +470,14 @@ public class WorldTest {
 			cornerY = y;
 		}
 
+		List<Large> all() {
+			return twin != null ? List.of(cells, small, twin)
+					: List.of(cells, small);
+		}
+
 		// All is as it started, or only what the window does not show.
 		void sow(boolean outside) {
-			for (var of : new Large[]{cells, small}) {
+			for (var of : all()) {
 				for (int i = 0; i < of.last.length; ++i) {
 					int u = i / 4 % of.width;
 					int v = i / 4 / of.width;
@@ -606,7 +629,11 @@ public class WorldTest {
 						(device.small.seed == 0 ? "" : " initial=\"sown.frag\"") +
 								keep(device.small),
 						input("self frame=previous", "before", two),
-						input("\"cells.frag\"", "cells", one)),
+						input("\"cells.frag\"", "cells", one),
+						device.ahead ? input("\"twin.frag\"", "twin", two)
+								: ""),
+				"twin.frag", pass(share, two, " initial=\"sown.frag\" keep=yes",
+						input("self frame=previous", "before", two)),
 				"more.frag", pass("size=1x1", Format.R8, ""),
 				"main.frag", TestProjects.lines("#version 300 es",
 						"uniform highp ivec2 origin;",
@@ -617,6 +644,8 @@ public class WorldTest {
 						input("\"cells.frag\" frame=previous", "cells2", one),
 						input("\"small.frag\"", "small", two),
 						input("\"small.frag\" frame=previous", "small2", two),
+						device.twin != null ? input("\"twin.frag\"", "twin",
+								two) : "",
 						"out vec4 color;", "void main() { color = vec4(0); }")),
 				ALL);
 		assertEquals(engine.diagnostics.toString(), 0,

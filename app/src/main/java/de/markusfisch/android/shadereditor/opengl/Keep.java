@@ -362,9 +362,11 @@ public final class Keep {
 		if (values == null || moving > 0) {
 			return unread;
 		}
-		for (var name : names) {
+		for (var asked : names) {
+			var name = KeptWorld.among(values.keySet(), asked);
 			// What a Restart left is nobody's to wait for.
-			if (worlds.containsKey(name) && !isRestarting()) {
+			if (worlds.containsKey(KeptWorld.among(worlds.keySet(), asked)) &&
+					!isRestarting()) {
 				return false;
 			}
 			var value = isRestarting() ? null : values.get(name);
@@ -418,9 +420,12 @@ public final class Keep {
 		}
 	}
 
-	private void read(@NonNull String name) throws IOException {
+	private void read(@NonNull String asked) throws IOException {
 		KeptStore.Value value;
+		String name;
 		synchronized (this) {
+			name = values != null ? KeptWorld.among(values.keySet(), asked)
+					: asked;
 			value = values != null ? values.get(name) : null;
 			if (value == null || held.containsKey(value)) {
 				return;
@@ -468,25 +473,45 @@ public final class Keep {
 	// screen's build drops the bytes at any time, also while load() returns.
 	@Nullable
 	byte[] get(@NonNull String name) {
+		return named(name).bytes;
+	}
+
+	// What get() gives, and what a world is called there: its pages have the
+	// outputs in that order.
+	record Named(@NonNull String name, @Nullable byte[] bytes) {
+	}
+
+	@NonNull
+	Named named(@NonNull String asked) {
 		while (true) {
 			synchronized (this) {
 				needed = true;
-				if (isLoaded(List.of(name)) ||
+				if (isLoaded(List.of(asked)) ||
 						Thread.currentThread().isInterrupted()) {
-					var bytes = found.get(name);
-					return bytes != null || values == null || isRestarting()
-							? bytes : held.get(values.get(name));
+					var bytes = found.get(asked);
+					if (bytes != null || values == null || isRestarting()) {
+						return new Named(asked, bytes);
+					}
+					var name = KeptWorld.among(values.keySet(), asked);
+					return new Named(name, held.get(values.get(name)));
 				}
 			}
-			load(List.of(name));
+			load(List.of(asked));
 		}
+	}
+
+	// Whether a world is on its way to the storage: another look would only
+	// take more memory.
+	synchronized boolean isSaving() {
+		return !worlds.isEmpty();
 	}
 
 	// Whether something is kept under name.
 	synchronized boolean has(@NonNull String name) {
-		return !isRestarting() && (worlds.containsKey(name) ||
+		return !isRestarting() && (worlds.containsKey(
+				KeptWorld.among(worlds.keySet(), name)) ||
 				found.containsKey(name) || values != null &&
-				values.containsKey(name));
+				values.containsKey(KeptWorld.among(values.keySet(), name)));
 	}
 
 	// Not on DISK, which may be busy with the pages of the same world: a
@@ -764,7 +789,9 @@ public final class Keep {
 				names.put(one.getKey(), true);
 				held.put(one.getValue(), all.get(one.getKey()));
 				if (!one.getValue().equals(values.get(one.getKey()))) {
-					values.remove(one.getKey());
+					// Also where its pages lay in another order.
+					values.remove(KeptWorld.among(values.keySet(),
+							one.getKey()));
 					values.put(one.getKey(), one.getValue());
 					changed = true;
 				}
@@ -945,11 +972,13 @@ public final class Keep {
 					continue;
 				}
 				for (var one : earlier.values().entrySet()) {
-					if (!picture.containsKey(one.getKey())) {
+					var now = KeptWorld.among(picture.keySet(), one.getKey());
+					if (!picture.containsKey(now)) {
 						continue;
 					}
 					byte[] bytes = storage.bytes(one.getValue());
 					if (bytes != null) {
+						picture.remove(now);
 						picture.put(one.getKey(), bytes);
 						putShown(picture, one.getKey(), bytes);
 					}

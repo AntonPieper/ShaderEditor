@@ -192,9 +192,10 @@ final class WorldPages {
 		return keep != null && unsaved > limit;
 	}
 
-	// Whether it is to be written before its time.
-	boolean isUrgent() {
-		return keep != null && !keep.isReadOnly() && !asked &&
+	// Whether it is to be written before its time. again: also where it
+	// asked for that and the storage has not said yet that it has it.
+	boolean isUrgent(boolean again) {
+		return keep != null && !keep.isReadOnly() && (again || !asked) &&
 				unsaved > limit / 2;
 	}
 
@@ -374,11 +375,12 @@ final class WorldPages {
 				for (var part : parts) {
 					find(part, found);
 				}
-				if (found.unread) {
+				// Who only reads has a copy of one window, though its pages
+				// may show more.
+				if (found.unread || keep != null && keep.isReadOnly()) {
 					found.refused = true;
 				} else if (!found.whole && keep != null) {
-					found.noRoom = !keep.isReadOnly() && !keep.hasRoom();
-					found.refused = found.noRoom || keep.isReadOnly();
+					found.refused = found.noRoom = !keep.hasRoom();
 				}
 				trim();
 			} catch (OutOfMemoryError e) {

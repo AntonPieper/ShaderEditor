@@ -10,6 +10,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -445,6 +446,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		era = keep.era();
 		stateTurn = keep.turn();
+		if (before != null) {
+			arrange(before.worldName());
+		}
 		toLoad = keptNames();
 		if (toLoad.isEmpty()) {
 			this.keep = null;
@@ -531,14 +535,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// from the storage: ShaderEngine looks at it once more before it goes.
 	private boolean hasWorldOf(@NonNull PlanRuntime from) {
 		var name = worldName();
-		return name != null && keep == from.keep && !keep.isReadOnly() &&
-				stateTurn == from.stateTurn && name.equals(from.worldName()) &&
-				from.looksAtWorld() != null;
+		var other = from.worldName();
+		return name != null && other != null && keep == from.keep &&
+				!keep.isReadOnly() && stateTurn == from.stateTurn &&
+				KeptWorld.isSame(name, other) && from.looksAtWorld() != null;
 	}
 
-	// GL thread. Whether it is to be looked at before its time.
-	boolean isUrgent() {
-		return worldName() != null && window.isUrgent();
+	// GL thread. Whether it is to be looked at before its time; again: also
+	// where the last look asked for that is not written, or could not be.
+	boolean isUrgent(boolean again) {
+		return worldName() != null && window.isUrgent(again);
 	}
 
 	private boolean isKeptInWorld(int pass) {
@@ -568,14 +574,41 @@ final class PlanRuntime implements ShaderSwap.Build {
 				.append(world.size().height()).append(' ')
 				.append(world.step());
 		for (var layer : window.layers()) {
-			said.append('\n').append(keep.now(fileOf(layer.pass()), era))
-					.append('\n').append(outputName(layer.pass(),
-							layer.location()))
-					.append(' ').append(layer.format()).append(' ')
-					.append(layer.unit());
+			said.append(nameOf(layer));
 		}
 		return KeptWorld.name(keep.now(fileOf(world.pass()), era).toString(),
 				said.toString());
+	}
+
+	@NonNull
+	private String nameOf(@NonNull WorldPages.Layer layer) {
+		return "\n" + keep.now(fileOf(layer.pass()), era) + "\n" +
+				outputName(layer.pass(), layer.location()) + " " +
+				layer.format() + " " + layer.unit();
+	}
+
+	// The pages have the outputs in the order their name was given, which a
+	// renamed pass or another way to read them does not change. name: of the
+	// world that is there, or null.
+	private void arrange(@Nullable String name) {
+		var own = worldName();
+		if (own == null || name == null || own.equals(name) ||
+				!KeptWorld.isSame(own, name)) {
+			return;
+		}
+		var layers = new ArrayList<>(window.layers());
+		String said = name + "\n";
+		Collections.sort(layers, (a, b) -> Integer.compare(
+				said.indexOf(nameOf(a) + "\n"),
+				said.indexOf(nameOf(b) + "\n")));
+		window.arrange(layers);
+	}
+
+	// Where the window goes on with a world that is kept.
+	private boolean open(@NonNull String world) {
+		var there = keep.named(world);
+		arrange(there.name());
+		return window.open(there.bytes(), Map.of());
 	}
 
 	@NonNull
@@ -733,6 +766,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// kept, as the next frame is to go on from it.
 	void showKept(@NonNull Map<String, byte[]> picture) {
 		var world = worldName();
+		for (var name : world != null ? picture.keySet() : Set.<String>of()) {
+			if (KeptWorld.isSame(name, world)) {
+				arrange(name);
+				world = name;
+				break;
+			}
+		}
 		if (world != null && window.open(picture.get(world), picture)) {
 			for (int pass : schedule.frame) {
 				putFound(pass);
@@ -1197,6 +1237,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		apart = from != null ? from.apart : apart;
 		boolean adopted = from != null && adopt(from, sizes, mipmaps);
 		if (!adopted && kept != null && kept != this && hasWorldOf(kept)) {
+			arrange(kept.worldName());
 			window.follow(kept.window);
 		}
 		var turns = new TurnTextures();
@@ -2565,8 +2606,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		var world = placed && !stays ? worldName() : null;
 		boolean opened = world != null &&
-				(window.openBefore() ||
-						window.open(keep.get(world), Map.of()));
+				(window.openBefore() || open(world));
 		for (int pass : schedule.frame) {
 			putKept(pass);
 		}

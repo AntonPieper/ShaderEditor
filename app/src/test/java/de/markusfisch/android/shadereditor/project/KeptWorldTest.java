@@ -18,6 +18,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -30,6 +31,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.zip.DeflaterOutputStream;
 
 import de.markusfisch.android.shadereditor.project.KeptStore.Value;
 
@@ -423,6 +425,23 @@ public class KeptWorldTest {
 		assertHolds(1);
 	}
 
+	// Their pages differ, so the name stays; it is found all the same.
+	@Test
+	public void theOutputsOfAWorldAreItsNameInAnyOrder() {
+		String turned = KeptWorld.name("Pond/cells.frag",
+				"4x4 of 64x64 1\nPond/small.frag\nd R8 1\nPond/cells.frag" +
+						"\nc R8 1");
+		assertTrue(KeptWorld.isSame(WORLD, turned));
+		assertEquals(turned, KeptWorld.among(List.of(EYE, turned), WORLD));
+		for (String other : new String[]{turned.replace("d R8 1", "d R8 2"),
+				turned.replace("small", "tiny"),
+				turned.replace("64x64", "64x32"), EYE,
+				turned.replace("\nPond/cells.frag\nc R8 1", "")}) {
+			assertFalse(KeptWorld.isSame(WORLD, other));
+			assertEquals(WORLD, KeptWorld.among(List.of(other), WORLD));
+		}
+	}
+
 	@Test
 	public void aRenameTakesAllFilesOfAWorldAlong() {
 		assertEquals(KeptWorld.name("Pond/cells.frag",
@@ -458,8 +477,11 @@ public class KeptWorldTest {
 	}
 
 	private File shared() throws IOException {
-		var state = kept.export(kept.open(POND), 1, Set.of(EYE, WORLD),
-				"Dunes", folder.newFolder());
+		return shared(kept.export(kept.open(POND), 1, Set.of(EYE, WORLD),
+				"Dunes", folder.newFolder()));
+	}
+
+	private File shared(SharedState.Outgoing state) throws IOException {
 		Map<String, byte[]> files = new LinkedHashMap<>();
 		for (String name : new String[]{"main", "eye", "cells", "small"}) {
 			files.put("Pond/" + name + ".frag", name.getBytes());
@@ -484,6 +506,19 @@ public class KeptWorldTest {
 		assertTrue(holds(to, tick(1)));
 	}
 
+	// The part of it was read before it was asked for, and is gone since.
+	@Test
+	public void aWorldWithoutAPageDoesNotArrive() throws IOException {
+		write(tick(1));
+		var next = tick(2);
+		var missing = next.pages.get(0L);
+		assertThrows(IOException.class, () -> kept.arrive(kept.open(POND),
+				next.values, value -> value.equals(missing) ? null
+						: next.bytes.get(value), null, null, false));
+		assertHolds(1);
+		assertEquals(1, kept.states(kept.open(POND)).size());
+	}
+
 	// All of the same bytes, so the file is small. Refused before it is kept.
 	@Test
 	public void aWorldOfTooManyPagesDoesNotArrive() throws IOException {
@@ -494,11 +529,22 @@ public class KeptWorldTest {
 		}
 		tick.values.put(WORLD, tick.add(new KeptWorld(1, 0, 4, 4, SIDE,
 				tick.pages).bytes()));
-		write(tick);
+		write(tick(1));
+		var index = tick.values.get(WORLD);
+		var state = kept.export(kept.open(POND), 1, Set.of(EYE, WORLD),
+				"Dunes", folder.newFolder());
+		try (var out = new DeflaterOutputStream(new FileOutputStream(
+				new File(state.folder(), index.content())))) {
+			out.write(tick.bytes.get(index));
+		}
 		var unzip = new Unzip(folder.newFolder());
-		try (var in = new FileInputStream(shared())) {
+		try (var in = new FileInputStream(shared(new SharedState.Outgoing(
+				tick.values, state.folder(), "Dunes", null)))) {
 			assertNotNull(unzip.read(in, "Pond.zip", "Untitled"));
 		}
+		// Nor is it sent, as nobody could open it.
+		write(tick);
+		assertThrows(KeptStore.TooLarge.class, this::shared);
 	}
 
 	@Test

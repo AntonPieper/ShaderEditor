@@ -6,8 +6,10 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import de.markusfisch.android.shadereditor.project.KeptStore.Value;
@@ -32,6 +34,37 @@ public record KeptWorld(int x, int y, int width, int height, int side,
 
 	public static boolean isWorld(String name) {
 		return name.contains(MARK);
+	}
+
+	/**
+	 * Whether two names are of one world: the same outputs of the same files,
+	 * in whatever order a page has them.
+	 */
+	public static boolean isSame(String name, String other) {
+		return name.equals(other) || isWorld(name) && isWorld(other) &&
+				parts(name).equals(parts(other));
+	}
+
+	// The file and size, and of each output its file and what it is.
+	private static Set<String> parts(String name) {
+		String[] lines = name.split("\n", -1);
+		Set<String> parts = new HashSet<>();
+		for (int i = 0; i + 1 < lines.length; i += 2) {
+			parts.add(lines[i] + "\n" + lines[i + 1]);
+		}
+		return parts;
+	}
+
+	/** The one of names that is of the same world as name, else name. */
+	public static String among(Iterable<String> names, String name) {
+		if (isWorld(name)) {
+			for (String other : names) {
+				if (isSame(other, name)) {
+					return other;
+				}
+			}
+		}
+		return name;
 	}
 
 	public static boolean isIn(Iterable<String> names) {

@@ -87,9 +87,10 @@ final class WorldWindow {
 	private final GlDevice device;
 	private final int width;
 	private final int height;
-	// What of the world is kept, nothing if there are none.
+	// What of the world is kept, nothing if there are none, in the order a
+	// page has them.
 	@NonNull
-	private final List<Layer> layers;
+	private List<Layer> layers;
 	@NonNull
 	private WorldPages pages;
 	private final ArrayDeque<Strip> strips = new ArrayDeque<>();
@@ -163,6 +164,12 @@ final class WorldWindow {
 	boolean isLike(@NonNull WorldWindow other) {
 		return world.equals(other.world) && layers.equals(other.layers) &&
 				keep == other.keep;
+	}
+
+	// Before it opens anything: has the pages lie as others do.
+	void arrange(@NonNull List<Layer> layers) {
+		this.layers = layers;
+		pages = noPages();
 	}
 
 	@NonNull
@@ -507,8 +514,8 @@ final class WorldWindow {
 	}
 
 	// Whether the pages are to be looked at and written before their time.
-	boolean isUrgent() {
-		return pages.isUrgent();
+	boolean isUrgent(boolean again) {
+		return pages.isUrgent(again);
 	}
 
 	@RequiresApi(Build.VERSION_CODES.N)
@@ -568,7 +575,7 @@ final class WorldWindow {
 			var strip = strips.element();
 			if (strip.mapped == null) {
 				if (most != ALL && (!device.hasPassed(strip.fence) ||
-						strip.seen && inHand.get() > MOST)) {
+						strip.seen && inPages() > MOST)) {
 					return;
 				} else if (strip.seen) {
 					inHand.addAndGet(strip.size);
@@ -597,6 +604,16 @@ final class WorldWindow {
 			device.deleteReadBuffer(strip.buffer);
 			put(strip);
 		}
+	}
+
+	// Of what is in hand, the bytes the pages have not taken in yet: what
+	// left waits here in its buffer, perhaps behind a look.
+	private long inPages() {
+		long bytes = inHand.get();
+		for (var strip : strips) {
+			bytes -= strip.seen ? 0 : strip.size;
+		}
+		return bytes;
 	}
 
 	private void put(@NonNull Strip strip) {
@@ -713,7 +730,13 @@ final class WorldWindow {
 			return false;
 		}
 		drop();
-		pages = kept.layers.equals(layers) ? kept.pages : noPages();
+		if (kept.layers.size() == layers.size() &&
+				kept.layers.containsAll(layers)) {
+			layers = kept.layers;
+			pages = kept.pages;
+		} else {
+			pages = noPages();
+		}
 		x = wishX = kept.x;
 		y = wishY = kept.y;
 		movedX = kept.movedX;

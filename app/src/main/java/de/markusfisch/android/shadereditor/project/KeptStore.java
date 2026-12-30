@@ -265,7 +265,7 @@ public final class KeptStore implements PictureStore.Follower {
 					throw unwritable();
 				}
 				if (write(place, number, values, bytes).size()
-						!= values.size()) {
+						!= values.size() || !hasPages(place, values)) {
 					throw unwritable();
 				}
 				written = true;
@@ -278,6 +278,18 @@ public final class KeptStore implements PictureStore.Follower {
 				}
 			}
 		}
+	}
+
+	private static boolean hasPages(File place, Map<String, Value> values)
+			throws IOException {
+		Set<String> pages = new HashSet<>();
+		nameAll(place, pages, values);
+		for (String page : pages) {
+			if (!new File(place, page).isFile()) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Which state holds what arrived, the one that ran, and whether new. */
@@ -357,7 +369,7 @@ public final class KeptStore implements PictureStore.Follower {
 		Map<String, Value> values = new LinkedHashMap<>();
 		for (var value : read(place, file(LIST, number)).values()
 				.entrySet()) {
-			if (!names.contains(value.getKey())) {
+			if (!names.contains(KeptWorld.among(names, value.getKey()))) {
 				continue;
 			}
 			if (KeptWorld.isWorld(value.getKey())) {
@@ -367,7 +379,8 @@ public final class KeptStore implements PictureStore.Follower {
 						: List.<Value>of()) {
 					bytes += new File(place, page.content).length();
 				}
-				if (bytes > SharedState.MOST_WORLD) {
+				if (bytes > SharedState.MOST_WORLD || world != null &&
+						world.pages().size() > SharedState.MOST_PAGES) {
 					throw new TooLarge();
 				} else if (world != null) {
 					for (Value page : world.pages().values()) {

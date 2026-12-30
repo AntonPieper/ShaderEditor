@@ -14,6 +14,8 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -32,6 +34,8 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.KeptWorld;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.Said;
 
 public class WorldPagesTest {
@@ -233,6 +237,47 @@ public class WorldPagesTest {
 		return noise;
 	}
 
+	// What leaves is larger than what may be on its way, and waits behind a
+	// look that was there before.
+	@Test
+	public void aLargeStripBehindALookLands() {
+		int width = 2048;
+		int height = 1152;
+		var says = new FakeGlDevice() {
+			@Override
+			void copyTexels(@NonNull GlTexture2D texture, int level, int x,
+					int y, int w, int h, int layout, int type, int buffer,
+					int offset) {
+				if (w == 1 && h == 1) {
+					ByteBuffer.wrap(readBuffers.get(buffer))
+							.order(ByteOrder.nativeOrder()).putInt(width);
+				}
+			}
+		};
+		var keep = new Keep(new Storage());
+		keep.load(List.of());
+		var target = new RenderPlan.Target(1, width, height, Format.R32UI, 1,
+				null, 0, 1, 1, null, ProjectPath.of("main.frag"), 1);
+		var pass = new RenderPlan.Pass(0, List.of(), target, List.of(), true,
+				true);
+		var window = new WorldWindow(says, new RenderPlan(List.of(),
+				List.of(pass), 0, List.of(), List.of(), null, null,
+				new RenderPlan.World(0, new RenderPlan.Size(2 * width, height),
+						1, 0, 1, List.of(1, 0))),
+				List.of(new Layer(0, 0, Format.R32UI, 1)));
+		window.keepIn(keep);
+		window.ask();
+		window.look((GlTexture2D) null);
+		window.look(layer -> null);
+		assertTrue(window.move());
+		window.leave(layer -> null);
+		for (int i = 0; i < 200 && window.isLooking(); ++i) {
+			window.move();
+		}
+		assertFalse("it never ends", window.isLooking());
+		keep.settle();
+	}
+
 	// Nothing is forgotten for want of memory: the window waits until it is
 	// written. After that it is let go, and read again where it is asked for.
 	@Test
@@ -247,10 +292,11 @@ public class WorldPagesTest {
 			assertEquals(i > 6, pages.isBehind());
 			put(pages, new Part(i * page, 0, page, page), all.get(i));
 		}
-		assertTrue(pages.isUrgent());
+		assertTrue(pages.isUrgent(false));
 		assertFalse(pages.isFull());
 		var save = pages.save(11 * page, 0, page, page);
-		assertFalse("asked once", pages.isUrgent());
+		assertFalse("asked once", pages.isUrgent(false));
+		assertTrue("but not written", pages.isUrgent(true));
 		var index = save.await();
 		assertTrue("not before it is there", pages.isBehind());
 		storage.pieces.putAll(save.pieces);
