@@ -111,4 +111,31 @@ public class PathLinesTest {
 		TextView shown = (TextView) parts.getChildAt(1);
 		assertEquals(0, shown.getLayout().getEllipsisCount(0));
 	}
+
+	// Beside the signs the parent would be cut: the path takes the line
+	// below them, where both names are whole.
+	@Test
+	public void theParentIsWholeBelowTheSignsAtTheLargestFont() {
+		header(2, "x");
+		View sheet = LayoutInflater.from(path.getContext()).inflate(
+				R.layout.shader_sheet, null, false);
+		Breadcrumbs crumbs = sheet.findViewById(R.id.navigation_path);
+		crumbs.show(List.of(new Crumb("Entdecken", Level.TOP),
+				new Crumb("Beispiele", Level.TOP)), level -> {
+		});
+		PathRow row = (PathRow) crumbs.getParent().getParent();
+		row.measure(View.MeasureSpec.makeMeasureSpec(360,
+						View.MeasureSpec.EXACTLY),
+				View.MeasureSpec.makeMeasureSpec(0,
+						View.MeasureSpec.UNSPECIFIED));
+		row.layout(0, 0, 360, row.getMeasuredHeight());
+		ViewGroup line = (ViewGroup) crumbs.getChildAt(0);
+		ViewGroup both = (ViewGroup) line.getChildAt(0);
+		for (int i = 0; i < 2; ++i) {
+			TextView part = (TextView) both.getChildAt(i);
+			assertEquals(0, part.getLayout().getEllipsisCount(0));
+		}
+		assertTrue(crumbs.lastParts() + " of " + row.getWidth(),
+				((View) crumbs.getParent()).getTop() > 0);
+	}
 }

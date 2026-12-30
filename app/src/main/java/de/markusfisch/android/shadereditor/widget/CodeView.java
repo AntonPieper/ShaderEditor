@@ -3883,8 +3883,12 @@ public class CodeView extends View {
 		boolean page = isPageAt(y);
 		// First, so that what the tap's listener writes moves the caret too.
 		select(offset, offset, y);
-		tappedDx = page ? xOf(offset) - getScrollX() - x : 0;
+		int before = getScrollX();
 		showHiddenCaret();
+		// Where a second tap here is: in a page at what it showed, else at
+		// the same text, though the view may have gone to the side.
+		tappedDx = page ? xOf(offset) - getScrollX() - x
+				: before - getScrollX();
 		OnTap heard = onTap;
 		if (heard != null && heard.onTap(offset)) {
 			return;
