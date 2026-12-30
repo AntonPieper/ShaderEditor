@@ -60,4 +60,18 @@ public class FolderChooserTest {
 		assertTrue(title.isShown());
 		assertEquals("Add a library of mine", title.getText().toString());
 	}
+
+	// Three lines of title left the list one row on a small screen.
+	@Test
+	@Config(sdk = 23, qualifiers = "w360dp-h640dp-xxhdpi", fontScale = 2f)
+	public void theTitleLeavesTheListItsRoomWithLargeText() {
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		FolderChooser chooser = open(controller.setup().get());
+		chooser.library(null);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		TextView title = ShadowDialog.getLatestDialog().findViewById(
+				R.id.chooser_title);
+		assertEquals(22 * 1.3f * 3, title.getTextSize(), 1f);
+	}
 }

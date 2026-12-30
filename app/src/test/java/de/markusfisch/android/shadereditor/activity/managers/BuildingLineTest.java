@@ -1,14 +1,17 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -25,12 +28,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -47,6 +52,8 @@ public class BuildingLineTest {
 
 	private ActivityController<MainActivity> screen;
 	private int announced;
+	private long tapped;
+	private CountDownLatch held;
 
 	@Before
 	public void start() throws IOException {
@@ -74,7 +81,7 @@ public class BuildingLineTest {
 	@Test
 	public void aQuickBuildShowsNothing() {
 		open("two.frag");
-		after(299);
+		afterTap(299);
 		assertLine("58 fps");
 		settled(true);
 		after(2000);
@@ -85,7 +92,7 @@ public class BuildingLineTest {
 	@Test
 	public void aSlowBuildSaysSoUntilItDrewAndIsSpokenOnceOfAnOpening() {
 		open("two.frag");
-		after(299);
+		afterTap(299);
 		assertLine("58 fps");
 		after(1);
 		assertLine(building());
@@ -94,7 +101,7 @@ public class BuildingLineTest {
 		rate("57 fps");
 		assertLine(building());
 		assertEquals(1, announced());
-		settled(true);
+		drawn(57);
 		assertLine("57 fps");
 		assertEquals(0, announced());
 	}
@@ -109,7 +116,7 @@ public class BuildingLineTest {
 		assertEquals(1, announced());
 		settled(first, true);
 		assertLine(building());
-		settled(true);
+		drawn(58);
 		assertLine("58 fps");
 	}
 
@@ -118,6 +125,10 @@ public class BuildingLineTest {
 		open("two.frag");
 		after(300);
 		settled(false);
+		// Long enough to be read, also where it failed.
+		after(400);
+		assertLine(building());
+		after(300);
 		assertLine("58 fps");
 	}
 
@@ -132,7 +143,7 @@ public class BuildingLineTest {
 		after(300);
 		assertLine(building());
 		assertEquals(0, announced());
-		settled(true);
+		drawn(58);
 		assertLine("58 fps");
 	}
 
@@ -146,7 +157,7 @@ public class BuildingLineTest {
 		frame.setPicture(false, 1, true);
 		after(300);
 		assertLine(building());
-		settled(true);
+		drawn(0);
 		assertLine(paused);
 	}
 
@@ -162,7 +173,7 @@ public class BuildingLineTest {
 		assertLine(building());
 		// It was opened before the turn, and said then.
 		assertEquals(0, announced());
-		settled(true);
+		drawn(58);
 		assertNotEquals(building(), line());
 	}
 
@@ -180,7 +191,7 @@ public class BuildingLineTest {
 		after(300);
 		assertLine(building());
 		assertEquals(0, announced());
-		settled(true);
+		drawn(58);
 		assertNotEquals(building(), line());
 	}
 
@@ -224,6 +235,195 @@ public class BuildingLineTest {
 		assertEquals(1, announced());
 	}
 
+	// A shader of many files is read for seconds before the engine has it.
+	@Test
+	public void theReadingOfAShaderSaysItFromTheTapOnAndOnlyOnce() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		int before = engine().requested();
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(299));
+		assertLine("58 fps");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(1));
+		assertLine(building());
+		assertEquals(1, announced());
+		read.countDown();
+		Screens.until("two.frag runs", () -> engine().requested() != before);
+		after(300);
+		assertLine(building());
+		assertEquals(0, announced());
+		drawn(58);
+		assertLine("58 fps");
+	}
+
+	@Test
+	public void aShaderThatCannotBeReadStopsSayingIt() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("none.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(300));
+		assertLine(building());
+		read.countDown();
+		Screens.untilOnClock("none.frag fails",
+				() -> !line().equals(building()));
+	}
+
+	@Test
+	public void noPictureBehindTheCodeIsNotSaidToBeBuilt() {
+		((ShaderViewManager) ReflectionHelpers.getField(screen.get(),
+				"shaderViewManager")).setVisibility(false);
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(1000));
+		assertNotEquals(building(), line());
+		read.countDown();
+	}
+
+	// Nothing of a text is built: it stands.
+	@Test
+	public void aNoteBesideTheShaderIsNotSaidToBeBuilt() throws Exception {
+		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		File sub = new File(folder, "proj");
+		sub.mkdirs();
+		Files.write(new File(sub, "main.frag").toPath(),
+				"void main() {}\n".getBytes(StandardCharsets.UTF_8));
+		Files.write(new File(sub, "notes.md").toPath(),
+				"# Notes\n".getBytes(StandardCharsets.UTF_8));
+		open("proj/main.frag");
+		drawn(58);
+		rate("58 fps");
+		assertLine("58 fps");
+		announced();
+		int before = engine().requested();
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("proj/notes.md");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(310));
+		String said = line();
+		int spoken = announced();
+		read.countDown();
+		ProjectFileManager files = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		Screens.until("notes shown", () -> files.file().getPath().toString()
+				.equals("proj/notes.md"));
+		round();
+		assertEquals("no build | 58 fps | 0 | after 58 fps",
+				(engine().requested() == before ? "no build | " : "built | ") +
+				said + " | " + spoken + " | after " + line());
+	}
+
+	@Test
+	public void theSecondOpenedWhileTheFirstBuildsIsSpokenToo() {
+		open("two.frag");
+		after(300);
+		assertEquals(1, announced());
+		open("three.frag");
+		after(300);
+		assertLine(building());
+		assertEquals(1, announced());
+	}
+
+	// Run by hand: a key typed while what was opened is prepared drops that
+	// build, and no other follows until Run.
+	@Test
+	public void aKeyTypedBeforeTheEngineHasItDoesNotLeaveTheWord() {
+		ReflectionHelpers.setField(ShaderEditorApp.preferences, "runMode", 2);
+		assertFalse(ShaderEditorApp.preferences.doesRunOnChange());
+		ProjectFileManager files = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		int before = engine().requested();
+		tap("two.frag");
+		Screens.untilJust("shown", () -> files.file().getPath().toString()
+				.equals("two.frag") && "two.frag".equals(String.valueOf(
+				files.file().getProject().running())));
+		assertEquals("typed too late", before, engine().requested());
+		var code = (CodeView) screen.get().findViewById(R.id.code_view);
+		code.onCreateInputConnection(new EditorInfo())
+				.commitText("float a;\n", 1);
+		round();
+		after(60_000);
+		round();
+		assertEquals("no plan came", before, engine().requested());
+		assertNotEquals(building(), line());
+	}
+
+	// Also after a failed assertion, or the next to use the thread waits.
+	@After
+	public void letRead() {
+		if (held != null) {
+			held.countDown();
+		}
+	}
+
+	// The storage thread reads nothing until then.
+	private void hold(CountDownLatch until) {
+		held = until;
+		ReflectionHelpers.<ExecutorService>getStaticField(Projects.class,
+				"QUEUE").execute(() -> {
+			try {
+				until.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	private void tap(String name) {
+		ProjectFileManager files = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		files.open(files.key(), ProjectPath.parse(name).value(), false);
+	}
+
+	// A build just over the delay must not flash the word, and the rate that
+	// follows it comes a moment after the first frame.
+	@Test
+	public void theWordStaysToBeReadUntilTheNewRateIsThere() {
+		open("two.frag");
+		afterTap(300);
+		assertLine(building());
+		after(100);
+		settled(true);
+		assertLine(building());
+		engineRate(31);
+		assertLine(building());
+		after(450);
+		assertLine(building());
+		after(100);
+		assertLine("31 fps");
+	}
+
+	@Test
+	public void theWordWaitsForARateNotForever() {
+		open("two.frag");
+		after(5000);
+		settled(true);
+		after(900);
+		assertLine(building());
+		after(200);
+		assertNotEquals(building(), line());
+	}
+
+	// The first frame, the rate after it, and the word's time is up.
+	private void drawn(int fps) {
+		settled(true);
+		engineRate(fps);
+		after(700);
+	}
+
+	private void engineRate(int fps) {
+		ShaderEngine.Listener listener = ReflectionHelpers.getField(engine(),
+				"listener");
+		listener.onFramesPerSecond(fps);
+		round();
+	}
+
 	private String building() {
 		return screen.get().getString(R.string.tuning_building);
 	}
@@ -244,6 +444,11 @@ public class BuildingLineTest {
 	private void rate(String rate) {
 		frame().setFrameRate(rate);
 		round();
+	}
+
+	// Lets time pass until millis after the tap of open().
+	private void afterTap(int millis) {
+		after((int) (tapped + millis - SystemClock.uptimeMillis()));
 	}
 
 	// Runs what is due, then lets millis pass.
@@ -269,13 +474,13 @@ public class BuildingLineTest {
 		round();
 	}
 
-	// Opens name and returns once it is given to the engine, with no time
-	// passed.
+	// Opens name and returns once it is given to the engine.
 	private void open(String name) {
 		ProjectFileManager files = ReflectionHelpers.getField(
 				ReflectionHelpers.getField(screen.get(), "screen"), "files");
 		ProjectPath path = ProjectPath.parse(name).value();
 		int before = engine().requested();
+		tapped = SystemClock.uptimeMillis();
 		files.open(files.key(), path, false);
 		Screens.until(name + " runs", () -> path.equals(
 				files.file().getPath()) && engine().requested() != before);

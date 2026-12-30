@@ -88,12 +88,10 @@
 			android:textColor="?attr/colorOnSurfaceVariant"
 			android:visibility="gone" />
 
-		<LinearLayout
+		<de.markusfisch.android.shadereditor.widget.ButtonRow
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:layout_marginTop="@dimen/se_margin_screen"
-			android:gravity="end"
-			android:orientation="horizontal"
 			android:paddingHorizontal="16dp">
 
 			<Button
@@ -117,6 +115,6 @@
 				android:layout_height="wrap_content"
 				android:layout_marginStart="8dp"
 				android:text="@string/add_uniform" />
-		</LinearLayout>
+		</de.markusfisch.android.shadereditor.widget.ButtonRow>
 	</LinearLayout>
 </androidx.core.widget.NestedScrollView>
