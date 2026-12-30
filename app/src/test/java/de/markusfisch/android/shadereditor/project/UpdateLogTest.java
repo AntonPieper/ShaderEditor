@@ -413,6 +413,23 @@ public class UpdateLogTest {
 		assertTrue(UpdateLog.lies(files, COPY));
 	}
 
+	// The one that nobody understands is last, and the same but in form.
+	@Test
+	public void theSecondOfTwoFormsIsSeenToo() throws Exception {
+		write("glow/shader-project.json",
+				"{\"libraries\": {\"\u00e9\": \"a/e@2\"}}\n");
+		write("glow/lib/\u00e9/e.glsl", "float e;\n");
+		begin();
+		UpdateLog log = Applying.goOn(files, COPY);
+		String twice = "{\"libraries\": {\"glow\": \"../glow\", \"\u00e9\": " +
+				"\"a/e@2\", \"e\u0301\": {\"author\": \"me\"}}}\n";
+		write(MANIFEST, twice);
+		assertEquals(Said.Kind.NAMED_TWICE,
+				Applying.undo(files, log, COPY).kind());
+		assertEquals(twice, text(MANIFEST));
+		assertTrue(UpdateLog.lies(files, COPY));
+	}
+
 	// As the manifest's reader has it, and as storages do.
 	@Test
 	public void aDotMakesAnotherName() throws Exception {
