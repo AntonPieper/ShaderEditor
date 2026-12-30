@@ -22,6 +22,8 @@ import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Naming;
@@ -290,6 +292,28 @@ final class FileRow {
 	}
 
 	private final class Files extends RecyclerView.Adapter<Holder> {
+		// A file keeps its view as others come and go: one newly selected
+		// is said again by a screen reader. "+" is 0.
+		private final Map<ProjectPath, Long> ids = new HashMap<>();
+
+		private Files() {
+			setHasStableIds(true);
+		}
+
+		@Override
+		public long getItemId(int position) {
+			if (position == entries.size()) {
+				return 0;
+			}
+			ProjectPath path = entries.get(position).path();
+			Long id = ids.get(path);
+			if (id == null) {
+				id = ids.size() + 1L;
+				ids.put(path, id);
+			}
+			return id;
+		}
+
 		@Override
 		public int getItemCount() {
 			return entries.size() + (adds ? 1 : 0);

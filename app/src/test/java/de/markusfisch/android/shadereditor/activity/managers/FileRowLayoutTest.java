@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -153,6 +154,22 @@ public class FileRowLayoutTest {
 		assertTrue("in the middle", text.getEllipsisStart(0) > 0 &&
 				text.getEllipsisStart(0) + text.getEllipsisCount(0) <
 						text.getText().length());
+	}
+
+	// A view newly selected tells a screen reader so, and it says the name
+	// again: the file that stays the open one keeps its view.
+	@Test
+	public void theOpenFileStaysOnItsViewAsFilesComeAndGo() {
+		lay(360, false, false, entry("a.frag", false), entry("b.frag", false),
+				entry("main.frag", true));
+		View open = list().getChildAt(2);
+		RowFiles of = ReflectionHelpers.getField(row, "files");
+		row.show(List.of(entry("main.frag", true)), of);
+		layout(360);
+		row.show(List.of(entry("a.frag", false), entry("b.frag", false),
+				entry("c.frag", false), entry("main.frag", true)), of);
+		layout(360);
+		assertSame(open, list().getChildAt(3));
 	}
 
 	// After a jump, the files keep room to be read and tapped.
