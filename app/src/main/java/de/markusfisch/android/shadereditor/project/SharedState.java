@@ -226,11 +226,12 @@ public record SharedState(ProjectPath entry,
 				taken.put(value, parts.get(FOLDER + value.content()));
 				if (KeptWorld.isWorld(one.getKey())) {
 					var world = KeptWorld.parse(read(FOLDER + value.content()));
-					if (world == null) {
+					if (world == null || world.pages().size() > MOST_PAGES) {
 						throw damaged();
 					}
+					long pages = 0;
 					for (KeptStore.Value page : world.pages().values()) {
-						if (!page.equals(pictures.get(page.content()))) {
+						if ((pages += page.length()) > MOST_WORLD || !page.equals(pictures.get(page.content()))) {
 							throw damaged();
 						}
 						taken.put(page, parts.get(FOLDER + page.content()));

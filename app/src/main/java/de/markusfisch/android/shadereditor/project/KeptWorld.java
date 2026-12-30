@@ -43,6 +43,24 @@ public record KeptWorld(int x, int y, int width, int height, int side,
 		return false;
 	}
 
+	/**
+	 * Whether the window is as large as name says and the pages are of pixels
+	 * a side, so that it shows no more of them than fit.
+	 */
+	public boolean isOf(String name, int pixels) {
+		String said = name.substring(name.indexOf(MARK) + MARK.length())
+				.split("\n", 2)[0];
+		try {
+			int step = Integer.parseInt(said.substring(
+					said.lastIndexOf(' ') + 1));
+			return step > 0 && side == Math.max(1, pixels / step) &&
+					said.startsWith((long) width * step + "x" +
+							(long) height * step + " of ");
+		} catch (NumberFormatException e) {
+			return false;
+		}
+	}
+
 	/** The place of a page, from its lower left corner. */
 	public static long at(int x, int y) {
 		return (long) y << 32 | x;
@@ -105,18 +123,23 @@ public record KeptWorld(int x, int y, int width, int height, int side,
 					return null;
 				}
 			}
+			int side = said[4];
+			if (side == 0) {
+				return null;
+			}
 			Map<Long, Value> pages = new TreeMap<>();
 			for (int i = 0; i < said[5]; ++i) {
 				long at = data.readLong();
 				var value = new Value(data.readUTF(), data.readInt());
-				if (at < 0 || (int) at < 0 || value.length() < 0 ||
+				if (at < 0 || (int) at < 0 || (int) at % side != 0 ||
+						(at >> 32) % side != 0 || value.length() < 0 ||
 						!KeptStore.isContent(value.content())) {
 					return null;
 				}
 				pages.put(at, value);
 			}
-			return said[4] == 0 ? null : new KeptWorld(said[0], said[1],
-					said[2], said[3], said[4], pages);
+			return new KeptWorld(said[0], said[1], said[2], said[3], side,
+					pages);
 		} catch (IOException e) {
 			return null;
 		}

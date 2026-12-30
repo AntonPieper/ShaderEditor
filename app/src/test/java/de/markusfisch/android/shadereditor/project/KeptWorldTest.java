@@ -484,6 +484,23 @@ public class KeptWorldTest {
 		assertTrue(holds(to, tick(1)));
 	}
 
+	// All of the same bytes, so the file is small. Refused before it is kept.
+	@Test
+	public void aWorldOfTooManyPagesDoesNotArrive() throws IOException {
+		var tick = tick(1);
+		var one = tick.pages.get(0L);
+		for (int i = 0; i <= 1 << 14; ++i) {
+			tick.pages.put(KeptWorld.at(i * SIDE, 8), one);
+		}
+		tick.values.put(WORLD, tick.add(new KeptWorld(1, 0, 4, 4, SIDE,
+				tick.pages).bytes()));
+		write(tick);
+		var unzip = new Unzip(folder.newFolder());
+		try (var in = new FileInputStream(shared())) {
+			assertNotNull(unzip.read(in, "Pond.zip", "Untitled"));
+		}
+	}
+
 	@Test
 	public void aWorldTooLargeForAFileIsNotSent() throws IOException {
 		var tick = tick(1);
@@ -514,6 +531,11 @@ public class KeptWorldTest {
 		path.put(0L, new Value("../../databases/x", 1));
 		assertNull(KeptWorld.parse(new KeptWorld(0, 0, 4, 4, SIDE, path)
 				.bytes()));
+		var world = KeptWorld.parse(whole);
+		assertTrue(world.isOf(WORLD, SIDE));
+		assertFalse(world.isOf(WORLD, 2 * SIDE));
+		assertFalse(world.isOf(WORLD.replace("4x4 of", "8x4 of"), SIDE));
+		assertFalse(world.isOf(KeptWorld.name("a", ""), SIDE));
 	}
 
 	// Without world= the list is what it was: as written by hand.
