@@ -128,6 +128,40 @@ final class PictureCover implements ViewTreeObserver.OnPreDrawListener {
 				within(free.top - whole.top, height));
 	}
 
+	/**
+	 * Main thread. Whether view is seen at x, y of it: not faded away, and
+	 * no view that is tagged "covers" over it.
+	 */
+	static boolean isBare(@NonNull View view, float x, float y) {
+		for (Object part = view; part instanceof View seen;
+				part = seen.getParent()) {
+			if (seen.getAlpha() == 0f) {
+				return false;
+			}
+		}
+		int[] at = new int[2];
+		view.getLocationInWindow(at);
+		return !coversAt(view.getRootView(), at[0] + (int) x,
+				at[1] + (int) y);
+	}
+
+	private static boolean coversAt(@NonNull View view, int x, int y) {
+		if (view.getVisibility() != View.VISIBLE || view.getAlpha() == 0f) {
+			return false;
+		}
+		if (TAG.equals(view.getTag()) && bounds(view).contains(x, y)) {
+			return true;
+		}
+		if (view instanceof ViewGroup group) {
+			for (int i = group.getChildCount(); i-- > 0; ) {
+				if (coversAt(group.getChildAt(i), x, y)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	// Cuts from free what view and the views in it cover of the picture.
 	private static void take(@NonNull View view, @NonNull Rect whole,
 			@NonNull Rect free) {
