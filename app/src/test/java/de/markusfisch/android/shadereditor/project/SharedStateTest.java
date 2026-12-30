@@ -92,7 +92,7 @@ public class SharedStateTest {
 		Map<String, byte[]> files = files("main", "sand");
 		files.put("noise.glsl", "theirs".getBytes());
 		File zip = new Sharing(POND, files, List.of()).write(temp.newFolder(),
-				"Pond", null, null, 1f, "1", ++made, pond("main", "sand"));
+				"Pond", null, null, 1f, "1", ++made, pond("main", "sand"), () -> true);
 		Library library = library();
 		write(library, "Pond/main.frag", "main");
 		write(library, "Pond/sand.frag", "sand");
@@ -121,7 +121,7 @@ public class SharedStateTest {
 		values.put("Pond v1.2/sand.frag\nc", state.values().get(SAND));
 		File zip = new Sharing(path, files, List.of()).write(temp.newFolder(),
 				"Pond", null, null, 1f, "1", ++made, new SharedState.Outgoing(
-						values, state.folder(), "n".repeat(5000), null));
+						values, state.pinned(), "n".repeat(5000), null), () -> true);
 		Library library = library();
 		write(library, "Pond v1.2/main.frag", "mine");
 		assertEquals("Pond v1.2 2/main.frag",
@@ -145,7 +145,7 @@ public class SharedStateTest {
 				BuiltinNames.ALL).write(temp.newFolder(), "Pond", null, null,
 				1f, "1", ++made, new SharedState.Outgoing(Map.of(
 						"Pond/wide.frag\nc", pond.values().get(SAND)),
-						pond.folder(), "Dunes", null));
+						pond.pinned(), "Dunes", null), () -> true);
 		Library library = library();
 		write(library, "Pond/main.frag", "mine");
 		StateArrival.Place first = place(zip, library, null);
@@ -243,7 +243,8 @@ public class SharedStateTest {
 	// A sender: what the state of Pond keeps, sent with the files.
 	private File shared(SharedState.Outgoing state) throws IOException {
 		return new Sharing(POND, files("main", "sand"), List.of()).write(
-				temp.newFolder(), "Pond", null, null, 1f, "1", ++made, state);
+				temp.newFolder(), "Pond", null, null, 1f, "1", ++made, state,
+				() -> true);
 	}
 
 	private SharedState.Outgoing pond(String main, String sand)
@@ -257,8 +258,7 @@ public class SharedStateTest {
 		kept.write(shader, values, value -> value.equals(
 				KeptStore.Value.of(PICTURE)) ? PICTURE : "old".getBytes());
 		kept.setPicture(shader, 1, "tile".getBytes());
-		return kept.export(shader, 1, Set.of(SAND), "Dunes",
-				temp.newFolder());
+		return kept.pin(shader, 1, Set.of(SAND), "Dunes");
 	}
 
 	private static Map<String, byte[]> files(String main, String sand) {

@@ -282,13 +282,6 @@ public final class Projects {
 		String own = Process.myPid() + "-";
 		Unzip zip = new Unzip(new File(folder, own + unzips++));
 		OPENING.execute(() -> {
-			File[] there = folder.listFiles();
-			for (File file : there != null ? there : new File[0]) {
-				if (!file.getName().startsWith(own)) {
-					// Of a process that ended.
-					Library.remove(file);
-				}
-			}
 			Said problem = guarded(() -> {
 				String told = displayName(context.getContentResolver(), uri);
 				if (told != null) {
@@ -297,6 +290,10 @@ public final class Projects {
 				boolean state = carriesState(context.getContentResolver(), uri);
 				main.post(() -> peeked.done(state));
 				Said refusal = refusal(context.getContentResolver(), uri);
+				if (refusal == null && state) {
+					refusal = lacksRoom(context.getContentResolver(), uri,
+							context.getCacheDir().getUsableSpace(), zip);
+				}
 				if (refusal != null) {
 					return refusal;
 				}
@@ -307,6 +304,10 @@ public final class Projects {
 					}
 					Said read = zip.read(in, told != null ? told : name,
 							untitled);
+					// What it wrote after it was discarded.
+					if (zip.isCancelled()) {
+						zip.discard();
+					}
 					return read;
 				} catch (IOException e) {
 					return Said.of(Said.Kind.NOT_READ_FILE, Said.words(e));
@@ -330,6 +331,23 @@ public final class Projects {
 		}
 	}
 
+	// See Unzip.lacksRoom; zip is told its size. Off the main thread.
+	private static Said lacksRoom(ContentResolver resolver, Uri uri,
+			long free, Unzip zip) {
+		try (ParcelFileDescriptor file = resolver.openFileDescriptor(uri, "r");
+				FileInputStream in = file != null
+						? new FileInputStream(file.getFileDescriptor())
+						: null) {
+			if (in == null) {
+				return null;
+			}
+			zip.setSize(in.getChannel().size());
+			return Unzip.lacksRoom(in.getChannel(), free);
+		} catch (IOException | RuntimeException e) {
+			return null;
+		}
+	}
+
 	/** Where a shared state went: entry runs in the folder key. */
 	public record Arrival(String key, ProjectPath entry,
 			Map<String, KeptStore.Value> values, boolean added,
@@ -342,12 +360,15 @@ public final class Projects {
 	 */
 	public void arrive(Unzip zip, String library, Callback<Arrival> done) {
 		QUEUE.execute(() -> {
-			StateArrival.Place place = guarded(() -> StateArrival.place(
-					zip.archive(), library(),
-					examplesId != null ? AssetProjectFiles.of(
-							context.getAssets(), EXAMPLES) : null),
-					problem -> new StateArrival.Place(false, null, null,
-							false, Said.reason(problem)));
+			// Cancelled before it came to the library: nothing is added.
+			StateArrival.Place place = zip.isCancelled()
+					? new StateArrival.Place(false, null, null, false, null)
+					: guarded(() -> StateArrival.place(
+							zip.archive(), library(),
+							examplesId != null ? AssetProjectFiles.of(
+									context.getAssets(), EXAMPLES) : null),
+							problem -> new StateArrival.Place(false, null,
+									null, false, Said.reason(problem)));
 			String key = place.examples() ? examplesId : library;
 			main.post(() -> done.done(new Arrival(key, place.entry(),
 					place.values(), place.added(), place.problem())));

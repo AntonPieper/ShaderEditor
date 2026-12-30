@@ -1313,6 +1313,12 @@
 	<string name="states_shader_added">Shader added with its state: %1$s</string>
 	<string name="states_only_shader">The shader was added without its state. The phone may be full.</string>
 	<string name="share_with_state">Shader with the state “%1$s”</string>
+	<string name="share_without_state">Share without the state</string>
+	<string name="share_state_too_many_parts">The world has too many parts</string>
+	<string name="share_state_too_much">%1$s, too much for one file</string>
+	<string name="states_writing">Writing the state…</string>
+	<string name="states_taking_in">Taking in the state…</string>
+	<string name="states_cancelled_shader">The shader was added without its state.</string>
 	<string name="states_not_taken">State not taken in: %1$s</string>
 	<string name="said_state_damaged">the state in it is damaged</string>
 	<string name="said_no_state_to_send">the shader does not run, or this state has no picture that fits it</string>
@@ -1598,6 +1604,7 @@
 	<string name="said_made_newer">it was made by a newer version of ShaderEditor (format %1$s)</string>
 	<string name="said_library_empty">the library holds no files</string>
 	<string name="said_no_room_for_more">%1$s, and this phone has no room for more</string>
+	<string name="said_needs_room">it needs %1$s MB of free space</string>
 	<string name="said_old_lines_apart">its lines cannot be told apart after conversion</string>
 	<string name="said_old_rewritten">line %1$s has the character %2$s in text the conversion rewrites</string>
 	<string name="said_old_outside">line %1$s has the character %2$s and is not part of the converted shader</string>

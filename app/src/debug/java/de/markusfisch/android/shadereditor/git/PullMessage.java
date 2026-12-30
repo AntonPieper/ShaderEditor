@@ -77,6 +77,8 @@ final class PullMessage {
 		Repo.Pulled pulled;
 		Repo.Pushed pushed;
 		Repo.Failure failure;
+		// A file in the way that Commit does not list, as an ignored one.
+		String unlisted;
 
 		Pulling(String path, Task task) {
 			this.path = path;
@@ -261,7 +263,12 @@ final class PullMessage {
 		git.unsaved(pull.path, unsaved ->
 				git.projects.<Object>onLibrary(files -> {
 					try {
-						return Repo.merge(folder, unsaved);
+						Repo.Pulled done = Repo.merge(folder, unsaved);
+						if (!done.changed().isEmpty()) {
+							pull.unlisted = unlisted(Changes.look(folder,
+									unsaved), done.changed());
+						}
+						return done;
 					} catch (Repo.Failure e) {
 						return e;
 					}
@@ -273,6 +280,22 @@ final class PullMessage {
 					}
 					ended(pull);
 				}));
+	}
+
+	// The first of paths that no commit can take, or null.
+	private static String unlisted(Changes.Look look, List<String> paths) {
+		next:
+		for (String path : paths) {
+			for (Changes.Change change : look.files()) {
+				if (path.equals(change.path()) ||
+						path.equals(change.from()) ||
+						change.path().startsWith(path + "/")) {
+					continue next;
+				}
+			}
+			return path;
+		}
+		return null;
 	}
 
 	private static void ended(Pulling pull) {
@@ -438,6 +461,10 @@ final class PullMessage {
 		} else if (problem == Repo.Problem.UNSAVED) {
 			told.setAction(R.string.git_commit_more,
 					v -> git.commit.start(pull.path));
+		} else if (pull.unlisted != null) {
+			// Read as long as the other ones about files.
+			Message.hold(told);
+			return;
 		} else if (pulled != null && !pulled.changed().isEmpty()) {
 			inTheWay(told, pull.path, pulled.changed());
 			return;
@@ -541,7 +568,10 @@ final class PullMessage {
 							pull.pushed.branch());
 		}
 		List<String> changed = pull.pulled.changed();
-		if (changed.size() == 1) {
+		if (pull.unlisted != null) {
+			return git.activity.getString(R.string.git_not_pulled_move,
+					pull.unlisted);
+		} else if (changed.size() == 1) {
 			return git.activity.getString(R.string.git_changed_here,
 					changed.get(0));
 		} else if (changed.size() == 2) {

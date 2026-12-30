@@ -14,6 +14,7 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -46,6 +47,20 @@ public class UnzipTest {
 		root = temp.newFolder("root");
 		own = new DirectoryProjectFiles(root);
 		granted = new SafProjectFiles(documents, documents.root.id, true);
+	}
+
+	// Refused before it is read, with the room it needs; one that lies is
+	// held to half of the room as it unpacks.
+	@Test
+	public void aStateThatDoesNotFitIsRefusedByWhatItSays() throws IOException {
+		File file = temp.newFile();
+		Files.write(file.toPath(), new Zips().add("main.frag", "x")
+				.add(SharedState.LIST, "y".repeat(3_000_000)).end());
+		try (var in = new FileInputStream(file)) {
+			assertNull(Unzip.lacksRoom(in.getChannel(), 7_000_000));
+			assertEquals("it needs 7 MB of free space",
+					Unzip.lacksRoom(in.getChannel(), 5_000_000).english());
+		}
 	}
 
 	private boolean noted() {

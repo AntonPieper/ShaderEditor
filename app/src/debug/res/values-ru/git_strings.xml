@@ -49,6 +49,7 @@
 	<string name="git_none_there">по его адресу больше нет доступного репозитория</string>
 	<string name="git_merge_open">слияние не завершено</string>
 	<string name="git_changed_here">Pull не выполнен: %s изменён и здесь</string>
+	<string name="git_not_pulled_move">Pull не выполнен: %s мешает. Сначала переместите или переименуйте его</string>
 	<plurals name="git_pulled">
 		<item quantity="one">Получен %d изменённый файл</item>
 		<item quantity="few">Получено %d изменённых файла</item>

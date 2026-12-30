@@ -514,8 +514,8 @@ public class KeptWorldTest {
 	}
 
 	private File shared() throws IOException {
-		return shared(kept.export(kept.open(POND), 1, Set.of(EYE, WORLD),
-				"Dunes", folder.newFolder()));
+		return shared(kept.pin(kept.open(POND), 1, Set.of(EYE, WORLD),
+				"Dunes"));
 	}
 
 	private File shared(SharedState.Outgoing state) throws IOException {
@@ -524,7 +524,7 @@ public class KeptWorldTest {
 			files.put("Pond/" + name + ".frag", name.getBytes());
 		}
 		return new Sharing(POND, files, List.of()).write(folder.newFolder(),
-				"Pond", null, null, 1f, "1", 1, state);
+				"Pond", null, null, 1f, "1", 1, state, () -> true);
 	}
 
 	@Test
@@ -568,15 +568,15 @@ public class KeptWorldTest {
 				tick.pages).bytes()));
 		write(tick(1));
 		var index = tick.values.get(WORLD);
-		var state = kept.export(kept.open(POND), 1, Set.of(EYE, WORLD),
-				"Dunes", folder.newFolder());
+		var state = kept.pin(kept.open(POND), 1, Set.of(EYE, WORLD),
+				"Dunes");
 		try (var out = new DeflaterOutputStream(new FileOutputStream(
-				new File(state.folder(), index.content())))) {
+				file(index)))) {
 			out.write(tick.bytes.get(index));
 		}
 		var unzip = new Unzip(folder.newFolder());
 		try (var in = new FileInputStream(shared(new SharedState.Outgoing(
-				tick.values, state.folder(), "Dunes", null)))) {
+				tick.values, state.pinned(), "Dunes", null)))) {
 			assertNotNull(unzip.read(in, "Pond.zip", "Untitled"));
 		}
 		// Nor is it sent, as nobody could open it.
@@ -587,19 +587,324 @@ public class KeptWorldTest {
 	@Test
 	public void aWorldTooLargeForAFileIsNotSent() throws IOException {
 		var tick = tick(1);
-		var noise = new byte[13 << 20];
 		var random = new Random(1);
 		for (int i = 0; i < 5; ++i) {
+			tick.pages.put(KeptWorld.at(i * SIDE, 8),
+					claims(tick, random, 210 << 20));
+		}
+		tick.values.put(WORLD, tick.add(new KeptWorld(1, 0, 4, 4, SIDE,
+				tick.pages).bytes()));
+		write(tick);
+		var large = assertThrows(KeptStore.TooLarge.class, () -> kept.pin(
+				kept.open(POND), 1, Set.of(EYE, WORLD), "Dunes"));
+		assertTrue(large.bytes + " B", large.bytes > 5L * (210 << 20));
+		assertFalse(large.parts);
+		// Another state of the shader goes as before.
+		var small = tick(2);
+		kept.add(kept.open(POND), 2, small.values, small.bytes::get, null,
+				null);
+		kept.pin(kept.open(POND), 2, Set.of(EYE, WORLD), "Dunes");
+	}
+
+	// Ordinary pictures count as a world does: else a file is sent that
+	// nobody can open.
+	@Test
+	public void picturesTooLargeForAFileAreNotSent() throws IOException {
+		var tick = tick(1);
+		var random = new Random(1);
+		Set<String> names = new HashSet<>();
+		for (int i = 0; i < 70; ++i) {
+			String name = "Pond/eye" + i + ".frag\nc 2048x2048 RGBA8";
+			names.add(name);
+			tick.values.put(name, claims(tick, random,
+					SharedState.MOST_PASS));
+		}
+		write(tick);
+		var large = assertThrows(KeptStore.TooLarge.class, () -> kept.pin(
+				kept.open(POND), 1, names, "Dunes"));
+		assertFalse(large.parts);
+	}
+
+	// Pages the storage packs once more count as they are, as who receives
+	// them counts them: else a file is sent that nobody can open.
+	@Test
+	public void aWorldIsCountedAsWhoReceivesItCounts() throws IOException {
+		var tick = tick(1);
+		var flat = new byte[1 << 20];
+		for (int i = 0; i < 5; ++i) {
+			flat[0] = (byte) i;
+			var page = new Value(Value.of(flat).content(), 210 << 20);
+			tick.bytes.put(page, flat.clone());
+			tick.pages.put(KeptWorld.at(i * SIDE, 8), page);
+		}
+		tick.values.put(WORLD, tick.add(new KeptWorld(1, 0, 4, 4, SIDE,
+				tick.pages).bytes()));
+		write(tick);
+		assertThrows(KeptStore.TooLarge.class, this::shared);
+	}
+
+	// A file holds each page once, so that is the size said.
+	@Test
+	public void pagesAlikeAreSaidOnce() throws IOException {
+		var tick = tick(1);
+		var page = claims(tick, new Random(1), 1_100_000_000);
+		for (int i = 0; i < 5; ++i) {
+			tick.pages.put(KeptWorld.at(i * SIDE, 8), page);
+		}
+		tick.values.put(WORLD, tick.add(new KeptWorld(1, 0, 4, 4, SIDE,
+				tick.pages).bytes()));
+		write(tick);
+		var large = assertThrows(KeptStore.TooLarge.class, this::shared);
+		assertTrue(large.bytes + " B", large.bytes < 2_200_000_000L);
+	}
+
+	// Asked for by what its files take, near what the ZIP then does.
+	@Test
+	public void withoutRoomItSaysWhatTheZipTakes() throws IOException {
+		var tick = tick(1);
+		Set<String> names = new HashSet<>();
+		for (int i = 0; i < 8; ++i) {
+			String name = "Pond/eye" + i + ".frag\nc 2048x2048 RGBA8";
+			names.add(name);
+			var flat = new byte[SharedState.MOST_PASS];
+			flat[0] = (byte) i;
+			tick.values.put(name, tick.add(flat));
+		}
+		write(tick);
+		boolean[] none = {true};
+		var full = new KeptStore(store.folder(), store,
+				(place, bytes) -> none[0]);
+		var state = full.pin(full.open(POND), 1, names, "Dunes");
+		long takes = new Sharing(ProjectPath.of("Pond/eye0.frag"),
+				Map.of("Pond/eye0.frag", new byte[1]), List.of()).write(
+				folder.newFolder(), "Pond", null, null, 1f, "1", 1, state,
+				() -> true).length();
+		long lacks = state.pinned().lacks();
+		assertTrue(lacks + " for " + takes, lacks >= takes &&
+				lacks < 20 * takes);
+		none[0] = false;
+		assertEquals(0, state.pinned().lacks());
+		state.pinned().release();
+	}
+
+	private SharedState.Outgoing pinned() throws IOException {
+		return kept.pin(kept.open(POND), 1, Set.of(EYE, WORLD), "Dunes");
+	}
+
+	private static void assertThere(SharedState.Outgoing state, Tick tick)
+			throws IOException {
+		for (var one : tick.bytes.entrySet()) {
+			assertArrayEquals(one.getValue(),
+					state.pinned().bytes(one.getKey()));
+		}
+	}
+
+	private int pages() {
+		return place().list((in, name) -> name.startsWith("p-")).length;
+	}
+
+	// What runs is written on over it, and nothing remembers it.
+	@Test
+	public void whatIsPinnedOutlivesRestartAndTheWritesAfter()
+			throws IOException {
+		write(tick(1));
+		var state = pinned();
+		kept.leave(kept.open(POND), false);
+		assertThere(state, tick(1));
+		assertTrue(new File(place(), "earlier").delete());
+		write(tick(2));
+		assertThere(state, tick(1));
+		state.pinned().release();
+		assertEquals(tick(2).bytes.size(), pages());
+		assertHolds(2);
+	}
+
+	// Pictures between go as they get many; one that is sent stays.
+	@Test
+	public void whatIsPinnedOutlivesTheThinning() throws IOException {
+		var name = "Pond/eye.frag\nc 1024x1024 RGBA8";
+		var random = new Random(1);
+		Value first = null;
+		SharedState.Outgoing state = null;
+		long now = System.currentTimeMillis();
+		for (int i = 0; i < 40; ++i) {
+			var noise = new byte[1 << 20];
+			random.nextBytes(noise);
+			var value = Value.of(noise);
+			kept.write(kept.open(POND), Map.of(name, value), one -> noise,
+					new KeptStore.Since(now + i * 1000L, 1000, 0, 0));
+			if (i == 1) {
+				first = value;
+				state = kept.pin(kept.open(POND), 1, Set.of(name), "Pond");
+			}
+		}
+		for (var picture : kept.earlier(kept.open(POND))) {
+			assertFalse("it was thinned out",
+					picture.values().containsValue(first));
+		}
+		assertNotNull(state.pinned().bytes(first));
+		state.pinned().release();
+		assertFalse(file(first).exists());
+	}
+
+	// Nor is it taken for room.
+	@Test
+	public void whatIsPinnedOutlivesAFullPhone() throws IOException {
+		var name = "Pond/eye.frag\nc 1x1 R8";
+		var full = new KeptStore(store.folder(), store,
+				(place, bytes) -> true);
+		var one = Value.of(new byte[]{1});
+		full.write(full.open(POND), Map.of(name, one), v -> new byte[]{1});
+		var state = full.pin(full.open(POND), 1, Set.of(name), "Pond");
+		full.write(full.open(POND), Map.of(name, Value.of(new byte[]{2})),
+				v -> new byte[]{2});
+		var three = Value.of(new byte[]{3});
+		var block = new File(place(), three.content() + ".tmp");
+		assertTrue(new File(block, "x").mkdirs());
+		assertThrows(IOException.class, () -> full.write(full.open(POND),
+				Map.of(name, three), v -> new byte[]{3}));
+		assertNotNull(state.pinned().bytes(one));
+		state.pinned().release();
+	}
+
+	@Test
+	public void whatIsPinnedOutlivesItsShader() throws IOException {
+		write(tick(1));
+		var state = pinned();
+		assertTrue(store.kept().follow(new Journal.Move(POND, LAKE)));
+		assertThere(state, tick(1));
+		assertTrue(store.kept().follow(new Journal.Move(LAKE, null)));
+		assertThere(state, tick(1));
+		// A new one of the name has nothing to do with it.
+		var next = tick(2);
+		var again = new KeptStore(store.folder(), store);
+		again.write(again.open(POND), next.values, next.bytes::get);
+		assertThere(state, tick(1));
+		state.pinned().release();
+		assertEquals(next.bytes.size(), pages());
+		assertEquals(0, new File(store.folder(), KeptStore.FOLDER + "-pinned")
+				.list().length);
+	}
+
+	@Test
+	public void ofTwoThatPinTheSecondKeepsIt() throws IOException {
+		write(tick(1));
+		var first = pinned();
+		var second = pinned();
+		kept.leave(kept.open(POND), false);
+		assertTrue(new File(place(), "earlier").delete());
+		first.pinned().release();
+		assertThere(second, tick(1));
+		second.pinned().release();
+		assertEquals(0, pages());
+	}
+
+	// Given up as its last piece came: all go, some at a time.
+	@Test
+	public void aWorldGivenUpLeavesNoPage() throws IOException {
+		write(tick(1));
+		var next = tick(2);
+		for (int i = 0; i < 600; ++i) {
+			next.pages.put(KeptWorld.at(i * SIDE, 8), next.add(
+					new byte[]{5, (byte) i, (byte) (i >> 8)}));
+		}
+		next.values.put(WORLD, next.add(new KeptWorld(2, 0, 4, 4, SIDE,
+				next.pages).bytes()));
+		int[] most = {0};
+		assertThrows(IOException.class, () -> kept.arrive(kept.open(POND),
+				next.values, value -> {
+					most[0] = Math.max(most[0], pages());
+					return value.equals(next.values.get(WORLD)) &&
+							pages() > 600 ? null : next.bytes.get(value);
+				}, null, null, false));
+		assertTrue(most[0] + " pages", most[0] > 600);
+		assertEquals(tick(1).bytes.size(), pages());
+		assertHolds(1);
+	}
+
+	// What an ended process was taking in, or sending as its shader went.
+	@Test
+	public void whatNoListNamesIsSwept() throws IOException {
+		write(tick(1));
+		var page = new File(place(), Value.of(new byte[]{5}).content());
+		assertTrue(page.createNewFile());
+		var gone = new File(store.folder(), KeptStore.FOLDER + "-pinned/1");
+		assertTrue(gone.mkdirs());
+		assertTrue(new File(gone, page.getName()).createNewFile());
+		kept.sweep();
+		assertFalse(page.exists());
+		assertFalse(gone.exists());
+		assertHolds(1);
+	}
+
+	// Cancelled between two entries of the ZIP, the ZIP goes.
+	@Test
+	public void cancelledNoHalfZipStays() throws IOException {
+		write(tick(1));
+		var state = kept.pin(kept.open(POND), 1, Set.of(EYE, WORLD),
+				"Dunes");
+		var into = folder.newFolder();
+		int[] asked = {0};
+		assertThrows(IOException.class, () -> new Sharing(POND, Map.of(
+				"Pond/main.frag", new byte[1], "Pond/eye.frag", new byte[1],
+				"Pond/cells.frag", new byte[1], "Pond/small.frag", new byte[1]),
+				List.of()).write(into, "Pond", null, null, 1f, "1", 1, state,
+				() -> ++asked[0] < 4));
+		state.pinned().release();
+		assertTrue(asked[0] >= 4);
+		assertEquals(0, into.listFiles().length);
+	}
+
+	// More than what 64 MB of heap hold goes out and comes in, every page.
+	@Test
+	public void aWorldOfSeventyMegabytesArrivesWhole() throws IOException {
+		var tick = tick(1);
+		var random = new Random(1);
+		var noise = new byte[2 << 20];
+		for (int i = 0; i < 35; ++i) {
 			random.nextBytes(noise);
 			tick.pages.put(KeptWorld.at(i * SIDE, 8), tick.add(noise.clone()));
 		}
 		tick.values.put(WORLD, tick.add(new KeptWorld(1, 0, 4, 4, SIDE,
 				tick.pages).bytes()));
 		write(tick);
-		var out = folder.newFolder();
-		assertThrows(KeptStore.TooLarge.class, () -> kept.export(
-				kept.open(POND), 1, Set.of(EYE, WORLD), "Dunes", out));
-		assertFalse("no part is left", out.exists());
+		var unzip = new Unzip(folder.newFolder());
+		var zip = shared();
+		unzip.setSize(zip.length());
+		List<Integer> done = new ArrayList<>();
+		unzip.setOnDone(done::add);
+		try (var in = new FileInputStream(zip)) {
+			assertNull(unzip.read(in, "Pond.zip", "Untitled"));
+		}
+		// Every step of the first half, once.
+		assertEquals(50, done.size());
+		assertEquals(50, (int) done.get(49));
+		unzip.kept(1, 2);
+		unzip.kept(2, 2);
+		assertEquals(List.of(75, 100), done.subList(50, 52));
+		var state = unzip.state();
+		var there = Previews.store(folder.newFolder());
+		var to = new KeptStore(there.folder(), there);
+		to.arrive(to.open(POND), state.values(), state::bytes, null, null,
+				true);
+		var values = to.values(to.open(POND), 1);
+		var index = KeptWorld.parse(to.bytes(to.open(POND),
+				values.get(WORLD)));
+		for (var page : tick.pages.entrySet()) {
+			var is = index.pages().get(page.getKey());
+			assertEquals(page.getValue(), is);
+			assertArrayEquals(tick.bytes.get(page.getValue()),
+					to.bytes(to.open(POND), is));
+		}
+	}
+
+	// A page that says it holds more than it takes on the storage.
+	private static Value claims(Tick tick, Random random, int length) {
+		var some = new byte[64];
+		random.nextBytes(some);
+		var page = new Value(Value.of(some).content(), length);
+		tick.bytes.put(page, some);
+		return page;
 	}
 
 	// It can come from anybody.

@@ -66,7 +66,6 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
-import de.markusfisch.android.shadereditor.project.SharedState;
 import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -579,12 +578,16 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public void share(@NonNull SharedState.Outgoing state) {
-						if (open instanceof ProjectFile file) {
-							share.share(file, files.key(), state);
-						} else {
-							state.discard();
-						}
+					public boolean share() {
+						return !(open instanceof ProjectFile file) ||
+								share.shareRunning(file, files.key());
+					}
+
+					@Nullable
+					@Override
+					public StateSending.Job send() {
+						return open instanceof ProjectFile file
+								? share.send(file, files.key()) : null;
 					}
 
 					@Override
@@ -666,6 +669,7 @@ public final class LibraryScreen implements ShaderScreen {
 									if (file != null && running != null) {
 										undo.ran(file, running);
 									}
+									keptStates.ran();
 									// A sheet that came back opened before they were set.
 									passesViewChanged();
 									looks.ran(key, running, project, built);
@@ -2632,6 +2636,7 @@ public final class LibraryScreen implements ShaderScreen {
 				file.setDrawing(drawing);
 				changedSinceRun = false;
 				showOpen();
+				keptStates.ran();
 				comeBack(file);
 				LookSheet.Shown looked = model.takeLooked();
 				if (looked != null) {
