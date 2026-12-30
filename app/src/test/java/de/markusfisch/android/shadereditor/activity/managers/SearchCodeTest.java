@@ -4,16 +4,19 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.os.Looper;
 import android.widget.TextView;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -25,6 +28,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.navigation.Kept;
+import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -293,6 +297,79 @@ public class SearchCodeTest extends DrawerOnScreen {
 			FolderSource.LOOKS = looks;
 		}
 		assertEquals(List.of("a.frag|// qqstays"), code());
+	}
+
+	@Test
+	public void afterTryAgainMyLinesDoNotWaitForTheExamples()
+			throws IOException {
+		start();
+		file("a.frag", "// qqagain one\n" + MAIN, 1);
+		openSearch();
+		search("qqagain");
+		until("a.frag|// qqagain one");
+		Object search = ReflectionHelpers.getField(browser, "search");
+		ReflectionHelpers.callInstanceMethod(search, "stop");
+		work();
+		file("a.frag", "// qqagain two\n" + MAIN, 1);
+
+		Executor looks = FolderSource.LOOKS;
+		Deque<Runnable> jobs = new ArrayDeque<>();
+		FolderSource.LOOKS = jobs::add;
+		try {
+			ReflectionHelpers.callInstanceMethod(search, "again");
+			work();
+			Runnable asked = jobs.remove();
+			Runnable mine = jobs.remove();
+			// The examples' folder does not answer.
+			jobs.remove();
+			jobs.addFirst(mine);
+			jobs.addFirst(asked);
+			runAll(jobs);
+			// What Explore holds had its time.
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofMillis(GoToFile.WAIT_MILLIS));
+			runAll(jobs);
+			assertEquals(List.of("a.frag|// qqagain two"), code());
+		} finally {
+			FolderSource.LOOKS = looks;
+		}
+	}
+
+	private void runAll(Deque<Runnable> jobs) {
+		work();
+		while (!jobs.isEmpty()) {
+			jobs.remove().run();
+			work();
+		}
+	}
+
+	@Test
+	public void nothingFoundIsNotSaidOfTheWordBefore() throws IOException {
+		start();
+		file("a.frag", "// qqthere\n" + MAIN, 1);
+		openSearch();
+		search("qqnone");
+		Screens.until("said", () -> {
+			work();
+			return browser.listing().notice() != null &&
+					browser.listing().notice().kind() == Notice.Kind.SEARCHED;
+		});
+
+		Executor looks = FolderSource.LOOKS;
+		Deque<Runnable> jobs = new ArrayDeque<>();
+		FolderSource.LOOKS = jobs::add;
+		try {
+			search("qqthere");
+			// The names are answered; the texts are not read yet.
+			jobs.remove().run();
+			work();
+			assertEquals(Notice.Kind.SEARCHING,
+					browser.listing().notice().kind());
+			runAll(jobs);
+		} finally {
+			FolderSource.LOOKS = looks;
+		}
+		assertEquals(List.of("a.frag|// qqthere"), code());
 	}
 
 	@Test
