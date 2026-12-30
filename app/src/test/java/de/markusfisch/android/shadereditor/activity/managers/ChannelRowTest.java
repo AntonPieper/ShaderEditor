@@ -64,7 +64,11 @@ public class ChannelRowTest extends DrawerOnScreen {
 		work();
 		assertEquals(file.replace("uniform sampler2D iChannel0;",
 				"#pragma se input self frame=previous\n" +
-						"uniform sampler2D iChannel0;"),
+						"uniform sampler2D iChannel0;")
+				.replace("out vec4 shaderToyColor;",
+						"#pragma se output format=rgba16f\n" +
+								"out vec4 shaderToyColor;")
+				.replace("vec4(color.rgb, 1.0);", "color;"),
 				editor().getText());
 		editor().undo();
 		work();

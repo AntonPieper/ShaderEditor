@@ -229,17 +229,40 @@ final class FileFixes implements CodeView.RowFix {
 		return use != null;
 	}
 
-	// The frame before of the file itself, as one undo step.
+	// The frame before of the file itself, as one undo step. On Shadertoy
+	// only a buffer can read that, so a tab as the conversion wrote it
+	// becomes what the import writes for a buffer.
 	private boolean readOwnPicture(@NonNull String sampler) {
 		AttachInput.Edit edit = AttachInput.edit(
 				host.document().text().toString(), sampler,
 				"#pragma se input self frame=previous\nuniform sampler2D " +
 						sampler + ";");
-		if (edit != null) {
-			host.document().replace(edit.start(), edit.end(),
-					Text.of(edit.text()));
+		if (edit == null) {
+			return false;
 		}
-		return edit != null;
+		Document document = host.document();
+		document.beginBatch();
+		document.replace(edit.start(), edit.end(), Text.of(edit.text()));
+		keepState(document);
+		document.endBatch();
+		return true;
+	}
+
+	// Numbers that are negative or above 1 and the alpha stay as drawn.
+	private static void keepState(@NonNull Document document) {
+		String text = document.text().toString();
+		String out = "out vec4 shaderToyColor;";
+		String opaque = "shaderToyColor = vec4(color.rgb, 1.0);";
+		int at = text.indexOf(out);
+		int drawn = text.indexOf(opaque);
+		if (at < 0 || drawn < at || text.contains("#pragma se output")) {
+			return;
+		}
+		// The later one first, which leaves the earlier place.
+		document.replace(drawn, drawn + opaque.length(),
+				Text.of("shaderToyColor = color;"));
+		document.replace(at, at,
+				Text.of("#pragma se output format=rgba16f\n"));
 	}
 
 	// The rename for a likely typo, where the file is a shader of a folder

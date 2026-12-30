@@ -319,7 +319,9 @@ The app is offered for `.json` files (types `application/json`, `text/json`) onl
 
 **Paste or Share of one tab.** In project mode, text that defines `mainImage` and no `main` (pasted into a shader of the library's root, or shared) is written as the import writes a tab (2.5): `#version 300 es`, its precisions and inputs, the code untouched, one Undo. The error row's **Convert from Shadertoy** writes the same, with `common.glsl` included where it stands beside the file. Release builds keep their old wrapping in GLSL ES 1.00. A `#version` line of the tab's own is dropped; `texture2D` and `textureCube` of older tabs are defined as `texture`.
 
-**A channel nobody wired** reads black and draws. Its row says "iChannel0 is not connected" and offers **Its own last picture** (`#pragma se input self frame=previous`), **Picture…** and **Shader…** (the pages of Add to shader), each one Undo; a `samplerCube` only **Picture…**. Nothing is asked at the paste.
+**A channel nobody wired** reads black and draws. Its row says "iChannel0 is not connected" and offers **Its own last picture** (`#pragma se input self frame=previous`; on ShaderToy only a buffer reads that, so where the lines of the conversion still stand the file is written as a buffer too: `format=rgba16f` and the alpha as drawn, which the screen and the thumbnail ignore), **Picture…** and **Shader…** (the pages of Add to shader), each one Undo; a `samplerCube` only **Picture…**. Nothing is asked at the paste.
+
+Such a picture starts as (0, 0, 0, 1), not ShaderToy's (0, 0, 0, 0): another start needs a second file (`initial="empty.frag"`), which a tap does not make.
 
 ## 5. Not done, and why
 
