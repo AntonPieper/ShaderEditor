@@ -110,7 +110,7 @@ final class FileFixes implements CodeView.RowFix {
 	public void apply(int line, @NonNull List<String> messages, int index) {
 		String warning = mendable(messages);
 		if (warning != null) {
-			applyToWarning(warning);
+			applyToWarning(warning, index);
 			return;
 		}
 		HostCompletion.Missing missing = missing(line, messages);
@@ -178,20 +178,46 @@ final class FileFixes implements CodeView.RowFix {
 	// What the row and the list of errors offer for a warning.
 	@NonNull
 	List<CodeView.Fix> ofWarning(@NonNull String message) {
-		return attachable(message) != null
-				? List.of(CodeView.Fix.of(
-				context.getString(R.string.add_uniform)))
+		String sampler = attachable(message);
+		return sampler != null
+				? ofSampler(sampler)
 				: renaming(message) != null
 				? List.of(CodeView.Fix.of(context.getString(R.string.fix_use,
 				UniformWarnings.misnamed(message)[1])))
 				: List.of();
 	}
 
+	// A channel says what it can read; any other sampler is asked.
+	@NonNull
+	private List<CodeView.Fix> ofSampler(@NonNull String sampler) {
+		if (!UniformWarnings.channel(sampler)) {
+			return List.of(CodeView.Fix.of(
+					context.getString(R.string.add_uniform)));
+		}
+		CodeView.Fix picture = CodeView.Fix.of(
+				context.getString(R.string.fix_picture));
+		// A cube map is a picture only.
+		return isCube(sampler) ? List.of(picture) : List.of(
+				CodeView.Fix.of(context.getString(R.string.fix_own_picture)),
+				picture,
+				CodeView.Fix.of(context.getString(R.string.fix_shader)));
+	}
+
+	private boolean isCube(@NonNull String sampler) {
+		return "samplerCube".equals(AttachInput.type(
+				host.document().text().toString(), sampler));
+	}
+
 	// Returns whether the text was changed; Add to shader opens a screen.
-	boolean applyToWarning(@NonNull String message) {
+	boolean applyToWarning(@NonNull String message, int index) {
 		String sampler = attachable(message);
 		if (sampler != null) {
-			host.links().attachInput(sampler);
+			boolean channel = UniformWarnings.channel(sampler) &&
+					!isCube(sampler);
+			if (channel && index == 0) {
+				return readOwnPicture(sampler);
+			}
+			host.links().attachInput(sampler, channel && index == 2);
 			return false;
 		}
 		// By the text as it is now: nothing if the rule no longer holds.
@@ -201,6 +227,19 @@ final class FileFixes implements CodeView.RowFix {
 					Text.of(use.text()));
 		}
 		return use != null;
+	}
+
+	// The frame before of the file itself, as one undo step.
+	private boolean readOwnPicture(@NonNull String sampler) {
+		AttachInput.Edit edit = AttachInput.edit(
+				host.document().text().toString(), sampler,
+				"#pragma se input self frame=previous\nuniform sampler2D " +
+						sampler + ";");
+		if (edit != null) {
+			host.document().replace(edit.start(), edit.end(),
+					Text.of(edit.text()));
+		}
+		return edit != null;
 	}
 
 	// The rename for a likely typo, where the file is a shader of a folder

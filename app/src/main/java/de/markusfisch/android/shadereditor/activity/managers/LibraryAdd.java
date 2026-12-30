@@ -251,9 +251,9 @@ public final class LibraryAdd {
 			importShaderToy(text, name != null);
 			return;
 		}
-		String converted = ShaderToySource.convert(text);
-		String shader = converted != null ? converted : text;
-		if (!holdsHostDirective(shader)) {
+		ShaderToyProject.Tab tab = ShaderToySource.tab(text);
+		String shader = tab != null ? tab.text() : text;
+		if (tab == null && !holdsHostDirective(shader)) {
 			add(name, shader, 1f, null, name != null);
 			return;
 		}

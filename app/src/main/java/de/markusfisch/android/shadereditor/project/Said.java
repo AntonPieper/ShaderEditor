@@ -29,6 +29,7 @@ public record Said(Kind kind, List<Object> values) {
 		READS_ZERO(PROVIDES + "zero"),
 		MEANT_ZERO(PROVIDES + "zero; did you mean %2$s?"),
 		READS_BLACK(PROVIDES + "black"),
+		CHANNEL_UNWIRED("%1$s is not connected"),
 		MEANT_BLACK(PROVIDES + "black; did you mean %2$s?"),
 		ATTACH_INPUT(PROVIDES + "black; attach an image to it with " + ATTACH),
 		// In an included file, which may hold no directive (SPEC 3.1).

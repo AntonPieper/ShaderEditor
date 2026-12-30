@@ -775,6 +775,9 @@
 	<string name="a11y_reference_open">Відкрити %1$s</string>
 	<string name="a11y_back_to">Назад до %1$s</string>
 	<string name="fix_use">Використати %1$s</string>
+	<string name="fix_own_picture">Свій попередній кадр</string>
+	<string name="fix_picture">Зображення…</string>
+	<string name="fix_shader">Шейдер…</string>
 	<string name="fix_create">Створити</string>
 	<string name="fix_insert_semicolon">Вставити \';\'</string>
 	<string name="fix_convert_shadertoy">Перетворити з Shadertoy</string>
@@ -1407,6 +1410,7 @@
 	<string name="said_reads_zero">Значення %1$s нічим не задається, тому воно дорівнює 0</string>
 	<string name="said_meant_zero">Значення %1$s нічим не задається, тому воно дорівнює 0; можливо, потрібно %2$s?</string>
 	<string name="said_reads_black">Текстура %1$s нічим не задана, тому вона чорна</string>
+	<string name="said_channel_unwired">%1$s не підключено</string>
 	<string name="said_meant_black">Текстура %1$s нічим не задана, тому вона чорна; можливо, потрібно %2$s?</string>
 	<string name="said_attach_input">Текстура %1$s нічим не задана, тому вона чорна; підключіть зображення рядком #pragma se input \"path\"</string>
 	<string name="said_move_input">%1$s не задана і чорна; перенесіть оголошення в %2$s: #pragma se input \"path\"</string>

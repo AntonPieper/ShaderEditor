@@ -741,6 +741,9 @@
 	<string name="a11y_reference_open">%1$s öffnen</string>
 	<string name="a11y_back_to">Zurück zu %1$s</string>
 	<string name="fix_use">%1$s verwenden</string>
+	<string name="fix_own_picture">Sein letztes Bild</string>
+	<string name="fix_picture">Bild…</string>
+	<string name="fix_shader">Shader…</string>
 	<string name="fix_create">Erstellen</string>
 	<string name="fix_insert_semicolon">\';\' einfügen</string>
 	<string name="fix_convert_shadertoy">Aus Shadertoy umwandeln</string>
@@ -1333,6 +1336,7 @@
 	<string name="said_reads_zero">Nichts liefert %1$s, deshalb ist es 0</string>
 	<string name="said_meant_zero">Nichts liefert %1$s, deshalb ist es 0; meintest du %2$s?</string>
 	<string name="said_reads_black">Nichts liefert %1$s, deshalb ist es schwarz</string>
+	<string name="said_channel_unwired">%1$s ist nicht verbunden</string>
 	<string name="said_meant_black">Nichts liefert %1$s, deshalb ist es schwarz; meintest du %2$s?</string>
 	<string name="said_attach_input">Nichts liefert %1$s, deshalb ist es schwarz; häng mit #pragma se input \"path\" ein Bild an</string>
 	<string name="said_move_input">Nichts liefert %1$s, deshalb ist es schwarz; verschiebe die Deklaration nach %2$s und häng dort mit #pragma se input \"path\" ein Bild an</string>

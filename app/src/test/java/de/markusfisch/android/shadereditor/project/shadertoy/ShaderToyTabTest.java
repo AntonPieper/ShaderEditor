@@ -36,6 +36,18 @@ public class ShaderToyTabTest {
 	}
 
 	@Test
+	public void theFunctionsOfOlderTabsAreNamedAsTheyAreNow() {
+		Tab old = ShaderToyProject.tab("void mainImage(out vec4 c, " +
+				"in vec2 p) {\n\tc = texture2D(iChannel0, p);\n}\n",
+				false, null);
+
+		assertTrue(old.text().contains("#define texture2D texture\n"));
+		assertFalse(old.text().contains("textureCube"));
+		assertFalse(ShaderToyProject.tab(TOY, false, null).text()
+				.contains("texture2D texture"));
+	}
+
+	@Test
 	public void anImageDrawsOpaqueAndAPassKeepsItsAlpha() {
 		assertTrue(ShaderToyProject.tab(TOY, false, null).text()
 				.contains("shaderToyColor = vec4(color.rgb, 1.0);"));

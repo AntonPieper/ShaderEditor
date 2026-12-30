@@ -77,10 +77,11 @@ public interface FileLinks extends HostCompletion.Listing {
 	void point(@Nullable HostCompletion.Named named, int line);
 
 	// Whether the file shown is a shader of a folder that can be changed,
-	// to which an input can be attached; Add to shader for sampler of it.
+	// to which an input can be attached; Add to shader for sampler of it,
+	// on the page of what it reads now, or on the page Shaders when shaders.
 	boolean canAttachInput();
 
-	void attachInput(@NonNull String sampler);
+	void attachInput(@NonNull String sampler, boolean shaders);
 
 	// A pass from the template for a new shader, or an empty include with
 	// an include guard; then build what runs again.

@@ -705,6 +705,9 @@
 	<string name="a11y_reference_open">開啟 %1$s</string>
 	<string name="a11y_back_to">返回 %1$s</string>
 	<string name="fix_use">使用 %1$s</string>
+	<string name="fix_own_picture">自身的上一幀</string>
+	<string name="fix_picture">圖片…</string>
+	<string name="fix_shader">著色器…</string>
 	<string name="fix_create">建立</string>
 	<string name="fix_insert_semicolon">插入 \';\'</string>
 	<string name="fix_convert_shadertoy">從 Shadertoy 轉換</string>
@@ -1277,6 +1280,7 @@
 	<string name="said_reads_zero">沒有任何東西給 %1$s 設定值，所以它是 0</string>
 	<string name="said_meant_zero">沒有任何東西給 %1$s 設定值，所以它是 0；是不是想寫 %2$s？</string>
 	<string name="said_reads_black">%1$s 沒有圖片來源，所以是黑色的</string>
+	<string name="said_channel_unwired">%1$s 未連接</string>
 	<string name="said_meant_black">%1$s 沒有圖片來源，所以是黑色的；是不是想寫 %2$s？</string>
 	<string name="said_attach_input">%1$s 沒有圖片來源，所以是黑色的；可以用 #pragma se input \"path\" 給它指定一張圖片</string>
 	<string name="said_move_input">%1$s 沒有圖片，是黑色的；請將宣告移到 %2$s：#pragma se input \"path\"</string>
