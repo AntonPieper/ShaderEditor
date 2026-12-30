@@ -2,8 +2,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Intent;
@@ -892,7 +892,7 @@ public class SoundSwitchTest {
 			tap();
 			ShaderEngine before = engine();
 			screen.recreate();
-			assertNotSame(before, engine());
+			assertSame(before, engine());
 			awaitOpen("Harp/main.frag");
 			assertEquals(heard, audible());
 			sounds(true);
