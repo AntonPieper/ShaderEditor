@@ -317,6 +317,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		checkSteps(plan, passes, warnings);
+		for (int pass = 0; window != null && pass < passes.size(); ++pass) {
+			for (var name : List.of("origin", "moved")) {
+				var warning = passes.get(pass).placeWithoutHighp(name,
+						window.length(pass));
+				if (warning != null) {
+					warnings.add(warning);
+				}
+			}
+		}
 		var open = PlanBindings.openCamera(bindings);
 		camera = open != null
 				? new CameraSource.Binding(open, device.createExternalTexture())
@@ -626,7 +635,25 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 			}
 		}
+		// Of a world its own only, as when the phone is turned: its sizes
+		// stay whatever the screen's are.
+		for (int i = 0; from == this && i < shared.length; ++i) {
+			if (keepsInWorld(i) && holdsKept(i)) {
+				shared[i] = targets[i].share();
+			}
+		}
 		return shared;
+	}
+
+	private boolean keepsInWorld(int pass) {
+		if (window != null) {
+			for (var layer : window.layers()) {
+				if (layer.pass() == pass) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	// GL thread. Puts picture, by the names of the store, into what is
@@ -1743,6 +1770,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 				continue;
 			} else if (clock != null && !(redraws && clock.hasDrawn())) {
+				if (window != null) {
+					clock.went(window.pixelsX(pass), window.pixelsY(pass));
+				}
 				clock.advance(frame);
 				// Once more without it, also where the picture rests.
 				holds |= !rests && clock.isLate();
@@ -2406,7 +2436,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return had;
 	}
 
-	// placed: the window of a world goes where its pass says that it starts.
+	// placed: the window of a world goes where its pass says that it starts,
+	// unless what it keeps goes on.
 	private void initialize(
 			@Nullable ShaderRenderPipeline pipeline,
 			@NonNull ActiveBuiltins builtins,
@@ -2422,7 +2453,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (int pass : schedule.frame) {
 			putKept(pass);
 		}
-		if (window != null && placed) {
+		boolean stays = false;
+		for (int pass = 0; pass < targets.length; ++pass) {
+			stays |= goesOn[pass] && keepsInWorld(pass);
+		}
+		if (window != null && placed && stays) {
+			window.stay();
+		} else if (window != null && placed) {
 			int said = plan.world().window();
 			start(said, pipeline, builtins, frame,
 					new boolean[targets.length]);

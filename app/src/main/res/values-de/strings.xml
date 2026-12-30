@@ -1830,10 +1830,12 @@
 	<string name="said_own_tiles">%1$s kann seine eigenen Kacheln nicht angeben: nenne einen kleinen Pass, der es mit frame=previous liest</string>
 	<string name="said_world_follows_screen">world= braucht eine Größe, die auf jedem Bildschirm gleich ist, etwa size=768x1408</string>
 	<string name="said_world_small">world=%1$s ist kleiner als dieser Pass mit %2$s</string>
+	<string name="said_world_large">world=%1$s ist zu groß, eine Seite hat höchstens %2$s Pixel</string>
+	<string name="said_world_highp">Die Welt dieses Shaders ist %2$s Pixel lang, und ohne highp kann %1$s 16 Bit haben und bei 32767 enden; deklariere es als uniform highp ivec2 %1$s;</string>
 	<string name="said_world_twice">%1$s sagt schon in Zeile %2$s world=, und ein Shader hat nur eine Welt</string>
 	<string name="said_world_step">Das Fenster würde um %1$s Pixel auf einmal rücken, damit dieser Pass um ganze rückt, und 32 ist das Höchste: schreib einen Maßstab wie 0.5, 0.25 oder 0.125</string>
 	<string name="said_world_whole">Das Fenster rückt um %1$s Pixel, damit die kleineren Pässe seiner Größe um ganze rücken: size= und world= brauchen Vielfache von %1$s</string>
-	<string name="said_window_pass">window= braucht einen anderen Pass mit einem Pixel, size=1x1, und einer Ausgabe, out uvec2: der linken unteren Ecke. %1$s ist keiner</string>
+	<string name="said_window_pass">window= braucht einen anderen Pass mit einem Pixel, size=1x1, und einer Ausgabe, out highp uvec2: der linken unteren Ecke. %1$s ist keiner</string>
 	<string name="said_world_start">In einer Welt beginnt eine Ausgabe als Shader ihrer Größe, der neues Land nach origin zeichnet, und %1$s ist keiner: der braucht size=\"%2$s\"</string>
 	<string name="said_world_full">Die Welt behält %1$s MB im Speicher: was am längsten verlassen ist, wird vergessen</string>
 	<string name="said_tiles_picture">%1$s ist ein Bild; where= nennt einen Pass, dessen Rot sagt, wo dieser gezeichnet wird</string>

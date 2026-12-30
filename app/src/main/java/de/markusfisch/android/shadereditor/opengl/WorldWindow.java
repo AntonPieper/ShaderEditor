@@ -165,6 +165,12 @@ final class WorldWindow {
 				part.height * unit);
 	}
 
+	// How long the world is in pixels of pass.
+	long length(int pass) {
+		return (long) Math.max(world.size().width(), world.size().height()) /
+				world.step() * unit(pass);
+	}
+
 	// How far pass went in the last move, in its pixels.
 	int pixelsX(int pass) {
 		return movedX * unit(pass);
@@ -184,6 +190,11 @@ final class WorldWindow {
 		wish(said);
 		x = wishX;
 		y = wishY;
+	}
+
+	// A reset that leaves the world as it is.
+	void stay() {
+		movedX = movedY = 0;
 	}
 
 	// The pass that says it was drawn.

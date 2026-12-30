@@ -942,6 +942,10 @@ public record Said(Kind kind, List<Object> values) {
 		WORLD_FOLLOWS_SCREEN("world= needs a size that is the same on " +
 				"every screen, such as size=768x1408"),
 		WORLD_SMALL("world=%1$s is smaller than this pass, which is %2$s"),
+		WORLD_LARGE("world=%1$s is too large, a side has at most %2$s pixels"),
+		WORLD_HIGHP("This shader's world is %2$s pixels long, and without " +
+				"highp %1$s may be 16 bits and end at 32767; declare it " +
+				"uniform highp ivec2 %1$s;"),
 		WORLD_TWICE("%1$s says world= on line %2$s already, and a shader " +
 				"has one"),
 		WORLD_STEP("The window would move by %1$s pixels at once so that " +
@@ -951,7 +955,7 @@ public record Said(Kind kind, List<Object> values) {
 				"passes of its size move by whole ones: size= and " +
 				"world= need multiples of %1$s"),
 		WINDOW_PASS("window= needs another pass of one pixel, size=1x1, " +
-				"with one output, out uvec2: the lower left corner. " +
+				"with one output, out highp uvec2: the lower left corner. " +
 				"%1$s is none"),
 		WORLD_START("In a world an output starts as a shader of its " +
 				"size, which draws new land by origin, and %1$s is " +

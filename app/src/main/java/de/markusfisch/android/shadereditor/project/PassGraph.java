@@ -395,6 +395,10 @@ final class PassGraph {
 			// Read back, so no frame draws it for the pass itself.
 			node.window = source(target.window(), target.file(),
 					target.line(), null);
+			if (pictures.contains(target.window())) {
+				error(target.file(), target.line(), Said.of(
+						Said.Kind.WINDOW_PASS, target.window().toString()));
+			}
 		}
 		for (Map.Entry<Integer, HostDirective.Output> of :
 				node.source.said().entrySet()) {

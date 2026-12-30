@@ -131,7 +131,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 
 	@NonNull
 	static String statement(@NonNull UniformDef uniform) {
-		return "uniform " + uniform.getType().getKeyword() + " " +
+		return "uniform " + uniform.getTypeWords() + " " +
 				uniform.getDeclarator() + ";";
 	}
 
@@ -195,7 +195,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		if (uniforms.size() == 1) {
 			UniformDef uniform = uniforms.get(0);
 			String full = context.getString(R.string.fix_add_uniform,
-					uniform.getType().getKeyword(), uniform.getDeclarator());
+					uniform.getTypeWords(), uniform.getDeclarator());
 			return List.of(CodeView.Fix.of(full, List.of(full,
 					context.getString(R.string.fix_add_uniform_name,
 							uniform.getName()),
@@ -203,7 +203,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		}
 		List<String> pairs = new ArrayList<>();
 		for (UniformDef uniform : uniforms) {
-			pairs.add(uniform.getType().getKeyword() + " " +
+			pairs.add(uniform.getTypeWords() + " " +
 					uniform.getDeclarator());
 		}
 		return List.of(CodeView.Fix.of(context.getString(
@@ -403,7 +403,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		show(new DocsSheet.Content(name,
 						context.getString(R.string.docs_kind_versions,
 								context.getString(R.string.docs_builtin_uniform),
-								uniform.getType().getKeyword()),
+								uniform.getTypeWords()),
 						context.getString(uniform.getDescription()),
 						statement, null, null,
 						declared ? null : context.getString(
@@ -707,7 +707,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		}
 		UniformDef uniform = UNIFORMS.get(word);
 		if (declared.isEmpty() && uniform != null) {
-			String form = uniform.getType().getKeyword() + " " +
+			String form = uniform.getTypeWords() + " " +
 					uniform.getDeclarator();
 			return new NameView.Name(word, form, form, open, null, 0, null,
 					null);
