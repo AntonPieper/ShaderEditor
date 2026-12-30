@@ -510,15 +510,16 @@ public class StateSharingTest {
 		assertSent();
 	}
 
-	// While one ZIP is written its state may go, and another begins.
+	// Given up while the ZIP is written, and at once another begins.
 	@Test
 	public void cancelledOnTheScreenMadeAgainNothingStays()
 			throws Exception {
 		var done = startSending();
 		world.turn();
+		world.view.marked = Set.of(NAME);
 		done.run();
-		cancel("Writing the state…");
-		settle();
+		assertTrue(isWriting());
+		((StateSending.Job) job()).cancel();
 		assertNothingMade();
 		press(2);
 		assertSent();
@@ -639,9 +640,12 @@ public class StateSharingTest {
 	}
 
 	private void assertNothingMade() {
-		File[] made = new File(world.activity().getCacheDir(), "share")
-				.listFiles();
-		assertTrue(made == null || made.length == 0);
+		// One given up while it is written goes on its own thread.
+		File share = new File(world.activity().getCacheDir(), "share");
+		world.until(() -> {
+			File[] made = share.listFiles();
+			return made == null || made.length == 0;
+		});
 		assertNull(Shadows.shadowOf(world.activity())
 				.peekNextStartedActivity());
 	}
