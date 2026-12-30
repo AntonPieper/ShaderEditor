@@ -8,7 +8,8 @@ import org.junit.Test;
 public class PassLineTest {
 	// The text after the edit, null where there is none.
 	private static String set(String text, double scale) {
-		return set(text, PassLine.scaleProperty(scale));
+		return set(text, PassLine.scaleProperty(
+				new RenderPlan.Scale(scale)));
 	}
 
 	private static String set(String text, String property) {
@@ -29,6 +30,14 @@ public class PassLineTest {
 		assertEquals("a\n#pragma se pass scale=0.5 /* x */ present=linear\nb",
 				set("a\n#pragma se pass scale=0.25 /* x */ present=linear\nb",
 						.5));
+	}
+
+	@Test
+	public void aScaleByAxisIsWrittenAndReplaced() {
+		assertEquals("scale=0.5x0.03125", PassLine.scaleProperty(
+				new RenderPlan.Scale(.5, .03125)));
+		assertEquals("#pragma se pass scale=0.25 fps=3\n",
+				set("#pragma se pass scale=0.5x0.25 fps=3\n", .25));
 	}
 
 	@Test

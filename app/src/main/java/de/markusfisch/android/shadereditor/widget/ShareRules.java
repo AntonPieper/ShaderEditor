@@ -13,14 +13,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.PassLine;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // A share typed, as quality and the size of a pass take it.
 public final class ShareRules {
-	private static final Pattern PIXELS = Pattern.compile(
+	private static final Pattern BY = Pattern.compile(
 			// The Cyrillic letter looks the same as x.
-			"(\\d+)[x×*\u0445](\\d+)",
+			"[x×*\u0445]",
 			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+	private static final Pattern PIXELS = Pattern.compile(
+			"(\\d+)" + BY + "(\\d+)", BY.flags());
 	private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 	private static final BigDecimal THREE = BigDecimal.valueOf(3);
 	// Longer than any number that is meant: it keeps the arithmetic small.
@@ -60,6 +63,11 @@ public final class ShareRules {
 		} catch (NumberFormatException | ArithmeticException e) {
 			return null;
 		}
+	}
+
+	private static boolean isShare(@Nullable BigDecimal share) {
+		return share != null && share.signum() > 0 &&
+				share.compareTo(BigDecimal.ONE) <= 0;
 	}
 
 	// Digits and a point only: an exponent would ask for any length.
@@ -145,13 +153,16 @@ public final class ShareRules {
 							R.string.passes_size, (int) width, (int) height));
 				}
 			}
-			BigDecimal share = parse(text);
-			if (share == null || share.signum() <= 0 ||
-					share.compareTo(BigDecimal.ONE) > 0) {
+			// Of both axes, or by axis.
+			String[] axes = BY.split(text, 3);
+			BigDecimal x = parse(axes.length > 2 ? text : axes[0]);
+			BigDecimal y = axes.length == 1 ? x : parse(axes[1]);
+			if (!isShare(x) || !isShare(y)) {
 				return new NumberDialog.Reading(null,
 						context.getString(R.string.number_size_range));
 			}
-			String value = "scale=" + share.toPlainString();
+			var scale = new RenderPlan.Scale(x.doubleValue(), y.doubleValue());
+			String value = PassLine.scaleProperty(scale);
 			View picture = picture(context);
 			if (picture == null) {
 				return new NumberDialog.Reading(value, "");
@@ -159,7 +170,7 @@ public final class ShareRules {
 			var render = RenderPlan.Size.project(picture.getWidth(),
 					Math.max(1, picture.getHeight()), quality,
 					Integer.MAX_VALUE).value();
-			var size = RenderPlan.Target.share(share.doubleValue(), of)
+			var size = RenderPlan.Target.share(scale, of)
 					.size(render);
 			return new NumberDialog.Reading(value, context.getString(
 					R.string.passes_size, size.width(), size.height()));
