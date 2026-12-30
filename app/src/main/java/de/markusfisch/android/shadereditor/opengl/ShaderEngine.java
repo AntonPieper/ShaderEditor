@@ -1057,8 +1057,8 @@ public final class ShaderEngine {
 		// Time and frame number start again with the histories.
 		if (renderSizeChanged) {
 			dropPreview();
-			if (!goesOn) {
-				// Nor is a lifted finger where it was.
+			if (!goesOnOverResize) {
+				// A lifted finger is not where it was.
 				inputs.release();
 			}
 			thumbnails.onFramesLost();
