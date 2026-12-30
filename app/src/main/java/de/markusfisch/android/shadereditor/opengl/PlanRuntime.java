@@ -141,6 +141,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// By pass, whether that frame held it.
 	@NonNull
 	private final boolean[] held;
+	// Where the passes of a world are in it, null without one.
+	@Nullable
+	private WorldWindow window;
 	// Whether the targets were made since the last frame.
 	private boolean reset;
 	// By pass: the out variables, as bits, that an input reads with a
@@ -262,6 +265,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		schedule = PassSchedule.of(plan);
+		window = plan.world() != null ? new WorldWindow(device, plan, layers())
+				: null;
 		for (int pass : schedule.frame) {
 			changes.addAll(passes.get(pass).changes);
 		}
@@ -312,6 +317,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		checkSteps(plan, passes, warnings);
+		for (int pass = 0; window != null && pass < passes.size(); ++pass) {
+			for (var name : List.of("origin", "moved")) {
+				var warning = passes.get(pass).placeWithoutHighp(name,
+						window.length(pass));
+				if (warning != null) {
+					warnings.add(warning);
+				}
+			}
+		}
 		var open = PlanBindings.openCamera(bindings);
 		camera = open != null
 				? new CameraSource.Binding(open, device.createExternalTexture())
@@ -323,6 +337,25 @@ final class PlanRuntime implements ShaderSwap.Build {
 						Said.Kind.CAMERA_ONE, other.name(), open)));
 			}
 		}
+	}
+
+	// What of a world is kept where the window is not.
+	@NonNull
+	private List<WorldPages.Layer> layers() {
+		var layers = new ArrayList<WorldPages.Layer>();
+		for (int pass = 0; pass < targets.length; ++pass) {
+			var unit = plan.world().units().get(pass);
+			var keep = plan.passes().get(pass).keep();
+			int kept = unit.width() > 0 && keep != null && schedule.keepsHistory(pass)
+					? keep.locations() & schedule.locations(pass) : 0;
+			for (int at = 0; kept >> at != 0; ++at) {
+				if ((kept & 1 << at) != 0) {
+					layers.add(new WorldPages.Layer(pass, at,
+							plan.format(pass, at), unit));
+				}
+			}
+		}
+		return layers;
 	}
 
 	/** How the running file wants the screen held, null for any way. */
@@ -439,10 +472,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return keep != null && stateTurn != keep.turn();
 	}
 
-	// The outputs of pass that are kept, as bits.
+	// The outputs of pass that are kept, as bits. Of a world that would be
+	// what its window shows only.
 	private int keeps(int pass) {
 		var keep = plan.passes().get(pass).keep();
-		return keep != null && schedule.hasTarget(pass) &&
+		return keep != null && (window == null || !window.has(pass)) &&
+				schedule.hasTarget(pass) &&
 				(schedule.keepsHistory(pass) || masks[pass] != null)
 				? keep.locations() & schedule.locations(pass) : 0;
 	}
@@ -600,7 +635,25 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 			}
 		}
+		// Of a world its own only, as when the phone is turned: its sizes
+		// stay whatever the screen's are.
+		for (int i = 0; from == this && i < shared.length; ++i) {
+			if (keepsInWorld(i) && holdsKept(i)) {
+				shared[i] = targets[i].share();
+			}
+		}
 		return shared;
+	}
+
+	private boolean keepsInWorld(int pass) {
+		if (window != null) {
+			for (var layer : window.layers()) {
+				if (layer.pass() == pass) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	// GL thread. Puts picture, by the names of the store, into what is
@@ -1211,7 +1264,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// otherwise than there.
 	private boolean adopt(@NonNull PlanRuntime from,
 			@NonNull RenderPlan.Size[] sizes, @NonNull int[] mipmaps) {
-		if (!Arrays.equals(from.madeSizes, sizes)) {
+		if (!Arrays.equals(from.madeSizes, sizes) ||
+				!Objects.equals(from.plan.world(), plan.world())) {
 			return false;
 		}
 		for (int i = 0; i < targets.length; ++i) {
@@ -1245,6 +1299,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 					clock.fps == clocks[i].fps &&
 					clock.runs == clocks[i].runs) {
 				clocks[i] = clock;
+			}
+		}
+		if (window != null && from.window != null) {
+			// One that keeps other outputs goes on at the same place.
+			if (window.isLike(from.window)) {
+				window.release();
+				window = from.window.share();
+			} else {
+				window.goOn(from.window.keep());
 			}
 		}
 		System.arraycopy(from.goesOn, 0, goesOn, 0, goesOn.length);
@@ -1486,7 +1549,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 					clock.restart();
 				}
 			}
-			initialize(pipeline, builtins, frame);
+			initialize(pipeline, builtins, frame, true);
+		} else if (window != null && !again && window.move()) {
+			moveWindow(pipeline, builtins, frame);
 		}
 		holds = passFrame.listed = false;
 		Arrays.fill(held, false);
@@ -1497,7 +1562,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			rest.begin();
 			for (int pass : schedule.frame) {
 				if (rest.watches(pass)) {
-					passFrame.scale(frame, targets[pass].width(),
+					scale(frame, pass, targets[pass].width(),
 							targets[pass].height());
 					passFrame.level = 0;
 					passFrame.again = again;
@@ -1527,13 +1592,26 @@ final class PlanRuntime implements ShaderSwap.Build {
 					builtins, frame, again, redraws);
 		}
 		holds |= passFrame.listed;
+		if (window != null) {
+			window.look(targets[plan.world().window()].drawn(
+					plan.world().output()));
+			holds |= window.isBusy();
+			int full = window.takeFull();
+			if (full > 0) {
+				var said = passes.get(plan.world().pass()).pass.target();
+				late.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.WARNING,
+						Said.of(Said.Kind.WORLD_FULL, full), said.file(),
+						said.line()));
+			}
+		}
 		if (look != null && !look.isHeld() &&
 				!plan.passes().get(lookPass).perFrame()) {
 			// Drawn on reset only, before the look: captured as there, and
 			// not drawn, so its picture stays.
 			initializing = true;
 			drawing = lookPass;
-			passFrame.scale(frame, targets[lookPass].size().width(),
+			scale(frame, lookPass, targets[lookPass].size().width(),
 					targets[lookPass].size().height());
 			passFrame.level = 0;
 			passFrame.fTimeMax = passes.get(lookPass).fTimeMax;
@@ -1551,7 +1629,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			initializing = true;
 			drawing = value.pass;
 			var size = targets[value.pass].size();
-			passFrame.scale(frame, size.width(), size.height());
+			scale(frame, value.pass, size.width(), size.height());
 			passFrame.level = 0;
 			passFrame.fTimeMax = passes.get(value.pass).fTimeMax;
 			passFrame.time = 0;
@@ -1562,6 +1640,107 @@ final class PlanRuntime implements ShaderSwap.Build {
 			drawing = -1;
 			initializing = false;
 		}
+	}
+
+	private void scale(@NonNull FrameInputs frame, int pass, int width,
+			int height) {
+		passFrame.scale(frame, width, height);
+		if (window != null) {
+			window.place(passFrame, pass, initializing);
+		}
+	}
+
+	// Once the window went on: what each pass of the world goes on from is
+	// moved, and what comes into the window is what left it, or it starts
+	// there, by its initial shader. The others of the world are drawn all over in this frame.
+	private void moveWindow(
+			@Nullable ShaderRenderPipeline pipeline,
+			@NonNull ActiveBuiltins builtins,
+			@NonNull FrameInputs frame) {
+		var window = Objects.requireNonNull(this.window);
+		window.leave(layer -> targets[layer.pass()].completed(
+				layer.location()));
+		int outputs = 0;
+		for (int pass = 0; pass < targets.length; ++pass) {
+			if (moves(pass)) {
+				outputs += Integer.bitCount(schedule.locations(pass));
+				targets[pass].move(window.pixelsX(pass),
+						window.pixelsY(pass), isHeldByFps(pass));
+				if (rest != null) {
+					// And who reads it.
+					rest.changed(pass);
+				}
+			} else if (targets[pass] != null) {
+				targets[pass].drawAll();
+				if (window.has(pass) && clocks[pass] != null) {
+					clocks[pass].dueNow();
+				}
+			}
+		}
+		boolean starts = !window.foundAll() ||
+				outputs != window.layers().size();
+		for (var part : starts ? window.arrived()
+				: List.<WorldWindow.Part>of()) {
+			for (int pass = 0; pass < targets.length; ++pass) {
+				if (moves(pass)) {
+					beginPart(part, pass);
+					clear(pass, true, false);
+				}
+			}
+			start(pipeline, builtins, frame, part);
+			device.endPart();
+		}
+		putFound();
+		for (var part : window.arrived()) {
+			for (int pass = 0; pass < targets.length; ++pass) {
+				if (moves(pass) && isHeldByFps(pass)) {
+					var filled = window.inPixels(part, pass);
+					targets[pass].fillBoth(filled.x(), filled.y(),
+							filled.width(), filled.height());
+				}
+			}
+		}
+		for (int pass = 0; pass < targets.length; ++pass) {
+			if (moves(pass)) {
+				targets[pass].moved();
+			}
+		}
+	}
+
+	private void putFound() {
+		var window = Objects.requireNonNull(this.window);
+		for (var piece : window.takeFound()) {
+			for (int i = 0; i < piece.texels().size(); ++i) {
+				var layer = window.layers().get(i);
+				var at = window.inPixels(piece.at(), layer.pass());
+				device.writeTexels(targets[layer.pass()].completed(
+								layer.location()), 0, at.x(), at.y(),
+						at.width(), at.height(), formats.layout(layer.format()),
+						formats.type(layer.format()), piece.texels().get(i));
+			}
+		}
+	}
+
+	// Whether the picture of pass before goes along with the window.
+	private boolean moves(int pass) {
+		return window != null && window.has(pass) && targets[pass] != null &&
+				schedule.keepsHistory(pass);
+	}
+
+	private boolean isHeldByFps(int pass) {
+		return clocks[pass] != null && clocks[pass].fps > 0;
+	}
+
+	private void beginPart(@NonNull WorldWindow.Part part, int pass) {
+		var pixels = Objects.requireNonNull(window).inPixels(part, pass);
+		device.beginPart(pixels.x(), pixels.y(), pixels.width(),
+				pixels.height());
+	}
+
+	// GL thread. Where the pasts are in their world, null without one.
+	@Nullable
+	WorldWindow.Kept keepWindow() {
+		return window != null ? window.keep() : null;
 	}
 
 	// The passes of a loop one after the other, turns times, or one pass
@@ -1591,6 +1770,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 				continue;
 			} else if (clock != null && !(redraws && clock.hasDrawn())) {
+				if (window != null) {
+					clock.went(window.pixelsX(pass), window.pixelsY(pass));
+				}
 				clock.advance(frame);
 				// Once more without it, also where the picture rests.
 				holds |= !rests && clock.isLate();
@@ -1866,7 +2048,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		update(HostDirective.MICROPHONE, builtins.microphone());
 		update(HostDirective.PLAYBACK, builtins.playback());
 		update(HostDirective.SOUND, own);
-		initialize(pipeline, builtins, frame);
+		if (window != null && !window.goOn(state.window)) {
+			reset = true;
+			return false;
+		}
+		initialize(pipeline, builtins, frame, false);
 		var passes = new HashMap<ProjectPath, Integer>();
 		for (int pass : schedule.frame) {
 			passes.put(fileOf(pass), pass);
@@ -2182,6 +2368,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (rest != null) {
 			rest.release();
 		}
+		if (window != null) {
+			window.release();
+		}
 		if (camera != null) {
 			device.deleteTexture(camera.texture());
 		}
@@ -2215,6 +2404,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (rest != null) {
 			rest.discard();
 		}
+		if (window != null) {
+			window.discard();
+		}
 		if (camera != null) {
 			camera.texture().invalidate();
 		}
@@ -2244,12 +2436,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return had;
 	}
 
-	// What a pass starts as is an image, or what a pass draws at its own
-	// size, stretched.
+	// placed: the window of a world goes where its pass says that it starts,
+	// unless what it keeps goes on.
 	private void initialize(
 			@Nullable ShaderRenderPipeline pipeline,
 			@NonNull ActiveBuiltins builtins,
-			@NonNull FrameInputs frame) {
+			@NonNull FrameInputs frame,
+			boolean placed) {
 		for (int pass = 0; pass < targets.length; ++pass) {
 			if (targets[pass] != null && !goesOn[pass]) {
 				clear(pass, true, false);
@@ -2260,12 +2453,52 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (int pass : schedule.frame) {
 			putKept(pass);
 		}
+		boolean stays = false;
+		for (int pass = 0; pass < targets.length; ++pass) {
+			stays |= goesOn[pass] && window != null && window.has(pass);
+		}
+		if (window != null && placed && stays) {
+			window.stay();
+		} else if (window != null && placed) {
+			int said = plan.world().window();
+			start(said, pipeline, builtins, frame,
+					new boolean[targets.length]);
+			initializing = true;
+			drawPass(said, 0, builtins, frame);
+			initializing = false;
+			window.start(targets[said].drawn(plan.world().output()));
+		}
+		start(pipeline, builtins, frame, null);
+		Arrays.fill(goesOn, false);
+	}
+
+	// What a pass starts as is an image, or what a pass draws at its own
+	// size, stretched. With part only there, of those that move.
+	private void start(
+			@Nullable ShaderRenderPipeline pipeline,
+			@NonNull ActiveBuiltins builtins,
+			@NonNull FrameInputs frame,
+			@Nullable WorldWindow.Part part) {
 		// A shader is drawn once for all that start as it.
 		var drawn = new boolean[targets.length];
 		for (int pass : schedule.reset) {
-			if (goesOn[pass]) {
-				continue;
+			if (part != null && moves(pass)) {
+				beginPart(part, pass);
 			}
+			if (part == null ? !goesOn[pass] : moves(pass)) {
+				start(pass, pipeline, builtins, frame, drawn);
+				putKept(pass);
+			}
+		}
+	}
+
+	private void start(
+			int pass,
+			@Nullable ShaderRenderPipeline pipeline,
+			@NonNull ActiveBuiltins builtins,
+			@NonNull FrameInputs frame,
+			@NonNull boolean[] drawn) {
+		if (schedule.isInitialized(pass)) {
 			for (var start : plan.passes().get(pass).starts()) {
 				var source = start.source();
 				GlTexture picture;
@@ -2283,15 +2516,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 				if (picture instanceof GlTexture2D texture &&
 						pipeline != null) {
-					device.applySampling(texture, Sampling.IMAGE);
+					// Of a world the same size, pixel on pixel.
+					device.applySampling(texture, window != null &&
+							window.has(pass) ? Sampling.PASS : Sampling.IMAGE);
 					targets[pass].seed(pipeline, texture, start.location());
 				}
 			}
 			// Before the next one is drawn, which may read it.
 			targets[pass].updateHistoryMipmaps();
-			putKept(pass);
 		}
-		Arrays.fill(goesOn, false);
 	}
 
 	// Every level of its target, each as many times as steps= says. On
@@ -2306,6 +2539,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		int runs = initializing || still[pass] && schedule.textures(pass) == 1
 				? 1 : plan.passes().get(pass).target().steps();
 		drewKept |= keep != null && !initializing && keeps(pass) != 0;
+		if (window != null && !initializing && pass == plan.world().window()) {
+			window.ask();
+		}
 		drawing = pass;
 		this.turn = turn;
 		target.turn(turn, schedule.keepsTurn(pass),
@@ -2353,7 +2589,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		} else {
 			target.openTiles(mask, copiers.get(kind(pass)), linked.discards);
 		}
-		passFrame.scale(frame, target.width(), target.height());
+		scale(frame, pass, target.width(), target.height());
 		passFrame.level = target.level();
 		passFrame.again = drawnAgain;
 		passFrame.first = firstRun;

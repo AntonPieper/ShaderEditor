@@ -214,7 +214,9 @@ final class PassSchedule {
 			// A pass drawn on reset must not draw over what it starts as
 			// while another reads that.
 			boolean startsApart = drawnOnReset[i] && readOnReset[i];
-			history[i] = read[i] || startsApart;
+			boolean moves = plan.world() != null &&
+					plan.world().has(i);
+			history[i] = read[i] || startsApart || moves && initialized[i];
 			past[i] |= startsApart;
 			// Runs that read one another take turns in two textures, and
 			// the frame before is not lost to them. Nor is the turn before,
@@ -231,8 +233,17 @@ final class PassSchedule {
 					(alternates[i] && (later[i] || turns[i] && itself[i] &&
 							before[i] && passes.get(i).target()
 							.levels() > 1) ? 1 : 0);
+			// One that fps= holds shows two pictures meanwhile, and both
+			// move into another texture (PassTarget.move).
+			if (moves && history[i] && textures[i] == 2 && i != plan.output() &&
+					passes.get(i).target().fps() > 0) {
+				textures[i] = 3;
+			}
 		}
 		locations[plan.output()] |= 1;
+		if (plan.world() != null) {
+			locations[plan.world().window()] |= 1 << plan.world().output();
+		}
 		// The running file with several out variables keeps each of them:
 		// the sheet shows what it writes, also what nothing reads.
 		var written = plan.programs().get(passes.get(plan.output())
@@ -250,7 +261,8 @@ final class PassSchedule {
 
 	// What is drawn in tiles, a past, what a reset draws or reads, what is
 	// held by fps=, and a loop, whose picture goes along with the state, are
-	// kept, and so is the running picture. What that reads
+	// kept, and so are the running
+	// picture and the one that says where a window is. What the running reads
 	// stays to the end of the frame: it may be drawn once more
 	// (PlanRuntime.keepPicture).
 	@NonNull
@@ -264,7 +276,8 @@ final class PassSchedule {
 			if (pass.perFrame() && !history[i] && !drawnOnReset[i] &&
 					!readOnReset[i] && Tiles.of(pass) == null &&
 					pass.loop() == null &&
-					pass.target().fps() == 0 && i != plan.output()) {
+					pass.target().fps() == 0 && i != plan.output() &&
+					(plan.world() == null || i != plan.world().window())) {
 				until[i] = new int[Integer.SIZE -
 						Integer.numberOfLeadingZeros(locations[i])];
 				Arrays.fill(until[i], i);

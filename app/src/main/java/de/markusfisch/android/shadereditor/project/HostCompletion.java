@@ -19,7 +19,7 @@ import de.markusfisch.android.shadereditor.syntax.ShaderStage;
  */
 public final class HostCompletion {
 	public enum Kind {
-		INPUT, INCLUDE, INITIAL, SOUND, LOOP, SIZE, WHERE;
+		INPUT, INCLUDE, INITIAL, SOUND, LOOP, SIZE, WHERE, WINDOW;
 
 		// Whether what it names is a picture, or draws one.
 		public boolean isPicture() {
@@ -103,7 +103,8 @@ public final class HostCompletion {
 			"as");
 	static final List<String> PASS_OPTIONS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
-			HostDirective.WHERE_KEY, "orientation");
+			HostDirective.WHERE_KEY, "world", HostDirective.WINDOW_KEY,
+			"orientation");
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "pass",
@@ -115,6 +116,7 @@ public final class HostCompletion {
 	private static final String INITIAL = "initial=\"";
 	private static final String SIZE = "size=\"";
 	private static final String WHERE = HostDirective.WHERE_KEY + "=\"";
+	private static final String WINDOW = HostDirective.WINDOW_KEY + "=\"";
 	private static final String UP = "../";
 
 	private HostCompletion() {
@@ -542,7 +544,8 @@ public final class HostCompletion {
 			ProjectParseResult<ProjectPath> named = ProjectPath.parse(
 					folder != null ? folder + "/" + n : n);
 			if ((path.kind == Kind.INPUT || path.kind == Kind.LOOP ||
-					path.kind == Kind.SIZE || path.kind == Kind.WHERE) &&
+					path.kind == Kind.SIZE || path.kind == Kind.WHERE ||
+					path.kind == Kind.WINDOW) &&
 					named.isSuccess() &&
 					ShaderLanguage.passFile(named.value())
 							.equals(ShaderLanguage.passFile(file))) {
@@ -584,7 +587,8 @@ public final class HostCompletion {
 					ShaderLanguage.INCLUDE) ? 0 : 1;
 		} else if (picture && (kind == Kind.SOUND ||
 				kind == Kind.LOOP ||
-				kind == Kind.SIZE || kind == Kind.WHERE)) {
+				kind == Kind.SIZE || kind == Kind.WHERE ||
+				kind == Kind.WINDOW)) {
 			return -1;
 		}
 		return Naming.namesShader(name) ? 0 : picture ? 1
@@ -624,6 +628,7 @@ public final class HostCompletion {
 				// Beside a share, a size is the one of a file.
 				keys.add(key + (key.equals("initial") || key.equals("choices")
 						|| key.equals(HostDirective.WHERE_KEY) ||
+						key.equals(HostDirective.WINDOW_KEY) ||
 						key.equals("size") && tokens.has("scale")
 						? "=\"" : "="));
 			}
@@ -652,8 +657,10 @@ public final class HostCompletion {
 				case "scale" -> !tokens.has("size") ||
 						tokens.path != null && tokens.path.kind == Kind.SIZE;
 				case "order" -> tokens.has("levels");
-				case "levels" -> !tokens.has(HostDirective.WHERE_KEY);
-				case HostDirective.WHERE_KEY -> !tokens.has("levels");
+				case "levels" -> !tokens.has(HostDirective.WHERE_KEY) &&
+						!tokens.has("world");
+				case HostDirective.WHERE_KEY, "world",
+						HostDirective.WINDOW_KEY -> !tokens.has("levels");
 				default -> true;
 			};
 		}
@@ -703,9 +710,11 @@ public final class HostCompletion {
 			case "wrap" -> names(HostDirective.Wrap.values());
 			// As the passes sheet's Size line offers them; any value can be typed.
 			case "scale" -> List.of("1", "0.5", "0.25", "0.125", "0.0625",
-					"0.03125");
+					"0.03125", "0.5x0.25");
 			// Pixels are typed; the quote starts the name of a pass.
-			case "size", HostDirective.WHERE_KEY -> List.of("\"");
+			case "size", HostDirective.WHERE_KEY,
+					HostDirective.WINDOW_KEY -> List.of("\"");
+			case "world" -> List.of("16384x16384", "4096x4096");
 			case "fps" -> List.of("60", "30", "20", "15", "5", "1");
 			case "steps" -> List.of("32", "16", "8", "4", "2");
 			case "levels" -> List.of("10", "8", "6", "4", "2");
@@ -910,6 +919,10 @@ public final class HostCompletion {
 					quote == start + WHERE.length() - 1 &&
 					"pass".equals(word(1))) {
 				path = new Path(Kind.WHERE, quote + 1, end, close >= 0);
+			} else if (index >= 2 && line.startsWith(WINDOW, start) &&
+					quote == start + WINDOW.length() - 1 &&
+					"pass".equals(word(1))) {
+				path = new Path(Kind.WINDOW, quote + 1, end, close >= 0);
 			}
 		}
 

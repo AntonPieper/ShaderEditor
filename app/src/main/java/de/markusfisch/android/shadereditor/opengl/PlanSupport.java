@@ -98,8 +98,12 @@ final class PlanSupport {
 				}
 			}
 			for (var start : pass.starts()) {
+				// In a world both have one size, and nothing is stretched.
+				boolean stretched = plan.world() == null ||
+						!plan.world().has(i);
 				var problem = startsAs(plan, plan.format(i,
-						start.location()).whole, start.source(), formats);
+						start.location()).whole, start.source(), stretched,
+						formats);
 				if (problem != null) {
 					errors.add(error(problem, start.file(), start.line()));
 				}
@@ -118,12 +122,14 @@ final class PlanSupport {
 	// Why an output, of whole numbers or not, cannot start as source.
 	@Nullable
 	private static Said startsAs(@NonNull RenderPlan plan, boolean whole,
-			@NonNull Source source, @NonNull TargetFormats formats) {
+			@NonNull Source source, boolean stretched,
+			@NonNull TargetFormats formats) {
 		boolean pass = source.kind() == Source.Kind.PASS;
 		if (whole) {
 			return pass && plan.format(source.pass(), source.output()).whole
 					? null : Said.of(Said.Kind.WHOLE_START);
-		} else if (!pass || filters(plan, source, formats)) {
+		} else if (!pass || filters(plan, source, formats) || !stretched &&
+				!plan.format(source.pass(), source.output()).whole) {
 			return null;
 		}
 		return Said.of(plan.format(source.pass(), source.output()).whole

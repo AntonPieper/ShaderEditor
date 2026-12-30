@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
@@ -44,6 +45,11 @@ final class PassGraph {
 		// Its vertex shader, or null when it covers its target.
 		PassSource vertex;
 		ProjectPath vertexFile;
+
+		// The pass that says which part of its world it is, or null.
+		Node window;
+		// How many of its pixels a step of the world is, 0x0 outside of it.
+		RenderPlan.Size unit;
 
 		private Node(ProjectPath file) {
 			this.file = file;
@@ -116,6 +122,9 @@ final class PassGraph {
 			Said.Kind verb) {
 	}
 
+	// Most pixels the window of a world moves by at once.
+	private static final int MAX_STEP = 32;
+
 	private static final Comparator<Node> BY_PATH = (a, b) ->
 			a.file.toString().compareTo(b.file.toString());
 
@@ -135,6 +144,9 @@ final class PassGraph {
 	final List<Control> controls = new ArrayList<>();
 	/** The running shader's pass. */
 	final Node entry;
+	/** The pass that is a window in a world, or null, and the world's step. */
+	Node world;
+	int step;
 	/** What makes its sound, which is no pass of the picture, or null. */
 	Node sound;
 
@@ -176,6 +188,9 @@ final class PassGraph {
 		graph.collectControls(graph.sound, seen);
 		graph.findSizes();
 		graph.validate();
+		if (!hasError(graph.diagnostics)) {
+			graph.findWorld();
+		}
 		return graph;
 	}
 
@@ -375,6 +390,16 @@ final class PassGraph {
 		vertex(node);
 		addBackbuffer(node);
 		addTiles(node);
+		HostDirective.Target target = node.target();
+		if (target != null && target.window() != null) {
+			// Read back, so no frame draws it for the pass itself.
+			node.window = source(target.window(), target.file(),
+					target.line(), null);
+			if (pictures.contains(target.window())) {
+				error(target.file(), target.line(), Said.of(
+						Said.Kind.WINDOW_PASS, target.window().toString()));
+			}
+		}
 		for (Map.Entry<Integer, HostDirective.Output> of :
 				node.source.said().entrySet()) {
 			start(node, of.getKey(), of.getValue());
@@ -552,6 +577,127 @@ final class PassGraph {
 				busy.source.format(location).whole ? TextureKind.WHOLE
 						: TextureKind.FLAT, file, null, null, null, null,
 				null, null), busy, location));
+	}
+
+	private void findWorld() {
+		for (Node node : nodes) {
+			HostDirective.Target said = node.target();
+			if (!node.perFrame || said == null || said.world() == null) {
+				continue;
+			} else if (world != null) {
+				error(said.file(), said.line(), Said.of(Said.Kind.WORLD_TWICE,
+						world.file.toString(), world.target().line()));
+				return;
+			}
+			world = node;
+		}
+		if (world == null) {
+			return;
+		}
+		HostDirective.Target said = world.target();
+		RenderPlan.Target own = Preparation.target(world);
+		RenderPlan.Size size = own.size(new RenderPlan.Size(1, 1));
+		RenderPlan.Size whole = said.world();
+		Said problem = !own.isFixed()
+				? Said.of(Said.Kind.WORLD_FOLLOWS_SCREEN)
+				: whole.width() < size.width() ||
+				whole.height() < size.height()
+				? Said.of(Said.Kind.WORLD_SMALL,
+						whole.width() + "x" + whole.height(),
+						size.width() + "x" + size.height())
+				: !saysCorner(world.window)
+				? Said.of(Said.Kind.WINDOW_PASS, said.window().toString())
+				: null;
+		step = 1;
+		for (Node node : nodes) {
+			long[][] share = share(node);
+			if (share == null || problem != null) {
+				continue;
+			}
+			HostDirective.Target line = node.target();
+			// One step for both axes.
+			for (long[] axis : share) {
+				long next = step / gcd(step, axis[1]) * axis[1];
+				if (next > MAX_STEP) {
+					error(line.file(), line.line(),
+							Arrays.equals(share[0], share[1])
+									? Said.of(Said.Kind.WORLD_STEP, next)
+									: Said.of(Said.Kind.WORLD_STEP_AXIS, next,
+									axis == share[0] ? "x" : "y"));
+					return;
+				}
+				step = (int) next;
+			}
+			if (node.levels() > 1 && node.history) {
+				error(line.file(), line.line(),
+						Said.of(Said.Kind.WORLD_LEVELS));
+			}
+			for (Start start : node.starts) {
+				long[][] other = start.pass != null ? share(start.pass) : null;
+				if (!Arrays.deepEquals(other, share) || start.pass.levels() > 1) {
+					error(start.said.file(), start.said.line(), Said.of(
+							Said.Kind.WORLD_START, start.said.initial()
+									.toString(), node.file.toString()));
+				}
+			}
+		}
+		if (problem == null && (size.width() % step | size.height() % step |
+				whole.width() % step | whole.height() % step) != 0) {
+			problem = Said.of(Said.Kind.WORLD_WHOLE, step);
+		}
+		if (problem != null) {
+			error(said.file(), said.line(), problem);
+			return;
+		}
+		for (Node node : nodes) {
+			long[][] share = share(node);
+			node.unit = share != null
+					? new RenderPlan.Size(unit(share[0]), unit(share[1]))
+					: new RenderPlan.Size(0, 0);
+		}
+	}
+
+	private int unit(long[] axis) {
+		return (int) (step / axis[1] * axis[0]);
+	}
+
+	// Whether it is a pixel of two whole numbers, and no part of the world.
+	private boolean saysCorner(Node node) {
+		RenderPlan.Target target = Preparation.target(node);
+		List<PassOutputs.Output> outputs = node.source.outputs();
+		return share(node) == null && target.isFixed() &&
+				target.size(new RenderPlan.Size(1, 1)).equals(
+						new RenderPlan.Size(1, 1)) &&
+				outputs.size() == 1 && !outputs.get(0).array() &&
+				outputs.get(0).type().equals("uvec2");
+	}
+
+	// How wide and how high node is beside the window of the world, as
+	// fractions in lowest terms, or null where it does not take its size
+	// from it.
+	private long[][] share(Node node) {
+		long[][] of = node == world ? new long[][]{{1, 1}, {1, 1}}
+				: node.sized != null ? share(node.sized) : null;
+		RenderPlan.Scale scale = node.target() != null
+				? node.target().scale() : null;
+		return of == null || node == world || scale == null ? of
+				: new long[][]{share(of[0], scale.x()),
+				share(of[1], scale.y())};
+	}
+
+	private static long[] share(long[] of, double scale) {
+		if (of[1] > MAX_STEP) {
+			return of;
+		}
+		// With at most six digits after the point.
+		long over = of[0] * Math.round(scale * 1000000);
+		long under = of[1] * 1000000;
+		long common = gcd(over, under);
+		return new long[]{over / common, under / common};
+	}
+
+	private static long gcd(long a, long b) {
+		return b == 0 ? a : gcd(b, a % b);
 	}
 
 	// Whether what edge reads was found: a pass, a picture or what the
@@ -1226,7 +1372,12 @@ final class PassGraph {
 		entry.perFrame = true;
 		queue.add(entry);
 		while (!queue.isEmpty()) {
-			for (Edge edge : queue.remove().inputs) {
+			Node drawn = queue.remove();
+			if (drawn.window != null && !drawn.window.perFrame) {
+				drawn.window.perFrame = true;
+				queue.add(drawn.window);
+			}
+			for (Edge edge : drawn.inputs) {
 				if (edge.producer != null && !edge.producer.perFrame) {
 					edge.producer.perFrame = true;
 					queue.add(edge.producer);

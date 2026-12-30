@@ -145,19 +145,24 @@ public class RestingPictureTest {
 		assertEquals(1, next.draws("main.frag").size());
 	}
 
-	// The frame came for a change the pass may not have seen: one more.
+	// The frame came for a change the pass has not seen: one more. Where
+	// nothing it reads changed, none.
 	@Test
 	public void aPassThatWasNotDueAsksForAnotherFrame() {
-		var engine = engine("main.frag", reads(DAYTIME, ""), "back.frag",
-				lines("#pragma se pass fps=2", DAYTIME));
-		engine.resize(8, 4);
-		var held = new ArrayList<Boolean>();
-		for (float delta : new float[]{.016f, 1f, .1f, .1f, .4f}) {
-			engine.frame.timeDelta = delta;
-			engine.draw(0);
-			held.add(engine.runtime.holds());
+		for (boolean touched : new boolean[]{true, false}) {
+			var engine = engine("main.frag", reads(DAYTIME, ""), "back.frag",
+					lines("#pragma se pass fps=2", "uniform vec2 touch;",
+							"void main() { gl_FragColor = touch.xyxy; }"));
+			engine.resize(8, 4);
+			var held = new ArrayList<Boolean>();
+			for (float delta : new float[]{.016f, 1f, .1f, .1f, .4f}) {
+				engine.frame.timeDelta = delta;
+				engine.frame.touchX += touched ? 1 : 0;
+				engine.draw(0);
+				held.add(engine.runtime.holds());
+			}
+			assertEquals(List.of(false, false, touched, touched, false), held);
 		}
-		assertEquals(List.of(false, false, true, true, false), held);
 	}
 
 	// A pass with fps= counts all of the time between two frames that

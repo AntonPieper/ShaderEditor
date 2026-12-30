@@ -45,6 +45,9 @@ public class ExampleCoverageTest {
 		EXEMPT.put("cameraBackCount", "the Back camera shows what is there; "
 				+ "Mirror reads cameraFrontCount");
 		EXEMPT.put("locked", "no example looks different on the lock screen");
+		EXEMPT.put("origin", "of a pass with world=; the drawing without end "
+				+ "and the great Life come next");
+		EXEMPT.put("moved", "as origin");
 		EXEMPT.put("utcOffset", "the Moon of pocket-shaders reads it");
 		EXEMPT.put("wallpaper", "for buttons a wallpaper cannot use, which "
 				+ "no example draws yet");

@@ -98,7 +98,7 @@ final class KeepLook {
 		buffer = device.createReadBuffer(size);
 		int offset = 0;
 		for (var part : parts) {
-			device.copyTexels(part.texture, part.level, part.width,
+			device.copyTexels(part.texture, part.level, 0, 0, part.width,
 					part.height, ShaderState.layout(part.format),
 					ShaderState.type(part.format), buffer, offset);
 			offset += (int) part.size();

@@ -435,10 +435,26 @@ public record Preparation(
 				? null
 				: new RenderPlan(programs, passes, index.get(graph.entry),
 						reset, graph.controls, orientation(graph.entry),
-						sound);
+						sound, world(graph, index));
 	}
 
-	private static RenderPlan.Target target(PassGraph.Node node) {
+	private static RenderPlan.World world(PassGraph graph,
+			Map<PassGraph.Node, Integer> index) {
+		PassGraph.Node node = graph.world;
+		if (node == null) {
+			return null;
+		}
+		List<RenderPlan.Size> units = new ArrayList<>();
+		for (PassGraph.Node each : graph.nodes) {
+			units.add(each.unit);
+		}
+		return new RenderPlan.World(index.get(node),
+				node.source.target().world(), index.get(node.window),
+				Math.max(0, node.window.source.outputs().get(0).location()),
+				graph.step, units);
+	}
+
+	static RenderPlan.Target target(PassGraph.Node node) {
 		HostDirective.Output said = node.source.said().get(0);
 		return RenderPlan.Target.of(node.source.target(),
 				node.source.outputs().isEmpty()

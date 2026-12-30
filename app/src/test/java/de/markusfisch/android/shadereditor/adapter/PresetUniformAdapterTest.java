@@ -62,10 +62,12 @@ public class PresetUniformAdapterTest {
 				"mediaVolume",
 				"micAmplitude",
 				"mouse",
+				"moved",
 				"nightMode",
 				"notificationCount",
 				"offset",
 				"orientation",
+				"origin",
 				"pointerCount",
 				"pointers[10]",
 				"powerConnected",
@@ -105,6 +107,7 @@ public class PresetUniformAdapterTest {
 		assertUniform("backbuffer", "sampler2D", R.string.previous_frame);
 		assertUniform("cameraBack", "samplerExternalOES", R.string.camera_back);
 		assertUniform("mouse", "vec2", R.string.normalized_touch_position);
+		assertUniform("origin", "highp ivec2", R.string.world_origin);
 		assertUniform("pointers[10]", "vec3", R.string.positions_of_touches);
 		assertUniform("rotationMatrix", "mat3", R.string.device_rotation_matrix);
 		assertUniform("time", "float", R.string.time_in_seconds_since_load);

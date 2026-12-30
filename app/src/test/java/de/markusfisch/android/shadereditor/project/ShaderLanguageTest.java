@@ -127,7 +127,7 @@ public class ShaderLanguageTest {
 				source.sourceMap().locate(2).file().toString());
 		assertEquals("a", source.inputs().get(0).uniform());
 		assertEquals(TextureKind.FLAT, source.inputs().get(0).texture());
-		assertEquals(Double.valueOf(0.5), source.target().scale());
+		assertEquals(new RenderPlan.Scale(0.5), source.target().scale());
 		assertTrue(source.entryPoint());
 	}
 

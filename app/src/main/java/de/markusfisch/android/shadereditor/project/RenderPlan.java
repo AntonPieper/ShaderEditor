@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.project;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,6 +28,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
  * @param orientation how the running shader wants the screen held while its
  *                 picture is alone on it (SPEC 5), null for any way
  * @param sound  what makes its sound, or null
+ * @param world  the larger picture that passes are a part of, or null
  */
 public record RenderPlan(
 		List<Program> programs,
@@ -34,7 +37,8 @@ public record RenderPlan(
 		List<Integer> reset,
 		List<Control> controls,
 		HostDirective.Orientation orientation,
-		Sound sound) {
+		Sound sound,
+		World world) {
 	/** The samples a block of a sound has, one a pixel. */
 	public static final int SOUND_BLOCK = 256;
 
@@ -57,7 +61,7 @@ public record RenderPlan(
 					pass.draw(), pass.loop(), pass.keep()));
 		}
 		return new RenderPlan(programs, linked, output, reset, controls,
-				orientation, sound);
+				orientation, sound, world);
 	}
 
 	public RenderPlan {
@@ -69,7 +73,7 @@ public record RenderPlan(
 
 	public RenderPlan(List<Program> programs, List<Pass> passes, int output,
 			List<Integer> reset) {
-		this(programs, passes, output, reset, List.of(), null, null);
+		this(programs, passes, output, reset, List.of(), null, null, null);
 	}
 
 	/** The programs of the picture and of its sound, each file once. */
@@ -93,6 +97,31 @@ public record RenderPlan(
 	 * line of file that names it.
 	 */
 	public record Sound(RenderPlan plan, ProjectPath file, int line) {
+	}
+
+	/**
+	 * A picture larger than the pass that says it, which is a window in it,
+	 * with all passes of its size.
+	 *
+	 * @param pass   the one whose line says world=
+	 * @param size   of the whole
+	 * @param window the pass whose output at the location output, a pixel of
+	 *               two whole numbers, is the lower left corner
+	 * @param step   the corner is a multiple of it, as both sizes are, so
+	 *               that every pass moves by whole pixels
+	 * @param units  by pass, how many of its pixels a step is, 0x0 for one
+	 *               that is no part of it
+	 */
+	public record World(int pass, Size size, int window, int output, int step,
+			List<Size> units) {
+		public World {
+			units = List.copyOf(units);
+		}
+
+		/** Whether pass is a part of it. */
+		public boolean has(int pass) {
+			return units.get(pass).width > 0;
+		}
 	}
 
 	/**
@@ -421,7 +450,7 @@ public record RenderPlan(
 	 * width and height are 0, else that fixed size. With of, scaled from
 	 * the size of that one.
 	 *
-	 * @param scale   a decimal with at most six digits after the point
+	 * @param scale   its share of that size
 	 * @param format  of the output where no out variable has one: of
 	 *                gl_FragColor, said on formatLine of the pass file
 	 * @param present how the running shader's output is scaled to the
@@ -437,7 +466,7 @@ public record RenderPlan(
 	 * @param of      the target of the pass whose size it takes, or null
 	 */
 	public record Target(
-			double scale,
+			Scale scale,
 			int width,
 			int height,
 			Format format,
@@ -453,8 +482,8 @@ public record RenderPlan(
 		public Target(double scale, int width, int height, Format format,
 				int formatLine, Filter present, int fps, int steps, int levels,
 				HostDirective.Order order, ProjectPath file, int line) {
-			this(scale, width, height, format, formatLine, present, fps, steps,
-					levels, order, file, line, null);
+			this(new Scale(scale), width, height, format, formatLine, present,
+					fps, steps, levels, order, file, line, null);
 		}
 
 		public static Target of(HostDirective.Target target, Format format,
@@ -463,7 +492,7 @@ public record RenderPlan(
 		}
 
 		/** A share of the project size, or of the size of of. */
-		public static Target share(double scale, Target of) {
+		public static Target share(Scale scale, Target of) {
 			return new Target(scale, 0, 0, null, 0, null, 0, 1, 1, null, null,
 					0, of);
 		}
@@ -477,7 +506,7 @@ public record RenderPlan(
 			}
 			boolean fixed = target.width() != null;
 			return new Target(
-					target.scale() != null ? target.scale() : 1,
+					target.scale() != null ? target.scale() : new Scale(1),
 					fixed ? target.width() : 0,
 					fixed ? target.height() : 0,
 					format, formatLine,
@@ -501,7 +530,8 @@ public record RenderPlan(
 				return new Size(width, height);
 			}
 			Size whole = of != null ? of.size(project) : project;
-			return new Size(scaled(whole.width), scaled(whole.height));
+			return new Size(scaled(scale.x, whole.width),
+					scaled(scale.y, whole.height));
 		}
 
 		// Its size for a project size, or why textures of at most maxSize
@@ -532,9 +562,36 @@ public record RenderPlan(
 
 		// A written scale has at most six digits after the point, so in
 		// millionths it is a whole number and this is exactly that decimal.
-		private int scaled(int dimension) {
+		private static int scaled(double scale, int dimension) {
 			return (int) Math.max(1,
 					Math.round(scale * 1000000) * dimension / 1000000);
+		}
+	}
+
+	/**
+	 * A share of a width and of a height, each a decimal with at most six
+	 * digits after the point.
+	 */
+	public record Scale(double x, double y) implements Serializable {
+		public Scale(double both) {
+			this(both, both);
+		}
+
+		/** As a line says it: 0.5 for both, or 0.5x0.25. */
+		public String written() {
+			return x == y ? decimal(x) : decimal(x) + "x" + decimal(y);
+		}
+
+		// In a plan's text, which BuildRecordTest compares, one number
+		// for both reads as that number.
+		@Override
+		public String toString() {
+			return x == y ? String.valueOf(x) : x + "x" + y;
+		}
+
+		private static String decimal(double share) {
+			return new BigDecimal(share).setScale(6, RoundingMode.HALF_UP)
+					.stripTrailingZeros().toPlainString();
 		}
 	}
 

@@ -246,6 +246,58 @@ final class PassTarget {
 		updateHistoryMipmaps();
 	}
 
+	// What it shows is x and y pixels further on in its world: the frame
+	// completed last, and with both also the one before, which who reads a
+	// held pass sees. Where none of it was is to be filled.
+	void move(int x, int y, boolean both) {
+		int free = current;
+		if (both) {
+			free = 0;
+			while (free == previous || free == current) {
+				++free;
+			}
+			move(x, y, current, free);
+			int was = current;
+			current = free;
+			free = was;
+		}
+		move(x, y, previous, free);
+		int was = previous;
+		previous = free;
+		current = both ? current : was;
+	}
+
+	private void move(int x, int y, int from, int into) {
+		int width = size.width() - Math.abs(x);
+		int height = size.height() - Math.abs(y);
+		for (var slot : textures) {
+			slot[into].newPicture();
+			if (width > 0 && height > 0) {
+				device.copyPart(slot[from], Math.max(0, x), Math.max(0, y),
+						slot[into], Math.max(0, -x), Math.max(0, -y),
+						width, height);
+			}
+		}
+	}
+
+	// After a move() with both, once this part was filled: in the frame
+	// before the last too.
+	void fillBoth(int x, int y, int width, int height) {
+		for (var slot : textures) {
+			device.copyPart(slot[previous], x, y, slot[current], x, y,
+					width, height);
+		}
+	}
+
+	// After a move, once all of it was filled.
+	void moved() {
+		if (tiles != null) {
+			tiles.moved(previous);
+		}
+		updateHistoryMipmaps();
+		updateMipmaps();
+	}
+
 	// Before the frame drawn last is drawn again.
 	void again() {
 		if (tiles != null) {

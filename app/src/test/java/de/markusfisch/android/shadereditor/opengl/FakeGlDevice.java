@@ -483,6 +483,22 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	@Override
+	void copyPart(@NonNull GlTexture2D from, int x, int y,
+			@NonNull GlTexture2D into, int intoX, int intoY,
+			int width, int height) {
+		calls.add("copyPart " + from.getId() + " " + into.getId());
+	}
+
+	@Override
+	void beginPart(int x, int y, int width, int height) {
+		calls.add("beginPart");
+	}
+
+	@Override
+	void endPart() {
+	}
+
+	@Override
 	void blitScreen(@NonNull GlFramebuffer framebuffer, int x, int y,
 			int width, int height) {
 		calls.add("blitScreen");
@@ -632,8 +648,9 @@ class FakeGlDevice extends GlDevice {
 
 	@Nullable
 	@Override
-	String readTexels(int width, int y, int rows, int layout, int type,
+	String readTexels(int x, int y, int width, int rows, int layout, int type,
 			@NonNull Buffer buffer) {
+		assert x == 0;
 		++reads;
 		if (!readsBack) {
 			return "glReadPixels failed";
@@ -654,7 +671,7 @@ class FakeGlDevice extends GlDevice {
 
 	@Nullable
 	@Override
-	String writeTexels(@NonNull GlTexture2D texture, int level, int y,
+	String writeTexels(@NonNull GlTexture2D texture, int level, int x, int y,
 			int width, int rows, int layout, int type, @NonNull Buffer pixels) {
 		var in = (java.nio.ByteBuffer) pixels;
 		int channels = layout == GLES20.GL_RGBA ||
@@ -802,13 +819,13 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	@Override
-	void copyTexels(@NonNull GlTexture2D texture, int level, int width,
-			int height, int layout, int type, int buffer, int offset) {
+	void copyTexels(@NonNull GlTexture2D texture, int level, int x, int y,
+			int width, int height, int layout, int type, int buffer, int offset) {
 		var into = java.nio.ByteBuffer.wrap(readBuffers.get(buffer));
 		into.position(offset);
 		var framebuffer = createFramebuffer();
 		attachColor(framebuffer, texture, 0, level);
-		readTexels(width, 0, height, layout, type, into.slice()
+		readTexels(x, y, width, height, layout, type, into.slice()
 				.order(java.nio.ByteOrder.nativeOrder()));
 		bindFramebuffer(null);
 		deleteFramebuffer(framebuffer);
@@ -1030,6 +1047,11 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	@Override
+	void uniform2i(int location, int x, int y) {
+		write(location, x, y);
+	}
+
+	@Override
 	void uniform2fv(int location, int count, @NonNull float[] values) {
 		write(location, values[0], values[1]);
 	}
@@ -1124,6 +1146,7 @@ class FakeGlDevice extends GlDevice {
 		return switch (type) {
 			case "int" -> GLES20.GL_INT;
 			case "uint" -> GLES30.GL_UNSIGNED_INT;
+			case "ivec2" -> GLES20.GL_INT_VEC2;
 			case "vec2" -> GLES20.GL_FLOAT_VEC2;
 			case "vec3" -> GLES20.GL_FLOAT_VEC3;
 			case "vec4" -> GLES20.GL_FLOAT_VEC4;
