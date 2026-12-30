@@ -63,6 +63,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 		void onInfoLog(@NonNull List<ProjectDiagnostic> infoLog);
 
+		// Full screen is on: say what only it has to.
+		void onFullScreen();
+
 		// How what runs wants the screen held, null for any way.
 		void onOrientation(@Nullable HostDirective.Orientation orientation);
 

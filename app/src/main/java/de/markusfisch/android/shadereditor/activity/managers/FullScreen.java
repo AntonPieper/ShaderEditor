@@ -81,6 +81,8 @@ public final class FullScreen {
 	private final Runnable toggleAdjust;
 	private Runnable showError = () -> {
 	};
+	private Runnable onStart = () -> {
+	};
 	// Over everything else, which cannot be open while the picture is
 	// alone but for a page to go back to: registered last, see registerBack.
 	private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
@@ -196,6 +198,11 @@ public final class FullScreen {
 		return x < edges.left || y < edges.top ||
 				x >= picture.getWidth() - edges.right ||
 				y >= picture.getHeight() - edges.bottom;
+	}
+
+	/** Take what runs each time {@link #start()} has taken the picture. */
+	public void setOnStart(@NonNull Runnable onStart) {
+		this.onStart = onStart;
 	}
 
 	/** Take what leads to the first error in the code. */
@@ -357,6 +364,7 @@ public final class FullScreen {
 		state.active = true;
 		state.bar.enter(ShaderEditorApp.preferences.fullScreenBarCalled());
 		show();
+		onStart.run();
 	}
 
 	/**

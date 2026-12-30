@@ -579,25 +579,98 @@ public class BuildingLineTest {
 	// Full screen has no line in the code to say it.
 	@Test
 	public void fullScreenSaysWhyTheWorldsWindowStops() {
+		full();
+		report(noRoom());
+		assertSaysNoRoom();
+		assertTrue(frame().fullScreen().isActive());
+	}
+
+	// One that is not said there stands before it in every report.
+	@Test
+	public void anotherWarningFirstReportedInFullScreenIsPassedOver() {
+		full();
+		report(unsetTime());
+		assertEquals("", message());
+		report(unsetTime(), noRoom());
+		assertSaysNoRoom();
+	}
+
+	// The screen made anew knows of no warning.
+	@Test
+	public void aTurnInFullScreenKeepsNoOtherWarningInTheWay() {
+		code();
+		report(unsetTime());
+		full();
+		screen.recreate();
+		round();
+		Screens.awaitFirstFile(screen);
+		round();
+		assertTrue(frame().fullScreen().isActive());
+		report(unsetTime());
+		report(unsetTime(), noRoom());
+		assertSaysNoRoom();
+	}
+
+	// The engine says it once: nothing is reported as Full screen starts.
+	@Test
+	public void aWindowStoppedBehindTheCodeIsExplainedOnceInFullScreen() {
+		code();
+		report(noRoom());
+		full();
+		assertSaysNoRoom();
+		after(10_000);
+		assertEquals("", message());
+		report(noRoom());
+		assertEquals("", message());
+		code();
+		full();
+		assertEquals("", message());
+	}
+
+	private void full() {
 		frame().fullScreen().start();
 		round();
 		assertTrue(frame().fullScreen().isActive());
+	}
+
+	// The first picture of all may have brought Full screen by itself.
+	private void code() {
+		frame().fullScreen().end();
+		round();
+	}
+
+	private void report(ProjectDiagnostic... all) {
 		ShaderEngine.Listener listener = ReflectionHelpers.getField(engine(),
 				"listener");
-		Said why = Said.of(Said.Kind.WORLD_NO_ROOM);
-		listener.onDiagnostics(List.of(new ProjectDiagnostic(
-				ProjectDiagnostic.Severity.WARNING, why,
-				ProjectPath.parse("one.frag").value(), 1)));
+		listener.onDiagnostics(List.of(all));
 		round();
+	}
+
+	private static ProjectDiagnostic noRoom() {
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+				Said.of(Said.Kind.WORLD_NO_ROOM),
+				ProjectPath.parse("one.frag").value(), 1);
+	}
+
+	private static ProjectDiagnostic unsetTime() {
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+				Said.of(Said.Kind.UNSET_TYPE, "time", "uniform float time"),
+				ProjectPath.parse("one.frag").value(), 2);
+	}
+
+	// What the message over the screen says, "" without one.
+	private String message() {
 		Snackbar message = (Snackbar) screen.get().getWindow()
 				.getDecorView().getTag(R.id.message_kept);
-		assertNotNull("no message", message);
-		String said = ((TextView) message.getView().findViewById(
+		return message == null || !message.isShownOrQueued() ? ""
+				: ((TextView) message.getView().findViewById(
 				com.google.android.material.R.id.snackbar_text))
 				.getText().toString();
-		assertTrue(said, said.contains(screen.get()
+	}
+
+	private void assertSaysNoRoom() {
+		assertTrue(message(), message().contains(screen.get()
 				.getString(R.string.said_world_no_room)));
-		assertTrue(frame().fullScreen().isActive());
 	}
 
 	// What a file that arrives takes, its title says at once.
