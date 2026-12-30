@@ -123,6 +123,8 @@ public class WorldTest {
 		// Whether cells.frag has where=, and how often it drew only its busy
 		// tiles and kept some.
 		private boolean where;
+		// Whether a file outside of the world is drawn before all others.
+		boolean more;
 		private int tiles;
 		private int copied;
 		// Whether the GPU gives none of it.
@@ -347,6 +349,8 @@ public class WorldTest {
 			switch (file) {
 				case "eye.frag" -> paint(Objects.requireNonNull(into),
 						(x, y, c) -> c == 0 ? wishX : c == 1 ? wishY : 0);
+				case "more.frag" -> paint(Objects.requireNonNull(into),
+						(x, y, c) -> 0);
 				case "land.frag" -> land(into, draw, cells);
 				case "sown.frag" -> land(into, draw, small);
 				case "busy.frag" -> {
@@ -603,9 +607,12 @@ public class WorldTest {
 								keep(device.small),
 						input("self frame=previous", "before", two),
 						input("\"cells.frag\"", "cells", one)),
+				"more.frag", pass("size=1x1", Format.R8, ""),
 				"main.frag", TestProjects.lines("#version 300 es",
 						"uniform highp ivec2 origin;",
 						"uniform highp ivec2 moved;",
+						device.more ? input("\"more.frag\"", "more", Format.R8)
+								: "",
 						input("\"cells.frag\"", "cells", one),
 						input("\"cells.frag\" frame=previous", "cells2", one),
 						input("\"small.frag\"", "small", two),

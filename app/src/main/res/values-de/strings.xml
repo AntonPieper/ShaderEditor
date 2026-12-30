@@ -1839,6 +1839,7 @@
 	<string name="said_world_start">In einer Welt beginnt eine Ausgabe als Shader ihrer Größe, der neues Land nach origin zeichnet, und %1$s ist keiner: der braucht size=\"%2$s\"</string>
 	<string name="said_world_full">Die Welt behält %1$s MB im Speicher: was am längsten verlassen ist, wird vergessen</string>
 	<string name="said_world_no_room">Auf diesem Handy ist weniger als 1 GB frei, darum geht das Fenster nicht auf neues Land weiter; was bekannt ist, bleibt</string>
+	<string name="said_world_not_read">Ein Teil der Welt lässt sich gerade nicht lesen, darum wartet das Fenster, und dieser Teil bleibt, wie er zuletzt geschrieben wurde</string>
 	<string name="said_world_shared">keep=shared geht nicht mit world=: jeder Zustand hat seine eigene Welt, also keep=yes schreiben</string>
 	<string name="said_tiles_picture">%1$s ist ein Bild; where= nennt einen Pass, dessen Rot sagt, wo dieser gezeichnet wird</string>
 	<string name="said_tiles_outputs">where= braucht einen Pass mit einer Ausgabe, %1$s hat aber %2$s</string>

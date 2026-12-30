@@ -1369,7 +1369,14 @@ public final class ShaderEngine {
 			if (!look.step()) {
 				build.missedKept();
 			}
-		} else if (build.drewKept() && canLook() &&
+		} else if (!canLook()) {
+			// Android 6 waits for the GPU at each move too. Else nothing
+			// is written while it runs, and a world stands once it is full.
+			if (build.isUrgent() && now - looked >= keep.pause()) {
+				looked = now;
+				lookNow(build, null, false);
+			}
+		} else if (build.drewKept() &&
 				(now - looked >= keep.pause() || build.isUrgent())) {
 			looked = now;
 			stirred = false;

@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -21,9 +22,11 @@ import org.robolectric.annotation.Config;
 import java.io.File;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.opengl.WorldTest.Large;
 import de.markusfisch.android.shadereditor.opengl.WorldTest.Screen;
@@ -203,6 +206,61 @@ public class WorldKeepTest {
 			leave();
 			device = like(screen);
 		}
+	}
+
+	// A file more gives the passes other places. The new build goes on with
+	// what the old one has in memory, while the storage does nothing at all.
+	@Test
+	public void anEditThatMovesThePassesWaitsForNoWrite() throws Exception {
+		start(WorldTest.screen(2, Format.RGBA8, Format.R16F), false);
+		wander(5);
+		leave();
+		var gl = Executors.newSingleThreadExecutor();
+		for (int edit = 0; edit < 4; ++edit) {
+			wander(5);
+			var before = screen.engine.runtime;
+			var gate = new CountDownLatch(1);
+			Keep.later(() -> {
+				try {
+					gate.await();
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			});
+			try {
+				screen.more = !screen.more;
+				var engine = WorldTest.link(screen, "", "");
+				engine.runtime.setKeep(keep, before);
+				engine.frame.width = WorldTest.WIDTH;
+				engine.frame.height = WorldTest.HEIGHT;
+				engine.frame.surfaceWidth = WorldTest.WIDTH;
+				engine.frame.surfaceHeight = WorldTest.HEIGHT;
+				engine.runtime.createTargets(WorldTest.WIDTH,
+						WorldTest.HEIGHT, before, before, engine.diagnostics);
+				assertFalse(before.handsOnKept(engine.runtime));
+				assertTrue(look.now(before.looksAt(), keep,
+						before.stateTurn(), null, true, null,
+						before.looksAtWorld()));
+				before.release();
+				int x = screen.cornerX;
+				int y = screen.cornerY;
+				screen.cells.before = screen.cells.last.clone();
+				screen.small.before = screen.small.last.clone();
+				screen.x = -1;
+				gl.submit(() -> {
+					draw(1);
+					return null;
+				}).get(60, TimeUnit.SECONDS);
+				WorldTest.assertAt(screen, x, y);
+			} finally {
+				gate.countDown();
+			}
+			wander(5);
+		}
+		gl.shutdown();
+		leave();
+		start(like(screen), false);
+		wander(3);
 	}
 
 	@Test

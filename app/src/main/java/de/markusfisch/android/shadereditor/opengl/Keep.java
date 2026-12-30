@@ -288,9 +288,9 @@ public final class Keep {
 	// Of the looks begun, the newest that was taken.
 	private int looks;
 	private int taken;
-	// Looks with a world that is not compared yet, and the last one that
-	// was and is to be written; that on DISK only.
-	private int worlds;
+	// How many looks with a world are not compared yet, by its name, and the
+	// last one that was and is to be written; that on DISK only.
+	private final Map<String, Integer> worlds = new HashMap<>();
 	@Nullable
 	private WorldPages.Save saved;
 	// The renames so far, as a build has the names of when it was made; how
@@ -362,10 +362,11 @@ public final class Keep {
 		if (values == null || moving > 0) {
 			return unread;
 		}
-		if (worlds > 0 && KeptWorld.isIn(names)) {
-			return false;
-		}
 		for (var name : names) {
+			// What a Restart left is nobody's to wait for.
+			if (worlds.containsKey(name) && !isRestarting()) {
+				return false;
+			}
 			var value = isRestarting() ? null : values.get(name);
 			if (value != null && !found.containsKey(name) &&
 					!held.containsKey(value)) {
@@ -413,12 +414,7 @@ public final class Keep {
 				drop();
 			}
 		} catch (IOException | OutOfMemoryError e) {
-			synchronized (this) {
-				unread = true;
-				values = null;
-				held.clear();
-			}
-			note(Said.Kind.KEEP_NOT_READ);
+			unreadable();
 		}
 	}
 
@@ -433,7 +429,7 @@ public final class Keep {
 		var bytes = storage.bytes(value);
 		var pieces = new HashMap<KeptStore.Value, byte[]>();
 		if (KeptWorld.isWorld(name)) {
-			var world = KeptWorld.parse(bytes);
+			var world = world(name, bytes);
 			bytes = world != null ? bytes : null;
 			// What the first frame shows, as that waits for no storage.
 			for (var page : world != null ? world.shown()
@@ -457,6 +453,16 @@ public final class Keep {
 		}
 	}
 
+	// Null for one that is not what name says, as it can come from anybody:
+	// asked before any page is loaded.
+	@Nullable
+	private static KeptWorld world(@NonNull String name,
+			@Nullable byte[] bytes) {
+		var world = KeptWorld.parse(bytes);
+		return world != null && world.isOf(name, WorldPages.SIDE) ? world
+				: null;
+	}
+
 	// GL thread. What is kept under name, or null; waits only for what
 	// load() was not asked for. Checked and taken at once: done() of another
 	// screen's build drops the bytes at any time, also while load() returns.
@@ -478,14 +484,16 @@ public final class Keep {
 
 	// Whether something is kept under name.
 	synchronized boolean has(@NonNull String name) {
-		return !isRestarting() && (worlds > 0 || found.containsKey(name) ||
-				values != null && values.containsKey(name));
+		return !isRestarting() && (worlds.containsKey(name) ||
+				found.containsKey(name) || values != null &&
+				values.containsKey(name));
 	}
 
 	// Not on DISK, which may be busy with the pages of the same world: a
-	// page of a world, or null, which is told.
+	// page of a world, or null where it is gone. Throws where it is there but
+	// cannot be read now. Both are told.
 	@Nullable
-	byte[] piece(@NonNull KeptStore.Value value) {
+	byte[] piece(@NonNull KeptStore.Value value) throws IOException {
 		synchronized (this) {
 			var bytes = held.get(value);
 			if (bytes != null) {
@@ -494,14 +502,31 @@ public final class Keep {
 		}
 		try {
 			var bytes = storage.bytes(value);
-			if (bytes != null) {
-				return bytes;
+			if (bytes == null) {
+				damaged();
+			} else if (isTold(Said.Kind.WORLD_NOT_READ)) {
+				DISK.execute(() -> takeBack(Said.Kind.WORLD_NOT_READ));
 			}
+			return bytes;
 		} catch (IOException e) {
-			// As one that is gone.
+			DISK.execute(() -> set(Said.of(Said.Kind.WORLD_NOT_READ)));
+			throw e;
 		}
-		damaged();
-		return null;
+	}
+
+	private synchronized boolean isTold(@NonNull Said.Kind kind) {
+		return problem != null && problem.kind() == kind;
+	}
+
+	// What is there cannot be read, so a build starts without it: nothing is
+	// written over it.
+	void unreadable() {
+		synchronized (this) {
+			unread = true;
+			values = null;
+			held.clear();
+		}
+		note(Said.Kind.KEEP_NOT_READ);
 	}
 
 	// Any thread.
@@ -604,8 +629,11 @@ public final class Keep {
 		for (var move : moves.subList(era, moves.size())) {
 			file = KeptStore.renamed(file, move.from, move.to);
 		}
-		worlds += file.size();
-		var worldNow = file;
+		var worldNow = file.keySet();
+		for (var name : worldNow) {
+			var before = worlds.get(name);
+			worlds.put(name, before != null ? before + 1 : 1);
+		}
 		found.putAll(all);
 		this.needed |= needed;
 		var named = all;
@@ -618,7 +646,7 @@ public final class Keep {
 						this.shot = shot;
 					}
 					compare(save == null ? named
-							: with(named, worldNow.keySet(), save), write);
+							: with(named, worldNow, save), write);
 				}
 			} catch (InterruptedException | IOException e) {
 				// All of one frame or nothing.
@@ -628,7 +656,14 @@ public final class Keep {
 				missed();
 			} finally {
 				synchronized (this) {
-					worlds -= worldNow.size();
+					for (var name : worldNow) {
+						int left = worlds.get(name) - 1;
+						if (left > 0) {
+							worlds.put(name, left);
+						} else {
+							worlds.remove(name);
+						}
+					}
 				}
 			}
 		});
@@ -888,7 +923,7 @@ public final class Keep {
 	// With world, the pages its window shows, each under its content.
 	private void putShown(@NonNull Map<String, byte[]> picture,
 			@NonNull String name, @NonNull byte[] world) throws IOException {
-		var index = KeptWorld.isWorld(name) ? KeptWorld.parse(world) : null;
+		var index = KeptWorld.isWorld(name) ? world(name, world) : null;
 		for (var page : index != null ? index.shown()
 				: List.<KeptStore.Value>of()) {
 			byte[] bytes = storage.bytes(page);

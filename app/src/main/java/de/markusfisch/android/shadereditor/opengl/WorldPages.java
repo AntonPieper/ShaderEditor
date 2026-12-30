@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayDeque;
@@ -58,6 +59,8 @@ final class WorldPages {
 		// is new land and the phone is nearly full.
 		boolean refused;
 		boolean noRoom;
+		// Whether a page is there that cannot be read now.
+		boolean unread;
 		private volatile boolean done;
 
 		boolean isDone() {
@@ -97,8 +100,8 @@ final class WorldPages {
 		// Null while only the storage has them.
 		private byte[] texels;
 		private boolean packed;
-		// The steps that were in the window once.
-		private BitSet known = new BitSet();
+		// The steps that were in the window once, null while it is packed.
+		private BitSet known;
 		// What it is packed, null once it changed, and what the storage has.
 		private Value value;
 		private Value stored;
@@ -110,9 +113,13 @@ final class WorldPages {
 		}
 	}
 
+	// A page is on the storage, which does not give it now.
+	private static final class Unread extends RuntimeException {
+	}
+
 	static final int MEGABYTE = 1 << 20;
 	// Pixels a side of a page, of the pass with the most.
-	private static final int SIDE = 256;
+	static final int SIDE = 256;
 
 	// One for all: it has nothing to do most of the time.
 	@NonNull
@@ -138,6 +145,9 @@ final class WorldPages {
 	private final Keep keep;
 	@Nullable
 	private Save saving;
+	// The newest one, until the storage has it.
+	@Nullable
+	private Save newest;
 	// Whether what is put in for the next save is not all there.
 	private boolean broken;
 	// Whether it asked to be written since it was.
@@ -199,7 +209,7 @@ final class WorldPages {
 			while (saving != null) {
 				saveOne();
 			}
-			saving = save;
+			saving = newest = save;
 			var window = new KeptWorld(x, y, width, height, side, Map.of());
 			for (var one : pages.entrySet()) {
 				var page = one.getValue();
@@ -275,6 +285,7 @@ final class WorldPages {
 			}
 		}
 		asked = false;
+		newest = newest == save ? null : newest;
 		try {
 			trim();
 		} catch (OutOfMemoryError e) {
@@ -296,7 +307,8 @@ final class WorldPages {
 	}
 
 	// raw has part of each layer as GL gives it, one after the other; with
-	// null it is lost, and what was there before too. Runs stored after it.
+	// null it is lost, and its pages are as they were saved last, or else
+	// new land. Runs stored after it.
 	void put(@NonNull Part part, @Nullable byte[] raw,
 			@NonNull Runnable stored) {
 		put(part, raw, false, stored);
@@ -309,7 +321,7 @@ final class WorldPages {
 			boolean lost = raw == null;
 			try {
 				if (raw != null) {
-					store(part, raw);
+					store(part, raw, seen);
 				}
 			} catch (OutOfMemoryError e) {
 				lost = true;
@@ -318,18 +330,35 @@ final class WorldPages {
 				if (lost && seen) {
 					broken = true;
 				} else if (lost) {
-					full = true;
-					each(part, (key, in, x, y) -> {
-						var page = pages.get(key);
-						if (page != null && page.saving) {
-							save(key, page);
-						}
-						pages.remove(key);
-					});
+					each(part, (key, in, x, y) -> lose(key));
+					if (keep != null) {
+						keep.missed();
+					} else {
+						full = true;
+					}
 				}
 				stored.run();
 			}
 		});
+	}
+
+	// What changed in the page since it was saved last is not whole.
+	private void lose(long key) {
+		var page = pages.get(key);
+		if (page != null && page.saving) {
+			save(key, page);
+		}
+		if (page == null || page.value != null) {
+			return;
+		}
+		var was = newest != null ? newest.pages.get(key) : null;
+		page.texels = was != null ? newest.pieces.get(was) : null;
+		page.packed = page.texels != null;
+		page.known = null;
+		page.value = page.packed ? was : page.stored;
+		if (page.value == null) {
+			pages.remove(key);
+		}
 	}
 
 	@NonNull
@@ -345,7 +374,9 @@ final class WorldPages {
 				for (var part : parts) {
 					find(part, found);
 				}
-				if (!found.whole && keep != null) {
+				if (found.unread) {
+					found.refused = true;
+				} else if (!found.whole && keep != null) {
 					found.noRoom = !keep.isReadOnly() && !keep.hasRoom();
 					found.refused = found.noRoom || keep.isReadOnly();
 				}
@@ -377,6 +408,17 @@ final class WorldPages {
 		return found;
 	}
 
+	// The same after all that was put in, for which it waits, but for no
+	// write.
+	@NonNull
+	Found findLast(@NonNull Part part) throws InterruptedException {
+		var found = find(List.of(part));
+		var done = new CountDownLatch(1);
+		worker.execute(done::countDown);
+		done.await();
+		return found;
+	}
+
 	private interface Inside {
 		void of(long key, @NonNull Part inside, int pageX, int pageY);
 	}
@@ -397,17 +439,25 @@ final class WorldPages {
 		}
 	}
 
-	private void store(@NonNull Part part, @NonNull byte[] raw) {
+	private void store(@NonNull Part part, @NonNull byte[] raw,
+			boolean seen) {
 		var from = ByteBuffer.wrap(raw).order(ByteOrder.nativeOrder());
 		each(part, (key, in, x, y) -> {
 			var page = pages.get(key);
 			if (page != null && page.saving) {
 				save(key, page);
 			}
-			if (page == null || !unpack(page)) {
-				page = new Page();
-				page.texels = new byte[size()];
-				pages.put(key, page);
+			try {
+				if (page == null || !unpack(page)) {
+					page = new Page();
+					page.texels = new byte[size()];
+					page.known = new BitSet(side * side);
+					pages.put(key, page);
+				}
+			} catch (Unread e) {
+				// It stays as it is there: a part of it is no page.
+				broken |= seen;
+				return;
 			}
 			page.value = null;
 			var into = ByteBuffer.wrap(page.texels)
@@ -455,8 +505,14 @@ final class WorldPages {
 	private void find(@NonNull Part part, @NonNull Found found) {
 		each(part, (key, in, x, y) -> {
 			var page = pages.get(key);
-			if (page == null || !unpack(page)) {
-				pages.remove(key);
+			try {
+				if (page == null || !unpack(page)) {
+					pages.remove(key);
+					found.whole = false;
+					return;
+				}
+			} catch (Unread e) {
+				found.unread = true;
 				found.whole = false;
 				return;
 			}
@@ -522,7 +578,11 @@ final class WorldPages {
 	private boolean unpack(@NonNull Page page) {
 		var packed = page.texels;
 		if (packed == null) {
-			packed = keep != null ? keep.piece(page.value) : null;
+			try {
+				packed = keep != null ? keep.piece(page.value) : null;
+			} catch (IOException e) {
+				throw new Unread();
+			}
 			if (packed == null) {
 				return false;
 			}
@@ -599,6 +659,7 @@ final class WorldPages {
 				plain -= page.texels.length;
 				page.texels = pack(page);
 				page.packed = true;
+				page.known = null;
 			}
 		}
 		forget(limit + plain);
@@ -619,6 +680,7 @@ final class WorldPages {
 			if (keep != null) {
 				page.texels = null;
 				page.packed = false;
+				page.known = null;
 			} else {
 				i.remove();
 				full = true;

@@ -13,6 +13,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -20,7 +21,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.opengl.WorldPages.Layer;
 import de.markusfisch.android.shadereditor.opengl.WorldWindow.Part;
@@ -28,6 +32,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.KeptWorld;
+import de.markusfisch.android.shadereditor.project.Said;
 
 public class WorldPagesTest {
 	private static final int WIDTH = 400;
@@ -175,15 +180,21 @@ public class WorldPagesTest {
 	// What the storage has, and no more than that while it fails.
 	private static final class Storage implements Keep.Storage {
 		private final Map<KeptStore.Value, byte[]> pieces = new HashMap<>();
+		private Map<String, KeptStore.Value> list = Map.of();
+		private volatile boolean fails;
 
 		@NonNull
 		@Override
 		public KeptStore.Kept read() {
-			return new KeptStore.Kept(new HashMap<>(), false);
+			return new KeptStore.Kept(new HashMap<>(list), false);
 		}
 
 		@Override
-		public byte[] bytes(@NonNull KeptStore.Value value) {
+		public byte[] bytes(@NonNull KeptStore.Value value)
+				throws IOException {
+			if (fails) {
+				throw new IOException("Too many open files");
+			}
 			return pieces.get(value);
 		}
 
@@ -191,7 +202,18 @@ public class WorldPagesTest {
 		public Map<String, KeptStore.Value> write(
 				@NonNull Map<String, KeptStore.Value> values,
 				@NonNull KeptStore.Bytes bytes,
-				@NonNull KeptStore.Since since) {
+				@NonNull KeptStore.Since since) throws IOException {
+			for (var value : values.values()) {
+				pieces.put(value, bytes.of(value));
+				for (var page : KeptWorld.parse(pieces.get(value)).pages()
+						.values()) {
+					var all = bytes.of(page);
+					if (all != null) {
+						pieces.put(page, all);
+					}
+				}
+			}
+			list = values;
 			return values;
 		}
 
@@ -254,6 +276,176 @@ public class WorldPagesTest {
 		assertFalse(next.find(List.of(new Part(0, 0, 1, 1))).whole);
 		assertArrayEquals(all.get(1), find(next, new Part(page, 0, page,
 				page)));
+	}
+
+	private static final String NAME = KeptWorld.name("main.frag",
+			"256x256 of 65536x65536 1\nmain.frag\nc R8 1");
+
+	private WorldPages pages(@NonNull Keep keep) {
+		return new WorldPages(List.of(new Layer(0, 0, Format.R8, 1)), 1,
+				1 << 24, keep);
+	}
+
+	private static void write(@NonNull Keep keep, @NonNull WorldPages pages) {
+		keep.take(keep.nextLook(), keep.era(), new HashMap<>(), false, true,
+				null, NAME, pages.save(0, 0, 256, 256));
+		keep.settle();
+	}
+
+	@NonNull
+	private static KeptWorld written(@NonNull Storage storage) {
+		return KeptWorld.parse(storage.pieces.get(storage.list.get(NAME)));
+	}
+
+	// The window waits, the person hears it, and nothing is written over it.
+	@Test
+	public void aPageThatCannotBeReadNowStays() throws Exception {
+		int page = 256;
+		var storage = new Storage();
+		var first = new Keep(storage);
+		first.load(List.of(NAME));
+		var pages = pages(first);
+		var all = new ArrayList<byte[]>();
+		for (int i = 0; i < 3; ++i) {
+			all.add(noise(page));
+			put(pages, new Part(i * page, 0, page, page), all.get(i));
+		}
+		write(first, pages);
+		var was = written(storage).pages();
+
+		var keep = new Keep(storage);
+		keep.load(List.of(NAME));
+		var next = pages(keep);
+		assertTrue(next.open(written(storage), 99 * page, page, Map.of()));
+		storage.fails = true;
+		var found = next.find(List.of(new Part(page, 0, page, page)));
+		assertTrue(found.refused);
+		assertFalse(found.noRoom);
+		put(next, new Part(page, 0, page, 1), new byte[page]);
+		keep.settle();
+		assertEquals(Said.Kind.WORLD_NOT_READ, keep.problem().kind());
+		// A look that cannot be put in is of no frame.
+		next.put(new Part(2 * page, 0, page, 1), new byte[4 * page], true,
+				() -> { });
+		assertNull(next.save(0, 0, page, page).await());
+		storage.fails = false;
+		write(keep, next);
+		assertEquals(was, written(storage).pages());
+		assertArrayEquals(all.get(1), find(next, new Part(page, 0, page,
+				page)));
+		keep.settle();
+		assertNull(keep.problem());
+
+		// What a build starts with: it keeps nothing then.
+		keep.unreadable();
+		write(keep, pages(keep));
+		assertEquals(was, written(storage).pages());
+	}
+
+	// The GPU or the memory does not give what left the window.
+	@Test
+	public void aLostStripLeavesItsPageAsItWasSavedLast() throws Exception {
+		int page = 256;
+		var storage = new Storage();
+		var keep = new Keep(storage);
+		keep.load(List.of(NAME));
+		var pages = pages(keep);
+		var row = new Part(0, 0, page, 1);
+		var whole = new Part(0, 0, page, page);
+		var one = noise(page);
+		put(pages, whole, one);
+		write(keep, pages);
+		put(pages, row, null);
+		assertArrayEquals(one, find(pages, whole));
+		// Changed since.
+		put(pages, row, new byte[page]);
+		put(pages, row, null);
+		assertArrayEquals(one, find(pages, whole));
+		// Saved, but not on the storage yet.
+		var two = noise(page);
+		put(pages, whole, two);
+		var save = pages.save(0, 0, page, page);
+		put(pages, row, new byte[page]);
+		put(pages, row, null);
+		assertArrayEquals(two, find(pages, whole));
+		storage.pieces.putAll(save.pieces);
+		save.stored();
+		put(pages, row, new byte[page]);
+		put(pages, row, null);
+		assertArrayEquals(two, find(pages, whole));
+		assertFalse("nothing was forgotten", pages.isFull());
+		keep.settle();
+		assertEquals(Said.Kind.KEEP_NOT_WRITTEN, keep.problem().kind());
+	}
+
+	// The GL thread asks for what the next frame starts with, while the
+	// storage writes the old world.
+	@Test
+	public void aRestartAndAnotherWorldWaitForNoWrite() throws Exception {
+		var keep = new Keep(new Storage());
+		keep.load(List.of(NAME));
+		var pages = pages(keep);
+		put(pages, new Part(0, 0, 9, 9), new byte[81]);
+		write(keep, pages);
+		put(pages, new Part(0, 0, 9, 9), noise(9));
+		var gate = new CountDownLatch(1);
+		var gl = Executors.newSingleThreadExecutor();
+		try {
+			Keep.later(() -> {
+				try {
+					gate.await();
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			});
+			keep.take(keep.nextLook(), keep.era(), new HashMap<>(), true, true,
+					null, NAME, pages.save(0, 0, 256, 256));
+			var other = NAME.replace("R8", "R16F");
+			assertFalse(keep.has(other));
+			assertNull(gl.submit(() -> keep.get(other)).get(60,
+					TimeUnit.SECONDS));
+			assertTrue(keep.restart(false));
+			assertNull(gl.submit(() -> keep.get(NAME)).get(60,
+					TimeUnit.SECONDS));
+		} finally {
+			gate.countDown();
+			gl.shutdown();
+			keep.settle();
+		}
+	}
+
+	// It can come from anybody: a window as large as the world, pages of one
+	// step, or some that lie across others. No page of it is loaded.
+	@Test
+	public void aWorldThatIsNotWhatItsNameSaysIsNotLoaded() {
+		var one = new byte[]{1, 2, 3};
+		var value = KeptStore.Value.of(one);
+		int most = Integer.MAX_VALUE;
+		for (var world : List.of(
+				new KeptWorld(0, 0, most, most, 256, many(256, value)),
+				new KeptWorld(0, 0, 256, 256, 1, many(1, value)),
+				new KeptWorld(0, 0, 256, 256, 256, many(1, value)))) {
+			var storage = new Storage();
+			storage.pieces.put(value, one);
+			storage.pieces.put(KeptStore.Value.of(world.bytes()),
+					world.bytes());
+			storage.list = Map.of(NAME, KeptStore.Value.of(world.bytes()));
+			var keep = new Keep(storage);
+			keep.need();
+			keep.load(List.of(NAME));
+			assertEquals(0, keep.held());
+			assertEquals(Said.Kind.KEEP_DAMAGED, keep.problem().kind());
+		}
+	}
+
+	@NonNull
+	private static Map<Long, KeptStore.Value> many(int apart,
+			@NonNull KeptStore.Value value) {
+		var pages = new HashMap<Long, KeptStore.Value>();
+		for (int i = 0; i < 99; ++i) {
+			pages.put(KeptWorld.at(i * apart, 0), value);
+		}
+		return pages;
 	}
 
 	// All of one moment: what is put in while it is packed is of the next.

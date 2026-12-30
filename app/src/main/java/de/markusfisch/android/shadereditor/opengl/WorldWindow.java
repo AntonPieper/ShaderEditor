@@ -102,6 +102,9 @@ final class WorldWindow {
 	private int goY;
 	@Nullable
 	private WorldPages.Found found;
+	// The window of the build before, whose world this one goes on with.
+	@Nullable
+	private Kept before;
 	private boolean told;
 	// Null where nothing outlives the shader.
 	@Nullable
@@ -246,7 +249,41 @@ final class WorldWindow {
 		y = wishY = was.y();
 		movedX = movedY = 0;
 		found = pages.findNow(new Part(x, y, width, height));
-		return true;
+		return hasRead();
+	}
+
+	// Else what is there stays as it is, and this starts without it.
+	private boolean hasRead() {
+		if (!found.unread) {
+			return true;
+		}
+		Objects.requireNonNull(keep).unreadable();
+		found = null;
+		pages = noPages();
+		return false;
+	}
+
+	// An edit that only gave the passes other places: the next reset goes on
+	// with what other has by then in memory, null for none.
+	void follow(@Nullable WorldWindow other) {
+		before = other == null ? null : new Kept(world, other.x, other.y, 0,
+				0, layers, other.pages);
+	}
+
+	// A reset, as open(). Waits until all that left other is in its pages.
+	boolean openBefore() {
+		var was = before;
+		if (!goOn(was)) {
+			return false;
+		}
+		told = false;
+		try {
+			found = pages.findLast(new Part(x, y, width, height));
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return false;
+		}
+		return hasRead();
 	}
 
 	// A reset that leaves the world as it is.
@@ -685,6 +722,7 @@ final class WorldWindow {
 	}
 
 	private void drop() {
+		before = null;
 		asked = stands = looking = false;
 		save = null;
 		asking = found = null;

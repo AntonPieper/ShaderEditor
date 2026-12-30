@@ -527,6 +527,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 				targets[layer.pass()].completed(layer.location()));
 	}
 
+	// Whether from draws the world this one keeps, which then need not come
+	// from the storage: ShaderEngine looks at it once more before it goes.
+	private boolean hasWorldOf(@NonNull PlanRuntime from) {
+		var name = worldName();
+		return name != null && keep == from.keep && !keep.isReadOnly() &&
+				stateTurn == from.stateTurn && name.equals(from.worldName()) &&
+				from.looksAtWorld() != null;
+	}
+
 	// GL thread. Whether it is to be looked at before its time.
 	boolean isUrgent() {
 		return worldName() != null && window.isUrgent();
@@ -1187,6 +1196,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		apart = from != null ? from.apart : apart;
 		boolean adopted = from != null && adopt(from, sizes, mipmaps);
+		if (!adopted && kept != null && kept != this && hasWorldOf(kept)) {
+			window.follow(kept.window);
+		}
 		var turns = new TurnTextures();
 		for (int i = 0; i < targets.length; ++i) {
 			// Only what goes on is still there. Whether a pass has a target
@@ -2259,6 +2271,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			reset = true;
 			Arrays.fill(goesOn, false);
 			drewKept = false;
+			if (window != null) {
+				window.follow(null);
+			}
 		}
 	}
 
@@ -2550,7 +2565,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		var world = placed && !stays ? worldName() : null;
 		boolean opened = world != null &&
-				window.open(keep.get(world), Map.of());
+				(window.openBefore() ||
+						window.open(keep.get(world), Map.of()));
 		for (int pass : schedule.frame) {
 			putKept(pass);
 		}

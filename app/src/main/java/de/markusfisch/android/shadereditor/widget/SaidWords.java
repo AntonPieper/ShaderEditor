@@ -588,6 +588,7 @@ public final class SaidWords {
 			case WORLD_START -> R.string.said_world_start;
 			case WORLD_FULL -> R.string.said_world_full;
 			case WORLD_NO_ROOM -> R.string.said_world_no_room;
+			case WORLD_NOT_READ -> R.string.said_world_not_read;
 			case WORLD_SHARED -> R.string.said_world_shared;
 			case TILES_PICTURE -> R.string.said_tiles_picture;
 			case TILES_OUTPUTS -> R.string.said_tiles_outputs;

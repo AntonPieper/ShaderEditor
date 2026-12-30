@@ -964,6 +964,8 @@ public record Said(Kind kind, List<Object> values) {
 				"longest ago is forgotten"),
 		WORLD_NO_ROOM("Less than 1 GB of this phone is free, so the window " +
 				"does not go on to new land; what is known stays"),
+		WORLD_NOT_READ("A part of the world cannot be read now, so the " +
+				"window waits, and that part stays as it was written last"),
 		WORLD_SHARED("keep=shared does not go with world=: each state has " +
 				"a world of its own, so write keep=yes"),
 		OWN_TILES("%1$s cannot say its own tiles: name a small pass that " +
