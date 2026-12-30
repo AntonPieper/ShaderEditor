@@ -825,7 +825,7 @@
 	<string name="number_quality_label">屏幕比例</string>
 	<string name="number_size_label">比例或像素</string>
 	<string name="number_quality_range" formatted="false">0.01 到 2，如 0.4、40 % 或 2/5</string>
-	<string name="number_size_range" formatted="false">最大为 1，如 0.4、40 % 或 2/5，宽乘高如 0.5x0.25，或像素如 432x960</string>
+	<string name="number_size_range" formatted="false">最大为 1：0.4、40 %、2/5、0.5x0.25，或像素 432x960</string>
 	<string name="number_too_large">%1$d × %2$d 超过此设备支持的 %3$d</string>
 	<string name="number_set">设置</string>
 	<string name="number_other">其他…</string>
