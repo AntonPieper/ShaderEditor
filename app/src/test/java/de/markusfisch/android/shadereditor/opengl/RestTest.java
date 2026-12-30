@@ -285,12 +285,17 @@ public class RestTest {
 		}
 		var random = new Random(seed);
 		int finger = 0;
+		float offset = 0;
 		for (int f = 0; f < 600; ++f) {
 			if (random.nextInt(f % 200 < 100 ? 20 : 400) == 0) {
 				finger = random.nextInt(4);
 			}
+			if (random.nextInt(60) == 0) {
+				offset = random.nextInt(9);
+			}
 			int event = random.nextInt(300);
 			for (var run : List.of(rests, draws)) {
+				run.engine.frame.offsetX = offset;
 				if (event == 1) {
 					run.engine.runtime.restart();
 				} else if (event == 2) {
@@ -392,6 +397,82 @@ public class RestTest {
 					"fade.frag", FADE);
 			assertTrue(same("seed " + seed, preparation, seed) > 100);
 		}
+	}
+
+	private static final String[] TOLD = {"vec2 touch", "vec2 offset",
+			"int pointerCount", "vec4 mouse", "vec2 resolution"};
+
+	// Files that read each other, themselves and what is told only.
+	@NonNull
+	private static Preparation anyPlan(long seed) {
+		var random = new Random(seed);
+		int count = 2 + random.nextInt(4);
+		var files = new ArrayList<String>();
+		var main = new StringBuilder("#version 300 es\n");
+		for (int i = 0; i < count; ++i) {
+			var text = new StringBuilder("#version 300 es\n#pragma se pass");
+			int fps = new int[]{0, 0, 2, 7, 20}[random.nextInt(5)];
+			text.append(" size=").append(random.nextBoolean() ? "8x4" : "4x4")
+					.append(fps > 0 ? " fps=" + fps : "")
+					.append(random.nextInt(4) == 0 ? " steps=3\n" : "\n");
+			if (random.nextInt(3) == 0) {
+				text.append(input("self", " frame=previous"));
+			}
+			for (int j = 0; j < count; ++j) {
+				boolean before = random.nextInt(5) == 0;
+				if (j != i && random.nextInt(2) == 0 && (j < i || before)) {
+					text.append(input("\"p" + j + ".frag\"",
+							before ? " frame=previous" : ""));
+				}
+			}
+			if (random.nextInt(3) > 0) {
+				text.append("uniform highp ").append(TOLD[random.nextInt(
+						TOLD.length)]).append(";\n");
+			}
+			files.add("p" + i + ".frag");
+			files.add(text + "out highp vec4 color;\nvoid main() {}\n");
+			main.append(input("\"p" + i + ".frag\"", ""));
+		}
+		files.add("main.frag");
+		files.add(main + "out highp vec4 color;\nvoid main() {}\n");
+		return prepare(files.toArray(new String[0]));
+	}
+
+	private static String input(@NonNull String source, @NonNull String how) {
+		return "#pragma se input " + source + how + "\nuniform highp " +
+				"sampler2D " + source.replaceAll("\\W|frag", "") + "_;\n";
+	}
+
+	@Test
+	public void anyPlanLooksTheSameWithAndWithoutRest() {
+		int rested = 0;
+		for (int seed = 0; seed < 60; ++seed) {
+			rested += same("plan " + seed, anyPlan(seed), seed) > 0 ? 1 : 0;
+		}
+		assertTrue("rested " + rested, rested > 30);
+	}
+
+	// The change is there at once, and a second later in slow.frag; what
+	// goes on from that was equal meanwhile. Nothing else changes after.
+	@Test
+	public void aPastBehindAHeldFileSeesItsChange() {
+		var preparation = prepare("told.frag", lines("#version 300 es",
+				"#pragma se pass size=4x4", "uniform highp vec2 offset;",
+				"out highp vec4 color;", "void main() {}"), "slow.frag",
+				lines("#version 300 es", "#pragma se pass size=4x4 fps=1",
+						input("\"told.frag\"", ""), "out highp vec4 color;",
+						"void main() {}"), "fade.frag", FADE + input(
+						"\"slow.frag\"", ""), "main.frag", reads("", ""));
+		var rests = new Run(preparation, true);
+		var draws = new Run(preparation, false);
+		for (var run : List.of(rests, draws)) {
+			run.engine.resize(32, 16);
+			for (int f = 0; f < 400; ++f) {
+				run.engine.frame.offsetX = f < 200 ? 0 : 3;
+				run.frame(0, false);
+			}
+		}
+		assertEquals(draws.device.last, rests.device.last);
 	}
 
 	// One that reads the frame is never asked about; one that never comes
