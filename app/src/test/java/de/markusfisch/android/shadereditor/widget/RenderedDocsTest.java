@@ -1555,6 +1555,23 @@ public class RenderedDocsTest {
 
 	@Test
 	@Config(sdk = 35, shadows = NoMagnifier.class)
+	public void aTremblingDoubleTapOnAPageKeepsItsWord() {
+		show(WORDS + PART);
+		for (String word : new String[]{"bold", "linked", "select"}) {
+			float[] at = at(0, word);
+			tap(at[0], at[1]);
+			rest(60);
+			touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
+			touch(MotionEvent.ACTION_MOVE, at[0] + 1, at[1]);
+			assertEquals(word, selected());
+			touch(MotionEvent.ACTION_UP, at[0] + 1, at[1]);
+			caret(12);
+			rest(700);
+		}
+	}
+
+	@Test
+	@Config(sdk = 35, shadows = NoMagnifier.class)
 	public void aLongPressOnAPageStaysOnItsWordUntilTheFingerMoves() {
 		show(WORDS + PART);
 		float[] at = at(0, "select");
