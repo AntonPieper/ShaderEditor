@@ -105,6 +105,9 @@ public class BackAfterTurnTest {
 
 	@Test
 	public void afterFullScreen() throws Exception {
+		// Offered once the picture is there.
+		Screens.until("Full screen is offered", () ->
+				screen.get().findViewById(R.id.bar_code).isEnabled());
 		click(R.id.bar_code);
 		assertTrue(takesBack());
 		back();
