@@ -74,7 +74,7 @@ public final class ShaderStates {
 	}
 
 	private record Large(@NonNull Keep keep, @NonNull String name,
-			long bytes) {
+			@NonNull KeptStore.TooLarge why) {
 	}
 
 	// The way back that is to stand again: of which shader, with the texts it
@@ -145,7 +145,8 @@ public final class ShaderStates {
 		void setAside(boolean aside);
 
 		// Send what runs with this state, or without one where it is null.
-		void share(@Nullable SharedState.Outgoing state);
+		// False where something else is being shared: then nothing is done.
+		boolean share(@Nullable SharedState.Outgoing state);
 
 		// Open the file at entry of the folder key, which a state arrived
 		// for, and have the drawer read its folder anew.
@@ -598,7 +599,7 @@ public final class ShaderStates {
 				view.keptNames(shader.keep), name, folder), problem -> {
 			if (problem instanceof KeptStore.TooLarge large) {
 				// A turn may have come while it was measured.
-				model.large = new Large(shader.keep, name, large.bytes);
+				model.large = new Large(shader.keep, name, large);
 				if (model.screen != null) {
 					model.screen.showLarge();
 				}
@@ -612,19 +613,25 @@ public final class ShaderStates {
 		});
 	}
 
+	/** What runs may be another shader now: nothing stands over that one. */
+	void ran() {
+		if (largeSheet != null && model.large != null &&
+				another(model.large.keep)) {
+			largeSheet.dismiss();
+		}
+	}
+
 	// Says how large the state is, and offers the shader without it.
 	private void showLarge() {
 		Large large = model.large;
 		if (destroyed || largeSheet != null || large == null) {
 			return;
+		} else if (another(large.keep)) {
+			model.large = null;
+			return;
 		}
-		largeSheet = ShareSheet.tooLarge(activity, large.name, large.bytes,
-				() -> {
-					// Else another shader came to run behind the sheet.
-					if (!another(large.keep)) {
-						states.share(null);
-					}
-				}, () -> {
+		largeSheet = ShareSheet.tooLarge(activity, large.name, large.why,
+				() -> states.share(null), () -> {
 					largeSheet = null;
 					model.large = null;
 				});

@@ -1394,6 +1394,7 @@
 	<string name="states_only_shader">Шейдер добавлен без состояния. Возможно, в телефоне нет места.</string>
 	<string name="share_with_state">Шейдер с состоянием «%1$s»</string>
 	<string name="share_without_state">Поделиться без состояния</string>
+	<string name="share_state_too_many_parts">В мире слишком много частей</string>
 	<string name="share_state_too_much">%1$s — слишком много для одного файла</string>
 	<string name="states_not_taken">Состояние не принято: %1$s</string>
 	<string name="said_state_damaged">состояние в нём повреждено</string>

@@ -1263,7 +1263,8 @@
 	<string name="states_shader_added">已添加着色器及其状态：%1$s</string>
 	<string name="states_only_shader">已添加着色器，但不含其状态。手机空间可能已满。</string>
 	<string name="share_with_state">着色器及状态“%1$s”</string>
-	<string name="share_without_state">分享时不含状态</string>
+	<string name="share_without_state">不含状态分享</string>
+	<string name="share_state_too_many_parts">世界的分块太多</string>
 	<string name="share_state_too_much">%1$s，一个文件装不下</string>
 	<string name="states_not_taken">未接收状态：%1$s</string>
 	<string name="said_state_damaged">其中的状态已损坏</string>

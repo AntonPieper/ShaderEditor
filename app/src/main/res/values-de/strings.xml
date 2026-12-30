@@ -1320,6 +1320,7 @@
 	<string name="states_only_shader">Der Shader wurde ohne seinen Zustand hinzugefügt. Das Telefon ist vielleicht voll.</string>
 	<string name="share_with_state">Shader mit dem Zustand „%1$s“</string>
 	<string name="share_without_state">Ohne den Zustand teilen</string>
+	<string name="share_state_too_many_parts">Die Welt hat zu viele Teile</string>
 	<string name="share_state_too_much">%1$s, zu viel für eine Datei</string>
 	<string name="states_not_taken">Zustand nicht übernommen: %1$s</string>
 	<string name="said_state_damaged">der Zustand darin ist beschädigt</string>

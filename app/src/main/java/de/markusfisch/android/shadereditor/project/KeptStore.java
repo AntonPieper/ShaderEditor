@@ -121,12 +121,15 @@ public final class KeptStore implements PictureStore.Follower {
 
 	/** A world takes more than a file to be sent may have. */
 	public static final class TooLarge extends IOException {
-		/** Of all that would be sent of the state. */
+		/** Of all that would be sent of the state, each piece once. */
 		public final long bytes;
+		/** Whether it is the number of its pages rather than its size. */
+		public final boolean parts;
 
 		private TooLarge(long bytes) {
 			super("the world is too large to be sent");
 			this.bytes = bytes;
+			parts = bytes <= SharedState.MOST_WORLD;
 		}
 	}
 
@@ -370,30 +373,35 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
-	// What would be sent of the state, thrown where no file may have it.
+	// Thrown where no file may have the state: counted as SharedState does
+	// when it arrives, by the pages as they are, not as the storage packs them.
 	private static void measure(File place, int number, Set<String> names)
 			throws IOException {
-		long all = 0;
+		Set<Value> sent = new HashSet<>();
 		boolean over = false;
 		for (var value : read(place, file(LIST, number)).values()
 				.entrySet()) {
 			if (!names.contains(KeptWorld.among(names, value.getKey()))) {
 				continue;
 			}
-			all += new File(place, value.getValue().content).length();
+			sent.add(value.getValue());
 			var world = KeptWorld.isWorld(value.getKey())
 					? world(place, value.getValue()) : null;
 			if (world != null) {
 				long bytes = 0;
 				for (Value page : world.pages().values()) {
-					bytes += new File(place, page.content).length();
+					bytes += page.length();
+					sent.add(page);
 				}
-				all += bytes;
 				over |= bytes > SharedState.MOST_WORLD ||
 						world.pages().size() > SharedState.MOST_PAGES;
 			}
 		}
 		if (over) {
+			long all = 0;
+			for (Value value : sent) {
+				all += value.length();
+			}
 			throw new TooLarge(all);
 		}
 	}

@@ -14,6 +14,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.AccessibilityDelegateCompat;
+import androidx.core.util.Supplier;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -33,6 +34,7 @@ import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.ShareList;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
@@ -130,13 +132,15 @@ final class ShareSheet {
 	}
 
 	/**
-	 * Of a state called name that takes bytes, more than one file may have:
-	 * it says so, and alone shares the shader without it.
+	 * Of a state called name that is more than one file may have, for why:
+	 * it says so, and alone shares the shader without it, or says false and
+	 * the sheet stays.
 	 */
 	@SuppressLint("InflateParams")
 	@NonNull
 	static BottomSheetDialog tooLarge(@NonNull Context context,
-			@NonNull String name, long bytes, @NonNull Runnable alone,
+			@NonNull String name, @NonNull KeptStore.TooLarge why,
+			@NonNull Supplier<Boolean> alone,
 			@NonNull Runnable dismissed) {
 		String title = context.getString(R.string.share_named, name);
 		View view = LayoutInflater.from(context).inflate(
@@ -152,8 +156,10 @@ final class ShareSheet {
 		asMissing(state);
 		state.setEnabled(false);
 		state.setText(under(context.getString(R.string.share_with_state, name),
-				context.getString(R.string.share_state_too_much,
-						SizeWords.of(context, bytes))));
+				why.parts
+						? context.getString(R.string.share_state_too_many_parts)
+						: context.getString(R.string.share_state_too_much,
+								SizeWords.of(context, why.bytes))));
 		// A line that says something, with nothing to tick.
 		ViewCompat.setAccessibilityDelegate(state,
 				new AccessibilityDelegateCompat() {
@@ -165,6 +171,7 @@ final class ShareSheet {
 						info.setClassName(TextView.class.getName());
 						info.setCheckable(false);
 						info.setEnabled(true);
+						info.setClickable(false);
 					}
 				});
 		List<View> shown = List.of(heading, state);
@@ -194,8 +201,9 @@ final class ShareSheet {
 		TextView send = view.findViewById(R.id.share_send);
 		send.setText(R.string.share_without_state);
 		send.setOnClickListener(v -> {
-			dialog.dismiss();
-			alone.run();
+			if (alone.get()) {
+				dialog.dismiss();
+			}
 		});
 		present(dialog, title, view);
 		dialog.setOnDismissListener(d -> dismissed.run());

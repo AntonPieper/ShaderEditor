@@ -579,12 +579,13 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public void share(@Nullable SharedState.Outgoing state) {
+					public boolean share(@Nullable SharedState.Outgoing state) {
 						if (open instanceof ProjectFile file) {
-							share.share(file, files.key(), state);
+							return share.share(file, files.key(), state);
 						} else if (state != null) {
 							state.discard();
 						}
+						return true;
 					}
 
 					@Override
@@ -666,6 +667,7 @@ public final class LibraryScreen implements ShaderScreen {
 									if (file != null && running != null) {
 										undo.ran(file, running);
 									}
+									keptStates.ran();
 									// A sheet that came back opened before they were set.
 									passesViewChanged();
 									looks.ran(key, running, project, built);
@@ -2632,6 +2634,7 @@ public final class LibraryScreen implements ShaderScreen {
 				file.setDrawing(drawing);
 				changedSinceRun = false;
 				showOpen();
+				keptStates.ran();
 				comeBack(file);
 				LookSheet.Shown looked = model.takeLooked();
 				if (looked != null) {

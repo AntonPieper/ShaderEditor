@@ -29,6 +29,7 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -255,8 +256,8 @@ public class StateSharingTest {
 	public void tooManyPagesAreTooMuchToo() throws Exception {
 		large((1 << 14) + 1, 3);
 		press(2);
-		assertTrue(lines(latest()).get(1).endsWith(
-				", too much for one file"));
+		assertEquals("Shader with the state “Pond”\n" +
+				"The world has too many parts", lines(latest()).get(1));
 		assertNothingMade();
 	}
 
@@ -285,6 +286,65 @@ public class StateSharingTest {
 		settle();
 		assertSame(again, latest());
 		assertFalse(again.isShowing());
+	}
+
+	@Test
+	public void noSheetComesOverAShaderThatTookOver() throws Exception {
+		large(5, 13 << 20);
+		world.view.hold = true;
+		press(2);
+		var done = world.view.done;
+		world.view.hold = false;
+		var before = latest();
+		world.open("Sea/main.frag");
+		done.run();
+		settle();
+		assertSame(before, latest());
+	}
+
+	@Test
+	public void theSheetClosesWhenAnotherShaderTakesOver() throws Exception {
+		large(5, 13 << 20);
+		press(2);
+		var sheet = latest();
+		world.open("Sea/main.frag");
+		settle();
+		assertFalse(sheet.isShowing());
+		world.turn();
+		settle();
+		assertSame(sheet, latest());
+	}
+
+	@Test
+	public void aTapWhileSomethingElseIsSharedKeepsTheSheet()
+			throws Exception {
+		large(5, 13 << 20);
+		press(2);
+		var sheet = latest();
+		Object share = StateWorld.field(world.library(), "share");
+		ReflectionHelpers.setField(share, "sharing", true);
+		button(sheet).performClick();
+		settle();
+		assertTrue(sheet.isShowing());
+		ReflectionHelpers.setField(share, "sharing", false);
+		button(sheet).performClick();
+		settle();
+		assertFalse(sheet.isShowing());
+		assertEquals(Intent.ACTION_CHOOSER, Shadows.shadowOf(world.activity())
+				.getNextStartedActivity().getAction());
+	}
+
+	// It says something, and there is nothing to do with it.
+	@Test
+	public void theRowIsReadAsALine() throws Exception {
+		large(5, 13 << 20);
+		press(2);
+		lines(latest());
+		RecyclerView list = latest().findViewById(R.id.share_list);
+		var info = list.getChildAt(1).createAccessibilityNodeInfo();
+		assertFalse(info.isClickable());
+		assertFalse(info.isCheckable());
+		assertEquals("android.widget.TextView", info.getClassName().toString());
 	}
 
 	// A world of pages of length bytes, in the state that runs.

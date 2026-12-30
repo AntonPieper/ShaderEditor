@@ -608,6 +608,39 @@ public class KeptWorldTest {
 		kept.export(kept.open(POND), 2, Set.of(EYE, WORLD), "Dunes", out);
 	}
 
+	// Pages the storage packs once more count as they are, as who receives
+	// them counts them: else a file is sent that nobody can open.
+	@Test
+	public void aWorldIsCountedAsWhoReceivesItCounts() throws IOException {
+		var tick = tick(1);
+		var flat = new byte[14 << 20];
+		for (int i = 0; i < 5; ++i) {
+			flat[0] = (byte) i;
+			tick.pages.put(KeptWorld.at(i * SIDE, 8), tick.add(flat.clone()));
+		}
+		tick.values.put(WORLD, tick.add(new KeptWorld(1, 0, 4, 4, SIDE,
+				tick.pages).bytes()));
+		write(tick);
+		assertThrows(KeptStore.TooLarge.class, this::shared);
+	}
+
+	// A file holds each page once, so that is the size said.
+	@Test
+	public void pagesAlikeAreSaidOnce() throws IOException {
+		var tick = tick(1);
+		var noise = new byte[14 << 20];
+		new Random(1).nextBytes(noise);
+		var page = tick.add(noise);
+		for (int i = 0; i < 5; ++i) {
+			tick.pages.put(KeptWorld.at(i * SIDE, 8), page);
+		}
+		tick.values.put(WORLD, tick.add(new KeptWorld(1, 0, 4, 4, SIDE,
+				tick.pages).bytes()));
+		write(tick);
+		var large = assertThrows(KeptStore.TooLarge.class, this::shared);
+		assertTrue(large.bytes + " B", large.bytes < 2L * noise.length);
+	}
+
 	// It can come from anybody.
 	@Test
 	public void bytesThatAreNoWorldAreNone() {

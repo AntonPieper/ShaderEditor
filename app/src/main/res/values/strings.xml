@@ -1314,6 +1314,7 @@
 	<string name="states_only_shader">The shader was added without its state. The phone may be full.</string>
 	<string name="share_with_state">Shader with the state “%1$s”</string>
 	<string name="share_without_state">Share without the state</string>
+	<string name="share_state_too_many_parts">The world has too many parts</string>
 	<string name="share_state_too_much">%1$s, too much for one file</string>
 	<string name="states_not_taken">State not taken in: %1$s</string>
 	<string name="said_state_damaged">the state in it is damaged</string>

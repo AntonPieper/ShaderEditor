@@ -127,20 +127,21 @@ final class LibraryShare {
 
 	/**
 	 * Share what runs of file with one state of it, which is discarded once
-	 * it was sent or could not be. Null for the shader alone.
+	 * it was sent or could not be. Null for the shader alone. False where
+	 * something else is being shared, and nothing is done then.
 	 */
-	void share(@NonNull ProjectFile file, @Nullable String key,
+	boolean share(@NonNull ProjectFile file, @Nullable String key,
 			@Nullable SharedState.Outgoing state) {
 		OpenProject project = file.getProject();
 		ProjectPath running = project.running();
-		if (state == null) {
-			if (running != null) {
-				share(file, key, running);
+		if (sharing || running == null) {
+			if (state != null) {
+				state.discard();
 			}
-			return;
-		} else if (sharing || running == null) {
-			state.discard();
-			return;
+			return !sharing;
+		} else if (state == null) {
+			share(file, key, running);
+			return true;
 		}
 		sharing = true;
 		boolean library = projects.isLibrary(key);
@@ -187,6 +188,7 @@ final class LibraryShare {
 								});
 					}
 				});
+	return true;
 	}
 
 	/**
