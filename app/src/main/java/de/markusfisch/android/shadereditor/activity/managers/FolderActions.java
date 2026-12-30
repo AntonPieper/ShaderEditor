@@ -1100,12 +1100,28 @@ final class FolderActions {
 		if (users.isEmpty()) {
 			return notChecked(told);
 		}
-		String named = users.get(0).getFileName() + (users.size() > 1
-				? ", " + users.get(1).getFileName() : "");
+		String named = named(users.get(0), users) + (users.size() > 1
+				? ", " + named(users.get(1), users) : "");
 		return users.size() > 2
 				? activity.getString(R.string.nav_read_by_more, named,
 				users.size() - 2)
 				: activity.getString(R.string.nav_read_by, named);
+	}
+
+	// Every folder shader has a main.frag, so that one is told with its
+	// folder, and so is each of two users of one name.
+	@NonNull
+	private static String named(@NonNull ProjectPath user,
+			@NonNull List<ProjectPath> users) {
+		String name = user.getFileName();
+		boolean told = name.equals(ProjectManifest.MAIN.toString());
+		for (ProjectPath other : users) {
+			told |= !other.equals(user) && other.getFileName().equals(name);
+		}
+		String folder = user.getFolder();
+		return told && !folder.isEmpty()
+				? folder.substring(folder.lastIndexOf('/') + 1) + "/" + name
+				: name;
 	}
 
 	// What the running shader would miss, said before it happens.
@@ -1116,7 +1132,7 @@ final class FolderActions {
 		return running != null && !running.equals(path) &&
 				project.uses(path)
 				? activity.getString(R.string.nav_used_by,
-						running.getFileName())
+						named(running, List.of(running)))
 				: null;
 	}
 

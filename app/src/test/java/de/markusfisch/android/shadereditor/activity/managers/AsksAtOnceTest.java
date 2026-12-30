@@ -120,7 +120,7 @@ public class AsksAtOnceTest {
 		AlertDialog question = questioned();
 		held.countDown();
 
-		String used = activity(R.string.nav_read_by, "main.frag");
+		String used = activity(R.string.nav_read_by, "Sun/main.frag");
 		until("what uses it", () -> used.equals(said(question)));
 		assertEquals(question, latest());
 		TextView line = question.findViewById(android.R.id.message);
