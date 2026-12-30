@@ -883,6 +883,43 @@ public class StoredMergeTest {
 		assertAllYours("m\n\nz", "\nz", "m\n", "x\n", "\na\nx\nz");
 	}
 
+	// Two functions change places in the file: front and back each keep
+	// another one, and a conflict that takes both asks about half the file.
+	@Test
+	public void functionsThatChangePlacesDoNotWidenAConflict() {
+		String head = function("h", 5);
+		String a = function("a", 20);
+		String b = function("b", 20);
+		String tail = function("t", 5);
+		for (String line : new String[]{"\ta7;\n", "\tb7;\n"}) {
+			String read = head + a + b + tail;
+			int at = read.substring(0, read.indexOf(line)).split("\n").length;
+			Document merged = new Document(Text.of(read.replace(line,
+					"<<<<<<< yours " + at + ",1\nown;\n=======\n" + line +
+							">>>>>>> " + StoredMerge.name("1") + "\n")));
+			for (Document.Change change : StoredMerge.merge(merged.text(), "1",
+					true, Text.of(read), Text.of(head + b + a + tail), "2")
+					.changes()) {
+				merged.replace(change.start(), change.start() +
+						change.removed().length(), change.inserted());
+			}
+			Conflicts open = Conflicts.of(merged.text(),
+					StoredMerge.name("2"));
+			assertEquals(1, open.count());
+			// Not more than one function, as comparing from one end asks.
+			int asked = open.get(0).end() - open.get(0).start() - 2;
+			assertTrue(line + asked, asked <= 20);
+		}
+	}
+
+	private static String function(String name, int lines) {
+		StringBuilder text = new StringBuilder("float " + name + "() {\n");
+		for (int i = 0; i < lines - 2; ++i) {
+			text.append("\t").append(name).append(i).append(";\n");
+		}
+		return text.append("}\n").toString();
+	}
+
 	// Merge again over one conflict, open since the file had file in place
 	// of nothing before read, and take yours.
 	private static void assertAllYours(String expected, String read,

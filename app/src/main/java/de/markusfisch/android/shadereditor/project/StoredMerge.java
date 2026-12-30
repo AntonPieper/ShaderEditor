@@ -237,7 +237,9 @@ public final class StoredMerge {
 			List<LineMerge.Hunk> mine, List<LineMerge.Hunk> its) {
 		// Where a line could stand on either side of an end at the same cost,
 		// comparing from the front and from the back tell apart, and the
-		// conflict takes it: there it is asked about, never left behind.
+		// conflict takes it: there it is asked about, never left behind. Only
+		// where the two differ by one line that the front kept: with more
+		// they read otherwise what moved, and would ask about half the file.
 		List<LineMerge.Hunk> moved = LineMerge.hunks(read, theirs);
 		List<LineMerge.Hunk> back = LineMerge.hunks(reversed(read),
 				reversed(theirs));
@@ -258,15 +260,33 @@ public final class StoredMerge {
 			gone += one.gone();
 			if (moved != null && back != null) {
 				// One change can reach over two of them.
-				int from = Math.max(done, Math.min(
-						moved(moved, one.from(), false), theirs.size() -
-								moved(back, read.size() - one.from(), true)));
-				done = Math.max(from, Math.max(
-						moved(moved, one.to(), true), theirs.size() -
-								moved(back, read.size() - one.to(), false)));
+				int from = moved(moved, one.from(), false);
+				int before = theirs.size() -
+						moved(back, read.size() - one.from(), true);
+				if (before < from && keeps(moved, before, from) <= 1) {
+					from = before;
+				}
+				int to = moved(moved, one.to(), true);
+				int after = theirs.size() -
+						moved(back, read.size() - one.to(), false);
+				if (after > to && keeps(moved, to, after) <= 1) {
+					to = after;
+				}
+				from = Math.max(done, from);
+				done = Math.max(from, to);
 				its.add(new LineMerge.Hunk(at, at + 1, from, done));
 			}
 		}
+	}
+
+	// How many of the lines from from to to of the other text hunks keep.
+	private static int keeps(List<LineMerge.Hunk> hunks, int from, int to) {
+		int kept = to - from;
+		for (LineMerge.Hunk hunk : hunks) {
+			kept -= Math.max(0, Math.min(to, hunk.to()) -
+					Math.max(from, hunk.from()));
+		}
+		return kept;
 	}
 
 	private static List<String> reversed(List<String> lines) {
