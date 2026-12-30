@@ -1,10 +1,12 @@
 package de.markusfisch.android.shadereditor.activity;
 
 import android.app.Application;
+import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.lifecycle.viewmodel.ViewModelInitializer;
@@ -40,6 +42,7 @@ public final class ScreenModel extends ViewModel {
 	private LookSheet.Shown looked;
 	@Nullable
 	private Writing writing;
+	private final MutableLiveData<Intent> unplaced = new MutableLiveData<>();
 
 	public ScreenModel(@NonNull ProjectHolds.Shared holds) {
 		this.holds = holds;
@@ -96,6 +99,15 @@ public final class ScreenModel extends ViewModel {
 
 	public void setWriting(@Nullable Writing writing) {
 		this.writing = writing;
+	}
+
+	/**
+	 * The answer of Add uniform/texture whose screen went while its copy
+	 * was being made, for the screen that follows.
+	 */
+	@NonNull
+	public MutableLiveData<Intent> unplaced() {
+		return unplaced;
 	}
 
 	@Override

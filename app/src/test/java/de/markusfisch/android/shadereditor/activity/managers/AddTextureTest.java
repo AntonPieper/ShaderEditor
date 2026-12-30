@@ -42,6 +42,8 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -114,6 +116,35 @@ public class AddTextureTest extends DrawerOnScreen {
 		assertTrue(new File(library, "textures/sky.png").isFile());
 	}
 
+	// The copy of a cube map is a strip of six faces, no 2D texture.
+	@Test
+	public void aCopiedCubeMapIsNotOfferedAsATexture() throws Exception {
+		start();
+		Database.getInstance(RuntimeEnvironment.getApplication())
+				.getDataSource().texture.insertTexture("sky",
+						Bitmap.createBitmap(16, 24, Bitmap.Config.ARGB_8888));
+		show("Meins.frag", SHADER);
+		add(3, "sky");
+		assertTrue(new File(library, "textures/sky.png").isFile());
+		show("Other.frag", SHADER);
+		ActivityController<AddUniformActivity> page = page(request(), 2);
+		ListView[] list = {null};
+		// The files are listed once the page has walked the folder.
+		Screens.until("the textures", () -> {
+			list[0] = list(page.get().findViewById(android.R.id.content));
+			return list[0] != null && rows(list[0]).contains("noise");
+		});
+		assertFalse(rows(list[0]), rows(list[0]).contains("sky.png"));
+	}
+
+	private static String rows(ListView list) {
+		StringBuilder rows = new StringBuilder();
+		for (int i = 0; i < list.getAdapter().getCount(); ++i) {
+			rows.append(said(list.getAdapter().getView(i, null, list)));
+		}
+		return rows.toString();
+	}
+
 	// The photo goes through the chooser and the crop screen, whose
 	// properties page answers with the statement of the texture it saved.
 	@Test
@@ -134,6 +165,7 @@ public class AddTextureTest extends DrawerOnScreen {
 				new Intent().putExtra(AddUniformActivity.STATEMENT,
 						"uniform sampler2D photo;"));
 		answer(page);
+		work();
 		assertReads("textures/photo.png");
 		assertTrue(new File(library, "textures/photo.png").isFile());
 	}
@@ -170,17 +202,95 @@ public class AddTextureTest extends DrawerOnScreen {
 				"uniform sampler2D photo;"));
 		page.get().finish();
 		answer(page);
+		work();
 		Screens.until("why", () -> said().contains("photo cannot be created"));
 		assertEquals(before, text());
 	}
 
+	// The screen is made again while the copy is being written: the line
+	// still goes into the shader.
+	@Test
+	public void turnedWhileTheCopyIsMade() throws Exception {
+		open("Meins.frag", SHADER);
+		CountDownLatch copying = new CountDownLatch(1);
+		ReflectionHelpers.<Executor>getStaticField(Projects.class, "QUEUE")
+				.execute(() -> {
+					try {
+						copying.await();
+					} catch (InterruptedException e) {
+						throw new AssertionError(e);
+					}
+				});
+		// The page's answer as it gives it: the page lists the folder's
+		// files on the held queue, so it cannot be tapped here.
+		ShadowActivity.IntentForResult asked = request();
+		Shadows.shadowOf(screen).receiveResult(asked.intent,
+				Activity.RESULT_OK, new Intent()
+						.putExtra(AddUniformActivity.STATEMENT,
+								"uniform sampler2D noise;")
+						.putExtra(AddUniformActivity.PROJECT, asked.intent
+								.getStringExtra(AddUniformActivity.PROJECT))
+						.putExtra(AddUniformActivity.FILE, asked.intent
+								.getStringExtra(AddUniformActivity.FILE)));
+		controller.recreate();
+		copying.countDown();
+		on(controller);
+		Screens.until("Meins", () -> open() != null &&
+				open().getPath().equals(ProjectPath.of("Meins.frag")));
+		work();
+		assertReads("textures/noise.png");
+	}
+
+	// The answer comes while another file is shown: the line goes into the
+	// file it was asked for.
+	@Test
+	public void anotherFileIsShownWhenTheAnswerComes() throws Exception {
+		open("Meins.frag", SHADER);
+		ShadowActivity.IntentForResult asked = request();
+		show("Other.frag", "// other\n");
+		add(2, "noise", asked);
+		Screens.until("Meins", () -> open() != null &&
+				open().getPath().equals(ProjectPath.of("Meins.frag")));
+		work();
+		assertReads("textures/noise.png");
+		openFile(new Projects(screen).libraryKey(),
+				ProjectPath.of("Other.frag"));
+		assertEquals("// other\n", text());
+	}
+
 	@Test
 	public void aShaderOfAPickedFolder() throws Exception {
+		File folder = pick(SHADER);
+		add(2, "noise");
+		assertReads("textures/noise.png");
+		assertTrue(new File(folder, "textures/noise.png").isFile());
+	}
+
+	// The folder's listings are kept: the build finds the copy all the
+	// same.
+	@Test
+	public void theBuildFindsTheCopy() throws Exception {
+		pick(SHADER);
+		add(2, "noise");
+		assertReads("textures/noise.png");
+		Database.getInstance(RuntimeEnvironment.getApplication())
+				.getDataSource().texture.insertTexture("other",
+						Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888));
+		add(2, "other");
+		Screens.until("the second line",
+				() -> text().contains("textures/other.png"));
+		work();
+		String problems = open().getProject().diagnostics().toString();
+		assertFalse(problems, problems.contains(".png"));
+	}
+
+	// A folder picked with the system, holding main.frag of text.
+	private File pick(String text) throws Exception {
 		start();
 		File folder = new File(library.getParentFile(), "picked");
 		assertTrue(folder.mkdirs());
 		Files.write(new File(folder, "main.frag").toPath(),
-				SHADER.getBytes(StandardCharsets.UTF_8));
+				text.getBytes(StandardCharsets.UTF_8));
 		ProviderInfo info = new ProviderInfo();
 		info.authority = AUTHORITY;
 		info.exported = true;
@@ -197,9 +307,7 @@ public class AddTextureTest extends DrawerOnScreen {
 				opened -> key[0] = opened.id());
 		Screens.until("the folder", () -> key[0] != null);
 		openFile(key[0], ProjectPath.of("main.frag"));
-		add(2, "noise");
-		assertReads("textures/noise.png");
-		assertTrue(new File(folder, "textures/noise.png").isFile());
+		return folder;
 	}
 
 	private void open(String path, String text) throws IOException {
@@ -279,6 +387,7 @@ public class AddTextureTest extends DrawerOnScreen {
 		list[0].performItemClick(null, at[0], 0);
 		this.request = request;
 		answer(page);
+		work();
 	}
 
 	private ShadowActivity.IntentForResult request;
@@ -301,7 +410,6 @@ public class AddTextureTest extends DrawerOnScreen {
 		assertTrue(page.get().isFinishing());
 		Shadows.shadowOf(screen).receiveResult(request.intent,
 				shadow.getResultCode(), shadow.getResultIntent());
-		work();
 	}
 
 	// The list of the page in view.

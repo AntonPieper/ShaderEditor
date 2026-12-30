@@ -1437,6 +1437,8 @@
 	<string name="said_gl_no_sampler">GL 没有给采样器分配名称</string>
 	<string name="said_gl_failed">%1$s 失败，GL 错误 %2$s</string>
 	<string name="said_gl_incomplete">帧缓冲不完整：%1$s</string>
+	<!-- The end of the sentences that ask for a restart. -->
+	<string name="said_restart_step">；请重启应用</string>
 	<string name="said_gl_no_shader">无法创建着色器；请重启应用</string>
 	<string name="said_gl_no_program">无法创建程序；请重启应用</string>
 	<string name="said_thumbnail_not_made">无法生成预览图：%1$s；请重启应用</string>

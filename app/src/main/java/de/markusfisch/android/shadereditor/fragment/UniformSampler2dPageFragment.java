@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.activity.managers.ImageFaces;
 import de.markusfisch.android.shadereditor.adapter.TextureAdapter;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
+import de.markusfisch.android.shadereditor.database.dao.TextureDao;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.ShaderInputs;
@@ -171,7 +172,11 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 				faces.unwant(id);
 			}
 		});
-		inputs.open(ShaderInputs::picturesAmong,
+		TextureDao dao = Database.getInstance(requireContext())
+				.getDataSource().texture;
+		inputs.open(items -> AppTextures.withoutCubes(dao,
+						ShaderInputs.picturesAmong(items),
+						inputs.project().files()),
 				new FolderInputs.Listener() {
 					@Override
 					public void onFound(@NonNull List<ProjectPath> files) {

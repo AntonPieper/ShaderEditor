@@ -1487,6 +1487,8 @@
 	<string name="said_gl_no_sampler">GL gave a sampler no name</string>
 	<string name="said_gl_failed">%1$s failed with GL error %2$s</string>
 	<string name="said_gl_incomplete">framebuffer incomplete: %1$s</string>
+	<!-- The end of the sentences that ask for a restart. -->
+	<string name="said_restart_step">; restart the app</string>
 	<string name="said_gl_no_shader">Cannot create shader; restart the app</string>
 	<string name="said_gl_no_program">Cannot create program; restart the app</string>
 	<string name="said_thumbnail_not_made">The preview picture cannot be made: %1$s; restart the app</string>

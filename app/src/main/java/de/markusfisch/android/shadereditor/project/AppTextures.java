@@ -116,6 +116,49 @@ public final class AppTextures {
 	}
 
 	/**
+	 * The pictures but the copies of cube maps of the app, which no
+	 * sampler2D shows as one picture. A copy is named as its cube map,
+	 * maybe numbered, and holds the strip made of it. Reads the database
+	 * and files: off the main thread.
+	 */
+	@NonNull
+	public static List<ProjectPath> withoutCubes(@NonNull TextureDao textures,
+			@NonNull List<ProjectPath> pictures,
+			@NonNull ProjectFiles files) {
+		List<TextureInfo> cubes = textures.getSamplerCubeTextures(null);
+		List<ProjectPath> left = new ArrayList<>(pictures);
+		for (ProjectPath picture : pictures) {
+			String name = picture.getFileName();
+			for (TextureInfo cube : cubes) {
+				if ((name.equals(cube.name() + ".png") ||
+						name.startsWith(cube.name() + " ")) &&
+						isStripOf(textures, cube.name(), files.read(picture))) {
+					left.remove(picture);
+					break;
+				}
+			}
+		}
+		return left;
+	}
+
+	private static boolean isStripOf(TextureDao textures, String cube,
+			ProjectFiles.Read picture) {
+		if (!(picture instanceof Content content)) {
+			return false;
+		}
+		DatabaseProjectFiles made = DatabaseProjectFiles.convert(textures,
+				"uniform samplerCube " + cube + ";\nvoid main() {}\n",
+				ProjectLimits.DEFAULT, Set.of());
+		for (TextureFile file : made.conversion().textures()) {
+			if (made.read(file.path()) instanceof Content strip &&
+					Arrays.equals(strip.bytes(), content.bytes())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * The textures of the app that no picture of the folder is a copy
 	 * of: a picture is the copy of a texture when its name without the
 	 * extension is the texture's and its bytes are the stored ones, so

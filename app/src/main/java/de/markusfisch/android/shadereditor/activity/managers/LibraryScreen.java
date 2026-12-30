@@ -844,6 +844,7 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setPlacing(this::addAtFile);
 		// Without it a texture of the app is declared and never supplied.
 		shaderManager.setBringing(this::bring);
+		shaderManager.setUnplaced(model.unplaced());
 		addingLibrary = new AddingLibrary(new LibraryHost());
 		CommunityLibraries.Fetcher community =
 				CommunityLibraries.of(activity, holds.projects());
@@ -1741,7 +1742,9 @@ public final class LibraryScreen implements ShaderScreen {
 				return;
 			}
 			ProjectFile shown = files.file();
-			if (statement.equals(brought[0].text()) || shown == null ||
+			// A screen that went places nothing: the next one is asked.
+			if (activity.isDestroyed() ||
+					statement.equals(brought[0].text()) || shown == null ||
 					!key.equals(files.key())) {
 				done.accept(brought[0].text());
 				return;

@@ -186,6 +186,10 @@ public final class ProviderDocuments {
 
 	/** Why, for another app: without the place in the app's storage. */
 	public static String why(IOException e) {
+		// The app's own refusals name no place.
+		if (e instanceof StoreProblem problem) {
+			return problem.said().english();
+		}
 		Said system = Said.system(e);
 		return (system != null ? system
 				: Said.of(Said.Kind.SYSTEM_FAILED)).english();

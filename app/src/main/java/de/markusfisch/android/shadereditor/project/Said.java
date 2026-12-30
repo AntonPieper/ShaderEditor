@@ -1342,14 +1342,19 @@ public record Said(Kind kind, List<Object> values) {
 	public static Said caught(Throwable e) {
 		Said system = system(e);
 		return system != null ? system
-				: e.getMessage() != null ? reason(e.getMessage())
+				: says(e) ? reason(e.getMessage())
 						: of(Kind.IO_ERROR);
 	}
 
 	/** The same as a value of a sentence. */
 	public static Object words(Throwable e) {
-		return system(e) == null && e.getMessage() != null
-				? e.getMessage() : caught(e);
+		return system(e) == null && says(e) ? e.getMessage() : caught(e);
+	}
+
+	// An empty message is no reason.
+	static boolean says(Throwable e) {
+		String message = e.getMessage();
+		return message != null && !message.isEmpty();
 	}
 
 	/** A reason as it was given, the storage's own words for one. */
