@@ -439,8 +439,10 @@ public class ChoosingTest extends DrawerOnScreen {
 		});
 		assertTrue(there("Box/s0.frag"));
 		read.countDown();
-		((AlertDialog) ShadowDialog.getLatestDialog())
-				.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		View delete = ((AlertDialog) ShadowDialog.getLatestDialog())
+				.getButton(DialogInterface.BUTTON_POSITIVE);
+		Screens.until("Delete", delete::isEnabled);
+		delete.performClick();
 		Screens.until("it goes", () -> !there("Box/s0.frag"));
 	}
 
