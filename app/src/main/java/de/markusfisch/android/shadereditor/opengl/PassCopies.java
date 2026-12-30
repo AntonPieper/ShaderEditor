@@ -213,10 +213,11 @@ final class PassCopies {
 			send();
 			return back.underWay() == 0;
 		}
-		asked = back.underWay() < UNDER_WAY && device.copiesTexels();
-		if (asked) {
+		asked = false;
+		if (back.underWay() < UNDER_WAY && device.copiesTexels()) {
 			ask();
 			send();
+			asked = true;
 		}
 		return false;
 	}
