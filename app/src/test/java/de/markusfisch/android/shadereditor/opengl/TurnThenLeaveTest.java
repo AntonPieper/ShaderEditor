@@ -1,7 +1,5 @@
 package de.markusfisch.android.shadereditor.opengl;
 
-import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
-import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -19,7 +17,6 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.project.KeptStore;
-import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.TestStores;
 
@@ -161,33 +158,37 @@ public class TurnThenLeaveTest extends StateFixture {
 		assertEquals(reads, device.reads);
 	}
 
-	private Preparation texts(String more) {
-		return prepare("main.frag", lines("#version 300 es",
-				"precision highp float;",
-				"#pragma se input \"a.txt\"", "uniform highp usampler2D a;",
-				"out vec4 c;", more,
-				"void main() { c = vec4(texelFetch(a, ivec2(0), 0).r); }"),
-				"a.txt", "ho");
-	}
-
 	// leaveScreen() is on the main thread, where no context is current.
 	@Test
 	public void leavingMakesNoCallOfGl() {
 		engine.onContextCreated(glesVersion);
 		engine.onSurfaceChanged(8, 4);
-		engine.setPlan(texts("// a"), 1f, "main.frag", null);
-		engine.drawFrame();
-		// Its text is still being read, or it waits for the next frame.
-		engine.request();
-		int from = device.calls.size();
-		engine.leaveScreen();
-		engine.isSettled();
-		assertEquals(List.of(), List.copyOf(
-				device.calls.subList(from, device.calls.size())));
-		// What was replaced goes with the next frame.
-		engine.onSurfaceChanged(8, 4);
-		engine.drawFrame();
-		assertTrue(device.calls.subList(from, device.calls.size())
-				.contains("deleteProgram"));
+		// The build waits for what is kept, as the storage is busy, and a
+		// newer request replaces it.
+		var busy = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				busy.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		try {
+			engine.setPlan(sim(KEEP), 1f, stored(), null);
+			engine.drawFrame();
+			engine.request();
+			int from = device.calls.size();
+			engine.leaveScreen();
+			engine.isSettled();
+			assertEquals(List.of(), List.copyOf(
+					device.calls.subList(from, device.calls.size())));
+			// It goes with the next frame.
+			engine.onSurfaceChanged(8, 4);
+			engine.drawFrame();
+			assertTrue(device.calls.subList(from, device.calls.size())
+					.contains("deleteProgram"));
+		} finally {
+			busy.countDown();
+		}
 	}
 }
