@@ -310,7 +310,7 @@ final class FolderActions {
 			// Not a Reading: it says nothing once the screen is gone, and
 			// the copy is made also then.
 			project.readers(from, () -> true, told -> {
-				if (told.givenUp()) {
+				if (told.givenUp() || told.unchecked() != null) {
 					// The lines are not known: alone, the rename would break
 					// them.
 					next.run();

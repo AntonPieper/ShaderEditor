@@ -43,6 +43,7 @@ import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.ChosenValues;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -304,6 +305,10 @@ public final class ProjectFileManager {
 	private int heard;
 	private boolean stale;
 	private boolean destroyed;
+	// See whenLeft().
+	@Nullable
+	private Runnable whenLeft;
+	private ProjectPath waitedFor;
 
 	public ProjectFileManager(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editor, @NonNull ProjectHolds holds,
@@ -479,6 +484,25 @@ public final class ProjectFileManager {
 		ProjectFile shown = file;
 		if (shown != null && holds.projects().isLibrary(key)) {
 			editor.setShaderToy(Library.convertsShaderToy(shown.getPath()));
+		}
+	}
+
+	/**
+	 * Run left once the editor shows no text that waits for copy, at once
+	 * where it shows none now.
+	 */
+	void whenLeft(@NonNull ProjectPath copy, @NonNull Runnable left) {
+		waitedFor = copy;
+		whenLeft = left;
+		leftFor(file != null ? file.getPath() : null);
+	}
+
+	private void leftFor(@Nullable ProjectPath shown) {
+		Runnable left = whenLeft;
+		if (left != null && (shown == null ||
+				!waitedFor.equals(HalfUpdate.copyOf(shown)))) {
+			whenLeft = null;
+			left.run();
 		}
 	}
 
@@ -662,6 +686,8 @@ public final class ProjectFileManager {
 				() -> holds.projects().isLibrary(key), listener);
 		shown.setQuality(quality);
 		file = shown;
+		// Before it is looked at: what is forgotten now stays so.
+		leftFor(path);
 		project.remember();
 		noteOpen();
 		heard = last(project.events(0));

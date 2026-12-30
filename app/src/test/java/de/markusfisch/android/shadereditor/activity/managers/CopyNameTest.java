@@ -98,6 +98,24 @@ public class CopyNameTest {
 		});
 	}
 
+	// A file whose lines are not known may name the library's: renaming
+	// that would leave its include behind.
+	@Test
+	public void withAFileNotUnderstoodTheCopyKeepsItsNames()
+			throws IOException {
+		writeGlow();
+		world.write("glow/new.glsl", "#pragma se later \"glow.glsl\"\n");
+		world.start("Grey/main.frag");
+		save("glow");
+		File copy = new File(world.library, "glow copy");
+		Screens.until("the copy", new File(copy, "glow.glsl")::exists);
+		for (int i = 0; i < 40; ++i) {
+			world.work();
+		}
+		assertTrue(new File(copy, "glow.glsl").exists());
+		assertFalse(new File(copy, "glow copy.glsl").exists());
+	}
+
 	private void writeGlow() throws IOException {
 		world.write("Grey/main.frag", "void main() {}\n");
 		world.write("glow/glow.glsl", "float glow;\n");

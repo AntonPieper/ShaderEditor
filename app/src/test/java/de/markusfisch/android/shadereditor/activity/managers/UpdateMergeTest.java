@@ -244,6 +244,24 @@ public class UpdateMergeTest {
 		assertFalse(row().contains(FILE));
 	}
 
+	// The text that waited was forgotten under the editor, which listed it
+	// again: its dead tab stood in place of the library's file.
+	@Test
+	public void afterTheUpdateTheRowHasTheLibrarysFile() throws IOException {
+		runsTheLibrary();
+		decide();
+		press(R.id.merge_bar_yours);
+		press(R.id.merge_bar_next);
+		untilSheet("Update");
+		button(R.id.library_apply).performClick();
+		shows(FILE);
+		until("it is over", store -> !waits(store));
+		files().open(files().key(), ProjectPath.of("Sun/main.frag"), false);
+		shows("Sun/main.frag");
+		Screens.until("the library's file alone, " + row(), () ->
+				row().contains(FILE) && !row().contains(HIDDEN));
+	}
+
 	// It was offered in the folder view of lib/noise alone.
 	@Test
 	public void theMenuOfMyLibrarysFileOffersToCompare() throws IOException {

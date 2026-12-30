@@ -133,7 +133,8 @@ public class UpdatingLibraryTest {
 		}
 
 		@Override
-		public void leave(String key, ProjectPath of) {
+		public void leave(String key, ProjectPath of, Runnable left) {
+			left.run();
 		}
 	};
 

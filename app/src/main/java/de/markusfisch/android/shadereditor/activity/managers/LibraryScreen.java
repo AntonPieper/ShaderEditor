@@ -2312,6 +2312,12 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void whenLeft(@NonNull ProjectPath copy,
+							@NonNull Runnable left) {
+						files.whenLeft(copy, left);
+					}
+
+					@Override
 					public void onPicture() {
 						files.run();
 					}

@@ -79,8 +79,12 @@ final class UpdatingLibrary {
 		/** Decide the conflicts of the file at path of key. */
 		void edit(@NonNull String key, @NonNull ProjectPath path);
 
-		/** What waited for copy goes: show the file it was of instead. */
-		void leave(@NonNull String key, @NonNull ProjectPath copy);
+		/**
+		 * What waited for copy goes: show the file it was of instead; left
+		 * runs once the editor shows none of what waited.
+		 */
+		void leave(@NonNull String key, @NonNull ProjectPath copy,
+				@NonNull Runnable left);
 	}
 
 	/**
@@ -294,8 +298,9 @@ final class UpdatingLibrary {
 		}
 
 		@Override
-		public void leave(@NonNull String key, @NonNull ProjectPath copy) {
-			drawer.leaveUpdate(key, copy);
+		public void leave(@NonNull String key, @NonNull ProjectPath copy,
+				@NonNull Runnable left) {
+			drawer.leaveUpdate(key, copy, left);
 		}
 	}
 
@@ -787,8 +792,8 @@ final class UpdatingLibrary {
 				return;
 			}
 			if (!log[0].isUndo() && asker != null) {
-				asker.leave(key, copy);
-				project.forgetUpdate(copy);
+				// Forgotten under the editor, it would be listed again.
+				asker.leave(key, copy, () -> project.forgetUpdate(copy));
 			}
 			name(project, manifest, names[0] ? log[0] : null, (why, waits) ->
 					host.change(key, store -> {
@@ -1029,9 +1034,8 @@ final class UpdatingLibrary {
 		asker.ended();
 		change(key, copy, seen, store -> LibraryUpdate.abort(store, copy),
 				asker, project -> {
-			asker.leave(key, copy);
+			asker.leave(key, copy, () -> project.forgetUpdate(copy));
 			project.refresh(read -> {
-				project.forgetUpdate(copy);
 				host.changed(key);
 				host.release(project);
 			});
