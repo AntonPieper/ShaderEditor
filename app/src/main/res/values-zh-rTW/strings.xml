@@ -825,7 +825,7 @@
 	<string name="number_quality_label">螢幕比例</string>
 	<string name="number_size_label">比例或像素</string>
 	<string name="number_quality_range" formatted="false">0.01 到 2，例如 0.4、40 % 或 2/5</string>
-	<string name="number_size_range" formatted="false">最大為 1，例如 0.4、40 % 或 2/5，或像素如 432x960</string>
+	<string name="number_size_range" formatted="false">最大為 1，例如 0.4、40 % 或 2/5，寬乘高如 0.5x0.25，或像素如 432x960</string>
 	<string name="number_too_large">%1$d × %2$d 超過此裝置支援的 %3$d</string>
 	<string name="number_set">設定</string>
 	<string name="number_other">其他…</string>
@@ -1693,7 +1693,7 @@
 	<string name="said_choice_twice">選項 %1$s 出現了兩次，選項依其文字儲存</string>
 	<string name="said_choices_two">choices= 至少需要兩個，請寫 choices=\"Street, Neon\"</string>
 	<string name="said_whole_format">format=%1$s：out 變數的型別（uint、uvec2 或 uvec4）本身已說明這一點；請移除</string>
-	<string name="said_write_scale">scale=%1$s 無效，請寫小數，例如 scale=0.5</string>
+	<string name="said_write_scale">scale=%1$s 無效，請寫小數，例如 scale=0.5，或寬乘高如 scale=0.5x0.25</string>
 	<string name="said_scale_digits">scale=%1$s 的小數位超過六位</string>
 	<string name="said_scale_range">scale=%1$s 須大於 0 且不超過 1，其他尺寸請用 size=WIDTHxHEIGHT</string>
 	<string name="said_write_size">size=%1$s 無效，請寫 size=WIDTHxHEIGHT（如 size=256x256），或寫沿用其尺寸的通道 size=\"matter.frag\"</string>

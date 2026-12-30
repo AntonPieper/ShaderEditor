@@ -492,6 +492,65 @@ public class BuildingLineTest {
 		read.countDown();
 	}
 
+	// A folder with its main.frag at its root is a project of its own, in
+	// no folder that could name it.
+	@Test
+	public void aFolderOpenedIsNamedAsItWillBe() throws IOException {
+		File folder = new File(RuntimeEnvironment.getApplication()
+				.getFilesDir(), "Aurora");
+		folder.mkdirs();
+		Files.write(new File(folder, "main.frag").toPath(),
+				"void main() {}\n".getBytes(StandardCharsets.UTF_8));
+		var id = new AtomicReference<String>();
+		new Projects(RuntimeEnvironment.getApplication()).openDirectory(folder,
+				opened -> id.set(opened.id()));
+		Screens.until("folder", () -> id.get() != null);
+		var read = new CountDownLatch(1);
+		hold(read);
+		((ProjectFileManager) ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files"))
+				.open(id.get(), ProjectPath.parse("main.frag").value(), false);
+		assertEquals("Aurora", name());
+		read.countDown();
+	}
+
+	// The sheet's actions take the file that is open.
+	@Test
+	public void theSheetNamesWhatItsActionsTake() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(100));
+		assertEquals("two.frag", name());
+		assertEquals("one.frag", ((FileNameView) screen.get()
+				.findViewById(R.id.sheet_name)).getName());
+		read.countDown();
+		Screens.until("two.frag is named over its actions", () ->
+				"two.frag".equals(((FileNameView) screen.get()
+						.findViewById(R.id.sheet_name)).getName()));
+	}
+
+	@Test
+	public void nothingRunsAndTheReadFailsEndsTheWord() {
+		shownNotPrepared();
+		ProjectFileManager files = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		Object built = files.build();
+		int before = engine().requested();
+		Screens.untilJust("prepared", () -> files.build() != built);
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("none.frag");
+		Screens.untilJust("plan", () -> engine().requested() != before);
+		((ShaderViewManager) ReflectionHelpers.getField(screen.get(),
+				"shaderViewManager")).showNothing();
+		read.countDown();
+		Screens.untilOnClock("none.frag fails",
+				() -> !name().equals("none.frag"));
+		assertNotEquals(building(), line());
+	}
+
 	// two.frag was said while it was read; its text shows, its build is
 	// still prepared.
 	private int shownNotPrepared() {

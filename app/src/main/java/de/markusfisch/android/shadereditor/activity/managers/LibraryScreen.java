@@ -2955,11 +2955,12 @@ public final class LibraryScreen implements ShaderScreen {
 		String tapped = opening != null && files.reads(opening.path())
 				? opening.name() : null;
 		if (!open.hasText()) {
-			frame.showOpen(tapped != null ? tapped : open.getTitle(),
+			frame.showOpen(open.getTitle(),
 					open instanceof NothingOpen none &&
 							none.state() == OpenState.MOVING
 							? activity.getString(R.string.library_moving)
 							: null, List.of(), false);
+			frame.showTapped(tapped);
 			return;
 		}
 		// Where the shaders are files, one of the database was not moved.
@@ -2967,12 +2968,13 @@ public final class LibraryScreen implements ShaderScreen {
 				shaderManager.getSelectedShaderId() > 0
 				? activity.getString(R.string.library_not_moved_line)
 				: open.getSubtitle();
-		String name = tapped != null ? tapped : edited != null
+		String name = edited != null
 				? edited.called(edited.getPath())
 				: open.getTitle();
 		// Beside its own name the folder of a main file says nothing.
 		frame.showOpen(name, name.equals(subtitle) ? null : subtitle,
 				open.getShorterSubtitles(), edited != null && edited.isStuck());
+		frame.showTapped(tapped);
 	}
 
 	// The snackbar's action, some time after it was offered: what runs may

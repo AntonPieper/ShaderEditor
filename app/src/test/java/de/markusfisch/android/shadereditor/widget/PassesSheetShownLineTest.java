@@ -1,6 +1,13 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import de.markusfisch.android.shadereditor.project.RenderPlan;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
+import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.Shadows;
+import android.widget.ListView;
+import android.view.ViewGroup;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNull;
 
 import android.app.Application;
@@ -65,6 +72,52 @@ public class PassesSheetShownLineTest {
 		// Heard whole.
 		assertEquals("Showing " + name,
 				String.valueOf(ViewCompat.getAccessibilityPaneTitle(line())));
+	}
+
+	@Test
+	@Config(sdk = 35, qualifiers = "w360dp-h640dp")
+	public void atTheLargestFontEverySizeIsReadWhole() {
+		open(2, "a.frag", "main.frag");
+		var file = ProjectPath.of("a.frag");
+		var row = new RunningPasses.Row(file, RunningPasses.Kind.PASS, false,
+				true, List.of(), List.of(), null, List.of(),
+				new RunningPasses.SizeLine(file, 1, false,
+						new RenderPlan.Scale(.5, .25), 0, 0, null), 0, 1);
+		ReflectionHelpers.callInstanceMethod(sheet, "chooseSize",
+				ClassParameter.from(View.class, line()),
+				ClassParameter.from(RunningPasses.Row.class, row));
+		idle();
+		var popup = Shadows.shadowOf(RuntimeEnvironment.getApplication())
+				.getLatestPopupWindow();
+		var list = find((ViewGroup) popup.getContentView());
+		list.measure(View.MeasureSpec.makeMeasureSpec(popup.getWidth(),
+				View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(
+				5000, View.MeasureSpec.EXACTLY));
+		list.layout(0, 0, popup.getWidth(), 5000);
+		assertTrue(list.getChildCount() > 3);
+		for (int i = 0; i < list.getChildCount(); ++i) {
+			var text = (TextView) list.getChildAt(i);
+			assertTrue(text.getText().toString(), text.getLineCount() <= 2);
+			for (int k = 0; k < text.getLineCount(); ++k) {
+				assertEquals(text.getText().toString(), 0,
+						text.getLayout().getEllipsisCount(k));
+			}
+		}
+	}
+
+	private static ListView find(ViewGroup group) {
+		if (group instanceof ListView list) {
+			return list;
+		}
+		for (int i = 0; i < group.getChildCount(); ++i) {
+			if (group.getChildAt(i) instanceof ViewGroup child) {
+				ListView list = find(child);
+				if (list != null) {
+					return list;
+				}
+			}
+		}
+		return null;
 	}
 
 	@Test

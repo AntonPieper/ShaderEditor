@@ -20,11 +20,12 @@ import android.transition.TransitionManager;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
-import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.animation.Interpolator;
+import android.widget.CheckedTextView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -36,7 +37,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.content.res.AppCompatResources;
-import androidx.appcompat.widget.PopupMenu;
+import androidx.appcompat.widget.ListPopupWindow;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.content.ContextCompat;
 import androidx.core.util.Consumer;
@@ -2645,8 +2646,6 @@ public final class PassesSheet {
 			@NonNull RunningPasses.Row row) {
 		var line = row.sizeLine();
 		var render = renderSize();
-		var menu = new PopupMenu(activity, anchor);
-		var items = menu.getMenu();
 		var scales = new ArrayList<RenderPlan.Scale>();
 		if (line.fixed()) {
 			scales.add(null);
@@ -2656,7 +2655,8 @@ public final class PassesSheet {
 		for (double offered : PassFactLine.SCALES) {
 			scales.add(new RenderPlan.Scale(offered));
 		}
-		int current = 0;
+		int current = -1;
+		var words = new ArrayList<String>();
 		for (int i = 0; i < scales.size(); ++i) {
 			var scale = scales.get(i);
 			boolean is = scale == null || !line.fixed() &&
@@ -2665,20 +2665,17 @@ public final class PassesSheet {
 			var size = scale == null
 					? new RenderPlan.Size(line.width(), line.height())
 					: RenderPlan.Target.share(scale, line.of()).size(render);
-			items.add(1, i, i, scale == null
-					? activity.getString(R.string.passes_size,
-					size.width(), size.height())
+			// The pixels break only as a whole.
+			String pixels = activity.getString(R.string.passes_size,
+					size.width(), size.height()).replace(' ', '\u00a0');
+			words.add(scale == null ? pixels
 					: activity.getString(R.string.passes_size_choice,
 					PassFactLine.scale(scale, line.of()), size.width(),
-					size.height()))
-					.setChecked(is);
+					size.height()).replace(" × ", "\u00a0×\u00a0"));
 		}
-		items.setGroupCheckable(1, true, true);
-		items.add(Menu.NONE, scales.size(), scales.size(),
-				R.string.number_other);
+		words.add(activity.getString(R.string.number_other));
 		int was = current;
-		menu.setOnMenuItemClickListener(item -> {
-			int chosen = item.getItemId();
+		showSizes(anchor, words, was, chosen -> {
 			if (chosen == scales.size()) {
 				MenuFocus.keep();
 				typeSize(line);
@@ -2686,11 +2683,67 @@ public final class PassesSheet {
 				resize(row.file(),
 						PassLine.scaleProperty(scales.get(chosen)));
 			}
-			return true;
+		});
+	}
+
+	// Drawn as a menu of Android's but with words that wrap: at large text
+	// a size does not fit in a line. The last is no size.
+	private void showSizes(@NonNull View anchor, @NonNull List<String> words,
+			int checked, @NonNull Consumer<Integer> chosen) {
+		var rows = new ArrayAdapter<String>(activity,
+				android.R.layout.simple_list_item_single_choice, words) {
+			@Override
+			public int getViewTypeCount() {
+				return 2;
+			}
+
+			@Override
+			public int getItemViewType(int position) {
+				return position < getCount() - 1 ? 0 : 1;
+			}
+
+			@NonNull
+			@Override
+			public View getView(int position, @Nullable View row,
+					@NonNull ViewGroup parent) {
+				if (row == null) {
+					row = activity.getLayoutInflater().inflate(
+							getItemViewType(position) == 0 ? android.R.layout
+									.simple_list_item_single_choice
+									: android.R.layout.simple_list_item_1,
+							parent, false);
+				}
+				((TextView) row).setText(getItem(position));
+				if (row instanceof CheckedTextView box) {
+					box.setChecked(position == checked);
+				}
+				return row;
+			}
+		};
+		var popup = new ListPopupWindow(activity, null,
+				androidx.appcompat.R.attr.popupMenuStyle);
+		popup.setAnchorView(anchor);
+		popup.setAdapter(rows);
+		// As wide as the widest row, and never wider than the screen.
+		var metrics = activity.getResources().getDisplayMetrics();
+		var parent = new FrameLayout(activity);
+		int width = Math.round(196 * metrics.density);
+		for (int i = 0; i < rows.getCount(); ++i) {
+			View row = rows.getView(i, null, parent);
+			row.measure(View.MeasureSpec.UNSPECIFIED,
+					View.MeasureSpec.UNSPECIFIED);
+			width = Math.max(width, row.getMeasuredWidth());
+		}
+		popup.setContentWidth(Math.min(width,
+				metrics.widthPixels - Math.round(32 * metrics.density)));
+		popup.setModal(true);
+		popup.setOnItemClickListener((list, row, at, id) -> {
+			popup.dismiss();
+			chosen.accept(at);
 		});
 		Runnable back = MenuFocus.opened(anchor);
-		menu.setOnDismissListener(closed -> back.run());
-		menu.show();
+		popup.setOnDismissListener(back::run);
+		popup.show();
 	}
 
 	// A row as it is read out: its file, what it says, what it reads,

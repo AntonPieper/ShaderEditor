@@ -867,7 +867,7 @@
 	<string name="number_quality_label">Anteil am Bildschirm</string>
 	<string name="number_size_label">Anteil oder Pixel</string>
 	<string name="number_quality_range" formatted="false">0.01 bis 2, als 0.4, 40 % oder 2/5</string>
-	<string name="number_size_range" formatted="false">Bis 1, als 0.4, 40 % oder 2/5, oder Pixel wie 432x960</string>
+	<string name="number_size_range" formatted="false">Bis 1, als 0.4, 40 % oder 2/5, Breite mal Höhe wie 0.5x0.25, oder Pixel wie 432x960</string>
 	<string name="number_too_large">%1$d × %2$d ist mehr als die %3$d, die dieses Gerät erlaubt</string>
 	<string name="number_set">Festlegen</string>
 	<string name="number_other">Andere…</string>
@@ -1749,7 +1749,7 @@
 	<string name="said_choice_twice">Die Auswahl %1$s gibt es zweimal, eine Auswahl wird nach ihrem Wort gemerkt</string>
 	<string name="said_choices_two">choices= braucht mindestens zwei, schreib choices=\"Street, Neon\"</string>
 	<string name="said_whole_format">format=%1$s: Das sagt schon der Typ der out-Variablen, uint, uvec2 oder uvec4; entferne es</string>
-	<string name="said_write_scale">Ungültig: scale=%1$s; schreib eine Dezimalzahl, etwa scale=0.5</string>
+	<string name="said_write_scale">Ungültig: scale=%1$s; schreib eine Dezimalzahl, etwa scale=0.5, oder Breite mal Höhe wie scale=0.5x0.25</string>
 	<string name="said_scale_digits">scale=%1$s hat mehr als sechs Nachkommastellen</string>
 	<string name="said_scale_range">scale=%1$s muss größer als 0 und höchstens 1 sein, für andere Größen nimm size=WIDTHxHEIGHT</string>
 	<string name="said_write_size">Ungültig: size=%1$s; schreib size=WIDTHxHEIGHT, etwa size=256x256, oder den Pass, dessen Größe es übernimmt, size=\"matter.frag\"</string>

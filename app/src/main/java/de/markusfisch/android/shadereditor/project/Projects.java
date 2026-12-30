@@ -1052,6 +1052,13 @@ public final class Projects {
 		return key != null && key.equals(examplesId);
 	}
 
+	// What the list of recents calls the place of the session id, null for
+	// one it does not have. Reads two small files.
+	public String shownName(String id) {
+		Recent recent = sessions.recent(id);
+		return recent != null ? recent.shownName() : null;
+	}
+
 	// Null while isLibrary() is false for every key.
 	public String libraryKey() {
 		return libraryId;

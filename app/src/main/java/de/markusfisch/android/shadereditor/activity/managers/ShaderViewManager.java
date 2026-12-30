@@ -553,7 +553,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		if (tapped != null) {
 			tapped = null;
 			opened.untold = false;
-			if (shaderView.getEngine().requested() == 0 ||
+			// Where nothing shows, no build is waited for either.
+			if (!showsPicture() ||
+					shaderView.getEngine().requested() == 0 ||
 					hasShaderSettled()) {
 				end(false);
 			}
