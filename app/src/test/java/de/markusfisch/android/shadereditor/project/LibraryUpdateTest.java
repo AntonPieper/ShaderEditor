@@ -515,6 +515,20 @@ public class LibraryUpdateTest {
 	}
 
 	@Test
+	public void aCopyTheManifestNamesNoLibraryForIsToldWithItsKind()
+			throws Exception {
+		open(shader(""), GLOW, GLOW);
+		put("Sunset/shader-project.json", "{}");
+		try {
+			compare(null);
+			fail("compared");
+		} catch (LibraryAdding.Refused e) {
+			assertEquals(Said.of(Said.Kind.NAMES_NO_LIBRARY,
+					"Sunset/shader-project.json"), e.said());
+		}
+	}
+
+	@Test
 	public void whatItNeedsNowComesAlong() throws Exception {
 		open(shader(""), GLOW, "#include <hash/hash.glsl>\n" + GLOW);
 		LibraryUpdate.Compared compared = compare();

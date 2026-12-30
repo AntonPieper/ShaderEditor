@@ -1536,6 +1536,16 @@
 	<string name="said_folder_closed">папку закрыли</string>
 	<string name="said_out_of_memory">это не помещается в память</string>
 	<string name="said_nothing_created">в этой папке ничего нельзя создать</string>
+	<string name="said_not_open_in_editor">не открыт в редакторе</string>
+	<string name="said_not_a_shader">%1$s — не шейдер</string>
+	<string name="said_not_in_project">Этот файл не входит ни в один проект: main.frag или shader-project.json делает свою папку проектом</string>
+	<string name="said_names_no_library">%1$s не называет для этого ни одной вашей библиотеки</string>
+	<string name="said_folder_loading">папка ещё загружается, повторите попытку</string>
+	<string name="said_storage_no_answer">хранилище не ответило</string>
+	<string name="said_move_needs_android_7">для перемещения нужен Android 7</string>
+	<string name="said_storage_would_not_delete">не удаётся удалить</string>
+	<string name="said_app_storage_not_written">не удаётся записать в память приложения</string>
+	<string name="said_too_many_to_send">это больше %1$s файлов</string>
 	<string name="said_no_room_to_copy">для копирования не хватает места</string>
 	<string name="said_not_listed_name">не удаётся прочитать содержимое %1$s</string>
 	<string name="said_name_not_copied">%1$s: такое имя скопировать нельзя</string>

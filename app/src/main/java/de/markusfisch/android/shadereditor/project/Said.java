@@ -208,6 +208,18 @@ public record Said(Kind kind, List<Object> values) {
 		FOLDER_CLOSED("the folder was closed"),
 		OUT_OF_MEMORY("it does not fit into memory"),
 		NOTHING_CREATED("nothing can be created in this folder"),
+		// Refusals that were told in English alone.
+		NOT_OPEN_IN_EDITOR("not open in the editor"),
+		NOT_A_SHADER("%1$s is no shader"),
+		NOT_IN_PROJECT("This file is in no project: a main.frag or " +
+				"shader-project.json in a folder makes it one"),
+		NAMES_NO_LIBRARY("%1$s names no library of yours for it"),
+		FOLDER_LOADING("the folder is still loading, try again"),
+		STORAGE_NO_ANSWER("the storage did not answer"),
+		MOVE_NEEDS_ANDROID_7("moving needs Android 7"),
+		STORAGE_WOULD_NOT_DELETE("cannot delete"),
+		APP_STORAGE_NOT_WRITTEN("the app's storage cannot be written"),
+		TOO_MANY_TO_SEND("these are more than %1$s files"),
 		NO_ROOM_TO_COPY("there is no room to copy it"),
 		NOT_LISTED_NAME("%1$s cannot be listed"),
 		NAME_NOT_COPIED("%1$s: its name cannot be copied"),

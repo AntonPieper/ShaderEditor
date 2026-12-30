@@ -192,6 +192,26 @@ public final class SaidWords {
 			case FOLDER_CLOSED -> R.string.said_folder_closed;
 			case OUT_OF_MEMORY -> R.string.said_out_of_memory;
 			case NOTHING_CREATED -> R.string.said_nothing_created;
+			case NOT_OPEN_IN_EDITOR ->
+					R.string.said_not_open_in_editor;
+			case NOT_A_SHADER ->
+					R.string.said_not_a_shader;
+			case NOT_IN_PROJECT ->
+					R.string.said_not_in_project;
+			case NAMES_NO_LIBRARY ->
+					R.string.said_names_no_library;
+			case FOLDER_LOADING ->
+					R.string.said_folder_loading;
+			case STORAGE_NO_ANSWER ->
+					R.string.said_storage_no_answer;
+			case MOVE_NEEDS_ANDROID_7 ->
+					R.string.said_move_needs_android_7;
+			case STORAGE_WOULD_NOT_DELETE ->
+					R.string.said_storage_would_not_delete;
+			case APP_STORAGE_NOT_WRITTEN ->
+					R.string.said_app_storage_not_written;
+			case TOO_MANY_TO_SEND ->
+					R.string.said_too_many_to_send;
 			case NO_ROOM_TO_COPY -> R.string.said_no_room_to_copy;
 			case NOT_LISTED_NAME -> R.string.said_not_listed_name;
 			case NAME_NOT_COPIED -> R.string.said_name_not_copied;

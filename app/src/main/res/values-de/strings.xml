@@ -1462,6 +1462,16 @@
 	<string name="said_folder_closed">der Ordner wurde geschlossen</string>
 	<string name="said_out_of_memory">dafür reicht der Arbeitsspeicher nicht</string>
 	<string name="said_nothing_created">in diesem Ordner lässt sich nichts anlegen</string>
+	<string name="said_not_open_in_editor">nicht im Editor geöffnet</string>
+	<string name="said_not_a_shader">%1$s ist kein Shader</string>
+	<string name="said_not_in_project">Diese Datei gehört zu keinem Projekt: Eine main.frag oder shader-project.json macht ihren Ordner zu einem</string>
+	<string name="said_names_no_library">%1$s nennt dafür keine Bibliothek von dir</string>
+	<string name="said_folder_loading">der Ordner wird noch geladen, versuche es noch einmal</string>
+	<string name="said_storage_no_answer">der Speicher hat nicht geantwortet</string>
+	<string name="said_move_needs_android_7">zum Verschieben braucht es Android 7</string>
+	<string name="said_storage_would_not_delete">lässt sich nicht löschen</string>
+	<string name="said_app_storage_not_written">der Speicher der App lässt sich nicht beschreiben</string>
+	<string name="said_too_many_to_send">das sind mehr als %1$s Dateien</string>
 	<string name="said_no_room_to_copy">zum Kopieren ist nicht genug Platz</string>
 	<string name="said_not_listed_name">der Inhalt von %1$s lässt sich nicht lesen</string>
 	<string name="said_name_not_copied">%1$s: diesen Namen kann eine Kopie nicht tragen</string>

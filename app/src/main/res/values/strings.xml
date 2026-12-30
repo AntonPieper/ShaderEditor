@@ -1456,6 +1456,16 @@
 	<string name="said_folder_closed">the folder was closed</string>
 	<string name="said_out_of_memory">it does not fit into memory</string>
 	<string name="said_nothing_created">nothing can be created in this folder</string>
+	<string name="said_not_open_in_editor">not open in the editor</string>
+	<string name="said_not_a_shader">%1$s is no shader</string>
+	<string name="said_not_in_project">This file is in no project: a main.frag or shader-project.json in a folder makes it one</string>
+	<string name="said_names_no_library">%1$s names no library of yours for it</string>
+	<string name="said_folder_loading">the folder is still loading, try again</string>
+	<string name="said_storage_no_answer">the storage did not answer</string>
+	<string name="said_move_needs_android_7">moving needs Android 7</string>
+	<string name="said_storage_would_not_delete">cannot delete</string>
+	<string name="said_app_storage_not_written">the app\'s storage cannot be written</string>
+	<string name="said_too_many_to_send">these are more than %1$s files</string>
 	<string name="said_no_room_to_copy">there is no room to copy it</string>
 	<string name="said_not_listed_name">%1$s cannot be listed</string>
 	<string name="said_name_not_copied">%1$s: its name cannot be copied</string>

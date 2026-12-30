@@ -155,8 +155,8 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 			}
 		}
 		if (more.size() + needed.files().size() > MOST_FILES) {
-			throw new IOException("these are more than " + MOST_FILES +
-					" files");
+			throw new StoreProblem(ProjectStore.Refusal.FAILED,
+					Said.Kind.TOO_MANY_TO_SEND, String.valueOf(MOST_FILES));
 		}
 		return new ShareList(files, "", needed, List.of(), List.of(
 				new Line("", new ArrayList<>(more.keySet()), true,

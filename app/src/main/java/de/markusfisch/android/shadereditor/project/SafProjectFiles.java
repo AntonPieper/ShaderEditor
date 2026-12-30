@@ -665,7 +665,8 @@ public final class SafProjectFiles implements ProjectStore {
 			return Said.of(Said.Kind.NO_LONGER_THERE);
 		} else if (e instanceof IOException) {
 			return message != null
-					? Said.of(Said.Kind.IO_ERROR_SAYS, message)
+					? new Said(Said.Kind.IO_ERROR_SAYS,
+							List.of(Said.told(message)))
 					: Said.of(Said.Kind.IO_ERROR);
 		}
 		return message != null
