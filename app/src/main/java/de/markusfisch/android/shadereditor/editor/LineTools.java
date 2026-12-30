@@ -128,10 +128,18 @@ public final class LineTools {
 			case UP -> lines.add(lines.remove(0));
 			case DOWN -> lines.add(0, lines.remove(lines.size() - 1));
 		}
+		int moved = act == Act.UP ? -1 : act == Act.DOWN ? 1 : 0;
+		// Putting back the same text would still make a new selection, and
+		// the handles of the one before would go.
+		if (moved == 0 && lines.equals(old)) {
+			return false;
+		}
 		int revision = document.revision();
-		replace(from, to, old, lines,
-				act == Act.UP ? -1 : act == Act.DOWN ? 1 : 0, act);
-		return revision != document.revision();
+		Selection selection = document.selection();
+		replace(from, to, old, lines, moved, act);
+		// Past an equal line only the selection moves.
+		return revision != document.revision() ||
+				!selection.equals(document.selection());
 	}
 
 	// Puts lines in the place of old, those from from to to, and keeps the

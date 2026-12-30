@@ -2378,6 +2378,7 @@ public class CodeView extends View {
 			default:
 				if (dragging == DRAG_DROP) {
 					dragging = 0;
+					tellLines();
 				}
 				return true;
 		}

@@ -141,6 +141,13 @@ public class LineToolsTest {
 	}
 
 	@Test
+	public void movingPastAnEqualLineCounts() {
+		LineTools tools = tools("a\n|a");
+		assertTrue(tools.run(Act.UP));
+		assertEquals("|a\na", state());
+	}
+
+	@Test
 	public void outdentTakesOneStepAndNeverText() {
 		check("\t\t^a\n      b\nc|", Act.OUTDENT, "\t^a\n  b\nc|");
 		LineTools tools = tools("^a\nb|");

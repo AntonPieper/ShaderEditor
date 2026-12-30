@@ -10,6 +10,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -233,7 +234,8 @@ public final class MarkdownKeys {
 	}
 
 	private TextView letter(String letter) {
-		TextView button = button(new TextView(context));
+		// A button to TalkBack, with no style of the theme.
+		TextView button = button(new Button(context, null, 0));
 		button.setText(letter);
 		button.setTypeface(Typeface.DEFAULT_BOLD);
 		// A sign, as large as the others at every font size.

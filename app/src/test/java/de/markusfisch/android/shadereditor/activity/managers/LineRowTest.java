@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Bitmap;
@@ -191,6 +192,30 @@ public class LineRowTest {
 				KeyEvent.KEYCODE_SLASH, 0, KeyEvent.META_CTRL_ON));
 		assertFalse(code.editLines(LineTools.Act.DOWN));
 		assertEquals(text, text());
+	}
+
+	// The handles are drawn while what was touched is the selection.
+	@Test
+	public void anActThatChangesNothingKeepsTheHandles() throws Exception {
+		start();
+		code.getDocument().replace(0, code.getDocument().text().length(),
+				Text.of("a\nb\n\n\nc"));
+		idle();
+		for (LineTools.Act act : new LineTools.Act[]{LineTools.Act.OUTDENT,
+				LineTools.Act.UP, LineTools.Act.COMMENT,
+				LineTools.Act.INDENT}) {
+			// Comment and indent have nothing to do on blank lines.
+			boolean blank = act == LineTools.Act.COMMENT ||
+					act == LineTools.Act.INDENT;
+			select(blank ? 4 : 0, blank ? 6 : 3);
+			Document.Selection selected = code.getDocument().selection();
+			ReflectionHelpers.setField(code, "touched", selected);
+			assertFalse(act.name(), code.editLines(act));
+			idle();
+			assertSame(act.name(), selected, code.getDocument().selection());
+			assertSame(act.name(), selected,
+					ReflectionHelpers.getField(code, "touched"));
+		}
 	}
 
 	@Test
