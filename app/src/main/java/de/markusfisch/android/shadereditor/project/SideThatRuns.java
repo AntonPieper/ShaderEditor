@@ -26,6 +26,11 @@ record SideThatRuns(ProjectStore files) implements ProjectFiles {
 	}
 
 	@Override
+	public ProjectFiles walk() {
+		return new SideThatRuns(files.walk());
+	}
+
+	@Override
 	public Read read(ProjectPath path) {
 		return of(files, path, files.read(path));
 	}

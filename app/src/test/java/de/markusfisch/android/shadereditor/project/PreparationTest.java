@@ -1155,6 +1155,31 @@ public class PreparationTest {
 		return text.getBytes(StandardCharsets.UTF_8);
 	}
 
+	// A folder is listed once for a build and not for each of its files:
+	// 500 of them took seconds.
+	@Test
+	public void readsInOneWalk() {
+		MemoryProjectFiles walked = new MemoryProjectFiles()
+				.put("main.frag", lines(input("a.frag", "a"),
+						input("b.frag", "b"), MAIN))
+				.put("a.frag", MAIN)
+				.put("b.frag", lines("#include \"b.glsl\"", MAIN))
+				.put("b.glsl", "\n");
+		int[] walks = {0};
+		MemoryProjectFiles files = new MemoryProjectFiles() {
+			@Override
+			public ProjectStore walk() {
+				++walks[0];
+				return walked;
+			}
+		};
+		for (ProjectFiles each : List.of(files, new SideThatRuns(files))) {
+			assertEquals(List.of("a.frag", "b.frag", "main.frag"),
+					programFiles(prepare(each).plan()));
+		}
+		assertEquals(2, walks[0]);
+	}
+
 	private static String input(String source, String name) {
 		return "#pragma se input \"" + source + "\"\nuniform sampler2D " +
 				name + ";";
