@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import de.markusfisch.android.shadereditor.navigation.ProjectRow;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
+import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -56,10 +57,15 @@ final class RowFiles {
 
 	/**
 	 * What storage says of a file: whether its folder takes changes,
-	 * whether it can be moved, and whether it is one of the shader's own
-	 * folder.
+	 * whether it can be moved, whether it is one of the shader's own
+	 * folder, and the folder it is in where that is a copy of a library of
+	 * one's own, else null.
 	 */
-	record Can(boolean write, boolean movable, boolean own) {
+	record Can(boolean write, boolean movable, boolean own,
+			@Nullable ProjectPath copy) {
+		Can(boolean write, boolean movable, boolean own) {
+			this(write, movable, own, null);
+		}
 	}
 
 	/** Shows a file of the project in the editor; what runs stays. */
@@ -441,9 +447,24 @@ final class RowFiles {
 				writes.put(parent, write);
 			}
 			cans.put(path, new Can(write, Choosing.movable(write, path,
-					() -> walk.offers(path)), isIn(folder, path)));
+					() -> walk.offers(path)), isIn(folder, path),
+					copy(project, parent)));
 		}
 		return cans;
+	}
+
+	// folder, where it is lib/<name> and its shader has that from a library
+	// of one's own.
+	@Nullable
+	private static ProjectPath copy(@NonNull OpenProject project,
+			@NonNull String folder) {
+		if (folder.isEmpty()) {
+			return null;
+		}
+		ProjectPath at = ProjectPath.of(folder);
+		ProjectPath manifest = LibraryUpdate.manifestOf(at);
+		return manifest != null && LibraryUpdate.origin(
+				project.text(manifest), at.getFileName()) != null ? at : null;
 	}
 
 	// What was found for the file at first, unless another project's file

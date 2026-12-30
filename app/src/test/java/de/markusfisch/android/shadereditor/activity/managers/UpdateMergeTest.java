@@ -244,6 +244,39 @@ public class UpdateMergeTest {
 		assertFalse(row().contains(FILE));
 	}
 
+	// It was offered in the folder view of lib/noise alone.
+	@Test
+	public void theMenuOfMyLibrarysFileOffersToCompare() throws IOException {
+		write("Sun/shader-project.json",
+				"{\"libraries\": {\"noise\": \"../noise\"}}\n");
+		write("noise/noise.glsl", MINE);
+		runsTheLibrary();
+		String compare = screen.get().getString(R.string.library_compare);
+		Screens.until("the act", () -> titles(FILE).contains(compare));
+		assertFalse(titles("Sun/main.frag").contains(compare));
+	}
+
+	private List<String> titles(String path) {
+		Object rowFiles = ReflectionHelpers.getField(ReflectionHelpers.getField(
+				ReflectionHelpers.getField(ReflectionHelpers.getField(
+						screen.get(), "frame"), "extraKeysManager"), "files"),
+				"files");
+		if (rowFiles == null) {
+			return List.of();
+		}
+		List<List<Act>> groups = ReflectionHelpers.callInstanceMethod(rowFiles,
+				"acts", ClassParameter.from(ProjectPath.class,
+						ProjectPath.of(path)),
+				ClassParameter.from(boolean.class, false));
+		List<String> titles = new ArrayList<>();
+		for (List<Act> group : groups) {
+			for (Act act : group) {
+				titles.add(ReflectionHelpers.getField(act, "title").toString());
+			}
+		}
+		return titles;
+	}
+
 	// The paths of the files in the row over the code.
 	private List<String> row() {
 		Object keys = ReflectionHelpers.getField(ReflectionHelpers.getField(
