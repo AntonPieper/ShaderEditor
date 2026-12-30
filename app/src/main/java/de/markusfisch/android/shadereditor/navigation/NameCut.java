@@ -40,9 +40,11 @@ public final class NameCut {
 
 	/** The least of a file's name that still tells it: "blu….frag". */
 	public static String least(String name) {
-		int ending = name.lastIndexOf('.');
-		return ending > 3
-				? name.substring(0, 3) + ELLIPSIS + name.substring(ending)
+		// Without an ending its last signs tell it: "Mak…ers".
+		int tail = ending(name).length();
+		int end = name.length() - (tail > 0 ? tail : 3);
+		return end > 3
+				? name.substring(0, 3) + ELLIPSIS + name.substring(end)
 				: name;
 	}
 

@@ -390,6 +390,13 @@ public final class NewSheet {
 	@NonNull
 	private String name() {
 		String name = nameView.getText().toString().trim();
+		if (ending != null && !ending.isEmpty() && name.endsWith(ending)) {
+			// A typed ending wins over the one that stood in the field.
+			String stem = name.substring(0, name.length() - ending.length());
+			if (!stem.isEmpty() && Naming.shader(stem).equals(stem)) {
+				return stem;
+			}
+		}
 		return kind() == Kind.SHADER ? Naming.shader(name) : name;
 	}
 

@@ -50,6 +50,7 @@
 	<string name="git_merge_open">有尚未完成的合併</string>
 	<string name="git_changed_here">提取失敗：%s 在本機也有變更</string>
 	<string name="git_not_pulled_move">提取失敗：%s 擋住了。請先移動或重新命名它</string>
+	<string name="git_not_pulled_hidden">提取失敗：%s 擋住了。請用能顯示隱藏檔案的檔案管理器移動或重新命名它</string>
 	<plurals name="git_pulled">
 		<item quantity="other">已提取：%d 個檔案有變更</item>
 	</plurals>

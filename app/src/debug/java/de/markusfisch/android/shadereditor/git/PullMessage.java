@@ -265,8 +265,12 @@ final class PullMessage {
 					try {
 						Repo.Pulled done = Repo.merge(folder, unsaved);
 						if (!done.changed().isEmpty()) {
-							pull.unlisted = unlisted(Changes.look(folder,
-									unsaved), done.changed());
+							try {
+								pull.unlisted = unlisted(Changes.look(folder,
+										unsaved), done.changed());
+							} catch (Repo.Failure e) {
+								// What stopped the pull is still told.
+							}
 						}
 						return done;
 					} catch (Repo.Failure e) {
@@ -569,8 +573,12 @@ final class PullMessage {
 		}
 		List<String> changed = pull.pulled.changed();
 		if (pull.unlisted != null) {
-			return git.activity.getString(R.string.git_not_pulled_move,
-					pull.unlisted);
+			// The drawer lists no hidden file: it cannot be moved here.
+			boolean hidden = pull.unlisted.startsWith(".") ||
+					pull.unlisted.contains("/.");
+			return git.activity.getString(hidden
+					? R.string.git_not_pulled_hidden
+					: R.string.git_not_pulled_move, pull.unlisted);
 		} else if (changed.size() == 1) {
 			return git.activity.getString(R.string.git_changed_here,
 					changed.get(0));
