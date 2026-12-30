@@ -830,6 +830,11 @@
 	<string name="passes_playback">播放中的声音</string>
 	<string name="playback_why">此着色器显示手机正在播放的声音。为此 Android 会请求麦克风权限；麦克风不会被使用，也不会录音。</string>
 	<string name="passes_sound">声音</string>
+	<string name="sound_new">新建声音</string>
+	<string name="sound_open">打开声音</string>
+	<string name="sound_new_rationale">%1$s 会在新文件中得到一个轻柔的音调，该文件会打开以供修改</string>
+	<string name="sound_has">%1$s 已经有声音：%2$s</string>
+	<string name="sound_new_single">打开 %1$s 所在的文件夹，才能为它添加声音</string>
 	<string name="microphone_notes">音符</string>
 	<string name="microphone_notes_rationale">每个音符的响度，由低到高，来自 spectrum 库</string>
 	<string name="microphone_samples">采样</string>

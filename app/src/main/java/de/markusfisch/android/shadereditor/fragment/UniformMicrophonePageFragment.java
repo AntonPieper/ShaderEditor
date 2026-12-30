@@ -15,25 +15,36 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
+import de.markusfisch.android.shadereditor.editor.NewSound;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
- * Add to shader, Microphone or Sound: Notes, a pass of the bundled library
+ * Add to shader, Microphone or Sound: on Sound first New sound, or Open
+ * the sound, for the shader that runs; Notes, a pass of the bundled library
  * spectrum, which is added with it, and Samples, the samples as they are.
  * Listed where the file edited is a shader of a folder, else why not, as the
  * page Shaders says it.
  */
 public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 	private static final String WORD = "word";
+	// The keys of a row, and which row it is.
+	private static final String ROW = "row";
+	private static final String DEAD = "dead";
+	private static final String SOUND_ROW = "sound";
+	private static final String NOTES_ROW = "notes";
+	private static final String SAMPLES_ROW = "samples";
 
 	private FolderInputs folder;
 
@@ -59,14 +70,23 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 		layoutOnAttach(list);
 		// The passes of Notes are GLSL ES 3.00: said here, not by a build.
 		String unable = unable(view.getContext());
+		String word = requireArguments().getString(WORD, "");
+		List<Map<String, String>> rows = new ArrayList<>();
+		SimpleAdapter adapter = new SimpleAdapter(requireContext(), rows,
+				R.layout.row_preset, new String[]{"name", "rationale"},
+				new int[]{R.id.name, R.id.rationale});
+		list.setAdapter(adapter);
 		list.setOnItemClickListener((parent, row, position, id) -> {
-			if (position == 0 && unable != null) {
+			String picked = rows.get(position).get(ROW);
+			if (rows.get(position).get(DEAD) != null) {
 				return;
 			}
 			AddUniformActivity activity =
 					(AddUniformActivity) requireActivity();
-			String word = requireArguments().getString(WORD, "");
-			if (position == 0) {
+			if (SOUND_ROW.equals(picked)) {
+				activity.answer(new Intent().putExtra(
+						AddUniformActivity.SOUND, true));
+			} else if (NOTES_ROW.equals(picked)) {
 				activity.answer(new Intent().putExtra(
 						AddUniformActivity.LIBRARY, notes(word)));
 			} else {
@@ -80,27 +100,65 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 		folder.open(null, new FolderInputs.Listener() {
 			@Override
 			public void onFound(@NonNull List<ProjectPath> files) {
-				list.setAdapter(new SimpleAdapter(requireContext(), List.of(
-						Map.of("name", getString(R.string.microphone_notes),
-								"rationale", unable != null ? unable
-									: getString(
-											R.string.microphone_notes_rationale)),
-						Map.of("name", getString(R.string.microphone_samples),
-								"rationale", getString(
-										R.string.microphone_samples_rationale))),
-						R.layout.row_preset, new String[]{"name", "rationale"},
-						new int[]{R.id.name, R.id.rationale}));
+				rows.add(row(NOTES_ROW, getString(R.string.microphone_notes),
+						unable != null ? unable : getString(
+								R.string.microphone_notes_rationale),
+						unable != null));
+				rows.add(row(SAMPLES_ROW,
+						getString(R.string.microphone_samples), getString(
+								R.string.microphone_samples_rationale), false));
+				none.setVisibility(View.GONE);
+				adapter.notifyDataSetChanged();
 			}
 
 			@Override
 			public void onNone(@NonNull String why) {
-				if (folder.inputs() == null) {
+				if (folder.inputs() == null && rows.isEmpty()) {
 					none.setText(why);
 					none.setVisibility(View.VISIBLE);
 				}
 			}
 		});
+		// A shader is made to sound here, also from a file it includes.
+		if (HostDirective.SOUND.equals(word)) {
+			folder.running((project, running, text) -> {
+				rows.add(0, soundRow(project, running, text, unable));
+				none.setVisibility(View.GONE);
+				adapter.notifyDataSetChanged();
+			});
+		}
 		return view;
+	}
+
+	@NonNull
+	private Map<String, String> soundRow(@NonNull OpenProject project,
+			@NonNull ProjectPath running, @NonNull String text,
+			@Nullable String unable) {
+		ProjectPath sound = NewSound.in(text, running);
+		String name = running.getFileName();
+		String rationale = unable != null ? unable
+				: project.isSingleFile()
+				? getString(R.string.sound_new_single, name)
+				: sound != null
+				? getString(R.string.sound_has, name, sound.getFileName())
+				: getString(R.string.sound_new_rationale, name);
+		return row(SOUND_ROW, getString(sound != null
+						? R.string.sound_open : R.string.sound_new), rationale,
+				unable != null || project.isSingleFile());
+	}
+
+	// A dead row says why and takes no tap.
+	@NonNull
+	private static Map<String, String> row(@NonNull String row,
+			@NonNull String name, @NonNull String rationale, boolean dead) {
+		Map<String, String> values = new HashMap<>();
+		values.put(ROW, row);
+		values.put("name", name);
+		values.put("rationale", rationale);
+		if (dead) {
+			values.put(DEAD, row);
+		}
+		return values;
 	}
 
 	/** The pass of Notes for that word, as LibraryAdding names it. */

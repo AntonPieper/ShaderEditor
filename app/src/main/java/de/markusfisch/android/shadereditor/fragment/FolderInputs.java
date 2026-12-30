@@ -46,6 +46,12 @@ final class FolderInputs {
 		List<ProjectPath> from(List<OpenProject.Item> items);
 	}
 
+	interface Running {
+		/** The shader that runs, and its text now. */
+		void onRunning(@NonNull OpenProject project,
+				@NonNull ProjectPath running, @NonNull String text);
+	}
+
 	/** What the walk finds. */
 	interface Listener {
 		/** More files of the folder, as the page chose them. */
@@ -112,6 +118,25 @@ final class FolderInputs {
 			} else if (!walk.isShutdown()) {
 				listener.onNone(context.getString(R.string.inputs_unread));
 			}
+		});
+	}
+
+	/** Tell done of the shader that runs, if the folder has one. */
+	void running(@NonNull Running done) {
+		ExecutorService walk = this.walk;
+		projects.look(key, opened -> {
+			OpenProject found = opened.project();
+			ProjectPath running = found != null ? found.running() : null;
+			if (running == null || walk.isShutdown()) {
+				return;
+			}
+			found.load(running, ProjectStore.UNKNOWN, problem -> {
+				Document document = found.document(running);
+				if (document != null && !walk.isShutdown()) {
+					done.onRunning(found, running,
+							document.text().toString());
+				}
+			});
 		});
 	}
 
