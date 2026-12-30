@@ -20,6 +20,9 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
@@ -60,6 +63,13 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	private static final int TAIL_MILLIS = 100;
 	// What is left for the end of the file, and for everybody else.
 	private static final long SPACE = 32L << 20;
+
+	// From open() until the file is written. The view lets go of a film that
+	// ends, and Android's codecs know their callback only weakly: without
+	// this a garbage collection takes encoders and file from under who
+	// still writes, which ends the process (seen on Android 16).
+	private static final Set<Film> MAKING =
+			Collections.synchronizedSet(new HashSet<>());
 
 	private final FilmSize size;
 	private final String encoder;
@@ -201,6 +211,7 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 
 	/** Main thread. Opens the encoders, then runs opened on any thread. */
 	public void open(@NonNull Runnable opened) {
+		MAKING.add(this);
 		handler.post(() -> {
 			try {
 				openEncoders();
@@ -543,6 +554,7 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		// The view lets go of it.
 		end.run();
 		thread.quitSafely();
+		MAKING.remove(this);
 	}
 
 	// Whether that made a file that plays. Android 6 does not say that the
