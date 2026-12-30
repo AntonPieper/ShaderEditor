@@ -910,8 +910,9 @@ final class PassGraph {
 		}
 	}
 
-	// The shader se sound names in the file that runs: its inputs
-	// are pictures and its own block before. A pass that another reads
+	// The shader se sound names in the file that runs: its inputs are
+	// pictures, texts, its own block before and passes of the picture, which
+	// are drawn for it where nothing else reads them. A pass that another reads
 	// keeps its own line for when it runs itself.
 	private void findSound() {
 		HostDirectives.Reference from = entry.source != null
@@ -991,14 +992,12 @@ final class PassGraph {
 			Said why = notInASound(node, input);
 			if (why != null) {
 				error(input.file(), input.line(), why);
-			} else if (input.as() != null && input.source() != null &&
-					pictures.contains(input.source())) {
-				error(input.file(), input.line(),
-						pictureAs(input.as(), input.source()));
 			}
-			Node self = input.isSelf() ? node : null;
-			node.inputs.add(new Edge(input, self, check(node, input, self)));
-			node.history |= self != null;
+			Node producer = why != null ? null : input.isSelf() ? node
+					: source(input.source(), input.file(), input.line(), input);
+			node.inputs.add(new Edge(input, producer,
+					check(node, input, producer)));
+			node.history |= producer == node;
 		}
 		sayAtTheInclude(node.source, problems);
 		addBackbuffer(node);
@@ -1032,22 +1031,15 @@ final class PassGraph {
 			return Said.of(Said.Kind.SOUND_HEARS_IT, input.word());
 		} else if (input.texture() == TextureKind.EXTERNAL) {
 			return Said.of(Said.Kind.SOUND_NO_CAMERA_IT);
-		} else if (input.source() == null) {
+		} else if (input.source() == null || input.readsText()) {
 			return null;
+		} else if (node.file.equals(input.source())) {
+			return Said.of(Said.Kind.READS_ITSELF_PREVIOUS,
+					input.source().toString());
 		}
-		ProjectFiles.Read read = files.read(input.source());
-		if (!(read instanceof ProjectFiles.Content content)) {
-			return CapturedFiles.said(input.source(), read);
-		}
-		FileKind kind = FileKind.of(content.bytes());
-		if (kind == FileKind.PICTURE) {
-			pictures.add(input.source());
-			return null;
-		} else if (kind == FileKind.TEXT && input.readsText()) {
-			texts.add(input.source());
-			return null;
-		}
-		return Said.of(Said.Kind.SOUND_NO_PASSES);
+		// The picture finished last is the only one there is.
+		return input.frame() != null
+				? Said.of(Said.Kind.SOUND_PASS_FRAME) : null;
 	}
 
 	// The file at path, null for none, when one is there, readable or not.
@@ -1463,6 +1455,14 @@ final class PassGraph {
 		Deque<Node> queue = new ArrayDeque<>();
 		entry.perFrame = true;
 		queue.add(entry);
+		if (sound != null) {
+			for (Edge edge : sound.inputs) {
+				if (edge.producer != null && edge.producer != sound) {
+					edge.producer.perFrame = true;
+					queue.add(edge.producer);
+				}
+			}
+		}
 		while (!queue.isEmpty()) {
 			Node drawn = queue.remove();
 			if (drawn.window != null && !drawn.window.perFrame) {

@@ -119,6 +119,25 @@ final class PlanSupport {
 		return errors;
 	}
 
+	// Of a sound: what it reads of the passes of plan, the picture's, with a
+	// linear filter their format has not.
+	@NonNull
+	static List<ProjectDiagnostic> refusalsOfSound(@NonNull RenderPlan plan,
+			@NonNull TargetFormats formats) {
+		var errors = new ArrayList<ProjectDiagnostic>();
+		for (var input : plan.sound().plan().passes().get(0).inputs()) {
+			var source = input.source();
+			if (source.kind() == Source.Kind.DRAWN &&
+					(isLinear(input.sampling()) || blendsLevels(plan, input)) &&
+					!filters(plan, source, formats)) {
+				errors.add(error(Said.of(Said.Kind.LINEAR_INPUT,
+						input.uniform(), describe(plan, source),
+						linear(plan, source)), input.file(), input.line()));
+			}
+		}
+		return errors;
+	}
+
 	// Why an output, of whole numbers or not, cannot start as source.
 	@Nullable
 	private static Said startsAs(@NonNull RenderPlan plan, boolean whole,

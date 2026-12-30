@@ -420,6 +420,12 @@ public final class ShaderEngine {
 	private volatile boolean forTimes;
 	private long lastTimes;
 	private final AtomicInteger steps = new AtomicInteger();
+	// How often a frame was asked for as something changed. GL thread: how
+	// often before the last one, and until when a picture that rests is the
+	// same, drawn again only as its sound did not have it.
+	private final AtomicInteger asks = new AtomicInteger();
+	private int asksSeen;
+	private long sameUntil = Long.MIN_VALUE;
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private volatile boolean restartsAgain;
 	private volatile boolean restartsAnyway;
@@ -1054,6 +1060,8 @@ public final class ShaderEngine {
 	}
 
 	private void drawNextFrame() {
+		// Before anything is read that is set first and then asked for.
+		int asks = this.asks.get();
 		if (hidden) {
 			hidden = false;
 			cameBack = true;
@@ -1259,6 +1267,9 @@ public final class ShaderEngine {
 		if (draw == Playback.Draw.PRESENT) {
 			build.present(renderPipeline, inputs.getSurfaceWidth(),
 					inputs.getSurfaceHeight(), shownPass);
+			if (build.owes()) {
+				requestRender();
+			}
 			build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),
 					lookView);
 			tellValue(build);
@@ -1277,6 +1288,11 @@ public final class ShaderEngine {
 		frame.soundSample = sound.heard(draw, soundSeconds(frame));
 		// Once for every program the frame draws.
 		sources.update(now);
+		// Not where something was asked for until here, which this frame may
+		// have; nor is the next, which may have it first.
+		build.drawSame(this.asks.get() == asksSeen && now < sameUntil);
+		asksSeen = asks;
+		sameUntil = Long.MIN_VALUE;
 		// Watched, the pictures are read from the textures: drawing to the
 		// screen would draw the running pass a second time for them.
 		var watcher = watching.get();
@@ -1326,6 +1342,10 @@ public final class ShaderEngine {
 				requestRender();
 			}
 		}
+		if (paused && build.owes()) {
+			// Until its sound has this frame, which the next ones present.
+			requestRender();
+		}
 		look(build, now);
 		long unseen = watch(build, now, draw != Playback.Draw.FRAME ||
 				swap != Playback.Swap.NONE || pauseChanged);
@@ -1342,13 +1362,17 @@ public final class ShaderEngine {
 			// the frame a touch began in, and a lifted finger is in one.
 			// And until it is known what the passes take, or that the
 			// GPU cannot tell.
-			boolean again = first || build.holds() || cameToRest ||
-					!still ||
+			boolean again = first || build.holds() ||
+					cameToRest || !still ||
 					(frame.touchBegan || frame.lifted > 0) &&
 							reads.contains(Change.TOUCH);
 			again |= look.isBusy();
 			long next = Math.min(nextLook(build, now),
 					Change.next(reads, now, frame.time, wall, speed));
+			if (!again) {
+				sameUntil = next;
+				again = build.owes();
+			}
 			boolean waiting = timer.isWaiting();
 			forTimes = !again && (waiting || unseen < next);
 			pacer.onFrameDue(again || waiting ? now : Math.min(unseen, next));
@@ -1812,6 +1836,7 @@ public final class ShaderEngine {
 	private void changed(@NonNull Change change) {
 		stirred = true;
 		if (reads.contains(change)) {
+			asks.incrementAndGet();
 			unsettled = 0;
 		}
 		var keep = keeping;
@@ -2028,7 +2053,10 @@ public final class ShaderEngine {
 		tellOrientation(next.orientation());
 		next.setOwnSound(sound);
 		sound.setRead(next.readsOwnSound());
-		sound.show(shown.shader().shader(), samePicture);
+		if (drawing != null) {
+			next.handOnAsBefore(drawing);
+		}
+		sound.show(shown.shader().shader(), samePicture, next.handedOn());
 		tellSound();
 		built = errors;
 		if (!host.hasPlayback()) {
@@ -2056,6 +2084,7 @@ public final class ShaderEngine {
 			return true;
 		}
 		var errors = new ArrayList<ProjectDiagnostic>();
+		var handedOn = build.handedOn();
 		int width = inputs.getRenderWidth();
 		int height = inputs.getRenderHeight();
 		var allocation = goesOn
@@ -2066,6 +2095,9 @@ public final class ShaderEngine {
 		} else if (allocation != ShaderSwap.Allocation.MADE) {
 			report(shaders.currentRevision(), errors);
 			endCurrentWithoutTargets();
+		} else if (build.handedOn() != handedOn) {
+			sound.show(shaders.currentRevision().shader().shader(), true,
+					build.handedOn());
 		}
 		return true;
 	}
@@ -2341,6 +2373,7 @@ public final class ShaderEngine {
 	}
 
 	private void requestRender() {
+		asks.incrementAndGet();
 		var requester = renderRequester;
 		if (requester != null) {
 			requester.run();

@@ -86,8 +86,10 @@ final class EngineSound implements SoundTexture.Samples {
 	}
 
 	// When this shader draws. A new build of the same picture and sound
-	// goes on from the sample heard.
-	synchronized void show(@NonNull PlanShader shader, boolean samePicture) {
+	// goes on from the sample heard. copies is what it reads of the passes of
+	// the picture, if anything.
+	synchronized void show(@NonNull PlanShader shader, boolean samePicture,
+			@Nullable PassCopies copies) {
 		var preparation = shader.preparation();
 		var plan = preparation.plan();
 		var sound = plan != null ? plan.sound() : null;
@@ -108,10 +110,13 @@ final class EngineSound implements SoundTexture.Samples {
 			maker.setRead(read && !hidden);
 			maker.setRests(stands, sourcesPaused);
 		}
+		if (copies != null) {
+			copies.setOnWanted(told);
+		}
 		maker.offer(new SoundMaker.Offer(new PlanShader(new Preparation(
 				sound.plan(), List.of(), List.of(), preparation.files()),
-				1f, shader.textureFix(), shader.tunings(), null), sound,
-				restarts));
+				1f, shader.textureFix(), shader.tunings(), null), plan,
+				copies, restarts));
 		if (starts) {
 			maker.start();
 		}
@@ -120,7 +125,7 @@ final class EngineSound implements SoundTexture.Samples {
 	// Nothing draws any more.
 	synchronized void end() {
 		if (maker != null) {
-			maker.player.end();
+			maker.end();
 			maker = null;
 		}
 	}

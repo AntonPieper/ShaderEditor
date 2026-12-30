@@ -1883,7 +1883,9 @@
 	<string name="said_sound_all_heard">A sound cannot read all that was heard; the block of samples before is se input self frame=previous</string>
 	<string name="said_sound_hears_it">A sound cannot read the %1$s, which would hear it; read it in a pass of the picture</string>
 	<string name="said_sound_no_camera_it">A sound cannot read the camera, remove it</string>
-	<string name="said_sound_no_passes">A sound reads pictures and texts but no passes; the block of samples before is se input self frame=previous</string>
+	<string name="said_sound_pass_frame">A sound reads the picture finished last, remove frame=</string>
+	<string name="said_sound_reads_black">%1$s reads black in a sound: this device does not hand on what a pass draws</string>
+	<string name="said_sound_reads_large">%1$s is %2$s KB of the %3$s KB this sound reads of a frame, and it can read %4$s KB: read it through a smaller pass</string>
 	<string name="said_is_model">%1$s is a model, which this version does not use yet; it cannot be an input</string>
 	<string name="said_without_quotes">%1$s (the %2$s is read without quotes)</string>
 	<string name="said_neither">%1$s is neither a picture (PNG, JPEG) nor text</string>
