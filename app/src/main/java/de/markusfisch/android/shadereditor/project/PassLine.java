@@ -41,7 +41,7 @@ public final class PassLine {
 	/** The property that makes a pass scale its project's size. */
 	@NonNull
 	public static String scaleProperty(@NonNull RenderPlan.Scale scale) {
-		return "scale=" + scale;
+		return "scale=" + scale.written();
 	}
 
 	/**

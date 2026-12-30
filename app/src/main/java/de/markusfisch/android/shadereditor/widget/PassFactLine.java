@@ -180,7 +180,7 @@ final class PassFactLine {
 	@NonNull
 	static String scale(@NonNull RenderPlan.Scale scale) {
 		return offers(scale) ? "1/" + Math.round(1 / scale.x())
-				: scale.toString();
+				: scale.written();
 	}
 
 	/** The same of the pass whose size it is a share of, null for the screen. */

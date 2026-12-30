@@ -577,10 +577,16 @@ public record RenderPlan(
 			this(both, both);
 		}
 
-		/** As it is written: 0.5 for both, or 0.5x0.25. */
+		/** As a line says it: 0.5 for both, or 0.5x0.25. */
+		public String written() {
+			return x == y ? decimal(x) : decimal(x) + "x" + decimal(y);
+		}
+
+		// In a plan's text, which BuildRecordTest compares, one number
+		// for both reads as that number.
 		@Override
 		public String toString() {
-			return x == y ? decimal(x) : decimal(x) + "x" + decimal(y);
+			return x == y ? String.valueOf(x) : x + "x" + y;
 		}
 
 		private static String decimal(double share) {
