@@ -35,43 +35,49 @@ public final class WholeTabLayout extends TabLayout {
 			setTabMode(MODE_SCROLLABLE);
 			super.onMeasure(widthSpec, heightSpec);
 		}
-		if (getTabMode() != MODE_FIXED) {
-			showThereAreMore(widthSpec, heightSpec);
+		if (getTabMode() == MODE_FIXED) {
+			return;
+		}
+		// From the widths as Material measures them.
+		if (setLeastWidths(null, 0)) {
+			super.onMeasure(widthSpec, heightSpec);
+		}
+		int[] widths = new int[getTabCount()];
+		int wider = widerToCutOne(widths);
+		if (wider > 0 && setLeastWidths(widths, wider)) {
+			super.onMeasure(widthSpec, heightSpec);
 		}
 	}
 
-	private void showThereAreMore(int widthSpec, int heightSpec) {
-		int count = getTabCount();
-		if (count == 0) {
-			return;
-		} else if (least < 0) {
-			least = getTabAt(0).view.getMinimumWidth();
-		}
-		boolean widened = false;
-		for (int i = 0; i < count; ++i) {
+	// Each tab's least width is widths' and wider more, or what Material
+	// set where widths is null. Returns whether that changed one.
+	private boolean setLeastWidths(int[] widths, int wider) {
+		boolean changed = false;
+		for (int i = 0; i < getTabCount(); ++i) {
 			View tab = getTabAt(i).view;
-			widened |= tab.getMinimumWidth() != least;
-			tab.setMinimumWidth(least);
+			if (least < 0) {
+				least = tab.getMinimumWidth();
+			}
+			int width = widths == null ? least : widths[i] + wider;
+			if (tab.getMinimumWidth() != width) {
+				tab.setMinimumWidth(width);
+				changed = true;
+			}
 		}
-		if (widened) {
-			super.onMeasure(widthSpec, heightSpec);
-		}
-		int[] widths = new int[count];
-		float[] names = new float[count];
-		for (int i = 0; i < count; ++i) {
+		return changed;
+	}
+
+	// Fills widths with the tabs' and returns what wider says of them.
+	private int widerToCutOne(int[] widths) {
+		float[] names = new float[widths.length];
+		for (int i = 0; i < widths.length; ++i) {
 			widths[i] = getTabAt(i).view.getMeasuredWidth();
 			Layout name = nameOf(getTabAt(i));
 			names[i] = name == null ? 0 : name.getLineWidth(0);
 		}
-		int wider = wider(widths, names, getMeasuredWidth() -
-				getPaddingLeft() - getPaddingRight(), Math.round(
-				MOST_WIDER * getResources().getDisplayMetrics().density));
-		if (wider > 0) {
-			for (int i = 0; i < count; ++i) {
-				getTabAt(i).view.setMinimumWidth(widths[i] + wider);
-			}
-			super.onMeasure(widthSpec, heightSpec);
-		}
+		return wider(widths, names, getMeasuredWidth() - getPaddingLeft() -
+				getPaddingRight(), Math.round(MOST_WIDER *
+				getResources().getDisplayMetrics().density));
 	}
 
 	/**
