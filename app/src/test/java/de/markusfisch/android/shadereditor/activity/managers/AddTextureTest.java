@@ -266,22 +266,33 @@ public class AddTextureTest extends DrawerOnScreen {
 		assertTrue(new File(folder, "textures/noise.png").isFile());
 	}
 
-	// The folder's listings are kept: the build finds the copy all the
-	// same.
+	// The line is there and its picture was not: no text changes, and the
+	// build finds the copy all the same.
 	@Test
-	public void theBuildFindsTheCopy() throws Exception {
-		pick(SHADER);
+	public void theBuildFindsTheMissingPicture() throws Exception {
+		open("Meins.frag", "#pragma se input \"textures/noise.png\"\n" +
+				"uniform sampler2D noise;\nvoid main() {\n" +
+				"\tgl_FragColor = texture2D(noise, vec2(0.));\n}\n");
+		Screens.until("the missing picture", () -> problems().contains(
+				"noise.png"));
 		add(2, "noise");
-		assertReads("textures/noise.png");
-		Database.getInstance(RuntimeEnvironment.getApplication())
-				.getDataSource().texture.insertTexture("other",
-						Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888));
-		add(2, "other");
-		Screens.until("the second line",
-				() -> text().contains("textures/other.png"));
+		Screens.until("a build with it", () -> !problems().contains(
+				"noise.png"));
+	}
+
+	// The drawer had the folder listed before there was a textures folder.
+	@Test
+	public void theDrawerListsTheCopy() throws Exception {
+		open("Meins.frag", SHADER);
+		openDrawer();
+		assertFalse(names().toString(), names().contains("textures"));
+		add(2, "noise");
+		Screens.until("the folder's row", () -> names().contains("textures"));
+	}
+
+	private String problems() {
 		work();
-		String problems = open().getProject().diagnostics().toString();
-		assertFalse(problems, problems.contains(".png"));
+		return open().getProject().diagnostics().toString();
 	}
 
 	// A folder picked with the system, holding main.frag of text.
