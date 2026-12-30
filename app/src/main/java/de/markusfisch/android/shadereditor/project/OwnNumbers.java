@@ -72,6 +72,11 @@ public final class OwnNumbers {
 		return new OwnNumbers(controls, values, texts);
 	}
 
+	/** What was chosen, for a copy to keep where no text says it. */
+	Map<Control.Key, double[]> values() {
+		return values;
+	}
+
 	/** As fast as the clock goes: 1 where nothing was chosen. */
 	float speed() {
 		return ChosenValues.speed(values);

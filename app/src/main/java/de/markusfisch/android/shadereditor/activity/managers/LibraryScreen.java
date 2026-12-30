@@ -303,6 +303,7 @@ public final class LibraryScreen implements ShaderScreen {
 				@NonNull List<Control> controls,
 				@NonNull Map<Control.Key, double[]> values,
 				@NonNull Runnable refused) {
+			looks.tuned(shader);
 			holds.projects().setChosen(shader.folder(), shader.path(),
 					controls, values, problem -> {
 				if (problem != null) {
@@ -2613,6 +2614,11 @@ public final class LibraryScreen implements ShaderScreen {
 					passes.setProblems(List.of());
 					frame.setProblems(List.of());
 				}
+			}
+
+			@Override
+			public void onAdjusted(boolean open) {
+				looks.adjusted(open);
 			}
 
 			@Override
