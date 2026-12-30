@@ -278,12 +278,20 @@ public class WorldTest {
 			copy(from);
 		}
 
+		// The window's size changes, and what is of it is stretched.
+		boolean turns;
+
 		private void copy(@NonNull GlTexture2D from) {
 			var into = Objects.requireNonNull(target(0));
-			assertEquals(from.getWidth(), into.getWidth());
-			assertEquals(from.getHeight(), into.getHeight());
+			int width = from.getWidth();
+			int height = from.getHeight();
+			if (!turns) {
+				assertEquals(width, into.getWidth());
+				assertEquals(height, into.getHeight());
+			}
 			var source = pixels.get(from.getId());
-			paint(into, (x, y, c) -> source[(y * from.getWidth() + x) * 4 + c]);
+			paint(into, (x, y, c) -> source[(y * height / into.getHeight() *
+					width + x * width / into.getWidth()) * 4 + c]);
 		}
 
 		@Nullable

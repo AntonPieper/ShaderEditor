@@ -208,6 +208,18 @@ public record Said(Kind kind, List<Object> values) {
 		FOLDER_CLOSED("the folder was closed"),
 		OUT_OF_MEMORY("it does not fit into memory"),
 		NOTHING_CREATED("nothing can be created in this folder"),
+		// Refusals that were told in English alone.
+		NOT_OPEN_IN_EDITOR("not open in the editor"),
+		NOT_A_SHADER("%1$s is no shader"),
+		NOT_IN_PROJECT("This file is in no project: a main.frag or " +
+				"shader-project.json in a folder makes it one"),
+		NAMES_NO_LIBRARY("%1$s names no library of yours for it"),
+		FOLDER_LOADING("the folder is still loading, try again"),
+		STORAGE_NO_ANSWER("the storage did not answer"),
+		MOVE_NEEDS_ANDROID_7("moving needs Android 7"),
+		STORAGE_WOULD_NOT_DELETE("the storage refused"),
+		APP_STORAGE_NOT_WRITTEN("the app's storage cannot be written"),
+		TOO_MANY_TO_SEND("these are more than %1$s files"),
 		NO_ROOM_TO_COPY("there is no room to copy it"),
 		NOT_LISTED_NAME("%1$s cannot be listed"),
 		NAME_NOT_COPIED("%1$s: its name cannot be copied"),
@@ -246,6 +258,8 @@ public record Said(Kind kind, List<Object> values) {
 				"%1$s"),
 		NEEDS_FIRST("%1$s needs %2$s. Open %3$s and add %2$s to it first"),
 		LINE_WRONG("%1$s line %2$s: %3$s; correct that line"),
+		// As LINE_WRONG, where the reason says what to do.
+		LINE_SAYS("%1$s line %2$s: %3$s"),
 		SAVE_FIRST("%1$s has unsaved changes; save it first"),
 		OUTSIDE_LIBRARY("%1$s line %2$s names a file that is not part of the " +
 				"library; change that line"),
@@ -970,8 +984,8 @@ public record Said(Kind kind, List<Object> values) {
 		WORLD_WHOLE("The window moves by %1$s pixels, so that the smaller " +
 				"passes of its size move by whole ones: size= and " +
 				"world= need multiples of %1$s"),
-		WORLD_NAMED("%1$s, which another pass takes its size from, is not " +
-				"a whole number of pixels: size= needs multiples of %2$s"),
+		WORLD_NAMED("%1$s, which another pass takes its size from, has to " +
+				"be a whole number of pixels: size= needs multiples of %2$s"),
 		WINDOW_PASS("window= needs another pass of one pixel, size=1x1, " +
 				"with one output, out highp uvec2: the lower left corner. " +
 				"%1$s is none"),
@@ -1037,8 +1051,13 @@ public record Said(Kind kind, List<Object> values) {
 				"it; read " +
 				"it in a pass of the picture"),
 		SOUND_NO_CAMERA_IT("A sound cannot read the camera, remove it"),
-		SOUND_NO_PASSES("A sound reads pictures and texts but no passes; the block of " +
-				"samples before is se input self frame=previous"),
+		SOUND_PASS_FRAME("A sound reads the picture finished last, remove " +
+				"frame="),
+		SOUND_READS_BLACK("%1$s reads black in a sound: this device does " +
+				"not hand on what a pass draws"),
+		SOUND_READS_LARGE("%1$s is %2$s KB of the %3$s KB this sound reads " +
+				"of a frame, and it can read %4$s KB: read it through a " +
+				"smaller pass"),
 		IS_MODEL("%1$s is a model, which this version does not use yet; " +
 				"it cannot be an input"),
 		WITHOUT_QUOTES("%1$s (the %2$s is read without quotes)"),
@@ -1213,6 +1232,26 @@ public record Said(Kind kind, List<Object> values) {
 		MANIFEST_KEY("Unknown key \"%1$s\""),
 		MANIFEST_ENTRY("\"entry\" must be a string, found %1$s"),
 		MANIFEST_LIBRARY("Library \"%1$s\": name it author/name@version or by a path that begins with ../"),
+		MANIFEST_VERSION("Unsupported projectVersion %1$s, this app reads " +
+				"version 1; update the app; if no newer app wrote this, " +
+				"write 1"),
+		MANIFEST_ENTRY_PATH("Invalid entry: %1$s"),
+		MANIFEST_LIBRARIES("\"libraries\" must be an object, found %1$s; " +
+				"write \"name\": \"source\" pairs between { and }"),
+		MANIFEST_FOLDER("\"%1$s\" is not the name of a folder in lib/; " +
+				"use a plain folder name, not hidden"),
+		MANIFEST_LIBRARY_TWICE("Duplicate library \"%1$s\"; delete one of the two " +
+				"entries"),
+		MANIFEST_KEY_TWICE("Duplicate key \"%1$s\"; delete one of the two"),
+		MANIFEST_NESTED("It is nested too deeply; remove some brackets"),
+		MANIFEST_CONTROL("Control character in string; remove it or close the " +
+				"quote"),
+		MANIFEST_ESCAPE("Invalid escape sequence in string; write \\\\ for a " +
+				"backslash"),
+		MANIFEST_END("The file ends too early; add what is missing"),
+		MANIFEST_LIST_COMMA("Expected ',' or ']'"),
+		STORAGE_DID_NOT_RENAME("the storage did not rename it to %1$s"),
+		STORAGE_DID_NOT_MOVE("the storage did not move it"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 
@@ -1263,6 +1302,19 @@ public record Said(Kind kind, List<Object> values) {
 	@Override
 	public String toString() {
 		return english();
+	}
+
+	/** Whether this sentence of a manifest names its own next step. */
+	boolean namesItsStep() {
+		return switch (kind) {
+			case MANIFEST_VERSION, MANIFEST_LIBRARIES, MANIFEST_FOLDER,
+					MANIFEST_LIBRARY, MANIFEST_LIBRARY_TWICE,
+					MANIFEST_KEY_TWICE, MANIFEST_NESTED, MANIFEST_CONTROL,
+					MANIFEST_ESCAPE, MANIFEST_END, PATH_BACKSLASH -> true;
+			case MANIFEST_ENTRY_PATH ->
+					((Said) values.get(0)).namesItsStep();
+			default -> false;
+		};
 	}
 
 	/** This without what a button says where one is offered. */

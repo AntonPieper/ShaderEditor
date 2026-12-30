@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.Context;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
@@ -67,6 +68,10 @@ public class ShaderView extends GLSurfaceView {
 		}
 	}
 
+	// What a shader set as text belongs to; its runtime is told by identity.
+	private record TextOwner(@NonNull String text) {
+	}
+
 	/** Hears that a touch held back from the shader goes on to it. */
 	public interface HandedOn {
 		void heard(boolean sideways);
@@ -85,12 +90,20 @@ public class ShaderView extends GLSurfaceView {
 	// The newest shader request that waits to be prepared.
 	private final AtomicReference<Runnable> waiting = new AtomicReference<>();
 	private ShaderEngine engine;
+	private ContextEngineHost host;
 	private PictureCover cover;
+	// Of a screen whose engine lasts over a turn.
+	@Nullable
+	private LastingEngine lasting;
 	// What the runtime of the shader set last belongs to.
 	@Nullable
 	private volatile Object runtimeOwner;
-	// Written by the context factory on the GL thread.
+	// Written by the context factory on the GL thread; 0 for the context of
+	// the view before, which has all that was made in it.
 	private int contextVersion = 2;
+	// Whether the GL thread ends because the view goes, not for a context
+	// that was lost.
+	private volatile boolean goes;
 	private int requestedRenderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY;
 	private boolean paused;
 	// Nothing of the picture is in sight, so it stands as if paused.
@@ -155,6 +168,30 @@ public class ShaderView extends GLSurfaceView {
 		init(context, GLSurfaceView.RENDERMODE_CONTINUOUSLY);
 	}
 
+	/**
+	 * Go on with the engine of the screen before, which lasts there, or leave
+	 * this one for the next. First of all, as the engine of before is not the
+	 * one this view was made with. Returns whether what was set last on it
+	 * drew already.
+	 */
+	public boolean lastIn(@NonNull LastingEngine lasting) {
+		this.lasting = lasting;
+		if (lasting.engine == null || lasting.host == null) {
+			lasting.engine = engine;
+			lasting.host = host;
+			return false;
+		}
+		engine = lasting.engine;
+		// Of a screen that was never in sight, whose view tells nothing.
+		engine.leaveScreen();
+		host = lasting.host;
+		host.moveTo(getContext(), cover);
+		connect();
+		setRenderMode(requestedRenderMode);
+		applyStop();
+		return engine.isSettled();
+	}
+
 	/** As yieldTo, for a sheet the picture goes on under. */
 	public void holdCover(boolean moving) {
 		cover.hold(moving);
@@ -197,7 +234,9 @@ public class ShaderView extends GLSurfaceView {
 	// Run on the GL thread before what pauses it or takes its surface.
 	private void keepState() {
 		if (surface) {
-			queueEvent(engine::keepState);
+			queueEvent(lasting != null && getContext() instanceof Activity a &&
+					a.isChangingConfigurations()
+					? engine::endScreen : engine::keepState);
 		}
 	}
 
@@ -279,6 +318,10 @@ public class ShaderView extends GLSurfaceView {
 		super.onAttachedToWindow();
 		getViewTreeObserver().addOnPreDrawListener(cover);
 		engine.onAttached();
+		goes = false;
+		if (lasting != null) {
+			lasting.shown = true;
+		}
 		attached = true;
 		applyRenderMode();
 	}
@@ -286,10 +329,17 @@ public class ShaderView extends GLSurfaceView {
 	@Override
 	protected void onDetachedFromWindow() {
 		getViewTreeObserver().removeOnPreDrawListener(cover);
+		goes = true;
 		super.onDetachedFromWindow();
 		waiting.set(null);
 		main.removeCallbacks(edgeTimeUp);
 		edge.drop();
+		if (lasting != null && lasting.leave()) {
+			engine.leaveScreen();
+			host.leaveScreen();
+			// What the screen that ended still says reaches nobody.
+			engine = new ShaderEngine(host);
+		}
 		engine.onDetached();
 		// A detached view asks for no frames, nor keeps its callback,
 		// which would keep the view.
@@ -485,8 +535,11 @@ public class ShaderView extends GLSurfaceView {
 			@NonNull String text,
 			float quality,
 			long runtimeNanos) {
-		var owner = new Object();
+		var owner = new TextOwner(text);
 		runtimeOwner = owner;
+		if (engine.goesOn(owner, quality)) {
+			return;
+		}
 		// Thumbnails and quality changes from now on are of this shader.
 		int request = engine.request();
 		// Converting reads the textures it names from the database.
@@ -744,20 +797,10 @@ public class ShaderView extends GLSurfaceView {
 
 	private void init(Context context, int renderMode) {
 		cover = new PictureCover(this);
-		engine = new ShaderEngine(new ContextEngineHost(context, cover));
-		engine.setRenderRequester(this::requestRender);
-		engine.setPacer(new ShaderEngine.Pacer() {
-			@Override
-			public void onPace(int fps, boolean rests) {
-				main.post(() -> setPace(frameRateLimit, fps, rests));
-			}
-
-			@Override
-			public void onFrameDue(long at) {
-				main.post(() -> drawAt(at));
-			}
-		});
+		host = new ContextEngineHost(context, cover);
+		engine = new ShaderEngine(host);
 		engine.setCompileHint(new MissingSemicolonHint());
+		connect();
 
 		// On some devices it's important to setEGLContextClientVersion()
 		// even if the docs say it's not used when setEGLContextFactory()
@@ -772,7 +815,9 @@ public class ShaderView extends GLSurfaceView {
 		setRenderer(new Renderer() {
 			@Override
 			public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-				engine.onContextCreated(contextVersion);
+				if (contextVersion > 0) {
+					engine.onContextCreated(contextVersion);
+				}
 			}
 
 			@Override
@@ -788,10 +833,31 @@ public class ShaderView extends GLSurfaceView {
 		setRenderMode(renderMode);
 	}
 
+	// The engine asks this view for frames.
+	private void connect() {
+		engine.setRenderRequester(this::requestRender);
+		engine.setPacer(new ShaderEngine.Pacer() {
+			@Override
+			public void onPace(int fps, boolean rests) {
+				main.post(() -> setPace(frameRateLimit, fps, rests));
+			}
+
+			@Override
+			public void onFrameDue(long at) {
+				main.post(() -> drawAt(at));
+			}
+		});
+	}
+
 	private class ContextFactory implements GLSurfaceView.EGLContextFactory {
 		@Override
 		public EGLContext createContext(EGL10 egl, EGLDisplay display,
 				EGLConfig eglConfig) {
+			EGLContext before = lasting != null ? lasting.take(egl) : null;
+			if (before != null) {
+				contextVersion = 0;
+				return before;
+			}
 			int EGL_CONTEXT_CLIENT_VERSION = 0x3098;
 			EGLContext context = egl.eglCreateContext(display, eglConfig,
 					EGL10.EGL_NO_CONTEXT, new int[]{
@@ -804,6 +870,7 @@ public class ShaderView extends GLSurfaceView {
 				contextVersion = 3;
 				return context;
 			}
+			contextVersion = 2;
 			return egl.eglCreateContext(display, eglConfig,
 					EGL10.EGL_NO_CONTEXT, new int[]{
 							EGL_CONTEXT_CLIENT_VERSION,
@@ -815,7 +882,10 @@ public class ShaderView extends GLSurfaceView {
 		@Override
 		public void destroyContext(EGL10 egl, EGLDisplay display,
 				EGLContext context) {
-			egl.eglDestroyContext(display, context);
+			if (!goes || lasting == null ||
+					!lasting.keep(egl, display, context)) {
+				egl.eglDestroyContext(display, context);
+			}
 		}
 	}
 }

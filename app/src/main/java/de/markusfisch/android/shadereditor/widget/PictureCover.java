@@ -36,6 +36,13 @@ final class PictureCover implements ViewTreeObserver.OnPreDrawListener {
 		this.picture = picture;
 	}
 
+	/** Main thread. Goes on for what watched the picture of before. */
+	void goOnFrom(@NonNull PictureCover before) {
+		covered = before.covered;
+		changed = before.changed;
+		before.changed = null;
+	}
+
 	/** Any thread. */
 	@NonNull
 	int[] covered() {
@@ -47,11 +54,14 @@ final class PictureCover implements ViewTreeObserver.OnPreDrawListener {
 	Runnable watch(@NonNull Runnable changed) {
 		this.changed = changed;
 		picture.postInvalidate();
-		return () -> {
-			if (this.changed == changed) {
-				this.changed = null;
-			}
-		};
+		return () -> unwatch(changed);
+	}
+
+	/** Any thread. */
+	void unwatch(@NonNull Runnable changed) {
+		if (this.changed == changed) {
+			this.changed = null;
+		}
 	}
 
 	/** Main thread. Take whether what covers is on its way. */

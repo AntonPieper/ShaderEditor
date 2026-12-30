@@ -82,6 +82,11 @@ final class PlanPass {
 	// Of bindings.sounds: one texture that two inputs may read with
 	// different settings.
 	private int[] soundSamplers;
+	// Of bindings.drawn, and where a sound gets them; null for black.
+	@Nullable
+	private int[] drawnSamplers;
+	@Nullable
+	PassCopies copies;
 
 	private PlanPass(
 			@NonNull GlDevice device,
@@ -518,6 +523,11 @@ final class PlanPass {
 		for (int i = 0; i < passSamplers.length; ++i) {
 			passSamplers[i] = device.createSampler(passes.get(i).sampling());
 		}
+		var drawn = bindings.drawn;
+		drawnSamplers = new int[drawn.size()];
+		for (int i = 0; i < drawnSamplers.length; ++i) {
+			drawnSamplers[i] = device.createSampler(drawn.get(i).sampling());
+		}
 		var sounds = bindings.sounds;
 		soundSamplers = new int[sounds.size()];
 		for (int i = 0; i < soundSamplers.length; ++i) {
@@ -563,27 +573,10 @@ final class PlanPass {
 				device.applySampling(unit, texture, binding.sampling());
 			}
 		}
-		var passes = bindings.passes;
-		for (int i = 0; i < passes.size(); ++i) {
-			var binding = passes.get(i);
-			int unit = binding.sampler().unit();
-			var texture = outputs.get(unit, binding.pass(),
-					binding.location(), binding.frame());
-			var sampling = binding.sampling();
-			// A target without the mipmaps it is read with, where the
-			// device cannot make them: its base filter, not black.
-			boolean base = sampling.mipmap() != Mipmap.NONE &&
-					texture != null && !texture.hasMipmaps();
-			if (texture == null) {
-				continue;
-			} else if (passSamplers != null && !base) {
-				device.bindTexture(unit, texture);
-				device.bindSampler(unit, passSamplers[i]);
-			} else {
-				device.applySampling(unit, texture, base
-						? sampling.withoutMipmap()
-						: sampling);
-			}
+		bind(bindings.passes, passSamplers, outputs);
+		if (copies != null) {
+			bind(bindings.drawn, drawnSamplers, (unit, pass, location, frame) ->
+					copies.get(pass, location));
 		}
 		var heard = bindings.sounds;
 		for (int i = 0; i < heard.size(); ++i) {
@@ -610,6 +603,31 @@ final class PlanPass {
 		device.useProgram(program);
 	}
 
+	private void bind(@NonNull List<PlanBindings.PassBinding> passes,
+			@Nullable int[] samplers, @NonNull Outputs outputs) {
+		for (int i = 0; i < passes.size(); ++i) {
+			var binding = passes.get(i);
+			int unit = binding.sampler().unit();
+			var texture = outputs.get(unit, binding.pass(),
+					binding.location(), binding.frame());
+			var sampling = binding.sampling();
+			// A target without the mipmaps it is read with, where the
+			// device cannot make them: its base filter, not black.
+			boolean base = sampling.mipmap() != Mipmap.NONE &&
+					texture != null && !texture.hasMipmaps();
+			if (texture == null) {
+				continue;
+			} else if (samplers != null && !base) {
+				device.bindTexture(unit, texture);
+				device.bindSampler(unit, samplers[i]);
+			} else {
+				device.applySampling(unit, texture, base
+						? sampling.withoutMipmap()
+						: sampling);
+			}
+		}
+	}
+
 	// The pixel a probe of the fragment shader stands for (ValueProbe), once
 	// bound.
 	void setPixel(int x, int y) {
@@ -631,6 +649,9 @@ final class PlanPass {
 		for (var binding : bindings.passes) {
 			device.bindSampler(binding.sampler().unit(), 0);
 		}
+		for (var binding : bindings.drawn) {
+			device.bindSampler(binding.sampler().unit(), 0);
+		}
 		for (var binding : bindings.sounds) {
 			device.bindSampler(binding.sampler().unit(), 0);
 		}
@@ -647,6 +668,10 @@ final class PlanPass {
 		if (soundSamplers != null) {
 			device.deleteSamplers(soundSamplers);
 		}
+		if (drawnSamplers != null) {
+			device.deleteSamplers(drawnSamplers);
+		}
+		drawnSamplers = null;
 		samplers = null;
 		passSamplers = null;
 		soundSamplers = null;
@@ -654,6 +679,7 @@ final class PlanPass {
 
 	void discard() {
 		program.invalidate();
+		drawnSamplers = null;
 		samplers = null;
 		passSamplers = null;
 		soundSamplers = null;

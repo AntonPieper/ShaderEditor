@@ -563,7 +563,6 @@ public class StateGoesOnTest extends StateFixture {
 			show(text, 3);
 			engine.continuePlan(open, 1f, "main.frag", List.of(), null);
 			frames(drawn);
-			pause();
 			var before = engine.drawn("main.frag");
 			turn().setPlan(text, 1f, "main.frag", before);
 			// The panel opens there again.
@@ -586,7 +585,6 @@ public class StateGoesOnTest extends StateFixture {
 		engine = engine();
 		show(fixed, 3);
 		engine.setPlan(fixed, 1f, "main.frag", null);
-		pause();
 		var drawn = engine.drawn("main.frag");
 		turn().setPlan(fixed, 1f, "main.frag", drawn);
 		frame();
@@ -599,19 +597,17 @@ public class StateGoesOnTest extends StateFixture {
 		var fixed = sim("#pragma se pass size=4x2");
 		show(fixed, 3);
 		engine.restart();
-		pause();
 		var drawn = engine.drawn("main.frag");
 		turn().setPlan(fixed, 1f, "main.frag", drawn);
 		frame();
 		assertEquals(0f, last("state")[2], 0f);
 	}
 
-	// Nor does the next turn bring it back.
+	// The next turn goes on with the run that began then.
 	@Test
 	public void anotherFileFirstAfterATurnStartsAnew() {
 		var fixed = sim("#pragma se pass size=4x2");
 		show(fixed, 3);
-		pause();
 		var drawn = engine.drawn("main.frag");
 		turn().setPlan(sim("// b"), 1f, "b.frag", null);
 		frame();
@@ -620,7 +616,7 @@ public class StateGoesOnTest extends StateFixture {
 		assertEquals(0f, last("state")[2], 0f);
 		turn().setPlan(fixed, 1f, "main.frag", drawn);
 		frame();
-		assertEquals(0f, last("state")[2], 0f);
+		assertEquals(1f, last("state")[2], 0f);
 	}
 
 	@Test
@@ -651,7 +647,6 @@ public class StateGoesOnTest extends StateFixture {
 	public void aRunAfterATurnStartsAnew() {
 		var fixed = sim("#pragma se pass size=4x2");
 		show(fixed, 3);
-		pause();
 		var drawn = engine.drawn("main.frag");
 		turn().setPlan(fixed, 1f, "main.frag", drawn);
 		frame();
@@ -703,7 +698,6 @@ public class StateGoesOnTest extends StateFixture {
 	@Test
 	public void homeAndBackAfterATurnGoesOn() {
 		show(sim(""), 3);
-		pause();
 		var drawn = engine.drawn("main.frag");
 		turn().setPlan(sim(""), 1f, "main.frag", drawn);
 		frames(5);
@@ -723,7 +717,6 @@ public class StateGoesOnTest extends StateFixture {
 		show(fixed, 3);
 		var broken = prepare("main.frag", "#include \"gone\"\n");
 		engine.setPlan(broken, 1f, "main.frag", null);
-		pause();
 		var drawn = engine.drawn("main.frag");
 		turn().setPlan(broken, 1f, "main.frag", drawn);
 		frame();
@@ -739,7 +732,6 @@ public class StateGoesOnTest extends StateFixture {
 	@Test
 	public void aWorldThatStartedAnewStaysAnew() {
 		show(sim(""), 3);
-		pause();
 		var drawn = engine.drawn("main.frag");
 		turn().setPlan(sim(""), 1f, "main.frag", drawn);
 		frames(10);
@@ -758,7 +750,6 @@ public class StateGoesOnTest extends StateFixture {
 	@Test
 	public void anotherFileDropsAStateThatDidNotFit() {
 		show(sim(""), 3);
-		pause();
 		var drawn = engine.drawn("main.frag");
 		turn().setPlan(sim(""), 1f, "main.frag", drawn);
 		frame();
@@ -790,30 +781,6 @@ public class StateGoesOnTest extends StateFixture {
 		int from = device.draws.size();
 		frame();
 		assertEquals(anew, device.draws.size() - from);
-	}
-
-	// A turn makes another view and engine, which take what was drawn.
-	@Test
-	public void theNextEngineTakesItOnce() {
-		show(sim("#pragma se pass size=1024x1024\n#pragma se output format=rgba16f"), 3);
-		pause();
-		var drawn = engine.drawn("main.frag");
-		// Two textures of 8 MB would be read, one is kept, and the files.
-		assertTrue(drawn.bytes() >= 1024 * 1024 * 8);
-		assertTrue(drawn.bytes() < 1024 * 1024 * 9);
-		engine = engine();
-		engine.onContextCreated(glesVersion);
-		engine.onSurfaceChanged(4, 8);
-		engine.setPlan(sim("#pragma se pass size=1024x1024\n#pragma se output format=rgba16f"),
-				1f, "main.frag", drawn);
-		frame();
-		assertEquals(3f, last("state")[2], 0f);
-		// Taken: nothing is held for another.
-		assertTrue(drawn.bytes() < 1024 * 1024);
-		engine.setPlan(sim("#pragma se pass size=1024x1024\n#pragma se output format=rgba16f"),
-				1f, "main.frag", drawn);
-		frame();
-		assertEquals(0f, last("state")[2], 0f);
 	}
 
 	@Test

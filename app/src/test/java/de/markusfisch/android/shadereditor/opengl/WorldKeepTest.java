@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.opengl;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -18,9 +20,16 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
+import java.util.AbstractList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
@@ -52,6 +61,12 @@ public class WorldKeepTest {
 	private Keep keep;
 	private Screen screen;
 	private KeepLook look;
+	// Whether there is no memory to read a page of the world.
+	private boolean noMemory;
+	private volatile boolean noHeap;
+	// Run as a page is read from the storage.
+	private Runnable reading;
+	private boolean loading;
 
 	@Before
 	public void setUp() throws Exception {
@@ -81,8 +96,41 @@ public class WorldKeepTest {
 				return ProjectPath.of("main.frag");
 			}
 		};
-		return new Keep(readOnly ? KeptStorage.readOnly(shader)
-				: new KeptStorage(shader));
+		Keep.Storage storage = readOnly ? KeptStorage.readOnly(shader)
+				: new KeptStorage(shader);
+		return new Keep(mayLackMemory(storage));
+	}
+
+	// storage, but with noMemory no page of a world can be read: what the
+	// lists name is read, pages are what no list names.
+	@NonNull
+	private Keep.Storage mayLackMemory(@NonNull Keep.Storage storage) {
+		var named = new HashSet<Object>();
+		return (Keep.Storage) Proxy.newProxyInstance(
+				Keep.Storage.class.getClassLoader(),
+				new Class<?>[]{Keep.Storage.class}, (proxy, method, args) -> {
+					if (reading != null && method.getName().equals("bytes") &&
+							!named.contains(args[0])) {
+						reading.run();
+					}
+					if (noMemory && method.getName().equals("bytes") &&
+							!named.contains(args[0])) {
+						if (loading) {
+							// So the first frame asks for them again.
+							return null;
+						}
+						throw new OutOfMemoryError("test");
+					}
+					try {
+						var result = method.invoke(storage, args);
+						if (result instanceof KeptStore.Kept kept) {
+							named.addAll(kept.values().values());
+						}
+						return result;
+					} catch (InvocationTargetException e) {
+						throw e.getCause();
+					}
+				});
 	}
 
 	// A new run of the app: nothing but the storage is left.
@@ -92,7 +140,9 @@ public class WorldKeepTest {
 		look = new KeepLook(device);
 		var engine = WorldTest.link(device, "", "");
 		engine.runtime.setKeep(keep, null);
+		loading = true;
 		keep.load(engine.runtime.keptNames());
+		loading = false;
 		engine.resize(WorldTest.WIDTH, WorldTest.HEIGHT);
 	}
 
@@ -326,6 +376,212 @@ public class WorldKeepTest {
 		draw(1);
 		WorldTest.assertAt(screen, before.cornerX, before.cornerY);
 		wander(8);
+	}
+
+	@Test
+	public void aWorldThereWasNoMemoryToReadIsNotWrittenOver()
+			throws Exception {
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		wander(6);
+		go(0, 0);
+		leave();
+		var was = like(screen);
+		noMemory = true;
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		screen.x = -1;
+		draw(1);
+		noMemory = false;
+		assertEquals(Said.Kind.KEEP_NOT_READ, keep.problem().kind());
+		var build = screen.engine.runtime;
+		look.now(build.looksAt(), keep, build.stateTurn(), null, false, null,
+				build.looksAtWorld());
+		keep.settle();
+		start(was, false);
+		draw(1);
+		WorldTest.assertAt(screen, 0, 0);
+	}
+
+	@Test
+	public void theWindowWaitsWhileThereIsNoMemoryForAPage() throws Exception {
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		go(0, 0);
+		go(64, 64);
+		leave();
+		// With no room for pages they stay on the storage only, from the
+		// next write on.
+		Object window = screen.engine.runtime.looksAtWorld().window();
+		ReflectionHelpers.setField(ReflectionHelpers.getField(window, "pages"),
+				"limit", 0L);
+		leave();
+		draw(1);
+		// As the engine does once the build has drawn: nor in memory there.
+		keep.done();
+		noMemory = true;
+		// Back to where it was before.
+		screen.wishX = screen.wishY = 0;
+		draw(6);
+		WorldTest.assertAt(screen, 64, 64);
+		keep.settle();
+		assertEquals(Said.Kind.WORLD_NOT_READ, keep.problem().kind());
+		noMemory = false;
+		// The next look has it try again.
+		var build = screen.engine.runtime;
+		assertTrue(look.now(build.looksAt(), keep, build.stateTurn(), null,
+				false, null, build.looksAtWorld()));
+		// With no room for pages the window stands until that is stored.
+		keep.settle();
+		draw(6);
+		WorldTest.assertAt(screen, 0, 0);
+		keep.settle();
+		assertNull(keep.problem());
+	}
+
+	// The phone turns while the window waits for such a page. anew: a past of
+	// the window's size starts anew then.
+	@Test
+	public void aTurnWhileAPageCannotBeReadLosesNothing() throws Exception {
+		for (boolean anew : new boolean[]{false, true}) {
+			root = folder.newFolder();
+			start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+			go(0, 0);
+			go(64, 64);
+			leave();
+			Object window = screen.engine.runtime.looksAtWorld().window();
+			ReflectionHelpers.setField(ReflectionHelpers.getField(window,
+					"pages"), "limit", 0L);
+			leave();
+			draw(1);
+			keep.done();
+			noMemory = true;
+			screen.wishX = screen.wishY = 0;
+			draw(2);
+			turn(30, 20, anew);
+			draw(6);
+			WorldTest.assertAt(screen, 64, 64);
+			keep.settle();
+			assertEquals(Said.Kind.WORLD_NOT_READ, keep.problem().kind());
+			noMemory = false;
+			turn(20, 30, anew);
+			keep.settle();
+			draw(6);
+			WorldTest.assertAt(screen, 0, 0);
+			leave();
+			start(like(screen), false);
+			draw(1);
+			WorldTest.assertAt(screen, 0, 0);
+			go(64, 64);
+		}
+	}
+
+	// As the engine does: what is kept is written, and the same build goes
+	// on at another size.
+	private void turn(int width, int height, boolean anew) {
+		var engine = screen.engine;
+		var build = engine.runtime;
+		assertTrue(look.now(build.looksAt(), keep, build.stateTurn(), null,
+				true, null, build.looksAtWorld()));
+		if (anew) {
+			engine.resize(width, height);
+			return;
+		}
+		assertTrue(build.goesOnAt(width, height));
+		screen.turns = true;
+		engine.frame.width = engine.frame.surfaceWidth = width;
+		engine.frame.height = engine.frame.surfaceHeight = height;
+		build.resizeTargets(width, height, engine.pipeline,
+				engine.diagnostics);
+	}
+
+	// Opened without memory nothing is kept, which a move that lacks memory
+	// too, and then one that does not, leaves said.
+	@Test
+	public void thatNothingIsKeptStaysSaid() throws Exception {
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		wander(6);
+		go(0, 0);
+		leave();
+		noMemory = true;
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		screen.x = -1;
+		draw(1);
+		noMemory = false;
+		go(0, 0);
+		go(64, 64);
+		mayLackHeap();
+		noHeap = true;
+		screen.wishX = screen.wishY = 0;
+		draw(6);
+		keep.settle();
+		noHeap = false;
+		var build = screen.engine.runtime;
+		look.now(build.looksAt(), keep, build.stateTurn(), null, false, null,
+				build.looksAtWorld());
+		keep.settle();
+		draw(6);
+		keep.settle();
+		assertEquals(Said.Kind.KEEP_NOT_READ, keep.problem().kind());
+	}
+
+	// With noHeap every find of the pages' thread lacks memory.
+	private void mayLackHeap() {
+		Object pages = ReflectionHelpers.getField(
+				screen.engine.runtime.looksAtWorld().window(), "pages");
+		List<WorldPages.Layer> layers = ReflectionHelpers.getField(pages,
+				"layers");
+		ReflectionHelpers.setField(pages, "layers",
+				new AbstractList<WorldPages.Layer>() {
+					@Override
+					public WorldPages.Layer get(int i) {
+						if (noHeap) {
+							throw new OutOfMemoryError("test");
+						}
+						return layers.get(i);
+					}
+
+					@Override
+					public int size() {
+						return layers.size();
+					}
+				});
+	}
+
+	// A look back in the sheet that lacks memory shows nothing of the world.
+	@Test
+	public void aLookBackWithoutMemoryLeavesWhatRunsKept() throws Exception {
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		go(0, 0);
+		leave();
+		var picture = new HashMap<>(keep.way().present());
+		// The pages are not at hand, and storage has no memory for them.
+		picture.keySet().removeIf(name -> name.startsWith("p-"));
+		keep.done();
+		noMemory = true;
+		screen.engine.runtime.showKept(picture);
+		noMemory = false;
+		assertNull(keep.problem());
+		assertTrue(keep.isUsed());
+	}
+
+	// Memory may be what is short then.
+	@Test
+	public void aResetLetsTheOldPagesGoBeforeItReads() throws Exception {
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		go(0, 0);
+		go(64, 64);
+		leave();
+		var window = screen.engine.runtime.looksAtWorld().window();
+		Object old = ReflectionHelpers.getField(window, "pages");
+		byte[] index = null;
+		for (var one : keep.way().present().entrySet()) {
+			index = KeptWorld.isWorld(one.getKey()) ? one.getValue() : index;
+		}
+		keep.done();
+		var held = new Object[1];
+		reading = () -> held[0] = ReflectionHelpers.getField(window, "pages");
+		assertTrue(window.open(index, Map.of()));
+		reading = null;
+		assertNotNull(held[0]);
+		assertNotSame(old, held[0]);
 	}
 
 	// Known land goes on, and it is said once.

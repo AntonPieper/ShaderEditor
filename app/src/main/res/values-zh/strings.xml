@@ -1406,6 +1406,30 @@
 	<string name="said_folder_closed">文件夹已关闭</string>
 	<string name="said_out_of_memory">内存放不下</string>
 	<string name="said_nothing_created">无法在此文件夹中创建内容</string>
+	<string name="said_not_open_in_editor">未在编辑器中打开</string>
+	<string name="said_not_a_shader">%1$s 不是着色器</string>
+	<string name="said_not_in_project">此文件不属于任何项目：文件夹中有 main.frag 或 shader-project.json 即成为项目</string>
+	<string name="said_names_no_library">%1$s 没有为它指定任何你的库</string>
+	<string name="said_folder_loading">文件夹仍在加载，请重试</string>
+	<string name="said_storage_no_answer">存储没有响应</string>
+	<string name="said_move_needs_android_7">移动需要 Android 7</string>
+	<string name="said_storage_would_not_delete">存储拒绝了此操作</string>
+	<string name="said_app_storage_not_written">无法写入应用的存储空间</string>
+	<string name="said_too_many_to_send">这些超过了 %1$s 个文件</string>
+	<string name="said_manifest_version">不支持的 projectVersion %1$s，本应用读取版本 1；请更新应用；如果这不是更新版本的应用写的，请写 1</string>
+	<string name="said_manifest_entry_path">entry 无效：%1$s</string>
+	<string name="said_manifest_libraries">\"libraries\" 必须是对象，实际是 %1$s；请在 { 和 } 之间写 \"名称\": \"来源\" 对</string>
+	<string name="said_manifest_folder">\"%1$s\" 不是 lib/ 中的文件夹名称；请使用普通的、非隐藏的文件夹名称</string>
+	<string name="said_manifest_library_twice">库 \"%1$s\" 出现了两次；请删除其中一项</string>
+	<string name="said_manifest_key_twice">键 \"%1$s\" 出现了两次；请删除其中一个</string>
+	<string name="said_manifest_nested">嵌套层数过多；请删掉一些括号</string>
+	<string name="said_manifest_control">字符串中有控制字符；请删除它或补上引号</string>
+	<string name="said_manifest_escape">字符串中的转义无效；反斜杠请写 \\\\</string>
+	<string name="said_manifest_end">文件过早结束；请补上缺少的内容</string>
+	<string name="said_manifest_list_comma">应为 \',\' 或 \']\'</string>
+	<string name="said_storage_did_not_rename">存储未能将它重命名为 %1$s</string>
+	<string name="said_storage_did_not_move">存储未能移动它</string>
+	<string name="said_line_says">%1$s 第 %2$s 行：%3$s</string>
 	<string name="said_no_room_to_copy">没有足够的空间复制</string>
 	<string name="said_not_listed_name">无法读取 %1$s 的内容</string>
 	<string name="said_name_not_copied">%1$s：此名称无法复制</string>
@@ -1799,7 +1823,7 @@
 	<string name="said_world_step">要让本通道按整像素移动，窗口须一次移动 %1$s 像素，而上限为 32：请写 0.5、0.25 或 0.125 之类的 scale</string>
 	<string name="said_world_step_axis">要让本通道在 %2$s 方向按整像素移动，窗口须一次移动 %1$s 像素，而上限为 32：请写 0.5x0.25 或 0.25x0.125 之类的 scale</string>
 	<string name="said_world_whole">窗口每次移动 %1$s 像素，使沿用其尺寸的较小通道按整像素移动：size= 与 world= 须为 %1$s 的倍数</string>
-	<string name="said_world_named">另一通道沿用其尺寸的 %1$s 不是整数像素：size= 须为 %2$s 的倍数</string>
+	<string name="said_world_named">另一通道沿用其尺寸的 %1$s 必须是整数像素：size= 须为 %2$s 的倍数</string>
 	<string name="said_window_pass">window= 需要另一个单像素通道，即 size=1x1 且只有一个输出 out highp uvec2（左下角）。%1$s 不是</string>
 	<string name="said_world_start">在世界中，输出须以与其尺寸相同的着色器开始，由它按 origin 绘制新区域，而 %1$s 不是：它需要 size=\"%2$s\"</string>
 	<string name="said_world_full">世界在内存中保留 %1$s MB：最早离开的部分会被遗忘</string>
@@ -1829,7 +1853,9 @@
 	<string name="said_sound_all_heard">声音不能读取全部已听到的内容；前一个采样块是 se input self frame=previous</string>
 	<string name="said_sound_hears_it">声音不能读取 %1$s，否则会听到自身；请在画面的通道中读取</string>
 	<string name="said_sound_no_camera_it">声音不能读取相机，请移除</string>
-	<string name="said_sound_no_passes">声音可以读取图片和文本但不能读取通道；前一个采样块是 se input self frame=previous</string>
+	<string name="said_sound_pass_frame">声音读取最后完成的画面，请移除 frame=</string>
+	<string name="said_sound_reads_black">%1$s 在声音中读到黑色：此设备无法传递通道绘制的内容</string>
+	<string name="said_sound_reads_large">此声音每帧读取 %3$s KB，其中 %1$s 占 %2$s KB，而最多可读取 %4$s KB：请通过更小的通道读取它</string>
 	<string name="said_is_model">%1$s 是模型，当前版本尚不使用；不能作为输入</string>
 	<string name="said_without_quotes">%1$s（%2$s 读取时不加引号）</string>
 	<string name="said_neither">%1$s 既不是图片（PNG、JPEG）也不是文本</string>

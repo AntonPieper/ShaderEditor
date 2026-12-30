@@ -366,8 +366,8 @@ public final class LibraryUpdate {
 			}
 			String value = origin(text, copy.getFileName());
 			if (value == null) {
-				throw new LibraryAdding.Refused(manifest +
-						" names no library of yours for it");
+				throw new LibraryAdding.Refused(Said.of(
+						Said.Kind.NAMES_NO_LIBRARY, manifest.toString()));
 			}
 			library = ProjectPath.resolve(manifest, value).value();
 			if (library == null || !(files.list(library)

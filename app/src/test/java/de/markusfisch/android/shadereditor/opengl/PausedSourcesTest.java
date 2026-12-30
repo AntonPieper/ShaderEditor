@@ -4,7 +4,6 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -26,7 +25,6 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Semaphore;
 
@@ -159,8 +157,8 @@ public class PausedSourcesTest {
 		assertEquals(1, open());
 	}
 
-	// A turn makes another engine, of another shape. The camera's picture
-	// is stretched into it, without the camera.
+	// The camera's picture is stretched into the turned one, without the
+	// camera.
 	@Test
 	public void aPausedCameraPictureFitsTheTurnedScreen() {
 		run(CAMERA);
@@ -168,28 +166,14 @@ public class PausedSourcesTest {
 		int output = device.draws.stream()
 				.filter(draw -> draw.framebuffer() != 0)
 				.reduce((first, last) -> last).get().target();
-		var pixels = new float[8 * 4 * 4];
-		for (int i = 0; i < pixels.length; ++i) {
-			pixels[i] = i % 2;
-		}
-		device.texels.put(output, pixels);
-		engine.keepState();
-		engine.onHidden();
-		var drawn = engine.drawn("main.frag");
-
-		engine = new ShaderEngine(new Host(), device);
-		engine.onContextCreated(3);
-		engine.onSurfaceChanged(4, 8);
-		engine.setPaused(true);
 		int from = device.draws.size();
-		engine.setPlan(prepare("main.frag", CAMERA), 1f, "main.frag", drawn);
-		engine.drawFrame();
+		turn(prepare("main.frag", CAMERA));
 
 		assertEquals(0, cameraDraws(from));
 		assertTrue(device.draws.stream().skip(from).anyMatch(draw ->
-				draw.framebuffer() != 0 && draw.units().values().stream()
-						.anyMatch(texture -> Arrays.equals(pixels,
-								device.texels.get(texture)))));
+				draw.framebuffer() != 0 &&
+						draw.units().containsValue(output)));
+		assertEquals(0, device.reads);
 		assertEquals(0, open());
 	}
 
@@ -413,17 +397,15 @@ public class PausedSourcesTest {
 	public void twoQuickTurnsKeepThePicture() {
 		run(CAMERA);
 		pause(true);
-		engine.keepState();
-		engine.onHidden();
-		var drawn = engine.drawn("main.frag");
-		engine = new ShaderEngine(new Host(), device);
-		engine.setPaused(true);
-		engine.setPlan(prepare("main.frag", CAMERA), 1f, "main.frag", drawn);
-		engine.onContextCreated(3);
+		int from = device.draws.size();
+		leaveScreen();
+		engine.setPlan(prepare("main.frag", CAMERA), 1f, "main.frag", null);
 		engine.onSurfaceChanged(4, 8);
-		engine.keepState();
-		engine.onHidden();
-		assertNotNull(engine.drawn("main.frag"));
+		turn(prepare("main.frag", CAMERA));
+		assertEquals(0, cameraDraws(from));
+		assertTrue(device.draws.size() > from);
+		pause(false);
+		assertEquals(1, open());
 	}
 
 	// Restart would draw from the closed camera's empty texture: the last
@@ -536,15 +518,15 @@ public class PausedSourcesTest {
 	}
 
 	private void turn(Preparation shader) {
-		engine.keepState();
-		engine.onHidden();
-		var drawn = engine.drawn("main.frag");
-		engine = new ShaderEngine(new Host(), device);
-		engine.onContextCreated(3);
+		leaveScreen();
+		engine.setPlan(shader, 1f, "main.frag", null);
 		engine.onSurfaceChanged(4, 8);
-		engine.setPaused(true);
-		engine.setPlan(shader, 1f, "main.frag", drawn);
 		engine.drawFrame();
+	}
+
+	private void leaveScreen() {
+		engine.endScreen();
+		engine.leaveScreen();
 	}
 
 	// Draws of the shader itself, which reads the camera.

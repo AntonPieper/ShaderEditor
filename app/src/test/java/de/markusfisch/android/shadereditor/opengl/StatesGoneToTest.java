@@ -269,7 +269,10 @@ public class StatesGoneToTest extends StateFixture {
 		assertTrue(engine.keepNow(run.keep));
 		settle();
 		var one = engine;
-		var window = turn();
+		var window = engine();
+		window.onContextCreated(glesVersion);
+		window.onSurfaceChanged(4, 8);
+		engine = window;
 		window.setPlan(sim(KEEP), 1f, run, null);
 		awaitBuild();
 		assertTexels("rgba8", first, shown());

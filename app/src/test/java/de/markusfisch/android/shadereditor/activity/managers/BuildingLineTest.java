@@ -271,6 +271,21 @@ public class BuildingLineTest {
 		assertLine("58 fps");
 	}
 
+	// A tap in the list closes the sheet over the code, and the bar is in
+	// sight before the sheet stands.
+	@Test
+	public void theBarNamesTheTappedShaderWhileTheSheetStillMoves() {
+		ShaderSheet sheet = ReflectionHelpers.getField(frame(), "sheet");
+		var read = new CountDownLatch(1);
+		hold(read);
+		ReflectionHelpers.setField(sheet, "moving", true);
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertEquals("two.frag", ((FileNameView) screen.get()
+				.findViewById(R.id.bar_name)).getName());
+		read.countDown();
+	}
+
 	@Test
 	public void aShaderThatCannotBeReadStopsSayingIt() {
 		var read = new CountDownLatch(1);
@@ -574,6 +589,102 @@ public class BuildingLineTest {
 		assertEquals("two.frag", name());
 		assertEquals(View.GONE, state.getVisibility());
 		read.countDown();
+	}
+
+	// Without a rate the line says what folder the open file is in.
+	@Test
+	public void theOldFilesFolderDoesNotStandUnderTheTappedName() {
+		rate(null);
+		String folder = line();
+		assertFalse(folder.isEmpty());
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(100));
+		assertEquals("two.frag", name());
+		assertLine("");
+		assertEquals(folder, ((TextView) screen.get()
+				.findViewById(R.id.sheet_line)).getText().toString());
+		read.countDown();
+		Screens.until("two.frag is shown", () -> line().equals(folder));
+	}
+
+	// The error is not said over the picture; why it stops is.
+	@Test
+	public void fullScreenSaysWhyBesideAnError() {
+		code();
+		full();
+		var error = new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				"wrong", ProjectPath.parse("one.frag").value(), 3, "wrong");
+		report(error);
+		assertEquals("", message());
+		report(error, noRoom());
+		assertSaysNoRoom();
+	}
+
+	@Test
+	public void fullScreenSaysOnceThatTheWorldsWindowWaits() {
+		full();
+		report(notRead());
+		assertSaysWaits();
+		after(10_000);
+		assertEquals("", message());
+		// Read, and then not again.
+		report();
+		report(notRead());
+		assertEquals("", message());
+	}
+
+	// The engine's order: "no room" is of the build, what is kept is last.
+	@Test
+	public void noRoomIsSaidAfterTheWindowWaits() {
+		full();
+		report(notRead());
+		assertSaysWaits();
+		after(10_000);
+		report(noRoom(), notRead());
+		assertSaysNoRoom();
+	}
+
+	@Test
+	public void noRoomIsNotHiddenByAPartThatStillWaits() {
+		full();
+		report(notRead());
+		after(10_000);
+		report(noRoom(), notRead());
+		assertSaysNoRoom();
+	}
+
+	@Test
+	public void eachReasonIsSaidOnceWhileAPartComesAndGoes() {
+		full();
+		report(noRoom());
+		assertSaysNoRoom();
+		after(10_000);
+		for (int i = 0; i < 4; ++i) {
+			report(noRoom(), notRead());
+			if (i == 0) {
+				assertSaysWaits();
+			} else {
+				assertEquals("", message());
+			}
+			after(10_000);
+			report(noRoom());
+			assertEquals("", message());
+			after(10_000);
+		}
+	}
+
+	private static ProjectDiagnostic notRead() {
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+				Said.of(Said.Kind.WORLD_NOT_READ),
+				ProjectPath.parse("one.frag").value(), 1);
+	}
+
+	private void assertSaysWaits() {
+		assertTrue(message(), message().contains(screen.get()
+				.getString(R.string.said_world_not_read)));
 	}
 
 	// Full screen has no line in the code to say it.

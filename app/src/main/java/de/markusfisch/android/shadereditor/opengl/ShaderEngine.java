@@ -175,47 +175,26 @@ public final class ShaderEngine {
 	}
 
 	/**
-	 * What an engine drew last, to hand to the next one: the sources and
-	 * files it was built from, nothing of the context, and the state of a
-	 * shader whose view paused.
+	 * What drew last of a picture, for when it runs again: the sources and
+	 * files it was built from, nothing of the context.
 	 */
 	public static final class Drawn {
 		private final Offer offer;
-		// With a state, the one set last, which may not have drawn.
-		private final Offer last;
 
-		// Moves into the engine it is handed to.
-		@Nullable
-		private volatile ShaderState state;
-		// A Restart that waits for Play goes with the state.
-		private final boolean restarts;
-		private final int restartTurn;
-
-		private Drawn(@NonNull Offer offer, @NonNull Offer last,
-				@Nullable ShaderState state, boolean restarts,
-				int restartTurn) {
+		private Drawn(@NonNull Offer offer) {
 			this.offer = offer;
-			this.last = last;
-			this.state = state;
-			this.restarts = restarts;
-			this.restartTurn = restartTurn;
 		}
 
-		// About what it holds: its state, the files, and the lines of the
-		// shaders at two bytes a character, each a string with its place.
+		// About what it holds: the files, and the lines of the shaders at
+		// two bytes a character, each a string with its place.
 		public long bytes() {
-			var state = this.state;
-			long bytes = state != null ? state.bytes() : 0;
 			var drew = offer.shader().preparation();
-			var set = last.shader().preparation();
-			var files = new HashSet<>(drew.files().values());
-			files.addAll(set.files().values());
-			for (var file : files) {
+			long bytes = lineBytes(drew);
+			for (var file : new HashSet<>(drew.files().values())) {
 				bytes += file.bytes().length *
 						(FileKind.picture(file.bytes()) == null ? 3L : 1L);
 			}
-			bytes += lineBytes(drew);
-			return set == drew ? bytes : bytes + lineBytes(set);
+			return bytes;
 		}
 
 		private static long lineBytes(@NonNull Preparation preparation) {
@@ -288,6 +267,11 @@ public final class ShaderEngine {
 	static final long SETTLE_NS = 30000000000L;
 	private static final long PICTURE_INTERVAL_NS = 250000000L;
 	private static final long FACT_INTERVAL_NS = 1000000000L;
+
+	// What another screen set, equal to what the one before it did: owner
+	// stands for origin, whose build goes on.
+	private record Stands(@NonNull Object owner, @NonNull Object origin) {
+	}
 
 	private final GlDevice device;
 	// Of the newest context; any size before there is one.
@@ -420,6 +404,12 @@ public final class ShaderEngine {
 	private volatile boolean forTimes;
 	private long lastTimes;
 	private final AtomicInteger steps = new AtomicInteger();
+	// How often a frame was asked for as something changed. GL thread: how
+	// often before the last one, and until when a picture that rests is the
+	// same, drawn again only as its sound did not have it.
+	private final AtomicInteger asks = new AtomicInteger();
+	private int asksSeen;
+	private long sameUntil = Long.MIN_VALUE;
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private volatile boolean restartsAgain;
 	private volatile boolean restartsAnyway;
@@ -487,6 +477,13 @@ public final class ShaderEngine {
 	private float limitCeiling = 1f;
 	private long limitSince;
 
+	// From leaveScreen() until the next screen set what is to run.
+	private volatile boolean goesOver;
+	@Nullable
+	private volatile Stands stood;
+	// The host is to hear again what draws and what was reported.
+	private final AtomicBoolean tellAsked = new AtomicBoolean();
+
 	private record Making(@NonNull ShaderSwap.Revision<Offer> revision,
 			@NonNull PlanLink link) {
 	}
@@ -551,34 +548,87 @@ public final class ShaderEngine {
 	// the edits of one file; the preparation's diagnostics come with the
 	// build's. The current plan draws until this one links and uploads its
 	// images; if this one fails, the current one goes on only when it is of
-	// the same picture. earlier, if not null, is what drew last of picture,
-	// here or in the engine before: unless that draws here now, earlier
-	// draws if this one fails. It starts anew, but where a state comes with
-	// earlier and the author changed no file since: then it is what was set
-	// last there, set again.
+	// the same picture. earlier, if not null, is what drew last of picture:
+	// unless that draws now, earlier draws if this one fails. It starts
+	// anew, but for the first plan of another screen: where the author
+	// changed no file since, what the screen before set goes on, and with
+	// the same files at the same quality nothing is built.
 	public void setPlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @Nullable Drawn earlier) {
-		// Only the first plan of an engine takes it, after another file it
-		// starts anew; and it is set before the plan, which may draw at once.
-		var state = earlier != null && shaders.requested() == 0
-				? earlier.state : null;
-		var world = state != null && Preparation.sameFiles(
-				earlier.last.shader().preparation().author(),
-				preparation.author()) ? earlier.last.world() : new Object();
-		if (earlier != null) {
-			earlier.state = null;
-		}
-		if (state != null) {
-			kept = state;
-			if (earlier.restarts) {
-				restartTurn = earlier.restartTurn;
-				restartAsked.set(true);
-			}
+		var last = takeOver();
+		boolean same = last != null && last.picture().equals(picture) &&
+				Preparation.sameFiles(last.shader().preparation().author(),
+						preparation.author());
+		if (same && last.shader().isAs(preparation, quality)) {
+			stand(preparation, last);
+			return;
 		}
 		shaders.offer(new Offer(
 				new PlanShader(preparation, quality, AS_PREPARED.textureFix()),
-				preparation, 0, AS_PREPARED, picture, world),
+				preparation, 0, AS_PREPARED, picture,
+				same ? last.world() : new Object()),
 				earlier != null ? earlier.offer : null);
+	}
+
+	// Any thread, before request(): whether an equal owner at the same
+	// quality is what the screen before set, which goes on then.
+	public boolean goesOn(@NonNull Object owner, float quality) {
+		var last = takeOver();
+		if (last == null || !last.origin().equals(owner) ||
+				last.shader().quality() != quality) {
+			return false;
+		}
+		stand(owner, last);
+		return true;
+	}
+
+	// What the screen before set last, once.
+	@Nullable
+	private Offer takeOver() {
+		var last = goesOver ? shaders.newest() : null;
+		goesOver = false;
+		return last;
+	}
+
+	private void stand(@NonNull Object owner, @NonNull Offer last) {
+		stood = new Stands(owner, last.origin());
+		tellAsked.set(true);
+		requestRender();
+	}
+
+	// Main thread, once the view that drew is gone and its context lasts for
+	// the next one: holds nothing of the screen any more. No context is
+	// current, so what is to be released waits for the next frame.
+	public void leaveScreen() {
+		onHidden();
+		var camera = sources.get(CameraSource.KEY);
+		if (camera != null) {
+			camera.leaveScreen();
+		}
+		// What no frame answered would hold who asked.
+		answerThumbnails(thumbnails.close(), null);
+		thumbnails.open();
+		shaders.cancel();
+		// One that ended may be drawn at another size.
+		goesOver = making != null || shaders.hasNext() ||
+				shaders.current() != null;
+		listener = null;
+		renderRequester = null;
+		pacer = null;
+		watching.set(null);
+		told = null;
+		askValue(null, null);
+		setFit(null);
+		showPass(null);
+		lookAtVertex(-1);
+		setLookView(1f, 0f, 0f);
+		limitPicture(255, false);
+	}
+
+	// Main thread, right after leaveScreen() by the next screen: whether
+	// what was set last drew, or will not.
+	public boolean isSettled() {
+		return goesOver && making == null && !shaders.hasNext();
 	}
 
 	// Any thread, also once the context is lost. What draws or drew last,
@@ -589,17 +639,7 @@ public final class ShaderEngine {
 		if (offer == null || !offer.picture().equals(picture)) {
 			return null;
 		}
-		var last = shaders.latest();
-		var state = kept;
-		boolean restarts = restartAsked.get();
-		// A Restart drops the state, unless it waits for Play.
-		boolean goesOn = state != null && (!restarts || state.ofCamera) &&
-				!state.isOfAnotherState() &&
-				state.world == offer.world() &&
-				last != null && last.picture().equals(picture);
-		offer = offer.unheard();
-		return new Drawn(offer, goesOn ? last.unheard() : offer,
-				goesOn ? state : null, restarts, restartTurn);
+		return new Drawn(offer.unheard());
 	}
 
 	// GL thread, before another state of keep is gone to, or one is copied:
@@ -618,6 +658,17 @@ public final class ShaderEngine {
 		var build = shaders.current();
 		return build != null && build.keep() == keep
 				? build.keptNames() : Set.of();
+	}
+
+	// GL thread, instead of keepState() where the context lasts for the next
+	// screen: no state has to be read. What keep= marks is written all the
+	// same, as the app may end before that screen draws.
+	public void endScreen() {
+		var build = shaders.current();
+		if (!hidden) {
+			lookNow(build, null, true);
+			saveSeconds(build);
+		}
 	}
 
 	// GL thread, before the context goes, as when the view pauses: takes
@@ -647,8 +698,8 @@ public final class ShaderEngine {
 	}
 
 	// The app is left.
-	private static void saveSeconds(@NonNull PlanRuntime build) {
-		var keep = build.keep();
+	private static void saveSeconds(@Nullable PlanRuntime build) {
+		var keep = build != null ? build.keep() : null;
 		if (keep != null && !keep.isReadOnly()) {
 			keep.saveSeconds();
 		}
@@ -719,6 +770,7 @@ public final class ShaderEngine {
 	public void continuePlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @NonNull List<Tuning> tunings,
 			@Nullable Tuning.Listener heard) {
+		goesOver = false;
 		var before = shaders.latest();
 		shaders.offer(request(), new Offer(
 				new PlanShader(preparation, quality, AS_PREPARED.textureFix(),
@@ -904,7 +956,7 @@ public final class ShaderEngine {
 
 	// Any thread. -1 unless the plan set with owner is shown.
 	public long getRuntimeNanos(@NonNull Object owner) {
-		return inputs.getRuntimeNanos(owner);
+		return inputs.getRuntimeNanos(originOf(owner));
 	}
 
 	// Any thread; false before there is a context.
@@ -991,8 +1043,14 @@ public final class ShaderEngine {
 		long now = host.nanoTime();
 		rate.setRefreshRate(host.refreshRate());
 		var build = shaders.current();
-		boolean goesOn = goesOnOverResize && build != null &&
-				!build.needsFrame();
+		boolean draws = build != null && !build.needsFrame();
+		// With no past of another size there; and under a pause what a
+		// camera showed, as no other picture comes.
+		boolean stays = draws && build.goesOnAt(
+				EngineInputs.renderSize(width, build.quality()),
+				EngineInputs.renderSize(height, build.quality()));
+		boolean goesOn = stays || draws &&
+				(goesOnOverResize || paused && ofCamera());
 		if (goesOn) {
 			inputs.stretchTouches(width, height);
 		}
@@ -1003,19 +1061,22 @@ public final class ShaderEngine {
 		sources.setRenderSize(inputs.getRenderWidth(), inputs.getRenderHeight());
 		var camera = sources.get(CameraSource.KEY);
 		// At the same size it goes on with the picture it gave last.
-		if (camera != null && (renderSizeChanged || turned)) {
+		if (camera != null && (renderSizeChanged || turned ||
+				camera.isClosed())) {
 			camera.reopen();
+			// Nothing comes from it under a pause: what it gave stands.
+			putBack |= goesOn && paused && ofCamera();
 		}
 		// Time and frame number start again with the histories.
 		if (renderSizeChanged) {
 			dropPreview();
-			if (!goesOn) {
-				// Nor is a lifted finger where it was.
+			if (!goesOnOverResize) {
+				// A lifted finger is not where it was.
 				inputs.release();
 			}
 			thumbnails.onFramesLost();
 			timer.restart();
-			if (build != null && !build.staysKept()) {
+			if (build != null && !stays && !build.staysKept()) {
 				lookNow(build, null, true);
 			}
 			if (createCurrentTargets(goesOn) && !goesOn) {
@@ -1054,10 +1115,15 @@ public final class ShaderEngine {
 	}
 
 	private void drawNextFrame() {
+		// Before anything is read that is set first and then asked for.
+		int asks = this.asks.get();
 		if (hidden) {
 			hidden = false;
 			cameBack = true;
+			tellAsked.set(false);
 			comeBack();
+		} else if (tellAsked.getAndSet(false)) {
+			tell();
 		} else if (cameBack) {
 			cameBack = false;
 			var build = shaders.current();
@@ -1259,6 +1325,9 @@ public final class ShaderEngine {
 		if (draw == Playback.Draw.PRESENT) {
 			build.present(renderPipeline, inputs.getSurfaceWidth(),
 					inputs.getSurfaceHeight(), shownPass);
+			if (build.owes()) {
+				requestRender();
+			}
 			build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),
 					lookView);
 			tellValue(build);
@@ -1277,6 +1346,11 @@ public final class ShaderEngine {
 		frame.soundSample = sound.heard(draw, soundSeconds(frame));
 		// Once for every program the frame draws.
 		sources.update(now);
+		// Not where something was asked for until here, which this frame may
+		// have; nor is the next, which may have it first.
+		build.drawSame(this.asks.get() == asksSeen && now < sameUntil);
+		asksSeen = asks;
+		sameUntil = Long.MIN_VALUE;
 		// Watched, the pictures are read from the textures: drawing to the
 		// screen would draw the running pass a second time for them.
 		var watcher = watching.get();
@@ -1326,6 +1400,10 @@ public final class ShaderEngine {
 				requestRender();
 			}
 		}
+		if (paused && build.owes()) {
+			// Until its sound has this frame, which the next ones present.
+			requestRender();
+		}
 		look(build, now);
 		long unseen = watch(build, now, draw != Playback.Draw.FRAME ||
 				swap != Playback.Swap.NONE || pauseChanged);
@@ -1342,13 +1420,17 @@ public final class ShaderEngine {
 			// the frame a touch began in, and a lifted finger is in one.
 			// And until it is known what the passes take, or that the
 			// GPU cannot tell.
-			boolean again = first || build.holds() || cameToRest ||
-					!still ||
+			boolean again = first || build.holds() ||
+					cameToRest || !still ||
 					(frame.touchBegan || frame.lifted > 0) &&
 							reads.contains(Change.TOUCH);
 			again |= look.isBusy();
 			long next = Math.min(nextLook(build, now),
 					Change.next(reads, now, frame.time, wall, speed));
+			if (!again) {
+				sameUntil = next;
+				again = build.owes();
+			}
 			boolean waiting = timer.isWaiting();
 			forTimes = !again && (waiting || unseen < next);
 			pacer.onFrameDue(again || waiting ? now : Math.min(unseen, next));
@@ -1679,13 +1761,28 @@ public final class ShaderEngine {
 		inputs.skipPlaces();
 		sound.rest(stands, paused);
 		sound.setHidden(false);
-		settled = 0;
 		// Nor is the time away one in which it moved.
 		away += host.nanoTime() - hiddenAt;
+		if (shaders.current() != null) {
+			// GLSurfaceView hears that the context is lost only after a
+			// frame: the kept state is dropped with the next one, which
+			// comes also where the picture rests.
+			requestRender();
+			// The time away is no frame's.
+			timer.pause();
+			if (tunedHidden) {
+				applyTuning();
+			}
+		}
+		tunedHidden = false;
+		tell();
+	}
+
+	// GL thread. All that a host is told only when it changes.
+	private void tell() {
+		settled = 0;
 		var last = reported;
 		var build = shaders.current();
-		boolean tuned = tunedHidden;
-		tunedHidden = false;
 		if (build == null) {
 			// One that failed; else the build on its way tells.
 			if (last != null && glesVersion > 0 && shaders.settled(0) != 0 &&
@@ -1694,15 +1791,7 @@ public final class ShaderEngine {
 			}
 			return;
 		}
-		// GLSurfaceView hears that the context is lost only after a frame:
-		// the kept state is dropped with the next one, which comes also
-		// where the picture rests.
-		requestRender();
-		// The time away is no frame's.
-		timer.pause();
-		if (tuned) {
-			applyTuning();
-		}
+		pace(reads, pacedFps);
 		var listener = this.listener;
 		if (listener != null) {
 			listener.onPasses(passes);
@@ -1812,6 +1901,7 @@ public final class ShaderEngine {
 	private void changed(@NonNull Change change) {
 		stirred = true;
 		if (reads.contains(change)) {
+			asks.incrementAndGet();
 			unsettled = 0;
 		}
 		var keep = keeping;
@@ -2028,7 +2118,10 @@ public final class ShaderEngine {
 		tellOrientation(next.orientation());
 		next.setOwnSound(sound);
 		sound.setRead(next.readsOwnSound());
-		sound.show(shown.shader().shader(), samePicture);
+		if (drawing != null) {
+			next.handOnAsBefore(drawing);
+		}
+		sound.show(shown.shader().shader(), samePicture, next.handedOn());
 		tellSound();
 		built = errors;
 		if (!host.hasPlayback()) {
@@ -2056,6 +2149,7 @@ public final class ShaderEngine {
 			return true;
 		}
 		var errors = new ArrayList<ProjectDiagnostic>();
+		var handedOn = build.handedOn();
 		int width = inputs.getRenderWidth();
 		int height = inputs.getRenderHeight();
 		var allocation = goesOn
@@ -2066,6 +2160,11 @@ public final class ShaderEngine {
 		} else if (allocation != ShaderSwap.Allocation.MADE) {
 			report(shaders.currentRevision(), errors);
 			endCurrentWithoutTargets();
+		} else if (build.handedOn() != handedOn) {
+			sound.show(shaders.currentRevision().shader().shader(), true,
+					build.handedOn());
+			// What was wrong with the one before is no longer said.
+			report(shaders.currentRevision(), diagnostics());
 		}
 		return true;
 	}
@@ -2176,11 +2275,19 @@ public final class ShaderEngine {
 		}
 	}
 
+	@Nullable
+	private Object originOf(@Nullable Object owner) {
+		var stands = stood;
+		return stands != null && stands.owner() == owner
+				? stands.origin() : owner;
+	}
+
 	// Any thread, so a host tells a late report of an older plan apart.
 	public boolean reported(@Nullable Object owner,
 			@NonNull ProjectDiagnostic diagnostic) {
 		var last = reported;
-		return last != null && last.revision().shader().origin() == owner &&
+		return last != null &&
+				last.revision().shader().origin() == originOf(owner) &&
 				last.diagnostics().contains(diagnostic);
 	}
 
@@ -2341,6 +2448,7 @@ public final class ShaderEngine {
 	}
 
 	private void requestRender() {
+		asks.incrementAndGet();
 		var requester = renderRequester;
 		if (requester != null) {
 			requester.run();

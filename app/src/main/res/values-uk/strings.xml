@@ -1536,6 +1536,30 @@
 	<string name="said_folder_closed">папку закрили</string>
 	<string name="said_out_of_memory">це не вміщується в пам’ять</string>
 	<string name="said_nothing_created">у цій папці нічого не можна створити</string>
+	<string name="said_not_open_in_editor">не відкрито в редакторі</string>
+	<string name="said_not_a_shader">%1$s — не шейдер</string>
+	<string name="said_not_in_project">Цей файл не належить до жодного проєкту: папка з main.frag або shader-project.json стає проєктом</string>
+	<string name="said_names_no_library">%1$s не називає для цього жодної вашої бібліотеки</string>
+	<string name="said_folder_loading">папка ще завантажується, спробуйте ще раз</string>
+	<string name="said_storage_no_answer">сховище не відповіло</string>
+	<string name="said_move_needs_android_7">для переміщення потрібен Android 7</string>
+	<string name="said_storage_would_not_delete">сховище відмовило</string>
+	<string name="said_app_storage_not_written">не вдається записати в пам’ять застосунку</string>
+	<string name="said_too_many_to_send">це більше ніж %1$s файлів</string>
+	<string name="said_manifest_version">Непідтримувана projectVersion %1$s, застосунок читає версію 1; оновіть застосунок; якщо це писала не новіша версія, напишіть 1</string>
+	<string name="said_manifest_entry_path">Неправильне значення entry: %1$s</string>
+	<string name="said_manifest_libraries">\"libraries\" має бути об’єктом, знайдено %1$s; запишіть пари \"назва\": \"джерело\" між { і }</string>
+	<string name="said_manifest_folder">\"%1$s\" не назва теки в lib/; візьміть просту назву теки, не приховану</string>
+	<string name="said_manifest_library_twice">Бібліотеку \"%1$s\" указано двічі; видаліть один із двох записів</string>
+	<string name="said_manifest_key_twice">Ключ \"%1$s\" указано двічі; видаліть один із двох</string>
+	<string name="said_manifest_nested">Надто глибока вкладеність; приберіть частину дужок</string>
+	<string name="said_manifest_control">Керівний символ у рядку; видаліть його або закрийте лапки</string>
+	<string name="said_manifest_escape">Неправильна керівна послідовність у рядку; для зворотної скісної риски пишіть \\\\</string>
+	<string name="said_manifest_end">Файл обривається завчасно; допишіть те, чого бракує</string>
+	<string name="said_manifest_list_comma">Очікується \',\' або \']\'</string>
+	<string name="said_storage_did_not_rename">сховище не перейменувало це на %1$s</string>
+	<string name="said_storage_did_not_move">сховище не перемістило це</string>
+	<string name="said_line_says">%1$s, рядок %2$s: %3$s</string>
 	<string name="said_no_room_to_copy">для копіювання бракує місця</string>
 	<string name="said_not_listed_name">не вдається прочитати вміст %1$s</string>
 	<string name="said_name_not_copied">%1$s: таку назву скопіювати не можна</string>
@@ -1929,7 +1953,7 @@
 	<string name="said_world_step">Вікно зсувалося б одразу на %1$s пікс., щоб цей прохід зсувався на цілі, а межа 32: напишіть масштаб на зразок 0.5, 0.25 або 0.125</string>
 	<string name="said_world_step_axis">Вікно зсувалося б одразу на %1$s пікс., щоб цей прохід зсувався по %2$s на цілі, а межа 32: напишіть масштаб на зразок 0.5x0.25 або 0.25x0.125</string>
 	<string name="said_world_whole">Вікно зсувається на %1$s пікс., щоб менші проходи його розміру зсувалися на цілі: size= і world= мають бути кратні %1$s</string>
-	<string name="said_world_named">%1$s, від якого інший прохід бере розмір, не з цілого числа пікселів: size= має бути кратним %2$s</string>
+	<string name="said_world_named">%1$s, від якого інший прохід бере розмір, має складатися з цілого числа пікселів: size= має бути кратним %2$s</string>
 	<string name="said_window_pass">window= потребує іншого проходу з одного пікселя, size=1x1, з одним виходом out highp uvec2: лівим нижнім кутом. %1$s не такий</string>
 	<string name="said_world_start">У світі вихід починається з шейдера його розміру, що малює нову землю за origin, а %1$s не такий: йому потрібно size=\"%2$s\"</string>
 	<string name="said_world_full">Світ зберігає в пам’яті %1$s МБ: залишене найдавніше забувається</string>
@@ -1959,7 +1983,9 @@
 	<string name="said_sound_all_heard">Звук не може читати все почуте; попередній блок відліків це se input self frame=previous</string>
 	<string name="said_sound_hears_it">Звук не може читати %1$s: це почуло б його; читайте в проході картинки</string>
 	<string name="said_sound_no_camera_it">Звук не може читати камеру, приберіть її</string>
-	<string name="said_sound_no_passes">Звук читає зображення та тексти, але не проходи; попередній блок відліків це se input self frame=previous</string>
+	<string name="said_sound_pass_frame">Звук читає останнє готове зображення, приберіть frame=</string>
+	<string name="said_sound_reads_black">%1$s у звуці читається чорним: цей пристрій не передає те, що малює прохід</string>
+	<string name="said_sound_reads_large">%1$s займає %2$s КБ із %3$s КБ, які цей звук читає з кадру, а може він читати %4$s КБ: читайте його через менший прохід</string>
 	<string name="said_is_model">%1$s це модель, ця версія їх ще не використовує; входом вона бути не може</string>
 	<string name="said_without_quotes">%1$s (%2$s читається без лапок)</string>
 	<string name="said_neither">%1$s не зображення (PNG, JPEG) і не текст</string>

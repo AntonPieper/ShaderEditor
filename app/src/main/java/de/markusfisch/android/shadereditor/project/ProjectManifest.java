@@ -43,7 +43,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 		try {
 			fields = new Reader(text).readManifest().members;
 		} catch (SyntaxException e) {
-			return ProjectParseResult.error(e.getMessage(), FILE, e.line);
+			return ProjectParseResult.error(e.said, FILE, e.line);
 		}
 
 		ProjectPath entry = DEFAULT.entry;
@@ -54,9 +54,8 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			switch (field.getKey()) {
 				case VERSION_KEY:
 					if (value.type != Type.NUMBER || !"1".equals(value.text)) {
-						return ProjectParseResult.error(
-								"Unsupported projectVersion " + value.display() +
-										", this app reads version 1",
+						return ProjectParseResult.error(Said.of(
+								Said.Kind.MANIFEST_VERSION, value.display()),
 								FILE, value.line);
 					}
 					break;
@@ -69,17 +68,16 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 					ProjectParseResult<ProjectPath> path =
 							ProjectPath.parse(value.text);
 					if (!path.isSuccess()) {
-						return ProjectParseResult.error(
-								"Invalid entry: " + path.diagnostic().message(),
-								FILE, value.line);
+						return ProjectParseResult.error(Said.of(
+								Said.Kind.MANIFEST_ENTRY_PATH,
+								path.diagnostic().said()), FILE, value.line);
 					}
 					entry = path.value();
 					break;
 				case LIBRARIES_KEY:
 					if (value.type != Type.OBJECT) {
-						return ProjectParseResult.error(
-								"\"libraries\" must be an object, found " +
-										value.display(),
+						return ProjectParseResult.error(Said.of(
+								Said.Kind.MANIFEST_LIBRARIES, value.display()),
 								FILE, value.line);
 					}
 					Set<String> folded = new HashSet<>();
@@ -91,12 +89,10 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 						int line = library.getValue().keyLine;
 						Said why = null;
 						if (folder == null) {
-							why = Said.reason("\"" + key +
-									"\" is not the name of a folder in lib/");
+							why = Said.of(Said.Kind.MANIFEST_FOLDER, key);
 						} else if (!folded.add(
 								folder.toLowerCase(Locale.ROOT))) {
-							why = Said.reason("Duplicate library \"" + key +
-									"\"");
+							why = Said.of(Said.Kind.MANIFEST_LIBRARY_TWICE, key);
 						} else if (source.type != Type.STRING ||
 								!SOURCE.matcher(source.text).matches()) {
 							why = Said.of(Said.Kind.MANIFEST_LIBRARY, key);
@@ -134,7 +130,9 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 					? libraries.value.members
 					: Map.<String, Member>of()).entrySet()) {
 				Value value = one.getValue().value;
-				entries.put(nfc(one.getKey()), value.type == Type.STRING
+				// As written: two forms of a letter are two lines, as two
+				// cases are, and both are seen.
+				entries.put(one.getKey(), value.type == Type.STRING
 						? value.text
 						: text.substring(value.start, value.end));
 			}
@@ -466,10 +464,12 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 	}
 
 	private static final class SyntaxException extends Exception {
+		private final transient Said said;
 		private final int line;
 
-		private SyntaxException(String message, int line) {
-			super(message);
+		private SyntaxException(Said said, int line) {
+			super(said.english());
+			this.said = said;
 			this.line = line;
 		}
 	}
@@ -492,7 +492,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			Value object = readObject(true);
 			skipWhitespace();
 			if (pos < text.length()) {
-				throw error("Unexpected text after the JSON object");
+				throw error(Said.Kind.MANIFEST_AFTER);
 			}
 			return object;
 		}
@@ -502,7 +502,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			skipWhitespace();
 			int start = pos;
 			int line = line();
-			expect('{', "The manifest must be a JSON object");
+			expect('{', Said.Kind.MANIFEST_NOT_OBJECT);
 			if (!consume('}')) {
 				do {
 					skipWhitespace();
@@ -511,17 +511,17 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 					String key = readString();
 					int keyEnd = pos;
 					if (fields.containsKey(key)) {
-						throw new SyntaxException(
-								"Duplicate key \"" + key + "\"", keyLine);
+						throw new SyntaxException(Said.of(
+								Said.Kind.MANIFEST_KEY_TWICE, key), keyLine);
 					}
-					expect(':', "Expected ':' after key");
+					expect(':', Said.Kind.MANIFEST_COLON);
 					skipWhitespace();
 					Value value = !root || LIBRARIES_KEY.equals(key)
 							? readAny() : readValue();
 					fields.put(key,
 							new Member(keyStart, keyEnd, keyLine, value));
 				} while (consume(','));
-				expect('}', "Expected ',' or '}'");
+				expect('}', Said.Kind.MANIFEST_COMMA);
 			}
 			return new Value(Type.OBJECT, "{", line, start, pos, fields);
 		}
@@ -535,7 +535,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 				return readValue();
 			}
 			if (++depth > 32) {
-				throw error("It is nested too deeply");
+				throw error(Said.Kind.MANIFEST_NESTED);
 			}
 			Value value;
 			if (peek() == '{') {
@@ -547,10 +547,10 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 					do {
 						readAny();
 					} while (consume(','));
-					expect(']', "Expected ',' or ']'");
+					expect(']', Said.Kind.MANIFEST_LIST_COMMA);
 				}
 				// Nothing this app reads is a list.
-				value = new Value(Type.LITERAL, "a list", line, start, pos,
+				value = new Value(Type.LITERAL, "[…]", line, start, pos,
 						null);
 			}
 			--depth;
@@ -575,22 +575,22 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			} else if (token.matches("true|false|null")) {
 				return new Value(Type.LITERAL, token, line, start, pos, null);
 			}
-			throw error("Values must be strings or numbers");
+			throw errorHere(Said.Kind.MANIFEST_VALUE);
 		}
 
 		private String readString() throws SyntaxException {
-			expect('"', "Expected a string in double quotes");
+			expect('"', Said.Kind.MANIFEST_QUOTED);
 			StringBuilder sb = new StringBuilder();
 			while (true) {
 				if (pos >= text.length()) {
-					throw error("Unterminated string");
+					throw error(Said.Kind.MANIFEST_OPEN_STRING);
 				}
 				char c = text.charAt(pos++);
 				if (c == '"') {
 					return sb.toString();
 				} else if (c < 0x20) {
 					--pos;
-					throw error("Control character in string");
+					throw error(Said.Kind.MANIFEST_CONTROL);
 				} else if (c != '\\') {
 					sb.append(c);
 					continue;
@@ -605,14 +605,15 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 							text.substring(pos, pos + 4), 16));
 					pos += 4;
 				} else {
-					throw error("Invalid escape sequence in string");
+					throw error(Said.Kind.MANIFEST_ESCAPE);
 				}
 			}
 		}
 
-		private void expect(char c, String message) throws SyntaxException {
+		private void expect(char c, Said.Kind missing)
+				throws SyntaxException {
 			if (!consume(c)) {
-				throw error(message);
+				throw errorHere(missing);
 			}
 		}
 
@@ -651,8 +652,16 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			return lines;
 		}
 
-		private SyntaxException error(String message) {
-			return new SyntaxException(message, line());
+		// Of what should stand at pos: at the end of a text that began,
+		// nothing does.
+		private SyntaxException errorHere(Said.Kind kind) {
+			return error(pos >= text.length() &&
+					kind != Said.Kind.MANIFEST_NOT_OBJECT
+					? Said.Kind.MANIFEST_END : kind);
+		}
+
+		private SyntaxException error(Said.Kind kind) {
+			return new SyntaxException(Said.of(kind), line());
 		}
 	}
 }

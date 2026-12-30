@@ -90,6 +90,15 @@ public class ContentDocumentResolverTest {
 			return cursor;
 		}
 
+		// A change that is answered with no document; a rename fails.
+		@Override
+		public Bundle call(String method, String argument, Bundle extras) {
+			if (method.endsWith("renameDocument")) {
+				throw new IllegalStateException();
+			}
+			return new Bundle();
+		}
+
 		@Override
 		public String getType(Uri uri) {
 			return null;

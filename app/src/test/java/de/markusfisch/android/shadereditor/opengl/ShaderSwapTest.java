@@ -135,6 +135,19 @@ public class ShaderSwapTest {
 		assertNull(swap.next());
 	}
 
+	// Asked as a screen goes, where nothing can be released.
+	@Test
+	public void askingForANextBuildReleasesNothing() {
+		assertFalse(swap.hasNext());
+		var b = build("b", false);
+		assertTrue(swap.hasNext());
+		swap.request();
+		assertFalse(swap.hasNext());
+		assertFalse(b.released);
+		assertNull(swap.next());
+		assertTrue(b.released);
+	}
+
 	@Test
 	public void supersededBuildIsReleasedWithItsTextures() {
 		var a = buildAndSwap("a");

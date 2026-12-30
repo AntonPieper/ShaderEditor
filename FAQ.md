@@ -88,6 +88,16 @@ first, and the row after the last has `w = -1`. `uniform int rawTouchesCount;`
 says how many rows there are, -1 where the device has no such sensor. The
 plain `vec3 gyroscope` and the like stay the newest value.
 
+## How does a sound follow what the picture works out?
+
+In the file `#pragma se sound` names, write `#pragma se input "hero.frag"` and
+`uniform sampler2D hero;`, as in any pass. It reads the picture that pass
+finished last, black before the first. At most 64 KB of a frame can be read:
+128x128 pixels of `rgba8`, or 64x64 of a format with more bits. If the error
+says it is more, put a small pass between that reads the large one, say by
+its mipmaps, and let the sound read the small one. On Android 6 a sound
+reads black.
+
 ## How does a shader keep its text clear of the bars?
 
 `uniform vec4 covered;` holds how many pixels of the picture something lies

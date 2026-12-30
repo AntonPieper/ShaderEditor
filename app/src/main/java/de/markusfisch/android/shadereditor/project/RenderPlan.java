@@ -4,7 +4,9 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
@@ -97,6 +99,25 @@ public record RenderPlan(
 	 * line of file that names it.
 	 */
 	public record Sound(RenderPlan plan, ProjectPath file, int line) {
+		/** What it reads of the picture, each output once. */
+		public List<Drawn> reads() {
+			Map<Integer, Drawn> reads = new LinkedHashMap<>();
+			for (Input input : plan.passes.get(0).inputs()) {
+				Source source = input.source();
+				if (source.kind() == Source.Kind.DRAWN) {
+					int key = source.pass() * Integer.SIZE + source.output();
+					Drawn before = reads.get(key);
+					reads.put(key, new Drawn(source.pass(), source.output(),
+							input.sampling().mipmap() != Mipmap.NONE ||
+									before != null && before.mipmaps));
+				}
+			}
+			return List.copyOf(reads.values());
+		}
+	}
+
+	/** An output of a pass that a sound reads, with mipmaps or without. */
+	public record Drawn(int pass, int output, boolean mipmaps) {
 	}
 
 	/**
@@ -357,14 +378,15 @@ public record RenderPlan(
 	}
 
 	/**
-	 * An image, the output of a pass, the engine sampler named by the
-	 * input's uniform, or what the engine makes of a word (HostDirective.WORDS).
+	 * An image, the output of a pass, one of the picture's that a sound
+	 * reads (DRAWN: pass is of the picture's plan, image the pass's file),
+	 * the engine sampler named by the input's uniform, or what the engine makes of a word (HostDirective.WORDS).
 	 * image is null, pass -1 and word null where they do not apply.
 	 * output is the location of the pass's out variable that is read.
 	 */
 	public record Source(Kind kind, ProjectPath image, int pass,
 			int output, String word) {
-		public enum Kind {IMAGE, PASS, ENGINE, WORD}
+		public enum Kind {IMAGE, PASS, DRAWN, ENGINE, WORD}
 
 		public static final Source ENGINE = new Source(Kind.ENGINE, null, -1);
 
@@ -391,6 +413,10 @@ public record RenderPlan(
 
 		public static Source pass(int pass, int output) {
 			return new Source(Kind.PASS, null, pass, output, null);
+		}
+
+		static Source drawn(ProjectPath file, int pass, int output) {
+			return new Source(Kind.DRAWN, file, pass, output, null);
 		}
 
 		public static Source word(String word) {
