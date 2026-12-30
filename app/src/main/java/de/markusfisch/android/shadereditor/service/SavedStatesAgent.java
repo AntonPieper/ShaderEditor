@@ -18,9 +18,12 @@ import java.util.Map;
 
 /**
  * The app's backup: everything in its data folder, but in the cloud nothing
- * that shaders keep, and of the rest what Android takes, the smallest files
- * first: it skips the whole backup of an app over 25 MB, every shader with
- * it. A transfer from phone to phone takes all.
+ * that shaders keep and no repository's .git, and of the rest what Android
+ * takes, the smallest files first: it skips the whole backup of an app over
+ * 25 MB, every shader with it. A transfer from phone to phone takes all.
+ * <p>
+ * .git goes as a whole: its config may hold the password of an address, and
+ * a part of it is no repository. Without it the folder is an ordinary one.
  */
 public class SavedStatesAgent extends BackupAgent {
 	// What Android takes where it does not say.
@@ -88,7 +91,8 @@ public class SavedStatesAgent extends BackupAgent {
 	}
 
 	private static void add(File file, boolean transfer, List<File> kept) {
-		if (!transfer && file.getPath().endsWith("/files/library/kept")) {
+		if (!transfer && (file.getPath().endsWith("/files/library/kept") ||
+				file.getName().equals(".git"))) {
 			return;
 		}
 		kept.add(file);

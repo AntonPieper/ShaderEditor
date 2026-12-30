@@ -174,6 +174,42 @@ public class PullMessageTest {
 	}
 
 	@Test
+	public void aFileChangedHereOffersItsCommit() throws Exception {
+		clone("a.frag", "a there");
+		Files.writeString(new File(here, "a.frag").toPath(), "mine");
+		git.pull.start("sky");
+		untilOnClock("why not", () -> said().equals(activity.getString(
+				R.string.git_changed_here, "a.frag")));
+		TextView action = shownAction();
+		assertEquals(activity.getString(R.string.git_commit_more),
+				action.getText().toString());
+	}
+
+	// Commit lists no ignored file: the sentence says what helps.
+	@Test
+	public void anIgnoredFileInTheWayIsNotToBeCommitted() throws Exception {
+		clone("notes.txt", "there");
+		new File(here, ".git/info").mkdirs();
+		Files.writeString(new File(here, ".git/info/exclude").toPath(),
+				"notes.txt\n");
+		Files.writeString(new File(here, "notes.txt").toPath(), "mine");
+		git.pull.start("sky");
+		untilOnClock("why not", () -> said().equals(activity.getString(
+				R.string.git_not_pulled_move, "notes.txt")));
+		assertEquals(View.GONE, shownAction().getVisibility());
+		assertEquals("mine", Files.readString(
+				new File(here, "notes.txt").toPath()));
+	}
+
+	// The button of the message asked for last.
+	private TextView shownAction() {
+		List<View> found = new ArrayList<>();
+		collect(activity.findViewById(android.R.id.content),
+				com.google.android.material.R.id.snackbar_action, found);
+		return (TextView) found.get(found.size() - 1);
+	}
+
+	@Test
 	public void aSecondOneSaysWhatRuns() throws Exception {
 		clone("a.frag", "a there");
 		holdTheQueue();
@@ -194,18 +230,17 @@ public class PullMessageTest {
 	private String said() {
 		View root = activity.findViewById(android.R.id.content);
 		List<View> found = new ArrayList<>();
-		collect(root, found);
+		collect(root, com.google.android.material.R.id.snackbar_text, found);
 		return found.isEmpty() ? "" : ((TextView) found.get(
 				found.size() - 1)).getText().toString();
 	}
 
-	private static void collect(View view, List<View> into) {
-		if (view.getId() ==
-				com.google.android.material.R.id.snackbar_text) {
+	private static void collect(View view, int id, List<View> into) {
+		if (view.getId() == id) {
 			into.add(view);
 		} else if (view instanceof ViewGroup group) {
 			for (int i = 0; i < group.getChildCount(); ++i) {
-				collect(group.getChildAt(i), into);
+				collect(group.getChildAt(i), id, into);
 			}
 		}
 	}
