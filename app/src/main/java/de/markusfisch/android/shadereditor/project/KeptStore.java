@@ -125,6 +125,16 @@ public final class KeptStore implements PictureStore.Follower {
 		boolean is(File place, long bytes);
 	}
 
+	/** What runs was never written, for lack of room. */
+	public static final class NoRoom extends IOException {
+		/** What waits to be written. */
+		public final long bytes;
+
+		public NoRoom(long bytes) {
+			this.bytes = bytes;
+		}
+	}
+
 	/** A state takes more than a file to be sent may have. */
 	public static final class TooLarge extends IOException {
 		/** Of all that would be sent of the state, each piece once. */
@@ -179,11 +189,16 @@ public final class KeptStore implements PictureStore.Follower {
 
 	/** Whether a world may go on to land nobody has seen. */
 	public boolean hasRoom() {
+		return !lacks(SPARE);
+	}
+
+	/** Whether fewer than bytes are free. */
+	public boolean lacks(long bytes) {
 		File there = store.folder();
 		while (!there.exists() && there.getParentFile() != null) {
 			there = there.getParentFile();
 		}
-		return !full.is(there, SPARE);
+		return full.is(there, bytes);
 	}
 
 	public Open open(ProjectPath shader) {
@@ -472,7 +487,7 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
-	/** Files that stay until release(), whatever becomes of their shader. */
+	/** Files that stay until release(), while their shader does. */
 	public final class Pinned {
 		// What an entry of a ZIP takes beside its bytes, twice its name.
 		private static final int ENTRY = 512;
@@ -523,8 +538,6 @@ public final class KeptStore implements PictureStore.Follower {
 		synchronized (store.lock()) {
 			ShaderPlaces.release(pin);
 		}
-		// A place that went goes whole.
-		places.sweep();
 		sweep(pin.place);
 	}
 
@@ -544,7 +557,6 @@ public final class KeptStore implements PictureStore.Follower {
 		for (File place : places.all()) {
 			sweep(place);
 		}
-		places.sweep();
 	}
 
 	/**

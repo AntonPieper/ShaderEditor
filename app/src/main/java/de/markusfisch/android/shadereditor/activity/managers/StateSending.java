@@ -10,8 +10,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
-import androidx.lifecycle.ViewModel;
-import androidx.lifecycle.ViewModelProvider;
 
 import java.io.File;
 import java.io.IOException;
@@ -39,28 +37,18 @@ import de.markusfisch.android.shadereditor.widget.Message;
  * ended process leaves nothing to go on with. Call it on the main thread.
  */
 final class StateSending {
-	/** What a turn keeps: the one on its way, and who tells of it. */
-	public static final class Model extends ViewModel {
-		@Nullable
-		private Job job;
-		@Nullable
-		private StateSending screen;
-
-		@Override
-		protected void onCleared() {
-			if (job != null) {
-				job.cancel();
-			}
-		}
-	}
-
 	// Any number: one that was cancelled may still end when the next begins.
 	private static final Executor BESIDE = Executors.newCachedThreadPool();
+
+	// Of the process: it goes on over every new screen, and the front one tells.
+	@Nullable
+	private static Job job;
+	@Nullable
+	private static StateSending front;
 
 	private final AppCompatActivity activity;
 	private final Projects projects;
 	private final LibraryShare share;
-	private final Model model;
 	@Nullable
 	private LongWait waits;
 	@Nullable
@@ -72,8 +60,7 @@ final class StateSending {
 		this.activity = activity;
 		this.projects = projects;
 		this.share = share;
-		model = new ViewModelProvider(activity).get(Model.class);
-		model.screen = this;
+		front = this;
 		File cache = activity.getCacheDir();
 		BESIDE.execute(() -> Leftovers.sweep(projects, cache));
 		activity.getLifecycle().addObserver(new DefaultLifecycleObserver() {
@@ -85,7 +72,7 @@ final class StateSending {
 	}
 
 	boolean isBusy() {
-		return model.job != null;
+		return job != null;
 	}
 
 	/**
@@ -99,29 +86,33 @@ final class StateSending {
 			return null;
 		}
 		boolean library = projects.isLibrary(key);
-		Job job = new Job(model, projects,
+		Job started = new Job(projects,
 				new File(activity.getCacheDir(), LibraryShare.FOLDER),
 				project.id(), library || file.isSingle() ? null
 				: project.name(), library, file.getQuality());
-		model.job = job;
+		job = started;
 		project.share(UniformTable.builtins(), project.running(),
 				projects.numbers(project, UniformTable.builtins()),
 				(shared, problem) -> {
 					if (shared == null) {
-						job.end(null, problem);
+						started.end(null, problem);
 					} else {
-						job.shared = shared;
-						job.next();
+						started.shared = shared;
+						started.next();
 					}
 				});
 		show();
-		return job;
+		return started;
 	}
 
 	void destroy() {
 		destroyed = true;
-		if (model.screen == this) {
-			model.screen = null;
+		if (front == this) {
+			front = null;
+			// No screen is to come that would tell of it.
+			if (activity.isFinishing() && job != null) {
+				job.cancel();
+			}
 		}
 		unwait();
 		if (question != null) {
@@ -137,42 +128,42 @@ final class StateSending {
 	}
 
 	private void show() {
-		Job job = model.job;
-		if (destroyed || job == null || !activity.getLifecycle()
+		Job of = job;
+		if (destroyed || of == null || !activity.getLifecycle()
 				.getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
 			return;
-		} else if (job.ended) {
+		} else if (of.ended) {
 			unwait();
-			model.job = null;
-			if (job.zip != null) {
-				share.share(job.zip, activity.getString(
-						R.string.share_with_state, job.state.name()), null);
-			} else if (job.problem != null) {
-				share.failed(job.problem);
+			job = null;
+			if (of.zip != null) {
+				share.share(of.zip, activity.getString(
+						R.string.share_with_state, of.state.name()), null);
+			} else if (of.problem != null) {
+				share.failed(of.problem);
 			} else {
 				Message.show(activity, R.string.states_failed);
 			}
-		} else if (job.asks()) {
+		} else if (of.asks()) {
 			unwait();
 			if (question == null) {
-				question = share.ask(job.shared.missing(), List.of(), () -> {
-					job.agreed = true;
-					job.next();
+				question = share.ask(of.shared.missing(), List.of(), () -> {
+					of.agreed = true;
+					of.next();
 					show();
 				});
 				question.setOnDismissListener(d -> {
 					question = null;
-					if (!destroyed && !job.agreed) {
-						job.cancel();
+					if (!destroyed && !of.agreed) {
+						of.cancel();
 					}
 				});
 			}
 		} else if (waits == null) {
 			waits = new LongWait(activity, R.string.states_writing, () -> {
 				waits = null;
-				job.cancel();
+				of.cancel();
 			});
-			waits.setDone(job.percent);
+			waits.setDone(of.percent);
 			waits.show();
 		}
 	}
@@ -180,7 +171,6 @@ final class StateSending {
 	/** A state on its way, of no screen. */
 	static final class Job {
 		private final Handler main = new Handler(Looper.getMainLooper());
-		private final Model model;
 		private final Projects projects;
 		private final File folder;
 		private final String id;
@@ -205,10 +195,9 @@ final class StateSending {
 		@Nullable
 		private Said problem;
 
-		private Job(@NonNull Model model, @NonNull Projects projects,
+		private Job(@NonNull Projects projects,
 				@NonNull File folder, @NonNull String id,
 				@Nullable String root, boolean library, float quality) {
-			this.model = model;
 			this.projects = projects;
 			this.folder = folder;
 			this.id = id;
@@ -218,10 +207,11 @@ final class StateSending {
 		}
 
 		/** The state to go along, null where it cannot be had. */
-		void pinned(@Nullable SharedState.Outgoing pinned) {
+		void pinned(@Nullable SharedState.Outgoing pinned,
+				@Nullable Said why) {
 			state = pinned;
 			if (pinned == null) {
-				end(null, null);
+				end(null, why);
 			} else if (cancelled || ended) {
 				release();
 			} else {
@@ -236,10 +226,10 @@ final class StateSending {
 		/** Nothing is sent, and nothing of it stays. */
 		void cancel() {
 			cancelled = true;
-			if (model.job == this) {
-				model.job = null;
-				if (model.screen != null) {
-					model.screen.unwait();
+			if (job == this) {
+				job = null;
+				if (front != null) {
+					front.unwait();
 				}
 			}
 			if (zip != null) {
@@ -260,8 +250,8 @@ final class StateSending {
 		}
 
 		private void shown() {
-			if (model.job == this && model.screen != null) {
-				model.screen.show();
+			if (job == this && front != null) {
+				front.show();
 			}
 		}
 
@@ -316,9 +306,8 @@ final class StateSending {
 			if (now != percent) {
 				percent = now;
 				main.post(() -> {
-					if (model.job == this && model.screen != null &&
-							model.screen.waits != null) {
-						model.screen.waits.setDone(now);
+					if (job == this && front != null && front.waits != null) {
+						front.waits.setDone(now);
 					}
 				});
 			}

@@ -1,18 +1,25 @@
 package de.markusfisch.android.shadereditor.project;
 
+import android.app.Application;
+import android.os.Process;
+
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.runner.RunWith;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -36,6 +43,8 @@ import java.util.zip.DeflaterOutputStream;
 import de.markusfisch.android.shadereditor.project.KeptStore.Value;
 
 /** A world is whole and of one moment, whatever happens to the storage. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
 public class KeptWorldTest {
 	private static final ProjectPath POND = ProjectPath.of("Pond/main.frag");
 	private static final ProjectPath LAKE = ProjectPath.of("Lake/main.frag");
@@ -768,25 +777,6 @@ public class KeptWorldTest {
 	}
 
 	@Test
-	public void whatIsPinnedOutlivesItsShader() throws IOException {
-		write(tick(1));
-		var state = pinned();
-		assertTrue(store.kept().follow(new Journal.Move(POND, LAKE)));
-		assertThere(state, tick(1));
-		assertTrue(store.kept().follow(new Journal.Move(LAKE, null)));
-		assertThere(state, tick(1));
-		// A new one of the name has nothing to do with it.
-		var next = tick(2);
-		var again = new KeptStore(store.folder(), store);
-		again.write(again.open(POND), next.values, next.bytes::get);
-		assertThere(state, tick(1));
-		state.pinned().release();
-		assertEquals(next.bytes.size(), pages());
-		assertEquals(0, new File(store.folder(), KeptStore.FOLDER + "-pinned")
-				.list().length);
-	}
-
-	@Test
 	public void ofTwoThatPinTheSecondKeepsIt() throws IOException {
 		write(tick(1));
 		var first = pinned();
@@ -822,19 +812,74 @@ public class KeptWorldTest {
 		assertHolds(1);
 	}
 
-	// What an ended process was taking in, or sending as its shader went.
+	// What an ended process was taking in.
 	@Test
 	public void whatNoListNamesIsSwept() throws IOException {
 		write(tick(1));
 		var page = new File(place(), Value.of(new byte[]{5}).content());
 		assertTrue(page.createNewFile());
-		var gone = new File(store.folder(), KeptStore.FOLDER + "-pinned/1");
-		assertTrue(gone.mkdirs());
-		assertTrue(new File(gone, page.getName()).createNewFile());
 		kept.sweep();
 		assertFalse(page.exists());
-		assertFalse(gone.exists());
 		assertHolds(1);
+	}
+
+	// A ZIP in the making is named by its process: the next start takes one
+	// that another left, not one of its own.
+	@Test
+	public void aHalfZipGoesAtTheNextStart() throws IOException {
+		var shared = folder.newFolder();
+		File[] making = new File[1];
+		var sharing = new Sharing(POND, Map.of(
+				"Pond/main.frag", new byte[1], "Pond/eye.frag", new byte[1],
+				"Pond/cells.frag", new byte[1], "Pond/small.frag", new byte[1]),
+				List.of());
+		write(tick(1));
+		var state = kept.pin(kept.open(POND), 1, Set.of(EYE, WORLD), "Dunes");
+		var zip = sharing.write(shared, "Pond", null, null, 1f, "1", 1, state,
+				() -> {
+					making[0] = shared.listFiles()[0].listFiles()[0];
+					Sharing.sweep(shared, 1);
+					assertTrue(making[0].exists());
+					return true;
+				});
+		state.pinned().release();
+		assertNotEquals(zip, making[0]);
+		assertTrue(zip.isFile());
+		// Of a process that ended.
+		var left = new File(shared, "2/" + (Process.myPid() + 1) + ".part");
+		assertTrue(left.getParentFile().mkdirs());
+		assertTrue(left.createNewFile());
+		Sharing.sweep(shared, 2);
+		assertFalse(left.getParentFile().exists());
+		assertTrue(zip.isFile());
+	}
+
+	// Its shader deleted or renamed meanwhile, the share says that it was not.
+	@Test
+	public void whatIsPinnedGoesWithItsShader() throws IOException {
+		write(tick(1));
+		var state = pinned();
+		assertTrue(store.kept().follow(new Journal.Move(POND, null)));
+		assertNull(state.pinned().bytes(tick(1).bytes.keySet().iterator()
+				.next()));
+		state.pinned().release();
+	}
+
+	// Also what no catch is for: up to 1 GB would stay until the process ends.
+	@Test
+	public void outOfMemoryNoHalfZipStays() throws IOException {
+		write(tick(1));
+		var state = pinned();
+		var into = folder.newFolder();
+		assertThrows(OutOfMemoryError.class, () -> new Sharing(POND, Map.of(
+				"Pond/main.frag", new byte[1], "Pond/eye.frag", new byte[1],
+				"Pond/cells.frag", new byte[1], "Pond/small.frag", new byte[1]),
+				List.of()).write(into, "Pond", null, null, 1f, "1", 1, state,
+				() -> {
+					throw new OutOfMemoryError();
+				}));
+		state.pinned().release();
+		assertEquals(0, into.listFiles().length);
 	}
 
 	// Cancelled between two entries of the ZIP, the ZIP goes.

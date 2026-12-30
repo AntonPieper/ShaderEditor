@@ -1,15 +1,20 @@
 package de.markusfisch.android.shadereditor.project;
 
+import android.app.Application;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.runner.RunWith;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -27,6 +32,8 @@ import java.util.TreeMap;
 import de.markusfisch.android.shadereditor.editor.Text;
 
 /** What leaves and what comes in takes libraries along (SPEC 8.1, 10). */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
 public class LibShareTest {
 	private static final long TIME = 1794751402000L;
 	private static final String MAIN = "#include <noise/n.glsl>\n" +
