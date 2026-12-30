@@ -442,6 +442,24 @@ public class KeptWorldTest {
 		}
 	}
 
+	// The one that moved is the newer, wherever it stands in the list.
+	@Test
+	public void aRenameOverAWorldOfAnotherOrderLeavesOne() {
+		String gone = KeptWorld.name("Pond/cells.frag",
+				"4x4 of 64x64 1\nPond/small.frag\nd R8 1\nPond/cells.frag" +
+						"\nc R8 1");
+		String moves = WORLD.replace("small", "tiny");
+		for (var names : List.of(List.of(gone, moves), List.of(moves, gone))) {
+			var values = new LinkedHashMap<String, Integer>();
+			for (String name : names) {
+				values.put(name, name.equals(moves) ? 1 : 2);
+			}
+			assertEquals(Map.of(WORLD, 1), KeptStore.renamed(values,
+					ProjectPath.of("Pond/tiny.frag"),
+					ProjectPath.of("Pond/small.frag")));
+		}
+	}
+
 	@Test
 	public void aRenameTakesAllFilesOfAWorldAlong() {
 		assertEquals(KeptWorld.name("Pond/cells.frag",

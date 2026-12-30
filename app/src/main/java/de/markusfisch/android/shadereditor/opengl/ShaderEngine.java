@@ -1347,7 +1347,7 @@ public final class ShaderEngine {
 					(frame.touchBegan || frame.lifted > 0) &&
 							reads.contains(Change.TOUCH);
 			again |= look.isBusy();
-			long next = Math.min(nextLook(build),
+			long next = Math.min(nextLook(build, now),
 					Change.next(reads, now, frame.time, wall, speed));
 			boolean waiting = timer.isWaiting();
 			forTimes = !again && (waiting || unseen < next);
@@ -1372,8 +1372,9 @@ public final class ShaderEngine {
 		} else if (!canLook()) {
 			// Android 6 waits for the GPU at each move too. Else nothing
 			// is written while it runs, and a world stands once it is full.
-			if (build.isUrgent(true) && now - looked >= keep.pause() &&
-					!keep.isSaving()) {
+			// The first time at once, as the world stands until it is through.
+			if (!keep.isSaving() && (build.isUrgent(false) ||
+					build.isUrgent(true) && now - looked >= keep.pause())) {
 				looked = now;
 				lookNow(build, null, false);
 			}
@@ -1468,11 +1469,13 @@ public final class ShaderEngine {
 	}
 
 	// When a picture that rests is drawn next for what it keeps.
-	private long nextLook(@NonNull PlanRuntime build) {
+	private long nextLook(@NonNull PlanRuntime build, long now) {
 		var keep = build.keep();
 		return keep != null && !keep.isReadOnly() && build.drewKept() &&
 				(stirred || keep.isChanging()) && canLook()
-				? looked + keep.pause() : Long.MAX_VALUE;
+				// None begins while a world is written: asked again later.
+				? Math.max(looked + keep.pause(), keep.isSaving()
+						? now + 1000000000L : 0) : Long.MAX_VALUE;
 	}
 
 	// What the frame drawn last kept, at once: before its textures go or

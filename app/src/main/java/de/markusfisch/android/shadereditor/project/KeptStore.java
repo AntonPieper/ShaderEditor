@@ -1638,11 +1638,12 @@ public final class KeptStore implements PictureStore.Follower {
 			String now = renamed(name, file -> renamed(file, from, to));
 			if (!now.equals(name)) {
 				moved.add(now);
-			} else if (moved.contains(now)) {
+			} else if (moved.contains(KeptWorld.among(moved, now))) {
 				continue;
 			}
-			// To the end, where it is in values.
-			renamed.remove(now);
+			// To the end, where it is in values. A world that had the name
+			// may have its outputs in another order.
+			renamed.remove(KeptWorld.among(renamed.keySet(), now));
 			renamed.put(now, value.getValue());
 		}
 		return renamed;

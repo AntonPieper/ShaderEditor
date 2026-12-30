@@ -1472,7 +1472,8 @@ public class KeepTest extends StateFixture {
 		assertTrue(pages.isBehind());
 		storage.fails = true;
 		write("rgba8", 4 * 2, completed());
-		now += 65 * SECOND;
+		// At once, as the window stands.
+		ReflectionHelpers.setField(engine, "looked", now);
 		frame();
 		settle();
 		assertEquals(1, storage.writes);
@@ -1513,6 +1514,14 @@ public class KeepTest extends StateFixture {
 				frame();
 				afterPages();
 			}
+			// Nor is a picture at rest drawn all the time for that.
+			var shaders = (ShaderSwap<?, ?>) ReflectionHelpers.getField(engine,
+					"shaders");
+			long next = ReflectionHelpers.callInstanceMethod(engine, "nextLook",
+					ReflectionHelpers.ClassParameter.from(PlanRuntime.class,
+							shaders.current()),
+					ReflectionHelpers.ClassParameter.from(long.class, now));
+			assertEquals(now + SECOND, next);
 		} finally {
 			gate.countDown();
 		}
