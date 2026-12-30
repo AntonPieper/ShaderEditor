@@ -54,7 +54,11 @@ public final class Unzip {
 	private final File staging;
 	private volatile boolean cancelled;
 	private volatile int files;
-	private volatile Consumer<Integer> onKept;
+	// How large it is and how much of it was read, 0 where nobody knows.
+	private volatile long size;
+	private long taken;
+	private volatile Consumer<Integer> onDone;
+	private volatile int done;
 	private LibraryImport.Archive archive;
 	// The one folder everything is in, with its slash, or "".
 	private String top;
@@ -74,15 +78,29 @@ public final class Unzip {
 		return cancelled;
 	}
 
-	/** onKept hears, on any thread, how much of the state is kept, of 100. */
-	public void setOnKept(Consumer<Integer> onKept) {
-		this.onKept = onKept;
+	/**
+	 * onDone hears, on any thread, how far taking its state in is, of 100:
+	 * half of it is reading the ZIP, half keeping what was in it.
+	 */
+	public void setOnDone(Consumer<Integer> onDone) {
+		this.onDone = onDone;
 	}
 
-	public void kept(int percent) {
-		Consumer<Integer> hears = onKept;
-		if (hears != null) {
-			hears.accept(percent);
+	void setSize(long size) {
+		this.size = size;
+	}
+
+	/** So many bytes of all of the state are kept. */
+	public void kept(long bytes, long all) {
+		done(50 + 50 * bytes / Math.max(1, all));
+	}
+
+	private void done(long percent) {
+		int now = (int) Math.min(100, percent);
+		Consumer<Integer> hears = onDone;
+		if (now != done && hears != null) {
+			done = now;
+			hears.accept(now);
 		}
 	}
 
@@ -115,7 +133,12 @@ public final class Unzip {
 							if (cancelled) {
 								throw new IOException("cancelled");
 							}
-							return super.read(bytes, offset, length);
+							int count = super.read(bytes, offset, length);
+							taken += Math.max(0, count);
+							if (size > 0) {
+								done(Math.min(50, 50 * taken / size));
+							}
+							return count;
 						}
 					}, staging);
 			if (!holdsShader(read)) {

@@ -869,9 +869,19 @@ public class KeptWorldTest {
 				tick.pages).bytes()));
 		write(tick);
 		var unzip = new Unzip(folder.newFolder());
-		try (var in = new FileInputStream(shared())) {
+		var zip = shared();
+		unzip.setSize(zip.length());
+		List<Integer> done = new ArrayList<>();
+		unzip.setOnDone(done::add);
+		try (var in = new FileInputStream(zip)) {
 			assertNull(unzip.read(in, "Pond.zip", "Untitled"));
 		}
+		// Every step of the first half, once.
+		assertEquals(50, done.size());
+		assertEquals(50, (int) done.get(49));
+		unzip.kept(1, 2);
+		unzip.kept(2, 2);
+		assertEquals(List.of(75, 100), done.subList(50, 52));
 		var state = unzip.state();
 		var there = Previews.store(folder.newFolder());
 		var to = new KeptStore(there.folder(), there);

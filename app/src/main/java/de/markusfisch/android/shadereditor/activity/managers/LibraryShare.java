@@ -537,7 +537,7 @@ final class LibraryShare {
 	}
 
 	void failed(@Nullable Said problem) {
-		Message.show(activity, activity.getString(R.string.not_shared,
+		Message.stay(activity, activity.getString(R.string.not_shared,
 				problem != null ? SaidWords.of(activity, problem) : null));
 	}
 }

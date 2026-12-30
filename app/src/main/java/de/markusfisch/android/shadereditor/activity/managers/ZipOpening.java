@@ -69,6 +69,8 @@ final class ZipOpening {
 		private String name;
 		private Unzip zip;
 		private boolean read;
+		// How much of its state is taken in.
+		private int percent;
 		// Why it cannot be unpacked anywhere.
 		@Nullable
 		private Said unusable;
@@ -111,7 +113,6 @@ final class ZipOpening {
 	private final AppCompatActivity activity;
 	private final Projects projects;
 	private final Host host;
-	private final Handler main = new Handler(Looper.getMainLooper());
 	@Nullable
 	private FolderChooser chooser;
 	// The chooser as it was, until it is shown again.
@@ -254,6 +255,13 @@ final class ZipOpening {
 			}
 			shown();
 		});
+		Handler main = new Handler(Looper.getMainLooper());
+		started.zip.setOnDone(percent -> main.post(() -> {
+			started.percent = percent;
+			if (job == started && front != null && front.waits != null) {
+				front.waits.setDone(percent);
+			}
+		}));
 	}
 
 	private static void named() {
@@ -433,6 +441,7 @@ final class ZipOpening {
 		if (waits == null) {
 			waits = new LongWait(activity, R.string.states_taking_in,
 					() -> giveUp(of));
+			waits.setDone(of.percent);
 			waits.show();
 		}
 	}
@@ -467,11 +476,6 @@ final class ZipOpening {
 		}
 		taking = of;
 		close();
-		of.zip.setOnKept(percent -> main.post(() -> {
-			if (job == of && waits != null) {
-				waits.setDone(percent);
-			}
-		}));
 		host.onState(of.zip, () -> {
 			// Another may be read by now, with a wait of its own.
 			if (job == of) {

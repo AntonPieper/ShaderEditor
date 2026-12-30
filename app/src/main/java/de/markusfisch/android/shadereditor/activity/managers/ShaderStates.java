@@ -692,7 +692,8 @@ public final class ShaderStates {
 	// The shader is there, and its state was given up.
 	private void onlyShader(@NonNull Projects.Arrival arrival) {
 		states.show(arrival.key(), arrival.entry());
-		Message.show(activity, R.string.states_cancelled_shader);
+		Message.stay(activity,
+				activity.getString(R.string.states_cancelled_shader));
 	}
 
 	// What runs is written, so that it is known whether it holds the same;
@@ -753,7 +754,7 @@ public final class ShaderStates {
 							return null;
 						}
 						kept[0] += value.length();
-						zip.kept((int) Math.min(100, 100 * kept[0] / whole));
+						zip.kept(kept[0], whole);
 						return state.bytes(value);
 					},
 							own, tile(state.shot()), arrival.added());
@@ -785,8 +786,8 @@ public final class ShaderStates {
 						done.run();
 						if (arrival.added()) {
 							states.show(arrival.key(), arrival.entry());
-							Message.show(activity,
-									R.string.states_only_shader);
+							Message.stay(activity, activity.getString(
+									R.string.states_only_shader));
 						} else {
 							failed();
 						}

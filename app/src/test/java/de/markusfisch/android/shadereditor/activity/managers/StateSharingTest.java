@@ -55,6 +55,7 @@ import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.Leftovers;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.project.Worlds;
 import de.markusfisch.android.shadereditor.project.Zips;
 
@@ -429,6 +430,7 @@ public class StateSharingTest {
 		settle();
 		until(() -> "Pond/main.frag".equals(world.shown()));
 		assertEquals("The shader was added without its state.", message());
+		assertStays();
 		assertTrue(kept().isEmpty(open()));
 		assertNothingUnpacked();
 	}
@@ -448,6 +450,7 @@ public class StateSharingTest {
 		assertEquals("Not shared: it needs " +
 				(length + 512 + 999_999) / 1_000_000 +
 				" MB of free space", message());
+		assertStays();
 		assertNothingMade();
 	}
 
@@ -580,6 +583,15 @@ public class StateSharingTest {
 		world.until(() -> !old.exists() && !aside.exists() &&
 				!unzip.exists());
 		assertTrue(fresh.exists());
+	}
+
+	// Until OK is tapped, and nothing comes over it.
+	private void assertStays() {
+		ShadowLooper.idleMainLooper(1, TimeUnit.MINUTES);
+		assertTrue(Message.isHeld());
+		assertEquals("OK", ((TextView) action()).getText().toString());
+		action().performClick();
+		world.until(() -> !Message.isHeld());
 	}
 
 	private void startPond() throws Exception {

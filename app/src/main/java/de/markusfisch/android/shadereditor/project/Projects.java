@@ -292,7 +292,7 @@ public final class Projects {
 				Said refusal = refusal(context.getContentResolver(), uri);
 				if (refusal == null && state) {
 					refusal = lacksRoom(context.getContentResolver(), uri,
-							context.getCacheDir().getUsableSpace());
+							context.getCacheDir().getUsableSpace(), zip);
 				}
 				if (refusal != null) {
 					return refusal;
@@ -331,14 +331,18 @@ public final class Projects {
 		}
 	}
 
-	// See Unzip.lacksRoom. Off the main thread.
+	// See Unzip.lacksRoom; zip is told its size. Off the main thread.
 	private static Said lacksRoom(ContentResolver resolver, Uri uri,
-			long free) {
+			long free, Unzip zip) {
 		try (ParcelFileDescriptor file = resolver.openFileDescriptor(uri, "r");
 				FileInputStream in = file != null
 						? new FileInputStream(file.getFileDescriptor())
 						: null) {
-			return in != null ? Unzip.lacksRoom(in.getChannel(), free) : null;
+			if (in == null) {
+				return null;
+			}
+			zip.setSize(in.getChannel().size());
+			return Unzip.lacksRoom(in.getChannel(), free);
 		} catch (IOException | RuntimeException e) {
 			return null;
 		}
