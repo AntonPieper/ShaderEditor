@@ -1483,6 +1483,9 @@
 	<string name="said_part_may_be_gone">частину могло бути видалено, %1$s</string>
 	<string name="said_part_is_gone">частину вже видалено, %1$s</string>
 	<string name="said_no_longer_there">це більше не доступно</string>
+	<string name="said_no_access">у Shader Editor немає доступу; дозвольте доступ знову або виберіть папку ще раз</string>
+	<string name="said_no_space">сховище заповнене; звільніть місце та повторіть спробу</string>
+	<string name="said_system_failed">пристрою не вдалося прочитати чи записати це; повторіть спробу</string>
 	<string name="said_io_error_says">помилка вводу-виводу: %1$s</string>
 	<string name="said_io_error">помилка вводу-виводу</string>
 	<string name="said_storage_failed_says">збій сховища: %1$s</string>

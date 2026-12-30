@@ -23,6 +23,8 @@ import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 public class ImportExportAsFiles {
 	private static final String IMPORT_EXPORT_DIRECTORY = "ShaderEditor";
@@ -73,7 +75,7 @@ public class ImportExportAsFiles {
 			}
 		} catch (IOException e) {
 			Message.show(context, context.getString(R.string.import_failed,
-					e.getMessage()));
+					SaidWords.of(context, Said.reason(e.getMessage()))));
 		}
 	}
 
@@ -130,7 +132,8 @@ public class ImportExportAsFiles {
 			}
 		} catch (IOException e) {
 			Message.show(context, context.getString(
-					R.string.n_shaders_export_failed, e.getMessage()));
+					R.string.n_shaders_export_failed,
+					SaidWords.of(context, Said.reason(e.getMessage()))));
 		}
 	}
 

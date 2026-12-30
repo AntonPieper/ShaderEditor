@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * What the app found, as a kind and its values: a screen words it in the
@@ -1252,6 +1253,10 @@ public record Said(Kind kind, List<Object> values) {
 		MANIFEST_LIST_COMMA("Expected ',' or ']'"),
 		STORAGE_DID_NOT_RENAME("the storage did not rename it to %1$s"),
 		STORAGE_DID_NOT_MOVE("the storage did not move it"),
+		NO_ACCESS("ShaderEditor may not access it; allow the access again " +
+				"or choose the folder again"),
+		NO_SPACE("the storage is full; free some space and try again"),
+		SYSTEM_FAILED("the device could not read or write it; try again"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 
@@ -1262,8 +1267,38 @@ public record Said(Kind kind, List<Object> values) {
 		}
 	}
 
+	// The system's words for a failed file, which name it by its place in
+	// the app's storage.
+	private static final Pattern SYSTEM = Pattern.compile(
+			"failed: E[A-Z]+|(?<![\\w.])/(data|storage|sdcard|mnt)/|" +
+					"\\((Permission denied|No space left on device)\\)");
+
 	public static Said of(Kind kind, Object... values) {
-		return new Said(kind, List.of(values));
+		Object[] told = values.clone();
+		for (int i = 0; i < told.length; ++i) {
+			if (told[i] instanceof String words &&
+					SYSTEM.matcher(words).find()) {
+				Said plain = plain(words);
+				// These hold nothing but what the system said.
+				if (kind == Kind.REASON || kind == Kind.IO_ERROR_SAYS ||
+						kind == Kind.STORAGE_FAILED_SAYS) {
+					return plain;
+				}
+				told[i] = plain;
+			}
+		}
+		return new Said(kind, List.of(told));
+	}
+
+	private static Said plain(String words) {
+		if (words.matches("(?s).*(EACCES|EPERM|EROFS|Permission denied).*")) {
+			return of(Kind.NO_ACCESS);
+		}
+		if (words.matches("(?s).*(ENOSPC|EDQUOT|No space left).*")) {
+			return of(Kind.NO_SPACE);
+		}
+		return of(words.contains("ENOENT") ? Kind.NO_LONGER_THERE
+				: Kind.SYSTEM_FAILED);
 	}
 
 	/** A reason as it was given, the storage's own words for one. */

@@ -1353,6 +1353,9 @@
 	<string name="said_part_may_be_gone">部分內容可能已刪除，%1$s</string>
 	<string name="said_part_is_gone">部分內容已刪除，%1$s</string>
 	<string name="said_no_longer_there">它已無法使用</string>
+	<string name="said_no_access">Shader Editor 無權存取它；請重新授權或重新選擇資料夾</string>
+	<string name="said_no_space">儲存空間已滿；請釋出空間後再試一次</string>
+	<string name="said_system_failed">裝置無法讀取或寫入它；請再試一次</string>
 	<string name="said_io_error_says">讀寫錯誤：%1$s</string>
 	<string name="said_io_error">讀寫錯誤</string>
 	<string name="said_storage_failed_says">儲存空間發生錯誤：%1$s</string>

@@ -54,6 +54,29 @@ public class SaidWordsTest {
 		}
 	}
 
+	// Android's words name a file by its place in the app's storage.
+	@Test
+	public void aFailedFileIsSaidWithoutItsPlace() {
+		String path = "/data/data/x.debug/files/user-files/Broken.frag";
+		var denied = path + ": open failed: EACCES (Permission denied)";
+		for (var said : new Said[]{Said.told(denied),
+				Said.of(Said.Kind.IO_ERROR_SAYS, denied),
+				Said.of(Said.Kind.NOT_READ_SAYS, "Broken.frag",
+						Said.reason(denied)),
+				Said.of(Said.Kind.FILE_NOT_WRITTEN_SAYS,
+						path + ": open failed: ENOSPC (x)"),
+				Said.reason("write failed: EIO (I/O error)")}) {
+			for (var language : new String[]{"en", "de"}) {
+				RuntimeEnvironment.setQualifiers(language);
+				String words = SaidWords.of(context(), said);
+				assertTrue(words, !words.contains("/data") &&
+						!words.contains("failed: E"));
+			}
+		}
+		assertEquals(Said.of(Said.Kind.NO_ACCESS), Said.told(denied));
+		assertEquals("a/data/b", Said.reason("a/data/b").english());
+	}
+
 	@Test
 	public void aDirectiveLineIsWordedInTheReadersLanguage() {
 		var problem = HostDirective.parse("se pass",
