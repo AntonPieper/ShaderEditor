@@ -109,6 +109,10 @@ public final class ProjectFileManager {
 		default void onStands() {
 		}
 
+		// A file asked for is being read, or no longer is without a build.
+		default void onOpening(boolean opening) {
+		}
+
 		// A file was opened, rather than followed to a new name.
 		void onOpened();
 
@@ -339,7 +343,17 @@ public final class ProjectFileManager {
 	// As a tap on it does.
 	public void open(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {
+		listener.onOpening(!isShown(key, path) && mayBuild(key, path));
 		open(key, path, single, true, null);
+	}
+
+	// Not a note, nor what the running shader reads and a tap only shows.
+	private boolean mayBuild(@NonNull String key, @NonNull ProjectPath path) {
+		return ShaderLanguage.tapRule(path.getFileName()) !=
+				ShaderLanguage.TapRule.OPENS && (file == null ||
+				!key.equals(this.key) ||
+				!path.equals(file.getProject().running()) &&
+						runsTapped(file.getProject(), path, true));
 	}
 
 	// Go to path, a file of the row of the one in the editor: at once when
@@ -353,6 +367,7 @@ public final class ProjectFileManager {
 			// A file asked for before no longer comes.
 			++asked;
 			arrived();
+			listener.onOpening(false);
 			return;
 		}
 		OpenProject project = shown.getProject();
@@ -380,6 +395,7 @@ public final class ProjectFileManager {
 			if (ask != asked || destroyed || project.document(path) == null) {
 				if (ask == asked) {
 					arrived();
+					listener.onOpening(false);
 				}
 				holds.release(project);
 				return;
@@ -476,6 +492,7 @@ public final class ProjectFileManager {
 			// A file asked for before no longer comes.
 			++asked;
 			arrived();
+			listener.onOpening(false);
 			editor.navigateTo(line, column);
 			return;
 		}
@@ -574,6 +591,7 @@ public final class ProjectFileManager {
 			@Nullable Said problem, @Nullable Runnable then) {
 		if (ask == asked) {
 			arrived();
+			listener.onOpening(false);
 		}
 		if (ask != asked || destroyed || problem == null) {
 			return;
@@ -733,6 +751,14 @@ public final class ProjectFileManager {
 		}
 	}
 
+	/** A text change dropped a build, and no other is asked for. */
+	void buildDropped() {
+		// What is still read gets its own.
+		if (coming == null) {
+			listener.onOpening(false);
+		}
+	}
+
 	// From the text the documents have now. A picture that nothing was
 	// changed for is left as it is.
 	public void run() {
@@ -882,6 +908,7 @@ public final class ProjectFileManager {
 		editor.setBuilt(lines != null ? lines.off(at, language) : null,
 				prepared.texts().get(at), language, located);
 		if (stands) {
+			listener.onOpening(false);
 			listener.onStands();
 			return;
 		}
@@ -1471,25 +1498,26 @@ public final class ProjectFileManager {
 		boolean merges = decides && !shown.getProject().isMerging(
 				shown.getPath());
 		offer(R.id.conflict_merge, merges, () -> mergeStored(shown, outside));
-		// The bar goes with its button: a screen reader hears that the file's
-		// text is shown now, or that the edits stay.
-		View said = bar;
 		offer(R.id.conflict_reload, decides, () -> {
 			Runnable back = focusBack();
+			boolean heard = bar.findViewById(R.id.conflict_reload)
+					.isAccessibilityFocused();
 			shown.resolve(outside, OpenProject.Choice.RELOAD, () -> {
 				back.run();
-				said.announceForAccessibility(activity.getString(
-						R.string.a11y_reloaded, shown.getTitle()));
+				tellAtCode(heard, activity.getString(R.string.a11y_reloaded,
+						shown.getTitle()));
 			});
 		});
 		offer(R.id.conflict_keep, decides ||
 						kind == ProjectFile.Outside.Kind.DELETED &&
 								away == null, () -> {
 			Runnable back = focusBack();
+			boolean heard = bar.findViewById(R.id.conflict_keep)
+					.isAccessibilityFocused();
 			shown.resolve(outside, OpenProject.Choice.KEEP, () -> {
 				back.run();
-				said.announceForAccessibility(activity.getString(
-						R.string.a11y_kept, shown.getTitle()));
+				tellAtCode(heard, activity.getString(R.string.a11y_kept,
+						shown.getTitle()));
 			});
 		});
 		offer(R.id.conflict_discard, kind == ProjectFile.Outside.Kind.JOURNAL,
@@ -1543,6 +1571,22 @@ public final class ProjectFileManager {
 				editor.focusCode();
 			}
 		};
+	}
+
+	// The bar goes with its button: heard, whether a screen reader was on one,
+	// it is sent to the code first, as what is said before is cut short by
+	// that, and then hears that the file's text is shown, or the edits stay.
+	private void tellAtCode(boolean heard, @NonNull String said) {
+		View code = activity.findViewById(R.id.code_view);
+		if (code == null) {
+			return;
+		}
+		Runnable tell = () -> code.announceForAccessibility(said);
+		if (heard) {
+			MenuFocus.point(code, tell);
+		} else {
+			tell.run();
+		}
 	}
 
 	// Unsaved text that is given up is gone for good: only after a yes.

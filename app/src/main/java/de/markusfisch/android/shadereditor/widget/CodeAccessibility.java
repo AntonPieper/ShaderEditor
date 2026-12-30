@@ -377,18 +377,24 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 	// active, as the code's is while the menu that asked for an undo is
 	// open: what done changed is announced instead.
 	void tell(int done, Runnable edit) {
+		String heard = hear(edit);
+		if (heard != null && isEnabled()) {
+			view.announceForAccessibility(view.getContext().getString(done,
+					heard));
+		}
+	}
+
+	// What edit changed, in words; null where it changed nothing.
+	String hear(Runnable edit) {
 		telling = true;
 		told = null;
 		try {
 			edit.run();
+			return told != null ? describe(told) : null;
 		} finally {
 			telling = false;
+			told = null;
 		}
-		if (told != null && isEnabled()) {
-			view.announceForAccessibility(view.getContext().getString(done,
-					describe(told)));
-		}
-		told = null;
 	}
 
 	private String describe(Document.Change change) {

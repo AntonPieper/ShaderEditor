@@ -15,8 +15,10 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.List;
 
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.editor.Text;
 
 public class HistoriesTest {
@@ -39,7 +41,8 @@ public class HistoriesTest {
 		document.replace(0, 0, Text.of("// "));
 		document.undo();
 		hash = Histories.hash(document.text());
-		assertTrue(new Histories(dir).write(A, hash, document.history(), null));
+		assertTrue(new Histories(dir).write(A, hash,
+				new Histories.Kept(document.history(), null)));
 	}
 
 	@Test
@@ -91,7 +94,8 @@ public class HistoriesTest {
 				Histories.hash(Text.of("a\n\nb")));
 		assertEquals(high, Histories.hash(Text.of("\uD800")));
 		Histories histories = new Histories(dir);
-		assertTrue(histories.write(A, high, document.history(), null));
+		assertTrue(histories.write(A, high,
+				new Histories.Kept(document.history(), null)));
 		assertNull(histories.read(A, low));
 	}
 
@@ -121,10 +125,32 @@ public class HistoriesTest {
 		}
 		assertTrue(files[0].setLastModified(1_000_000L));
 		ProjectPath b = ProjectPath.parse("b.glsl").value();
-		assertTrue(new Histories(dir).write(b, hash, document.history(), null));
+		assertTrue(new Histories(dir).write(b, hash,
+				new Histories.Kept(document.history(), null)));
 		assertFalse(files[0].exists());
 		assertTrue(files[1].exists() && files[2].exists() &&
 				files[3].exists());
 		assertTrue(new Histories(dir).has(b));
+	}
+
+	// What there is no memory for is lost with its Undo alone.
+	@Test
+	public void aRenameWithoutMemoryLosesOnlyThatText() {
+		ProjectPath b = ProjectPath.of("b.glsl");
+		ProjectPath c = ProjectPath.of("c.glsl");
+		Text large = Text.of("x".repeat(1_100_000));
+		Histories histories = new Histories(dir);
+		histories.keep(A, List.of(new Histories.Read("r", large)));
+		histories.keep(b, List.of(new Histories.Read("r", large),
+				new Histories.Read("s", Text.of("small"))));
+
+		RoomKept.small(() -> histories.follow(new Journal.Move(b, c)));
+
+		assertEquals(large.toString(), histories.base(A, "r").toString());
+		assertTrue(histories.has(A));
+		assertEquals("small", histories.base(c, "s").toString());
+		assertNull(histories.base(c, "r"));
+		assertNull(histories.base(b, "r"));
+		assertNull(histories.base(b, "s"));
 	}
 }

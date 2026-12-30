@@ -335,8 +335,9 @@ final class Rest {
 			}
 			boolean stands = true;
 			for (int of : plan.schedule.frame) {
-				stands &= !closure[pass][of] || !past[of] || still[of] ||
-						member[of] && equal[of];
+				// One that its fps= holds may have a change yet to draw.
+				stands &= !closure[pass][of] || still[of] ||
+						(past[of] ? member[of] && equal[of] : !isHeldByFps(of));
 			}
 			still[pass] = stands;
 			all &= equal[pass];
@@ -386,8 +387,17 @@ final class Rest {
 			for (int read : reads[pass]) {
 				stands &= read == pass || still[read];
 			}
+			if (stands && isHeldByFps(pass)) {
+				// Who reads it was equal while it was held, which says
+				// nothing of the picture it has now.
+				changed(pass);
+			}
 			still[pass] = stands;
 		}
+	}
+
+	private boolean isHeldByFps(int pass) {
+		return plan.clocks[pass] != null && plan.clocks[pass].fps > 0;
 	}
 
 	// A pass that is drawn once and then stands.

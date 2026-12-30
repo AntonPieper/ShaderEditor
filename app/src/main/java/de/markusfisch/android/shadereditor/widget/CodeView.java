@@ -1389,6 +1389,12 @@ public class CodeView extends View {
 		accessibility.tell(done, edit);
 	}
 
+	/** What edit changed, in words, or null; the caller tells of it. */
+	@Nullable
+	public String hear(@NonNull Runnable edit) {
+		return accessibility.hear(edit);
+	}
+
 	// What stands in the row under a line in place of what is said of the
 	// open line, with one button.
 	private record Below(int line, @NonNull List<String> lines,

@@ -130,11 +130,9 @@
 				android:text="@string/nav_change" />
 		</LinearLayout>
 
-		<LinearLayout
+		<de.markusfisch.android.shadereditor.widget.ButtonRow
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:gravity="end"
-			android:orientation="horizontal"
 			android:paddingHorizontal="16dp">
 
 			<Button
@@ -150,6 +148,6 @@
 				android:layout_height="wrap_content"
 				android:layout_marginStart="8dp"
 				android:text="@string/nav_create" />
-		</LinearLayout>
+		</de.markusfisch.android.shadereditor.widget.ButtonRow>
 	</LinearLayout>
 </androidx.core.widget.NestedScrollView>

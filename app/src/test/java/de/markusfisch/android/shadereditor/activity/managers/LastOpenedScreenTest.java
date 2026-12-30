@@ -410,7 +410,7 @@ public class LastOpenedScreenTest {
 				ProjectPath.of("renamed.frag"), moved -> done[0] = true);
 		until("the rename", () -> done[0]);
 		drawer().reread(libraryKey());
-		work();
+		listed();
 		List<String> now = first();
 		assertEquals("renamed.frag", now.get(1));
 	}
@@ -532,10 +532,11 @@ public class LastOpenedScreenTest {
 		assertEquals(List.of("main.frag", "b.frag", "a.frag"), first());
 	}
 
-	// Returns once the folders are walked and listed.
+	// Returns once the folders are walked and listed, and Last opened read.
 	private void listed() {
 		for (int i = 0; i < 3; ++i) {
 			work();
+			Screens.finish(reader());
 			Screens.finish((ExecutorService) FolderSource.LOOKS);
 			Screens.finish(ReflectionHelpers.getField(drawer(), "listings"));
 		}

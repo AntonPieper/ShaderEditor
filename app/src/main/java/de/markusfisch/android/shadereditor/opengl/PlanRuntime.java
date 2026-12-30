@@ -2561,7 +2561,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		drawAll();
 		boolean stays = false;
 		for (int pass = 0; pass < targets.length; ++pass) {
-			stays |= goesOn[pass] && isKeptInWorld(pass);
+			stays |= goesOn[pass] && window != null && window.has(pass);
 		}
 		var world = placed && !stays ? worldName() : null;
 		boolean opened = world != null &&

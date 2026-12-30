@@ -141,7 +141,7 @@ public class LifecycleSequencesTest {
 		 * Reloaded as RELOADED, then undone past the text the reload
 		 * replaced: what is typed now leaves it behind.
 		 */
-		UNDONE(4, 2552),
+		UNDONE(4, 2554),
 		/**
 		 * A file and unsaved text too large for a history to keep both,
 		 * reloaded. Without the steps that fail or repeat what the
@@ -337,7 +337,7 @@ public class LifecycleSequencesTest {
 		}
 		assertEquals(told(), 0, broken.size());
 		assertEquals(expected, counted);
-		assertEquals(4233, injected);
+		assertEquals(4362, injected);
 	}
 
 	@Test
@@ -355,7 +355,7 @@ public class LifecycleSequencesTest {
 		}
 		assertEquals(told(), 0, broken.size());
 		assertEquals(expected, counted);
-		assertEquals(20750, injected);
+		assertEquals(23488, injected);
 	}
 
 	// Return what did not hold, each kind with how often and where first.

@@ -859,6 +859,42 @@ public class WorldTest {
 		go(device, 24, 32);
 	}
 
+	// Both before one frame: what is left over goes on at its place.
+	@Test
+	public void aTurnAndAnEditOfWhatIsKeptKeepThePlace() {
+		for (int n = 0; n < 12; ++n) {
+			var device = screen(2, Format.RGBA8, Format.R8);
+			device.cells.kept = n / 4 != 1;
+			device.small.kept = n / 4 != 0;
+			engine(device, "", "");
+			go(device, 24, 32);
+			device.wishX = 48;
+			device.engine.resize(24, 16);
+			if (!device.cells.kept) {
+				device.cells.sow();
+			}
+			if (!device.small.kept) {
+				device.small.sow();
+			}
+			device.engine.resize(WIDTH, HEIGHT);
+			boolean cells = (n & 1) > 0;
+			boolean small = (n & 2) > 0;
+			// The same is no edit of what is kept.
+			if (cells != device.cells.kept || small != device.small.kept) {
+				device.cells.kept = cells;
+				device.small.kept = small;
+				device.sow(true);
+			}
+			device.x = -1;
+			engine(device, "", "");
+			draw(device, 1);
+			assertAt(device, 24, 32);
+			draw(device, 9);
+			go(device, 0, 0);
+			go(device, 24, 32);
+		}
+	}
+
 	@Test
 	public void aRestartForgetsTheWorld() {
 		var device = screen(2, Format.RGBA8, Format.R8);
