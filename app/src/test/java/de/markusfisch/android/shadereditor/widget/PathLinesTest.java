@@ -158,4 +158,28 @@ public class PathLinesTest {
 		row.layout(0, 0, 360, row.getMeasuredHeight());
 		assertEquals(0, ((View) crumbs.getParent()).getTop());
 	}
+
+	// A phone too narrow for both names at the largest font: below the signs
+	// much more of the parent is left than beside them.
+	@Test
+	public void aParentALittleTooLongGoesBelowTheSignsAndIsShortened() {
+		header(2, "x");
+		View sheet = LayoutInflater.from(path.getContext()).inflate(
+				R.layout.shader_sheet, null, false);
+		Breadcrumbs crumbs = sheet.findViewById(R.id.navigation_path);
+		crumbs.show(List.of(new Crumb("ShaderEditor", Level.TOP),
+				new Crumb("Meins.frag", Level.TOP)), level -> {
+		});
+		PathRow row = (PathRow) crumbs.getParent().getParent();
+		row.measure(View.MeasureSpec.makeMeasureSpec(300,
+						View.MeasureSpec.EXACTLY),
+				View.MeasureSpec.makeMeasureSpec(0,
+						View.MeasureSpec.UNSPECIFIED));
+		row.layout(0, 0, 300, row.getMeasuredHeight());
+		ViewGroup both = (ViewGroup) ((ViewGroup) crumbs.getChildAt(0))
+				.getChildAt(0);
+		assertTrue(((View) crumbs.getParent()).getTop() > 0);
+		assertTrue(((TextView) both.getChildAt(0)).getLayout()
+				.getEllipsisCount(0) > 0);
+	}
 }

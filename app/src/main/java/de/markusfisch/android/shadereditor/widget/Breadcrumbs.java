@@ -147,15 +147,15 @@ public class Breadcrumbs extends ScrollView {
 	}
 
 	/**
-	 * How wide the path has to be for the level shown to be seen whole,
-	 * and of a path of two the one above it too, where both can be in a
-	 * line of width whole.
+	 * How wide the path has to be for the level shown to be seen whole, and
+	 * of a path of two the one above it too, where a line of width whole
+	 * keeps at least half of that one.
 	 */
 	int needed(int whole) {
 		int count = row.getChildCount();
 		int last = count > 0 ? wholeWidth(count - 1) : 0;
-		int both = count == 2 ? last + wholeWidth(0) : last;
-		return both <= whole ? both : last;
+		int parent = count == 2 ? wholeWidth(0) : 0;
+		return last + parent / 2 <= whole ? last + parent : last;
 	}
 
 	private int wholeWidth(int i) {
