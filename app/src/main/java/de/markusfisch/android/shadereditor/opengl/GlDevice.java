@@ -16,6 +16,7 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import javax.microedition.khronos.opengles.GL11ExtensionPack;
 
@@ -25,6 +26,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Draw;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mode;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.SourceMap;
 
@@ -50,6 +52,9 @@ class GlDevice {
 	private static final int COMPLETION_STATUS = 0x91B1;
 
 	private static final String NO_NAME = "GL gave the object no name";
+	// What takeError() and uploadRgba() say.
+	private static final Pattern GL_ERROR = Pattern.compile(
+			"(\\w+) failed with GL error (0x\\p{XDigit}+)");
 	// The side of the target that tries a format.
 	private static final int PROBE_SIZE = 4;
 	private static final int[] ZEROS = new int[4];
@@ -638,6 +643,16 @@ class GlDevice {
 		clearGlErrors();
 	}
 
+	// What a call of this class said, for a screen to word.
+	@NonNull
+	static Said said(@NonNull String problem) {
+		var matcher = GL_ERROR.matcher(problem);
+		return matcher.matches()
+				? Said.of(Said.Kind.GL_FAILED, matcher.group(1),
+						matcher.group(2))
+				: Said.told(problem);
+	}
+
 	// Why the GL calls since clearErrors() failed, or null.
 	@Nullable
 	String takeError(@NonNull String call) {
@@ -1125,7 +1140,8 @@ class GlDevice {
 				program = GLES20.glCreateProgram();
 				if (program == 0) {
 					failure = GlProgramBuildResult.failure(List.of(
-							ProjectDiagnostic.error("Cannot create program")));
+							ProjectDiagnostic.error(
+									"Cannot create program; restart the app")));
 				}
 			}
 		}
@@ -1396,7 +1412,8 @@ class GlDevice {
 			@Nullable SourceMap sourceMap,
 			boolean ofFragment) {
 		if (shader == 0) {
-			return List.of(ProjectDiagnostic.error("Cannot create shader"));
+			return List.of(ProjectDiagnostic.error(
+					"Cannot create shader; restart the app"));
 		}
 		int[] compiled = new int[1];
 		GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, compiled, 0);

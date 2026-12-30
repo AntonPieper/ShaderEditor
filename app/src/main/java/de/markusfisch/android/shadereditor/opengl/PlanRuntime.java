@@ -1140,14 +1140,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 				if (message != null) {
 					errors.add(locate(key.image(),
-							Said.reason(key.image() + ": " + message)));
+							Said.of(Said.Kind.NAMED,
+							key.image().toString(), GlDevice.said(message))));
 				}
 			}
 		}
 		images.recycle();
 		if (camera != null && !camera.texture().isValid()) {
-			errors.add(ProjectDiagnostic.error("Cannot make the texture of " +
-					camera.sampler() + ": GL gave it no name"));
+			errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+					Said.of(Said.Kind.CAMERA_TEXTURE, camera.sampler(),
+							Said.of(Said.Kind.GL_NO_NAME)), null, 0));
 		}
 		for (var sound : sounds.entrySet()) {
 			var problem = errors.isEmpty()
@@ -1172,7 +1174,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			for (var problem : result.getInfoLog()) {
 				errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
-						"Cannot keep the tiles: " + problem.message(),
+						Said.of(Said.Kind.TILES_NOT_KEPT,
+								problem.said() != null ? problem.said()
+										: Said.reason(problem.message())),
 						masks[i].file(), masks[i].line()));
 			}
 		}
@@ -1182,7 +1186,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			var message = linked.createSamplers();
 			if (message != null) {
 				errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
-						"Cannot make the samplers of the inputs: " + message,
+						Said.of(Said.Kind.SAMPLERS_NOT_MADE,
+								GlDevice.said(message)),
 						linked.pass.target().file(), 0));
 			}
 		}

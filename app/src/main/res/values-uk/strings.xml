@@ -1563,6 +1563,17 @@
 	<string name="said_manifest_list_comma">Очікується \',\' або \']\'</string>
 	<string name="said_storage_did_not_rename">сховище не перейменувало це на %1$s</string>
 	<string name="said_storage_did_not_move">сховище не перемістило це</string>
+	<string name="said_gl_no_name">GL не дав об’єкту імені</string>
+	<string name="said_gl_no_sampler">GL не дав семплеру імені</string>
+	<string name="said_gl_failed">%1$s: помилка GL %2$s</string>
+	<string name="said_gl_incomplete">фреймбуфер неповний: %1$s</string>
+	<string name="said_gl_no_shader">Не вдається створити шейдер; перезапустіть застосунок</string>
+	<string name="said_gl_no_program">Не вдається створити програму; перезапустіть застосунок</string>
+	<string name="said_thumbnail_not_made">Не вдається створити зображення перегляду: %1$s; перезапустіть застосунок</string>
+	<string name="said_camera_texture">Не вдається створити текстуру %1$s: %2$s; перезапустіть застосунок</string>
+	<string name="said_samplers_not_made">Не вдається створити семплери входів: %1$s; перезапустіть застосунок</string>
+	<string name="said_tiles_not_kept">Не вдається зберегти плитки: %1$s</string>
+	<string name="said_decode_not_rgba8">Не вдається декодувати %1$s у RGBA8; збережіть його як 8-бітний PNG</string>
 	<string name="said_line_says">%1$s, рядок %2$s: %3$s</string>
 	<string name="said_no_room_to_copy">для копіювання бракує місця</string>
 	<string name="said_not_listed_name">не вдається прочитати вміст %1$s</string>

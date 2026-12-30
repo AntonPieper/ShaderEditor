@@ -1489,6 +1489,17 @@
 	<string name="said_manifest_list_comma">\',\' oder \']\' erwartet</string>
 	<string name="said_storage_did_not_rename">der Speicher hat es nicht in %1$s umbenannt</string>
 	<string name="said_storage_did_not_move">der Speicher hat es nicht verschoben</string>
+	<string name="said_gl_no_name">GL hat dem Objekt keinen Namen gegeben</string>
+	<string name="said_gl_no_sampler">GL hat einem Sampler keinen Namen gegeben</string>
+	<string name="said_gl_failed">%1$s ist mit GL-Fehler %2$s gescheitert</string>
+	<string name="said_gl_incomplete">Framebuffer unvollständig: %1$s</string>
+	<string name="said_gl_no_shader">Der Shader kann nicht erstellt werden; starte die App neu</string>
+	<string name="said_gl_no_program">Das Programm kann nicht erstellt werden; starte die App neu</string>
+	<string name="said_thumbnail_not_made">Das Vorschaubild kann nicht erstellt werden: %1$s; starte die App neu</string>
+	<string name="said_camera_texture">Die Textur von %1$s kann nicht erstellt werden: %2$s; starte die App neu</string>
+	<string name="said_samplers_not_made">Die Sampler der Eingänge können nicht erstellt werden: %1$s; starte die App neu</string>
+	<string name="said_tiles_not_kept">Die Kacheln können nicht behalten werden: %1$s</string>
+	<string name="said_decode_not_rgba8">%1$s lässt sich nicht nach RGBA8 dekodieren; speichere es als PNG mit 8 Bit</string>
 	<string name="said_line_says">%1$s, Zeile %2$s: %3$s</string>
 	<string name="said_no_room_to_copy">zum Kopieren ist nicht genug Platz</string>
 	<string name="said_not_listed_name">der Inhalt von %1$s lässt sich nicht lesen</string>
