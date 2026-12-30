@@ -842,10 +842,58 @@ public class FindingTest {
 				near ? "" : null, false);
 	}
 
+	@Test
+	public void whatIsFoundAfterTheLinesOfCodeStandsBelowThem() {
+		Finding finding = new Finding(words());
+		Finding.Root mine = root(false, false);
+		finding.add(mine, items("qqq1.frag", "a.frag", "b.frag"), Map.of());
+		List<CodeSearch.Hit> hits = new ArrayList<>();
+		hits.add(hit(mine, "a.frag"));
+		finding.code(hits);
+		assertEquals("[qqq1.frag][a.frag]", runs(finding));
+
+		finding.add(mine, items("qqq2.frag"), Map.of());
+		assertEquals("[qqq1.frag][a.frag][qqq2.frag]", runs(finding));
+		hits.add(hit(mine, "b.frag"));
+		finding.code(hits);
+		assertEquals("[qqq1.frag][a.frag][qqq2.frag][b.frag]", runs(finding));
+	}
+
+	@Test
+	public void aNameFoundLateStandsBelowLinesWithNoNameAbove() {
+		Finding finding = new Finding(words());
+		Finding.Root mine = root(false, false);
+		finding.add(mine, items("a.frag"), Map.of());
+		finding.code(List.of(hit(mine, "a.frag")));
+		assertEquals("[a.frag]", runs(finding));
+
+		finding.add(mine, items("qqq.frag"), Map.of());
+		assertEquals("[a.frag][qqq.frag]", runs(finding));
+	}
+
+	private static CodeSearch.Hit hit(Finding.Root root, String path) {
+		return new CodeSearch.Hit(root, items(path).get(0), 1, 0, "qqq", 0,
+				"qqq");
+	}
+
+	private static String runs(Finding finding) {
+		StringBuilder runs = new StringBuilder();
+		for (Listing.Section section : finding.find("qqq", 200, Map.of())
+				.sections()) {
+			List<String> names = new ArrayList<>();
+			for (Row row : section.rows()) {
+				names.add(row.name());
+			}
+			runs.append(names);
+		}
+		return runs.toString();
+	}
+
 	private static Finding.Words words() {
 		return new Finding.Words("My shaders", "Examples", "Community", "Show more",
 				"%1$d of %2$d", "in %s",
-				shaders -> "Also in " + shaders, shaders -> shaders + " differ");
+				shaders -> "Also in " + shaders, shaders -> shaders + " differ",
+				"In the code");
 	}
 
 	private static List<OpenProject.Item> items(String... paths) {

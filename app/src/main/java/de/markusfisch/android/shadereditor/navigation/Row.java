@@ -20,6 +20,11 @@ import de.markusfisch.android.shadereditor.project.Shot;
 public record Row(String key, Kind kind, Picture picture, String name,
 		String detail, long changed, Level enters, Set<Mark> marks,
 		Set<Action> actions, int placeAt) {
+	/**
+	 * The placeAt of a row of a line of code.
+	 */
+	public static final int CODE = -1;
+
 	public Row(String key, Kind kind, Picture picture, String name,
 			String detail, long changed, Level enters, Set<Mark> marks,
 			Set<Action> actions) {

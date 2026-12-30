@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Explore;
+import de.markusfisch.android.shadereditor.navigation.CodeSearch;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
@@ -180,6 +181,8 @@ final class FolderBrowser {
 	// The search the tapped row was found by, until it is taken.
 	@Nullable
 	private OpenedFrom foundIn;
+	@Nullable
+	private CodeSearch.Place landing;
 
 	/**
 	 * @param view   holds the path and the lists
@@ -486,6 +489,7 @@ final class FolderBrowser {
 			go(row.enters());
 			return;
 		}
+		CodeSearch.Place found = CodeSearch.place(row.key());
 		Item.Place at = placeOf(row);
 		foundIn = finding ? OpenedFrom.of(OpenedFrom.Kind.SEARCH,
 				search.query(), rows(), level, mounts(), at) : null;
@@ -497,6 +501,7 @@ final class FolderBrowser {
 			return;
 		}
 		go(at.level());
+		landing = found;
 		tapped = new Item(null, new Row(at.key(), row.kind(), row.picture(),
 				row.name(), null, row.changed(), null, row.marks(),
 				row.actions()), false, row.marks(), Tap.of(row.kind(), false));
@@ -506,7 +511,16 @@ final class FolderBrowser {
 	/** Where row, which is listed, is: where a tap on it goes. */
 	@NonNull
 	Item.Place placeOf(@NonNull Row row) {
-		return Item.Place.of(level, row.key(), mounts());
+		// A line of code stands for its file.
+		return Item.Place.of(level, CodeSearch.file(row.key()), mounts());
+	}
+
+	/** The line of code the row tapped last was of, once. */
+	@Nullable
+	CodeSearch.Place takeLanding() {
+		CodeSearch.Place taken = landing;
+		landing = null;
+		return taken;
 	}
 
 	/** The search the row tapped last was found by, once. */

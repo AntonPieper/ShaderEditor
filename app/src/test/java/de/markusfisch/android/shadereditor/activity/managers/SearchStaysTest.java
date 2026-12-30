@@ -92,9 +92,23 @@ public class SearchStaysTest extends DrawerOnScreen {
 		}
 	}
 
+	// The rows found by name: the lines of code, which these hold the word
+	// in too, stand below (SearchCodeTest).
+	private List<String> byName() {
+		List<String> names = new ArrayList<>();
+		for (Row row : rows()) {
+			if (row.placeAt() != Row.CODE) {
+				names.add(row.name());
+			}
+		}
+		return names;
+	}
+
 	// What was shown stands where it stood, but for the row for more.
 	private void assertStays() {
-		List<String> now = names();
+		// By name: the lines of code, which these hold the word in too,
+		// stand below (SearchCodeTest).
+		List<String> now = byName();
 		now.removeIf(name -> name.startsWith("Show "));
 		assertTrue("moved: " + shown + " to " + now, now.size() >= shown.size()
 				&& now.subList(0, shown.size()).equals(shown));
@@ -274,6 +288,6 @@ public class SearchStaysTest extends DrawerOnScreen {
 		FolderSource.LOOKS = looks;
 		on(controller.recreate());
 		work();
-		assertEquals(before, names());
+		assertEquals(before, byName());
 	}
 }

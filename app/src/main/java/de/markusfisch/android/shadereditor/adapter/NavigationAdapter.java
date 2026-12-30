@@ -70,6 +70,7 @@ import java.util.concurrent.Executors;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.graphics.PictureSize;
 import de.markusfisch.android.shadereditor.navigation.Explore;
+import de.markusfisch.android.shadereditor.navigation.CodeSearch;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -1811,8 +1812,12 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? images.size(row)
 					: null;
 			String line = size != null ? size : row.detail();
-			// The line of a row found, with what it was found by marked.
-			CharSequence said = marked(line, row.placeAt());
+			// The line of a row found, with what it was found by marked; a
+			// line of code with the match as its file writes it.
+			CodeSearch.Place code = CodeSearch.place(row.key());
+			CharSequence said = code != null
+					? marked(line, Finding.whole(line, code.word()))
+					: marked(line, row.placeAt());
 			// What a folder holds is cut at one line: it comes when it was
 			// read, and the row is as high before. The folder a file is in
 			// is cut at its beginning, on one line.
@@ -1835,7 +1840,13 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			enters.setVisibility(opens || row.enters() != null
 					? View.VISIBLE
 					: View.GONE);
-			speak(item, row, line);
+			// "+4" is said in words.
+			speak(item, row, code != null && code.more() > 0
+					? line.substring(0, line.lastIndexOf('+')).trim() + ", " +
+							itemView.getResources().getQuantityString(
+									R.plurals.nav_search_more_lines,
+									code.more(), code.more())
+					: line);
 		}
 
 		// A name on one line, cut in its middle where it does not fit. The
@@ -1896,9 +1907,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		// text, with what a search found in it marked.
 		@Nullable
 		private CharSequence marked(@Nullable String text, int start) {
-			List<int[]> found = query != null && text != null
+			return marked(text, query != null && text != null
 					? Finding.marks(text, query, start)
-					: List.of();
+					: List.of());
+		}
+
+		@Nullable
+		private CharSequence marked(@Nullable String text,
+				@NonNull List<int[]> found) {
 			if (found.isEmpty()) {
 				return text;
 			}

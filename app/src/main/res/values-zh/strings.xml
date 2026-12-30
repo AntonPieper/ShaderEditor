@@ -451,8 +451,13 @@
 	<string name="nav_search_stopped">已停止搜索</string>
 	<string name="search_none">没有与“%1$s”匹配的内容</string>
 	<string name="nav_search_none">未找到“%1$s”</string>
-	<string name="nav_search_what">在你的着色器和“探索”中搜索：名称、文件夹，以及水、触摸或声音等词。</string>
+	<string name="nav_search_code">代码中</string>
+	<string name="nav_search_none_code">在名称、词语和代码中未找到“%1$s”</string>
+	<string name="nav_search_what">搜索你的着色器和探索：名称、文件夹、水、触摸、声音等词语，以及代码。</string>
 	<string name="nav_search_cut">文件过多：只搜索了最近的部分</string>
+	<plurals name="nav_search_more_lines">
+		<item quantity="other">另有 %d 行</item>
+	</plurals>
 	<plurals name="nav_search_copies">
 		<item quantity="other">另有 %d 个着色器包含</item>
 	</plurals>

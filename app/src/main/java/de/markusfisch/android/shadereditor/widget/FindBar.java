@@ -371,6 +371,14 @@ public class FindBar extends LinearLayout {
 		open(code, false, false, true, field);
 	}
 
+	/** Opens with word to find, from the caret on, without the keyboard. */
+	public void open(@NonNull CodeView code, @NonNull String word) {
+		// Left on by the last find, they would pass over what was tapped.
+		matchCase = wholeWord = false;
+		open(code, false, false, false, field);
+		field.setText(word);
+	}
+
 	// Opens as it was if again, else as open says. typing gets the focus,
 	// and the keyboard if keyboard says so.
 	private void open(@NonNull CodeView code, boolean again,

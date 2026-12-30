@@ -60,6 +60,7 @@ import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.navigation.Aligned;
 import de.markusfisch.android.shadereditor.navigation.Chosen;
+import de.markusfisch.android.shadereditor.navigation.CodeSearch;
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
@@ -114,6 +115,10 @@ public class NavigationDrawer implements ShaderList {
 	private boolean offerUnseen;
 	private DefaultLifecycleObserver offerWatcher;
 	public interface Host extends ImageSheets.Editor {
+		/** Goes to where word stands in the file just opened, to find on. */
+		void onLand(@NonNull String key, @NonNull ProjectPath path, int line,
+				int column, @NonNull String word);
+
 		/**
 		 * Open the file at path of the folder or single file opened
 		 * before with key in the editor; return whether it is being
@@ -2046,6 +2051,13 @@ public class NavigationDrawer implements ShaderList {
 						OpenedFrom.Kind.SEARCH
 						? list.at(browser.level())
 						: list;
+				CodeSearch.Place landing = browser.takeLanding();
+				String in = browser.level().key();
+				// Before the file is asked for, which can end later.
+				if (landing != null && in != null) {
+					host.onLand(in, ProjectPath.parse(item.row().key()).value(),
+							landing.line(), landing.column(), landing.word());
+				}
 				if (source().open(item.row(),
 						item.tap() == Tap.OPEN_AND_RUN)) {
 					close();
