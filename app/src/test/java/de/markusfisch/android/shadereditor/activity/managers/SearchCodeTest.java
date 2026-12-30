@@ -145,6 +145,19 @@ public class SearchCodeTest extends DrawerOnScreen {
 	}
 
 	@Test
+	public void aLineOfCodeIsChosenAsItsFile() throws IOException {
+		start();
+		file("a.frag", "// qqchosen\n" + MAIN, 1);
+		openSearch();
+		search("qqchosen");
+		until("a.frag|// qqchosen");
+
+		assertEquals("a.frag", browser.placeOf(codeRow("a.frag")).key());
+		drawer.choosing().toggle(codeRow("a.frag"));
+		assertTrue(drawer.choosing().has(codeRow("a.frag")));
+	}
+
+	@Test
 	public void aFileGoneBeforeTheTapDoesNotBreak() throws IOException {
 		start();
 		file("a.frag", "// qqgone soon\n" + MAIN, 1);

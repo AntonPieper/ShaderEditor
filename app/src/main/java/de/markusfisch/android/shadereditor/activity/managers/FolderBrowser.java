@@ -528,7 +528,10 @@ final class FolderBrowser {
 	/** Where row, which is listed, is: where a tap on it goes. */
 	@NonNull
 	Item.Place placeOf(@NonNull Row row) {
-		return Item.Place.of(level, row.key(), mounts());
+		// A line of code stands for its file.
+		CodeSearch.Place line = CodeSearch.place(row.key());
+		return Item.Place.of(level, line != null ? line.key() : row.key(),
+				mounts());
 	}
 
 	/** The line of the file at key that a row of code was tapped for. */
