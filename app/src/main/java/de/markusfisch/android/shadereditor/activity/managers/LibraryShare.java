@@ -188,7 +188,7 @@ final class LibraryShare {
 								});
 					}
 				});
-	return true;
+		return true;
 	}
 
 	/**
