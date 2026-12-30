@@ -40,8 +40,10 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 
@@ -51,7 +53,9 @@ import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.AppTextures;
 import de.markusfisch.android.shadereditor.project.ExamplesTest;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -213,6 +217,23 @@ public class AddTextureTest extends DrawerOnScreen {
 	@Test
 	public void turnedWhileTheCopyIsMade() throws Exception {
 		open("Meins.frag", SHADER);
+		turnWhileCopying();
+		assertReads("textures/noise.png");
+	}
+
+	// The same, and the copy fails: the new screen says why.
+	@Test
+	public void turnedWhileTheCopyFails() throws Exception {
+		open("Meins.frag", SHADER);
+		file("textures", "a file", 0);
+		turnWhileCopying();
+		Screens.until("why", () -> said().contains("cannot be created"));
+		assertEquals(SHADER, text());
+	}
+
+	// Add to shader with noise, and the screen made again before the copy
+	// is done.
+	private void turnWhileCopying() {
 		CountDownLatch copying = new CountDownLatch(1);
 		ReflectionHelpers.<Executor>getStaticField(Projects.class, "QUEUE")
 				.execute(() -> {
@@ -239,7 +260,29 @@ public class AddTextureTest extends DrawerOnScreen {
 		Screens.until("Meins", () -> open() != null &&
 				open().getPath().equals(ProjectPath.of("Meins.frag")));
 		work();
-		assertReads("textures/noise.png");
+	}
+
+	// A copy is told by its name and the size of its strip, read from the
+	// header alone.
+	@Test
+	public void aCubeMapsCopyIsToldByItsSize() throws Exception {
+		start();
+		var textures = Database.getInstance(
+				RuntimeEnvironment.getApplication()).getDataSource().texture;
+		textures.insertTexture("sky",
+				Bitmap.createBitmap(16, 24, Bitmap.Config.ARGB_8888));
+		ProjectPath copy = ProjectPath.of("textures/sky.png");
+		ProjectPath other = ProjectPath.of("textures/sky 2.png");
+		assertEquals(List.of(other), AppTextures.withoutCubes(textures,
+				List.of(copy, other), path -> new ProjectFiles.Content(
+						header(path.equals(copy) ? 48 : 24, 8), "r")));
+	}
+
+	private static byte[] header(int width, int height) {
+		return ByteBuffer.allocate(24)
+				.put(new byte[]{(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 26,
+						'\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'})
+				.putInt(width).putInt(height).array();
 	}
 
 	// The answer comes while another file is shown: the line goes into the

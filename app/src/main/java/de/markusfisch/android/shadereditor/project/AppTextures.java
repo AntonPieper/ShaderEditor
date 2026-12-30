@@ -17,9 +17,12 @@ import de.markusfisch.android.shadereditor.project.ProjectStore.Entries;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Entry;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Refused;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Unlisted;
+import de.markusfisch.android.shadereditor.project.legacy.CubemapAtlas;
 import de.markusfisch.android.shadereditor.project.legacy.LegacySamplerSettings;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.TextureFile;
+import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
+import de.markusfisch.android.shadereditor.project.legacy.StoredFiles.Stored;
 
 /**
  * Brings the textures of the app that the statement of Add uniform
@@ -118,8 +121,8 @@ public final class AppTextures {
 	/**
 	 * The pictures but the copies of cube maps of the app, which no
 	 * sampler2D shows as one picture. A copy is named as its cube map,
-	 * maybe numbered, and holds the strip made of it. Reads the database
-	 * and files: off the main thread.
+	 * maybe numbered, and is a PNG of the size of its strip. Reads the
+	 * database and files: off the main thread.
 	 */
 	@NonNull
 	public static List<ProjectPath> withoutCubes(@NonNull TextureDao textures,
@@ -132,7 +135,7 @@ public final class AppTextures {
 			for (TextureInfo cube : cubes) {
 				if ((name.equals(cube.name() + ".png") ||
 						name.startsWith(cube.name() + " ")) &&
-						isStripOf(textures, cube.name(), files.read(picture))) {
+						isStripOf(cube, files.read(picture))) {
 					left.remove(picture);
 					break;
 				}
@@ -141,21 +144,14 @@ public final class AppTextures {
 		return left;
 	}
 
-	private static boolean isStripOf(TextureDao textures, String cube,
+	// By the header: making the strip to compare takes too long for a
+	// page that waits for it.
+	private static boolean isStripOf(TextureInfo cube,
 			ProjectFiles.Read picture) {
-		if (!(picture instanceof Content content)) {
-			return false;
-		}
-		DatabaseProjectFiles made = DatabaseProjectFiles.convert(textures,
-				"uniform samplerCube " + cube + ";\nvoid main() {}\n",
-				ProjectLimits.DEFAULT, Set.of());
-		for (TextureFile file : made.conversion().textures()) {
-			if (made.read(file.path()) instanceof Content strip &&
-					Arrays.equals(strip.bytes(), content.bytes())) {
-				return true;
-			}
-		}
-		return false;
+		int side = CubemapAtlas.faceSize(cube.width(), cube.height());
+		return side > 0 && picture instanceof Content content &&
+				StoredFiles.png(new Stored(cube.id(), cube.name(), side * 6,
+						side, true), content.bytes());
 	}
 
 	/**

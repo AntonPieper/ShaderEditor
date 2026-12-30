@@ -1739,6 +1739,12 @@ public final class LibraryScreen implements ShaderScreen {
 					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 					brought[0].problem());
 		}, change -> {
+			// A screen that went places and says nothing: the next one is
+			// asked, which tries again.
+			if (activity.isDestroyed()) {
+				done.accept(statement);
+				return;
+			}
 			if (change instanceof ProjectStore.Refused refused) {
 				Message.show(activity, activity.getString(
 						R.string.nav_cannot_create, brought[0].name(),
@@ -1746,8 +1752,7 @@ public final class LibraryScreen implements ShaderScreen {
 				return;
 			}
 			// The drawer lists the copy, and the folder made for it.
-			if (!activity.isDestroyed() &&
-					!statement.equals(brought[0].text())) {
+			if (!statement.equals(brought[0].text())) {
 				drawer.reread(key);
 			}
 			done.accept(brought[0].text());
