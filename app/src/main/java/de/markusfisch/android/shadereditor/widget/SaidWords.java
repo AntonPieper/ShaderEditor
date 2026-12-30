@@ -483,6 +483,7 @@ public final class SaidWords {
 			case OUTPUT_NEEDS -> R.string.said_output_needs;
 			case LOOP_NEEDS -> R.string.said_loop_needs;
 			case LOOP_TURNS -> R.string.said_loop_turns;
+			case LOOP_COUNT -> R.string.said_loop_count;
 			case LOOP_ALONE -> R.string.said_loop_alone;
 			case LOOP_ITSELF -> R.string.said_loop_itself;
 			case LOOP_TWICE -> R.string.said_loop_twice;

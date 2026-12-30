@@ -61,6 +61,11 @@ public class PassFactLineTest {
 		}
 
 		@Override
+		public String runsUpTo(int steps) {
+			return "up to " + runs(steps);
+		}
+
+		@Override
 		public String points(int count) {
 			return count + " points";
 		}
@@ -118,14 +123,14 @@ public class PassFactLineTest {
 		var outside = facts(null, new float[]{0, 0, 0, 1},
 				new float[]{3.2f, 1, 1, 1}, false, 67, 151);
 		assertEquals("8 runs \u00b7 values 0 to 3.20",
-				PassFactLine.worth(outside, null, 1, 8, WORDS));
+				PassFactLine.worth(outside, null, 1, 8, false, WORDS));
 		assertEquals("values 0 to 3.20",
-				PassFactLine.worth(outside, null, 1, 1, WORDS));
+				PassFactLine.worth(outside, null, 1, 1, false, WORDS));
 		var plain = facts(null, null, null, false, 67, 151);
 		assertEquals("8 runs",
-				PassFactLine.worth(plain, null, 1, 8, WORDS));
-		assertEquals("8 runs", PassFactLine.worth(null, null, 1, 8, WORDS));
-		assertNull(PassFactLine.worth(plain, null, 1, 1, WORDS));
+				PassFactLine.worth(plain, null, 1, 8, false, WORDS));
+		assertEquals("8 runs", PassFactLine.worth(null, null, 1, 8, false, WORDS));
+		assertNull(PassFactLine.worth(plain, null, 1, 1, false, WORDS));
 	}
 
 	@Test
@@ -266,11 +271,13 @@ public class PassFactLineTest {
 	@Test
 	public void aPassOfPointsSaysHowManyAndHowWide() {
 		assertEquals("3000 points, up to 64 px",
-				PassFactLine.does(draw("points", 3000, 1), 64, 1, WORDS));
+				PassFactLine.does(draw("points", 3000, 1), 64, 1, false, WORDS));
 		assertEquals("3000 points \u00d7 4, up to 64 px \u00b7 4 runs",
-				PassFactLine.does(draw("points", 3000, 4), 64, 4, WORDS));
-		assertEquals("4 runs", PassFactLine.does(null, 64, 4, WORDS));
-		assertNull(PassFactLine.does(null, 64, 1, WORDS));
+				PassFactLine.does(draw("points", 3000, 4), 64, 4, false, WORDS));
+		assertEquals("4 runs", PassFactLine.does(null, 64, 4, false, WORDS));
+		assertNull(PassFactLine.does(null, 64, 1, false, WORDS));
+		assertEquals("up to 4 runs",
+				PassFactLine.does(null, 64, 4, true, WORDS));
 	}
 
 	// Of each mode the sheet counts what GL makes of the vertices: a
@@ -299,7 +306,7 @@ public class PassFactLineTest {
 			int copies = row[2].contains("\u00d7") ? 64 : 1;
 			assertEquals(row[0] + " " + row[1], row[2], PassFactLine.does(
 					draw(row[0], Integer.parseInt(row[1]), copies), 64, 1,
-					WORDS));
+					false, WORDS));
 		}
 		// All seven are there.
 		assertEquals(7, HostDirective.Mode.values().length);

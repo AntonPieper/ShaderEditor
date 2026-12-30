@@ -140,6 +140,11 @@ public class WorldTest {
 		int cornerX;
 		int cornerY;
 		int drawn;
+		// Whether cells.frag makes a turn or none in each frame, whether it
+		// did in this one, and how often not.
+		boolean counted;
+		boolean drew;
+		int none;
 		int compared;
 		// In how many calls a fence passes, and the pages do a task, on
 		// average; and what is on its way there.
@@ -378,6 +383,10 @@ public class WorldTest {
 			switch (file) {
 				case "eye.frag" -> paint(Objects.requireNonNull(into),
 						(x, y, c) -> c == 0 ? wishX : c == 1 ? wishY : 0);
+				case "count.frag" -> {
+					int turns = random.nextInt(2);
+					paint(into, (x, y, c) -> c == 0 ? turns : 0);
+				}
 				case "more.frag" -> paint(Objects.requireNonNull(into),
 						(x, y, c) -> 0);
 				case "land.frag" -> land(into, draw, cells);
@@ -388,6 +397,7 @@ public class WorldTest {
 							y + (int) o[1], frame));
 				}
 				case "cells.frag" -> {
+					drew = true;
 					step(draw, cells);
 					var before = read(draw, "before");
 					boolean all = !where ||
@@ -434,6 +444,12 @@ public class WorldTest {
 					}
 					x = (int) origin[0];
 					y = (int) origin[1];
+					if (counted && !drew) {
+						// The last is also that of the frame before.
+						++none;
+						cells.before = cells.last.clone();
+					}
+					drew = false;
 					compare("cells", cells, cells.last, read(draw, "cells"));
 					compare("cells before", cells, cells.before,
 							read(draw, "cells2"));
@@ -638,6 +654,10 @@ public class WorldTest {
 						"#pragma se pass size=1x1", "uniform float time;",
 						"out highp uvec2 corner;",
 						"void main() { corner = uvec2(time); }"),
+				"count.frag", TestProjects.lines("#version 300 es",
+						"#pragma se pass size=1x1", "uniform float time;",
+						"out highp uint turns;",
+						"void main() { turns = uint(time); }"),
 				"land.frag", pass("size=\"cells.frag\"", one, ""),
 				"sown.frag", pass(share, two, ""),
 				"busy.frag", pass("size=\"cells.frag\" scale=0.25" + cells,
@@ -647,6 +667,8 @@ public class WorldTest {
 								" window=\"eye.frag\"" + (device.where
 								? " where=\"busy.frag\"" : "") + cells, one,
 						" initial=\"land.frag\"" + keep(device.cells),
+						device.counted
+								? "#pragma se loop 1 turns=\"count.frag\"" : "",
 						input("self frame=previous", "before", one)),
 				"small.frag", pass(share + small, two,
 						(device.small.seed == 0 ? "" : " initial=\"sown.frag\"") +
@@ -1289,6 +1311,33 @@ public class WorldTest {
 		engine.draw(10);
 		for (var file : files) {
 			assertEquals(file, 1, engine.draws(file).size());
+		}
+	}
+
+	// A turn that is left out, whenever the window moves.
+	@Test
+	public void movesWhileALoopMakesATurnOrNone() {
+		for (int n = 0; n < 16; ++n) {
+			var device = screen(2, Format.RG8, Format.R16F);
+			device.counted = true;
+			device.cells.kept = (n & 1) == 0;
+			device.small.kept = (n & 2) == 0;
+			device.where = (n & 4) != 0;
+			device.slow = 3;
+			engine(device, "", n > 7 ? " fps=20" : "");
+			for (int i = 0; i < 60; ++i) {
+				boolean far = random.nextInt(3) == 0;
+				device.wishX = far ? random.nextInt(WORLD_WIDTH)
+						: device.wishX + random.nextInt(9) - 4;
+				device.wishY = far ? random.nextInt(WORLD_HEIGHT)
+						: device.wishY + random.nextInt(9) - 4;
+				draw(device, 1);
+			}
+			assertTrue(device.none + " without", device.none > 5);
+			assertTrue(device.drawn + " drawn", device.drawn > 20);
+			device.slow = 1;
+			draw(device, 9);
+			assertTrue(device.flying.isEmpty());
 		}
 	}
 }

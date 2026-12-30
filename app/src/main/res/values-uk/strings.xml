@@ -837,6 +837,7 @@
 		<item quantity="many">%d запусків</item>
 		<item quantity="other">%d запуску</item>
 	</plurals>
+	<string name="passes_runs_up_to">до %s</string>
 	<string name="passes_key">читає попередній кадр</string>
 	<string name="passes_first_frame">перший кадр</string>
 	<string name="passes_key_badge">читає попередній кадр</string>
@@ -1820,7 +1821,8 @@
 	<string name="said_target_gone_both">#pragma se target більше немає, напишіть #pragma se pass%1$s і над виходом #pragma se output%2$s</string>
 	<string name="said_output_needs">#pragma se output потрібен формат або початковий вміст, наприклад #pragma se output format=rgba16f</string>
 	<string name="said_loop_needs">#pragma se loop потрібно число кіл і файли, що чергуються з цим, наприклад #pragma se loop 8 \"magnetic.frag\"</string>
-	<string name="said_loop_turns">Кількість кіл у циклі — від 2 до %1$s, а не %2$s</string>
+	<string name="said_loop_turns">Кількість кіл у циклі — від %3$s до %1$s, а не %2$s</string>
+	<string name="said_loop_count">turns= потребує іншого проходу з одного пікселя, size=1x1, поза циклом, з одним виходом out highp uint: скільки кіл робить цикл. %1$s не такий</string>
 	<string name="said_loop_alone">Цикл складається з кількох файлів, назвіть інші; щоб лише цей прохід виконувати кілька разів (%1$s), напишіть #pragma se pass steps=%1$s</string>
 	<string name="said_loop_itself">Цей файл і так у своєму циклі, приберіть %1$s</string>
 	<string name="said_loop_twice">%1$s названо двічі, але ходить по черзі один раз; щоб виконувати його 2 рази за коло, напишіть там #pragma se pass steps=2</string>

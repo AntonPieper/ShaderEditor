@@ -147,7 +147,14 @@ in a frame. Each run reads what the run before drew, with
 `#pragma se input self frame=previous` above its sampler or in `backbuffer`;
 the other passes see the last run. In a pass that runs several times, `frame`
 counts the runs, so declare it `uniform highp int frame;`, or it may wrap
-after seconds. A build draws at most 512 runs in a frame.
+after seconds. A build draws at most 1024 runs in a frame.
+
+`#pragma se loop 64 turns="count.frag" "b.frag"` draws this file and `b.frag` in
+turns, as often as `count.frag` says: a pass with
+`#pragma se pass size=1x1` and `out highp uint`, from 0 to 64. The number holds
+two or three frames later, so a turn too many must change nothing. With 0
+nothing of the loop is drawn and its last picture stays; tiles that `where=`
+marks in such a frame are not gathered for later.
 
 `#pragma se pass where="busy.frag"` draws a pass only where it is needed:
 each pixel of the small pass `busy.frag` stands for one tile, which is drawn

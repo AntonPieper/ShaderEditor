@@ -36,6 +36,8 @@ final class PassGraph {
 		boolean perFrame;
 		// The loop it takes turns in, or null.
 		RenderPlan.Loop loop;
+		// The pass that says how many turns that makes, or null.
+		Node count;
 		// The pass whose size it takes, or null; not in nodes unless it is
 		// drawn too.
 		Node sized;
@@ -400,6 +402,14 @@ final class PassGraph {
 						Said.Kind.WINDOW_PASS, target.window().toString()));
 			}
 		}
+		HostDirective.Loop loop = node.source.loop();
+		if (loop != null && loop.count() != null) {
+			node.count = source(loop.count(), loop.file(), loop.line(), null);
+			if (pictures.contains(loop.count())) {
+				error(loop.file(), loop.line(), Said.of(Said.Kind.LOOP_COUNT,
+						loop.count().toString()));
+			}
+		}
 		for (Map.Entry<Integer, HostDirective.Output> of :
 				node.source.said().entrySet()) {
 			start(node, of.getKey(), of.getValue());
@@ -668,13 +678,21 @@ final class PassGraph {
 
 	// Whether it is a pixel of two whole numbers, and no part of the world.
 	private boolean saysCorner(Node node) {
+		return share(node) == null && isPixel(node, "uvec2");
+	}
+
+	// Whether it is a pass of one pixel with one output of type.
+	private static boolean isPixel(Node node, String type) {
+		if (node.source == null) {
+			return false;
+		}
 		RenderPlan.Target target = Preparation.target(node);
 		List<PassOutputs.Output> outputs = node.source.outputs();
-		return share(node) == null && target.isFixed() &&
+		return target.isFixed() &&
 				target.size(new RenderPlan.Size(1, 1)).equals(
 						new RenderPlan.Size(1, 1)) &&
 				outputs.size() == 1 && !outputs.get(0).array() &&
-				outputs.get(0).type().equals("uvec2");
+				outputs.get(0).type().equals(type);
 	}
 
 	// How wide and how high node is beside the window of the world, as
@@ -1266,7 +1284,13 @@ final class PassGraph {
 				members.add(named);
 			}
 		}
-		boolean goesOn = false;
+		if (node.count != null && (members.contains(node.count) ||
+				!isPixel(node.count, "uint"))) {
+			error(said.file(), said.line(), Said.of(Said.Kind.LOOP_COUNT,
+					said.count().toString()));
+			return;
+		}
+		boolean goesOn = said.turns() == 1;
 		for (Node member : members) {
 			if (member.loop != null) {
 				error(said.file(), said.line(), Said.of(Said.Kind.LOOP_ALREADY,
@@ -1278,6 +1302,7 @@ final class PassGraph {
 						node.file.toString(), member.file.toString()));
 			}
 			member.loop = loop;
+			member.count = node.count;
 			for (Edge edge : member.inputs) {
 				goesOn |= members.contains(edge.producer) &&
 						frame(edge.input) == Frame.PREVIOUS;
@@ -1381,6 +1406,10 @@ final class PassGraph {
 			if (drawn.window != null && !drawn.window.perFrame) {
 				drawn.window.perFrame = true;
 				queue.add(drawn.window);
+			}
+			if (drawn.count != null && !drawn.count.perFrame) {
+				drawn.count.perFrame = true;
+				queue.add(drawn.count);
 			}
 			for (Edge edge : drawn.inputs) {
 				if (edge.producer != null && !edge.producer.perFrame) {
