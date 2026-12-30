@@ -1271,7 +1271,7 @@ public record Said(Kind kind, List<Object> values) {
 		CAMERA_TEXTURE("Cannot make the texture of %1$s: %2$s; restart the app"),
 		SAMPLERS_NOT_MADE("Cannot make the samplers of the inputs: %1$s; restart the " +
 				"app"),
-		TILES_NOT_KEPT("Cannot keep the tiles: %1$s; restart the app"),
+		TILES_NOT_KEPT("Cannot keep the tiles: %1$s"),
 		DECODE_NOT_RGBA8("Cannot decode %1$s to RGBA8; save it as an 8-bit PNG"),
 		NO_ACCESS("ShaderEditor may not access it"),
 		NO_SPACE("the storage is full; free some space and try again"),

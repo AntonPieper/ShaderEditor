@@ -1492,7 +1492,7 @@
 	<string name="said_thumbnail_not_made">The preview picture cannot be made: %1$s; restart the app</string>
 	<string name="said_camera_texture">Cannot make the texture of %1$s: %2$s; restart the app</string>
 	<string name="said_samplers_not_made">Cannot make the samplers of the inputs: %1$s; restart the app</string>
-	<string name="said_tiles_not_kept">Cannot keep the tiles: %1$s; restart the app</string>
+	<string name="said_tiles_not_kept">Cannot keep the tiles: %1$s</string>
 	<string name="said_decode_not_rgba8">Cannot decode %1$s to RGBA8; save it as an 8-bit PNG</string>
 	<string name="said_line_says">%1$s line %2$s: %3$s</string>
 	<string name="said_no_room_to_copy">there is no room to copy it</string>

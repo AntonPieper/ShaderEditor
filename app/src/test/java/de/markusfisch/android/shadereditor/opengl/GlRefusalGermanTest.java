@@ -8,6 +8,7 @@ import android.app.Application;
 import android.opengl.GLES20;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -21,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.SourceMap;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 // What a driver that fails is told in the reader's language: each from the
@@ -117,11 +119,43 @@ public class GlRefusalGermanTest {
 	}
 
 	@Test
-	public void tilesThatAreNotKeptAreSaidInGerman() {
+	public void tilesTheDriverRefusesAreSaidInGerman() {
 		var device = new FakeGlDevice();
 		// The presentation, main.frag, mask.frag, then what copies tiles.
 		device.fail("createProgram", 4);
-		var engine = new FakeEngine(device, prepare("main.frag", lines(
+		// The same text is refused after a restart too.
+		assertEquals("Die Kacheln können nicht behalten werden: link failed",
+				words(tiles(device)));
+	}
+
+	@Test
+	public void tilesWithoutAProgramSayRestartOnce() {
+		var device = new FakeGlDevice() {
+			private int programs;
+
+			@NonNull
+			@Override
+			GlProgramBuildResult createProgram(@NonNull String vertex,
+					@Nullable SourceMap vertexMap, @NonNull String fragment,
+					@Nullable SourceMap fragmentMap) {
+				// What GlDevice returns when glCreateProgram() gives 0.
+				return ++programs == 4
+						? GlProgramBuildResult.failure(List.of(
+								ProjectDiagnostic.error("Cannot create " +
+										"program; restart the app")))
+						: super.createProgram(vertex, vertexMap, fragment,
+								fragmentMap);
+			}
+		};
+		assertEquals("Die Kacheln können nicht behalten werden: Das " +
+						"Programm kann nicht erstellt werden; starte die App " +
+						"neu",
+				words(tiles(device)));
+	}
+
+	@NonNull
+	private static ProjectDiagnostic tiles(@NonNull FakeGlDevice device) {
+		return new FakeEngine(device, prepare("main.frag", lines(
 						"#version 300 es",
 						"#pragma se pass steps=1 where=\"mask.frag\"",
 						"#pragma se input self frame=previous",
@@ -132,10 +166,7 @@ public class GlRefusalGermanTest {
 						"#version 300 es",
 						"#pragma se pass size=1x1",
 						"out vec4 o;",
-						MAIN)), TargetFormats.of(3, ""));
-		assertEquals("Die Kacheln können nicht behalten werden: link " +
-				"failed; starte die App neu",
-				words(engine.diagnostics.get(0)));
+						MAIN)), TargetFormats.of(3, "")).diagnostics.get(0);
 	}
 
 	@Test

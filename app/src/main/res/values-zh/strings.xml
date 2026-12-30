@@ -1442,7 +1442,7 @@
 	<string name="said_thumbnail_not_made">无法生成预览图：%1$s；请重启应用</string>
 	<string name="said_camera_texture">无法创建 %1$s 的纹理：%2$s；请重启应用</string>
 	<string name="said_samplers_not_made">无法创建输入的采样器：%1$s；请重启应用</string>
-	<string name="said_tiles_not_kept">无法保留图块：%1$s；请重启应用</string>
+	<string name="said_tiles_not_kept">无法保留图块：%1$s</string>
 	<string name="said_decode_not_rgba8">无法将 %1$s 解码为 RGBA8；请另存为 8 位 PNG</string>
 	<string name="said_line_says">%1$s 第 %2$s 行：%3$s</string>
 	<string name="said_no_room_to_copy">没有足够的空间复制</string>

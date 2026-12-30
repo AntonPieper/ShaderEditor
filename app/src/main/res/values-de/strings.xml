@@ -1498,7 +1498,7 @@
 	<string name="said_thumbnail_not_made">Das Vorschaubild kann nicht erstellt werden: %1$s; starte die App neu</string>
 	<string name="said_camera_texture">Die Textur von %1$s kann nicht erstellt werden: %2$s; starte die App neu</string>
 	<string name="said_samplers_not_made">Die Sampler der Eingänge können nicht erstellt werden: %1$s; starte die App neu</string>
-	<string name="said_tiles_not_kept">Die Kacheln können nicht behalten werden: %1$s; starte die App neu</string>
+	<string name="said_tiles_not_kept">Die Kacheln können nicht behalten werden: %1$s</string>
 	<string name="said_decode_not_rgba8">%1$s lässt sich nicht nach RGBA8 dekodieren; speichere es als PNG mit 8 Bit</string>
 	<string name="said_line_says">%1$s, Zeile %2$s: %3$s</string>
 	<string name="said_no_room_to_copy">zum Kopieren ist nicht genug Platz</string>
