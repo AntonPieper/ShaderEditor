@@ -627,6 +627,35 @@ public class DirectoryProjectFilesTest {
 				walk.read(path("dangling.glsl")));
 	}
 
+	@Test
+	public void aFolderDeletedDuringAWalkIsNotFound() throws IOException {
+		File a = put("sub/a.glsl", "a");
+		File b = put("sub/b.glsl", "b");
+		ProjectStore walk = files.walk();
+		assertEquals("a", read(walk, "sub/a.glsl"));
+		assertTrue(a.delete());
+		assertTrue(b.delete());
+		assertTrue(a.getParentFile().delete());
+		assertNull(walk.read(path("sub/b.glsl")));
+	}
+
+	@Test
+	public void aFolderRefusingItsListingDuringAWalkSaysSo()
+			throws IOException {
+		put("sub/a.glsl", "a");
+		File b = put("sub/b.glsl", "b");
+		ProjectStore walk = files.walk();
+		assertEquals("a", read(walk, "sub/a.glsl"));
+		assertTrue(b.delete());
+		File sub = b.getParentFile();
+		assertTrue(sub.setReadable(false));
+		try {
+			assertFailed("cannot list sub", walk.read(path("sub/b.glsl")));
+		} finally {
+			assertTrue(sub.setReadable(true));
+		}
+	}
+
 	private boolean foldsCase() throws IOException {
 		File probe = temp.newFolder("probe");
 		assertTrue(new File(probe, "case").createNewFile());
