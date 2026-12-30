@@ -12,10 +12,10 @@ import de.markusfisch.android.shadereditor.project.SourceText;
 
 /**
  * What a file starts as that joins another by its name, however it is
- * made. X.vert beside X.frag starts as the smallest vertex shader that
- * runs, which shows that each vertex is told its number; it declares no
- * uniform: one of another precision than the pass has it with would not
- * link. X.frag beside X.vert starts in its version, as GL links only
+ * made. X.vert, the vertex shader of X.frag whether that is there yet or
+ * not, starts as the smallest one that runs, which shows that each vertex
+ * is told its number; it declares no uniform: one of another precision
+ * than the pass has it with would not link. X.frag beside X.vert starts in its version, as GL links only
  * shaders of one. Every way the app makes a file asks here, the one place
  * its starting text is chosen by its name.
  */
@@ -56,9 +56,10 @@ public final class NewVertex {
 	 */
 	public static String or(ProjectPath path, ProjectFiles files,
 			String otherwise) {
-		ProjectPath pass = there(ShaderLanguage.passOf(path.toString()), files);
-		if (pass != null) {
-			return in(TEXT, files.read(pass));
+		if (ShaderLanguage.passOf(path.toString()) != null) {
+			ProjectPath pass = there(ShaderLanguage.passOf(path.toString()),
+					files);
+			return pass != null ? in(TEXT, files.read(pass)) : TEXT;
 		}
 		ProjectPath vertex = there(ShaderLanguage.vertexOf(path.toString()),
 				files);

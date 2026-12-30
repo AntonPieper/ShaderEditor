@@ -87,6 +87,16 @@ public class SeveralFilesReadOnceTest extends DrawerOnScreen {
 		work();
 	}
 
+	// then runs while the clock is held: the frames drawn while threads are
+	// waited for would run it past the ten seconds Undo is offered.
+	private void untilSaid(String what, BooleanSupplier done, Runnable then) {
+		untilByFrames(what, () -> done.getAsBoolean() && said() != null,
+				() -> {
+			readFewTimes();
+			then.run();
+		});
+	}
+
 	// What was deleted is set aside under another ending until Undo is gone.
 	private int in(String folder) {
 		return new File(library, folder)
@@ -97,19 +107,15 @@ public class SeveralFilesReadOnceTest extends DrawerOnScreen {
 		return screen.getWindow().getDecorView().findViewById(id);
 	}
 
-	private void undo(String what, BooleanSupplier done) {
-		until("Undo is offered", () -> bar(
-				com.google.android.material.R.id.snackbar_action) != null);
+	private void undo() {
+		assertEquals(List.of(), names());
 		bar(com.google.android.material.R.id.snackbar_action).performClick();
-		until(what, done);
 	}
 
 	@Test
 	public void moveAndItsUndo() {
-		move(paths);
-		readFewTimes();
-		assertEquals(List.of(), names());
-		undo("all back", () -> in("Box") == FILES && in("Target") == 1);
+		move(paths, this::undo);
+		until("all back", () -> in("Box") == FILES && in("Target") == 1);
 		readFewTimes();
 		assertEquals(FILES, names().size());
 	}
@@ -117,7 +123,7 @@ public class SeveralFilesReadOnceTest extends DrawerOnScreen {
 	@Test
 	public void deleteAndItsUndo() {
 		actions().delete(key, project, paths, "them", false);
-		until("all deleted", () -> {
+		untilSaid("all deleted", () -> {
 			if (ShadowDialog.getLatestDialog() instanceof AlertDialog asks &&
 					asks.isShowing()) {
 				View yes = asks.getButton(DialogInterface.BUTTON_POSITIVE);
@@ -125,11 +131,9 @@ public class SeveralFilesReadOnceTest extends DrawerOnScreen {
 					yes.performClick();
 				}
 			}
-			return in("Box") == 0 && said() != null;
-		});
-		readFewTimes();
-		assertEquals(List.of(), names());
-		undo("all back", () -> in("Box") == FILES);
+			return in("Box") == 0;
+		}, this::undo);
+		until("all back", () -> in("Box") == FILES);
 		readFewTimes();
 		assertEquals(FILES, names().size());
 	}
@@ -142,7 +146,8 @@ public class SeveralFilesReadOnceTest extends DrawerOnScreen {
 			file("Box/s" + i + ".frag",
 					"#include \"part.glsl\"\nvoid main() {}\n", 1);
 		}
-		move(paths);
+		move(paths, () -> {
+		});
 		walked = walks();
 		// The save waits for a pause.
 		Screens.untilOnClock("all saved", () -> {
@@ -164,9 +169,9 @@ public class SeveralFilesReadOnceTest extends DrawerOnScreen {
 			spread.add(ProjectPath.of("Box/d" + i + "/f" + i + ".frag"));
 		}
 		walked = walks();
-		move(spread);
-		readFewTimes();
-		undo("all back", () -> in("Box/d0") == 1 && in("Target") == 1);
+		move(spread, () -> bar(com.google.android.material.R.id
+				.snackbar_action).performClick());
+		until("all back", () -> in("Box/d0") == 1 && in("Target") == 1);
 		readFewTimes();
 	}
 
@@ -179,7 +184,7 @@ public class SeveralFilesReadOnceTest extends DrawerOnScreen {
 		}
 	}
 
-	private void move(List<ProjectPath> moved) {
+	private void move(List<ProjectPath> moved, Runnable then) {
 		actions().move(key, project, moved, Level.folder(key, "Box"));
 		work();
 		FolderChooser chooser = ReflectionHelpers.getField(drawer, "chooser");
@@ -189,16 +194,14 @@ public class SeveralFilesReadOnceTest extends DrawerOnScreen {
 		View use = ReflectionHelpers.getField(chooser, "use");
 		Screens.until("Move here", use::isEnabled);
 		use.performClick();
-		until("all moved", () -> in("Target") == moved.size() + 1 &&
-				said() != null);
+		untilSaid("all moved", () -> in("Target") == moved.size() + 1, then);
 	}
 
 	@Test
 	public void duplicate() {
 		actions().saveCopies(key, project, paths);
-		until("all copied", () -> in("Box") == 2 * FILES && said() != null);
-		readFewTimes();
-		assertEquals(2 * FILES, names().size());
+		untilSaid("all copied", () -> in("Box") == 2 * FILES, () ->
+				assertEquals(2 * FILES, names().size()));
 	}
 
 	private String said() {

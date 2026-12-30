@@ -72,10 +72,11 @@ public class NewVertexTest {
 		Naming naming = new Naming(names);
 		for (String name : new String[]{"X.vert", "x.vert", "X.VERT",
 				"blur.vert", "Blur.vert", "a.vert", "A.vert", "a.Vert"}) {
+			// Every .vert starts as one; Add pass wants its pass there.
 			boolean vertex = !NewVertex.or(path(name), files, "").isEmpty();
-			assertEquals(name, List.of("X.vert", "a.vert").contains(name),
-					vertex);
-			assertEquals(name, ShaderLanguage.passOf(name) != null && !vertex,
+			assertEquals(name, ShaderLanguage.passOf(name) != null, vertex);
+			assertEquals(name, vertex &&
+							!List.of("X.vert", "a.vert").contains(name),
 					naming.checkPass(name) == Naming.Problem.NO_PASS);
 		}
 	}
@@ -84,8 +85,8 @@ public class NewVertexTest {
 	public void anyOtherFileStartsAsBefore() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", PASS);
-		for (String other : new String[]{"other.vert", "Dots/main.vert",
-				"main.glsl", "main.frag"}) {
+		for (String other : new String[]{"main.glsl", "main.frag",
+				"other.VERT"}) {
 			assertEquals("as before", NewVertex.or(path(other), files,
 					"as before"));
 		}
@@ -104,5 +105,19 @@ public class NewVertexTest {
 		files.put("Late.vert", "#version 320 es\nvoid main() {}\n");
 		assertEquals("#version 320 es", NewVertex.or(path("Late.frag"),
 				files, old).split("\n")[0]);
+	}
+
+	// Whether or not its pass is there yet; the pass made after it draws.
+	@Test
+	public void aVertFileStartsAsTheVertexShaderBeforeItsPassToo() {
+		MemoryProjectFiles files = new MemoryProjectFiles();
+		String vertex = NewVertex.or(path("Form.vert"), files,
+				"void main() { gl_FragColor = vec4(1.0); }");
+		assertTrue(vertex, vertex.contains("#pragma se draw"));
+		files.put("Form.vert", vertex);
+		files.put("Form.frag", NewVertex.or(path("Form.frag"), files,
+				"void main() { gl_FragColor = vec4(1.0); }"));
+		assertEquals(List.of(), Preparation.prepare(files, path("Form.frag"),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL).diagnostics());
 	}
 }

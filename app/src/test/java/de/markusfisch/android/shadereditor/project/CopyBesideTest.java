@@ -134,8 +134,108 @@ public class CopyBesideTest {
 
 		isAsTuned("Sun copy.frag");
 
+		aFolderCopyHasTheValuesOfEveryShaderInIt();
 		theCopyHasTheStateOfWhatItIsACopyOf();
 		aStateThatCannotBeCopiedStopsNoOther();
+	}
+
+	// Each shader of a folder has its own values, also one that is not the
+	// folder's main shader, chosen for a file it reads; the others that read
+	// that file, and a copy of the copy, show what the original shows.
+	private void aFolderCopyHasTheValuesOfEveryShaderInIt()
+			throws Exception {
+		String size = "#pragma se control min=1 max=30\n" +
+				"const float SIZE = 19.8;\n";
+		String vert = "#version 300 es\n" +
+				"#pragma se draw points vertices=4\n" +
+				"#include \"size.glsl\"\n" +
+				"void main() { gl_Position = vec4(0.0);\n" +
+				"gl_PointSize = SIZE; }\n";
+		String frag = "#version 300 es\n" +
+				"precision mediump float;\n" +
+				"out vec4 color;\nvoid main() { color = vec4(1.0); }\n";
+		ProjectStore.Change[] done = new ProjectStore.Change[1];
+		change(done, store -> {
+			write(store, "Rings/main.frag", SHADER);
+			write(store, "Rings/size.glsl", size);
+			write(store, "Rings/Form.vert", vert);
+			write(store, "Rings/Form.frag", frag);
+			write(store, "Rings/Other.vert", vert);
+			write(store, "Rings/Other.frag", frag);
+			PictureStore pictures = (PictureStore) storeOf();
+			choose(store, pictures, "Rings/Form.frag", 5.4);
+			choose(store, pictures, "Rings/main.frag", 0.75);
+			return new ProjectStore.Done(null);
+		});
+		taken("Rings", "Rings copy", true);
+		assertEquals(SHADER.replace("0.25", "0.75"),
+				read("Rings copy/main.frag"));
+		// Only the main shader's values are written into the text: what
+		// another chose would change who reads the same file.
+		assertEquals(size, read("Rings copy/size.glsl"));
+		assertEquals(5.4, drawn("Rings copy/Form.frag"), 1e-6);
+		assertEquals(19.8, drawn("Rings copy/Other.frag"), 1e-6);
+
+		change(done, store -> {
+			choose(store, (PictureStore) storeOf(), "Rings/Other.frag", 7);
+			return new ProjectStore.Done(null);
+		});
+		taken("Rings", "Rings both", true);
+		taken("Rings both", "Rings again", true);
+		for (String copy : new String[]{"Rings both", "Rings again"}) {
+			assertEquals(size, read(copy + "/size.glsl"));
+			assertEquals(5.4, drawn(copy + "/Form.frag"), 1e-6);
+			assertEquals(7, drawn(copy + "/Other.frag"), 1e-6);
+		}
+
+		// One file alone: what it reads is not copied, so the copy keeps
+		// what was chosen for it.
+		String reads = "#include \"size.glsl\"\n" + SHADER
+				.replace("#version 300 es\n", "")
+				.replaceFirst("#pragma se control.*\nconst.*\n", "")
+				.replace("out vec4 color;\n", "")
+				.replace("color = vec4", "gl_FragColor = vec4");
+		change(done, store -> {
+			write(store, "Rings/Dot.frag", reads);
+			choose(store, (PictureStore) storeOf(), "Rings/Dot.frag", 3);
+			return new ProjectStore.Done(null);
+		});
+		taken("Rings/Dot.frag", "Rings/Dot copy.frag", false);
+		assertEquals(3, drawn("Rings/Dot copy.frag"), 1e-6);
+	}
+
+	// What the first control of shader shows.
+	private double drawn(String shader) {
+		double[] drawn = {0};
+		change(new ProjectStore.Change[1], store -> {
+			ProjectPath path = ProjectPath.of(shader);
+			List<Control> controls = controls(store, path);
+			double[] chosen = ChosenValues.take((PictureStore) storeOf(), path,
+					controls, true, Set.of()).get(controls.get(0).key());
+			drawn[0] = chosen != null ? chosen[0]
+					: controls.get(0).safe(null)[0];
+			return new ProjectStore.Done(null);
+		});
+		return drawn[0];
+	}
+
+	private static void write(ProjectStore store, String path, String text) {
+		store.write(ProjectPath.of(path),
+				text.getBytes(StandardCharsets.UTF_8), null);
+	}
+
+	private static List<Control> controls(ProjectStore store,
+			ProjectPath shader) {
+		return PassGraph.discover(new CapturedFiles(store,
+				ProjectLimits.DEFAULT), shader, ProjectLimits.DEFAULT,
+				UniformTable.builtins()).controls;
+	}
+
+	private static void choose(ProjectStore store, PictureStore pictures,
+			String shader, double value) {
+		List<Control> controls = controls(store, ProjectPath.of(shader));
+		ChosenValues.keep(pictures, ProjectPath.of(shader), controls,
+				Map.of(controls.get(0).key(), new double[]{value}));
 	}
 
 	// Every copy of a shader goes on with what the state that runs keeps.

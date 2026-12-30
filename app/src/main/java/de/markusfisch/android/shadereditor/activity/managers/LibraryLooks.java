@@ -9,9 +9,12 @@ import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,6 +37,7 @@ import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceAssembly;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
+import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
@@ -76,6 +80,10 @@ public final class LibraryLooks {
 	private OpenProject.Build ranBuild;
 	private OpenProject ranProject;
 	private int ranGiven;
+	// The shaders with a picture from before another value was chosen for a
+	// control. Told on the GL thread too.
+	private final Set<Adjusting.Shader> tuned =
+			Collections.synchronizedSet(new HashSet<>());
 	// Asks for the picture of what runs, while storage has not said yet
 	// whether there is one.
 	@Nullable
@@ -262,7 +270,7 @@ public final class LibraryLooks {
 					return;
 				}
 				undecided = null;
-				if (missing) {
+				if (missing || isTuned(key, path)) {
 					ask.run();
 				}
 				if (!destroyed && view.given() == given) {
@@ -279,27 +287,62 @@ public final class LibraryLooks {
 	/**
 	 * The picture of what runs once more, where it goes on from the one
 	 * before: its first was taken before there was a past, such as what
-	 * is painted later.
+	 * is painted later. Also one still owed to a tuned control.
 	 */
 	public void retake() {
-		if (destroyed || ranBuild == null || view.given() != ranGiven ||
-				!ranBuild.isCurrent(ranProject, ranPath) ||
-				stays(ranKey, ranBuild)) {
+		String stored = shownStored();
+		Preparation preparation = stored != null
+				? ranBuild.preparation()
+				: null;
+		if (preparation == null || preparation.plan() == null) {
 			return;
 		}
-		Preparation preparation = ranBuild.preparation();
-		String stored = made(ranPath, ranProject.stored(ranPath),
-				ranProject, ranBuild);
-		if (stored == null || preparation == null ||
-				preparation.plan() == null) {
-			return;
-		}
+		boolean past = false;
 		for (RenderPlan.Pass pass : preparation.plan().passes()) {
-			if (pass.history() || pass.loop() != null) {
-				capture(ranKey, ranPath, null, stored);
-				return;
-			}
+			past |= pass.history() || pass.loop() != null;
 		}
+		if (past || isTuned(ranKey, ranPath)) {
+			capture(ranKey, ranPath, null, stored);
+		}
+	}
+
+	/**
+	 * Another value was chosen for a control of shader: it draws other
+	 * numbers, though its text is the same, so its picture is an old one.
+	 */
+	public void tuned(@NonNull Adjusting.Shader shader) {
+		tuned.add(shader);
+	}
+
+	/**
+	 * The preview was given what runs once more, with other numbers, and as
+	 * uniforms while the panel is open: once closed, its picture is taken.
+	 */
+	public void adjusted(boolean open) {
+		ranGiven = view.given();
+		String stored = open || !isTuned(ranKey, ranPath)
+				? null
+				: shownStored();
+		if (stored != null) {
+			capture(ranKey, ranPath, null, stored);
+		}
+	}
+
+	private boolean isTuned(@Nullable String key, @Nullable ProjectPath path) {
+		return key != null && path != null &&
+				tuned.contains(new Adjusting.Shader(key, path));
+	}
+
+	// What a picture of what is on screen would be of, or null where none is
+	// to be taken of it.
+	@Nullable
+	private String shownStored() {
+		return destroyed || ranBuild == null || view.given() != ranGiven ||
+				!ranBuild.isCurrent(ranProject, ranPath) ||
+				stays(ranKey, ranBuild)
+				? null
+				: made(ranPath, ranProject.stored(ranPath), ranProject,
+						ranBuild);
 	}
 
 	// The picture that came with an example of sound shows it with music; a
@@ -593,8 +636,14 @@ public final class LibraryLooks {
 	// the main thread does anything else.
 	private void capture(@NonNull String key, @NonNull ProjectPath path,
 			@Nullable ProjectPath file, @Nullable String revision) {
+		// Owed until one is taken: none is while nothing draws.
+		Adjusting.Shader shader = new Adjusting.Shader(key, path);
+		boolean owed = file == null && tuned.remove(shader);
 		view.requestThumbnail(file, png -> {
 			if (png == null) {
+				if (owed) {
+					tuned.add(shader);
+				}
 				return;
 			}
 			projects.setPreview(key, path, revision, png, problem -> {

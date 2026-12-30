@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * What somebody chose for the controls of the shaders of one folder
@@ -111,6 +112,26 @@ public final class ChosenValues implements PictureStore.Follower {
 			kept.write(state);
 		}
 		return values;
+	}
+
+	/** The shaders at or under copied that have something kept, in order. */
+	static List<ProjectPath> shaders(PictureStore store,
+			Journal.Move copied) {
+		Set<ProjectPath> shaders = new TreeSet<>(
+				(a, b) -> a.toString().compareTo(b.toString()));
+		if (store.enter() == null) {
+			try {
+				for (Place place : new ChosenValues(store.folder()).read()
+						.keySet()) {
+					if (copied.touches(place.shader())) {
+						shaders.add(place.shader());
+					}
+				}
+			} catch (IOException e) {
+				// Shows the author's values, as a build does.
+			}
+		}
+		return new ArrayList<>(shaders);
 	}
 
 	/** As fast as the clock goes with values: 1 where none says. */

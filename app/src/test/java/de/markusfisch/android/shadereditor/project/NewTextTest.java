@@ -98,4 +98,10 @@ public class NewTextTest {
 		assertEquals(GUARD, created("#include \"n.frag\"", "n.frag",
 				"n.vert"));
 	}
+
+	@Test
+	public void createdAsAVertexShaderBeforeItsPassIsThere() {
+		assertTrue(created("#pragma se input \"Form.vert\"", "Form.vert")
+				.contains("#pragma se draw"));
+	}
 }

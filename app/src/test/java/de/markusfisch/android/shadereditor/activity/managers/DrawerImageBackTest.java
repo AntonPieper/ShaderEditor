@@ -22,6 +22,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.concurrent.CountDownLatch;
 
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -47,6 +48,7 @@ public class DrawerImageBackTest extends DrawerOnScreen {
 		browser.folder().forget();
 		work();
 		browser.go(Level.root(key).enter("pics"));
+		Screens.holdBack(ReflectionHelpers.getField(reader, "threads"));
 		reader.read("slow", cancel -> { slow.await(); return null; }, (f, again) -> { });
 		work();
 		RecyclerView pics = ReflectionHelpers.getField(browser, "list");

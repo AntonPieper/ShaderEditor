@@ -97,6 +97,14 @@ public class AsksAtOnceTest {
 		blocks.forEach(CountDownLatch::countDown);
 	}
 
+	@Test
+	public void twoFoldersOfOneNameAreToldApart() {
+		List<ProjectPath> users = List.of(ProjectPath.of("a/x/main.frag"),
+				ProjectPath.of("b/x/main.frag"));
+		assertEquals("a/x/main.frag", FolderActions.named(users, 0));
+		assertEquals("b/x/main.frag", FolderActions.named(users, 1));
+	}
+
 	@Test(timeout = 60000)
 	public void aFileIsAskedAboutAtOnceAndMayBeDeletedBeforeItIsRead() {
 		drawer.delete(key, project, COMMON);
@@ -120,7 +128,7 @@ public class AsksAtOnceTest {
 		AlertDialog question = questioned();
 		held.countDown();
 
-		String used = activity(R.string.nav_read_by, "main.frag");
+		String used = activity(R.string.nav_read_by, "Sun/main.frag");
 		until("what uses it", () -> used.equals(said(question)));
 		assertEquals(question, latest());
 		TextView line = question.findViewById(android.R.id.message);
