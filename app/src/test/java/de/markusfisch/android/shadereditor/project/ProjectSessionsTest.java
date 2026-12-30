@@ -339,6 +339,19 @@ public class ProjectSessionsTest {
 		assertEquals(Set.of(), restarted.unsaved("unknown1"));
 	}
 
+	// Asked at a tap, on the main thread.
+	@Test
+	public void theNameOfAListedSessionIsToldWithoutReading() {
+		String id = sessions.open(new ProjectSessions.Locator(
+				ProjectSessions.Kind.DOCUMENT, "content://a"));
+		assertTrue(sessions.remember(id, "project", "Shaders", 10));
+		assertEquals("project", sessions.recent(id).shownName());
+		// What it reads is gone: it is not asked again.
+		assertTrue(new File(new File(sessions.folder(id), "recent")
+				.getAbsolutePath()).delete());
+		assertEquals("project", sessions.shownName(id));
+	}
+
 	@Test
 	public void remembersTheSessionOpenLast() {
 		String id = sessions.open(new Locator(Kind.DIRECTORY,

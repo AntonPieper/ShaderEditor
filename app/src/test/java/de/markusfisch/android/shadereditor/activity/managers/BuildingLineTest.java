@@ -5,6 +5,10 @@ import android.view.View;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import com.google.android.material.snackbar.Snackbar;
 
 import android.os.Looper;
 import android.os.SystemClock;
@@ -40,8 +44,10 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
@@ -549,6 +555,49 @@ public class BuildingLineTest {
 						"extraKeysManager"), "files"), "nameActs").size());
 		read.countDown();
 		Screens.until("its own menu", names::isLongClickable);
+	}
+
+	// The line is of the file still open, the name already of the other.
+	@Test
+	public void theOldFilesLineDoesNotStandBesideTheTappedName() {
+		frame().setProblems(List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.ERROR, "wrong",
+				ProjectPath.parse("one.frag").value(), 19, "wrong")));
+		round();
+		View state = screen.get().findViewById(R.id.bar_state);
+		assertEquals(View.VISIBLE, state.getVisibility());
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(100));
+		assertEquals("two.frag", name());
+		assertEquals(View.GONE, state.getVisibility());
+		read.countDown();
+	}
+
+	// Full screen has no line in the code to say it.
+	@Test
+	public void fullScreenSaysWhyTheWorldsWindowStops() {
+		frame().fullScreen().start();
+		round();
+		assertTrue(frame().fullScreen().isActive());
+		ShaderEngine.Listener listener = ReflectionHelpers.getField(engine(),
+				"listener");
+		Said why = Said.of(Said.Kind.WORLD_NO_ROOM);
+		listener.onDiagnostics(List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.WARNING, why,
+				ProjectPath.parse("one.frag").value(), 1)));
+		round();
+		Snackbar message = (Snackbar) screen.get().getWindow()
+				.getDecorView().getTag(R.id.message_kept);
+		assertNotNull("no message", message);
+		String said = ((TextView) message.getView().findViewById(
+				com.google.android.material.R.id.snackbar_text))
+				.getText().toString();
+		assertTrue(said, said.contains(screen.get()
+				.getString(R.string.said_world_no_room)));
+		assertTrue(frame().fullScreen().isActive());
 	}
 
 	// What a file that arrives takes, its title says at once.

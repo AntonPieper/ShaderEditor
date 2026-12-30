@@ -47,6 +47,7 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
@@ -820,7 +821,8 @@ public class MainActivity extends AppCompatActivity {
 				if (!isUntold(error)) {
 					return;
 				}
-				Snackbar bar = showError(SaidWords.line(MainActivity.this, error));
+				Snackbar bar = showError(SaidWords.line(MainActivity.this, error),
+						false);
 				errorBanner.show(error, bar == null ? null : () -> {
 					bar.getView().setVisibility(View.GONE);
 					bar.dismiss();
@@ -836,8 +838,12 @@ public class MainActivity extends AppCompatActivity {
 					warningBar.dismiss();
 				}
 				barWarning = warning;
+				// The window stops under the finger, also where the
+				// line that says why is not to be seen.
 				warningBar = showError(getString(R.string.warning_message,
-						SaidWords.line(MainActivity.this, warning)));
+						SaidWords.line(MainActivity.this, warning)),
+						warning.said() != null && warning.said().kind() ==
+								Said.Kind.WORLD_NO_ROOM);
 				// Without a bar it is not shown: a later report tells.
 				if (warningBar != null) {
 					shownWarnings = report;
@@ -845,10 +851,18 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Nullable
-			private Snackbar showError(String error) {
-				// Not over the picture alone, which no touch is taken from.
+			private Snackbar showError(String error, boolean overPicture) {
+				// Not over the picture alone, which no touch is taken from,
+				// but for what says why it no longer answers one.
 				if (frame.fullScreen().isActive()) {
-					return null;
+					if (!overPicture) {
+						return null;
+					}
+					// The code, where Details would lead, is away.
+					Snackbar said = Message.make(MainActivity.this, error,
+							Snackbar.LENGTH_LONG);
+					said.show();
+					return said;
 				}
 				Snackbar snackbar = Snackbar.make(mainCoordinator,
 								error,
