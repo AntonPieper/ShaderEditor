@@ -1406,6 +1406,16 @@
 	<string name="said_folder_closed">資料夾已關閉</string>
 	<string name="said_out_of_memory">記憶體放不下</string>
 	<string name="said_nothing_created">無法在此資料夾中建立內容</string>
+	<string name="said_not_open_in_editor">未在編輯器中開啟</string>
+	<string name="said_not_a_shader">%1$s 不是著色器</string>
+	<string name="said_not_in_project">此檔案不屬於任何專案：資料夾中有 main.frag 或 shader-project.json 即成為專案</string>
+	<string name="said_names_no_library">%1$s 沒有為它指定任何你的函式庫</string>
+	<string name="said_folder_loading">資料夾仍在載入，請重試</string>
+	<string name="said_storage_no_answer">儲存空間沒有回應</string>
+	<string name="said_move_needs_android_7">移動需要 Android 7</string>
+	<string name="said_storage_would_not_delete">儲存空間拒絕了此操作</string>
+	<string name="said_app_storage_not_written">無法寫入應用程式的儲存空間</string>
+	<string name="said_too_many_to_send">這些超過了 %1$s 個檔案</string>
 	<string name="said_no_room_to_copy">沒有足夠的空間複製</string>
 	<string name="said_not_listed_name">無法讀取 %1$s 的內容</string>
 	<string name="said_name_not_copied">%1$s：此名稱無法複製</string>

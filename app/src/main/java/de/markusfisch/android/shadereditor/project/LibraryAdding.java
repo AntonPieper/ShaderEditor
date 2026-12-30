@@ -198,13 +198,7 @@ public final class LibraryAdding {
 
 	// Why nothing was added.
 	public static final class Refused extends Exception {
-		// The same for the reader's words, or null.
 		private final Said said;
-
-		Refused(String message) {
-			super(message);
-			said = null;
-		}
 
 		Refused(Said said) {
 			super(said.english());
@@ -213,7 +207,7 @@ public final class LibraryAdding {
 
 		/** What a screen words. */
 		public Said said() {
-			return said != null ? said : Said.reason(getMessage());
+			return said;
 		}
 	}
 
@@ -721,7 +715,8 @@ public final class LibraryAdding {
 	private static Into into(ProjectStore files, ProjectPath file,
 			Edited edited) throws Refused {
 		if (ShaderLanguage.of(file.toString()) != ShaderLanguage.GLSL) {
-			throw new Refused(file.getFileName() + " is no shader");
+			throw new Refused(Said.of(Said.Kind.NOT_A_SHADER,
+					file.getFileName()));
 		}
 		ProjectPath marker = ProjectManifest.marker(file, files.noProject(),
 				files::exists);
@@ -729,8 +724,8 @@ public final class LibraryAdding {
 			marker = file;
 		}
 		if (marker == null) {
-			throw new Refused(files.noProject() != null
-					? files.noProject() : ProjectManifest.NONE);
+			throw new Refused(Said.told(files.noProject() != null
+					? files.noProject() : ProjectManifest.NONE));
 		}
 		return into(files, edited, ProjectManifest.beside(marker));
 	}
