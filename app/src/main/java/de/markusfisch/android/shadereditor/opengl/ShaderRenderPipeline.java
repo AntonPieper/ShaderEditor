@@ -94,6 +94,13 @@ final class ShaderRenderPipeline {
 	// A fit for what present() draws, or null.
 	@Nullable
 	private Fit fit;
+	// What is on the screen, for a picture of it: its texture, which is
+	// filled by PlanRuntime.keepPicture() where the frame was drawn straight
+	// there, and the fit it was drawn with; null while the screen is empty.
+	@Nullable
+	private GlTexture2D onScreen;
+	@Nullable
+	private Fit onScreenFit;
 
 	private final int thumbnailWidth;
 	private final int thumbnailHeight;
@@ -138,6 +145,7 @@ final class ShaderRenderPipeline {
 	void discardContextResources() {
 		surfaces.discard();
 		presented = null;
+		onScreen = null;
 		thumbnailFramebuffer = null;
 		thumbnailTexture = null;
 		smallFramebuffer = null;
@@ -163,6 +171,8 @@ final class ShaderRenderPipeline {
 			int surfaceWidth,
 			int surfaceHeight) {
 		presented = picture;
+		onScreen = texture;
+		onScreenFit = fit;
 		if (texture == null) {
 			device.bindFramebuffer(null);
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
@@ -187,6 +197,57 @@ final class ShaderRenderPipeline {
 	// texture, for thumbnails once that holds the frame.
 	void shown(@NonNull GlTexture2D picture) {
 		presented = picture;
+		onScreen = picture;
+		onScreenFit = null;
+	}
+
+	// The screen was cleared without present().
+	void nothingShown() {
+		onScreen = null;
+	}
+
+	// What is on the screen at width x height pixels, as readPixels() gives
+	// it, without the limit behind the code; null while the screen is empty
+	// or where there is no room for it.
+	@Nullable
+	int[] readScreen(int width, int height) {
+		var source = onScreen;
+		if (source == null || !source.isValid() || width <= 0 || height <= 0) {
+			return null;
+		}
+		int[] rgba;
+		try {
+			rgba = new int[width * height];
+		} catch (OutOfMemoryError e) {
+			return null;
+		}
+		var texture = device.createTexture2D();
+		var framebuffer = device.createFramebuffer();
+		try {
+			device.applySampling(texture, Sampling.IMAGE);
+			if (device.allocateTexture2D(texture, width, height,
+					GLES20.GL_RGBA, GLES20.GL_RGBA,
+					GLES20.GL_UNSIGNED_BYTE) != null ||
+					device.attachColor(framebuffer, texture) != null ||
+					device.checkFramebufferStatus(framebuffer) !=
+							GLES20.GL_FRAMEBUFFER_COMPLETE) {
+				return null;
+			}
+			drawSurface(source, width, height, framebuffer, 0f, WHOLE,
+					onScreenFit);
+			device.readPixels(0, 0, width, height, IntBuffer.wrap(rgba));
+			return rgba;
+		} finally {
+			device.bindFramebuffer(null);
+			device.deleteFramebuffer(framebuffer);
+			device.deleteTexture(texture);
+		}
+	}
+
+	// Any thread. What readScreen() read, as an opaque PNG.
+	@Nullable
+	static byte[] encodeScreen(@NonNull int[] rgba, int width, int height) {
+		return encode(rgba, width, height, Bitmap.CompressFormat.PNG, 100);
 	}
 
 	@Nullable
@@ -281,25 +342,27 @@ final class ShaderRenderPipeline {
 		var rgba = new int[SMALL_WIDTH * SMALL_HEIGHT];
 		ByteBuffer.wrap(texels).order(ByteOrder.nativeOrder()).asIntBuffer()
 				.get(rgba);
-		return encode(rgba, SMALL_WIDTH, SMALL_HEIGHT);
+		return encode(rgba, SMALL_WIDTH, SMALL_HEIGHT, WEBP, WEBP_QUALITY);
 	}
 
 	// Any thread.
 	@Nullable
 	byte[] encodeThumbnail(@NonNull int[] rgba) {
-		return encode(rgba, thumbnailWidth, thumbnailHeight);
+		return encode(rgba, thumbnailWidth, thumbnailHeight, WEBP,
+				WEBP_QUALITY);
 	}
 
+	// rgba from the bottom row up, as readPixels() gives it.
 	@Nullable
-	private static byte[] encode(@NonNull int[] rgba, int thumbnailWidth,
-			int thumbnailHeight) {
+	private static byte[] encode(@NonNull int[] rgba, int width, int height,
+			@NonNull Bitmap.CompressFormat format, int quality) {
 		Bitmap bitmap = null;
 		try (var out = new ByteArrayOutputStream()) {
 			int[] argb = new int[rgba.length];
-			for (int y = 0; y < thumbnailHeight; ++y) {
-				for (int x = 0; x < thumbnailWidth; ++x) {
-					int srcIdx = y * thumbnailWidth + x;
-					int destIdx = (thumbnailHeight - y - 1) * thumbnailWidth + x;
+			for (int y = 0; y < height; ++y) {
+				for (int x = 0; x < width; ++x) {
+					int srcIdx = y * width + x;
+					int destIdx = (height - y - 1) * width + x;
 					int pixel = rgba[srcIdx];
 					argb[destIdx] = 0xff000000
 							| ((pixel << 16) & 0x00ff0000)
@@ -309,10 +372,10 @@ final class ShaderRenderPipeline {
 			}
 			bitmap = Bitmap.createBitmap(
 					argb,
-					thumbnailWidth,
-					thumbnailHeight,
+					width,
+					height,
 					Bitmap.Config.ARGB_8888);
-			bitmap.compress(WEBP, WEBP_QUALITY, out);
+			bitmap.compress(format, quality, out);
 			return out.toByteArray();
 		} catch (OutOfMemoryError | IllegalArgumentException | IOException e) {
 			return null;

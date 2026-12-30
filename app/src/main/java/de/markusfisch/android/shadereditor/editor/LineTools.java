@@ -214,10 +214,29 @@ public final class LineTools {
 		for (String s : lines) {
 			int at = out ? upTo(s, least, false) : white(s);
 			changed.add(blank(s) ? s : s.substring(0, at) + (out
-					? sign + s.substring(at)
-					: s.substring(at + sign.length())));
+					? sign + (oneSlash(s, at) ? " " : "") + s.substring(at)
+					: s.substring(behindSign(s, at))));
 		}
 		return changed;
+	}
+
+	// Where the line goes on behind the sign at at, past the blank that
+	// comment out put before a single '/'.
+	private int behindSign(String s, int at) {
+		int behind = at + sign.length();
+		return s.startsWith(" ", behind) && oneSlash(s, behind)
+				? behind + 1
+				: behind;
+	}
+
+	// Whether a single '/' comes after the blanks at at: without a blank
+	// before it, the sign and it would be read as a doc comment's.
+	private static boolean oneSlash(String s, int at) {
+		while (s.startsWith(" ", at) || s.startsWith("\t", at)) {
+			++at;
+		}
+		return s.startsWith("/", at) && !s.startsWith("//", at) &&
+				!s.startsWith("/*", at);
 	}
 
 	private List<String> block(int from, int to) {
@@ -275,9 +294,11 @@ public final class LineTools {
 	// it is taken if past says so.
 	private int upTo(String s, int column, boolean past) {
 		int i = 0;
-		while (i < white(s) && column(s, i + (past ? 0 : 1)) <
-				column + (past ? 0 : 1)) {
-			++i;
+		for (int at = 0, end = white(s); i < end && at < column; ++i) {
+			at += s.charAt(i) == '\t' ? tabWidth - at % tabWidth : 1;
+			if (at > column && !past) {
+				break;
+			}
 		}
 		return i;
 	}

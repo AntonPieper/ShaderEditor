@@ -1040,6 +1040,9 @@
 	<string name="share_unticked_message">未勾選，但已勾選的著色器會讀取：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
 	<string name="share_more_files">新增更多檔案</string>
+	<string name="share_as_code">程式碼</string>
+	<string name="share_as_zip">ZIP 檔案</string>
+	<string name="share_as_picture">圖片</string>
 	<string name="share_named">分享 %1$s</string>
 	<string name="share_needed">%1$s 需要的檔案</string>
 	<string name="share_not_there">缺少或無法傳送</string>
@@ -1697,7 +1700,6 @@
 	<string name="said_tiles_too_many">%1$s 有 %2$s 像素，這裡每個像素是一個圖塊：最多 %3$s，請用 size= 或 scale= 縮小</string>
 	<string name="said_sound_mic">聲音不能讀取 micAmplitude：麥克風會聽到它；請在畫面的通道中讀取</string>
 	<string name="said_sound_camera">聲音不能讀取相機，請移除 %1$s</string>
-	<string name="said_input_unused">%1$s 有輸入，但著色器沒有使用它，所以沒有綁定任何內容</string>
 	<string name="said_not_a_strip">%1$s 為 %2$s，但 samplerCube 讀取由六個正方形面組成的長條，寬是高的六倍</string>
 	<string name="said_image_too_large">%1$s 為 %2$s，大於此裝置支援的最大紋理 %3$s</string>
 	<string name="said_faces_too_large">%1$s 的每個面為 %2$s，大於此裝置支援的最大立方體貼圖面 %3$s</string>
@@ -1886,7 +1888,7 @@
 	<string name="said_loop_in_fragment">通道的迴圈在其片段著色器中宣告，請將此行移到 %1$s</string>
 	<string name="said_not_vertex">沒有定義 %1$s，因此不能作為 %2$s 的頂點著色器</string>
 	<string name="said_says_no_draw">%1$s 未說明繪製什麼：請新增 %2$s points vertices=1000 blend=add</string>
-	<string name="said_needs_blend">不寫 blend= 時，之後的版本會讓近處覆蓋遠處；目前版本需要 blend=add 或 blend=mix</string>
+	<string name="said_needs_blend">請在這一行寫上 blend=add 或 blend=mix</string>
 	<string name="said_blend_whole">無法以 blend=%1$s 混合到整數</string>
 	<string name="said_blend_float">無法以 blend=%1$s 混合到 32 位元浮點目標；請在 %3$s 中寫 format=%2$s</string>
 	<string name="said_not_sound_shader">%1$s 不是著色器；請指定一個向每個像素寫入取樣的著色器</string>

@@ -40,7 +40,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -444,18 +443,10 @@ public class ChoosingTest extends DrawerOnScreen {
 		CountDownLatch read = slowStorage();
 		int before = ShadowDialog.getShownDialogs().size();
 		look.countDown();
-		ShadowPausedLooper main = (ShadowPausedLooper) Shadows.shadowOf(
-				Looper.getMainLooper());
-		try {
-			Screens.until("it asks", () -> {
-				main.idleFor(Duration.ofMillis(answersMs));
-				return ShadowDialog.getShownDialogs().size() > before;
-			});
-		} catch (AssertionError e) {
-			// It failed on CI twice and nowhere else: say what was there.
-			throw new AssertionError(e.getMessage() + "; " +
-					deleteState(before), e);
-		}
+		// The clock goes to when Delete gives up on storage, which is not
+		// known here: it counts from the answer that comes meanwhile.
+		Screens.untilOnClock("it asks", () ->
+				ShadowDialog.getShownDialogs().size() > before);
 		assertTrue(there("Box/s0.frag"));
 		read.countDown();
 		View delete = ((AlertDialog) ShadowDialog.getLatestDialog())
@@ -463,27 +454,6 @@ public class ChoosingTest extends DrawerOnScreen {
 		Screens.until("Delete", delete::isEnabled);
 		delete.performClick();
 		Screens.until("it goes", () -> !there("Box/s0.frag"));
-	}
-
-	private String deleteState(int before) {
-		Object choosing = ReflectionHelpers.getField(drawer, "choosing");
-		Object state = ReflectionHelpers.getField(choosing, "state");
-		Object actions = ReflectionHelpers.getField(choosing, "actions");
-		List<String> dialogs = new ArrayList<>();
-		for (Dialog dialog : ShadowDialog.getShownDialogs()) {
-			dialogs.add(Shadows.shadowOf(dialog).getTitle() +
-					(dialog.isShowing() ? " showing" : " gone"));
-		}
-		return "dialogs before the look " + before + " " + dialogs +
-				", going " + ReflectionHelpers.getField(state, "going") +
-				", folder " + ReflectionHelpers.getField(choosing,
-						"project") +
-				", fetching " + ReflectionHelpers.getField(choosing,
-						"deleting") +
-				", settles " + ReflectionHelpers.getField(actions,
-						"settles") +
-				", waits " + (ReflectionHelpers.getField(actions,
-						"settle") != null);
 	}
 
 	@Test

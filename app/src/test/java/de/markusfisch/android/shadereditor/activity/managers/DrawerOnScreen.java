@@ -11,7 +11,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.junit.Rule;
 import org.robolectric.Shadows;
 import org.robolectric.shadows.ShadowChoreographer;
-import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -21,8 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executor;
-import java.util.concurrent.ExecutorService;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
@@ -81,21 +78,16 @@ abstract class DrawerOnScreen {
 	// What the app's threads have to do is done, and on screen; only the
 	// first looks stay back where a test holds them.
 	void work() {
-		for (int round = 0; round < ROUNDS; ++round) {
-			run();
-			finishThreads();
+		if (!ShadowChoreographer.isPaused()) {
+			Screens.settle(screen);
+			return;
 		}
-		run();
-	}
-
-	// What is posted to the main thread. While the clock is held, one
-	// frame with it: a layout asked for stops all else until it is drawn.
-	private static void run() {
-		ShadowLooper main = Shadows.shadowOf(Looper.getMainLooper());
-		if (ShadowChoreographer.isPaused()) {
-			main.idleFor(ShadowChoreographer.getFrameDelay());
-		} else {
-			main.idle();
+		// While the clock is held, one frame with it: a layout asked for
+		// stops all else until it is drawn.
+		for (int round = 0; round < ROUNDS; ++round) {
+			Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+					ShadowChoreographer.getFrameDelay());
+			Screens.finishThreads(screen);
 		}
 	}
 
@@ -109,22 +101,8 @@ abstract class DrawerOnScreen {
 	void untilByFrames(String what, BooleanSupplier done, Runnable then) {
 		// What is awaited may run on any of the app's threads, as hiding
 		// does on the community's.
-		Screens.byFrames(what, FRAMES, () -> Screens.finishThreads(List.of(
-				screen, screen.getWindow().getDecorView())), done, then);
-	}
-
-	private void finishThreads() {
-		for (Executor thread : List.of(
-				ReflectionHelpers.<Executor>getStaticField(Projects.class,
-						"QUEUE"),
-				ReflectionHelpers.<Executor>getStaticField(FolderSource.class,
-						"LOOKS"),
-				ReflectionHelpers.<Executor>getField(drawer, "listings"),
-				ReflectionHelpers.<Executor>getField(drawer, "executor"))) {
-			if (thread instanceof ExecutorService pool) {
-				Screens.finish(pool);
-			}
-		}
+		Screens.byFrames(what, FRAMES, () -> Screens.finishThreads(screen),
+				done, then);
 	}
 
 	void file(String path, String text, int daysAgo)

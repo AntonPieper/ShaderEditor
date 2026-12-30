@@ -303,6 +303,7 @@ public final class LibraryScreen implements ShaderScreen {
 				@NonNull List<Control> controls,
 				@NonNull Map<Control.Key, double[]> values,
 				@NonNull Runnable refused) {
+			looks.tuned(shader);
 			holds.projects().setChosen(shader.folder(), shader.path(),
 					controls, values, problem -> {
 				if (problem != null) {
@@ -548,7 +549,25 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 		});
 		share = new LibraryShare(activity, holds, navigationManager,
-				() -> files.file());
+				() -> files.file(), new LibraryShare.Preview() {
+					@Nullable
+					@Override
+					public String key() {
+						return files.key();
+					}
+
+					@Nullable
+					@Override
+					public ProjectHolds.Picture picture() {
+						return files.picture();
+					}
+
+					@Override
+					public void take(@NonNull Object picture,
+							@NonNull Consumer<ShaderEngine.Screenshot> taken) {
+						shaderViewManager.requestPicture(picture, taken);
+					}
+				});
 		undo = new RestartUndo(activity, shaderViewManager,
 				() -> open instanceof ProjectFile file ? file : null);
 		keptStates = new ShaderStates(activity, holds, shaderViewManager,
@@ -2595,6 +2614,11 @@ public final class LibraryScreen implements ShaderScreen {
 					passes.setProblems(List.of());
 					frame.setProblems(List.of());
 				}
+			}
+
+			@Override
+			public void onAdjusted(boolean open) {
+				looks.adjusted(open);
 			}
 
 			@Override

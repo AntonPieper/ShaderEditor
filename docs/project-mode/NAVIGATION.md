@@ -424,6 +424,8 @@ First level: `Last opened` · `All %d`. All shaders: `All shaders` · `This week
 
 Choosing: `Choose` · `%d chosen` · `Stop choosing` (spoken) · `Wallpaper` · `Share` · `Save a copy` · `Move` · `GitHub` or `Hide` · `Delete` or `Remove` · `Copies saved: %d`. A dimmed one: `Mark a shader first` · `Only for one at a time` · `These lie in different places` · `Only a shader can be the wallpaper` · `Open it first` · `Only your own can be moved or deleted` · `Nothing can be changed in this folder` · `This file has to stay where it is` · `It is not on this phone`.
 
+After **Share**, for the shader that runs (UX 7), a list in a dialog titled `Share`: `Code` or `ZIP file` · `Picture` (the film gets the row after it).
+
 The bar: `Code` · `Shaders`. The sheet of the open file: `Share` and `Wallpaper` (under them, `Set Glow.frag as wallpaper` when what runs is not the file open) and, behind ⋮, `Rename` · `Save a copy` · `Move…` · `Run this file` | `Find` · `Go to` · `Add to shader` · `Language: …` | `Resolution` · `Save state` · `Open state…` | `Like or comment` · `Hide %s` (6.6) | `Delete`. Settings stands in the drawer's ⋮, Extra keys in Settings, Explore and New in the drawer.
 
 New sheet: `New` · `Shader` · `Library` · `Empty file` · `Folder` · `Name` · `Location` · `Change` · `Cancel` · `Create`.

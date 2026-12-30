@@ -94,6 +94,11 @@ public final class ProjectHolds {
 		private final Keep keep;
 		private ShaderEngine.Drawn drawn;
 
+		boolean isOf(@NonNull OpenProject project,
+				@NonNull ProjectPath path) {
+			return this.project.equals(project.id()) && this.path.equals(path);
+		}
+
 		// kept: what is kept of it is written, too.
 		private Picture(@NonNull Projects projects, @NonNull String project,
 				@NonNull ProjectPath path, boolean kept) {

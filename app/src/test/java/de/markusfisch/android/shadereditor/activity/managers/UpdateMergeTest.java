@@ -559,6 +559,9 @@ public class UpdateMergeTest {
 		write("Sun/shader-project.json", "{}\n");
 		FolderBrowser browser = ReflectionHelpers.getField(
 				ReflectionHelpers.getField(library(), "drawer"), "browser");
+		// As on coming back to the app: the drawer may stand in this folder
+		// already, read before the manifest changed.
+		browser.folder().forget();
 		browser.go(Level.folder(files().key(), "Sun/lib/noise"));
 		Screens.until("the offer", () -> browser.listing() != null &&
 				browser.listing().intro() != null &&

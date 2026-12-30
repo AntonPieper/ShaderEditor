@@ -3280,14 +3280,7 @@ public class OverviewPageTest {
 	private void settle() {
 		for (int i = 0; i < 12; ++i) {
 			Shadows.shadowOf(Looper.getMainLooper()).idle();
-			Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
-					"QUEUE"));
-			// Last opened is read behind it.
-			Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
-					"READER"));
-			Screens.finish(ReflectionHelpers.getField(field(field(
-					screen.get(), "screen"), "drawer"), "listings"));
-			readPictures();
+			Screens.finishThreads(screen.get());
 			Shadows.shadowOf(Looper.getMainLooper())
 					.idleFor(Duration.ofMillis(60));
 		}

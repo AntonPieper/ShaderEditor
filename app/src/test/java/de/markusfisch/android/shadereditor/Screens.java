@@ -16,6 +16,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -52,6 +53,7 @@ import de.markusfisch.android.shadereditor.widget.ShaderView;
 // as Android keeps every list it shows.
 public final class Screens extends ExternalResource {
 	private final List<ActivityController<?>> built = new ArrayList<>();
+	private static final List<Object> held = new ArrayList<>();
 
 	public <T extends Activity> ActivityController<T> build(Class<T> type) {
 		return build(type, null);
@@ -109,6 +111,44 @@ public final class Screens extends ExternalResource {
 				.<Object>getField(screen.get(), "shaderViewManager"),
 				"endBuild");
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	/**
+	 * Run until no thread of the app has work and nothing is due here: what
+	 * a screen shows is read on many threads, which answer late. The one
+	 * wait for all of them, so that no test keeps a list that lacks one.
+	 */
+	public static void settle(Activity screen) {
+		ShadowLooper main = Shadows.shadowOf(Looper.getMainLooper());
+		// Twice, as a thread hands work to another without the main one:
+		// what was opened last is read behind the storage.
+		for (int still = 0; still < 2; ) {
+			main.idle();
+			finishThreads(screen);
+			still = main.isIdle() ? still + 1 : 0;
+		}
+	}
+
+	/**
+	 * threads have a job that ends only when the test lets it: no wait here
+	 * is for them, until the test is over.
+	 */
+	public static void holdBack(Object threads) {
+		held.add(threads);
+	}
+
+	/** What each of the app's threads was given is done. */
+	public static void finishThreads(Activity screen) {
+		// No object of the app leads to those that read pictures.
+		finishThreads(List.of(screen, screen.getWindow().getDecorView(),
+				threads("activity.managers.ExamplePictures", "READING"),
+				threads("adapter.NavigationAdapter", "DECODERS")));
+	}
+
+	private static Object threads(String type, String field) {
+		return ReflectionHelpers.getStaticField(ReflectionHelpers.loadClass(
+				Screens.class.getClassLoader(),
+				"de.markusfisch.android.shadereditor." + type), field);
 	}
 
 	private static Object library(ActivityController<?> screen) {
@@ -264,10 +304,13 @@ public final class Screens extends ExternalResource {
 	// list of them goes out of date.
 	public static void finishThreads(Collection<?> roots) {
 		Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+		seen.addAll(held);
 		Deque<Object> next = new ArrayDeque<>(roots);
 		while (!next.isEmpty()) {
 			Object object = next.pop();
-			if (!seen.add(object)) {
+			// An enum leads to no thread, but each of its constants to all
+			// the others: with those of Said a walk took 90 ms.
+			if (object instanceof Enum || !seen.add(object)) {
 				continue;
 			} else if (object instanceof ExecutorService threads) {
 				if (!threads.isShutdown()) {
@@ -327,6 +370,7 @@ public final class Screens extends ExternalResource {
 
 	@Override
 	protected void before() {
+		held.clear();
 		forgetProjects();
 		forgetAdded();
 		forgetMessages();

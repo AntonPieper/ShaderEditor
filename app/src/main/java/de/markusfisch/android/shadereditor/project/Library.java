@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.NewVertex;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 
@@ -469,8 +470,9 @@ public final class Library {
 		} catch (IOException e) {
 			return new Created(null, StoreProblem.said(e));
 		}
+		byte[] bytes = template != null ? template.bytes : builtIn;
 		return write(files, Naming.stem(title, untitled),
-				template != null ? template.bytes : builtIn,
+				path -> joined(path, files, bytes),
 				path -> dress(path, template, builtIn, picture));
 	}
 
@@ -502,7 +504,8 @@ public final class Library {
 			return new Created(null, problem);
 		}
 		byte[] picture = converted.thumbnail();
-		return write(files, Naming.stem(title, untitled), bytes, path -> {
+		return write(files, Naming.stem(title, untitled), path -> bytes,
+				path -> {
 			boolean kept = settings().setQuality(path, quality);
 			boolean drawn = picture == null || previews().put(path,
 					ProjectFiles.revision(bytes), picture);
@@ -577,7 +580,7 @@ public final class Library {
 			return new Created(null, barrier);
 		}
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-		return write(files(), Naming.stem(title, untitled), bytes,
+		return write(files(), Naming.stem(title, untitled), path -> bytes,
 				path -> dress(path, (Template) null, bytes, null));
 	}
 
@@ -1108,8 +1111,24 @@ public final class Library {
 	}
 
 	// A name another writer took meanwhile is passed over.
+	// What is written depends on the name it gets.
+	private interface Bytes {
+		byte[] of(ProjectPath path);
+	}
+
+	// The template's text as a file of that name starts (NewVertex); its
+	// own bytes where that changes nothing.
+	private static byte[] joined(ProjectPath path, ProjectFiles files,
+			byte[] template) {
+		String text = SourceText.decode(template);
+		String joined = NewVertex.or(path, files, text);
+		return joined.equals(text)
+				? template
+				: joined.getBytes(StandardCharsets.UTF_8);
+	}
+
 	private static Created write(ProjectStore files, String stem,
-			byte[] bytes, Dress dress) {
+			Bytes bytes, Dress dress) {
 		ProjectStore.Listing listing = files.list(null);
 		if (!(listing instanceof ProjectStore.Entries entries)) {
 			return new Created(null,
@@ -1130,8 +1149,8 @@ public final class Library {
 				return new Created(null,
 						Said.of(Said.Kind.NOT_A_FILE_NAME, name));
 			}
-			ProjectStore.Change change = files.write(path.value(), bytes,
-					null);
+			ProjectStore.Change change = files.write(path.value(),
+					bytes.of(path.value()), null);
 			if (change instanceof ProjectStore.Done) {
 				return new Created(path.value(), dress.of(path.value()));
 			} else if (!exists((ProjectStore.Refused) change)) {

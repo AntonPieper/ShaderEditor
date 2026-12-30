@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.editor;
 
+import java.util.List;
+
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -9,12 +11,13 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.SourceText;
 
 /**
- * What a file starts as that is made as the vertex shader of a pass, X.vert
- * beside X.frag, however it is made: the smallest that runs, which shows
- * that each vertex is told its number. It declares no uniform: one of
- * another precision than the pass has it with would not link. Every way
- * the app makes a file asks here, the one place its starting text is
- * chosen by its name.
+ * What a file starts as that joins another by its name, however it is
+ * made. X.vert, the vertex shader of X.frag whether that is there yet or
+ * not, starts as the smallest one that runs, which shows that each vertex
+ * is told its number; it declares no uniform: one of another precision
+ * than the pass has it with would not link. X.frag beside X.vert starts in its version, as GL links only
+ * shaders of one. Every way the app makes a file asks here, the one place
+ * its starting text is chosen by its name.
  */
 public final class NewVertex {
 	static final String TEXT = """
@@ -27,33 +30,79 @@ public final class NewVertex {
 			}
 			""";
 
+	// The picture of a new shader, for a pass that has a vertex shader.
+	private static final String PICTURE = """
+			#version 300 es
+			precision highp float;
+
+			uniform vec2 resolution;
+			out vec4 fragColor;
+
+			void main(void) {
+				vec2 uv = gl_FragCoord.xy / resolution.xy;
+
+				fragColor = vec4(uv, 1.0, 1.0);
+			}
+			""";
+
 	private NewVertex() {
 	}
 
 	/**
 	 * The text path starts as, made in files: a vertex shader where its name
-	 * makes it one, else otherwise, what the way it is made writes.
+	 * makes it one, a pass in the version of the vertex shader beside it
+	 * where otherwise, what the way it is made writes, is older than a
+	 * vertex shader needs; else otherwise. An empty file stays empty.
 	 */
 	public static String or(ProjectPath path, ProjectFiles files,
 			String otherwise) {
-		String pass = ShaderLanguage.passOf(path.toString());
-		ProjectParseResult<ProjectPath> parsed = pass != null
-				? ProjectPath.parse(pass) : null;
-		return parsed != null && parsed.isSuccess() &&
-				files.exists(parsed.value())
-				? of(files.read(parsed.value())) : otherwise;
+		if (ShaderLanguage.passOf(path.toString()) != null) {
+			ProjectPath pass = there(ShaderLanguage.passOf(path.toString()),
+					files);
+			return pass != null ? in(TEXT, files.read(pass)) : TEXT;
+		}
+		ProjectPath vertex = there(ShaderLanguage.vertexOf(path.toString()),
+				files);
+		return vertex != null && !otherwise.isEmpty() &&
+				version(SourceText.lines(otherwise)) < 300
+				? in(PICTURE, files.read(vertex)) : otherwise;
 	}
 
-	// In the version of its pass where that is newer than 3.00: GL links
-	// only shaders of one version.
-	private static String of(ProjectFiles.Read pass) {
-		if (!(pass instanceof ProjectFiles.Content content)) {
-			return TEXT;
+	/**
+	 * The version a pass made as path has to say for the vertex shader
+	 * beside it, or 0 where none stands there.
+	 */
+	public static int versionBeside(ProjectPath path, ProjectFiles files) {
+		ProjectPath vertex = there(ShaderLanguage.vertexOf(path.toString()),
+				files);
+		if (vertex == null) {
+			return 0;
 		}
-		int version = CompiledSource.version(PreprocessorScan.scan(
-				SourceText.lines(SourceText.decode(content.bytes())), null));
+		return files.read(vertex) instanceof ProjectFiles.Content content
+				? Math.max(300, version(SourceText.lines(
+						SourceText.decode(content.bytes())))) : 300;
+	}
+
+	private static ProjectPath there(String name, ProjectFiles files) {
+		ProjectParseResult<ProjectPath> parsed = name != null
+				? ProjectPath.parse(name) : null;
+		return parsed != null && parsed.isSuccess() &&
+				files.exists(parsed.value()) ? parsed.value() : null;
+	}
+
+	// In the version of the other shader where that is newer than 3.00.
+	private static String in(String text, ProjectFiles.Read other) {
+		if (!(other instanceof ProjectFiles.Content content)) {
+			return text;
+		}
+		int version = version(SourceText.lines(
+				SourceText.decode(content.bytes())));
 		return version > 300
-				? TEXT.replace("#version 300 es", "#version " + version + " es")
-				: TEXT;
+				? text.replace("#version 300 es", "#version " + version + " es")
+				: text;
+	}
+
+	private static int version(List<String> lines) {
+		return CompiledSource.version(PreprocessorScan.scan(lines, null));
 	}
 }

@@ -73,8 +73,9 @@ public final class NewSheet {
 	// Whether the name is the one suggested, which follows the kind.
 	private boolean suggested = true;
 	private boolean filling;
-	// The ending the field got with the suggested name and still has,
-	// which follows the kind; null where the person typed their own.
+	// The field shows what was typed and behind it this, the kind's ending
+	// while what was typed has none of its own, else ""; null once the
+	// person changed that ending, so that all of it is theirs.
 	@Nullable
 	private String ending;
 	// Whether what was asked is being made: Create waits for it.
@@ -110,12 +111,7 @@ public final class NewSheet {
 		follow(nameView, create, () -> {
 			if (!filling) {
 				suggested = false;
-				String text = nameView.getText().toString();
-				// A folder has none, so a dot typed for one is theirs.
-				if (ending != null && (!text.endsWith(ending) ||
-						ending.isEmpty() && text.indexOf('.') >= 0)) {
-					ending = null;
-				}
+				showEnding();
 			}
 			check();
 		});
@@ -321,7 +317,7 @@ public final class NewSheet {
 	// name only gets the ending of its kind.
 	private void suggest() {
 		if (!suggested) {
-			changeEnding();
+			showEnding();
 		} else if (naming != null) {
 			String extension = extension();
 			fill(naming.unused(untitled, extension), extension);
@@ -341,18 +337,31 @@ public final class NewSheet {
 		};
 	}
 
-	private void changeEnding() {
-		String name = nameView.getText().toString();
-		String extension = extension();
-		if (ending == null) {
+	// Puts the ending behind what was typed, where it is still ours, and
+	// leaves the caret where it is in that.
+	private void showEnding() {
+		Editable field = nameView.getText();
+		String text = field.toString();
+		if (ending == null || !text.endsWith(ending)) {
+			ending = null;
 			return;
 		}
-		String stem = name.substring(0, name.length() - ending.length());
-		filling = true;
-		nameView.setText(stem + extension);
-		filling = false;
-		nameView.setSelection(stem.length());
-		ending = extension;
+		String typed = text.substring(0, text.length() - ending.length());
+		String shown = hasEnding(typed) ? "" : extension();
+		if (!shown.equals(ending)) {
+			int start = Math.min(nameView.getSelectionStart(), typed.length());
+			int end = Math.min(nameView.getSelectionEnd(), typed.length());
+			ending = shown;
+			boolean before = filling;
+			filling = true;
+			field.replace(typed.length(), text.length(), shown);
+			nameView.setSelection(start, end);
+			filling = before;
+		}
+		// A folder has none, so a dot typed for one is theirs.
+		if (kind() == Kind.FOLDER && typed.indexOf('.') >= 0) {
+			ending = null;
+		}
 	}
 
 	private void fill(@NonNull String name, @NonNull String extension) {
@@ -386,17 +395,15 @@ public final class NewSheet {
 		};
 	}
 
+	// Whether name ends in an ending the app knows: Naming leaves it.
+	private static boolean hasEnding(String name) {
+		return !name.isEmpty() && Naming.shader(name).equals(name);
+	}
+
 	// What would be made.
 	@NonNull
 	private String name() {
 		String name = nameView.getText().toString().trim();
-		if (ending != null && !ending.isEmpty() && name.endsWith(ending)) {
-			// A typed ending wins over the one that stood in the field.
-			String stem = name.substring(0, name.length() - ending.length());
-			if (!stem.isEmpty() && Naming.shader(stem).equals(stem)) {
-				return stem;
-			}
-		}
 		return kind() == Kind.SHADER ? Naming.shader(name) : name;
 	}
 

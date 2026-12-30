@@ -1940,8 +1940,8 @@ public final class OpenProject {
 					ProjectStore destination = opening.call();
 					ProjectPath entry = folder ? mainShader(from.toString())
 							: from;
-					OwnNumbers numbers = entry != null
-							? numbers(source, entry) : OwnNumbers.NONE;
+					// Also without one: the other shaders have theirs.
+					OwnNumbers numbers = numbers(source, entry);
 					problem = folder
 							? copyFolder(destination, from, to, unsaved,
 									current, numbers, note)
