@@ -665,13 +665,19 @@ public final class SafProjectFiles implements ProjectStore {
 			return Said.of(Said.Kind.NO_LONGER_THERE);
 		} else if (e instanceof IOException) {
 			return message != null
-					? new Said(Said.Kind.IO_ERROR_SAYS,
-							List.of(Said.told(message)))
+					? ioError(message)
 					: Said.of(Said.Kind.IO_ERROR);
 		}
 		return message != null
 				? Said.of(Said.Kind.STORAGE_FAILED_SAYS, message)
 				: Said.of(Said.Kind.STORAGE_FAILED);
+	}
+
+	// One of the app's own sentences is worded, too.
+	private static Said ioError(String message) {
+		Said own = Said.fixed(message);
+		return new Said(Said.Kind.IO_ERROR_SAYS,
+				List.of(own != null ? own : message));
 	}
 
 	// When that fails, the document may hold part of them, which the
