@@ -1243,7 +1243,7 @@ public class SoundSwitchTest {
 		Screens.until(name + " is open", () -> files().file() != null &&
 				path.equals(files().file().getPath()));
 		// The row of its files is read late.
-		Screens.settle(screen);
+		Screens.settle(screen.get());
 		settle();
 		if (name.endsWith(".frag")) {
 			// Its shader, by name: until that is built, the switch and the

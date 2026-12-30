@@ -24,7 +24,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -108,7 +107,7 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 		newPicture(1);
 		touch(seen, MotionEvent.ACTION_UP, x, y);
 		Screens.until("b.frag opened", () -> {
-			settle();
+			work();
 			return opened().get(0).equals(ProjectPath.of("Box/b.frag"));
 		});
 	}
@@ -139,7 +138,7 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 			ProjectPath path = ProjectPath.of(name);
 			drawer.openFile(key, path, null);
 			Screens.until(name + " noted", () -> {
-				settle();
+				work();
 				return opened().contains(path);
 			});
 		}
@@ -265,7 +264,7 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 		ProjectPath path = ProjectPath.of(name);
 		drawer.openFile(key, path, null);
 		Screens.until(name + " noted", () -> {
-			settle();
+			work();
 			return opened().contains(path);
 		});
 	}
@@ -380,7 +379,7 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 			ProjectPath path = ProjectPath.of("Box/" + name + ".frag");
 			drawer.openFile(key, path, null);
 			Screens.until(name + " noted", () -> {
-				settle();
+				work();
 				return opened().contains(path);
 			});
 		}
@@ -422,7 +421,7 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 		}
 		untilByFrames(path + " gone", () -> !new File(library, path).exists()
 				&& undoButton() != null, () -> {
-			settle();
+			work();
 			then.run();
 		});
 	}
@@ -431,7 +430,7 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 		undoButton().performClick();
 		untilByFrames("all back", () -> new File(library, "Box/b.frag")
 				.exists());
-		settle();
+		work();
 	}
 
 	private View undoButton() {
@@ -447,21 +446,11 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 				ProjectPath.of(to), moved -> done[0] = true);
 		Screens.until("the rename", () -> done[0]);
 		drawer.reread(browser.folder().key());
-		settle();
-	}
-
-	// Last opened is read behind the storage thread.
-	private void settle() {
-		for (int i = 0; i < 3; ++i) {
-			work();
-			Screens.finish(ReflectionHelpers.<ExecutorService>getStaticField(
-					Projects.class, "READER"));
-		}
 		work();
 	}
 
 	private void assertTiles(String... names) {
-		settle();
+		work();
 		// The page may have scrolled it away.
 		SheetPage sheet = screen.findViewById(R.id.shader_sheet);
 		ViewGroup seen = sheet.find(R.id.sheet_seen);

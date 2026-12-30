@@ -534,13 +534,7 @@ public class LastOpenedScreenTest {
 
 	// Returns once the folders are walked and listed, and Last opened read.
 	private void listed() {
-		for (int i = 0; i < 3; ++i) {
-			work();
-			Screens.finish(reader());
-			Screens.finish((ExecutorService) FolderSource.LOOKS);
-			Screens.finish(ReflectionHelpers.getField(drawer(), "listings"));
-		}
-		work();
+		Screens.settle(screen.get());
 	}
 
 	private static ExecutorService reader() {

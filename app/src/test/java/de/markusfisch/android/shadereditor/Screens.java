@@ -113,22 +113,33 @@ public final class Screens extends ExternalResource {
 	}
 
 	/**
-	 * Run until no thread of the app has work and nothing is due here. What
-	 * a screen shows of an opened file comes from reads that answer late, as
-	 * the row of its files does.
+	 * Run until no thread of the app has work and nothing is due here: what
+	 * a screen shows is read on many threads, which answer late. The one
+	 * wait for all of them, so that no test keeps a list that lacks one.
 	 */
-	public static void settle(ActivityController<?> screen) {
+	public static void settle(Activity screen) {
 		ShadowLooper main = Shadows.shadowOf(Looper.getMainLooper());
-		do {
+		// Twice, as a thread hands work to another without the main one:
+		// what was opened last is read behind the storage.
+		for (int still = 0; still < 2; ) {
 			main.idle();
-			Object queue = ReflectionHelpers.getStaticField(Projects.class,
-					"QUEUE");
-			Object looks = ReflectionHelpers.getStaticField(ReflectionHelpers
-					.loadClass(Screens.class.getClassLoader(),
-							"de.markusfisch.android.shadereditor.activity" +
-									".managers.FolderSource"), "LOOKS");
-			finishThreads(List.of(screen.get(), queue, looks));
-		} while (!main.isIdle());
+			finishThreads(screen);
+			still = main.isIdle() ? still + 1 : 0;
+		}
+	}
+
+	/** What each of the app's threads was given is done. */
+	public static void finishThreads(Activity screen) {
+		// No object of the app leads to those that read pictures.
+		finishThreads(List.of(screen, screen.getWindow().getDecorView(),
+				threads("activity.managers.ExamplePictures", "READING"),
+				threads("adapter.NavigationAdapter", "DECODERS")));
+	}
+
+	private static Object threads(String type, String field) {
+		return ReflectionHelpers.getStaticField(ReflectionHelpers.loadClass(
+				Screens.class.getClassLoader(),
+				"de.markusfisch.android.shadereditor." + type), field);
 	}
 
 	private static Object library(ActivityController<?> screen) {

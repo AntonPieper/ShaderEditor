@@ -269,22 +269,8 @@ public class DrawerUpTest {
 	// What is read for the list is there too: under load it came later, and
 	// the list was made again in the middle of the test.
 	private static void settle(MainActivity activity) {
-		Object drawer = ReflectionHelpers.getField(ReflectionHelpers.getField(
-				activity, "screen"), "drawer");
 		for (int i = 0; i < 20; ++i) {
-			// Once it has the examples' pictures, what was opened is read
-			// and the list made again.
-			Screens.finish(ReflectionHelpers.getStaticField(
-					ExamplePictures.class, "READING"));
-			for (String reader : new String[]{"QUEUE", "READER"}) {
-				Screens.finish(ReflectionHelpers.getStaticField(
-						Projects.class, reader));
-			}
-			for (String reader : new String[]{"listings", "executor"}) {
-				Screens.finish(ReflectionHelpers.getField(drawer, reader));
-			}
-			// Also what the folders hold, after which the list is made anew.
-			Screens.finish((ExecutorService) FolderSource.LOOKS);
+			Screens.finishThreads(activity);
 			InstrumentationRegistry.getInstrumentation().waitForIdleSync();
 			ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
 		}
