@@ -35,11 +35,9 @@ public final class StoreProblem extends IOException {
 		if (e instanceof StoreProblem problem) {
 			return problem.said;
 		}
-		Said system = Said.system(e);
 		// One of the app's own sentences is worded, too.
-		return system != null ? system
-				: e.getMessage() != null ? Said.told(e.getMessage())
-						: Said.reason(null);
+		return Said.system(e) == null && e.getMessage() != null
+				? Said.told(e.getMessage()) : Said.caught(e);
 	}
 
 	static Change refused(Exception e, Said said) {
