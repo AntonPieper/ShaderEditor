@@ -39,9 +39,10 @@ import java.util.zip.ZipException;
  * each entry is: named values and the clocks can be more kinds. The bytes
  * lie beside the lists, each in a file named by its content, written before
  * a list names it and deleted once none does: states share what they have
- * alike. What keep=shared marks is in one more list, "shared", which belongs
- * to no state: its names end in SHARED. The last seconds of a state (Seconds)
- * are a file a step, "step1.17" for the state 1, written as the app is left.
+ * alike. Of a world (KeptWorld) the list names one file, which names a file
+ * for every page of it. What keep=shared marks is in one more list, "shared",
+ * which belongs to no state: its names end in SHARED. The last seconds of a
+ * state (Seconds) are a file a step, "step1.17" for the state 1, written as the app is left.
  * "thumb1.<hash>" is a small picture of the bytes that hash is of, held by the
  * list of state 1 or by one of its earlier pictures.
  */
@@ -101,18 +102,38 @@ public final class KeptStore implements PictureStore.Follower {
 	private static final String[] LISTS = {LIST, DELETED, COMMON};
 	/** How a name ends that all states of a shader share. */
 	public static final String SHARED = "\nshared";
-	// The only kind of entry there is.
+	// The kinds of entries there are.
 	private static final String PICTURE = "picture";
+	private static final String WORLD = "world";
 	private static final String LARGE = "p-";
 	private static final int VERSION = 1;
 
 	private static final int BUFFER = 1 << 14;
 	// More than the largest picture takes.
 	private static final long ROOM = 1 << 25;
+	// What a world that grows leaves to the phone.
+	private static final long SPARE = 1 << 30;
 
-	/** Whether the storage that place is on has no room for a picture. */
+	/** Whether the storage that place is on has less than bytes free. */
 	interface Full {
-		boolean is(File place);
+		boolean is(File place, long bytes);
+	}
+
+	/** A world takes more than a file to be sent may have. */
+	public static final class TooLarge extends IOException {
+		/** In MiB. */
+		public static final long MOST = SharedState.MOST_WORLD >> 20;
+
+		private TooLarge() {
+			super("the world is too large to be sent");
+		}
+	}
+
+	/** Written by a newer app: it is left as it is. */
+	static final class Newer extends IOException {
+		private Newer() {
+			super("what is kept is of a newer app");
+		}
 	}
 
 	/** A shader that runs, wherever its file goes meanwhile. */
@@ -131,13 +152,22 @@ public final class KeptStore implements PictureStore.Follower {
 
 	/** store is null for the follower itself. */
 	KeptStore(File folder, PictureStore store) {
-		this(folder, store, place -> place.getUsableSpace() < ROOM);
+		this(folder, store, (place, bytes) -> place.getUsableSpace() < bytes);
 	}
 
 	KeptStore(File folder, PictureStore store, Full full) {
 		places = new ShaderPlaces(new File(folder, FOLDER), store);
 		this.store = store;
 		this.full = full;
+	}
+
+	/** Whether a world may go on to land nobody has seen. */
+	public boolean hasRoom() {
+		File there = store.folder();
+		while (!there.exists() && there.getParentFile() != null) {
+			there = there.getParentFile();
+		}
+		return !full.is(there, SPARE);
 	}
 
 	public Open open(ProjectPath shader) {
@@ -235,7 +265,7 @@ public final class KeptStore implements PictureStore.Follower {
 					throw unwritable();
 				}
 				if (write(place, number, values, bytes).size()
-						!= values.size()) {
+						!= values.size() || !hasPages(place, values)) {
 					throw unwritable();
 				}
 				written = true;
@@ -248,6 +278,18 @@ public final class KeptStore implements PictureStore.Follower {
 				}
 			}
 		}
+	}
+
+	private static boolean hasPages(File place, Map<String, Value> values)
+			throws IOException {
+		Set<String> pages = new HashSet<>();
+		nameAll(place, pages, values);
+		for (String page : pages) {
+			if (!new File(place, page).isFile()) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Which state holds what arrived, the one that ran, and whether new. */
@@ -327,31 +369,51 @@ public final class KeptStore implements PictureStore.Follower {
 		Map<String, Value> values = new LinkedHashMap<>();
 		for (var value : read(place, file(LIST, number)).values()
 				.entrySet()) {
-			if (!names.contains(value.getKey())) {
+			if (!names.contains(KeptWorld.among(names, value.getKey()))) {
 				continue;
 			}
-			var content = value.getValue().content;
-			var from = new File(place, content);
-			if (!from.isFile()) {
-				throw new IOException("what is kept is damaged");
-			}
-			var to = new File(folder, content);
-			if (!to.isFile() && !StateFile.replace(to, out -> {
-				try (var in = new FileInputStream(from)) {
-					byte[] buffer = new byte[BUFFER];
-					for (int n; (n = in.read(buffer)) > -1; ) {
-						out.write(buffer, 0, n);
+			if (KeptWorld.isWorld(value.getKey())) {
+				var world = world(place, value.getValue());
+				long bytes = 0;
+				for (Value page : world != null ? world.pages().values()
+						: List.<Value>of()) {
+					bytes += new File(place, page.content).length();
+				}
+				if (bytes > SharedState.MOST_WORLD || world != null &&
+						world.pages().size() > SharedState.MOST_PAGES) {
+					throw new TooLarge();
+				} else if (world != null) {
+					for (Value page : world.pages().values()) {
+						export(place, page, folder);
 					}
 				}
-			})) {
-				throw unwritable();
 			}
+			export(place, value.getValue(), folder);
 			values.put(value.getKey(), value.getValue());
 		}
 		byte[] name = StateFile.read(new File(place, file(NAME, number)));
 		return new SharedState.Outgoing(values, folder, name != null
 				? new String(name, StandardCharsets.UTF_8) : called,
 				StateFile.read(new File(place, file(SHOT, number))));
+	}
+
+	private static void export(File place, Value value, File folder)
+			throws IOException {
+		var from = new File(place, value.content);
+		if (!from.isFile()) {
+			throw new IOException("what is kept is damaged");
+		}
+		var to = new File(folder, value.content);
+		if (!to.isFile() && !StateFile.replace(to, out -> {
+			try (var in = new FileInputStream(from)) {
+				byte[] buffer = new byte[BUFFER];
+				for (int n; (n = in.read(buffer)) > -1; ) {
+					out.write(buffer, 0, n);
+				}
+			}
+		})) {
+			throw unwritable();
+		}
 	}
 
 	/**
@@ -367,6 +429,22 @@ public final class KeptStore implements PictureStore.Follower {
 	/** since: what the earlier pictures are to say of the one before. */
 	public Map<String, Value> write(Open shader, Map<String, Value> values,
 			Bytes bytes, Since since) throws IOException {
+		// One at a time, as a world has many: who reads one, such as the
+		// window that moves on, waits for none but that.
+		for (var one : values.entrySet()) {
+			var world = KeptWorld.isWorld(one.getKey())
+					? KeptWorld.parse(bytes.of(one.getValue())) : null;
+			for (Value page : world != null ? world.pages().values()
+					: List.<Value>of()) {
+				byte[] all = bytes.of(page);
+				synchronized (store.lock()) {
+					File place = all != null ? make(shader) : null;
+					if (place != null) {
+						put(place, page, value -> all, values);
+					}
+				}
+			}
+		}
 		synchronized (store.lock()) {
 			File place = make(shader);
 			if (place == null) {
@@ -426,21 +504,25 @@ public final class KeptStore implements PictureStore.Follower {
 		Map<String, Value> whole = new LinkedHashMap<>();
 		for (Map.Entry<String, Value> entry : values.entrySet()) {
 			Value value = entry.getValue();
-			File file = new File(place, value.content);
-			// One that is there is whole: it was named in one rename.
-			if (!file.isFile()) {
+			if (KeptWorld.isWorld(entry.getKey())) {
+				// Its pages first. One that is nowhere is new land again.
 				byte[] all = bytes.of(value);
-				if (all == null) {
-					continue;
+				var world = all != null ? KeptWorld.parse(all)
+						: world(place, value);
+				Set<String> there = new HashSet<>();
+				for (File file : files(place)) {
+					there.add(file.getName());
 				}
-				if (!replace(place, file, out -> pack(all, out), values)) {
-					// What was written of it before may be the room it
-					// lacks.
-					clean(place);
-					throw unwritable();
+				for (Value page : world != null ? world.pages().values()
+						: List.<Value>of()) {
+					if (!there.contains(page.content)) {
+						put(place, page, bytes, values);
+					}
 				}
 			}
-			whole.put(entry.getKey(), value);
+			if (put(place, value, bytes, values)) {
+				whole.put(entry.getKey(), value);
+			}
 		}
 		if (since != null) {
 			try {
@@ -454,13 +536,35 @@ public final class KeptStore implements PictureStore.Follower {
 		return whole;
 	}
 
+	// Whether the bytes of value are there now, else they are nowhere.
+	private boolean put(File place, Value value, Bytes bytes,
+			Map<String, Value> values) throws IOException {
+		File file = new File(place, value.content);
+		// One that is there is whole: it was named in one rename.
+		if (file.isFile()) {
+			return true;
+		}
+		byte[] all = bytes.of(value);
+		if (all == null) {
+			return false;
+		}
+		if (!replace(place, file, out -> pack(all, out), values)) {
+			// What was written of it before may be the room it lacks.
+			clean(place);
+			throw unwritable();
+		}
+		return true;
+	}
+
 	// As StateFile.replace(), but where the storage is full earlier pictures
 	// go until there is room: what runs matters more. The bytes of needed
-	// stay, which no list may name yet.
+	// stay, which no list may name yet. A world takes no room of others: it
+	// grows without end.
 	private boolean replace(File place, File file, StateFile.Content content,
 			Map<String, Value> needed) throws IOException {
 		while (!StateFile.replace(file, content)) {
-			if (!full.is(place) || !forget(place, needed)) {
+			if (!full.is(place, ROOM) || KeptWorld.isIn(needed.keySet()) ||
+					!forget(place, needed)) {
 				return false;
 			}
 		}
@@ -497,6 +601,13 @@ public final class KeptStore implements PictureStore.Follower {
 					name(named, needed);
 				}
 				Earlier earlier = past(file);
+				for (var it = earlier.shots.iterator(); it.hasNext(); ) {
+					var shot = it.next();
+					if (shot.holdsWorld()) {
+						name(named, shot);
+						it.remove();
+					}
+				}
 				while (!earlier.shots.isEmpty()) {
 					var gone = earlier.dropWeakest(System.currentTimeMillis());
 					Set<String> contents = new HashSet<>();
@@ -564,10 +675,38 @@ public final class KeptStore implements PictureStore.Follower {
 	}
 
 	private static void thin(File place, int number, Earlier earlier,
-			Map<String, Value> current, long now) {
+			Map<String, Value> current, long now) throws IOException {
+		// By list of pages: what those take that the world of now lacks.
+		Map<Value, Long> beside = new LinkedHashMap<>();
+		Set<String> present = new HashSet<>();
+		if (KeptWorld.isIn(current.keySet())) {
+			nameAll(place, present, current);
+		}
+		for (var shot : earlier.shots) {
+			for (var one : shot.values.entrySet()) {
+				if (!KeptWorld.isWorld(one.getKey()) || shot.left || shot.was) {
+					continue;
+				}
+				var world = world(place, one.getValue());
+				long bytes = 0;
+				for (Value page : world != null ? world.pages().values()
+						: List.<Value>of()) {
+					bytes += present.contains(page.content) ? 0
+							: new File(place, page.content).length();
+				}
+				beside.put(one.getValue(), bytes);
+			}
+		}
 		earlier.thin(current, now,
 				value -> new File(place, value.content).length(),
-				values -> thumb(place, number, values).length());
+				values -> {
+					long bytes = thumb(place, number, values).length();
+					for (Value value : values.values()) {
+						Long pages = beside.get(value);
+						bytes += pages != null ? pages : 0;
+					}
+					return bytes;
+				});
 	}
 
 	/** An earlier picture of the state that runs. */
@@ -1145,9 +1284,15 @@ public final class KeptStore implements PictureStore.Follower {
 	 */
 	public void copyRunning(Open from, KeptStore to, Open shader, Places at)
 			throws IOException {
+		copyRunning(from, to, shader, at, false);
+	}
+
+	/** still: of a world only the window, as it does not go on in to. */
+	void copyRunning(Open from, KeptStore to, Open shader, Places at,
+			boolean still) throws IOException {
 		// Nothing is written of from meanwhile: what its list names stays.
 		synchronized (store.lock()) {
-			copy(from, to, shader, at);
+			copy(from, to, shader, at, still);
 		}
 	}
 
@@ -1181,23 +1326,33 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
-	private void copy(Open from, KeptStore to, Open shader, Places at)
-			throws IOException {
+	private void copy(Open from, KeptStore to, Open shader, Places at,
+			boolean still) throws IOException {
 		var values = read(from).values();
 		if (values.isEmpty() || to.size(shader) > 0) {
 			return;
 		}
+		if (!still && KeptWorld.isIn(values.keySet()) && !to.hasRoom()) {
+			throw unwritable();
+		}
 		Map<String, Value> named = new LinkedHashMap<>();
+		Map<Value, byte[]> windows = new LinkedHashMap<>();
 		for (var value : values.entrySet()) {
-			String name = value.getKey();
-			int end = name.indexOf('\n');
-			var file = ProjectPath.parse(name.substring(0, end));
-			named.put((file.isSuccess() ? at.of(file.value()).toString()
-					: name.substring(0, end)) + name.substring(end),
-					value.getValue());
+			var kept = value.getValue();
+			var world = still && KeptWorld.isWorld(value.getKey())
+					? KeptWorld.parse(bytes(from, kept)) : null;
+			if (world != null) {
+				byte[] window = world.window().bytes();
+				kept = Value.of(window);
+				windows.put(kept, window);
+			}
+			named.put(renamed(value.getKey(), at), kept);
 		}
 		IOException[] failed = {null};
 		to.write(shader, named, value -> {
+			if (windows.containsKey(value)) {
+				return windows.get(value);
+			}
 			try {
 				return bytes(from, value);
 			} catch (IOException e) {
@@ -1269,6 +1424,11 @@ public final class KeptStore implements PictureStore.Follower {
 		return 0;
 	}
 
+	/** Whether content is a name Value.of() gives, and no path. */
+	static boolean isContent(String content) {
+		return content.matches(LARGE + "[0-9a-f]{64}");
+	}
+
 	private static boolean isList(String file) {
 		for (String kind : LISTS) {
 			if (number(file, kind) > 0) {
@@ -1304,9 +1464,11 @@ public final class KeptStore implements PictureStore.Follower {
 	}
 
 	// Of a list as list() writes it, wherever it comes from.
-	static Kept parse(byte[] list) {
+	static Kept parse(byte[] list) throws Newer {
 		try (var data = opened(list)) {
 			return new Kept(values(data), false);
+		} catch (Newer e) {
+			throw e;
 		} catch (IOException e) {
 			return new Kept(new LinkedHashMap<>(), true);
 		}
@@ -1318,9 +1480,10 @@ public final class KeptStore implements PictureStore.Follower {
 		String said = in.readUTF();
 		byte[] body = StateFile.read(in, in.available());
 		var data = new DataInputStream(new ByteArrayInputStream(body));
-		if (!said.equals(ProjectFiles.revision(body)) ||
-				data.readInt() != VERSION) {
+		if (!said.equals(ProjectFiles.revision(body))) {
 			throw new IOException("what is kept is damaged");
+		} else if (data.readInt() != VERSION) {
+			throw new Newer();
 		}
 		return data;
 	}
@@ -1340,8 +1503,9 @@ public final class KeptStore implements PictureStore.Follower {
 			throws IOException {
 		Map<String, Value> values = new LinkedHashMap<>();
 		for (int i = data.readInt(); i > 0; --i) {
-			if (!data.readUTF().equals(PICTURE)) {
-				throw new IOException("of another kind");
+			String kind = data.readUTF();
+			if (!kind.equals(PICTURE) && !kind.equals(WORLD)) {
+				throw new Newer();
 			}
 			values.put(data.readUTF(), new Value(data.readUTF(),
 					data.readInt()));
@@ -1368,7 +1532,7 @@ public final class KeptStore implements PictureStore.Follower {
 			throws IOException {
 		data.writeInt(values.size());
 		for (Map.Entry<String, Value> value : values.entrySet()) {
-			data.writeUTF(PICTURE);
+			data.writeUTF(KeptWorld.isWorld(value.getKey()) ? WORLD : PICTURE);
 			data.writeUTF(value.getKey());
 			data.writeUTF(value.getValue().content);
 			data.writeInt(value.getValue().length);
@@ -1388,7 +1552,7 @@ public final class KeptStore implements PictureStore.Follower {
 		for (File file : files(place)) {
 			if (file.getName().startsWith(LARGE) &&
 					!named.contains(file.getName())) {
-				file.delete();
+				StateFile.remove(file);
 			}
 		}
 	}
@@ -1401,10 +1565,13 @@ public final class KeptStore implements PictureStore.Follower {
 			if (file.equals(besides)) {
 				continue;
 			} else if (isList(file.getName())) {
-				name(named, read(place, file.getName()).values);
+				nameAll(place, named, read(place, file.getName()).values);
 			} else if (number(file.getName(), EARLIER) > 0) {
 				for (var shot : Earlier.read(file).shots) {
-					name(named, shot);
+					nameAll(place, named, shot.values);
+					if (shot.common != null) {
+						name(named, shot.common);
+					}
 				}
 			}
 		}
@@ -1416,6 +1583,28 @@ public final class KeptStore implements PictureStore.Follower {
 		if (shot.common != null) {
 			name(named, shot.common);
 		}
+	}
+
+	// With the pages of worlds.
+	private static void nameAll(File place, Set<String> named,
+			Map<String, Value> values) throws IOException {
+		for (var one : values.entrySet()) {
+			if (!named.add(one.getValue().content) ||
+					!KeptWorld.isWorld(one.getKey())) {
+				continue;
+			}
+			var world = world(place, one.getValue());
+			for (Value page : world != null ? world.pages().values()
+					: List.<Value>of()) {
+				named.add(page.content);
+			}
+		}
+	}
+
+	// Null where it is gone or damaged: then nothing can tell its pages.
+	private static KeptWorld world(File place, Value value)
+			throws IOException {
+		return KeptWorld.parse(unpack(new File(place, value.content), value));
 	}
 
 	private static void name(Set<String> named, Map<String, Value> values) {
@@ -1446,20 +1635,31 @@ public final class KeptStore implements PictureStore.Follower {
 		Set<String> moved = new HashSet<>();
 		for (Map.Entry<String, T> value : values.entrySet()) {
 			String name = value.getKey();
-			int end = name.indexOf('\n');
-			var file = ProjectPath.parse(name.substring(0, end));
-			String now = file.isSuccess() ? renamed(file.value(), from, to) +
-					name.substring(end) : name;
+			String now = renamed(name, file -> renamed(file, from, to));
 			if (!now.equals(name)) {
 				moved.add(now);
-			} else if (moved.contains(now)) {
+			} else if (moved.contains(KeptWorld.among(moved, now))) {
 				continue;
 			}
-			// To the end, where it is in values.
-			renamed.remove(now);
+			// To the end, where it is in values. A world that had the name
+			// may have its outputs in another order.
+			renamed.remove(KeptWorld.among(renamed.keySet(), now));
 			renamed.put(now, value.getValue());
 		}
 		return renamed;
+	}
+
+	/** name once its files are where at says: that of a world has several. */
+	static String renamed(String name, Places at) {
+		String[] lines = name.split("\n", -1);
+		for (int i = 0; i < (KeptWorld.isWorld(name) ? lines.length : 1);
+				i += 2) {
+			var file = ProjectPath.parse(lines[i]);
+			if (file.isSuccess()) {
+				lines[i] = at.of(file.value()).toString();
+			}
+		}
+		return String.join("\n", lines);
 	}
 
 	/** Where file is once from is called to. */
@@ -1490,6 +1690,8 @@ public final class KeptStore implements PictureStore.Follower {
 						list(place, list, renamed);
 					}
 				}
+			} catch (Newer e) {
+				// It waits for its app under the names it has.
 			} catch (IOException e) {
 				followed = false;
 			}

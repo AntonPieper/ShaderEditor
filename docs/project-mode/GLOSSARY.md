@@ -85,7 +85,7 @@ A part of a target that is drawn or rests as a whole, said by a pixel of the sma
 _Avoid_: Block, chunk
 
 **World**, **Window**:
-A picture larger than the pass that is drawn, said by `world=`, and the part of it that the pass and all passes of its size are at the moment (SPEC 5). It moves by whole **steps**.
+A picture larger than the pass that is drawn, said by `world=`, and the part of it that the pass and all passes of its size are at the moment (SPEC 5). It moves by whole **steps**. What is kept of it lies in square **pages**.
 _Avoid_: Map, viewport, camera
 
 **History**:

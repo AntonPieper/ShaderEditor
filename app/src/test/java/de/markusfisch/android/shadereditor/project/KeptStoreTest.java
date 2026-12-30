@@ -457,7 +457,7 @@ public class KeptStoreTest {
 		File place = place(POND);
 		int before = contents(place);
 		File inTheWay = inTheWay(place, sand(7));
-		var full = new KeptStore(store.folder(), store, there -> {
+		var full = new KeptStore(store.folder(), store, (there, bytes) -> {
 			// Asked before each one goes: there is room after the second.
 			if (contents(place) == before - 1) {
 				ShaderPlaces.delete(inTheWay);
@@ -480,7 +480,7 @@ public class KeptStoreTest {
 
 		// Then the ones of the folder's other shaders.
 		File again = inTheWay(place, sand(6));
-		var fuller = new KeptStore(store.folder(), store, there -> {
+		var fuller = new KeptStore(store.folder(), store, (there, bytes) -> {
 			// Only what runs is left here.
 			if (contents(place) == 2) {
 				ShaderPlaces.delete(again);
@@ -501,7 +501,7 @@ public class KeptStoreTest {
 		write(POND, values(2, 2));
 		write(POND, values(3, 3));
 		File inTheWay = inTheWay(place(POND), sand(7));
-		var full = new KeptStore(store.folder(), store, there -> {
+		var full = new KeptStore(store.folder(), store, (there, bytes) -> {
 			// All that may go is gone: the sands 1 and 2, the score 2.
 			if (contents(place(POND)) == 4) {
 				ShaderPlaces.delete(inTheWay);
@@ -519,7 +519,7 @@ public class KeptStoreTest {
 		write(POND, values(1, 1));
 		write(POND, values(1, 2));
 		inTheWay(place(POND), sand(7));
-		var free = new KeptStore(store.folder(), store, there -> false);
+		var free = new KeptStore(store.folder(), store, (there, bytes) -> false);
 		assertThrows(IOException.class, () -> free.write(free.open(POND),
 				stored(values(1, 7)), bytes(values(1, 7))));
 		assertValues(1, 2, POND);
