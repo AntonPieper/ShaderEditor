@@ -7,6 +7,7 @@ import android.app.Application;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.text.Layout;
 import android.view.KeyEvent;
 import android.view.View;
@@ -74,6 +75,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.PathPart;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FindBar;
@@ -1037,6 +1039,12 @@ public class ScreensFitTest {
 		}
 		// The file a new install has, named in its language.
 		if (words.contains(string(R.string.first_steps) + ".frag")) {
+			return;
+		}
+		// The parent of the level shown, where the path's one line cannot
+		// hold both even on its own.
+		if (view instanceof PathPart part &&
+				part.getEllipsize() == TextUtils.TruncateAt.MIDDLE) {
 			return;
 		}
 		String cut = null;

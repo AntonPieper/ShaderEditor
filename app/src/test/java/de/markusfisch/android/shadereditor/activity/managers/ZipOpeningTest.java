@@ -31,6 +31,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.fakes.RoboCursor;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -44,6 +45,9 @@ import java.util.function.Supplier;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.navigation.Kept;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Zips;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
@@ -265,6 +269,92 @@ public class ZipOpeningTest {
 	public void forget() {
 		ReflectionHelpers.setStaticField(ZipOpening.class, "left", null);
 		ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
+	}
+
+	// Shared while the drawer shows the files of a shader, as of the one
+	// that was just shared.
+	@Test
+	public void theZipIsOfferedBesideTheShaderNotInItsFolder()
+			throws IOException {
+		File shader = new File(library(), "Aurora");
+		assertTrue(shader.mkdirs());
+		assertTrue(new File(shader, "main.frag").createNewFile());
+		NavigationDrawer drawer = (NavigationDrawer) drawer();
+		FolderBrowser browser = ReflectionHelpers.getField(drawer, "browser");
+		until("the library is known", () -> ReflectionHelpers.getField(drawer,
+				"libraryKey") != null);
+		String key = ReflectionHelpers.getField(drawer, "libraryKey");
+		ReflectionHelpers.callInstanceMethod(drawer, "reread",
+				ClassParameter.from(String.class, key),
+				ClassParameter.from(ProjectPath.class,
+						ProjectPath.of("Aurora/main.frag")));
+		browser.go(Level.folder(key, "Aurora"));
+		until("it is read", () -> browser.listing() != null &&
+				Kept.of(key).known != null &&
+				Kept.of(key).known.of("Aurora") != null);
+
+		share(tide());
+		awaitChooser();
+		inChooser(R.id.chooser_use).performClick();
+
+		until("unpacked", () -> new File(library(), "Low tide").exists());
+		assertFalse(new File(shader, "Low tide").exists());
+	}
+
+	// As in a folder of the system's picker, which nothing walks: only the
+	// listings tell that a shader's folder is shown.
+	@Test
+	public void theZipIsOfferedBesideAShaderNoWalkKnows() throws IOException {
+		File shader = new File(library(), "Aurora");
+		assertTrue(new File(shader, "textures").mkdirs());
+		assertTrue(new File(shader, "main.frag").createNewFile());
+		NavigationDrawer drawer = (NavigationDrawer) drawer();
+		FolderBrowser browser = ReflectionHelpers.getField(drawer, "browser");
+		until("the library is known", () -> ReflectionHelpers.getField(drawer,
+				"libraryKey") != null);
+		String key = ReflectionHelpers.getField(drawer, "libraryKey");
+		ReflectionHelpers.callInstanceMethod(drawer, "reread",
+				ClassParameter.from(String.class, key),
+				ClassParameter.from(ProjectPath.class,
+						ProjectPath.of("Aurora/main.frag")));
+		Level shown = Level.folder(key, "Aurora");
+		browser.go(shown);
+		FolderSource source = browser.source(key);
+		until("its files are listed", () -> Level.root(key).equals(
+				source.besideShaders(shown, false)));
+		browser.go(shown.enter("textures"));
+		Kept.of(key).known = null;
+
+		share(tide());
+		awaitChooser();
+		inChooser(R.id.chooser_use).performClick();
+
+		until("unpacked", () -> new File(library(), "Low tide").exists());
+		assertFalse(new File(shader, "Low tide").exists());
+		assertFalse(new File(shader, "textures/Low tide").exists());
+	}
+
+	// A main.frag at the library's root is one shader of many; a picked
+	// folder with one is a shader, and nothing is beside it.
+	@Test
+	public void aPickedFolderThatIsAShaderHasNothingBesideIt()
+			throws IOException {
+		assertTrue(new File(library(), "main.frag").createNewFile());
+		NavigationDrawer drawer = (NavigationDrawer) drawer();
+		FolderBrowser browser = ReflectionHelpers.getField(drawer, "browser");
+		until("the library is known", () -> ReflectionHelpers.getField(drawer,
+				"libraryKey") != null);
+		String key = ReflectionHelpers.getField(drawer, "libraryKey");
+		ReflectionHelpers.callInstanceMethod(drawer, "reread",
+				ClassParameter.from(String.class, key),
+				ClassParameter.from(ProjectPath.class,
+						ProjectPath.of("main.frag")));
+		Level root = Level.root(key);
+		browser.go(root);
+		FolderSource source = browser.source(key);
+		until("its files are listed",
+				() -> source.besideShaders(root, true) == null);
+		assertEquals(root, source.besideShaders(root, false));
 	}
 
 	private void share(byte[] zip) {

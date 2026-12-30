@@ -56,6 +56,7 @@ public final class NewSheet {
 	private static final String KIND = "kind";
 	private static final String NAME = "name";
 	private static final String KEYBOARD = "keyboard";
+	private static final String ENDING = "ending";
 
 	private final Context context;
 	private final BottomSheetDialog dialog;
@@ -72,6 +73,10 @@ public final class NewSheet {
 	// Whether the name is the one suggested, which follows the kind.
 	private boolean suggested = true;
 	private boolean filling;
+	// The ending the field got with the suggested name and still has,
+	// which follows the kind; null where the person typed their own.
+	@Nullable
+	private String ending;
 	// Whether what was asked is being made: Create waits for it.
 	private boolean busy;
 	// Whether the keyboard is open when the sheet is in front again.
@@ -105,6 +110,12 @@ public final class NewSheet {
 		follow(nameView, create, () -> {
 			if (!filling) {
 				suggested = false;
+				String text = nameView.getText().toString();
+				// A folder has none, so a dot typed for one is theirs.
+				if (ending != null && (!text.endsWith(ending) ||
+						ending.isEmpty() && text.indexOf('.') >= 0)) {
+					ending = null;
+				}
 			}
 			check();
 		});
@@ -150,6 +161,7 @@ public final class NewSheet {
 		Bundle state = new Bundle();
 		state.putString(KIND, kind().name());
 		state.putString(NAME, suggested ? null : nameView.getText().toString());
+		state.putString(ENDING, ending);
 		state.putBoolean(KEYBOARD, covered
 				? keyboard
 				: SoftKeyboard.isOpen(nameView));
@@ -172,6 +184,7 @@ public final class NewSheet {
 		if (name != null) {
 			nameView.setText(name);
 			nameView.setSelection(nameView.length());
+			ending = state.getString(ENDING);
 		}
 		setKeyboard(state.getBoolean(KEYBOARD));
 	}
@@ -304,29 +317,52 @@ public final class NewSheet {
 				: id == R.id.new_empty ? Kind.EMPTY : Kind.SHADER;
 	}
 
-	// An unused name, with the part before the extension selected.
+	// An unused name, with the part before the extension selected; a typed
+	// name only gets the ending of its kind.
 	private void suggest() {
-		if (naming == null || !suggested) {
-			check();
+		if (!suggested) {
+			changeEnding();
+		} else if (naming != null) {
+			String extension = extension();
+			fill(naming.unused(untitled, extension), extension);
 			return;
 		}
-		// Names by convention only: a shader that runs is .frag, a file
-		// that starts empty is taken for code to include.
-		String extension = switch (kind()) {
+		check();
+	}
+
+	// Names by convention only: a shader that runs is .frag, a file
+	// that starts empty is taken for code to include.
+	@NonNull
+	private String extension() {
+		return switch (kind()) {
 			case FOLDER, LIBRARY -> "";
 			case SHADER -> ShaderLanguage.PASS;
 			default -> ShaderLanguage.INCLUDE;
 		};
-		fill(naming.unused(untitled, extension));
 	}
 
-	private void fill(@NonNull String name) {
+	private void changeEnding() {
+		String name = nameView.getText().toString();
+		String extension = extension();
+		if (ending == null) {
+			return;
+		}
+		String stem = name.substring(0, name.length() - ending.length());
+		filling = true;
+		nameView.setText(stem + extension);
+		filling = false;
+		nameView.setSelection(stem.length());
+		ending = extension;
+	}
+
+	private void fill(@NonNull String name, @NonNull String extension) {
 		filling = true;
 		nameView.setText(name);
 		filling = false;
 		int dot = name.lastIndexOf('.');
 		nameView.setSelection(0, dot > 0 ? dot : name.length());
 		suggested = true;
+		ending = extension;
 		check();
 	}
 

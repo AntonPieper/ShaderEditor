@@ -13,8 +13,8 @@ import de.markusfisch.android.shadereditor.R;
 /**
  * The way up, the path, and signs at the end, in a row. The path is one line,
  * however deep, so that the list keeps its height. Where the last part, which
- * says where one is, does not fit between them, as at large fonts, the path
- * has the whole width below them. The line under the path reaches to the end
+ * says where one is, or both parts of a path of two do not fit between them,
+ * as at large fonts, the path has the whole width below them, if that helps. The line under the path reaches to the end
  * of the row in both, under the signs.
  */
 public final class PathRow extends ViewGroup {
@@ -52,7 +52,7 @@ public final class PathRow extends ViewGroup {
 		}
 		View path = (View) crumbs.getParent();
 		int margin = start(path);
-		below = crumbs.lastPart() > width - signs - margin;
+		below = crumbs.needed(width - margin) > width - signs - margin;
 		int left = 0;
 		for (int i = 0; i < getChildCount() && !isPath(getChildAt(i)); ++i) {
 			if (getChildAt(i).getVisibility() != GONE) {

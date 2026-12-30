@@ -1610,6 +1610,33 @@ final class FolderSource {
 		return Level.folder(key, WordLine.isLevel(below) ? "" : below);
 	}
 
+	/**
+	 * Where to put a new folder while level is shown: there, or beside the
+	 * outermost shader's folder on the way, as far as folders were listed,
+	 * which also tells it where nothing walks them. Null where that is a
+	 * picked folder itself, which has nothing beside it.
+	 */
+	@Nullable
+	Level besideShaders(@NonNull Level level, boolean picked) {
+		Level beside = level;
+		for (Level at = level; !at.equals(Level.TOP); at = at.up()) {
+			Reading reading = readings.get(path(at));
+			// The library's root is no shader's: a main.frag there is one of
+			// many.
+			if (reading == null || !picked && at.path() == null) {
+				continue;
+			}
+			for (Reading.Entry entry : reading.entries()) {
+				if (!entry.folder() && (ProjectManifest.MAIN.toString()
+						.equals(entry.name()) || ProjectManifest.FILE.toString()
+						.equals(entry.name()))) {
+					beside = at.path() != null ? at.up() : null;
+				}
+			}
+		}
+		return beside;
+	}
+
 	@NonNull
 	private String path(@NonNull Level level) {
 		String path = real(level).path();

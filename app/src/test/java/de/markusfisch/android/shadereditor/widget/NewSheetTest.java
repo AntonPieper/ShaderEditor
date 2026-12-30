@@ -9,9 +9,12 @@ import android.app.Dialog;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.android.material.chip.ChipGroup;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -100,6 +103,103 @@ public class NewSheetTest {
 		}
 		// Refused: the name it would get is there.
 		assertNull(created("Taken"));
+	}
+
+	// The field after stem is typed over the suggested one and the kinds are
+	// tapped in turn.
+	private String field(String typed, int... kinds) {
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		NewSheet sheet = new NewSheet(controller.setup().get(),
+				NewSheet.Kind.SHADER, (NewSheet.Listener) Proxy
+				.newProxyInstance(NewSheetTest.class.getClassLoader(),
+						new Class<?>[]{NewSheet.Listener.class},
+						(proxy, method, args) -> null));
+		sheet.showFolder();
+		sheet.setNames(new Naming(List.of()));
+		Dialog dialog = ShadowDialog.getLatestDialog();
+		EditText name = dialog.findViewById(R.id.new_name);
+		name.getText().replace(name.getSelectionStart(),
+				name.getSelectionEnd(), typed);
+		ChipGroup group = dialog.findViewById(R.id.new_kind);
+		for (int kind : kinds) {
+			group.check(kind);
+		}
+		return name.getText().toString();
+	}
+
+	@Test
+	public void theEndingFollowsTheKindOfATypedName() {
+		assertEquals("Meins", field("Meins", R.id.new_folder));
+		assertEquals("Meins", field("Meins", R.id.new_library));
+		assertEquals("Meins.glsl", field("Meins", R.id.new_empty));
+		assertEquals("Meins.frag",
+				field("Meins", R.id.new_folder, R.id.new_shader));
+		assertEquals("Version 1.5",
+				field("Version 1.5", R.id.new_folder));
+	}
+
+	// What Create asks for when the suggested name is deleted, the kinds are
+	// tapped in turn and typed is typed then.
+	private String typedAfterDeleting(String typed, int... kinds) {
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		Object[] made = {null};
+		NewSheet sheet = new NewSheet(controller.setup().get(),
+				NewSheet.Kind.SHADER, (NewSheet.Listener) Proxy
+				.newProxyInstance(NewSheetTest.class.getClassLoader(),
+						new Class<?>[]{NewSheet.Listener.class},
+						(proxy, method, args) -> {
+							if ("onCreate".equals(method.getName())) {
+								made[0] = args[1];
+							}
+							return null;
+						}));
+		sheet.showFolder();
+		sheet.setNames(new Naming(List.of()));
+		Dialog dialog = ShadowDialog.getLatestDialog();
+		EditText name = dialog.findViewById(R.id.new_name);
+		name.getText().delete(name.getSelectionStart(),
+				name.getSelectionEnd());
+		ChipGroup group = dialog.findViewById(R.id.new_kind);
+		for (int kind : kinds) {
+			group.check(kind);
+		}
+		name.getText().insert(name.getSelectionStart(), typed);
+		dialog.findViewById(R.id.new_create).performClick();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		return (String) made[0];
+	}
+
+	@Test
+	public void aFolderTypedAfterTheSuggestedNameWasDeletedHasNoEnding() {
+		assertEquals("Meins",
+				typedAfterDeleting("Meins", R.id.new_folder));
+	}
+
+	@Test
+	public void aFileAfterAFolderGetsItsEndingAgain() {
+		assertEquals("wave.glsl", typedAfterDeleting("wave",
+				R.id.new_folder, R.id.new_empty));
+	}
+
+	@Test
+	public void anEndingTypedOnPurposeStays() {
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		NewSheet sheet = new NewSheet(controller.setup().get(),
+				NewSheet.Kind.SHADER, (NewSheet.Listener) Proxy
+				.newProxyInstance(NewSheetTest.class.getClassLoader(),
+						new Class<?>[]{NewSheet.Listener.class},
+						(proxy, method, args) -> null));
+		sheet.showFolder();
+		sheet.setNames(new Naming(List.of()));
+		Dialog dialog = ShadowDialog.getLatestDialog();
+		TextView name = dialog.findViewById(R.id.new_name);
+		name.setText("wave.vert");
+		((ChipGroup) dialog.findViewById(R.id.new_kind)).check(
+				R.id.new_empty);
+		assertEquals("wave.vert", name.getText().toString());
 	}
 
 	@Test

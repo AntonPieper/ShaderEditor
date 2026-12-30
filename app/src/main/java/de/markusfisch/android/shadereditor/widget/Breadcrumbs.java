@@ -5,6 +5,7 @@ import android.content.res.Resources;
 import android.text.Layout;
 import android.text.SpannableString;
 import android.text.Spanned;
+import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
@@ -36,7 +37,8 @@ import de.markusfisch.android.shadereditor.navigation.PathText;
  * nothing is cut. Up to half of the height there is it grows, only
  * beyond that it scrolls, with its end in sight. A tap on a part goes to
  * its level; the last part is the level shown, a heading and no button.
- * Over a page it is {@link #setOneLine one line} instead.
+ * Over a page it is {@link #setOneLine one line} instead, where a parent
+ * that the edge would cut is shortened in its middle.
  */
 public class Breadcrumbs extends ScrollView {
 	/** Goes to the level of a part. */
@@ -135,17 +137,31 @@ public class Breadcrumbs extends ScrollView {
 				part.setOnClickListener(v -> listener.onGo(crumb.level()));
 				ViewCompat.setAccessibilityDelegate(part, BUTTON);
 			}
+			if (line != null) {
+				part.setSingleLine(true);
+				part.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+			}
 			row.addView(part);
 		}
 		toEnd = true;
 	}
 
-	/** How wide the path has to be for the level shown to be seen whole. */
-	int lastPart() {
-		TextView part = (TextView) row.getChildAt(row.getChildCount() - 1);
-		return part == null ? 0 : (int) Math.ceil(Layout.getDesiredWidth(
-				part.getText(), part.getPaint())) +
-				part.getCompoundPaddingLeft() +
+	/**
+	 * How wide the path has to be for the level shown to be seen whole, and
+	 * of a path of two the one above it too, where a line of width whole
+	 * keeps at least half of that one.
+	 */
+	int needed(int whole) {
+		int count = row.getChildCount();
+		int last = count > 0 ? wholeWidth(count - 1) : 0;
+		int parent = count == 2 ? wholeWidth(0) : 0;
+		return last + parent / 2 <= whole ? last + parent : last;
+	}
+
+	private int wholeWidth(int i) {
+		TextView part = (TextView) row.getChildAt(i);
+		return (int) Math.ceil(Layout.getDesiredWidth(part.getText(),
+				part.getPaint())) + part.getCompoundPaddingLeft() +
 				part.getCompoundPaddingRight();
 	}
 
@@ -162,7 +178,40 @@ public class Breadcrumbs extends ScrollView {
 											R.dimen.navigation_path_line))),
 					MeasureSpec.AT_MOST);
 		}
+		if (line != null) {
+			for (int i = 0; i < row.getChildCount(); ++i) {
+				TextView part = (TextView) row.getChildAt(i);
+				if (part.getMaxWidth() != Integer.MAX_VALUE) {
+					part.setMaxWidth(Integer.MAX_VALUE);
+				}
+			}
+		}
 		super.onMeasure(widthSpec, heightSpec);
+		if (line != null && shortenCut()) {
+			super.onMeasure(widthSpec, heightSpec);
+		}
+	}
+
+	// Where the one line, at its end, would cut the parent of the level
+	// shown in two, that is shortened in its middle instead, so that it
+	// starts at the edge. Those further up scroll and fade as they are.
+	private boolean shortenCut() {
+		int over = row.getMeasuredWidth() - getMeasuredWidth();
+		int parent = row.getChildCount() - 2;
+		if (over <= 0 || parent < 0) {
+			return false;
+		}
+		int start = 0;
+		for (int i = 0; i < parent; ++i) {
+			start += row.getChildAt(i).getMeasuredWidth();
+		}
+		TextView part = (TextView) row.getChildAt(parent);
+		int end = start + part.getMeasuredWidth();
+		if (start >= over || end <= over) {
+			return false;
+		}
+		part.setMaxWidth(end - over);
+		return true;
 	}
 
 	@Override
