@@ -6,7 +6,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
 import android.app.Dialog;
-import android.os.Looper;
 import android.widget.TextView;
 
 import org.junit.After;
@@ -30,8 +29,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -53,9 +50,6 @@ import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 // of folders of mine.
 @RunWith(RobolectricTestRunner.class)
 public class ExamplesLanguageTest {
-	// More than any chain of the app's work is long.
-	private static final int ROUNDS = 20;
-
 	@Rule
 	public final Screens screens = new Screens();
 
@@ -71,26 +65,11 @@ public class ExamplesLanguageTest {
 	private void take() {
 		NavigationDrawer drawer = drawer();
 		browser = ReflectionHelpers.getField(drawer, "browser");
-		work(drawer);
+		work();
 	}
 
-	private static void work(NavigationDrawer drawer) {
-		for (int round = 0; round < ROUNDS; ++round) {
-			Shadows.shadowOf(Looper.getMainLooper()).idle();
-			for (ExecutorService thread : List.<ExecutorService>of(
-					ReflectionHelpers.getStaticField(Projects.class, "QUEUE"),
-					ReflectionHelpers.getStaticField(FolderSource.class,
-							"LOOKS"),
-					ReflectionHelpers.getField(drawer, "listings"))) {
-				try {
-					thread.submit(() -> {
-					}).get();
-				} catch (InterruptedException | ExecutionException e) {
-					throw new AssertionError(e);
-				}
-			}
-		}
-		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	private void work() {
+		Screens.settle(screen.get());
 	}
 
 	// The one database of all tests names its first shader in the language it
@@ -118,7 +97,7 @@ public class ExamplesLanguageTest {
 		screen = screens.build(MainActivity.class).setup();
 		take();
 		drawer().showExamples();
-		work(drawer());
+		work();
 	}
 
 	private Listing listing() {
@@ -137,7 +116,7 @@ public class ExamplesLanguageTest {
 	private void enter(Level level) {
 		ReflectionHelpers.callInstanceMethod(browser, "go",
 				ClassParameter.from(Level.class, level));
-		work(drawer());
+		work();
 	}
 
 	private List<String> path() {
@@ -348,7 +327,7 @@ public class ExamplesLanguageTest {
 		enter(row("Sketches").enters());
 		write("README.de.md", "- [Entwürfe](Sketches/)\n");
 		source.forgetBut(browser.level());
-		work(drawer());
+		work();
 		assertEquals(List.of("ShaderEditor", "Entwürfe"), path());
 	}
 
@@ -360,7 +339,7 @@ public class ExamplesLanguageTest {
 		ProjectPath readme = ProjectPath.of("README.md");
 		source.project().load(readme, -1, problem -> {
 		});
-		work(drawer());
+		work();
 		source.project().document(readme).replace(0, 0, Text.of("x"));
 		assertEquals("README.md", source.page("README.md"));
 	}
