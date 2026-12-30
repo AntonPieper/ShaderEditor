@@ -141,6 +141,11 @@ public class NavigationManager {
 		shareFile(uri, "image/png", null, null);
 	}
 
+	/** The same of a film. */
+	public void shareFilm(@NonNull Uri uri) {
+		shareFile(uri, "video/mp4", null, null);
+	}
+
 	private void shareFile(@NonNull Uri uri, @NonNull String type,
 			@Nullable String says, @Nullable Bundle more) {
 		Intent intent = new Intent(Intent.ACTION_SEND)

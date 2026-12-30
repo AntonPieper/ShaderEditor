@@ -1158,6 +1158,7 @@
 	<string name="share_as_code">Код</string>
 	<string name="share_as_zip">ZIP-файл</string>
 	<string name="share_as_picture">Зображення</string>
+	<string name="share_as_film">Відео</string>
 	<string name="share_named">Поділитися: %1$s</string>
 	<string name="share_needed">Потрібно для %1$s</string>
 	<string name="share_not_there">Бракує або не можна надіслати</string>
@@ -1412,6 +1413,7 @@
 	</plurals>
 	<string name="film_failed">Не вдалося зняти відео</string>
 	<string name="film_no_space">У пам’яті замало місця для відео</string>
+	<string name="film_too_short">Відео закоротке: менше секунди</string>
 	<string name="full_screen_foot_hint">Торкайтеся картинки. «Назад» поверне цю панель.</string>
 	<plurals name="bar_warnings">
 		<item quantity="one">%d попередження</item>

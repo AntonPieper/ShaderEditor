@@ -4,6 +4,7 @@ import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -20,6 +21,7 @@ import android.widget.ListView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.util.Consumer;
+import androidx.core.util.Supplier;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -67,6 +69,9 @@ public class ShareChoiceTest {
 	// What the preview shows, and how often it was asked for.
 	private byte[] onScreen;
 	private int shots;
+	// Whether the device films, and what was asked to be.
+	private boolean films;
+	private final List<String> filmed = new ArrayList<>();
 	// What the preview is given to draw.
 	private ProjectHolds.Picture drawn;
 
@@ -141,6 +146,20 @@ public class ShareChoiceTest {
 							Consumer<ShaderEngine.Screenshot> taken) {
 						++shots;
 						camera.accept(taken);
+					}
+
+					@Override
+					public Supplier<Boolean> canFilm() {
+						return () -> {
+							assertNotSame(Looper.getMainLooper(),
+									Looper.myLooper());
+							return films;
+						};
+					}
+
+					@Override
+					public void film(String name) {
+						filmed.add(name);
 					}
 				});
 	}
@@ -387,6 +406,43 @@ public class ShareChoiceTest {
 				.getNextStartedActivity()) != null);
 		assertNull(started[0].getParcelableArrayExtra(
 				Intent.EXTRA_CHOOSER_CUSTOM_ACTIONS));
+	}
+
+	@Test
+	public void aFilmIsMadeUnderTheShadersNameAlsoAfterATurn() {
+		films = true;
+		share.share(file, projects.libraryKey());
+		assertEquals(List.of(activity.getString(R.string.share_as_code),
+				activity.getString(R.string.share_as_picture),
+				activity.getString(R.string.share_as_film)), rows(choice()));
+		Bundle state = new Bundle();
+		share.save(state);
+		share.close();
+		LibraryShare again = screen();
+		again.restore(state, true);
+		tap(choice(), 2);
+		assertEquals(List.of("Low tide"), filmed);
+		assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+		// The picture is not kept, and Share is free again.
+		behind();
+		for (File folder : shared()) {
+			assertEquals(0, folder.list().length);
+		}
+		again.share(file, projects.libraryKey());
+		assertEquals(3, rows(choice()).size());
+	}
+
+	@Test
+	public void aFilmGoesOutAsThePictureDoes() throws IOException {
+		File film = new File(activity.getCacheDir(), "share/1/Low tide.mp4");
+		assertTrue(film.getParentFile().mkdirs() && film.createNewFile());
+		share.shareFilm(film);
+		Intent intent = sent();
+		assertEquals("video/mp4", intent.getType());
+		assertTrue((intent.getFlags() &
+				Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
+		Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+		assertEquals("Low tide.mp4", uri.getLastPathSegment());
 	}
 
 	private boolean shownText(String said) {

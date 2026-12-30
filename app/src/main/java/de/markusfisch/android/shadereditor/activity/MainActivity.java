@@ -35,7 +35,6 @@ import de.markusfisch.android.shadereditor.activity.managers.DatabaseScreen;
 import de.markusfisch.android.shadereditor.activity.managers.ErrorBanner;
 import de.markusfisch.android.shadereditor.activity.managers.ExtraKeysManager;
 import de.markusfisch.android.shadereditor.activity.managers.Frame;
-import de.markusfisch.android.shadereditor.activity.managers.FullScreen;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryScreen;
 import de.markusfisch.android.shadereditor.activity.managers.MainMenuManager;
 import de.markusfisch.android.shadereditor.activity.managers.NavigationManager;
@@ -496,12 +495,6 @@ public class MainActivity extends AppCompatActivity {
 				editorFragment.hasCodeFocus());
 		state.putBoolean(KEYBOARD_OPEN, keyboardOpen);
 		super.onSaveInstanceState(state);
-	}
-
-	/** For what films it from outside. */
-	@NonNull
-	public FullScreen fullScreen() {
-		return frame.fullScreen();
 	}
 
 	@Override

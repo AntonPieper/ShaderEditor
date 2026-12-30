@@ -383,14 +383,12 @@ public final class FullScreen {
 
 	/**
 	 * Film the picture alone, touched as one likes, in a file called name:
-	 * {@link Filming#setOnFilm}. False where this device cannot.
+	 * {@link Filming#setOnFilm}. Says so where it cannot.
 	 */
-	public boolean film(@NonNull String name) {
-		if (!filming.start(name)) {
-			return false;
+	public void film(@NonNull String name) {
+		if (filming.start(name)) {
+			start();
 		}
-		start();
-		return true;
 	}
 
 	@NonNull

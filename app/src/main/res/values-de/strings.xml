@@ -1094,6 +1094,7 @@
 	<string name="share_as_code">Code</string>
 	<string name="share_as_zip">ZIP-Datei</string>
 	<string name="share_as_picture">Bild</string>
+	<string name="share_as_film">Film</string>
 	<string name="share_named">%1$s teilen</string>
 	<string name="share_needed">Benötigt von %1$s</string>
 	<string name="share_not_there">Fehlt oder lässt sich nicht senden</string>
@@ -1336,6 +1337,7 @@
 	</plurals>
 	<string name="film_failed">Der Film ist nicht gelungen</string>
 	<string name="film_no_space">Der Speicher ist zu voll für einen Film</string>
+	<string name="film_too_short">Der Film war zu kurz: unter einer Sekunde</string>
 	<string name="full_screen_foot_hint">Berühren zum Spielen. Zurück holt diese Leiste wieder.</string>
 	<plurals name="bar_warnings">
 		<item quantity="one">%d Warnung</item>

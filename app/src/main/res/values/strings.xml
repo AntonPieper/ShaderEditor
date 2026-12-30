@@ -1099,6 +1099,7 @@
 	<string name="share_as_code">Code</string>
 	<string name="share_as_zip">ZIP file</string>
 	<string name="share_as_picture">Picture</string>
+	<string name="share_as_film">Film</string>
 	<string name="share_named">Share %1$s</string>
 	<string name="share_needed">Needed by %1$s</string>
 	<string name="share_not_there">Missing, or cannot be sent</string>
@@ -1330,6 +1331,7 @@
 	</plurals>
 	<string name="film_failed">The film could not be made</string>
 	<string name="film_no_space">The storage is too full for a film</string>
+	<string name="film_too_short">The film was too short: under a second</string>
 	<string name="full_screen_foot_hint">Touch to play. Back brings this bar back.</string>
 	<plurals name="bar_warnings">
 		<item quantity="one">%d warning</item>

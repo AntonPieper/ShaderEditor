@@ -41,8 +41,7 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		void onBegun();
 
 		/**
-		 * It is over: the film, or null with what went wrong; both null
-		 * where it was under a second.
+		 * It is over: the film, or null and why there is none.
 		 */
 		void onEnded(@Nullable File film, @Nullable Problem problem);
 	}
@@ -51,7 +50,9 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	public enum Problem {
 		FAILED,
 		/** The storage is full. */
-		SPACE
+		SPACE,
+		/** It was under a second. */
+		SHORT
 	}
 
 	private static final String AVC = MediaFormat.MIMETYPE_VIDEO_AVC;
@@ -570,7 +571,7 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 				written >= FilmTimes.SHORTEST / 1000 &&
 				folder.keep();
 		// Asked before what was written goes.
-		var problem = kept || tooShort ? null
+		var problem = kept ? null : tooShort ? Problem.SHORT
 				: space() < 2 * SPACE ? Problem.SPACE : Problem.FAILED;
 		if (!kept) {
 			folder.remove();

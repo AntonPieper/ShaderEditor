@@ -16,6 +16,7 @@ import android.view.ViewConfiguration;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
+import androidx.core.util.Supplier;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -249,10 +250,16 @@ public class ShaderView extends GLSurfaceView {
 		super.surfaceChanged(holder, format, w, h);
 	}
 
-	/** Whether this device can film a picture of this size. */
-	public boolean canFilm() {
-		return surface && engine.glesVersion() >= 3 &&
-				Film.isPossible(getWidth(), getHeight());
+	/**
+	 * Tells whether this device can film a picture of this size. To be
+	 * asked beside the main thread: Android looks through its encoders.
+	 */
+	@NonNull
+	public Supplier<Boolean> canFilm() {
+		boolean drawn = surface && engine.glesVersion() >= 3;
+		int width = getWidth();
+		int height = getHeight();
+		return () -> drawn && Film.isPossible(width, height);
 	}
 
 	/**

@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -42,7 +43,8 @@ public class FilmingTest {
 	public void start() {
 		var screen = screens.build(MainActivity.class).setup().get();
 		dot = screen.findViewById(R.id.film_dot);
-		filming = screen.fullScreen().filming();
+		Frame frame = ReflectionHelpers.getField(screen, "frame");
+		filming = frame.fullScreen().filming();
 		ReflectionHelpers.setField(filming, "picture", new ShaderView(screen, 0) {
 			@Override
 			public boolean startFilm(@NonNull String name,
@@ -55,6 +57,31 @@ public class FilmingTest {
 			}
 		});
 		filming.setOnFilm(got::add);
+	}
+
+	private void assertSaid(int sentence) {
+		var found = new ArrayList<View>();
+		until("the sentence", () -> {
+			dot.getRootView().findViewsWithText(found,
+					dot.getContext().getString(sentence),
+					View.FIND_VIEWS_WITH_TEXT);
+			return !found.isEmpty();
+		});
+	}
+
+	@Test
+	public void oneUnderASecondSaysSo() {
+		filming.start("a");
+		films.get(0).onEnded(null, Film.Problem.SHORT);
+		assertSaid(R.string.film_too_short);
+		assertEquals(List.of(), got);
+	}
+
+	@Test
+	public void oneThatCannotBeginSaysSo() {
+		can = false;
+		assertFalse(filming.start("a"));
+		assertSaid(R.string.film_failed);
 	}
 
 	private void assertDot(boolean shown) {

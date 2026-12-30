@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.util.Consumer;
+import androidx.core.util.Supplier;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.MutableLiveData;
@@ -72,12 +73,13 @@ public final class Filming {
 		this.onFilm = onFilm;
 	}
 
-	/** Whether this device can film what is shown now. */
-	public boolean isPossible() {
+	/** As {@link ShaderView#canFilm()}. */
+	@NonNull
+	public Supplier<Boolean> isPossible() {
 		return picture.canFilm();
 	}
 
-	/** Begin, in a file called name; false where it cannot. */
+	/** Begin, in a file called name; false where it cannot, which it says. */
 	boolean start(@NonNull String name) {
 		// Not of this screen, which a turn may end before the film.
 		var ended = state.ended;
@@ -102,6 +104,7 @@ public final class Filming {
 			}
 		};
 		if (!picture.startFilm(name, listener)) {
+			say(Film.Problem.FAILED);
 			return false;
 		}
 		current = listener;
@@ -132,9 +135,16 @@ public final class Filming {
 		if (ended.film != null) {
 			onFilm.accept(ended.film);
 		} else if (ended.problem != null) {
-			Message.show(activity, ended.problem == Film.Problem.SPACE
-					? R.string.film_no_space : R.string.film_failed);
+			say(ended.problem);
 		}
+	}
+
+	private void say(@NonNull Film.Problem problem) {
+		Message.show(activity, switch (problem) {
+			case SPACE -> R.string.film_no_space;
+			case SHORT -> R.string.film_too_short;
+			case FAILED -> R.string.film_failed;
+		});
 	}
 
 	// Where Android's bars and a cutout leave room, also while they are away.

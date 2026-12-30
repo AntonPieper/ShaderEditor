@@ -22,6 +22,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
 import androidx.core.os.BundleCompat;
 import androidx.core.util.Consumer;
+import androidx.core.util.Supplier;
 import androidx.lifecycle.Lifecycle;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -566,7 +567,19 @@ public final class LibraryScreen implements ShaderScreen {
 							@NonNull Consumer<ShaderEngine.Screenshot> taken) {
 						shaderViewManager.requestPicture(picture, taken);
 					}
+
+					@NonNull
+					@Override
+					public Supplier<Boolean> canFilm() {
+						return frame.fullScreen().filming().isPossible();
+					}
+
+					@Override
+					public void film(@NonNull String name) {
+						frame.fullScreen().film(name);
+					}
 				});
+		frame.fullScreen().filming().setOnFilm(share::shareFilm);
 		undo = new RestartUndo(activity, shaderViewManager,
 				() -> open instanceof ProjectFile file ? file : null);
 		keptStates = new ShaderStates(activity, holds, shaderViewManager,

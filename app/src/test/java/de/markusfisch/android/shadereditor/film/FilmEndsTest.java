@@ -76,7 +76,7 @@ public class FilmEndsTest {
 		open(0);
 		film.end(0);
 		assertFalse(film.begin());
-		assertEnds(null);
+		assertEnds(Film.Problem.SHORT);
 	}
 
 	// The context of the screen went.
@@ -88,7 +88,7 @@ public class FilmEndsTest {
 		film.lost();
 		film.frame(FRAME, 0);
 		film.end(FRAME);
-		assertEnds(null);
+		assertEnds(Film.Problem.SHORT);
 	}
 
 	// Else the exception ends the app.

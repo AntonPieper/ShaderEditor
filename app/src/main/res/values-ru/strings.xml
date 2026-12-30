@@ -1158,6 +1158,7 @@
 	<string name="share_as_code">Код</string>
 	<string name="share_as_zip">ZIP-файл</string>
 	<string name="share_as_picture">Изображение</string>
+	<string name="share_as_film">Видео</string>
 	<string name="share_named">Поделиться: %1$s</string>
 	<string name="share_needed">Нужно для %1$s</string>
 	<string name="share_not_there">Не хватает или нельзя отправить</string>
@@ -1412,6 +1413,7 @@
 	</plurals>
 	<string name="film_failed">Не удалось снять видео</string>
 	<string name="film_no_space">В памяти слишком мало места для видео</string>
+	<string name="film_too_short">Видео слишком короткое: меньше секунды</string>
 	<string name="full_screen_foot_hint">Касайтесь картинки. «Назад» вернёт эту панель.</string>
 	<plurals name="bar_warnings">
 		<item quantity="one">%d предупреждение</item>
