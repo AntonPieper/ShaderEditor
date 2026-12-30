@@ -1,12 +1,16 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.Dialog;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
+import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 import androidx.lifecycle.Lifecycle;
 
@@ -17,10 +21,12 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.Naming;
@@ -36,7 +42,7 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Shares a file of a folder with what it reads: one file as text, more
- * as an archive. Of one screen: what is ready once it is not started any
+ * as an archive; of the shader that runs also its picture. Of one screen: what is ready once it is not started any
  * more is let go. Call it on the main thread.
  */
 final class LibraryShare {
@@ -44,11 +50,47 @@ final class LibraryShare {
 	static final String FOLDER = "share";
 	private static final String CHOOSING = "share_choosing";
 	private static final String TICKED = "share_ticked";
+	private static final String CHOICE = "share_choice";
+	private static final String AS_TEXT = "share_as_text";
 	// An intent takes about 1 MB, and the text is in it twice.
 	private static final int LONGEST_TEXT = 100000;
 
 	// problem says why there is no archive.
 	private record Written(@Nullable File zip, @Nullable Said problem) {
+	}
+
+	// What stood on the screen at the tap on Share; known on the main thread.
+	private static final class Shot {
+		@Nullable
+		private byte[] png;
+		private boolean known;
+		@Nullable
+		private Consumer<byte[]> waiting;
+
+		Shot(@NonNull Consumer<ShaderEngine.ThumbnailCallback> camera) {
+			Handler main = new Handler(Looper.getMainLooper());
+			camera.accept(taken -> main.post(() -> {
+				png = taken;
+				known = true;
+				if (waiting != null) {
+					waiting.accept(taken);
+				}
+			}));
+		}
+
+		void then(@NonNull Consumer<byte[]> told) {
+			if (known) {
+				told.accept(png);
+			} else {
+				waiting = told;
+			}
+		}
+	}
+
+	// The choice between the picture, kept at picture, and the shader at
+	// entry of the folder key, which goes out as text or in a ZIP.
+	private record Choice(@NonNull String key, @NonNull String entry,
+			@NonNull String picture, boolean text) {
 	}
 
 	private final AppCompatActivity activity;
@@ -57,6 +99,11 @@ final class LibraryShare {
 	private final Supplier<ProjectFile> open;
 	private final NavigationManager navigation;
 	private final StateSending sending;
+	private final Consumer<ShaderEngine.ThumbnailCallback> camera;
+	@Nullable
+	private Choice choice;
+	@Nullable
+	private Dialog choosing;
 	// Until it is asked about, sent or failed: a second tap does nothing.
 	private boolean sharing;
 	// What is chosen from, from the moment it is asked for; its sheet is
@@ -90,7 +137,9 @@ final class LibraryShare {
 	LibraryShare(@NonNull AppCompatActivity activity,
 			@NonNull ProjectHolds holds,
 			@NonNull NavigationManager navigation,
-			@NonNull Supplier<ProjectFile> open) {
+			@NonNull Supplier<ProjectFile> open,
+			@NonNull Consumer<ShaderEngine.ThumbnailCallback> camera) {
+		this.camera = camera;
 		this.activity = activity;
 		this.holds = holds;
 		projects = holds.projects();
@@ -101,12 +150,13 @@ final class LibraryShare {
 
 	/** Share file of the folder key, unless something is being shared. */
 	void share(@NonNull ProjectFile file, @Nullable String key) {
-		share(file, key, file.getPath());
+		share(file, key, file.getPath(), true);
 	}
 
-	// path: what of the project of file is shared.
+	// path: what of the project of file is shared. pictured: whether its
+	// picture is offered where it is what runs.
 	private void share(@NonNull ProjectFile file, @Nullable String key,
-			@NonNull ProjectPath path) {
+			@NonNull ProjectPath path, boolean pictured) {
 		if (isBusy()) {
 			return;
 		}
@@ -115,6 +165,7 @@ final class LibraryShare {
 		boolean library = projects.isLibrary(key);
 		float quality = file.getQuality();
 		ProjectPath running = project.running();
+		Shot shot = pictured && running != null ? new Shot(camera) : null;
 		project.share(UniformTable.builtins(), path,
 				projects.numbers(project, UniformTable.builtins()),
 				(shared, problem) -> shared(shared, problem, project.id(), library ||
@@ -123,7 +174,9 @@ final class LibraryShare {
 						shared != null && shared.entry().equals(running)
 								? quality
 								: 1f, file.isSingle() ? null
-								: more(key, shared)));
+								: more(key, shared),
+						shared != null && shared.entry().equals(running)
+								? shot : null));
 	}
 
 	/**
@@ -135,7 +188,7 @@ final class LibraryShare {
 		if (isBusy()) {
 			return false;
 		} else if (running != null) {
-			share(file, key, running);
+			share(file, key, running, false);
 		}
 		return true;
 	}
@@ -156,6 +209,13 @@ final class LibraryShare {
 	 */
 	void share(@NonNull String key, @NonNull List<ProjectPath> paths,
 			@NonNull String name) {
+		ProjectFile file = open.get();
+		share(key, paths, name, paths.size() == 1 && file != null &&
+				file.getProject().running() != null ? new Shot(camera) : null);
+	}
+
+	private void share(@NonNull String key, @NonNull List<ProjectPath> paths,
+			@NonNull String name, @Nullable Shot shot) {
 		if (isBusy()) {
 			return;
 		}
@@ -178,7 +238,9 @@ final class LibraryShare {
 							holds.release(project);
 							shared(shared, problem, key, root, library, shared != null
 									? quality(project, shared.entry()) : 1f,
-									more(key, shared));
+									more(key, shared), shared != null &&
+											runs(project, shared.entry())
+											? shot : null);
 						});
 				return;
 			}
@@ -226,7 +288,8 @@ final class LibraryShare {
 		sharing = true;
 		projects.share(whole, UniformTable.builtins(), (shared, problem) ->
 				shared(shared, problem, whole.key(), whole.name(), false, 1f,
-						whole.zip() == null ? more(whole.key(), shared) : null));
+						whole.zip() == null ? more(whole.key(), shared) : null,
+						null));
 	}
 
 	/**
@@ -286,16 +349,22 @@ final class LibraryShare {
 		boolean library = projects.isLibrary(key);
 		shared(needed, problem, key, library ? null : project.name(), library,
 				needed != null ? quality(project, needed.entry()) : 1f,
-				null);
+				null, null);
 	}
 
 	// What another folder runs at is known of what runs in the editor.
 	private float quality(@NonNull OpenProject project,
 			@Nullable ProjectPath entry) {
 		ProjectFile file = open.get();
+		return file != null && runs(project, entry) ? file.getQuality() : 1f;
+	}
+
+	// Whether entry of project is what the preview runs.
+	private boolean runs(@NonNull OpenProject project,
+			@Nullable ProjectPath entry) {
+		ProjectFile file = open.get();
 		return file != null && file.getProject() == project &&
-				entry != null && entry.equals(project.running())
-				? file.getQuality() : 1f;
+				entry != null && entry.equals(project.running());
 	}
 
 	private void show(@NonNull Asked asks, @NonNull OpenProject project,
@@ -397,6 +466,11 @@ final class LibraryShare {
 
 	/** Keep what is being chosen from for the screen made again. */
 	void save(@NonNull Bundle state) {
+		if (choice != null) {
+			state.putStringArray(CHOICE, new String[]{choice.key(),
+					choice.entry(), choice.picture()});
+			state.putBoolean(AS_TEXT, choice.text());
+		}
 		if (asked != null) {
 			state.putAll(asked.save(sheet != null ? sheet.ticked()
 					: asked.ticked()));
@@ -408,6 +482,16 @@ final class LibraryShare {
 	 * Any app can send one, so it ticks nothing hidden.
 	 */
 	void restore(@NonNull Bundle state, boolean own) {
+		// Any app's intent could name a file of ours, so only our own.
+		String[] choice = own ? state.getStringArray(CHOICE) : null;
+		if (choice != null && choice.length == 3 &&
+				new File(choice[2]).isFile()) {
+			Choice kept = new Choice(choice[0], choice[1], choice[2],
+					state.getBoolean(AS_TEXT));
+			ProjectPath entry = ProjectPath.of(kept.entry());
+			choose(kept, () -> share(kept.key(), List.of(entry),
+					entry.getFileName(), (Shot) null));
+		}
 		String[] choosing = state.getStringArray(CHOOSING);
 		List<String> ticked = state.getStringArrayList(TICKED);
 		if (choosing != null && choosing.length == 3 &&
@@ -431,12 +515,15 @@ final class LibraryShare {
 		if (sheet != null) {
 			sheet.dismiss();
 		}
+		if (choosing != null) {
+			choosing.dismiss();
+		}
 	}
 
 	// root: the name of the folder of key, or null.
 	private void shared(@Nullable Sharing shared, @Nullable Said problem,
 			@NonNull String key, @Nullable String root, boolean library, float quality,
-			@Nullable Bundle more) {
+			@Nullable Bundle more, @Nullable Shot shot) {
 		if (!answers()) {
 			return;
 		} else if (shared == null) {
@@ -446,11 +533,87 @@ final class LibraryShare {
 		String name = name(key, shared.entry(), root);
 		Runnable send = () -> send(shared, name, root, library, quality,
 				more);
-		if (shared.missing().isEmpty()) {
-			send.run();
-		} else {
-			ask(shared.missing(), List.of(), send);
+		Runnable code = () -> {
+			if (shared.missing().isEmpty()) {
+				send.run();
+			} else {
+				ask(shared.missing(), List.of(), send);
+			}
+		};
+		if (shot == null) {
+			code.run();
+			return;
 		}
+		sharing = true;
+		shot.then(png -> {
+			if (png == null) {
+				if (answers()) {
+					code.run();
+				}
+				return;
+			}
+			keep(png, name, file -> choose(new Choice(key,
+					shared.entry().toString(), file.getPath(),
+					isText(shared)), code));
+		});
+	}
+
+	// Whether shared goes out as text, else as a file.
+	private static boolean isText(@NonNull Sharing shared) {
+		String text = shared.text();
+		return text != null && NavigationManager.withTabs(text).length() <=
+				LONGEST_TEXT;
+	}
+
+	// Writes png among what is shared and tells the file, unless the screen
+	// is out of sight by then.
+	private void keep(@NonNull byte[] png, @NonNull String name,
+			@NonNull Consumer<File> told) {
+		projects.onLibrary(files -> {
+			try {
+				return new Written(Sharing.picture(new File(
+						activity.getCacheDir(), FOLDER), name, png,
+						System.currentTimeMillis()), null);
+			} catch (IOException e) {
+				return new Written(null, StoreProblem.said(e));
+			}
+		}, problem -> new Written(null, Said.told(problem)), written -> {
+			if (!answers()) {
+				return;
+			} else if (written.zip() == null) {
+				failed(written.problem());
+				return;
+			}
+			told.accept(written.zip());
+		});
+	}
+
+	// code: share the shader itself, as without a picture.
+	private void choose(@NonNull Choice of, @NonNull Runnable code) {
+		File picture = new File(of.picture());
+		Runnable discard = () -> {
+			choice = null;
+			Sharing.discard(picture);
+		};
+		CharSequence[] rows = {activity.getString(of.text()
+				? R.string.share_as_code : R.string.share_as_zip),
+				activity.getString(R.string.share_as_picture)};
+		choice = of;
+		choosing = new MaterialAlertDialogBuilder(activity)
+				.setTitle(R.string.share_shader)
+				.setItems(rows, (d, which) -> {
+					if (which == 0) {
+						discard.run();
+						code.run();
+					} else {
+						choice = null;
+						navigation.sharePicture(uri(picture));
+					}
+				})
+				.setNegativeButton(android.R.string.cancel,
+						(d, w) -> discard.run())
+				.setOnCancelListener(d -> discard.run())
+				.show();
 	}
 
 	// As the drawer calls it; root is the name of the project's folder of
@@ -487,10 +650,8 @@ final class LibraryShare {
 	private void send(@NonNull Sharing shared, @NonNull String name,
 			@Nullable String root, boolean library, float quality,
 			@Nullable Bundle more) {
-		String text = shared.text();
-		if (text != null && NavigationManager.withTabs(text).length() <=
-				LONGEST_TEXT) {
-			navigation.shareShader(text, more);
+		if (isText(shared)) {
+			navigation.shareShader(Objects.requireNonNull(shared.text()), more);
 			return;
 		}
 		sharing = true;
@@ -525,8 +686,13 @@ final class LibraryShare {
 	// says: what the sheet of apps says of it, or null.
 	void share(@NonNull File zip, @Nullable String says,
 			@Nullable Bundle more) {
-		navigation.shareArchive(FileProvider.getUriForFile(activity,
-				BuildConfig.APPLICATION_ID + ".share", zip), says, more);
+		navigation.shareArchive(uri(zip), says, more);
+	}
+
+	@NonNull
+	private Uri uri(@NonNull File file) {
+		return FileProvider.getUriForFile(activity,
+				BuildConfig.APPLICATION_ID + ".share", file);
 	}
 
 	// Nothing waits anymore; whether the screen is there to hear it.

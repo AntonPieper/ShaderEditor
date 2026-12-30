@@ -231,6 +231,18 @@ public class ShaderView extends GLSurfaceView {
 		super.surfaceDestroyed(holder);
 	}
 
+	/**
+	 * A PNG of the picture on the screen, or null where there is none; see
+	 * ShaderEngine.takePicture(). The answer comes on another thread.
+	 */
+	public void requestPicture(@NonNull ShaderEngine.ThumbnailCallback callback) {
+		if (surface) {
+			queueEvent(() -> engine.takePicture(callback));
+		} else {
+			callback.onThumbnail(null);
+		}
+	}
+
 	// Run on the GL thread before what pauses it or takes its surface.
 	private void keepState() {
 		if (surface) {

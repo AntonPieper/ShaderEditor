@@ -1097,6 +1097,7 @@ public final class ShaderEngine {
 		if (endLost()) {
 			device.bindFramebuffer(null);
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+			renderPipeline.nothingShown();
 			tellRate(rate.none());
 		}
 	}
@@ -1162,6 +1163,7 @@ public final class ShaderEngine {
 				!build.hasTargets()) {
 			inputs.release();
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+			renderPipeline.nothingShown();
 			if (watching.get() == null) {
 				stopWatching();
 			}
@@ -1594,6 +1596,7 @@ public final class ShaderEngine {
 		} else {
 			device.bindFramebuffer(null);
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+			renderPipeline.nothingShown();
 		}
 	}
 
@@ -1933,6 +1936,26 @@ public final class ShaderEngine {
 		if (requester != null) {
 			requester.run();
 		}
+	}
+
+	// GL thread, between frames. A PNG of the picture on the screen, at the
+	// surface's size, or null where the screen is empty. No frame is made
+	// for it, so nothing moves on; one that went straight to the screen is
+	// drawn once more into its texture, as for a thumbnail.
+	public void takePicture(@NonNull ThumbnailCallback callback) {
+		var build = shaders.current();
+		if (build != null) {
+			build.keepPicture();
+		}
+		int width = inputs.getSurfaceWidth();
+		int height = inputs.getSurfaceHeight();
+		var pixels = renderPipeline.readScreen(width, height);
+		if (pixels == null) {
+			callback.onThumbnail(null);
+			return;
+		}
+		host.thumbnailEncoder().execute(() -> callback.onThumbnail(
+				ShaderRenderPipeline.encodeScreen(pixels, width, height)));
 	}
 
 	// A picture that goes on from the one before, such as a simulation's,

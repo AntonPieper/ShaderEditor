@@ -548,7 +548,7 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 		});
 		share = new LibraryShare(activity, holds, navigationManager,
-				() -> files.file());
+				() -> files.file(), shaderViewManager::requestPicture);
 		undo = new RestartUndo(activity, shaderViewManager,
 				() -> open instanceof ProjectFile file ? file : null);
 		keptStates = new ShaderStates(activity, holds, shaderViewManager,

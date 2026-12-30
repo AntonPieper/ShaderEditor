@@ -7,6 +7,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -432,6 +433,56 @@ public class ShaderEngineTest {
 		// Bitmap to encode it with: the draws before that are what count.
 		assertThrows(RuntimeException.class, engine::answerThumbnails);
 		assertKept(seen, before);
+	}
+
+	@Test
+	public void aPictureIsOfTheScreenAtItsSize() {
+		var encoding = new ArrayList<Runnable>();
+		encoder = encoding::add;
+		// At half the quality: the picture is as large as the screen, and
+		// what the shader drew is copied, not drawn again.
+		engine.setPlan(prepare("main.frag", TIME), .5f, "main.frag", null);
+		engine.drawFrame();
+		now += SECOND;
+		engine.drawFrame();
+		int before = device.draws.size();
+		engine.takePicture(png -> {
+		});
+		assertEquals(before + 1, device.draws.size());
+		assertEquals("8x4", device.draws.get(before).viewport());
+		assertEquals(1, encoding.size());
+	}
+
+	@Test
+	public void aPictureOfAFrameOnlyOnTheScreenIsOfTheFrameSeen() {
+		var encoding = new ArrayList<Runnable>();
+		encoder = encoding::add;
+		run(TIME);
+		now += SECOND;
+		engine.drawFrame();
+		var seen = device.draws.get(device.draws.size() - 1);
+		int before = device.draws.size();
+		engine.takePicture(png -> {
+		});
+		// Drawn again into its texture with the same inputs, then copied.
+		assertEquals(before + 2, device.draws.size());
+		var again = device.draws.get(before);
+		assertEquals(seen.program(), again.program());
+		assertArrayEquals(seen.uniforms().get("time"),
+				again.uniforms().get("time"), 0f);
+		// Once: the texture holds it now.
+		engine.takePicture(png -> {
+		});
+		assertEquals(before + 3, device.draws.size());
+	}
+
+	@Test
+	public void noPictureIsTakenOfAnEmptyScreen() {
+		engine.drawFrame();
+		var answers = new ArrayList<byte[]>();
+		engine.takePicture(answers::add);
+		assertEquals(1, answers.size());
+		assertNull(answers.get(0));
 	}
 
 	// A simulation's first frame is often black: its picture is taken once
