@@ -2601,12 +2601,12 @@ public final class LibraryScreen implements ShaderScreen {
 			public void onOpening(
 					@Nullable ProjectFileManager.Opening opening) {
 				if (opening != null) {
-					shaderViewManager.awaitOpening(opening,
-							LibraryScreen.this::showOpenTitle);
+					shaderViewManager.awaitOpening(opening);
 				} else {
 					shaderViewManager.endOpening();
-					showOpenTitle();
 				}
+				// The name of what is tapped, or again of what shows.
+				showOpenTitle();
 			}
 
 			// The shader is saved from the text the editor has.

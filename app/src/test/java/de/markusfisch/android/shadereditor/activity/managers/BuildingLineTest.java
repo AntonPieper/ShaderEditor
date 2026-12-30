@@ -243,11 +243,14 @@ public class BuildingLineTest {
 		hold(read);
 		int before = engine().requested();
 		tap("two.frag");
-		Shadows.shadowOf(Looper.getMainLooper())
-				.idleFor(Duration.ofMillis(299));
+		// Not by after(), which waits for the thread held. The new name is
+		// drawn first, and a frame moves the clock.
+		var main = Shadows.shadowOf(Looper.getMainLooper());
+		main.idle();
+		main.idleFor(Duration.ofMillis(
+				tapped + 299 - SystemClock.uptimeMillis()));
 		assertLine("58 fps");
-		Shadows.shadowOf(Looper.getMainLooper())
-				.idleFor(Duration.ofMillis(1));
+		main.idleFor(Duration.ofMillis(1));
 		assertLine(building());
 		assertEquals(1, announced());
 		read.countDown();
@@ -505,6 +508,7 @@ public class BuildingLineTest {
 	private void tap(String name) {
 		ProjectFileManager files = ReflectionHelpers.getField(
 				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		tapped = SystemClock.uptimeMillis();
 		files.open(files.key(), ProjectPath.parse(name).value(), false);
 	}
 

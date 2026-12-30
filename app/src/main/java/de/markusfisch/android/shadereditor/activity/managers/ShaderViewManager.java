@@ -513,15 +513,13 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	}
 
 	/**
-	 * A shader tapped is read: it is said to be built from now on, after
-	 * named has shown its name. Tapped again, it is the same opening.
+	 * A shader tapped is read: it is said to be built from now on. Tapped
+	 * again, it is the same opening.
 	 */
-	void awaitOpening(@NonNull ProjectFileManager.Opening opening,
-			@NonNull Runnable named) {
+	void awaitOpening(@NonNull ProjectFileManager.Opening opening) {
 		if (!opening.equals(tapped)) {
 			tapped = opening;
 			opened.untold = true;
-			named.run();
 			await();
 		}
 	}
