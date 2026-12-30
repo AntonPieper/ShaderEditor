@@ -10,6 +10,7 @@ import org.robolectric.shadows.ShadowLooper;
 import android.graphics.Canvas;
 import android.graphics.Bitmap;
 import android.os.SystemClock;
+import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -177,6 +178,52 @@ public class JumpSidewaysTest {
 				ReflectionHelpers.ClassParameter.from(boolean.class, false));
 		Document.Selection word = document.selection();
 		touch(MotionEvent.ACTION_MOVE, 61, middle(0), at + 100);
+		assertEquals(word, document.selection());
+	}
+
+	private void mouse(int action, float x, float y, long at) {
+		MotionEvent event = MotionEvent.obtain(at, at, action, x, y, 0);
+		event.setSource(InputDevice.SOURCE_MOUSE);
+		view.onTouchEvent(event);
+		event.recycle();
+	}
+
+	private void click(float x, float y, long at) {
+		mouse(MotionEvent.ACTION_DOWN, x, y, at);
+		mouse(MotionEvent.ACTION_UP, x, y, at + 20);
+	}
+
+	@Test
+	public void aClickOnAnEmptyLineShowsTheCaret() {
+		click(300, middle(2), SystemClock.uptimeMillis());
+		assertEquals(0, view.getScrollX());
+		assertEquals(2, document.text().lineOf(document.selection().head()));
+	}
+
+	// The view stays while the button is down.
+	@Test
+	public void aMouseDragFromAnEmptyLineSelectsUpToThePointer() {
+		long at = SystemClock.uptimeMillis();
+		mouse(MotionEvent.ACTION_DOWN, 300, middle(2), at);
+		assertEquals(400, view.getScrollX());
+		mouse(MotionEvent.ACTION_MOVE, 100, middle(1), at + 100);
+		mouse(MotionEvent.ACTION_UP, 100, middle(1), at + 120);
+		assertEquals(400, view.getScrollX());
+		assertEquals(1, document.text().lineOf(document.selection().head()));
+	}
+
+	// The first click moves the view: the second is still on its place,
+	// and a tremble keeps what it selected.
+	@Test
+	public void aDoubleClickKeepsItsPlaceWhereTheViewMoved() {
+		long at = SystemClock.uptimeMillis();
+		click(60, middle(0), at);
+		assertEquals(0, view.getScrollX());
+		mouse(MotionEvent.ACTION_DOWN, 60, middle(0), at + 100);
+		Document.Selection word = document.selection();
+		assertEquals(TEXT.indexOf('\n'), word.end());
+		mouse(MotionEvent.ACTION_MOVE, 61, middle(0), at + 120);
+		mouse(MotionEvent.ACTION_UP, 61, middle(0), at + 140);
 		assertEquals(word, document.selection());
 	}
 }
