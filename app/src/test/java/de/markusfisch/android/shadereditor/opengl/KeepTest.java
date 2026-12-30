@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -70,6 +71,16 @@ public class KeepTest extends StateFixture {
 		@Override
 		public boolean isReadOnly() {
 			return readOnly;
+		}
+
+		@Override
+		public int running() {
+			return 1;
+		}
+
+		@Override
+		public boolean isFull() {
+			return full;
 		}
 
 		@Override
@@ -747,6 +758,17 @@ public class KeepTest extends StateFixture {
 		assertThrows(IOException.class, () -> keep.goBack(way, 1));
 		assertEquals(turn, keep.turn());
 		assertArrayEquals(new byte[]{2}, keep.get("a\n"));
+	}
+
+	@Test
+	public void aStateNeverWrittenSaysHowMuchRoomItLacks() throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		storage.full = true;
+		take(keep, new byte[]{1, 2, 3});
+		var lacking = assertThrows(KeptStore.NoRoom.class,
+				() -> keep.pin(1, Set.of("a\n"), "Pond"));
+		assertEquals(3, lacking.bytes);
 	}
 
 	@Test

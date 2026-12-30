@@ -64,6 +64,11 @@ public final class Keep {
 
 		void undo() throws IOException;
 
+		// Whether there is no room to write what runs.
+		default boolean isFull() throws IOException {
+			return false;
+		}
+
 		// See KeptStore: the last seconds of the state that runs.
 		default List<byte[]> seconds() throws IOException {
 			return List.of();
@@ -1597,6 +1602,13 @@ public final class Keep {
 				write();
 				synchronized (this) {
 					if (unwritten || values == null) {
+						if (storage.isFull()) {
+							long bytes = 0;
+							for (byte[] all : held.values()) {
+								bytes += all.length;
+							}
+							throw new KeptStore.NoRoom(bytes);
+						}
 						throw new IOException("what runs is not written");
 					}
 				}

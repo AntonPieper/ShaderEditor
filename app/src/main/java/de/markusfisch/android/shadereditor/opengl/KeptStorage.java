@@ -91,6 +91,11 @@ public final class KeptStorage implements Keep.Storage {
 	}
 
 	@Override
+	public boolean isFull() throws IOException {
+		return store().isFull();
+	}
+
+	@Override
 	public void undo() throws IOException {
 		store().undo(shader);
 	}

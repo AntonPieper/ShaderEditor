@@ -22,6 +22,8 @@ import org.robolectric.annotation.Config;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -319,7 +321,7 @@ public class StatesGoneToTest extends StateFixture {
 		assertTrue(engine.keepNow(run.keep));
 		run.keep.settle();
 
-		var taken = arrive(sent, false);
+		var taken = arrive(sent);
 		assertTrue(taken.added());
 		goTo(taken.number());
 		assertTexels("rgba8", first, shown());
@@ -340,13 +342,22 @@ public class StatesGoneToTest extends StateFixture {
 		assertTrue(engine.keepNow(run.keep));
 		SharedState.Outgoing sent = run.keep.pin(1,
 				engine.keptNames(run.keep), "Sent");
+		// As it came from elsewhere: nothing of it is in the store that is
+		// cleared.
+		Map<KeptStore.Value, byte[]> bytes = new HashMap<>();
+		for (KeptStore.Value value : sent.values().values()) {
+			bytes.put(value, TestStores.picture(sent, value));
+		}
+		sent.pinned().release();
 		leave();
 		// What that run still writes is written before it is cleared.
 		run.keep.settle();
 		TestStores.clear(folder.getRoot(), MAIN);
 		// Nothing runs the new shader before its state is there: a run would
 		// write a state of its own, sooner or later.
-		var taken = arrive(sent, true);
+		KeptStore store = shader().store();
+		var taken = store.arrive(store.open(MAIN), sent.values(), bytes::get,
+				sent.name(), null, true);
 		assertEquals(1, taken.number());
 		run = new Run(new Keep(storage()));
 		run.keep.forget();
@@ -354,7 +365,7 @@ public class StatesGoneToTest extends StateFixture {
 		assertTexels("rgba8", first, shown());
 	}
 
-	private KeptStore.Arrived arrive(SharedState.Outgoing sent, boolean fresh)
+	private KeptStore.Arrived arrive(SharedState.Outgoing sent)
 			throws IOException {
 		KeptStore store = shader().store();
 		return store.arrive(store.open(MAIN), sent.values(), value -> {
@@ -363,7 +374,7 @@ public class StatesGoneToTest extends StateFixture {
 			} catch (IOException e) {
 				return null;
 			}
-		}, sent.name(), null, fresh);
+		}, sent.name(), null, false);
 	}
 
 	// The phone is full: the state is left all the same, and what could not

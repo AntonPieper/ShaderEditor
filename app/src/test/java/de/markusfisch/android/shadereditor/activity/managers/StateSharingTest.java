@@ -545,10 +545,54 @@ public class StateSharingTest {
 		assertEquals(before, activity.getRequestedOrientation());
 	}
 
+	// Android ends the screen but not the process ("Don't keep activities"):
+	// it goes on as over a turn.
 	@Test
-	public void cancelledInTheLastStepNoStateComesOfIt() throws Exception {
+	public void theScreenEndedByAndroidWhileItIsWrittenItIsSent()
+			throws Exception {
+		var done = startSending();
+		done.run();
+		assertTrue(isWriting());
+		world.restore();
+		settle();
+		assertSent();
+	}
+
+	// In its last step there is no more Cancel.
+	@Test
+	public void theLastStepHasNoCancel() throws Exception {
 		File zip = shared();
 		keep(new byte[]{2});
+		goingToIt(zip);
+		assertNoDialog();
+		var went = world.view.done;
+		world.view.hold = false;
+		went.run();
+		settle();
+		assertEquals("State added: Pond 2", message());
+	}
+
+	// Dark mode just as the state is in the store: the new screen says and
+	// offers what the one before would have, and has no Cancel for it.
+	@Test
+	public void turnedAsItArrivedUndoTakesItBack() throws Exception {
+		File zip = shared();
+		keep(new byte[]{2});
+		goingToIt(zip);
+		world.turn();
+		world.until(() -> world.activity().findViewById(
+				com.google.android.material.R.id.snackbar_text) != null);
+		settle();
+		assertNoDialog();
+		assertEquals("State added: Pond 2", message());
+		action().performClick();
+		settle();
+		assertEquals(1, states().size());
+		assertEquals(1, kept().running(open()));
+	}
+
+	// The state of zip is in the store; going to it is held.
+	private void goingToIt(File zip) {
 		world.view.hold = true;
 		send(zip);
 		world.until(() -> world.view.done != null);
@@ -556,32 +600,37 @@ public class StateSharingTest {
 		world.view.done = null;
 		settled.run();
 		world.until(() -> world.view.done != null);
-		var went = world.view.done;
-		cancel("Taking in the state…");
-		world.view.hold = false;
-		went.run();
-		settle();
-		assertEquals(1, states().size());
-		assertEquals(1, kept().running(open()));
-		assertNothingUnpacked();
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+	}
+
+	private static void assertNoDialog() {
+		var dialog = ShadowDialog.getLatestDialog();
+		assertTrue(dialog == null || !dialog.isShowing());
+	}
+
+	@Test
+	public void neverWrittenWithoutRoomItSaysHowMuch() throws Exception {
+		startPond();
+		world.view.noRoom = 4_600_000;
+		press(2);
+		assertEquals("Not shared: it needs 5 MB of free space", message());
+		assertStays();
 	}
 
 	@Test
 	public void whatAKilledProcessLeftGoesAtTheNextStart() throws Exception {
 		File cache = RuntimeEnvironment.getApplication().getCacheDir();
 		File old = new File(cache, "share/1000");
-		File aside = new File(cache, "share/state-1");
 		File fresh = new File(cache, "share/2000");
 		File unzip = new File(cache, "unzip/x-0");
-		for (File each : new File[]{old, aside, fresh, unzip}) {
+		for (File each : new File[]{old, fresh, unzip}) {
 			assertTrue(each.mkdirs());
 			Files.write(new File(each, "x").toPath(), new byte[9]);
 		}
 		assertTrue(old.setLastModified(1000));
 		ReflectionHelpers.setStaticField(Leftovers.class, "swept", false);
 		world.start("Pond/main.frag");
-		world.until(() -> !old.exists() && !aside.exists() &&
-				!unzip.exists());
+		world.until(() -> !old.exists() && !unzip.exists());
 		assertTrue(fresh.exists());
 	}
 
@@ -768,9 +817,7 @@ public class StateSharingTest {
 	}
 
 	private Object job() {
-		return StateWorld.field(StateWorld.field(StateWorld.field(
-				StateWorld.field(world.library(), "share"), "sending"),
-				"model"), "job");
+		return ReflectionHelpers.getStaticField(StateSending.class, "job");
 	}
 
 	private void rounds() {

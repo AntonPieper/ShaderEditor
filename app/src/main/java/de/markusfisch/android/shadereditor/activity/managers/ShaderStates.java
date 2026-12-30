@@ -601,7 +601,9 @@ public final class ShaderStates {
 		view.onKept(shader.keep, () -> out[0] = shader.keep.pin(number,
 				view.keptNames(shader.keep), name), problem -> {
 			if (!(problem instanceof KeptStore.TooLarge large)) {
-				job.pinned(out[0]);
+				job.pinned(out[0], problem instanceof KeptStore.NoRoom full
+						? Said.of(Said.Kind.NEEDS_ROOM,
+						(full.bytes + 999_999) / 1_000_000) : null);
 			} else if (!job.isCancelled()) {
 				job.cancel();
 				// A turn may have come while it was measured.
@@ -723,14 +725,6 @@ public final class ShaderStates {
 			shoot(keep, store, open);
 		}
 		view.onKept(keep, keep::settle, unwritten -> {
-			if (zip.isCancelled()) {
-				holds.release(project);
-				done.run();
-				if (!destroyed && arrival.added()) {
-					onlyShader(arrival);
-				}
-				return;
-			}
 			if (destroyed || unwritten != null) {
 				holds.release(project);
 				if (!destroyed) {
@@ -748,7 +742,7 @@ public final class ShaderStates {
 				long whole = all;
 				long[] kept = {0};
 				try {
-					arrived = store.arrive(open, arrival.values(), value -> {
+					arrived = zip.added(store.arrive(open, arrival.values(), value -> {
 						// Without its bytes it is not added at all.
 						if (zip.isCancelled()) {
 							return null;
@@ -757,7 +751,7 @@ public final class ShaderStates {
 						zip.kept(kept[0], whole);
 						return state.bytes(value);
 					},
-							own, tile(state.shot()), arrival.added());
+							own, tile(state.shot()), arrival.added()));
 					// Given up as the last of it was written.
 					if (zip.isCancelled() && arrived.added()) {
 						store.remove(open, arrived.number());
@@ -765,6 +759,8 @@ public final class ShaderStates {
 					if (arrived.added() && arrived.number() == arrived.ran()) {
 						keep.forget();
 					}
+					// It is in: at 100 there is no more to cancel.
+					zip.kept(whole, whole);
 				} catch (IOException | OutOfMemoryError e) {
 					arrived = null;
 				}
@@ -795,7 +791,7 @@ public final class ShaderStates {
 						goToArrived(project, arrival, keep, store, open,
 								result, result.name() != null ? result.name()
 										: result.number() == 1 ? stem
-										: stem + " " + result.number(), stem, zip,
+										: stem + " " + result.number(), stem,
 								done);
 					}
 				});
@@ -807,8 +803,7 @@ public final class ShaderStates {
 			@NonNull Projects.Arrival arrival, @NonNull Keep keep,
 			@NonNull KeptStore store, @NonNull KeptStore.Open open,
 			@NonNull KeptStore.Arrived arrived, @NonNull String name,
-			@NonNull String stem, @NonNull Unzip zip,
-			@NonNull Runnable done) {
+			@NonNull String stem, @NonNull Runnable done) {
 		view.onKept(keep, () -> {
 			try {
 				keep.goTo(arrived.number());
@@ -821,19 +816,6 @@ public final class ShaderStates {
 			}
 		}, problem -> {
 			ShaderStates screen = model.screen;
-			if (problem == null && zip.isCancelled() && screen != null) {
-				// In its last step.
-				screen.view.onKept(keep, () -> takeBack(keep, arrived), left -> {
-					done.run();
-					holds.release(project);
-					if (left != null) {
-						failed();
-					} else if (arrival.added() && !destroyed) {
-						onlyShader(arrival);
-					}
-				});
-				return;
-			}
 			done.run();
 			holds.release(project);
 			if (problem != null) {
