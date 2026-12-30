@@ -1754,7 +1754,6 @@
 	<string name="said_tiles_too_many">%1$s has %2$s pixels, and each is a tile here: at most %3$s, make it smaller with size= or scale=</string>
 	<string name="said_sound_mic">A sound cannot read micAmplitude: the microphone would hear it; read it in a pass of the picture</string>
 	<string name="said_sound_camera">A sound cannot read the camera, remove %1$s</string>
-	<string name="said_input_unused">%1$s has an input but the shader does not use it, so nothing is bound to it</string>
 	<string name="said_not_a_strip">%1$s is %2$s, but a samplerCube reads a strip of six square faces, six times as wide as high</string>
 	<string name="said_image_too_large">%1$s is %2$s, larger than %3$s, the largest texture this device supports</string>
 	<string name="said_faces_too_large">%1$s has faces of %2$s, larger than %3$s, the largest cubemap face this device supports</string>
@@ -1944,7 +1943,7 @@
 	<string name="said_loop_in_fragment">The loop of a pass is said in its fragment shader, move this line to %1$s</string>
 	<string name="said_not_vertex">defines no %1$s, so it cannot be the vertex shader of %2$s</string>
 	<string name="said_says_no_draw">%1$s does not say what it draws: add %2$s points vertices=1000 blend=add</string>
-	<string name="said_needs_blend">Without blend= a later version draws what is nearer over what is behind; this one needs blend=add or blend=mix</string>
+	<string name="said_needs_blend">Write blend=add or blend=mix in this line</string>
 	<string name="said_blend_whole">blend=%1$s into whole numbers is not possible</string>
 	<string name="said_blend_float">blend=%1$s into a 32-bit float target is not possible; write format=%2$s in %3$s</string>
 	<string name="said_not_sound_shader">%1$s is not a shader; name one that writes a sample into each pixel</string>

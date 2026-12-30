@@ -444,7 +444,6 @@ public final class SaidWords {
 			case TILES_TOO_MANY -> R.string.said_tiles_too_many;
 			case SOUND_MIC -> R.string.said_sound_mic;
 			case SOUND_CAMERA -> R.string.said_sound_camera;
-			case INPUT_UNUSED -> R.string.said_input_unused;
 			case NOT_A_STRIP -> R.string.said_not_a_strip;
 			case IMAGE_TOO_LARGE -> R.string.said_image_too_large;
 			case FACES_TOO_LARGE -> R.string.said_faces_too_large;

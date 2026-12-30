@@ -53,7 +53,7 @@ public class NewPassTest {
 		texts.put(path("main.frag"), main);
 		texts.put(path("song.frag"), ES1);
 		texts.put(path("blur.frag"), NewPass.of("blur.frag", "main.frag",
-				main));
+				main, 0));
 		Preparation built = Preparation.prepare(at -> texts.containsKey(at)
 				? new ProjectFiles.Content(texts.get(at).getBytes(
 						StandardCharsets.UTF_8), "r")
@@ -96,7 +96,7 @@ public class NewPassTest {
 				.contains("texture2D(a, uv)"));
 		assertTrue(builds("b.frag", "a.frag", ES3.replace("\n", "\r\n"))
 				.contains("texture(a, uv)"));
-		assertTrue(NewPass.of("b.frag", "a.frag", "").contains("texture2D"));
+		assertTrue(NewPass.of("b.frag", "a.frag", "", 0).contains("texture2D"));
 	}
 
 	// Nor a word of the text itself.
@@ -125,7 +125,7 @@ public class NewPassTest {
 
 	// The pass reads the shader of the same frame, and nothing else runs.
 	private static String builds(String path, String reads, String text) {
-		String pass = NewPass.of(path, reads, text);
+		String pass = NewPass.of(path, reads, text, 0);
 		Map<ProjectPath, String> texts = new HashMap<>();
 		texts.put(path(path), pass);
 		texts.put(path(reads), text);

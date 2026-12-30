@@ -54,35 +54,21 @@ public class PlanBindingsTest {
 		assertEquals("apple", apple.sampler().name());
 		assertEquals(0, apple.sampler().unit());
 		assertEquals(Sampling.IMAGE, apple.sampling());
-		assertTrue(bindings.warnings.isEmpty());
 	}
 
+	// As Add to shader writes it, before the shader reads it.
 	@Test
-	public void warnsAboutADeclaredInputTheShaderDoesNotUse() {
+	public void anInputNotReadYetIsBoundToNothing() {
 		var bindings = bindings(lines(
 						"#pragma se input \"a.png\"",
 						"uniform sampler2D used;",
-						"#pragma se input \"b.png\"",
-						"uniform sampler2D unused;",
+						"#pragma se input self frame=previous",
+						"uniform sampler2D backbuffer;",
 						MAIN),
 				"used");
 		assertEquals(List.of(path("a.png")),
 				new ArrayList<>(bindings.imagePaths()));
-		assertEquals(List.of(new ProjectDiagnostic(Severity.WARNING,
-						"unused has an input but the shader does not use it, " +
-								"so nothing is bound to it", path("main.frag"), 3)),
-				bindings.warnings);
-	}
-
-	@Test
-	public void doesNotWarnAboutWhatALibraryBringsUnused() {
-		var plan = plan("main.frag", lines("#include \"a.glsl\"", MAIN),
-				"a.glsl", lines("#pragma se input \"a.png\"",
-						"uniform sampler2D a;"),
-				"a.png", PNG);
-		assertEquals(1, plan.passes().get(0).inputs().size());
-		assertEquals(List.of(), PlanBindings.of(plan, 0, List.of(),
-				text(plan)).warnings);
+		assertEquals(1, bindings.images.size());
 	}
 
 	@Test
@@ -125,7 +111,6 @@ public class PlanBindingsTest {
 		assertEquals(2, bindings.camera.unit());
 		assertEquals(new Sampling(Filter.LINEAR, Filter.LINEAR, Mipmap.NONE,
 				Wrap.CLAMP, Wrap.CLAMP), bindings.cameraSampling);
-		assertTrue(bindings.warnings.isEmpty());
 	}
 
 	@Test

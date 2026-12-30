@@ -238,9 +238,8 @@ public class PassVertexTest {
 				"what it draws: add #pragma se draw points vertices=1000 blend=add"),
 				messages(prepare(files, "main.frag")));
 		files.put("main.vert", vertex("#pragma se draw points vertices=5"));
-		assertEquals(List.of("ERROR main.vert:2 Without blend= a later " +
-				"version draws what is nearer over what is behind; this " +
-				"one needs blend=add or blend=mix"),
+		assertEquals(List.of("ERROR main.vert:2 Write blend=add or " +
+				"blend=mix in this line"),
 				messages(prepare(files, "main.frag")));
 		files.put("main.vert", vertex("#pragma se draw points vertices=5 " +
 				"blend=add", "#pragma se pass scale=0.5"));

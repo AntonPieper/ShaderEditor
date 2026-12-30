@@ -1700,7 +1700,6 @@
 	<string name="said_tiles_too_many">%1$s 有 %2$s 像素，这里每个像素是一个图块：最多 %3$s，请用 size= 或 scale= 缩小</string>
 	<string name="said_sound_mic">声音不能读取 micAmplitude：麦克风会听到它；请在画面的通道中读取</string>
 	<string name="said_sound_camera">声音不能读取相机，请移除 %1$s</string>
-	<string name="said_input_unused">%1$s 有输入，但着色器没有使用它，所以没有绑定任何内容</string>
 	<string name="said_not_a_strip">%1$s 为 %2$s，但 samplerCube 读取由六个正方形面组成的长条，宽是高的六倍</string>
 	<string name="said_image_too_large">%1$s 为 %2$s，大于此设备支持的最大纹理 %3$s</string>
 	<string name="said_faces_too_large">%1$s 的每个面为 %2$s，大于此设备支持的最大立方体贴图面 %3$s</string>
@@ -1889,7 +1888,7 @@
 	<string name="said_loop_in_fragment">通道的循环在其片段着色器中声明，请将此行移到 %1$s</string>
 	<string name="said_not_vertex">没有定义 %1$s，因此不能作为 %2$s 的顶点着色器</string>
 	<string name="said_says_no_draw">%1$s 未说明绘制什么：请添加 %2$s points vertices=1000 blend=add</string>
-	<string name="said_needs_blend">不写 blend= 时，以后的版本会让近处覆盖远处；当前版本需要 blend=add 或 blend=mix</string>
+	<string name="said_needs_blend">请在这一行写上 blend=add 或 blend=mix</string>
 	<string name="said_blend_whole">无法以 blend=%1$s 混合到整数</string>
 	<string name="said_blend_float">无法以 blend=%1$s 混合到 32 位浮点目标；请在 %3$s 中写 format=%2$s</string>
 	<string name="said_not_sound_shader">%1$s 不是着色器；请指定一个向每个像素写入采样的着色器</string>

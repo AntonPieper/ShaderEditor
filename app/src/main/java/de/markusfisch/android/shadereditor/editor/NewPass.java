@@ -16,12 +16,15 @@ public final class NewPass {
 
 	/**
 	 * Of the file at path, which reads the one at reads, whose text is
-	 * text; beside it, it runs instead of it, with its sound.
+	 * text; beside it, it runs instead of it, with its sound. It is written
+	 * in the version of the vertex shader beside it (versionBeside), else,
+	 * where that is 0, in that of the file read.
 	 */
-	public static String of(String path, String reads, String text) {
+	public static String of(String path, String reads, String text,
+			int beside) {
 		List<String> lines = SourceText.lines(text);
 		PreprocessorScan scan = PreprocessorScan.scan(lines, null);
-		int version = CompiledSource.version(scan);
+		int version = beside > 0 ? beside : CompiledSource.version(scan);
 		boolean es3 = version >= 300;
 		String head = (es3
 				? "#version " + version + " es\n\nprecision highp float;\n"
