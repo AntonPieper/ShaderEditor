@@ -91,7 +91,8 @@ public class ShareSheetTest {
 		});
 		until("the library", () -> projects.libraryKey() != null);
 		share = new LibraryShare(activity, holds,
-				new NavigationManager(activity), () -> null);
+				new NavigationManager(activity), () -> null,
+				new NoPreview());
 	}
 
 	private static BottomSheetDialog sheet() {
@@ -204,7 +205,8 @@ public class ShareSheetTest {
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 
 		LibraryShare again = new LibraryShare(activity, holds,
-				new NavigationManager(activity), () -> null);
+				new NavigationManager(activity), () -> null,
+				new NoPreview());
 		again.restore(state, true);
 		BottomSheetDialog sheet = sheet();
 		assertFalse(((CheckBox) row(sheet, "a.txt")).isChecked());

@@ -1,0 +1,398 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static de.markusfisch.android.shadereditor.Screens.until;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Looper;
+import android.view.View;
+import android.widget.ListView;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.util.Consumer;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Projects;
+
+// What Share asks of the shader that runs, at the largest text of a small
+// screen.
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class, qualifiers = "w360dp-h640dp",
+		fontScale = 2f)
+public class ShareChoiceTest {
+	private static final ProjectPath TIDE = ProjectPath.of("Low tide.frag");
+	private static final String TEXT = "void main() {}\n";
+
+	private AppCompatActivity activity;
+	private Projects projects;
+	private ProjectHolds holds;
+	private LibraryShare share;
+	private ProjectFile file;
+	private ProjectFile.Listener listener;
+	// What the preview shows, and how often it was asked for.
+	private byte[] onScreen;
+	private int shots;
+	// What the preview is given to draw.
+	private ProjectHolds.Picture drawn;
+
+	@Rule
+	public final Screens screens = new Screens();
+
+	@Before
+	public void open() throws ReflectiveOperationException, IOException {
+		Field field = Projects.class.getDeclaredField("libraryId");
+		field.setAccessible(true);
+		field.set(null, null);
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		activity = controller.setup().get();
+		projects = new Projects(activity);
+		holds = new ProjectHolds(new ProjectHolds.Shared(projects, 0));
+		boolean[] opened = {false};
+		projects.openLibrary(library -> {
+			holds.hold(library.project());
+			holds.release(library.project());
+			opened[0] = true;
+		});
+		until("the library", () -> opened[0] &&
+				projects.libraryKey() != null);
+		write(TIDE, TEXT);
+		write(ProjectPath.of("other.frag"), "void main() { }\n");
+		OpenProject[] project = {null};
+		holds.look(projects.libraryKey(), it -> project[0] = it.project());
+		until("the project", () -> project[0] != null);
+		project[0].runThisFile(TIDE);
+		boolean[] loaded = {false};
+		project[0].load(TIDE, TEXT.length(), problem -> loaded[0] = true);
+		until("the file", () -> loaded[0]);
+		listener = (ProjectFile.Listener) Proxy.newProxyInstance(
+				ProjectFile.Listener.class.getClassLoader(),
+				new Class<?>[]{ProjectFile.Listener.class},
+				(proxy, method, args) -> null);
+		file = new ProjectFile(activity, project[0], TIDE, false, () -> true,
+				listener);
+		var png = new ByteArrayOutputStream();
+		Bitmap.createBitmap(3, 5, Bitmap.Config.ARGB_8888)
+				.compress(Bitmap.CompressFormat.PNG, 100, png);
+		onScreen = png.toByteArray();
+		drawn = holds.picture(project[0], TIDE);
+		share = screen();
+	}
+
+	private LibraryShare screen() {
+		return screen(taken -> {
+			byte[] now = onScreen;
+			taken.accept(now == null ? null : () -> now);
+		});
+	}
+
+	private LibraryShare screen(
+			Consumer<Consumer<ShaderEngine.Screenshot>> camera) {
+		return new LibraryShare(activity, holds,
+				new NavigationManager(activity), () -> file,
+				new LibraryShare.Preview() {
+					@Override
+					public String key() {
+						return projects.libraryKey();
+					}
+
+					@Override
+					public ProjectHolds.Picture picture() {
+						return drawn;
+					}
+
+					@Override
+					public void take(Object picture,
+							Consumer<ShaderEngine.Screenshot> taken) {
+						++shots;
+						camera.accept(taken);
+					}
+				});
+	}
+
+	private void write(ProjectPath path, String text) {
+		boolean[] done = {false};
+		projects.change(projects.libraryKey(), store -> store.write(
+				path, text.getBytes(StandardCharsets.UTF_8), null), change -> {
+			assertTrue(change instanceof ProjectStore.Done);
+			done[0] = true;
+		});
+		until("the file written", () -> done[0]);
+	}
+
+	private static AlertDialog choice() {
+		until("the choice", () -> ShadowDialog.getLatestDialog() != null &&
+				ShadowDialog.getLatestDialog().isShowing());
+		return (AlertDialog) ShadowDialog.getLatestDialog();
+	}
+
+	private static List<String> rows(AlertDialog dialog) {
+		ListView list = dialog.getListView();
+		List<String> rows = new ArrayList<>();
+		for (int i = 0; i < list.getAdapter().getCount(); ++i) {
+			rows.add(list.getAdapter().getItem(i).toString());
+		}
+		return rows;
+	}
+
+	private static void tap(AlertDialog dialog, int row) {
+		ListView list = dialog.getListView();
+		list.performItemClick(null, row, row);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	private Intent sent() {
+		Intent[] started = {null};
+		until("what was started", () -> (started[0] = Shadows.shadowOf(activity)
+				.getNextStartedActivity()) != null);
+		return started[0].getParcelableExtra(Intent.EXTRA_INTENT);
+	}
+
+	private File[] shared() {
+		File[] folders = new File(activity.getCacheDir(), "share").listFiles();
+		return folders != null ? folders : new File[0];
+	}
+
+	// Until what was asked to be written and removed is.
+	private static void behind() {
+		var done = new CountDownLatch(1);
+		LibraryShare.BEHIND.execute(done::countDown);
+		until("the files behind", done);
+	}
+
+	@Test
+	public void thePictureGoesOutUnderTheShadersName() throws IOException {
+		share.share(file, projects.libraryKey());
+		assertEquals(1, shots);
+		AlertDialog dialog = choice();
+		assertEquals(List.of(activity.getString(R.string.share_as_code),
+				activity.getString(R.string.share_as_picture)), rows(dialog));
+		tap(dialog, 1);
+		Intent intent = sent();
+		assertEquals("image/png", intent.getType());
+		assertTrue((intent.getFlags() &
+				Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
+		Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+		assertEquals("Low tide.png", uri.getLastPathSegment());
+		try (InputStream in = activity.getContentResolver()
+				.openInputStream(uri)) {
+			assertArrayEquals(onScreen, in.readAllBytes());
+		}
+		assertFalse(dialog.isShowing());
+	}
+
+	@Test
+	public void theCodeGoesOutAsItDid() {
+		share.share(file, projects.libraryKey());
+		tap(choice(), 0);
+		assertEquals(TEXT, sent().getStringExtra(Intent.EXTRA_TEXT));
+		// Its picture is not kept.
+		behind();
+		for (File folder : shared()) {
+			assertEquals(0, folder.list().length);
+		}
+	}
+
+	@Test
+	public void aMarkedShaderThatRunsIsOfferedTheSame() {
+		share.share(projects.libraryKey(), List.of(TIDE), "Low tide");
+		assertEquals(2, rows(choice()).size());
+	}
+
+	@Test
+	public void oneThatDoesNotRunIsSharedAtOnce() {
+		share.share(projects.libraryKey(),
+				List.of(ProjectPath.of("other.frag")), "other");
+		assertEquals("void main() { }\n",
+				sent().getStringExtra(Intent.EXTRA_TEXT));
+		assertNull(ShadowDialog.getLatestDialog());
+	}
+
+	@Test
+	public void withNothingDrawnShareAsksNothing() {
+		onScreen = null;
+		share.share(file, projects.libraryKey());
+		assertEquals(TEXT, sent().getStringExtra(Intent.EXTRA_TEXT));
+		assertNull(ShadowDialog.getLatestDialog());
+	}
+
+	@Test
+	public void theChoiceComesBackOnTheScreenMadeAgain() {
+		share.share(file, projects.libraryKey());
+		choice();
+		Bundle state = new Bundle();
+		share.save(state);
+		share.close();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+		// Another app's intent brings none back.
+		screen().restore(state, false);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertFalse(ShadowDialog.getLatestDialog().isShowing());
+
+		LibraryShare again = screen();
+		again.restore(state, true);
+		AlertDialog dialog = choice();
+		tap(dialog, 1);
+		assertEquals("image/png", sent().getType());
+		// The picture is the one of the tap on Share.
+		assertEquals(1, shots);
+		Bundle after = new Bundle();
+		again.save(after);
+		assertTrue(after.isEmpty());
+	}
+
+	@Test
+	public void theCodeCanStillBeSharedAfterATurn() {
+		share.share(file, projects.libraryKey());
+		choice();
+		Bundle state = new Bundle();
+		share.save(state);
+		share.close();
+		screen().restore(state, true);
+		tap(choice(), 0);
+		assertEquals(TEXT, sent().getStringExtra(Intent.EXTRA_TEXT));
+	}
+
+	@Test
+	public void cancelledNothingIsLeft() {
+		share.share(file, projects.libraryKey());
+		AlertDialog dialog = choice();
+		dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		behind();
+		assertEquals(0, shared().length);
+		Bundle state = new Bundle();
+		share.save(state);
+		assertTrue(state.isEmpty());
+		assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+	}
+
+	@Test
+	public void codeGoesOutWhereThePictureCannotBeWritten()
+			throws IOException {
+		assertTrue(new File(activity.getCacheDir(), "share").createNewFile());
+		share.share(file, projects.libraryKey());
+		tap(choice(), 0);
+		assertEquals(TEXT, sent().getStringExtra(Intent.EXTRA_TEXT));
+	}
+
+	@Test
+	public void aPictureThatCannotBeWrittenSaysSoWhenItIsAskedFor()
+			throws IOException {
+		assertTrue(new File(activity.getCacheDir(), "share").createNewFile());
+		share.share(file, projects.libraryKey());
+		tap(choice(), 1);
+		String said = activity.getString(R.string.not_shared, "").trim();
+		until("the sentence", () -> shownText(said));
+		assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+	}
+
+	@Test
+	public void theChoiceDoesNotWaitForThePng() throws InterruptedException {
+		var written = new CountDownLatch(1);
+		LibraryShare slow = screen(taken -> taken.accept(() -> {
+			try {
+				written.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+			return onScreen;
+		}));
+		slow.share(file, projects.libraryKey());
+		AlertDialog dialog = choice();
+		tap(dialog, 1);
+		// Waits without a word, and takes no second Share meanwhile.
+		assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+		slow.share(file, projects.libraryKey());
+		assertEquals(1, shots);
+		written.countDown();
+		assertEquals("image/png", sent().getType());
+	}
+
+	@Test
+	public void noPictureIsTakenOfWhatDoesNotRun() {
+		share.share(projects.libraryKey(),
+				List.of(ProjectPath.of("other.frag")), "other");
+		sent();
+		assertEquals(0, shots);
+	}
+
+	@Test
+	public void aSecondTapTakesNoSecondPicture() {
+		share.share(projects.libraryKey(), List.of(TIDE), "Low tide");
+		share.share(projects.libraryKey(), List.of(TIDE), "Low tide");
+		choice();
+		assertEquals(1, shots);
+	}
+
+	@Test
+	public void theScreenOfAnotherShaderIsNotOffered() {
+		drawn = holds.picture(file.getProject(),
+				ProjectPath.of("other.frag"));
+		share.share(file, projects.libraryKey());
+		assertEquals(TEXT, sent().getStringExtra(Intent.EXTRA_TEXT));
+		assertNull(ShadowDialog.getLatestDialog());
+		assertEquals(0, shots);
+	}
+
+	@Test
+	public void codeAfterATurnOfAFileOpenedOnItsOwnOffersNoMore() {
+		file = new ProjectFile(activity, file.getProject(), TIDE, true,
+				() -> true, listener);
+		share.share(file, projects.libraryKey());
+		choice();
+		Bundle state = new Bundle();
+		share.save(state);
+		share.close();
+		screen().restore(state, true);
+		tap(choice(), 0);
+		Intent[] started = {null};
+		until("what was started", () -> (started[0] = Shadows.shadowOf(activity)
+				.getNextStartedActivity()) != null);
+		assertNull(started[0].getParcelableArrayExtra(
+				Intent.EXTRA_CHOOSER_CUSTOM_ACTIONS));
+	}
+
+	private boolean shownText(String said) {
+		var found = new ArrayList<View>();
+		activity.getWindow().getDecorView().findViewsWithText(found, said,
+				View.FIND_VIEWS_WITH_TEXT);
+		return !found.isEmpty();
+	}
+}
