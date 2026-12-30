@@ -188,6 +188,13 @@ public class ShareChoiceTest {
 		return folders != null ? folders : new File[0];
 	}
 
+	// Until what was asked to be written and removed is.
+	private static void behind() {
+		var done = new CountDownLatch(1);
+		LibraryShare.BEHIND.execute(done::countDown);
+		until("the files behind", () -> done.getCount() == 0);
+	}
+
 	@Test
 	public void thePictureGoesOutUnderTheShadersName() throws IOException {
 		share.share(file, projects.libraryKey());
@@ -215,6 +222,7 @@ public class ShareChoiceTest {
 		tap(choice(), 0);
 		assertEquals(TEXT, sent().getStringExtra(Intent.EXTRA_TEXT));
 		// Its picture is not kept.
+		behind();
 		for (File folder : shared()) {
 			assertEquals(0, folder.list().length);
 		}
@@ -287,6 +295,7 @@ public class ShareChoiceTest {
 		AlertDialog dialog = choice();
 		dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		behind();
 		assertEquals(0, shared().length);
 		Bundle state = new Bundle();
 		share.save(state);

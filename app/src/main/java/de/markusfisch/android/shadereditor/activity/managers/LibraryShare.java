@@ -113,7 +113,7 @@ final class LibraryShare {
 	}
 
 	// Writes and removes pictures, in the order asked, over every screen.
-	private static final Executor BEHIND = Executors.newSingleThreadExecutor();
+	static final Executor BEHIND = Executors.newSingleThreadExecutor();
 
 	private final AppCompatActivity activity;
 	private final ProjectHolds holds;
