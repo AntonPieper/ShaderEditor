@@ -94,6 +94,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// its fps= says.
 	@NonNull
 	private final PassClock[] clocks;
+	// By pass: how many turns its loop makes, null where that is fixed, and
+	// each once.
+	@NonNull
+	private final TurnCount[] counts;
+	private final List<TurnCount> turnCounts = new ArrayList<>();
 	// When what the passes drawn in the frames read changes.
 	private final EnumSet<Change> changes = EnumSet.noneOf(Change.class);
 	// By pass: whether it draws the same picture in every frame, as it
@@ -236,13 +241,23 @@ final class PlanRuntime implements ShaderSwap.Build {
 								? targets[pass].completed(location)
 								: targets[pass].drawn(location);
 		clocks = new PassClock[passes.size()];
+		counts = new TurnCount[passes.size()];
 		goesOn = new boolean[passes.size()];
 		for (int i = 0; i < clocks.length; ++i) {
 			var target = plan.passes().get(i).target();
 			// The running pass is paced by the host, not held.
 			int fps = i != plan.output() ? target.fps() : 0;
 			int runs = plan.passes().get(i).runs();
-			if (fps > 0 || runs > 1) {
+			var loop = plan.passes().get(i).loop();
+			if (loop != null && loop.isCounted()) {
+				clocks[i] = new PassClock(fps, runs);
+				if (i > 0 && plan.passes().get(i).takesTurnsWith(
+						plan.passes().get(i - 1))) {
+					counts[i] = counts[i - 1];
+				} else {
+					turnCounts.add(counts[i] = new TurnCount(device, loop));
+				}
+			} else if (fps > 0 || runs > 1) {
 				clocks[i] = new PassClock(fps, runs);
 			}
 		}
@@ -867,6 +882,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if (target != null) {
 				target.drawAll();
 			}
+		}
+		for (var count : turnCounts) {
+			count.drawAll();
 		}
 	}
 
@@ -1682,6 +1700,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 					clock.restart();
 				}
 			}
+			for (var count : turnCounts) {
+				count.restart();
+			}
 			initialize(pipeline, builtins, frame, true);
 		} else if (window != null && !again && window.move()) {
 			moveWindow(pipeline, builtins, frame);
@@ -1713,6 +1734,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			passFrame.listed = false;
 			rest.decide();
 		}
+		countTurns(redraws);
 		var order = schedule.frame;
 		for (int from = 0, to; from < order.length; from = to) {
 			// The files of a loop are side by side; any other is alone.
@@ -1721,10 +1743,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 					plan.passes().get(order[to])); ) {
 				++to;
 			}
-			drawTurns(Arrays.copyOfRange(order, from, to), first.turns(),
+			var count = counts[order[from]];
+			drawTurns(Arrays.copyOfRange(order, from, to), count != null
+							? count.turns() : first.turns(),
 					builtins, frame, again, redraws);
 		}
 		holds |= passFrame.listed;
+		for (var count : turnCounts) {
+			count.look(targets[count.loop.count()].drawn(
+					count.loop.output()));
+			holds |= count.isBusy();
+		}
 		if (window != null) {
 			window.look(targets[plan.world().window()].drawn(
 					plan.world().output()));
@@ -1780,6 +1809,28 @@ final class PlanRuntime implements ShaderSwap.Build {
 				why, said.file(), said.line()));
 	}
 
+	// How many turns the loops make in this frame, before any is drawn.
+	private void countTurns(boolean redraws) {
+		for (var count : turnCounts) {
+			// A value is told by a draw alone.
+			boolean asked = value != null && counts[value.pass] == count &&
+					lacksValue(value.pass) && (redraws || value.isDue());
+			boolean changed = !redraws && count.take(asked);
+			for (int pass = 0; pass < counts.length; ++pass) {
+				if (counts[pass] != count) {
+					continue;
+				} else if (redraws && !still[pass]) {
+					// The clock of one that stands stopped at its only draw.
+					int steps = plan.passes().get(pass).target().steps();
+					count.again(Math.min(count.loop.turns(),
+							(clocks[pass].drew() + steps - 1) / steps), asked);
+				} else if (changed && rest != null) {
+					rest.changed(pass);
+				}
+			}
+		}
+	}
+
 	private void scale(@NonNull FrameInputs frame, int pass, int width,
 			int height) {
 		passFrame.scale(frame, width, height);
@@ -1810,6 +1861,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 			} else if (targets[pass] != null) {
 				targets[pass].drawAll();
+				if (window.has(pass) && counts[pass] != null) {
+					counts[pass].drawAll();
+				}
 				if (window.has(pass) && clocks[pass] != null) {
 					clocks[pass].dueNow();
 				}
@@ -1892,8 +1946,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return window != null ? window.keep() : null;
 	}
 
-	// The passes of a loop one after the other, turns times, or one pass
-	// once: all are drawn in this frame or held.
+	// The passes of a loop one after the other, turns times, which may be
+	// none, or one pass once: all are drawn in this frame or held.
 	private void drawTurns(
 			@NonNull int[] members,
 			int turns,
@@ -1910,9 +1964,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 					redraws && clock.hasDrawn() || clock.isDue(frame));
 			rests &= stands(pass, again) || rests(pass);
 		}
-		due &= !rests;
+		if (due && counts[members[0]] != null) {
+			counts[members[0]].made();
+		}
+		due &= !rests && turns > 0;
 		for (int pass : members) {
 			var clock = clocks[pass];
+			int steps = plan.passes().get(pass).target().steps();
 			if (stands(pass, again)) {
 				if (rest != null) {
 					rest.stood(pass);
@@ -1922,14 +1980,26 @@ final class PlanRuntime implements ShaderSwap.Build {
 				if (window != null) {
 					clock.went(window.pixelsX(pass), window.pixelsY(pass));
 				}
-				clock.advance(frame);
+				clock.advance(frame, turns * steps);
 				// Once more without it, also where the picture rests.
-				holds |= !rests && clock.isLate();
-				if (rest != null && clock.isLate()) {
+				boolean late = turns > 0 && clock.isLate();
+				holds |= !rests && late;
+				if (rest != null && late) {
 					rest.changed(pass);
 				}
+			} else if (clock != null && turns > 0 && clock.drew() == 0) {
+				// It made no turn when the frame was drawn first.
+				clock.draw(frame, turns * steps);
 			}
-			if (redraws) {
+			if (turns == 0) {
+				targets[pass].stay();
+				held[pass] = true;
+				if (rest != null) {
+					rest.stayed(pass);
+				}
+				continue;
+			}
+			if (redraws && !targets[pass].hasStayed()) {
 				targets[pass].again();
 			}
 			targets[pass].begin(due);
@@ -2243,8 +2313,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		for (int pass : schedule.frame) {
 			if (clocks[pass] != null) {
-				clocks[pass] = PassClock.goOn(clocks[pass].fps,
-						clocks[pass].runs, state.clocks.get(fileOf(pass)),
+				clocks[pass] = PassClock.goOn(clocks[pass],
+						state.clocks.get(fileOf(pass)),
 						state.clock);
 				if (!schedule.carries(pass)) {
 					clocks[pass].dueNow();
@@ -2523,6 +2593,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (window != null) {
 			window.release();
 		}
+		for (var count : turnCounts) {
+			count.release();
+		}
 		if (camera != null) {
 			device.deleteTexture(camera.texture());
 		}
@@ -2558,6 +2631,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		if (window != null) {
 			window.discard();
+		}
+		for (var count : turnCounts) {
+			count.discard();
 		}
 		if (camera != null) {
 			camera.texture().invalidate();
@@ -2703,6 +2779,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (window != null && !initializing && pass == plan.world().window()) {
 			window.ask();
 		}
+		for (var count : turnCounts) {
+			if (!initializing && count.loop.count() == pass) {
+				count.ask();
+			}
+		}
+		int last = (counts[pass] != null ? counts[pass].turns()
+				: plan.passes().get(pass).turns()) - 1;
 		drawing = pass;
 		this.turn = turn;
 		target.turn(turn, schedule.keepsTurn(pass),
@@ -2714,10 +2797,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 				// the picture was drawn with last.
 				capturing = pass == lookPass && target.level() == 0 &&
 						run == runs - 1 &&
-						turn == plan.passes().get(pass).turns() - 1;
+						turn == last;
 				probing = value != null && pass == value.pass &&
 						target.level() == 0 && run == runs - 1 &&
-						turn == plan.passes().get(pass).turns() - 1;
+						turn == last;
 				firstRun = turn == 0 && at == 0 && run == 0;
 				drawRun(pass, builtins, frame, turn * runs + run);
 			}

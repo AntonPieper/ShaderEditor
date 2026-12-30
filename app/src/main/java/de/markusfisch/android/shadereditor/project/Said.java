@@ -738,7 +738,11 @@ public record Said(Kind kind, List<Object> values) {
 		LOOP_NEEDS("#pragma se loop needs a number of turns and the files " +
 				"that take turns with this one, for example #pragma se " +
 				"loop 8 \"magnetic.frag\""),
-		LOOP_TURNS("A loop has at least 2 and at most %1$s turns, not %2$s"),
+		LOOP_TURNS("A loop has at least %3$s and at most %1$s turns, not " +
+				"%2$s"),
+		LOOP_COUNT("turns= needs another pass of one pixel, size=1x1, " +
+				"outside of the loop, with one output, out highp uint: how " +
+				"many turns it makes. %1$s is none"),
 		LOOP_ALONE("A loop is of several files, name the others; to run " +
 				"this pass alone %1$s times write #pragma se pass " +
 				"steps=%1$s"),

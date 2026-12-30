@@ -142,8 +142,14 @@ final class Rest {
 			if (byTiles[pass]) {
 				reads[pass] = new int[]{mask.source().pass()};
 			} else {
-				reads[pass] = new int[bindings.size()];
-				for (int i = 0; i < reads[pass].length; ++i) {
+				var loop = plan.passes.get(pass).pass.isCounted()
+						? plan.passes.get(pass).pass.loop() : null;
+				reads[pass] = new int[bindings.size() + (loop != null ? 1 : 0)];
+				if (loop != null) {
+					// What it draws is by the number of turns too.
+					reads[pass][bindings.size()] = loop.count();
+				}
+				for (int i = 0; i < bindings.size(); ++i) {
 					reads[pass][i] = bindings.get(i).pass();
 				}
 			}
@@ -398,6 +404,20 @@ final class Rest {
 
 	private boolean isHeldByFps(int pass) {
 		return plan.clocks[pass] != null && plan.clocks[pass].fps > 0;
+	}
+
+	// Its loop made no turn in this frame, as in the one before: that is what
+	// it drew twice. changed() is told when it makes one.
+	void stayed(int pass) {
+		if (!past[pass]) {
+			boolean stands = can[pass];
+			for (int read : reads[pass]) {
+				stands &= read == pass || still[read];
+			}
+			still[pass] = stands;
+		} else if (open && member[pass] && !asked[pass]) {
+			asked[pass] = answered[pass] = equal[pass] = true;
+		}
 	}
 
 	// A pass that is drawn once and then stands.

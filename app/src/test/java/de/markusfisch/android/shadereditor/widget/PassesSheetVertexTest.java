@@ -392,7 +392,7 @@ public class PassesSheetVertexTest {
 				List.of(), vertex == null ? null : new HostDirective.Draw(
 						vertex, 1, HostDirective.Mode.TRIANGLES,
 						vertices, 100,
-						HostDirective.Blend.ADD), 1, vertex);
+						HostDirective.Blend.ADD), 1, vertex, false);
 	}
 
 	// Ten vertices a copy, captured of them; the first NaN is vertex 5.

@@ -62,6 +62,8 @@ final class PassTarget {
 	// The turn it was drawn in last in this frame, -1 before the first, and
 	// the texture of the turn before that, or of the frame before.
 	private int turn = -1;
+	// What current was before stay(), else -1.
+	private int stayed = -1;
 	private int before;
 	// What start() was told: the level drawn into, and the texture and
 	// level of the run just before, -1 for none in this frame.
@@ -250,6 +252,7 @@ final class PassTarget {
 	// completed last, and with both also the one before, which who reads a
 	// held pass sees. Where none of it was is to be filled.
 	void move(int x, int y, boolean both) {
+		part();
 		int free = current;
 		if (both) {
 			free = 0;
@@ -414,6 +417,7 @@ final class PassTarget {
 		current = from.current;
 		previous = from.previous;
 		spare = from.spare;
+		stayed = from.stayed;
 		from.finish();
 	}
 
@@ -463,9 +467,30 @@ final class PassTarget {
 	// Before the first turn of a frame, which draws it or not.
 	void begin(boolean draws) {
 		turn = -1;
+		if (draws) {
+			part();
+		}
 		if (draws && tiles != null) {
 			tiles.begin();
 		}
+	}
+
+	// Its loop makes no turn in this frame: what it drew last is its picture,
+	// and that of the frame before too, until it is drawn or moved.
+	void stay() {
+		if (stayed < 0) {
+			stayed = current;
+			current = previous;
+		}
+	}
+
+	boolean hasStayed() {
+		return stayed >= 0;
+	}
+
+	private void part() {
+		current = stayed >= 0 ? stayed : current;
+		stayed = -1;
 	}
 
 	// Before each turn of a frame, the only one of a pass in no loop. keeps:

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -60,6 +61,29 @@ public class RestTest {
 		private int compares;
 		// Every picture is another than the one before.
 		private boolean never;
+
+		// What a pass drew is the number of turns it says, two frames later.
+		private final Map<Long, Integer> fences = new HashMap<>();
+
+		@Override
+		String readTexels(int x, int y, int width, int rows, int layout,
+				int type, @NonNull java.nio.Buffer buffer) {
+			((java.nio.ByteBuffer) buffer).putInt(0, levels(attachments.get(
+					framebuffer.getId()).get(0))[0] % 4);
+			return null;
+		}
+
+		@Override
+		long createFence() {
+			long fence = super.createFence();
+			fences.put(fence, frames + 2);
+			return fence;
+		}
+
+		@Override
+		boolean hasPassed(long fence) {
+			return fences.get(fence) <= frames;
+		}
 
 		@Override
 		void beginQuery(int query) {
@@ -450,6 +474,93 @@ public class RestTest {
 			rested += same("plan " + seed, anyPlan(seed), seed) > 0 ? 1 : 0;
 		}
 		assertTrue("rested " + rested, rested > 30);
+	}
+
+	// A loop whose number of turns is made of what is told and, one time in
+	// two, of its own picture; seen by a file outside of it, which may go on
+	// from that, and drawn at times with fps=.
+	@NonNull
+	private static Preparation countedPlan(long seed) {
+		var random = new Random(seed);
+		String fps = random.nextInt(3) == 0 ? " fps=20" : "";
+		String head = "#version 300 es\n#pragma se pass size=4x4";
+		String end = "out highp vec4 color;\nvoid main() {}\n";
+		String told = "uniform highp " + TOLD[random.nextInt(4)] + ";\n";
+		return prepare("a.frag", head + fps + "\n#pragma se loop 3 " +
+						"turns=\"count.frag\"" + " \"b.frag\"\n" +
+						input("\"b.frag\"", " frame=previous") +
+						(random.nextBoolean() ? told : "") + end,
+				"b.frag", head + fps + "\n" + input("\"a.frag\"", "") +
+						input("self", " frame=previous") + end,
+				"count.frag", "#version 300 es\n#pragma se pass size=1x1\n" +
+						(random.nextBoolean() ? input("\"b.frag\"",
+								random.nextBoolean() ? " frame=previous" : "")
+								: "") + told + "out highp uint color;\n" +
+						"void main() {}\n",
+				"out.frag", head + "\n" + input("\"b.frag\"",
+						random.nextBoolean() ? " frame=previous" : "") +
+						(random.nextBoolean() ? input("self",
+								" frame=previous") : "") + end,
+				"main.frag", "#version 300 es\n" + input("\"out.frag\"", "") +
+						input("\"a.frag\"", "") + end);
+	}
+
+	// Compared with a build whose pictures never are equal to the GPU. While
+	// nothing is told, a picture that rests does not change; and it rests as
+	// long as that build draws the same, but for the first frames of it.
+	@Test
+	public void aLoopWithTurnsRestsAndWakesByItsNumber() {
+		int all = 0;
+		for (int seed = 0; seed < 80; ++seed) {
+			var preparation = countedPlan(seed);
+			assertNotNull(preparation.diagnostics().toString(),
+					preparation.plan());
+			var rests = new Run(preparation, true);
+			var draws = new Run(preparation, true);
+			draws.device.never = true;
+			var random = new Random(seed);
+			int finger = 0;
+			int told = 0;
+			int sleeps = 0;
+			int stood = 0;
+			int since = 0;
+			Map<String, Integer> was = null;
+			Map<String, Integer> slept = null;
+			for (var run : List.of(rests, draws)) {
+				run.engine.resize(32, 16);
+			}
+			for (int f = 0; f < 500; ++f) {
+				if (random.nextInt(f % 100 < 30 ? 8 : 400) == 0) {
+					finger = random.nextInt(4);
+					told = f;
+				}
+				for (var run : List.of(rests, draws)) {
+					run.engine.frame.offsetX = finger;
+					run.frame(finger, false);
+				}
+				assertEquals("plan " + seed + " at frame " + f,
+						draws.device.last, rests.device.last);
+				if (slept != null && f > told + 1) {
+					assertEquals("plan " + seed + " slept at " + f, slept,
+							rests.device.last);
+				}
+				slept = f > told + 1 && rests.engine.runtime.isStill() &&
+						!rests.engine.runtime.holds()
+						? new TreeMap<>(rests.device.last) : null;
+				since = draws.device.last.equals(was) ? since + 1 : 0;
+				was = new TreeMap<>(draws.device.last);
+				stood += since > 20 ? 1 : 0;
+				sleeps += slept != null ? 1 : 0;
+			}
+			// Files with fps= in the loop read a past that is an older one.
+			if (preparation.plan().passes().stream().allMatch(
+					pass -> pass.target().fps() == 0)) {
+				assertTrue("plan " + seed + " slept " + sleeps + " of " +
+						stood, sleeps * 10 >= stood * 9);
+				all += stood;
+			}
+		}
+		assertTrue("stood " + all, all > 5000);
 	}
 
 	// The change is there at once, and a second later in slow.frag; what
