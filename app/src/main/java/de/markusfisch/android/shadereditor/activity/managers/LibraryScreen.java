@@ -2513,6 +2513,9 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		adjusts = activity.isChangingConfigurations();
 		boolean changed = adjusting.close();
+		if (changed) {
+			looks.tuned();
+		}
 		hideAdjust();
 		frame.setAdjust(true, false, adjusting.anyChanged());
 		// Once ever it says what stays, where a message can be seen.

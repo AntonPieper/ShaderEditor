@@ -282,16 +282,11 @@ public final class LibraryLooks {
 	 * is painted later.
 	 */
 	public void retake() {
-		if (destroyed || ranBuild == null || view.given() != ranGiven ||
-				!ranBuild.isCurrent(ranProject, ranPath) ||
-				stays(ranKey, ranBuild)) {
-			return;
-		}
-		Preparation preparation = ranBuild.preparation();
-		String stored = made(ranPath, ranProject.stored(ranPath),
-				ranProject, ranBuild);
-		if (stored == null || preparation == null ||
-				preparation.plan() == null) {
+		String stored = shownStored();
+		Preparation preparation = stored != null
+				? ranBuild.preparation()
+				: null;
+		if (preparation == null || preparation.plan() == null) {
 			return;
 		}
 		for (RenderPlan.Pass pass : preparation.plan().passes()) {
@@ -300,6 +295,29 @@ public final class LibraryLooks {
 				return;
 			}
 		}
+	}
+
+	/**
+	 * The picture of what runs once more: a control was tuned, so it draws
+	 * other numbers, though its text is the same.
+	 */
+	public void tuned() {
+		String stored = shownStored();
+		if (stored != null) {
+			capture(ranKey, ranPath, null, stored);
+		}
+	}
+
+	// What a picture of what is on screen would be of, or null where none is
+	// to be taken of it.
+	@Nullable
+	private String shownStored() {
+		return destroyed || ranBuild == null || view.given() != ranGiven ||
+				!ranBuild.isCurrent(ranProject, ranPath) ||
+				stays(ranKey, ranBuild)
+				? null
+				: made(ranPath, ranProject.stored(ranPath), ranProject,
+						ranBuild);
 	}
 
 	// The picture that came with an example of sound shows it with music; a

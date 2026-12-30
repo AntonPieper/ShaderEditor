@@ -18,6 +18,7 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.tuning.Adjusting;
 
 // A picture is of the files it was made of: when only an include changed,
 // as by a pull, the run that shows it takes it anew.
@@ -63,6 +64,52 @@ public class IncludePictureTest {
 		files.file().getProject().refresh(read ->
 				((LibraryScreen) library).onEditPaused(""));
 		until("another picture asked for", () -> asked(thumbnails) != null);
+	}
+
+	// What is chosen for a control changes the picture and not one text.
+	@Test
+	public void aTunedControlHasThePictureTakenAgain() {
+		var screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		MainActivity activity = screen.get();
+		Object library = ReflectionHelpers.getField(activity, "screen");
+		Projects projects = new Projects(activity);
+		until("the library", () -> projects.libraryKey() != null);
+		String key = projects.libraryKey();
+		ProjectPath main = ProjectPath.of("dot/main.frag");
+		write(projects, key, "dot/main.frag",
+				"#pragma se control min=0 max=1\n" +
+				"const float SIZE = 0.25;\n" +
+				"void main() { gl_FragColor = vec4(SIZE); }\n");
+
+		NavigationDrawer drawer =
+				ReflectionHelpers.getField(library, "drawer");
+		drawer.openFile(key, main, null);
+		Object view = ReflectionHelpers.getField(library, "shaderViewManager");
+		Object engine = ReflectionHelpers.callInstanceMethod(
+				ReflectionHelpers.getField(view, "shaderView"), "getEngine");
+		Object thumbnails = ReflectionHelpers.getField(engine, "thumbnails");
+		Object looks = ReflectionHelpers.getField(library, "looks");
+		until("the first picture asked for", () -> main.equals(
+				ReflectionHelpers.getField(looks, "ranPath")) &&
+				ReflectionHelpers.getField(looks, "undecided") == null &&
+				asked(thumbnails) != null);
+		asked(thumbnails).onThumbnail(new byte[]{1});
+		until("the picture kept", () ->
+				projects.previews(key).get(main) != null);
+		clear(thumbnails);
+
+		until("its controls", () -> !IncludePictureTest.adjusting(library)
+				.controls().isEmpty());
+		Adjusting adjusting = adjusting(library);
+		adjusting.open();
+		adjusting.choose(adjusting.controls().get(0), new double[]{0.75});
+		((LibraryScreen) library).closeAdjust();
+		until("another picture asked for", () -> asked(thumbnails) != null);
+	}
+
+	private static Adjusting adjusting(Object library) {
+		return ReflectionHelpers.getField(library, "adjusting");
 	}
 
 	private static void write(Projects projects, String key, String path,
