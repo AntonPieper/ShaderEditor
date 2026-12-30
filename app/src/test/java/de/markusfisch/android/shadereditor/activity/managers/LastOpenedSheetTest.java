@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.DialogInterface;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -27,6 +28,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 // The tiles of Last opened in the sheet follow what happens to their files.
@@ -85,6 +87,47 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 		on(screens.build(MainActivity.class).setup());
 		openDrawer();
 		assertTiles("c.frag", "a.frag");
+	}
+
+	// A picture that is read while a finger is on the row changes its tile,
+	// which stays: a new one would not get the tap.
+	@Test
+	public void aTapHoldsWhileThePictureOfATileArrives() throws IOException {
+		threeOpened();
+		SheetPage sheet = screen.findViewById(R.id.shader_sheet);
+		ViewGroup seen = sheet.find(R.id.sheet_seen);
+		View tile = seen.getChildAt(1);
+		float x = tile.getLeft() + tile.getWidth() / 2f;
+		float y = tile.getTop() + tile.getHeight() / 2f;
+		touch(seen, MotionEvent.ACTION_DOWN, x, y);
+		newPicture(1);
+		touch(seen, MotionEvent.ACTION_UP, x, y);
+		Screens.until("b.frag opened", () -> {
+			settle();
+			return opened().get(0).equals(ProjectPath.of("Box/b.frag"));
+		});
+	}
+
+	private static void touch(View view, int action, float x, float y) {
+		MotionEvent event = MotionEvent.obtain(0, 0, action, x, y, 0);
+		view.dispatchTouchEvent(event);
+		event.recycle();
+	}
+
+	// As a read of the row that found another picture for one tile.
+	private void newPicture(int index) {
+		Object content = ReflectionHelpers.<ShaderSheet>getField(
+				ReflectionHelpers.getField(screen, "frame"), "sheet")
+				.content();
+		List<Projects.Seen> read = new ArrayList<>(
+				ReflectionHelpers.<List<Projects.Seen>>getField(content,
+						"shown"));
+		Projects.Seen one = read.get(index);
+		read.set(index, new Projects.Seen(one.id(), one.path(), one.opened(),
+				one.order(), one.kind(), one.name(), one.site(),
+				Shot.of(new byte[]{1})));
+		ReflectionHelpers.callInstanceMethod(content, "setSeen",
+				ReflectionHelpers.ClassParameter.from(List.class, read));
 	}
 
 	// d.frag is open, so c, b and a are the tiles, and the list is shown.
