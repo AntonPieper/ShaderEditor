@@ -1469,6 +1469,7 @@
 	<string name="said_kept_in">what was changed in between is in %1$s</string>
 	<string name="said_named_twice">%1$s names the library %2$s twice; delete one of the two entries</string>
 	<string name="said_old_in">the old files are in %1$s</string>
+	<string name="said_folder_in_the_way">the folder %1$s is in the way; rename it to %2$s</string>
 	<string name="said_changed_since">%1$s was changed since; compare again</string>
 	<string name="said_changed_elsewhere">%1$s was changed elsewhere too; open it and choose which stays</string>
 	<string name="said_move_by_hand">this storage cannot move files: put the shader into a folder of its own as %1$s</string>

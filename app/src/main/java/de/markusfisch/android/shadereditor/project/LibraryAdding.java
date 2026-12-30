@@ -813,7 +813,7 @@ public final class LibraryAdding {
 
 	static String entry(Map<String, String> named, String folder) {
 		for (Map.Entry<String, String> entry : named.entrySet()) {
-			if (entry.getKey().equalsIgnoreCase(folder)) {
+			if (ProjectManifest.isSame(entry.getKey(), folder)) {
 				return entry.getValue();
 			}
 		}

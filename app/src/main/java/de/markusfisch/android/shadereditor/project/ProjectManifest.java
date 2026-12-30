@@ -149,6 +149,12 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 		return SOURCE.matcher(value).matches() && !value.startsWith("../");
 	}
 
+	/** Whether both are one name to a storage that keeps no case. */
+	static boolean isSame(String name, String other) {
+		return nfc(name).toLowerCase(Locale.ROOT).equals(
+				nfc(other).toLowerCase(Locale.ROOT));
+	}
+
 	/** Whether text has key more than once, but for its case or its form. */
 	static boolean isTwice(String text, String key) {
 		int found = 0;
@@ -158,7 +164,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			for (String one : libraries != null &&
 					libraries.value.type == Type.OBJECT
 					? libraries.value.members.keySet() : Set.<String>of()) {
-				found += nfc(one).equalsIgnoreCase(nfc(key)) ? 1 : 0;
+				found += isSame(one, key) ? 1 : 0;
 			}
 		} catch (SyntaxException e) {
 			// It says nothing.
@@ -194,7 +200,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			if (name.equals(nfc(key))) {
 				edit = new Edit(member.getValue().keyStart,
 						member.getValue().keyEnd, "\"" + newKey + "\"");
-			} else if (name.equalsIgnoreCase(nfc(newKey))) {
+			} else if (isSame(name, newKey)) {
 				return null;
 			}
 		}
@@ -223,7 +229,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 		}
 		if (libraries != null) {
 			for (Map.Entry<String, Member> one : into.members.entrySet()) {
-				if (nfc(one.getKey()).equalsIgnoreCase(nfc(key))) {
+				if (isSame(one.getKey(), key)) {
 					return text.substring(0, one.getValue().keyStart) +
 							member +
 							text.substring(one.getValue().value.end);
@@ -282,7 +288,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 		boolean kept = false;
 		for (int i = members.size(); i-- > 0; ) {
 			Value value = members.get(i).value;
-			if (name != null ? !nfc(names.get(i)).equalsIgnoreCase(nfc(name))
+			if (name != null ? !isSame(names.get(i), name)
 					: value.type != Type.STRING ||
 							!value.text.startsWith("../")) {
 				kept = true;

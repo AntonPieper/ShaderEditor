@@ -228,6 +228,7 @@ public record Said(Kind kind, List<Object> values) {
 		NAMED_TWICE("%1$s names the library %2$s twice; delete one of the " +
 				"two entries"),
 		OLD_IN("the old files are in %1$s"),
+		FOLDER_IN_THE_WAY("the folder %1$s is in the way; rename it to %2$s"),
 		CHANGED_SINCE("%1$s was changed since; compare again"),
 		CHANGED_ELSEWHERE("%1$s was changed elsewhere too; open it and " +
 				"choose which stays"),

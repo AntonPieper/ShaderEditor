@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -850,55 +851,175 @@ public class LibraryUpdateTest {
 		}
 	}
 
-	// The storage takes both names for one folder, and a kill or a write
-	// that fails may leave one without a file.
-	@Test
-	public void anEmptyFolderInOtherCaseIsNotInTheWay() throws Exception {
-		boolean ended = true;
-		for (int n = 0; ended; ++n) {
-			FakeDocuments documents = new FakeDocuments() {
-				@Override
-				public void delete(String id) throws IOException {
-					if (changes-- == 0) {
-						throw new Killed();
-					}
-					super.delete(id);
-				}
+	// A picked folder, whose storage takes n for N and deletes no folder. The
+	// calls from the first on that fail, or the one that ends the app.
+	private static class Picked extends FakeDocuments {
+		int from = -1;
+		int count = 1;
+		boolean kills;
+		boolean failed;
 
-				@Override
-				public void write(String id, byte[] bytes) throws IOException {
-					if (changes-- == 0) {
-						throw new IOException("full");
-					}
-					super.write(id, bytes);
-				}
-			};
-			documents.foldsCase = true;
-			documents.put("Sunset/shader-project.json", MANIFEST);
-			documents.put("Sunset/lib/glow/glow.glsl", GLOW);
-			documents.put("Sunset/lib/glow/n/O/a.glsl", "float n;\n");
-			documents.put("glow/glow.glsl", GLOW);
-			documents.put("glow/N/o/a.glsl", "float n;\n");
-			changes = n;
-			ProjectStore store = WaitingUpdates.in(new SafProjectFiles(
-					documents, documents.root.id, true), new WaitingUpdates(
-					new File("/updates"), new MemoryDisk()));
-			try {
-				Applying.take(store, compareIn(store), false);
-				ended = false;
-			} catch (Killed | LibraryAdding.Refused e) {
-				changes = -1;
-				if (UpdateLog.lies(store, COPY)) {
-					Applying.goOn(store, COPY);
-				} else {
-					Applying.take(store, compareIn(store), false);
-				}
+		private void step() throws IOException {
+			if (from < 0 || from-- > 0) {
+				return;
 			}
-			assertTrue("after " + n, compareIn(store).same());
+			from = --count > 0 ? 0 : -1;
+			failed = true;
+			if (kills) {
+				from = -1;
+				throw new Killed();
+			}
+			throw new IOException("away");
+		}
+
+		@Override
+		public String create(String in, String name, boolean folder)
+				throws IOException {
+			step();
+			return super.create(in, name, folder);
+		}
+
+		@Override
+		public String rename(String id, String name) throws IOException {
+			step();
+			return super.rename(id, name);
+		}
+
+		@Override
+		public void delete(String id) throws IOException {
+			step();
+			super.delete(id);
+		}
+
+		@Override
+		public void write(String id, byte[] bytes) throws IOException {
+			step();
+			super.write(id, bytes);
+		}
+
+		ProjectStore open(String mine, String its) throws IOException {
+			put("Sunset/shader-project.json", MANIFEST);
+			put("Sunset/lib/glow/glow.glsl", GLOW);
+			put("Sunset/lib/glow/" + mine, "float mine;\n");
+			put("glow/glow.glsl", GLOW);
+			put("glow/" + its, "float n;\n");
+			return WaitingUpdates.in(new SafProjectFiles(this, root.id, true),
+					new WaitingUpdates(new File("/updates"), new MemoryDisk()));
 		}
 	}
 
-	private int changes;
+	private static void inTheWay(ProjectStore store, String folder, String to)
+			throws Exception {
+		LibraryAdding.Refused refused = assertThrows(
+				LibraryAdding.Refused.class,
+				() -> Applying.take(store, compareIn(store), false));
+		assertTrue(refused.getMessage(), refused.getMessage().contains(
+				"the folder " + folder + " is in the way; rename it to " + to));
+		assertFalse(UpdateLog.lies(store, COPY));
+	}
+
+	private static void rename(ProjectStore store, String from, String to) {
+		assertTrue(store.rename(ProjectPath.of(from), ProjectPath.of(to))
+				instanceof ProjectStore.Done);
+	}
+
+	// Whatever fails or ends it, and for however long: the files are back.
+	@Test
+	public void aFolderInOtherCaseIsThePersonsToRename() throws Exception {
+		for (String[] way : new String[][]{{"n/a.glsl", "N/a.glsl"},
+				{"n/O/a.glsl", "N/o/a.glsl"}}) {
+			for (int count : new int[]{0, 1, 2, 3, 100}) {
+				boolean failed = true;
+				for (int n = 0; failed; ++n) {
+					Picked documents = new Picked();
+					documents.foldsCase = true;
+					ProjectStore store = documents.open(way[0], way[1]);
+					documents.from = n;
+					documents.count = count;
+					documents.kills = count == 0;
+					try {
+						Applying.take(store, compareIn(store), false);
+						fail("done");
+					} catch (Killed | LibraryAdding.Refused |
+							LibraryUpdate.Half e) {
+						failed = documents.failed;
+					}
+					documents.from = -1;
+					String how = way[0] + " " + count + " from " + n;
+					if (UpdateLog.lies(store, COPY)) {
+						try {
+							Applying.goOn(store, COPY);
+						} catch (LibraryAdding.Refused e) {
+							// It is put back.
+						}
+					}
+					assertFalse(how, UpdateLog.lies(store, COPY));
+					assertEquals(how, "float mine;\n", SourceText.decode(
+							LibraryUpdate.bytes(store, ProjectPath.of(
+									COPY + "/" + way[0]))));
+					inTheWay(store, COPY + "/n", "N");
+					rename(store, COPY + "/n", COPY + "/N");
+					if (way[0].contains("O")) {
+						inTheWay(store, COPY + "/N/O", "o");
+						rename(store, COPY + "/N/O", COPY + "/N/o");
+					}
+					Applying.take(store, compareIn(store), false);
+					assertTrue(how, compareIn(store).same());
+				}
+			}
+		}
+	}
+
+	@Test
+	public void bothFoldersStandWhereTheStorageKeepsCase() throws Exception {
+		Picked documents = new Picked();
+		ProjectStore store = documents.open("n/a.glsl", "N/a.glsl");
+		Applying.take(store, compareIn(store), false);
+		assertTrue(compareIn(store).same());
+		assertEquals(List.of(), ((ProjectStore.Entries) store.list(
+				ProjectPath.of(COPY + "/n"))).entries());
+	}
+
+	// It lies hidden in the folder, or in one below.
+	@Test
+	public void aDeletionIsTakenBackAfterAFolderInOtherCase()
+			throws Exception {
+		for (String own : new String[]{"n/diary.glsl", "n/sub/diary.glsl"}) {
+			for (int where = 0; where < 3; ++where) {
+				open(shader(""), GLOW, GLOW);
+				put("Sunset/lib/glow/n/a.glsl", "float n;\n");
+				put("Sunset/lib/glow/" + own, FOG);
+				put("glow/N/a.glsl", "float n;\n");
+				ProjectStore store = files();
+				if (where > 0) {
+					Picked documents = new Picked();
+					documents.foldsCase = where == 1;
+					store = documents.open("n/a.glsl", "N/a.glsl");
+					documents.put("Sunset/lib/glow/" + own, FOG);
+				}
+				FileTexts texts = new FileTexts(store, new Journal(
+						folder.newFolder()).own(), new Histories(
+						folder.newFolder(), Disk.REAL), Runnable::run,
+						Runnable::run);
+				FileTexts.Deletion[] deletion = {null};
+				texts.delete(ProjectPath.of(COPY + "/" + own), false,
+						done -> deletion[0] = done);
+				try {
+					Applying.take(store, compareIn(store), false);
+				} catch (LibraryAdding.Refused e) {
+					assertTrue(e.getMessage(), e.getMessage().contains(
+							"is in the way"));
+				}
+				FileTexts.PutBack[] back = {null};
+				texts.putBack(deletion[0].aside(), Set.of(),
+						done -> back[0] = done);
+				assertTrue(own + " " + where, back[0].change()
+						instanceof ProjectStore.Done);
+				assertEquals(FOG, SourceText.decode(LibraryUpdate.bytes(store,
+						ProjectPath.of(COPY + "/" + own))));
+			}
+		}
+	}
 
 	private static LibraryUpdate.Compared compareIn(ProjectStore store)
 			throws Exception {

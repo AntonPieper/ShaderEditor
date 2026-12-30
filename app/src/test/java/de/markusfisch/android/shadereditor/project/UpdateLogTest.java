@@ -396,6 +396,43 @@ public class UpdateLogTest {
 				forms, ProjectPath.of(MANIFEST), Map.of("\u00e9", "a/b@1")));
 	}
 
+	// The one that nobody understands is first.
+	@Test
+	public void theSecondOfTwoNamesIsSeenToo() throws Exception {
+		write("glow/shader-project.json",
+				"{\"libraries\": {\"noise\": \"a/noise@2\"}}\n");
+		write("glow/lib/noise/noise.glsl", "float noise;\n");
+		begin();
+		UpdateLog log = Applying.goOn(files, COPY);
+		String twice = "{\"libraries\": {\"glow\": \"../glow\", \"Noise\": " +
+				"{\"author\": \"me\"}, \"noise\": \"a/noise@2\"}}\n";
+		write(MANIFEST, twice);
+		assertEquals(Said.Kind.NAMED_TWICE,
+				Applying.undo(files, log, COPY).kind());
+		assertEquals(twice, text(MANIFEST));
+		assertTrue(UpdateLog.lies(files, COPY));
+	}
+
+	// As the manifest's reader has it, and as storages do.
+	@Test
+	public void aDotMakesAnotherName() throws Exception {
+		for (String[] two : new String[][]{{"irmak", "\u0131rmak"},
+				{"iris", "\u0130ris"}}) {
+			String one = two[0];
+			ProjectPath at = ProjectPath.of(MANIFEST);
+			String both = "{\"libraries\": {\"" + two[1] +
+					"\": \"b/other@1\", \"" + one + "\": \"a/it@1\"}}";
+			assertNull(ProjectManifest.parse(both).value().problem());
+			assertEquals(both.replace("a/it@1", "a/it@2"),
+					LibraryAdding.named(both, at, Map.of(one, "a/it@2")));
+			assertEquals("a/it@1", LibraryAdding.entry(
+					LibraryAdding.libraries(both, at), one));
+			String other = ProjectManifest.without(both, one);
+			assertTrue(other, other.contains("b/other@1"));
+			assertFalse(other, other.contains("a/it@1"));
+		}
+	}
+
 	// Another app puts a folder there after the look, if there are two.
 	@Test
 	public void aFileThatBecomesAFolderStays() throws Exception {

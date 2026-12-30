@@ -325,8 +325,14 @@ public final class UpdateLog {
 		for (Map.Entry<String, Line> line : lines.entrySet()) {
 			String name = name(line.getKey());
 			String is = LibraryAdding.entry(says, name);
-			if (Objects.equals(is, line.getValue().was()) &&
-					!Objects.equals(is, line.getValue().now())) {
+			boolean due = Objects.equals(is, line.getValue().was());
+			for (Map.Entry<String, String> one : says.entrySet()) {
+				// Also the second of two, which are refused then.
+				due |= ProjectManifest.isSame(one.getKey(), name) &&
+						one.getValue().equals(line.getValue().was());
+			}
+			if (due && !Objects.equals(line.getValue().was(),
+					line.getValue().now())) {
 				names.put(name, line.getValue().now());
 			}
 		}
@@ -484,16 +490,14 @@ public final class UpdateLog {
 			if (files.list(of) instanceof ProjectStore.Entries entries &&
 					entries.entries().isEmpty() && files.offers(of).delete()) {
 				ProjectStore.Change gone = files.delete(of, null);
-				boolean stays = gone instanceof ProjectStore.Refused refused &&
-						refused.refusal() == ProjectStore.Refusal.UNSUPPORTED;
-				if (stays ? !comesAs(files, of)
-						: gone instanceof ProjectStore.Refused refused &&
-						refused.refusal() == ProjectStore.Refusal.CONFLICT) {
+				if (gone instanceof ProjectStore.Refused refused &&
+						(refused.refusal() == ProjectStore.Refusal.CONFLICT ||
+						refused.refusal() == ProjectStore.Refusal.UNSUPPORTED)) {
 					// Something is in it, listed or not, or may be.
 					break;
 				}
-				change = stays ? change : gone;
-			} else if (files.list(of) != null && !comesAs(files, of)) {
+				change = gone;
+			} else if (files.list(of) != null) {
 				break;
 			}
 			// A kill may have left the one above.
@@ -502,49 +506,32 @@ public final class UpdateLog {
 		if (change instanceof ProjectStore.Refused refused &&
 				refused.refusal() != ProjectStore.Refusal.CONFLICT) {
 			throw new LibraryAdding.Refused(Said.of(Said.Kind.NOT_WRITTEN,
-					path.toString(), refused.said()));
+					path.toString(), why(files, path, refused.said())));
 		}
 		return !(change instanceof ProjectStore.Refused);
 	}
 
-	// Whether folder, which holds no file and cannot go, comes again in other
-	// case, which a storage may take for the same: then it is called that,
-	// with all in it. By another name first, as that may be the same, too.
-	private boolean comesAs(ProjectStore files, ProjectPath folder) {
-		String is = folder.toString();
-		String to = null;
-		for (One one : this.files) {
-			String path = one.now != null ? one.path.toString() : "";
-			if (path.startsWith(is + "/")) {
-				return false;
-			} else if (path.regionMatches(true, 0, is + "/", 0,
-					is.length() + 1)) {
-				to = ProjectPath.of(path.substring(0, is.length()))
-						.getFileName();
+	// Why path was not written. A storage may take a folder that could not go
+	// for one of path in other case: only the person may rename that.
+	private static Said why(ProjectStore files, ProjectPath path, Said said) {
+		boolean alike = said.kind() == Said.Kind.STORED_AS ||
+				said.kind() == Said.Kind.NAME_TAKEN_ALIKE;
+		for (ProjectPath at = path; alike && !at.getFolder().isEmpty();
+				at = ProjectPath.of(at.getFolder())) {
+			ProjectPath in = ProjectPath.of(at.getFolder());
+			if (files.list(in) instanceof ProjectStore.Entries entries) {
+				for (ProjectStore.Entry one : entries.entries()) {
+					if (one.folder() && !one.name().equals(at.getFileName()) &&
+							ProjectManifest.isSame(one.name(),
+									at.getFileName())) {
+						return Said.of(Said.Kind.FOLDER_IN_THE_WAY,
+								LibraryUpdate.below(in, one.name()).toString(),
+								at.getFileName());
+					}
+				}
 			}
 		}
-		if (to == null || to.equals(folder.getFileName())) {
-			return to != null;
-		}
-		ProjectPath now = LibraryUpdate.below(
-				ProjectPath.of(folder.getFolder()), to);
-		ProjectPath between = ProjectPath.of(now + "~");
-		return !files.exists(now) && isBare(files, folder) &&
-				files.rename(folder, between) instanceof ProjectStore.Done &&
-				files.rename(between, now) instanceof ProjectStore.Done;
-	}
-
-	private static boolean isBare(ProjectStore files, ProjectPath folder) {
-		if (!(files.list(folder) instanceof ProjectStore.Entries entries)) {
-			return false;
-		}
-		for (ProjectStore.Entry entry : entries.entries()) {
-			if (!entry.folder() || !isBare(files, LibraryUpdate.below(folder,
-					entry.name()))) {
-				return false;
-			}
-		}
-		return true;
+		return said;
 	}
 
 	// What is there of all that is not yet as it is to be: the revisions, null
