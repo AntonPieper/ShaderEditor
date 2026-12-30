@@ -76,6 +76,8 @@ public class CommunityWordsTest extends DrawerOnScreen {
 		start();
 		Catalog catalog = ReflectionHelpers.getField(drawer.others(),
 				"catalog");
+		// The site may answer late.
+		Screens.holdBack(ReflectionHelpers.getField(catalog, "threads"));
 		Catalog.Opening opening = ReflectionHelpers.getField(catalog,
 				"opening");
 		ReflectionHelpers.setField(catalog, "opening",

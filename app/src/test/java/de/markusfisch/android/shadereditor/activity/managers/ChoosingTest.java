@@ -40,7 +40,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -431,12 +430,10 @@ public class ChoosingTest extends DrawerOnScreen {
 		CountDownLatch read = slowStorage();
 		int before = ShadowDialog.getShownDialogs().size();
 		look.countDown();
-		ShadowPausedLooper main = (ShadowPausedLooper) Shadows.shadowOf(
-				Looper.getMainLooper());
-		Screens.until("it asks", () -> {
-			main.idleFor(Duration.ofMillis(answersMs));
-			return ShadowDialog.getShownDialogs().size() > before;
-		});
+		// The clock goes to when Delete gives up on storage, which is not
+		// known here: it counts from the answer that comes meanwhile.
+		Screens.untilOnClock("it asks", () ->
+				ShadowDialog.getShownDialogs().size() > before);
 		assertTrue(there("Box/s0.frag"));
 		read.countDown();
 		View delete = ((AlertDialog) ShadowDialog.getLatestDialog())
