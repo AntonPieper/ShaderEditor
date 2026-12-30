@@ -65,6 +65,53 @@ public class CopyNameTest {
 				read(new File(world.library, "glow/main.frag")));
 	}
 
+	// One Undo in the fresh copy took the name of its include back.
+	@Test
+	public void theFreshCopyHasNothingToUndo() throws IOException {
+		writeGlow();
+		world.start("Grey/main.frag");
+		save("glow");
+		File main = new File(world.library, "glow copy/main.frag");
+		Screens.untilOnClock("the copy", () -> {
+			world.work();
+			return read(main).contains("\"glow copy.glsl\"");
+		});
+		world.open("glow copy/main.frag");
+		assertFalse(world.file().getProject().document(
+				ProjectPath.of("glow copy/main.frag")).canUndo());
+	}
+
+	// The screen goes while the copy's readers are asked for.
+	@Test
+	public void theCopyIsALibraryAfterATurn() throws Exception {
+		writeGlow();
+		world.start("Grey/main.frag");
+		save("glow");
+		Screens.until("copied",
+				new File(world.library, "glow copy/glow.glsl")::exists);
+		world.turn();
+		File main = new File(world.library, "glow copy/main.frag");
+		Screens.untilOnClock("the copy is a library", () -> {
+			world.work();
+			return new File(world.library, "glow copy/glow copy.glsl")
+					.exists() && read(main).contains("\"glow copy.glsl\"");
+		});
+	}
+
+	private void writeGlow() throws IOException {
+		world.write("Grey/main.frag", "void main() {}\n");
+		world.write("glow/glow.glsl", "float glow;\n");
+		world.write("glow/main.frag",
+				"#include \"glow.glsl\"\nvoid main() {}\n");
+	}
+
+	private void save(String folder) {
+		FolderActions folders = (FolderActions) StateWorld.field(
+				StateWorld.field(world.library(), "drawer"), "folderActions");
+		folders.saveCopyOf(world.file().getProject().id(),
+				world.file().getProject(), ProjectPath.of(folder), false);
+	}
+
 	private static String read(File file) {
 		try {
 			return new String(Files.readAllBytes(file.toPath()),

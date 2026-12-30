@@ -771,6 +771,23 @@ public class DecidingTest {
 		keyboard(false);
 	}
 
+	// The tools' Undo is in the row that gave way.
+	@Test
+	@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+	public void whereTheKeysGaveWayTheBarHasTheUndo() throws Exception {
+		merge();
+		start();
+		press(R.id.merge_bar_theirs);
+		keyboard(true);
+		View main = view(R.id.main_layout);
+		main.setPadding(0, main.getPaddingTop(), 0, 250 * 2);
+		layout();
+		Screens.until("the keys give way",
+				() -> view(R.id.extra_keys).getHeight() == 0);
+		Screens.until("the bar's Undo", () -> shown(R.id.merge_bar_undo));
+		keyboard(false);
+	}
+
 	@Test
 	public void whileTypingTheToolsHaveTheOneUndo() throws Exception {
 		merge();

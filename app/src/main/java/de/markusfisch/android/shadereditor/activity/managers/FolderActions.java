@@ -307,20 +307,33 @@ final class FolderActions {
 				next.run();
 				return;
 			}
-			Reading reading = new Reading(project, List.of(from));
-			reading.whenTold(() -> {
-				OpenProject.Readers told = reading.first();
+			// Not a Reading: it says nothing once the screen is gone, and
+			// the copy is made also then.
+			project.readers(from, () -> true, told -> {
+				if (told.givenUp()) {
+					// The lines are not known: alone, the rename would break
+					// them.
+					next.run();
+					return;
+				}
 				var rename = new RenameReferences.Rename(key, project, from,
 						sibling(from, copy.getFileName() +
 								ShaderLanguage.INCLUDE), told.beside());
 				RenameReferences.load(project, told.all(), rename,
 						() -> rename.run(moved -> {
-							if (moved instanceof OpenProject.Renamed) {
-								RenameReferences.change(project, told.all(),
-										rename.from, rename.to, rename, next);
-							} else {
+							if (!(moved instanceof OpenProject.Renamed)) {
 								next.run();
+								return;
 							}
+							RenameReferences.change(project, told.all(),
+									rename.from, rename.to, rename, () -> {
+										// Making the copy is no step to undo.
+										for (Document changed :
+												rename.changed.keySet()) {
+											changed.forgetHistory();
+										}
+										next.run();
+									});
 						}));
 			});
 		});

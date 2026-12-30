@@ -68,8 +68,6 @@ public class SavedStatesAgentTest {
 		assertTrue(all.contains("user-files/Pond/Pond 1.state"));
 	}
 
-	// .git/config holds what somebody typed into the address, and half a
-	// repository is none that opens.
 	// Android hands over the seconds of the archive and sets them as
 	// milliseconds, so every restored file was of January 1970.
 	@Test
@@ -94,6 +92,8 @@ public class SavedStatesAgentTest {
 		assertEquals(seconds * 1000, file.lastModified());
 	}
 
+	// .git/config holds what somebody typed into the address, and half a
+	// repository is none that opens.
 	@Test
 	public void theCloudGetsNoRepository() throws IOException {
 		File root = data();
