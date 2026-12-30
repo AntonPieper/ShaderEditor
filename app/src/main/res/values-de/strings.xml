@@ -1595,7 +1595,7 @@
 	<string name="said_made_newer">die ZIP-Datei stammt aus einer neueren Version von ShaderEditor (Format %1$s), aktualisiere die App</string>
 	<string name="said_library_empty">die Bibliothek ist leer</string>
 	<string name="said_no_room_for_more">%1$s, und auf diesem Handy ist nicht mehr Platz</string>
-	<string name="said_needs_room">es braucht %1$s freien Speicher</string>
+	<string name="said_needs_room">es braucht %1$s MB freien Speicher</string>
 	<string name="said_old_lines_apart">seine Zeilen lassen sich nach der Umwandlung nicht zuordnen</string>
 	<string name="said_old_rewritten">Zeile %1$s hat das Zeichen %2$s in Text, den die Umwandlung umschreibt; entferne das Zeichen</string>
 	<string name="said_old_outside">Zeile %1$s hat das Zeichen %2$s und gehört nicht zum umgewandelten Shader; entferne das Zeichen</string>

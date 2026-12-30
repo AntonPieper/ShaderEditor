@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -20,7 +19,6 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.KeptWorld;
@@ -140,9 +138,8 @@ public final class Keep {
 			throw new UnsupportedOperationException();
 		}
 
-		default SharedState.Outgoing export(int number,
-				@NonNull Set<String> names, @NonNull String called,
-				@NonNull File folder, @NonNull AtomicBoolean cancelled)
+		default SharedState.Outgoing pin(int number,
+				@NonNull Set<String> names, @NonNull String called)
 				throws IOException {
 			throw new UnsupportedOperationException();
 		}
@@ -1589,12 +1586,11 @@ public final class Keep {
 		});
 	}
 
-	// The state number, with what of it the text marks, put into folder:
+	// The state number, with what of it the text marks, pinned in the store:
 	// what runs is written before. names: those of what keeps now.
 	@NonNull
-	public SharedState.Outgoing share(int number, @NonNull Set<String> names,
-			@NonNull String called, @NonNull File folder,
-			@NonNull AtomicBoolean cancelled) throws IOException {
+	public SharedState.Outgoing pin(int number, @NonNull Set<String> names,
+			@NonNull String called) throws IOException {
 		return onDisk(() -> {
 			read(List.of());
 			if (number == storage.running()) {
@@ -1608,7 +1604,7 @@ public final class Keep {
 				writeLeft(number, left.get(number));
 				left.remove(number);
 			}
-			return storage.export(number, names, called, folder, cancelled);
+			return storage.pin(number, names, called);
 		});
 	}
 

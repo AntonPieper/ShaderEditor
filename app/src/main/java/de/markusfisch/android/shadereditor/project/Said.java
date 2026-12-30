@@ -363,7 +363,7 @@ public record Said(Kind kind, List<Object> values) {
 		MADE_NEWER("it was made by a newer version of ShaderEditor (format %1$s)"),
 		LIBRARY_EMPTY("the library holds no files"),
 		NO_ROOM_FOR_MORE("%1$s, and this phone has no room for more"),
-		NEEDS_ROOM("it needs %1$s of free space"),
+		NEEDS_ROOM("it needs %1$s MB of free space"),
 		OLD_LINES_APART("its lines cannot be told apart after conversion"),
 		OLD_REWRITTEN("line %1$s has the character %2$s in text the conversion " +
 				"rewrites"),

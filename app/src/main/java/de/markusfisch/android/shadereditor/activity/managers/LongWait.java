@@ -15,8 +15,8 @@ import de.markusfisch.android.shadereditor.widget.WaitDialog;
 /**
  * The wait for a state to be written or taken in: the app's dialog with
  * Cancel, once it takes a moment. While it stands the screen stays on and
- * does not turn, as a screen made again would not hear of the end. Main
- * thread only, but for {@link #isCancelled}.
+ * does not turn, as a screen made again starts taking in over. Main thread
+ * only.
  */
 final class LongWait {
 	private final AppCompatActivity activity;
@@ -24,9 +24,12 @@ final class LongWait {
 	private final Runnable cancel;
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final Runnable open = this::open;
-	private volatile boolean cancelled;
 	@Nullable
 	private AlertDialog dialog;
+	// Of 100, 0 while nobody knows.
+	private int done;
+	// Whether the screen is held by this one: a second wait finds it held.
+	private boolean holds;
 	private int orientation;
 
 	LongWait(@NonNull AppCompatActivity activity, int title,
@@ -38,39 +41,36 @@ final class LongWait {
 
 	/** Shows it after a moment, unless it was ended by then. */
 	void show() {
-		if (!cancelled && dialog == null) {
-			main.removeCallbacks(open);
-			main.postDelayed(open, WaitDialog.SHOW_AFTER_MILLIS);
-		}
+		main.postDelayed(open, WaitDialog.SHOW_AFTER_MILLIS);
 	}
 
 	private void open() {
 		if (activity.isFinishing() || activity.isDestroyed()) {
 			return;
 		}
-		dialog = WaitDialog.show(activity, title, this::cancel);
+		dialog = WaitDialog.show(activity, title, () -> {
+			end();
+			cancel.run();
+		});
 		// A tap beside it would throw away a minute of work.
 		dialog.setCanceledOnTouchOutside(false);
 		if (dialog.getWindow() != null) {
 			dialog.getWindow().addFlags(
 					WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 		}
+		setDone(done);
 		orientation = activity.getRequestedOrientation();
+		holds = orientation != ActivityInfo.SCREEN_ORIENTATION_LOCKED;
 		activity.setRequestedOrientation(
 				ActivityInfo.SCREEN_ORIENTATION_LOCKED);
 	}
 
-	/** Gives up what is waited for. */
-	void cancel() {
-		if (!cancelled) {
-			cancelled = true;
-			end();
-			cancel.run();
+	/** So much is done, of 100. */
+	void setDone(int percent) {
+		done = percent;
+		if (dialog != null && percent > 0) {
+			WaitDialog.setDone(dialog, percent);
 		}
-	}
-
-	boolean isCancelled() {
-		return cancelled;
 	}
 
 	/** Nothing is waited for now. */
@@ -79,7 +79,9 @@ final class LongWait {
 		if (dialog != null) {
 			dialog.dismiss();
 			dialog = null;
-			activity.setRequestedOrientation(orientation);
+			if (holds) {
+				activity.setRequestedOrientation(orientation);
+			}
 		}
 	}
 }

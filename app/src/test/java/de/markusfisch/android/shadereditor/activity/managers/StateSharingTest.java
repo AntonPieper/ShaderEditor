@@ -35,6 +35,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -51,6 +52,7 @@ import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.KeptStore;
+import de.markusfisch.android.shadereditor.project.Leftovers;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Worlds;
@@ -246,7 +248,6 @@ public class StateSharingTest {
 		world.view.marked = Set.of(NAME);
 		press(2);
 		File shared = new File(world.activity().getCacheDir(), "share");
-		until(() -> zipIn(shared) != null);
 		File copy = File.createTempFile("state", ".zip");
 		Files.write(copy.toPath(), Files.readAllBytes(
 				zipIn(shared).toPath()));
@@ -432,18 +433,178 @@ public class StateSharingTest {
 		assertNothingUnpacked();
 	}
 
+	// A page that takes more than any phone has: only its length is asked.
 	@Test
 	public void withoutRoomItSaysHowMuchAndSendsNothing() throws Exception {
+		startPond();
+		var page = new File(StateWorld.<File>field(StateWorld.field(
+				kept(), "places"), "folder").listFiles()[0],
+				KeptStore.Value.of(new byte[]{1}).content());
+		long length = 1L << 42;
+		try (var file = new RandomAccessFile(page, "rw")) {
+			file.setLength(length);
+		}
+		press(2);
+		assertEquals("Not shared: it needs " +
+				(length + 512 + 999_999) / 1_000_000 +
+				" MB of free space", message());
+		assertNothingMade();
+	}
+
+	// Home while it is written: nothing is said where nobody looks, and it is
+	// sent as one comes back.
+	@Test
+	public void leftWhileItIsWrittenItIsSentAsOneComesBack()
+			throws Exception {
+		var done = startSending();
+		done.run();
+		assertTrue(isWriting());
+		world.leave();
+		settle();
+		assertNull(Shadows.shadowOf(world.activity())
+				.peekNextStartedActivity());
+		world.comeBack();
+		settle();
+		assertSent();
+	}
+
+	// Also before what runs was written; and why it failed is told, too.
+	@Test
+	public void leftBeforeItIsPinnedItIsSentOrToldAsOneComesBack()
+			throws Exception {
+		var done = startSending();
+		world.leave();
+		done.run();
+		settle();
+		world.comeBack();
+		settle();
+		assertSent();
+		world.view.fail = true;
+		world.view.hold = true;
+		press(2);
+		done = world.view.done;
+		world.leave();
+		done.run();
+		settle();
+		world.comeBack();
+		settle();
+		assertEquals("The states cannot be changed now. " +
+				"The phone may be full.", message());
+	}
+
+	// Dark mode, a new window size: the new screen waits on, with Cancel.
+	@Test
+	public void theScreenMadeAgainWaitsOnAndSends() throws Exception {
+		var done = startSending();
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		var first = ShadowDialog.getLatestDialog();
+		world.turn();
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		var second = ShadowDialog.getLatestDialog();
+		assertNotSame(first, second);
+		assertFalse(first.isShowing());
+		assertTrue(second.isShowing());
+		done.run();
+		settle();
+		assertFalse(second.isShowing());
+		assertSent();
+	}
+
+	// While one ZIP is written its state may go, and another begins.
+	@Test
+	public void cancelledOnTheScreenMadeAgainNothingStays()
+			throws Exception {
+		var done = startSending();
+		world.turn();
+		done.run();
+		cancel("Writing the state…");
+		settle();
+		assertNothingMade();
+		press(2);
+		assertSent();
+	}
+
+	@Test
+	public void twoWaitsGiveTheOrientationBack() throws Exception {
+		world.start("Pond/main.frag");
+		var activity = world.activity();
+		int before = activity.getRequestedOrientation();
+		LongWait[] waits = new LongWait[2];
+		for (int i = 0; i < 2; ++i) {
+			waits[i] = new LongWait(activity, R.string.states_writing, () -> {
+			});
+			waits[i].show();
+			ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		}
+		waits[0].end();
+		waits[1].end();
+		assertEquals(before, activity.getRequestedOrientation());
+	}
+
+	@Test
+	public void cancelledInTheLastStepNoStateComesOfIt() throws Exception {
+		File zip = shared();
+		keep(new byte[]{2});
+		world.view.hold = true;
+		send(zip);
+		world.until(() -> world.view.done != null);
+		var settled = world.view.done;
+		world.view.done = null;
+		settled.run();
+		world.until(() -> world.view.done != null);
+		var went = world.view.done;
+		cancel("Taking in the state…");
+		world.view.hold = false;
+		went.run();
+		settle();
+		assertEquals(1, states().size());
+		assertEquals(1, kept().running(open()));
+		assertNothingUnpacked();
+	}
+
+	@Test
+	public void whatAKilledProcessLeftGoesAtTheNextStart() throws Exception {
+		File cache = RuntimeEnvironment.getApplication().getCacheDir();
+		File old = new File(cache, "share/1000");
+		File aside = new File(cache, "share/state-1");
+		File fresh = new File(cache, "share/2000");
+		File unzip = new File(cache, "unzip/x-0");
+		for (File each : new File[]{old, aside, fresh, unzip}) {
+			assertTrue(each.mkdirs());
+			Files.write(new File(each, "x").toPath(), new byte[9]);
+		}
+		assertTrue(old.setLastModified(1000));
+		ReflectionHelpers.setStaticField(Leftovers.class, "swept", false);
+		world.start("Pond/main.frag");
+		world.until(() -> !old.exists() && !aside.exists() &&
+				!unzip.exists());
+		assertTrue(fresh.exists());
+	}
+
+	private void startPond() throws Exception {
 		world.write("Pond/main.frag", KEEPS);
 		world.start("Pond/main.frag");
 		keep(new byte[]{1});
 		world.view.marked = Set.of(NAME);
-		world.view.refusal = ReflectionHelpers.callConstructor(
-				KeptStore.NoRoom.class, ReflectionHelpers.ClassParameter.from(
-						long.class, 600_000_000L));
+	}
+
+	// Share was tapped; what this returns tells that what runs is written.
+	private Runnable startSending() throws Exception {
+		startPond();
+		world.view.hold = true;
 		press(2);
-		assertEquals("Not shared: it needs 600 MB of free space", message());
-		assertNothingMade();
+		var done = world.view.done;
+		world.view.done = null;
+		world.view.hold = false;
+		return done;
+	}
+
+	private void assertSent() {
+		Intent sent = Shadows.shadowOf(world.activity())
+				.getNextStartedActivity();
+		assertEquals("Shader with the state “Pond”",
+				sent.getStringExtra(Intent.EXTRA_TITLE));
+		assertNull(job());
 	}
 
 	private void cancel(String title) {
@@ -578,6 +739,25 @@ public class StateSharingTest {
 
 	// What is done on the threads of the app, one after the other.
 	private void settle() {
+		rounds();
+		// Written on a thread of its own.
+		world.until(() -> !isWriting());
+		rounds();
+	}
+
+	private boolean isWriting() {
+		Object job = job();
+		return job != null && StateWorld.<Boolean>field(job, "writing") &&
+				!StateWorld.<Boolean>field(job, "ended");
+	}
+
+	private Object job() {
+		return StateWorld.field(StateWorld.field(StateWorld.field(
+				StateWorld.field(world.library(), "share"), "sending"),
+				"model"), "job");
+	}
+
+	private void rounds() {
 		for (int i = 0; i < 3; ++i) {
 			world.work();
 			ExecutorService disk = StateWorld.field(

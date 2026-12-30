@@ -36,12 +36,11 @@ public final class TestStores {
 
 	/** As on a phone that never kept anything of shader. */
 	public static void clear(File folder, ProjectPath shader) {
-		Library.remove(new File(Previews.store(folder).folder(),
-				KeptStore.FOLDER));
+		Previews.store(folder).kept().follow(new Journal.Move(shader, null));
 	}
 
 	public static byte[] picture(SharedState.Outgoing state,
 			KeptStore.Value value) throws IOException {
-		return state.picture(value);
+		return state.pinned().bytes(value);
 	}
 }

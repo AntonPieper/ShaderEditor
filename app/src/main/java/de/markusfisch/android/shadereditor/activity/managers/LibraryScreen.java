@@ -66,7 +66,6 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
-import de.markusfisch.android.shadereditor.project.SharedState;
 import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -579,15 +578,16 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public boolean share(@Nullable SharedState.Outgoing state,
-							@Nullable LongWait waits) {
-						if (open instanceof ProjectFile file) {
-							return share.share(file, files.key(), state, waits);
-						} else if (state != null) {
-							waits.end();
-							state.discard();
-						}
-						return true;
+					public boolean share() {
+						return !(open instanceof ProjectFile file) ||
+								share.shareRunning(file, files.key());
+					}
+
+					@Nullable
+					@Override
+					public StateSending.Job send() {
+						return open instanceof ProjectFile file
+								? share.send(file, files.key()) : null;
 					}
 
 					@Override

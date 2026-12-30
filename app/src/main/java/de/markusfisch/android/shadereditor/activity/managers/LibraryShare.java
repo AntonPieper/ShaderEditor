@@ -29,7 +29,6 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShareList;
-import de.markusfisch.android.shadereditor.project.SharedState;
 import de.markusfisch.android.shadereditor.project.Sharing;
 import de.markusfisch.android.shadereditor.project.StoreProblem;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -42,7 +41,7 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
  */
 final class LibraryShare {
 	// Below cacheDir, as res/xml/share_paths.xml says.
-	private static final String FOLDER = "share";
+	static final String FOLDER = "share";
 	private static final String CHOOSING = "share_choosing";
 	private static final String TICKED = "share_ticked";
 	// An intent takes about 1 MB, and the text is in it twice.
@@ -57,6 +56,7 @@ final class LibraryShare {
 	private final Projects projects;
 	private final Supplier<ProjectFile> open;
 	private final NavigationManager navigation;
+	private final StateSending sending;
 	// Until it is asked about, sent or failed: a second tap does nothing.
 	private boolean sharing;
 	// What is chosen from, from the moment it is asked for; its sheet is
@@ -96,6 +96,7 @@ final class LibraryShare {
 		projects = holds.projects();
 		this.open = open;
 		this.navigation = navigation;
+		sending = new StateSending(activity, projects, this);
 	}
 
 	/** Share file of the folder key, unless something is being shared. */
@@ -106,7 +107,7 @@ final class LibraryShare {
 	// path: what of the project of file is shared.
 	private void share(@NonNull ProjectFile file, @Nullable String key,
 			@NonNull ProjectPath path) {
-		if (sharing) {
+		if (isBusy()) {
 			return;
 		}
 		sharing = true;
@@ -126,78 +127,27 @@ final class LibraryShare {
 	}
 
 	/**
-	 * Share what runs of file with one state of it, which is discarded once
-	 * it was sent or could not be. Null for the shader alone. False where
-	 * something else is being shared, and nothing is done then. waits is the
-	 * wait for a state that was begun.
+	 * Share what runs of file, the shader alone. False where something else
+	 * is being shared, and nothing is done then.
 	 */
-	boolean share(@NonNull ProjectFile file, @Nullable String key,
-			@Nullable SharedState.Outgoing state, @Nullable LongWait waits) {
-		OpenProject project = file.getProject();
-		ProjectPath running = project.running();
-		if (sharing || running == null) {
-			if (waits != null) {
-				waits.end();
-			}
-			if (state != null) {
-				state.discard();
-			}
-			return !sharing;
-		} else if (state == null) {
+	boolean shareRunning(@NonNull ProjectFile file, @Nullable String key) {
+		ProjectPath running = file.getProject().running();
+		if (isBusy()) {
+			return false;
+		} else if (running != null) {
 			share(file, key, running);
-			return true;
 		}
-		sharing = true;
-		boolean library = projects.isLibrary(key);
-		float quality = file.getQuality();
-		project.share(UniformTable.builtins(), running,
-				projects.numbers(project, UniformTable.builtins()),
-				(shared, problem) -> {
-					if (!answers() || shared == null || waits.isCancelled()) {
-						waits.end();
-						if (shared == null && !waits.isCancelled()) {
-							failed(problem);
-						}
-						state.discard();
-						return;
-					}
-					String root = library || file.isSingle()
-							? null : project.name();
-					String name = name(project.id(), shared.entry(), root);
-					boolean[] sent = {false};
-					Runnable send = () -> {
-						sent[0] = true;
-						sharing = true;
-						waits.show();
-						pack(files -> {
-							try {
-								return shared.write(new File(
-										activity.getCacheDir(), FOLDER),
-										name, root,
-										library ? files.settings() : null,
-										quality, BuildConfig.VERSION_NAME,
-										System.currentTimeMillis(), state,
-										() -> !waits.isCancelled());
-							} finally {
-								state.discard();
-							}
-						}, activity.getString(R.string.share_with_state,
-								state.name()), null, waits);
-					};
-					if (shared.missing().isEmpty()) {
-						send.run();
-					} else {
-						// The question stands in its place.
-						waits.end();
-						ask(shared.missing(), List.of(), send)
-								.setOnDismissListener(d -> {
-									if (!sent[0]) {
-										state.discard();
-									}
-								});
-					}
-				});
 		return true;
+	}
+
+	/** The same with a state of it, which is to be told; null as above. */
+	@Nullable
+	StateSending.Job send(@NonNull ProjectFile file, @Nullable String key) {
+		return isBusy() ? null : sending.begin(file, key);
+	}
+
+	private boolean isBusy() {
+		return sharing || sending.isBusy();
 	}
 
 	/**
@@ -206,7 +156,7 @@ final class LibraryShare {
 	 */
 	void share(@NonNull String key, @NonNull List<ProjectPath> paths,
 			@NonNull String name) {
-		if (sharing) {
+		if (isBusy()) {
 			return;
 		}
 		sharing = true;
@@ -250,7 +200,7 @@ final class LibraryShare {
 									library ? files.settings() : null, 1f,
 									BuildConfig.VERSION_NAME,
 									System.currentTimeMillis(), () -> true),
-									null, null, null);
+									null);
 							// Once that is through the same queue.
 							holds.hold(project);
 							projects.onLibrary(files -> null, why -> null,
@@ -270,7 +220,7 @@ final class LibraryShare {
 
 	/** Share whole, a shader somebody else made or an example, as it is. */
 	void share(@NonNull Projects.Whole whole) {
-		if (sharing) {
+		if (isBusy()) {
 			return;
 		}
 		sharing = true;
@@ -289,7 +239,7 @@ final class LibraryShare {
 	}
 
 	private void choose(@NonNull Asked asks) {
-		if (sharing || sheet != null) {
+		if (isBusy() || sheet != null) {
 			return;
 		}
 		sharing = true;
@@ -477,6 +427,7 @@ final class LibraryShare {
 
 	/** The screen is gone: no window is left behind. */
 	void close() {
+		sending.destroy();
 		if (sheet != null) {
 			sheet.dismiss();
 		}
@@ -512,7 +463,7 @@ final class LibraryShare {
 	}
 
 	// unticked: there, in the list, but not ticked.
-	private Dialog ask(@NonNull List<String> missing,
+	Dialog ask(@NonNull List<String> missing,
 			@NonNull List<String> unticked, @NonNull Runnable send) {
 		List<String> said = new ArrayList<>();
 		if (!missing.isEmpty()) {
@@ -546,17 +497,14 @@ final class LibraryShare {
 		pack(files -> shared.write(new File(activity.getCacheDir(), FOLDER),
 				name, root, library ? files.settings() : null, quality,
 				BuildConfig.VERSION_NAME, System.currentTimeMillis()),
-				null, more, null);
+				more);
 	}
 
 	private interface Packing {
 		File pack(@NonNull Library files) throws IOException;
 	}
 
-	// says: what the sheet of apps says of it, or null. waits: where it is
-	// a wait that can be given up, or null.
-	private void pack(@NonNull Packing packing, @Nullable String says,
-			@Nullable Bundle more, @Nullable LongWait waits) {
+	private void pack(@NonNull Packing packing, @Nullable Bundle more) {
 		projects.onLibrary(files -> {
 			try {
 				return new Written(packing.pack(files), null);
@@ -564,32 +512,18 @@ final class LibraryShare {
 				return new Written(null, StoreProblem.said(e));
 			}
 		}, problem -> new Written(null, Said.told(problem)), written -> {
-			boolean answers = answers();
-			if (waits != null) {
-				waits.end();
-				if (waits.isCancelled()) {
-					// It was whole just then.
-					if (written.zip() != null) {
-						projects.onLibrary(files -> {
-							Sharing.discard(written.zip());
-							return null;
-						}, problem -> null, done -> {
-						});
-					}
-					return;
-				}
-			}
-			if (!answers) {
+			if (!answers()) {
 				return;
 			} else if (written.zip() == null) {
 				failed(written.problem());
 				return;
 			}
-			share(written.zip(), says, more);
+			share(written.zip(), null, more);
 		});
 	}
 
-	private void share(@NonNull File zip, @Nullable String says,
+	// says: what the sheet of apps says of it, or null.
+	void share(@NonNull File zip, @Nullable String says,
 			@Nullable Bundle more) {
 		navigation.shareArchive(FileProvider.getUriForFile(activity,
 				BuildConfig.APPLICATION_ID + ".share", zip), says, more);
@@ -602,7 +536,7 @@ final class LibraryShare {
 				Lifecycle.State.STARTED);
 	}
 
-	private void failed(@Nullable Said problem) {
+	void failed(@Nullable Said problem) {
 		Message.show(activity, activity.getString(R.string.not_shared,
 				problem != null ? SaidWords.of(activity, problem) : null));
 	}

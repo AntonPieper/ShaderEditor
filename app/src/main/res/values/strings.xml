@@ -1591,7 +1591,7 @@
 	<string name="said_made_newer">it was made by a newer version of ShaderEditor (format %1$s)</string>
 	<string name="said_library_empty">the library holds no files</string>
 	<string name="said_no_room_for_more">%1$s, and this phone has no room for more</string>
-	<string name="said_needs_room">it needs %1$s of free space</string>
+	<string name="said_needs_room">it needs %1$s MB of free space</string>
 	<string name="said_old_lines_apart">its lines cannot be told apart after conversion</string>
 	<string name="said_old_rewritten">line %1$s has the character %2$s in text the conversion rewrites</string>
 	<string name="said_old_outside">line %1$s has the character %2$s and is not part of the converted shader</string>

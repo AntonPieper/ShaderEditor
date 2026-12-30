@@ -2,6 +2,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -109,6 +111,7 @@ final class ZipOpening {
 	private final AppCompatActivity activity;
 	private final Projects projects;
 	private final Host host;
+	private final Handler main = new Handler(Looper.getMainLooper());
 	@Nullable
 	private FolderChooser chooser;
 	// The chooser as it was, until it is shown again.
@@ -464,6 +467,11 @@ final class ZipOpening {
 		}
 		taking = of;
 		close();
+		of.zip.setOnKept(percent -> main.post(() -> {
+			if (job == of && waits != null) {
+				waits.setDone(percent);
+			}
+		}));
 		host.onState(of.zip, () -> {
 			// Another may be read by now, with a wait of its own.
 			if (job == of) {

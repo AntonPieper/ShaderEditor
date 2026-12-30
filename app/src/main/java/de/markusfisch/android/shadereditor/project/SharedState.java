@@ -54,20 +54,11 @@ public record SharedState(ProjectPath entry,
 	private static final int LONGEST_NAME = 80;
 
 	/**
-	 * What is to be sent: the values with the paths of the project, each
-	 * picture packed in folder under the name of its content.
+	 * What is to be sent: the values with the paths of the project, their
+	 * pictures in the store, until pinned is released.
 	 */
-	public record Outgoing(Map<String, KeptStore.Value> values, File folder,
-			String name, byte[] shot) {
-		// Null where the picture is not what its name says.
-		byte[] picture(KeptStore.Value value) throws IOException {
-			return KeptStore.unpack(new File(folder, value.content()), value);
-		}
-
-		/** Remove what was put aside for it. */
-		public void discard() {
-			Library.remove(folder);
-		}
+	public record Outgoing(Map<String, KeptStore.Value> values,
+			KeptStore.Pinned pinned, String name, byte[] shot) {
 	}
 
 	/** A value as it is in the list, by the name it has in the store. */

@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 
 import java.io.File;
@@ -53,6 +54,7 @@ public final class Unzip {
 	private final File staging;
 	private volatile boolean cancelled;
 	private volatile int files;
+	private volatile Consumer<Integer> onKept;
 	private LibraryImport.Archive archive;
 	// The one folder everything is in, with its slash, or "".
 	private String top;
@@ -70,6 +72,18 @@ public final class Unzip {
 
 	public boolean isCancelled() {
 		return cancelled;
+	}
+
+	/** onKept hears, on any thread, how much of the state is kept, of 100. */
+	public void setOnKept(Consumer<Integer> onKept) {
+		this.onKept = onKept;
+	}
+
+	public void kept(int percent) {
+		Consumer<Integer> hears = onKept;
+		if (hears != null) {
+			hears.accept(percent);
+		}
 	}
 
 	/** The state it carries, or null; null until it was read. */
@@ -154,7 +168,7 @@ public final class Unzip {
 			return null;
 		}
 		return Said.of(Said.Kind.NEEDS_ROOM,
-				(2 * bytes[0] + 999_999) / 1_000_000 + " MB");
+				(2 * bytes[0] + 999_999) / 1_000_000);
 	}
 
 	/** Whether the list of entries of the ZIP in file has a state. */

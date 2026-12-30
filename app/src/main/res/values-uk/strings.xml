@@ -1669,7 +1669,7 @@
 	<string name="said_made_newer">ZIP-файл створено новішою версією ShaderEditor (формат %1$s), оновіть застосунок</string>
 	<string name="said_library_empty">бібліотека порожня</string>
 	<string name="said_no_room_for_more">%1$s, а на цьому телефоні більше немає місця</string>
-	<string name="said_needs_room">потрібно %1$s вільного місця</string>
+	<string name="said_needs_room">потрібно %1$s МБ вільного місця</string>
 	<string name="said_old_lines_apart">після перетворення його рядки не розрізнити</string>
 	<string name="said_old_rewritten">у рядку %1$s є символ %2$s у тексті, який перетворення переписує; вилучіть символ</string>
 	<string name="said_old_outside">у рядку %1$s є символ %2$s, а до перетвореного шейдера він не входить; вилучіть символ</string>

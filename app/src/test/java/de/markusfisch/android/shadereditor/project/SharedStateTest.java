@@ -21,7 +21,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 // One state in the ZIP of a shader, there and back.
 public class SharedStateTest {
@@ -122,7 +121,7 @@ public class SharedStateTest {
 		values.put("Pond v1.2/sand.frag\nc", state.values().get(SAND));
 		File zip = new Sharing(path, files, List.of()).write(temp.newFolder(),
 				"Pond", null, null, 1f, "1", ++made, new SharedState.Outgoing(
-						values, state.folder(), "n".repeat(5000), null), () -> true);
+						values, state.pinned(), "n".repeat(5000), null), () -> true);
 		Library library = library();
 		write(library, "Pond v1.2/main.frag", "mine");
 		assertEquals("Pond v1.2 2/main.frag",
@@ -146,7 +145,7 @@ public class SharedStateTest {
 				BuiltinNames.ALL).write(temp.newFolder(), "Pond", null, null,
 				1f, "1", ++made, new SharedState.Outgoing(Map.of(
 						"Pond/wide.frag\nc", pond.values().get(SAND)),
-						pond.folder(), "Dunes", null), () -> true);
+						pond.pinned(), "Dunes", null), () -> true);
 		Library library = library();
 		write(library, "Pond/main.frag", "mine");
 		StateArrival.Place first = place(zip, library, null);
@@ -259,9 +258,7 @@ public class SharedStateTest {
 		kept.write(shader, values, value -> value.equals(
 				KeptStore.Value.of(PICTURE)) ? PICTURE : "old".getBytes());
 		kept.setPicture(shader, 1, "tile".getBytes());
-		return kept.export(shader, 1, Set.of(SAND), "Dunes",
-				temp.newFolder(),
-				new AtomicBoolean());
+		return kept.pin(shader, 1, Set.of(SAND), "Dunes");
 	}
 
 	private static Map<String, byte[]> files(String main, String sand) {

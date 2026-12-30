@@ -3,6 +3,10 @@ package de.markusfisch.android.shadereditor.project;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * A folder for each shader of a project in app data, which follows the
@@ -10,6 +14,39 @@ import java.nio.charset.StandardCharsets;
  */
 final class ShaderPlaces implements PictureStore.Follower {
 	private static final String PATH = "path";
+	// Beside the folder: places that went while files of them were pinned.
+	private static final String ASIDE = "-pinned";
+
+	/** Files of a place that stay, wherever the place goes. */
+	static final class Pin {
+		private File place;
+		private final Set<String> files = new HashSet<>();
+
+		private Pin(File place) {
+			this.place = place;
+		}
+
+		File place() {
+			synchronized (PINS) {
+				return place;
+			}
+		}
+
+		void hold(String file) {
+			synchronized (PINS) {
+				files.add(file);
+			}
+		}
+
+		List<String> files() {
+			synchronized (PINS) {
+				return new ArrayList<>(files);
+			}
+		}
+	}
+
+	// Of the process, as each caller has a store of its own.
+	private static final Set<Pin> PINS = new HashSet<>();
 
 	private final File folder;
 	// The store they follow in, or null for the follower itself.
@@ -45,15 +82,79 @@ final class ShaderPlaces implements PictureStore.Follower {
 			ProjectPath now = move.moved(shader);
 			File there = now != null ? place(now) : null;
 			if (there == null) {
-				delete(place);
+				drop(place);
 			} else {
 				// One already there was of a file this one replaced.
 				followed &= there.equals(place) ||
-						delete(there) && place.renameTo(there);
+						drop(there) && move(place, there);
 				followed = followed && name(there, now);
 			}
 		}
 		return followed;
+	}
+
+	static Pin pin(File place) {
+		synchronized (PINS) {
+			Pin pin = new Pin(place);
+			PINS.add(pin);
+			return pin;
+		}
+	}
+
+	static Set<String> pinned(File place) {
+		synchronized (PINS) {
+			Set<String> files = new HashSet<>();
+			for (Pin pin : PINS) {
+				if (pin.place.equals(place)) {
+					files.addAll(pin.files);
+				}
+			}
+			return files;
+		}
+	}
+
+	// Returns whether its place is one that went, for sweep().
+	boolean release(Pin pin) {
+		synchronized (PINS) {
+			PINS.remove(pin);
+		}
+		return aside().equals(pin.place().getParentFile());
+	}
+
+	// Deletes the places that went and have no pin.
+	void sweep() {
+		File[] left = aside().listFiles();
+		for (File place : left != null ? left : new File[0]) {
+			if (pinned(place).isEmpty()) {
+				delete(place);
+			}
+		}
+	}
+
+	private File aside() {
+		return new File(folder.getPath() + ASIDE);
+	}
+
+	// Deletes place, or puts it aside while files of it are pinned.
+	private boolean drop(File place) {
+		return pinned(place).isEmpty() ? delete(place)
+				: (aside().isDirectory() || aside().mkdirs()) &&
+						move(place, new File(aside(),
+								String.valueOf(System.nanoTime())));
+	}
+
+	private static boolean move(File from, File to) {
+		synchronized (PINS) {
+			if (!from.renameTo(to)) {
+				return false;
+			}
+			for (Pin pin : PINS) {
+				if (pin.place.equals(from)) {
+					pin.place = to;
+				}
+			}
+			return true;
+		}
 	}
 
 	// Where it is kept while a rename has not been followed; null for a

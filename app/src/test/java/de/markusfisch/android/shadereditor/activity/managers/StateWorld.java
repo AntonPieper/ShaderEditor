@@ -47,8 +47,6 @@ final class StateWorld extends ExternalResource {
 		// The picture cannot be read back; a change of the state ends when
 		// done runs; the thumbnail comes when callback is told.
 		boolean fail;
-		// What a change of the state is refused with.
-		IOException refusal;
 		boolean hold;
 		boolean late;
 		Runnable done;
@@ -104,9 +102,6 @@ final class StateWorld extends ExternalResource {
 			try {
 				if (fail) {
 					throw new IOException("cannot be read back");
-				}
-				if (refusal != null) {
-					throw refusal;
 				}
 				work.run();
 			} catch (IOException e) {
