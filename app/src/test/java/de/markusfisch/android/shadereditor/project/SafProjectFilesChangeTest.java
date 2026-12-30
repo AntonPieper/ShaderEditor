@@ -289,19 +289,15 @@ public class SafProjectFilesChangeTest {
 		String seen = revision("lib/a.glsl");
 		// It is gone, or a folder is there by now: to be looked at again.
 		for (Change change : List.of(files.delete(path("b.glsl"), seen),
-				files.delete(path("b"), null), files.delete(path("lib"), seen),
-				files.delete(path("lib"), null),
-				files.delete(path("lib/a.glsl"), null))) {
+				files.delete(path("lib"), seen))) {
 			assertEquals(Refusal.CONFLICT, ((Refused) change).refusal());
 		}
 		assertEquals("a", read("lib/a.glsl"));
 		assertTrue(files.delete(path("lib/a.glsl"), seen) instanceof Done);
+		// A provider deletes it with all that is in it by then.
+		assertEquals(Refusal.UNSUPPORTED, ((Refused) files.delete(
+				path("lib"), null)).refusal());
 		assertTrue(files.list(path("lib")) instanceof ProjectStore.Entries);
-		documents.put("lib/.shadereditor-deleted-1", "undo");
-		assertTrue(files.delete(path("lib"), null) instanceof Refused);
-		documents.nodes.remove(documents.children(documents.folder("lib"))
-				.get(0).id);
-		assertTrue(files.delete(path("lib"), null) instanceof Done);
 	}
 
 	@Test

@@ -768,6 +768,11 @@ public final class LibraryAdding {
 			Map<String, String> entries) throws Refused {
 		parse(manifest, at);
 		for (Map.Entry<String, String> entry : entries.entrySet()) {
+			if (ProjectManifest.isTwice(manifest, entry.getKey())) {
+				// Nobody says which of them is meant.
+				throw new Refused(Said.of(Said.Kind.NAMED_TWICE,
+						at.toString(), entry.getKey()));
+			}
 			manifest = entry.getValue() == null
 					? ProjectManifest.without(manifest, entry.getKey())
 					: ProjectManifest.add(manifest, entry.getKey(),
@@ -1060,7 +1065,7 @@ public final class LibraryAdding {
 				: Integer.parseInt(value.substring(at + 1));
 	}
 
-	private static String unversioned(String value) {
+	static String unversioned(String value) {
 		int at = value.lastIndexOf('@');
 		return value.startsWith("../") || at < 0
 				? value : value.substring(0, at);

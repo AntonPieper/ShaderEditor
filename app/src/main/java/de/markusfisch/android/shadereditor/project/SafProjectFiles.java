@@ -612,13 +612,15 @@ public final class SafProjectFiles implements ProjectStore {
 		return delete(path, document -> true);
 	}
 
-	// Of the document that goes, as a kept listing may name another.
+	// Of the document that goes, as a kept listing may name another. A
+	// provider deletes a folder with all that came into it.
 	@Override
 	public Change delete(ProjectPath path, String expectedRevision) {
-		return delete(path, document -> document != null &&
-				(document.folder() ? expectedRevision == null &&
-						resolver.loadedChildren(document.id()).isEmpty()
-						: isAt(resolver, document.id(), expectedRevision)));
+		return expectedRevision == null ? new Refused(Refusal.UNSUPPORTED,
+				Said.of(Said.Kind.STORAGE_CANNOT_DELETE, path.toString()))
+				: delete(path, document -> document != null &&
+						!document.folder() && isAt(resolver, document.id(),
+						expectedRevision));
 	}
 
 	private Change delete(ProjectPath path, Check check) {

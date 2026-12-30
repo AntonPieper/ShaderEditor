@@ -144,6 +144,28 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 		return entries;
 	}
 
+	/** Whether value is the id and the version of a published library. */
+	static boolean isPublished(String value) {
+		return SOURCE.matcher(value).matches() && !value.startsWith("../");
+	}
+
+	/** Whether text has key more than once, but for its case or its form. */
+	static boolean isTwice(String text, String key) {
+		int found = 0;
+		try {
+			Member libraries = new Reader(text).readManifest().members.get(
+					LIBRARIES_KEY);
+			for (String one : libraries != null &&
+					libraries.value.type == Type.OBJECT
+					? libraries.value.members.keySet() : Set.<String>of()) {
+				found += nfc(one).equalsIgnoreCase(nfc(key)) ? 1 : 0;
+			}
+		} catch (SyntaxException e) {
+			// It says nothing.
+		}
+		return found > 1;
+	}
+
 	/** What goes in place of the characters from start to end. */
 	public record Edit(int start, int end, String text) {
 	}

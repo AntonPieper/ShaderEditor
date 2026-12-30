@@ -1415,6 +1415,7 @@
 	<string name="said_too_many_files">其中的檔案將超過 %1$s 個；請把你自己的檔案移出 lib/%2$s</string>
 	<string name="said_not_named">%1$s 不再是此專案的函式庫</string>
 	<string name="said_kept_in">期間更改的內容在 %1$s</string>
+	<string name="said_named_twice">%1$s 中函式庫 %2$s 出現了兩次；請刪除其中一項</string>
 	<string name="said_old_in">舊檔案在 %1$s</string>
 	<string name="said_changed_since">%1$s 在此期間被修改過；請重新比較</string>
 	<string name="said_changed_elsewhere">%1$s 在別處也被修改了；請開啟它並選擇保留哪一份</string>

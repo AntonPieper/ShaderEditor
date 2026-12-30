@@ -1109,6 +1109,42 @@ public class HalfUpdateTest {
 		}
 	}
 
+	// All of version 2 but the manifest, and version 3 is in conflict: what
+	// is decided waits, and is of version 2.
+	@Test
+	public void theNextConflictIsDecidedOnWhatWasWritten() throws Exception {
+		String mine = "a of2\nsame\nsame\nb mine\nend\n";
+		write(COPY + "/glow.glsl", mine);
+		write(COPY + "/more.glsl", "more of2\n");
+		write(COPY + "/calm.glsl", "calm of2\n");
+		assertTrue(new File(root, COPY + "/gone.glsl").delete());
+		StringBuilder says = new StringBuilder(
+				"mira/glow@2\nmira/glow@1 mira/glow@2\n");
+		for (String file : List.of("calm.glsl", "glow.glsl", "more.glsl")) {
+			says.append(file.equals("glow.glsl") ? LibraryThreeWay.hash(file,
+					mine.getBytes(StandardCharsets.UTF_8))
+					: hash("2/glow/" + file)).append(" 1 ").append(
+					hash("1/glow/" + file)).append(" ").append(file)
+					.append("\n");
+		}
+		mark(says + "end");
+		LibraryUpdate.Compared compared = compare(3);
+		assertEquals(Set.of("glow.glsl"), open(compared));
+		compared.half().write(files(), compared.take().clashes());
+		Applying.save(files(), compared.half().merged("glow.glsl"), "both\n");
+		for (int i = 0; i < 2; ++i) {
+			assertFalse(UpdateLog.lies(files(), COPY));
+			assertEquals("mira/glow@2", published().value);
+			assertFalse(published().stale);
+			compared = compare(3);
+			assertEquals(Set.of(), open(compared));
+		}
+		Applying.take(files(), compared, false);
+		assertEquals("both\n", copy().get("glow.glsl"));
+		assertEquals("mira/glow@3", published().value);
+		assertFalse(waits());
+	}
+
 	private String hash(String file) throws IOException {
 		return LibraryThreeWay.hash(file.substring(file.lastIndexOf('/') + 1),
 				Files.readAllBytes(new File(site, file).toPath()));

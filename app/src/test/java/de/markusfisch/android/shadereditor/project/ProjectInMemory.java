@@ -279,7 +279,14 @@ public final class ProjectInMemory {
 			}
 			Runnable then = before;
 			before = null;
-			Change change = ProjectStore.super.delete(path, expected);
+			boolean is = expected != null
+					? read(path) instanceof Content content &&
+							content.revision().equals(expected)
+					: list(path) instanceof Entries entries &&
+							entries.entries().isEmpty();
+			Change change = is ? delete(path) : new Refused(
+					Refusal.CONFLICT, Said.of(Said.Kind.CHANGED_SINCE,
+					path.toString()));
 			before = then;
 			return change;
 		}

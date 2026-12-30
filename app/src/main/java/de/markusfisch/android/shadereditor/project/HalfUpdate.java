@@ -244,7 +244,12 @@ public final class HalfUpdate {
 		} catch (ZipProjectFiles.Unusable e) {
 			throw new LibraryAdding.Refused(e.said());
 		}
-		String[] says = text(bytes(all, ProjectPath.of(FIRST))).split("\n");
+		byte[] first = bytes(all, ProjectPath.of(FIRST));
+		String[] says = (first != null ? text(first) : "").split("\n");
+		if (says.length < 3) {
+			throw new LibraryAdding.Refused(
+					Said.of(Said.Kind.UPDATE_DAMAGED));
+		}
 		Map<String, byte[]> base = new TreeMap<>();
 		for (ProjectPath path : all.paths()) {
 			if (says.length < 4 && path.toString().startsWith("base/")) {

@@ -298,6 +298,220 @@ public class UpdateLogTest {
 		assertNull(text(NEW));
 	}
 
+	// Between the look at all and the log: that is not what was compared.
+	@Test
+	public void whatIsSavedWhileItBeginsIsKept() throws Exception {
+		for (boolean keep : new boolean[]{true, false}) {
+			open();
+			LibraryUpdate.Compared compared = sheet();
+			boolean[] looked = {false};
+			ProjectStore saves = but((method, path) -> {
+				if (method.equals("read") && path.equals(MAIN)) {
+					if (looked[0]) {
+						write(MAIN, TYPED);
+					}
+					looked[0] = true;
+				} else if (method.equals("offers") || method.equals("list")) {
+					if (looked[0]) {
+						write(MAIN, TYPED);
+					}
+				}
+				return null;
+			});
+			UpdateLog.begin(saves, compared, compared.take(), keep);
+			UpdateLog log = Applying.goOn(files, COPY);
+			assertEquals(1, log.kept().size());
+			assertEquals(TYPED, text(log.kept().get(0) + "/glow.glsl"));
+		}
+	}
+
+	private LibraryUpdate.Compared sheet() throws Exception {
+		return LibraryUpdate.compare(files, new OpenProject.FolderTexts(
+				Map.of(), Map.of(), List.of(), null, files), COPY, null, 123,
+				"%s old");
+	}
+
+	private static String hash(String text) {
+		return LibraryThreeWay.hash("glow.glsl",
+				text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	// What an app of before said of glow.glsl, which is of versions.
+	private LibraryUpdate.Published marked(String says, String versions,
+			String was, String now) throws Exception {
+		write(MANIFEST, "{\"libraries\": {\"glow\": \"" + says + "\"}}\n");
+		write(COPY + "/.updating", versions.split(" ")[1] + "\n" + versions +
+				"\n" + hash(now) + " 9 " + hash(was) + " glow.glsl\nend");
+		return assertThrows(LibraryUpdate.Published.class, this::sheet);
+	}
+
+	@Test
+	public void aMarkIsBelievedOnlyOfThisLibrary() throws Exception {
+		String is = text(MAIN);
+		assertFalse(marked("a/glow@1", "a/glow@1 a/glow@2", "x", is).cut);
+		for (String[] one : new String[][]{
+				{"a/glow@2", "a/glow@x a/glow@2", is, "x"},
+				{"a/glow@2", "b/other@1 a/glow@2", is, "x"},
+				{"a/glow@1", "a/glow@1 a/glow@x", "x", is},
+				{"a/glow@1", "a/glow@1 b/glow@99", "x", is},
+				{"a/glow@1", "a/glow@1 a/glow@", "x", is}}) {
+			LibraryUpdate.Published published =
+					marked(one[0], one[1], one[2], one[3]);
+			assertTrue(one[1], published.cut);
+			assertEquals(one[0], published.value);
+		}
+	}
+
+	@Test
+	public void theMarkOfAnotherUpdateIsNotBelieved() throws Exception {
+		marked("a/glow@2", "a/glow@1 a/glow@2", text(MAIN), "x");
+		updates.write(COPY, WaitingUpdates.MARK, Files.readAllBytes(
+				new File(root, COPY + "/.updating").toPath()));
+		write(COPY + "/.updating", "a/glow@3\na/glow@2 a/glow@3\n");
+		assertTrue(assertThrows(LibraryUpdate.Published.class,
+				this::sheet).cut);
+	}
+
+	@Test
+	public void aNameTheManifestHasTwiceIsNotChanged() throws Exception {
+		write("glow/shader-project.json",
+				"{\"libraries\": {\"noise\": \"a/noise@2\"}}\n");
+		write("glow/lib/noise/noise.glsl", "float noise;\n");
+		begin();
+		UpdateLog log = Applying.goOn(files, COPY);
+		String twice = "{\"libraries\": {\"glow\": \"../glow\", \"noise\": " +
+				"\"a/noise@2\", \"Noise\": {\"author\": \"me\"}}}\n";
+		write(MANIFEST, twice);
+		assertEquals(Said.Kind.NAMED_TWICE,
+				Applying.undo(files, log, COPY).kind());
+		assertEquals(twice, text(MANIFEST));
+		// It waits for that.
+		assertTrue(UpdateLog.lies(files, COPY));
+		write(MANIFEST, twice.replaceAll(", \"Noise\".*\\}\\}\\}", "}}"));
+		Applying.goOn(files, COPY);
+		assertFalse(text(MANIFEST).contains("noise"));
+		// Two forms of one letter are one name, too.
+		String forms = "{\"libraries\": {\"e\u0301\": 1, \"\u00e9\": 2}}";
+		assertThrows(LibraryAdding.Refused.class, () -> LibraryAdding.named(
+				forms, ProjectPath.of(MANIFEST), Map.of("\u00e9", "a/b@1")));
+	}
+
+	// Another app puts a folder there after the look, if there are two.
+	@Test
+	public void aFileThatBecomesAFolderStays() throws Exception {
+		int[] looks = {0};
+		File in = new File(root.toString()) {
+			@Override
+			public File getCanonicalFile() throws IOException {
+				if (++looks[0] == 2) {
+					assertTrue(new File(root, MAIN).delete());
+					write(MAIN + "/diary.txt", TYPED);
+				}
+				return super.getCanonicalFile();
+			}
+		};
+		new DirectoryProjectFiles(in).delete(ProjectPath.of(MAIN),
+				ProjectFiles.revision(Files.readAllBytes(
+						new File(root, MAIN).toPath())));
+		assertTrue(looks[0] < 2 || TYPED.equals(text(MAIN + "/diary.txt")));
+		assertFalse(new File(root, MAIN).isFile());
+	}
+
+	@Test
+	public void aFolderWithALinkStays() throws Exception {
+		write(COPY + "/sub/extra.glsl", "float old;\n");
+		File link = new File(root, COPY + "/sub/link.glsl");
+		Files.createSymbolicLink(link.toPath(), new File(root, MAIN).toPath());
+		begin();
+		Applying.goOn(files, COPY);
+		assertTrue(Files.isSymbolicLink(link.toPath()));
+	}
+
+	// Right as the provider is told to delete the folder it was in.
+	@Test
+	public void whatComesIntoAFolderOnSafStays() throws Exception {
+		String sub = COPY + "/sub";
+		FakeDocuments documents = new FakeDocuments() {
+			@Override
+			public void delete(String id) throws IOException {
+				if (nodes.get(id).folder) {
+					put(sub + "/diary.txt", TYPED);
+				}
+				super.delete(id);
+			}
+		};
+		documents.put(MANIFEST, text(MANIFEST));
+		documents.put(MAIN, "float mine;\n");
+		documents.put(sub + "/extra.glsl", "float old;\n");
+		documents.put("glow/glow.glsl", "float its;\n");
+		files = WaitingUpdates.in(new SafProjectFiles(documents,
+				documents.root.id, true), updates);
+		begin();
+		Applying.goOn(files, COPY);
+		assertFalse(files.exists(ProjectPath.of(sub + "/extra.glsl")));
+		// Nobody deleted the folder, so nothing came in.
+		assertTrue(files.exists(ProjectPath.of(sub)));
+	}
+
+	// Decided, begun, and decided anew before it goes on.
+	private byte[] decided(String late) throws Exception {
+		LibraryUpdate.Compared merge = sheet().merge();
+		merge.half().write(files, merge.take().clashes());
+		ProjectPath draft = merge.half().merged("glow.glsl");
+		Applying.save(files, draft, "float both;\n");
+		merge = sheet();
+		UpdateLog.begin(files, merge, merge.take(), false);
+		Applying.save(files, draft, late);
+		return updates.read(COPY, WaitingUpdates.ZIP);
+	}
+
+	@Test
+	public void aNameChangedInWhatWaitsStopsAndLosesNothing()
+			throws Exception {
+		for (String name : new String[]{"shadereditor-update",
+				"glow/glow.glsl"}) {
+			open();
+			byte[] zip = decided(TYPED);
+			int at = new String(zip, StandardCharsets.ISO_8859_1).indexOf(name);
+			zip[at + name.length() - 6] ^= 1;
+			updates.write(COPY, WaitingUpdates.ZIP, zip);
+			assertFalse(LibraryUpdate.canAbort(files, COPY));
+			UpdateLog log = Applying.goOn(files, COPY);
+			assertEquals("float both;\n", text(MAIN));
+			assertEquals(1, log.kept().size());
+			assertEquals(TYPED, text(log.kept().get(0) + "/glow.glsl"));
+			assertFalse(UpdateLog.lies(files, COPY));
+		}
+	}
+
+	@Test
+	public void whatWaitsAloneWithADamagedNameCanBeGivenUp()
+			throws Exception {
+		LibraryUpdate.Compared merge = sheet().merge();
+		merge.half().write(files, merge.take().clashes());
+		byte[] zip = updates.read(COPY, WaitingUpdates.ZIP);
+		zip[30] ^= 1;
+		updates.write(COPY, WaitingUpdates.ZIP, zip);
+		assertThrows(LibraryAdding.Refused.class, this::sheet);
+		assertTrue(LibraryUpdate.canAbort(files, COPY));
+	}
+
+	// A licence, say, that both libraries have.
+	@Test
+	public void theSameTextInTwoLibrariesIsKeptForBoth() throws Exception {
+		write("glow/shader-project.json",
+				"{\"libraries\": {\"noise\": \"a/noise@2\"}}\n");
+		write("glow/lib/noise/noise.glsl", "float noise;\n");
+		write("glow/lib/noise/credits.txt", "theirs\n");
+		write("glow/credits.txt", "its\n");
+		begin();
+		write(COPY + "/credits.txt", TYPED);
+		write("Sunset/lib/noise/credits.txt", TYPED);
+		assertEquals(2, Applying.goOn(files, COPY).kept().size());
+		assertEquals(TYPED, text(COPY + " old/credits.txt"));
+		assertEquals(TYPED, text("Sunset/lib/noise old/credits.txt"));
+	}
+
 	@Test
 	public void aDamagedOneCanBeGivenUp() throws Exception {
 		begin();
@@ -308,8 +522,10 @@ public class UpdateLogTest {
 				byte[] log = whole.clone();
 				log[i] = (byte) to;
 				updates.write(COPY, WaitingUpdates.LOG, log);
-				// It throws nothing, whatever is said of it.
-				damaged += LibraryUpdate.canAbort(files, COPY) ? 1 : 0;
+				// Nothing of it is believed.
+				assertEquals("" + i, whole[i] != (byte) to,
+						LibraryUpdate.canAbort(files, COPY));
+				damaged += whole[i] != (byte) to ? 1 : 0;
 			}
 		}
 		assertTrue("" + damaged, damaged > 0);

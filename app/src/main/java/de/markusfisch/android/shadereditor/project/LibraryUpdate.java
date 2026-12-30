@@ -710,7 +710,9 @@ public final class LibraryUpdate {
 					files.updates() != null) {
 				byte[] whole = HalfUpdate.ask(files, folder, updates ->
 						updates.read(folder, WaitingUpdates.MARK));
-				mark = whole != null ? SourceText.decode(whole) : null;
+				String all = whole != null ? SourceText.decode(whole) : null;
+				// Else it is of another update.
+				mark = all != null && all.startsWith(mark) ? all : null;
 			}
 			if (mark == null || !mark.endsWith(END)) {
 				return null;
@@ -718,13 +720,27 @@ public final class LibraryUpdate {
 			String says = named(text(files, manifest), folder.getFileName());
 			String[] lines = mark.split("\n");
 			String[] versions = lines[1].split(" ");
+			if (says == null || versions.length != 2) {
+				return null;
+			}
+			for (String version : versions) {
+				if (!ProjectManifest.isPublished(version) ||
+						!LibraryAdding.unversioned(version).equals(
+								LibraryAdding.unversioned(says))) {
+					return null;
+				}
+			}
 			boolean named = versions[1].equals(says);
 			if (!named && !versions[0].equals(says)) {
 				return null;
 			}
+			HalfUpdate half = HalfUpdate.read(files, folder);
+			if (half != null && half.was.equals(versions[1])) {
+				// It began once all was written: that is what it is based on.
+				return half.was;
+			}
 			// It names no folder where it was undone, so what waits is back.
-			boolean done = named && !lines[0].isEmpty() ||
-					!HalfUpdate.waits(files, folder);
+			boolean done = named && !lines[0].isEmpty() || half == null;
 			Set<String> stay = new HashSet<>();
 			for (int i = 2; i < lines.length - 1; ++i) {
 				String[] file = lines[i].split(" ", 4);

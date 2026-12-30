@@ -5,6 +5,8 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.security.DigestOutputStream;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -33,9 +35,13 @@ public final class UpdateLog {
 	record Line(String was, String now) {
 	}
 
-	// Null where no file is. kept: found there, and no Undo takes it.
+	// Null where no file is. from: where it was found, of one that nobody
+	// knew and that is kept, which no Undo takes; else null.
 	private record One(ProjectPath path, byte[] was, byte[] now,
-			boolean kept) {
+			ProjectPath from) {
+		boolean kept() {
+			return from != null;
+		}
 	}
 
 	private final ProjectPath copy;
@@ -92,7 +98,7 @@ public final class UpdateLog {
 			was.put(path.substring(1), file.getValue());
 			if (keep) {
 				log.files.add(new One(ProjectPath.of(side.keep() + path), null,
-						file.getValue(), false));
+						file.getValue(), null));
 			}
 		}
 		if (keep) {
@@ -100,7 +106,7 @@ public final class UpdateLog {
 				throw LibraryUpdate.changed(side.keep());
 			}
 			log.files.add(0, new One(LibraryUpdate.below(side.keep(),
-					LibraryUpdate.ASIDE), null, new byte[0], false));
+					LibraryUpdate.ASIDE), null, new byte[0], null));
 		}
 		Map<String, byte[]> now = new TreeMap<>(was);
 		// Those that go are last, but for one whose name, or that of a folder
@@ -114,7 +120,9 @@ public final class UpdateLog {
 					continue;
 				}
 				ProjectPath path = file.getKey();
-				byte[] is = bytes(files, path);
+				// Not read again: what is there by now nobody looked at.
+				byte[] is = side.stands().containsKey(path)
+						? side.stands().get(path) : bytes(files, path);
 				boolean in = path.toString().startsWith(side.target() + "/");
 				// Of a needed library whose adding was cut off, part of a
 				// file may be there.
@@ -122,7 +130,7 @@ public final class UpdateLog {
 						!LibraryUpdate.begins(file.getValue(), is))) {
 					throw LibraryUpdate.changed(path);
 				}
-				log.files.add(new One(path, is, file.getValue(), false));
+				log.files.add(new One(path, is, file.getValue(), null));
 				if (in) {
 					now.put(path.toString().substring(
 							side.target().toString().length() + 1),
@@ -135,7 +143,7 @@ public final class UpdateLog {
 			// Both are the same then, whatever was cut off before.
 			ProjectPath mark = LibraryUpdate.below(side.from(),
 					LibraryUpdate.UPDATING);
-			log.files.add(new One(mark, bytes(files, mark), null, false));
+			log.files.add(new One(mark, bytes(files, mark), null, null));
 		}
 		for (One one : log.files) {
 			for (String folder = one.path.getFolder(); !folder.isEmpty() &&
@@ -239,8 +247,8 @@ public final class UpdateLog {
 	private UpdateLog turned() {
 		UpdateLog log = new UpdateLog(copy, target, true, old);
 		for (One one : files) {
-			log.files.add(0, one.kept ? one
-					: new One(one.path, one.now, one.was, false));
+			log.files.add(0, one.kept() ? one
+					: new One(one.path, one.now, one.was, null));
 		}
 		for (Map.Entry<String, Line> line : lines.entrySet()) {
 			log.lines.put(line.getKey(), new Line(line.getValue().now(),
@@ -263,7 +271,7 @@ public final class UpdateLog {
 	public List<ProjectPath> kept() {
 		List<ProjectPath> kept = new ArrayList<>();
 		for (One one : files) {
-			if (one.kept && one.path.getFileName().equals(
+			if (one.kept() && one.path.getFileName().equals(
 					LibraryUpdate.ASIDE)) {
 				kept.add(ProjectPath.of(one.path.getFolder()));
 			}
@@ -369,23 +377,30 @@ public final class UpdateLog {
 		});
 	}
 
-	// What waits may be damaged by now. This has it whole, and else nothing
-	// says what was decided: neither may stop what lies here, which may be
-	// the only whole copy of a file.
+	// What waits may be damaged by now, and what lies here may be the only
+	// whole copy of a file: this has the new version as it was, and it is put
+	// back before anybody reads it. What was decided since stays.
 	private void mend(ProjectStore files) throws LibraryAdding.Refused {
+		byte[] zip = waited.get(WaitingUpdates.ZIP);
+		if (zip != null && HalfUpdate.waits(files, copy)) {
+			HalfUpdate.ask(files, copy, updates -> {
+				if (!Arrays.equals(zip, updates.read(copy,
+						WaitingUpdates.ZIP))) {
+					updates.write(copy, WaitingUpdates.ZIP, zip);
+				}
+				return null;
+			});
+			return;
+		}
 		try {
 			HalfUpdate.read(files, copy);
 		} catch (LibraryAdding.Refused e) {
 			if (e.said().kind() != Said.Kind.UPDATE_DAMAGED) {
 				throw e;
 			}
-			byte[] zip = waited.get(WaitingUpdates.ZIP);
+			// Nothing says what was decided.
 			HalfUpdate.ask(files, copy, updates -> {
-				if (zip != null) {
-					updates.write(copy, WaitingUpdates.ZIP, zip);
-				} else {
-					updates.end(copy);
-				}
+				updates.end(copy);
 				return null;
 			});
 		}
@@ -401,7 +416,7 @@ public final class UpdateLog {
 			Map<ProjectPath, ProjectPath> into = new HashMap<>();
 			for (One one : all) {
 				byte[] its = undo ? one.now : one.was;
-				if (one.kept) {
+				if (one.kept()) {
 					this.files.add(one);
 				} else if (its != null) {
 					keep(files, one.path, its, into);
@@ -469,13 +484,16 @@ public final class UpdateLog {
 			if (files.list(of) instanceof ProjectStore.Entries entries &&
 					entries.entries().isEmpty() && files.offers(of).delete()) {
 				ProjectStore.Change gone = files.delete(of, null);
-				if (gone instanceof ProjectStore.Refused refused &&
+				boolean stays = gone instanceof ProjectStore.Refused refused &&
+						refused.refusal() == ProjectStore.Refusal.UNSUPPORTED;
+				if (stays ? !comesAs(files, of)
+						: gone instanceof ProjectStore.Refused refused &&
 						refused.refusal() == ProjectStore.Refusal.CONFLICT) {
-					// Something is in it, listed or not.
+					// Something is in it, listed or not, or may be.
 					break;
 				}
-				change = gone;
-			} else if (files.list(of) != null) {
+				change = stays ? change : gone;
+			} else if (files.list(of) != null && !comesAs(files, of)) {
 				break;
 			}
 			// A kill may have left the one above.
@@ -489,6 +507,46 @@ public final class UpdateLog {
 		return !(change instanceof ProjectStore.Refused);
 	}
 
+	// Whether folder, which holds no file and cannot go, comes again in other
+	// case, which a storage may take for the same: then it is called that,
+	// with all in it. By another name first, as that may be the same, too.
+	private boolean comesAs(ProjectStore files, ProjectPath folder) {
+		String is = folder.toString();
+		String to = null;
+		for (One one : this.files) {
+			String path = one.now != null ? one.path.toString() : "";
+			if (path.startsWith(is + "/")) {
+				return false;
+			} else if (path.regionMatches(true, 0, is + "/", 0,
+					is.length() + 1)) {
+				to = ProjectPath.of(path.substring(0, is.length()))
+						.getFileName();
+			}
+		}
+		if (to == null || to.equals(folder.getFileName())) {
+			return to != null;
+		}
+		ProjectPath now = LibraryUpdate.below(
+				ProjectPath.of(folder.getFolder()), to);
+		ProjectPath between = ProjectPath.of(now + "~");
+		return !files.exists(now) && isBare(files, folder) &&
+				files.rename(folder, between) instanceof ProjectStore.Done &&
+				files.rename(between, now) instanceof ProjectStore.Done;
+	}
+
+	private static boolean isBare(ProjectStore files, ProjectPath folder) {
+		if (!(files.list(folder) instanceof ProjectStore.Entries entries)) {
+			return false;
+		}
+		for (ProjectStore.Entry entry : entries.entries()) {
+			if (!entry.folder() || !isBare(files, LibraryUpdate.below(folder,
+					entry.name()))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	// What is there of all that is not yet as it is to be: the revisions, null
 	// where no file is. What nobody knows comes to the files of this first.
 	private Map<ProjectPath, String> look(ProjectStore files)
@@ -497,7 +555,7 @@ public final class UpdateLog {
 		List<One> all = new ArrayList<>(this.files);
 		Map<ProjectPath, ProjectPath> into = new HashMap<>();
 		for (One one : all) {
-			if (written && !one.kept) {
+			if (written && !one.kept()) {
 				// Once written, a file is the user's again.
 				continue;
 			}
@@ -506,11 +564,11 @@ public final class UpdateLog {
 			byte[] is = content != null ? content.bytes() : null;
 			if (is != null && Arrays.equals(is, one.now)) {
 				continue;
-			} else if (one.kept && is != null && is.length > 0) {
+			} else if (one.kept() && is != null && is.length > 0) {
 				// Somebody's: never written over.
 				if (one.now.length > 0) {
 					this.files.remove(one);
-					keep(files, one.path, one.now, into);
+					keep(files, one.from, one.now, into);
 				}
 				continue;
 			} else if (is != null && !Arrays.equals(is, one.was)) {
@@ -537,8 +595,7 @@ public final class UpdateLog {
 		return seen;
 	}
 
-	// The library that path is in: the target, one that comes along, or the
-	// folder of those kept before.
+	// The library that path is in: the target, or one that comes along.
 	private ProjectPath library(ProjectPath path) {
 		ProjectPath of = path;
 		while (!of.equals(target) && !of.getFolder().equals(
@@ -563,9 +620,7 @@ public final class UpdateLog {
 		Set<String> taken = new HashSet<>();
 		boolean there = bytes.length == 0;
 		for (One one : this.files) {
-			there |= (one.path.equals(path) || one.kept &&
-					one.path.toString().equals(library(one.path) + "/" +
-							file)) &&
+			there |= (one.path.equals(path) || path.equals(one.from)) &&
 					Arrays.equals(bytes, one.now);
 			taken.add(one.path.toString());
 			taken.addAll(Arrays.asList(one.path.toString().split("/")));
@@ -578,10 +633,10 @@ public final class UpdateLog {
 			to = LibraryUpdate.beside(files, of, taken, old);
 			into.put(of, to);
 			this.files.add(0, new One(LibraryUpdate.below(to,
-					LibraryUpdate.ASIDE), null, new byte[0], true));
+					LibraryUpdate.ASIDE), null, new byte[0], of));
 		}
 		this.files.add(1, new One(LibraryUpdate.below(to, file), null, bytes,
-				true));
+				path));
 	}
 
 	private static boolean comesAgain(LibraryUpdate.Side side,
@@ -625,7 +680,7 @@ public final class UpdateLog {
 	private List<One> own() {
 		List<One> own = new ArrayList<>();
 		for (One one : files) {
-			if (!one.kept) {
+			if (!one.kept()) {
 				own.add(one);
 			}
 		}
@@ -656,8 +711,11 @@ public final class UpdateLog {
 				? copy.getFolder() + "/" + rest : rest);
 	}
 
+	// The last is the hash of all before: see read.
 	private void writeTo(OutputStream stream) throws IOException {
-		DataOutputStream out = new DataOutputStream(stream);
+		MessageDigest hash = ProjectFiles.sha256();
+		DataOutputStream out = new DataOutputStream(
+				new DigestOutputStream(stream, hash));
 		out.writeUTF(place(target));
 		out.writeBoolean(undo);
 		out.writeBoolean(written);
@@ -665,7 +723,8 @@ public final class UpdateLog {
 		out.writeInt(files.size());
 		for (One one : files) {
 			out.writeUTF(place(one.path));
-			out.writeBoolean(one.kept);
+			out.writeBoolean(one.kept());
+			out.writeUTF(place(one.kept() ? one.from : one.path));
 			write(out, one.was);
 			write(out, one.now);
 		}
@@ -689,6 +748,7 @@ public final class UpdateLog {
 		}
 		write(out, merged);
 		out.flush();
+		stream.write(hash.digest());
 	}
 
 	private static void write(DataOutputStream out, byte[] bytes)
@@ -707,8 +767,17 @@ public final class UpdateLog {
 		if (bytes == null) {
 			return missing(files, copy);
 		}
+		// Nothing of it is believed before all of it is what was written.
+		int end = Math.max(0, bytes.length - 32);
+		MessageDigest hash = ProjectFiles.sha256();
+		hash.update(bytes, 0, end);
+		if (!Arrays.equals(hash.digest(), Arrays.copyOfRange(bytes, end,
+				bytes.length))) {
+			throw new LibraryAdding.Refused(
+					Said.of(Said.Kind.UPDATE_DAMAGED));
+		}
 		try (DataInputStream in = new DataInputStream(
-				new ByteArrayInputStream(bytes))) {
+				new ByteArrayInputStream(bytes, 0, end))) {
 			ProjectPath target = path(copy, in.readUTF());
 			boolean undo = in.readBoolean();
 			boolean written = in.readBoolean();
@@ -717,8 +786,9 @@ public final class UpdateLog {
 			for (int i = in.readInt(); i-- > 0; ) {
 				ProjectPath path = path(copy, in.readUTF());
 				boolean kept = in.readBoolean();
+				ProjectPath from = path(copy, in.readUTF());
 				log.files.add(new One(path, WaitingUpdates.one(in),
-						WaitingUpdates.one(in), kept));
+						WaitingUpdates.one(in), kept ? from : null));
 			}
 			for (int i = in.readInt(); i-- > 0; ) {
 				String[] line = {in.readUTF(), null, null};
@@ -775,7 +845,7 @@ public final class UpdateLog {
 		for (Map.Entry<String, byte[][]> file : writing.entrySet()) {
 			ProjectPath path = LibraryUpdate.below(copy, file.getKey());
 			log.files.add(new One(path, file.getValue()[0],
-					file.getValue()[1], false));
+					file.getValue()[1], null));
 			log.stood.add(path.getFolder());
 		}
 		if (!writing.isEmpty()) {
