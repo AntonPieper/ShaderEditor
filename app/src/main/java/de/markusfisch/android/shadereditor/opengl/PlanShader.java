@@ -44,6 +44,13 @@ record PlanShader(
 				? Playback.Swap.NONE : Playback.Swap.CONTINUED;
 	}
 
+	// Whether next at quality would be the same build.
+	boolean isAs(@NonNull Preparation next, float quality) {
+		return quality == this.quality && tunings.isEmpty() &&
+				preparation.temporary() == next.temporary() &&
+				Preparation.sameFiles(preparation.files(), next.files());
+	}
+
 	@NonNull
 	PlanShader withQuality(float quality) {
 		return new PlanShader(preparation, quality, textureFix, tunings,

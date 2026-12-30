@@ -1223,6 +1223,23 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return createTargets(width, height, null, this, null, errors);
 	}
 
+	// Whether no picture that is read later changes its size there, so what
+	// it draws goes on.
+	boolean goesOnAt(int width, int height) {
+		var sizes = targetSizes(plan, schedule, width, height,
+				device.getMaxTextureSize(), new ArrayList<>());
+		if (sizes == null || madeSizes == null) {
+			return false;
+		}
+		for (int pass : schedule.frame) {
+			if ((schedule.carries(pass) || keeps(pass) != 0) &&
+					!Objects.equals(sizes[pass], madeSizes[pass])) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	// As above, but what the targets hold goes on: one of another size
 	// starts with it stretched, by pipeline. With no frame drawn since a
 	// reset there is nothing to go on from.

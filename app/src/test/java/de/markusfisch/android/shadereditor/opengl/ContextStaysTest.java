@@ -168,11 +168,8 @@ public class ContextStaysTest extends StateFixture {
 		hide();
 		var drawn = engine.drawn("main.frag");
 		assertNotNull(drawn);
-		engine.onDetached();
-		engine = engine();
-		engine.setPlan(sim("#pragma se pass size=4x2"), 1f, "main.frag", drawn);
-		engine.onContextCreated(glesVersion);
-		engine.onSurfaceChanged(4, 8);
+		turn().setPlan(sim("#pragma se pass size=4x2"), 1f, "main.frag",
+				drawn);
 		frame();
 		assertEquals(3f, last("state")[2], 0f);
 	}

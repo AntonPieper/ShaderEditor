@@ -67,7 +67,9 @@ public class ValueWayTest extends StateFixture {
 		Screens.awaitFirstFile(screen);
 		var root = screen.get().getWindow().getDecorView();
 		var view = find(root, ShaderView.class);
-		ReflectionHelpers.setField(ShaderView.class, view, "engine", turn());
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(4, 8);
+		ReflectionHelpers.setField(ShaderView.class, view, "engine", engine);
 		// One float of each of four vertices, reached once.
 		device.captured = new float[4 * 5];
 		for (int i = 0; i < 4; ++i) {

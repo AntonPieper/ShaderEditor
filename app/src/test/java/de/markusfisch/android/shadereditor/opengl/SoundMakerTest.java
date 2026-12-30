@@ -1242,6 +1242,7 @@ public class SoundMakerTest {
 
 	// All of it, on the engine a view has.
 	private ShaderEngine runs(int width) throws ReflectiveOperationException {
+		reading = readsHeat();
 		picture.extensions = ES3;
 		var engine = new ShaderEngine(host, picture);
 		var field = ShaderEngine.class.getDeclaredField("sound");
@@ -1249,12 +1250,134 @@ public class SoundMakerTest {
 		field.set(engine, sound);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(width, 100);
-		engine.setPlan(prepare("main.frag",
+		engine.setPlan(reading, 1f, "main.frag", null);
+		return engine;
+	}
+
+	private Preparation reading;
+
+	private static Preparation readsHeat() {
+		return prepare("main.frag",
 				lines("#pragma se sound \"Song.frag\"", MAIN),
 				"Song.frag", READS_HEAT + MAIN,
-				"heat.frag", lines("uniform float time;", MAIN)),
-				1f, "main.frag", null);
-		return engine;
+				"heat.frag", lines("uniform float time;", MAIN));
+	}
+
+	// The phone turns while it is heard, as the screens do it: the old one
+	// leaves on the main thread, the next sets the same shader and lets the
+	// sound out before its first frame.
+	private void turn(ShaderEngine engine, int width, int height) {
+		engine.endScreen();
+		int calls = picture.calls.size();
+		int buffers = picture.readBuffers.size();
+		engine.leaveScreen();
+		assertEquals(calls, picture.calls.size());
+		assertEquals(buffers, picture.readBuffers.size());
+		// The loudspeaker plays what it has, however long it takes.
+		host.take.release(1000);
+		engine.setListener(new ShaderEngine.Listener() {
+			@Override
+			public void onDiagnostics(
+					@NonNull List<ProjectDiagnostic> diagnostics) {
+				said = diagnostics;
+			}
+
+			@Override
+			public void onFramesPerSecond(int fps) {
+			}
+		});
+		engine.setAudible(true);
+		engine.onSurfaceChanged(width, height);
+		engine.setPlan(readsHeat(), 1f, "main.frag", null);
+	}
+
+	private List<ProjectDiagnostic> said = List.of();
+
+	// Until the last block read a picture of so many pixels, or black (0).
+	private void untilHeat(ShaderEngine engine, int pixels) {
+		for (int i = 0; i < 1000; ++i) {
+			engine.drawFrame();
+			until(device.blocks.size() + 1);
+			int heat = lastHeat();
+			var texels = device.texels.get(heat);
+			if (pixels == 0 ? heat == FakeGlDevice.EMPTY
+					: heat != FakeGlDevice.EMPTY && texels != null &&
+							texels.length == 4 * pixels) {
+				return;
+			}
+		}
+		throw new AssertionError("The sound does not read " + pixels);
+	}
+
+	@Test
+	public void aSoundThatReadsAPassGoesOnOverATurn()
+			throws ReflectiveOperationException {
+		var engine = runs(50);
+		sound.setAudible(true);
+		untilHeat(engine, 50 * 100);
+		int programs = device.programs.size();
+		int sample = device.sample(device.blocks.size() - 1);
+		// A copy is on its way as it turns.
+		picture.fencesPass = false;
+		engine.drawFrame();
+		turn(engine, 100, 60);
+		picture.fencesPass = true;
+		untilHeat(engine, 100 * 60);
+		int reads = picture.reads;
+		frames(engine, 5);
+		assertTrue("live", picture.reads > reads);
+		assertTrue(device.sample(device.blocks.size() - 1) > sample);
+		assertEquals(programs, device.programs.size());
+		assertEquals(1, contexts.get());
+		assertEquals(0, silenced.availablePermits());
+		assertEquals(List.of(), said);
+	}
+
+	// A paused picture draws no frame by itself.
+	@Test
+	public void aPausedPictureReachesItsSoundAfterATurn()
+			throws ReflectiveOperationException {
+		var engine = runs(50);
+		sound.setAudible(true);
+		untilHeat(engine, 50 * 100);
+		engine.setPaused(true, false);
+		engine.drawFrame();
+		turn(engine, 100, 60);
+		int[] asked = {0};
+		engine.setRenderRequester(() -> ++asked[0]);
+		engine.drawFrame();
+		assertTrue(asked[0] > 0);
+		untilHeat(engine, 100 * 60);
+	}
+
+	// Too large lying: black there and said, live again upright and no
+	// longer said.
+	@Test
+	public void aPassTooLargeLyingIsReadAgainUpright()
+			throws ReflectiveOperationException {
+		var engine = runs(50);
+		sound.setAudible(true);
+		untilHeat(engine, 50 * 100);
+		int sample = device.sample(device.blocks.size() - 1);
+		for (int i = 0; i < 2; ++i) {
+			turn(engine, 300, 100);
+			untilHeat(engine, 0);
+			while (said.isEmpty()) {
+				frames(engine, 1);
+			}
+			assertEquals(ProjectDiagnostic.Severity.ERROR,
+					said.get(0).severity());
+			assertEquals(true, sound.runs());
+			assertTrue(picture.readBuffers.isEmpty());
+			turn(engine, 50, 100);
+			untilHeat(engine, 50 * 100);
+			int reads = picture.reads;
+			frames(engine, 5);
+			assertTrue("live", picture.reads > reads);
+			assertEquals(List.of(), said);
+		}
+		assertTrue(device.sample(device.blocks.size() - 1) > sample);
+		assertEquals(1, contexts.get());
 	}
 
 	// Frames and blocks in turns, until the sound reads a picture.

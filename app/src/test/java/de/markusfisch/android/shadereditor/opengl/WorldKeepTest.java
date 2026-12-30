@@ -436,6 +436,62 @@ public class WorldKeepTest {
 		assertNull(keep.problem());
 	}
 
+	// The phone turns while the window waits for such a page. anew: a past of
+	// the window's size starts anew then.
+	@Test
+	public void aTurnWhileAPageCannotBeReadLosesNothing() throws Exception {
+		for (boolean anew : new boolean[]{false, true}) {
+			root = folder.newFolder();
+			start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+			go(0, 0);
+			go(64, 64);
+			leave();
+			Object window = screen.engine.runtime.looksAtWorld().window();
+			ReflectionHelpers.setField(ReflectionHelpers.getField(window,
+					"pages"), "limit", 0L);
+			leave();
+			draw(1);
+			keep.done();
+			noMemory = true;
+			screen.wishX = screen.wishY = 0;
+			draw(2);
+			turn(30, 20, anew);
+			draw(6);
+			WorldTest.assertAt(screen, 64, 64);
+			keep.settle();
+			assertEquals(Said.Kind.WORLD_NOT_READ, keep.problem().kind());
+			noMemory = false;
+			turn(20, 30, anew);
+			keep.settle();
+			draw(6);
+			WorldTest.assertAt(screen, 0, 0);
+			leave();
+			start(like(screen), false);
+			draw(1);
+			WorldTest.assertAt(screen, 0, 0);
+			go(64, 64);
+		}
+	}
+
+	// As the engine does: what is kept is written, and the same build goes
+	// on at another size.
+	private void turn(int width, int height, boolean anew) {
+		var engine = screen.engine;
+		var build = engine.runtime;
+		assertTrue(look.now(build.looksAt(), keep, build.stateTurn(), null,
+				true, null, build.looksAtWorld()));
+		if (anew) {
+			engine.resize(width, height);
+			return;
+		}
+		assertTrue(build.goesOnAt(width, height));
+		screen.turns = true;
+		engine.frame.width = engine.frame.surfaceWidth = width;
+		engine.frame.height = engine.frame.surfaceHeight = height;
+		build.resizeTargets(width, height, engine.pipeline,
+				engine.diagnostics);
+	}
+
 	// Opened without memory nothing is kept, which a move that lacks memory
 	// too, and then one that does not, leaves said.
 	@Test
