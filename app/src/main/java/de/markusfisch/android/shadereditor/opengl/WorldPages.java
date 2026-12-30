@@ -395,10 +395,11 @@ final class WorldPages {
 				}
 				trim();
 			} catch (OutOfMemoryError e) {
-				// It starts as new land, but not where something is kept.
+				// It starts as new land, but not where something is kept:
+				// that may be there, and is not read.
 				found.pieces.clear();
 				found.whole = false;
-				found.refused = keep != null;
+				found.refused = found.unread = keep != null;
 				forget(bytes / 2);
 			} finally {
 				found.done = true;
@@ -414,8 +415,10 @@ final class WorldPages {
 		try {
 			find(part, found);
 		} catch (OutOfMemoryError e) {
+			// Not new land: what is there would be written over.
 			found.pieces.clear();
 			found.whole = false;
+			found.unread = true;
 		}
 		found.done = true;
 		return found;

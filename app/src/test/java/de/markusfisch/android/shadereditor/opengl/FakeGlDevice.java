@@ -101,7 +101,7 @@ class FakeGlDevice extends GlDevice {
 	final java.util.Set<Integer> live = new java.util.HashSet<>();
 	// Textures that were allocated or attached.
 	final List<Integer> touched = new ArrayList<>();
-	private int failAfter;
+	int failAfter;
 	private int[] viewport;
 	private final List<Cell> cells = new ArrayList<>();
 	private final Map<Integer, Integer> units = new HashMap<>();
