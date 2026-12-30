@@ -61,8 +61,9 @@ final class StateSending {
 		this.projects = projects;
 		this.share = share;
 		front = this;
-		File cache = activity.getCacheDir();
-		BESIDE.execute(() -> Leftovers.sweep(projects, cache));
+		var app = activity.getApplicationContext();
+		BESIDE.execute(() -> Leftovers.sweep(projects, app.getCacheDir(),
+				app.getNoBackupFilesDir()));
 		activity.getLifecycle().addObserver(new DefaultLifecycleObserver() {
 			@Override
 			public void onStart(@NonNull LifecycleOwner owner) {

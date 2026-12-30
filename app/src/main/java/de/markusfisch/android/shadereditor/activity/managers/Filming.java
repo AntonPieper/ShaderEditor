@@ -78,7 +78,7 @@ public final class Filming {
 	boolean start(@NonNull String name) {
 		// Not of this screen, which a turn may end before the film.
 		var ended = state.ended;
-		return picture.startFilm(activity.getCacheDir(), name,
+		return picture.startFilm(name,
 				new Film.Listener() {
 					@Override
 					public void onBegun() {

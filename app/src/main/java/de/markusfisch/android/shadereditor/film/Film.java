@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.film;
 
+import android.content.Context;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
@@ -62,7 +63,8 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 
 	private final FilmSize size;
 	private final String encoder;
-	private final FilmFolder folder;
+	private final Context context;
+	private final String name;
 	// Of the sound, 0 for a film without.
 	private final int rate;
 	private final Runnable end;
@@ -78,6 +80,7 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	private boolean ending;
 
 	// The film's thread, as below.
+	private FilmFolder folder;
 	private Track video;
 	@Nullable
 	private Track audio;
@@ -114,12 +117,14 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	}
 
 	private Film(@NonNull FilmSize size, @NonNull String encoder, int rate,
-			@NonNull FilmFolder folder, @NonNull Runnable end,
+			@NonNull Context context, @NonNull String name,
+			@NonNull Runnable end,
 			@NonNull Listener listener) {
 		this.size = size;
 		this.encoder = encoder;
 		this.rate = rate;
-		this.folder = folder;
+		this.context = context.getApplicationContext();
+		this.name = name;
 		this.end = end;
 		this.listener = listener;
 		thread.start();
@@ -133,21 +138,19 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	}
 
 	/**
-	 * A film of a picture of width x height, called name, among what is
-	 * shared in cache; null where the device has no encoder for it.
+	 * A film of a picture of width x height, called name; null where the device has no encoder for it.
 	 *
 	 * @param rate of its sound, 0 for none
 	 * @param end  run on any thread when it is to end by itself
 	 */
 	@Nullable
 	public static Film of(int width, int height, int rate,
-			@NonNull File cache, @NonNull String name,
+			@NonNull Context context, @NonNull String name,
 			@NonNull Runnable end, @NonNull Listener listener) {
 		var encoder = encoder(width, height);
 		return encoder != null
 				? new Film(encoder.size, encoder.name, rate,
-						FilmFolder.in(cache, name,
-								System.currentTimeMillis()), end, listener)
+						context, name, end, listener)
 				: null;
 	}
 
@@ -210,6 +213,8 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	}
 
 	private void openEncoders() throws IOException {
+		folder = FilmFolder.in(context.getNoBackupFilesDir(),
+				context.getCacheDir(), name, System.currentTimeMillis());
 		folder.making().getParentFile().mkdirs();
 		if (space() < 2 * SPACE) {
 			throw new IOException("no space");
@@ -525,7 +530,7 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		boolean tooShort = !failed && lasts < FilmTimes.SHORTEST;
 		boolean kept = endFile() && !tooShort &&
 				written >= FilmTimes.SHORTEST / 1000 &&
-				folder.making().renameTo(folder.film());
+				folder.keep();
 		// Asked before what was written goes.
 		var problem = kept || tooShort ? null
 				: space() < 2 * SPACE ? Problem.SPACE : Problem.FAILED;

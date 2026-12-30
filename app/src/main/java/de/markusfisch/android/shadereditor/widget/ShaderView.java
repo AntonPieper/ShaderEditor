@@ -19,7 +19,6 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -259,7 +258,7 @@ public class ShaderView extends GLSurfaceView {
 	 * Record what is shown and heard from now on into a file called name,
 	 * see Film.of(); false where that cannot be.
 	 */
-	public boolean startFilm(@NonNull File cache, @NonNull String name,
+	public boolean startFilm(@NonNull String name,
 			@NonNull Film.Listener listener) {
 		if (film != null || !surface || engine.glesVersion() < 3) {
 			return false;
@@ -268,7 +267,7 @@ public class ShaderView extends GLSurfaceView {
 		filmHeight = getHeight();
 		var its = new Film[1];
 		var film = its[0] = Film.of(filmWidth, filmHeight,
-				engine.heardRate(), cache, name,
+				engine.heardRate(), getContext(), name,
 				() -> main.post(() -> endFilm(its[0])), listener);
 		if (film == null) {
 			return false;

@@ -232,7 +232,7 @@ public class ProjectPreviewActivity extends PreviewActivity
 			getShaderView().endFilm();
 			return;
 		}
-		boolean starts = getShaderView().startFilm(getCacheDir(), "film",
+		boolean starts = getShaderView().startFilm("film",
 				new Film.Listener() {
 					@Override
 					public void onBegun() {
