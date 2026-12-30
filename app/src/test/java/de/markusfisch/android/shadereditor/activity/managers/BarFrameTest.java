@@ -382,6 +382,21 @@ public class BarFrameTest {
 		assertEquals("", state());
 	}
 
+	// A name without an ending is told by its start and its end.
+	@Test
+	@Config(sdk = 35, qualifiers = "w360dp-h640dp-xxhdpi")
+	@GraphicsMode(GraphicsMode.Mode.NATIVE)
+	public void theChipKeepsItsWordsBesideALongNameWithoutAnEnding()
+			throws IOException {
+		write(new File(libraryFolder(), "Makefile of my shaders"),
+				"void main() {}\n");
+		open("Makefile of my shaders");
+		fails(Severity.WARNING, 8);
+		Screens.built(screen);
+		assertEquals(screen.get().getString(R.string.go_to_line_row, 8),
+				state());
+	}
+
 	@Test
 	public void theStateSaysWhatIsWrongAndLeadsThere() {
 		assertEquals(View.GONE, view(R.id.bar_state).getVisibility());

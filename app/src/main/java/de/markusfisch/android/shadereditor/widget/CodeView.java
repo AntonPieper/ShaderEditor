@@ -4138,6 +4138,7 @@ public class CodeView extends View {
 					return true;
 				}
 				startDrag(DRAG_MOUSE, x, y);
+				moved = false;
 				if (event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
 					dragging = 0;
 					contextClick(x, y);
@@ -4152,8 +4153,10 @@ public class CodeView extends View {
 						onName(x + pointDx, offset) ? offset : -1;
 				return true;
 			case MotionEvent.ACTION_MOVE:
-				dragWaits &= Math.abs(x - clickX) <= touchSlop &&
+				boolean still = Math.abs(x - clickX) <= touchSlop &&
 						Math.abs(y - clickY) <= touchSlop;
+				dragWaits &= still;
+				moved |= !still;
 				if (dragging == DRAG_MOUSE && !dragWaits) {
 					dragX = x;
 					dragY = y;
@@ -4166,7 +4169,9 @@ public class CodeView extends View {
 						selection.head() == ctrlClick && names() != null &&
 						names.definable()) {
 					names.definition();
-				} else if (dragging == DRAG_MOUSE && selection.isEmpty()) {
+				} else if (dragging == DRAG_MOUSE && (selection.isEmpty() ||
+						// A click with Shift; clicked is 0 after a double.
+						!moved && clicked != 0)) {
 					// Not before the button is up: it would drag from here.
 					int before = getScrollX();
 					showHiddenCaret();

@@ -11,6 +11,7 @@ import android.graphics.Canvas;
 import android.graphics.Bitmap;
 import android.os.SystemClock;
 import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -225,5 +226,21 @@ public class JumpSidewaysTest {
 		mouse(MotionEvent.ACTION_MOVE, 61, middle(0), at + 120);
 		mouse(MotionEvent.ACTION_UP, 61, middle(0), at + 140);
 		assertEquals(word, document.selection());
+	}
+
+	@Test
+	public void aShiftClickOnAnEmptyLineShowsItsEnd() {
+		long at = SystemClock.uptimeMillis();
+		for (int action : new int[]{MotionEvent.ACTION_DOWN,
+				MotionEvent.ACTION_UP}) {
+			MotionEvent event = MotionEvent.obtain(at, at, action, 300,
+					middle(2), KeyEvent.META_SHIFT_ON);
+			event.setSource(InputDevice.SOURCE_MOUSE);
+			view.onTouchEvent(event);
+			event.recycle();
+		}
+		assertEquals(2, document.text().lineOf(document.selection().head()));
+		assertTrue(!document.selection().isEmpty());
+		assertEquals(0, view.getScrollX());
 	}
 }
