@@ -976,7 +976,9 @@ public class BarFrameTest {
 		listener().onInfoLog(List.of(new ProjectDiagnostic(Severity.ERROR,
 				"Wrong", ProjectPath.of("notes.md"), 1)));
 		settle();
-		assertEquals(text(R.string.markdown_show_rendered), state());
+		// A sign alone beside a name that needs the room.
+		assertEquals(text(R.string.markdown_show_rendered), String.valueOf(
+				view(R.id.bar_state).getContentDescription()));
 		Screens.built(screen);
 		assertEquals(text(R.string.bar_fails), name(R.id.bar_line));
 		openSheet();
@@ -1009,7 +1011,9 @@ public class BarFrameTest {
 		assertEquals(ProjectPath.of("reads.frag"), project().running());
 		open("notes.md");
 		until("the text over the picture", () -> ground() == null);
-		assertEquals(text(R.string.markdown_show_rendered), state());
+		// A sign alone beside a name that needs the room.
+		assertEquals(text(R.string.markdown_show_rendered), String.valueOf(
+				view(R.id.bar_state).getContentDescription()));
 		view(R.id.bar_state).performClick();
 		settle();
 		assertNotNull(ground());
