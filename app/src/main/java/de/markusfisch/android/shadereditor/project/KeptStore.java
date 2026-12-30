@@ -192,12 +192,8 @@ public final class KeptStore implements PictureStore.Follower {
 		return !lacks(SPARE);
 	}
 
-	/** Whether there is no room left to write what runs. */
-	public boolean isFull() {
-		return lacks(ROOM);
-	}
-
-	private boolean lacks(long bytes) {
+	/** Whether fewer than bytes are free. */
+	public boolean lacks(long bytes) {
 		File there = store.folder();
 		while (!there.exists() && there.getParentFile() != null) {
 			there = there.getParentFile();

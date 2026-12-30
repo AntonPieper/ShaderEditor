@@ -91,8 +91,8 @@ public final class KeptStorage implements Keep.Storage {
 	}
 
 	@Override
-	public boolean isFull() throws IOException {
-		return store().isFull();
+	public boolean lacks(long bytes) throws IOException {
+		return store().lacks(bytes);
 	}
 
 	@Override

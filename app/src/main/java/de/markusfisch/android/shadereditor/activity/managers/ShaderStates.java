@@ -604,6 +604,12 @@ public final class ShaderStates {
 				job.pinned(out[0], problem instanceof KeptStore.NoRoom full
 						? Said.of(Said.Kind.NEEDS_ROOM,
 						(full.bytes + 999_999) / 1_000_000) : null);
+			} else if (model.screen == null) {
+				// Android ended the screen: the next one says why not.
+				job.pinned(null, Said.told(large.parts ? activity.getString(
+						R.string.share_state_too_many_parts)
+						: activity.getString(R.string.share_state_too_much,
+						Formatter.formatFileSize(activity, large.bytes))));
 			} else if (!job.isCancelled()) {
 				job.cancel();
 				// A turn may have come while it was measured.

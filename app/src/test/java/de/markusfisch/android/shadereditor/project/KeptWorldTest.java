@@ -1,5 +1,8 @@
 package de.markusfisch.android.shadereditor.project;
 
+import android.app.Application;
+import android.os.Process;
+
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -9,11 +12,14 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.runner.RunWith;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -37,6 +43,8 @@ import java.util.zip.DeflaterOutputStream;
 import de.markusfisch.android.shadereditor.project.KeptStore.Value;
 
 /** A world is whole and of one moment, whatever happens to the storage. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
 public class KeptWorldTest {
 	private static final ProjectPath POND = ProjectPath.of("Pond/main.frag");
 	private static final ProjectPath LAKE = ProjectPath.of("Lake/main.frag");
@@ -815,8 +823,8 @@ public class KeptWorldTest {
 		assertHolds(1);
 	}
 
-	// A ZIP in the making tells by its name and its lock: the next start takes
-	// one that a process which ended left, not one that is still written.
+	// A ZIP in the making is named by its process: the next start takes one
+	// that another left, not one of its own.
 	@Test
 	public void aHalfZipGoesAtTheNextStart() throws IOException {
 		var shared = folder.newFolder();
@@ -837,8 +845,8 @@ public class KeptWorldTest {
 		state.pinned().release();
 		assertNotEquals(zip, making[0]);
 		assertTrue(zip.isFile());
-		// The process ended: nobody holds its lock.
-		var left = new File(shared, "2/" + making[0].getName());
+		// Of a process that ended.
+		var left = new File(shared, "2/" + (Process.myPid() + 1) + ".part");
 		assertTrue(left.getParentFile().mkdirs());
 		assertTrue(left.createNewFile());
 		Sharing.sweep(shared, 2);

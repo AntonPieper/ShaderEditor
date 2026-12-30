@@ -64,8 +64,8 @@ public final class Keep {
 
 		void undo() throws IOException;
 
-		// Whether there is no room to write what runs.
-		default boolean isFull() throws IOException {
+		// Whether fewer than bytes are free.
+		default boolean lacks(long bytes) throws IOException {
 			return false;
 		}
 
@@ -1602,11 +1602,11 @@ public final class Keep {
 				write();
 				synchronized (this) {
 					if (unwritten || values == null) {
-						if (storage.isFull()) {
-							long bytes = 0;
-							for (byte[] all : held.values()) {
-								bytes += all.length;
-							}
+						long bytes = 0;
+						for (byte[] all : held.values()) {
+							bytes += all.length;
+						}
+						if (values != null && storage.lacks(bytes)) {
 							throw new KeptStore.NoRoom(bytes);
 						}
 						throw new IOException("what runs is not written");

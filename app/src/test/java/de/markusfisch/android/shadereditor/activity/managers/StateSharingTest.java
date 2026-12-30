@@ -558,6 +558,21 @@ public class StateSharingTest {
 		assertSent();
 	}
 
+	// The same before it is measured: the next screen says why not.
+	@Test
+	public void tooLargeIsSaidAfterAndroidEndedTheScreen() throws Exception {
+		large(5, 210 << 20);
+		world.view.hold = true;
+		press(2);
+		var done = world.view.done;
+		world.restore();
+		done.run();
+		settle();
+		assertEquals("Not shared: 1.10 GB, too much for one file", message());
+		assertStays();
+		assertNothingMade();
+	}
+
 	// In its last step there is no more Cancel.
 	@Test
 	public void theLastStepHasNoCancel() throws Exception {

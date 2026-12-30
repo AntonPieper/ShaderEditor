@@ -60,6 +60,7 @@ public class KeepTest extends StateFixture {
 		};
 		// Nothing can be written, but a rename needs no room.
 		private boolean full;
+		private long free;
 		private int writes;
 		private KeptStore.Since since;
 		private int reads;
@@ -79,8 +80,8 @@ public class KeepTest extends StateFixture {
 		}
 
 		@Override
-		public boolean isFull() {
-			return full;
+		public boolean lacks(long bytes) {
+			return full && free < bytes;
 		}
 
 		@Override
@@ -769,6 +770,28 @@ public class KeepTest extends StateFixture {
 		var lacking = assertThrows(KeptStore.NoRoom.class,
 				() -> keep.pin(1, Set.of("a\n"), "Pond"));
 		assertEquals(3, lacking.bytes);
+	}
+
+	// What waits is compared with what is free.
+	@Test
+	public void aWorldLargerThanTheRoomLacksRoom() throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		storage.full = true;
+		storage.free = 40 << 20;
+		take(keep, new byte[60 << 20]);
+		assertEquals(60 << 20, assertThrows(KeptStore.NoRoom.class,
+				() -> keep.pin(1, Set.of("a\n"), "Pond")).bytes);
+	}
+
+	@Test
+	public void whatCannotBeReadIsNotForLackOfRoom() throws Exception {
+		var keep = new Keep(storage);
+		storage.unreadable = true;
+		storage.full = true;
+		keep.load(List.of());
+		assertFalse(assertThrows(IOException.class, () -> keep.pin(1,
+				Set.of("a\n"), "Pond")) instanceof KeptStore.NoRoom);
 	}
 
 	@Test

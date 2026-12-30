@@ -1,13 +1,12 @@
 package de.markusfisch.android.shadereditor.project;
 
+import android.os.Process;
+
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.RandomAccessFile;
-import java.nio.channels.FileChannel;
-import java.nio.channels.OverlappingFileLockException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -383,11 +382,9 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		Map<String, Float> qualities = new TreeMap<>();
 		File folder = new File(shared, String.valueOf(time));
 		File zip = new File(folder, name + ".zip");
-		File making = new File(folder, zip.getName() + MAKING);
+		File making = new File(folder, Process.myPid() + MAKING);
 		folder.mkdirs();
-		try (FileOutputStream out = new FileOutputStream(making)) {
-			// Held until it is closed: see leftHalf().
-			out.getChannel().lock();
+		try (OutputStream out = new FileOutputStream(making)) {
 			LibraryArchive.Names names = new LibraryArchive.Names();
 			List<String> all = new ArrayList<>(files.keySet());
 			all.addAll(more);
@@ -559,13 +556,10 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 	// Whether it holds a ZIP in the making that nobody writes any more.
 	private static boolean leftHalf(File folder) {
 		for (File file : list(folder)) {
-			if (file.getName().endsWith(MAKING)) {
-				try (FileChannel channel =
-						new RandomAccessFile(file, "rw").getChannel()) {
-					return channel.tryLock() != null;
-				} catch (IOException | OverlappingFileLockException e) {
-					return false;
-				}
+			String name = file.getName();
+			if (name.endsWith(MAKING) &&
+					!name.equals(Process.myPid() + MAKING)) {
+				return true;
 			}
 		}
 		return false;
