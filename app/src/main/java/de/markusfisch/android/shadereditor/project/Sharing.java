@@ -348,11 +348,15 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				library, quality, app, time, null);
 	}
 
-	/** As write(), with a state of the shader in it. */
+	/**
+	 * As write(), with a state of the shader in it, which is given up, with
+	 * nothing left, once it is not wanted any more.
+	 */
 	public File write(File shared, String name, String project,
 			LibrarySettings library, float quality, String app, long time,
-			SharedState.Outgoing state) throws IOException {
-		return write(null, List.of(), () -> true, shared, name, project,
+			SharedState.Outgoing state, ShareList.Wanted wanted)
+			throws IOException {
+		return write(null, List.of(), wanted, shared, name, project,
 				library, quality, app, time, state);
 	}
 
@@ -370,11 +374,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			ShareList.Wanted wanted, File shared, String name, String project,
 			LibrarySettings library, float quality, String app, long time,
 			SharedState.Outgoing state) throws IOException {
-		for (File old : list(shared)) {
-			if (time - old.lastModified() > KEPT_MILLIS) {
-				remove(old);
-			}
-		}
+		sweep(shared, time);
 		Map<String, Float> qualities = new TreeMap<>();
 		File folder = new File(shared, String.valueOf(time));
 		File zip = new File(folder, name + ".zip");
@@ -482,7 +482,8 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				List<KeptStore.Value> pieces = new ArrayList<>();
 				pieces.add(value.getValue());
 				KeptWorld world = KeptWorld.isWorld(key)
-						? KeptWorld.parse(state.picture(value.getValue())) : null;
+						? KeptWorld.parse(state.pinned().bytes(value.getValue()))
+						: null;
 				if (world != null) {
 					pieces.addAll(world.pages().values());
 				}
@@ -515,7 +516,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			KeptStore.Value value) throws LibraryArchive.Refused {
 		byte[] bytes = null;
 		try {
-			bytes = state.picture(value);
+			bytes = state.pinned().bytes(value);
 		} catch (IOException e) {
 			// As one that is gone.
 		}
@@ -537,6 +538,16 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 	}
 
 	/** Remove what {@link #write} returned; nobody gets it. */
+	// Older than a day, and at once what builds before put aside for a ZIP.
+	static void sweep(File shared, long time) {
+		for (File old : list(shared)) {
+			if (time - old.lastModified() > KEPT_MILLIS ||
+					old.getName().startsWith("state-")) {
+				remove(old);
+			}
+		}
+	}
+
 	public static void discard(File zip) {
 		remove(zip.getParentFile());
 	}

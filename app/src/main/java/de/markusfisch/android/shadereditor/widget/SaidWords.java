@@ -318,6 +318,7 @@ public final class SaidWords {
 			case MADE_NEWER -> R.string.said_made_newer;
 			case LIBRARY_EMPTY -> R.string.said_library_empty;
 			case NO_ROOM_FOR_MORE -> R.string.said_no_room_for_more;
+			case NEEDS_ROOM -> R.string.said_needs_room;
 			case OLD_LINES_APART -> R.string.said_old_lines_apart;
 			case OLD_REWRITTEN -> R.string.said_old_rewritten;
 			case OLD_OUTSIDE -> R.string.said_old_outside;

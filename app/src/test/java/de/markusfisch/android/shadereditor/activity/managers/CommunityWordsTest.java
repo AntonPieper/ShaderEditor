@@ -189,6 +189,13 @@ public class CommunityWordsTest extends DrawerOnScreen {
 	public void aWordWithoutANetworkSaysThatThereIsNone() {
 		site(false);
 		community("/#water");
+		// The catalog reads on threads of its own, which work() leaves be.
+		Catalog catalog = ReflectionHelpers.getField(drawer.others(),
+				"catalog");
+		Screens.until("the list read", () -> {
+			work();
+			return !catalog.isReading();
+		});
 		assertTrue(rows().isEmpty());
 		assertFalse(headings().contains("0 shaders"));
 		assertTrue(browser.goUp());

@@ -313,8 +313,7 @@ public class StatesGoneToTest extends StateFixture {
 		assertTrue(engine.keepNow(run.keep));
 		var names = engine.keptNames(run.keep);
 		assertEquals(1, names.size());
-		SharedState.Outgoing sent = run.keep.share(1, names, "Sent",
-				folder.newFolder());
+		SharedState.Outgoing sent = run.keep.pin(1, names, "Sent");
 		assertEquals(names, sent.values().keySet());
 		float[] later = paint();
 		assertTrue(engine.keepNow(run.keep));
@@ -339,8 +338,8 @@ public class StatesGoneToTest extends StateFixture {
 		start(sim(KEEP));
 		float[] first = paint();
 		assertTrue(engine.keepNow(run.keep));
-		SharedState.Outgoing sent = run.keep.share(1,
-				engine.keptNames(run.keep), "Sent", folder.newFolder());
+		SharedState.Outgoing sent = run.keep.pin(1,
+				engine.keptNames(run.keep), "Sent");
 		leave();
 		// What that run still writes is written before it is cleared.
 		run.keep.settle();
@@ -742,5 +741,50 @@ public class StatesGoneToTest extends StateFixture {
 			Keep.later(done::countDown);
 			done.await();
 		}
+	}
+
+	// Between two pieces of a state that arrives the store is free: what a
+	// running shader is looked at then is written and let go.
+	@Test
+	public void looksDoNotPileUpWhileAStateArrives() throws Exception {
+		var store = TestStores.kept(folder.getRoot());
+		var open = store.open(ProjectPath.of("other.frag"));
+		var inside = new CountDownLatch(1);
+		var go = new CountDownLatch(1);
+		var one = new byte[]{1};
+		var arriving = new Thread(() -> {
+			try {
+				store.arrive(open, java.util.Map.of(
+						"other.frag\nc 1x1 R8", KeptStore.Value.of(one)),
+						value -> {
+							inside.countDown();
+							try {
+								go.await();
+							} catch (InterruptedException e) {
+								return null;
+							}
+							return one;
+						}, null, null, true);
+			} catch (IOException e) {
+				throw new AssertionError(e);
+			}
+		});
+		var keep = new Keep(storage());
+		keep.load(List.of());
+		arriving.start();
+		inside.await();
+		try {
+			for (int i = 0; i < 3; ++i) {
+				keep.take(keep.nextLook(), keep.era(), java.util.Map.of(
+						"main.frag\nc 2x2 RGBA8", new byte[]{(byte) i}), false);
+				// Returns once it is through DISK.
+				keep.settle();
+			}
+			assertEquals(1, store.values(store.open(MAIN), 1).size());
+		} finally {
+			go.countDown();
+			arriving.join();
+		}
+		assertEquals(1, store.values(open, 1).size());
 	}
 }

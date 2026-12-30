@@ -1263,6 +1263,12 @@
 	<string name="states_shader_added">已添加着色器及其状态：%1$s</string>
 	<string name="states_only_shader">已添加着色器，但不含其状态。手机空间可能已满。</string>
 	<string name="share_with_state">着色器及状态“%1$s”</string>
+	<string name="share_without_state">不含状态分享</string>
+	<string name="share_state_too_many_parts">世界的分块太多</string>
+	<string name="share_state_too_much">%1$s，一个文件装不下</string>
+	<string name="states_writing">正在写入状态…</string>
+	<string name="states_taking_in">正在导入状态…</string>
+	<string name="states_cancelled_shader">已添加着色器，但不含其状态。</string>
 	<string name="states_not_taken">未接收状态：%1$s</string>
 	<string name="said_state_damaged">其中的状态已损坏</string>
 	<string name="said_no_state_to_send">着色器未运行，或此状态中没有与其匹配的画面</string>
@@ -1544,6 +1550,7 @@
 	<string name="said_made_newer">ZIP 由更新版本的 ShaderEditor 制作（格式 %1$s），请更新应用</string>
 	<string name="said_library_empty">库里没有文件</string>
 	<string name="said_no_room_for_more">%1$s，而且手机没有更多空间</string>
+	<string name="said_needs_room">需要 %1$s MB 可用空间</string>
 	<string name="said_old_lines_apart">转换后无法区分它的各行</string>
 	<string name="said_old_rewritten">第 %1$s 行在转换要改写的文本中含有字符 %2$s，请删除</string>
 	<string name="said_old_outside">第 %1$s 行含有字符 %2$s，且不在转换后的着色器中，请删除</string>

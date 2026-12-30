@@ -1393,6 +1393,12 @@
 	<string name="states_shader_added">Шейдер додано разом зі станом: %1$s</string>
 	<string name="states_only_shader">Шейдер додано без стану. Можливо, у телефоні немає місця.</string>
 	<string name="share_with_state">Шейдер зі станом «%1$s»</string>
+	<string name="share_without_state">Поділитися без стану</string>
+	<string name="share_state_too_many_parts">У світі забагато частин</string>
+	<string name="share_state_too_much">%1$s — забагато для одного файла</string>
+	<string name="states_writing">Запис стану…</string>
+	<string name="states_taking_in">Додавання стану…</string>
+	<string name="states_cancelled_shader">Шейдер додано без стану.</string>
 	<string name="states_not_taken">Стан не прийнято: %1$s</string>
 	<string name="said_state_damaged">стан у ньому пошкоджено</string>
 	<string name="said_no_state_to_send">шейдер не працює, або в цьому стані немає зображення, яке до нього підходить</string>
@@ -1674,6 +1680,7 @@
 	<string name="said_made_newer">ZIP-файл створено новішою версією ShaderEditor (формат %1$s), оновіть застосунок</string>
 	<string name="said_library_empty">бібліотека порожня</string>
 	<string name="said_no_room_for_more">%1$s, а на цьому телефоні більше немає місця</string>
+	<string name="said_needs_room">потрібно %1$s МБ вільного місця</string>
 	<string name="said_old_lines_apart">після перетворення його рядки не розрізнити</string>
 	<string name="said_old_rewritten">у рядку %1$s є символ %2$s у тексті, який перетворення переписує; вилучіть символ</string>
 	<string name="said_old_outside">у рядку %1$s є символ %2$s, а до перетвореного шейдера він не входить; вилучіть символ</string>

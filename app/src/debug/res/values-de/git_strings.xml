@@ -50,6 +50,7 @@
 	<string name="git_none_there">unter der Adresse ist kein Repository mehr lesbar</string>
 	<string name="git_merge_open">ein Merge ist offen</string>
 	<string name="git_changed_here">Kein Pull, hier auch geändert: %s</string>
+	<string name="git_not_pulled_move">Kein Pull: %s ist im Weg. Verschiebe oder benenne es zuerst um</string>
 	<plurals name="git_pulled">
 		<item quantity="one">Pull: %d Datei geändert</item>
 		<item quantity="other">Pull: %d Dateien geändert</item>

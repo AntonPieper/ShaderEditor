@@ -64,6 +64,26 @@ public class SavedStatesAgentTest {
 		assertTrue(all.contains("user-files/Pond/Pond 1.state"));
 	}
 
+	// .git/config holds what somebody typed into the address, and half a
+	// repository is none that opens.
+	@Test
+	public void theCloudGetsNoRepository() throws IOException {
+		File root = data();
+		for (String path : new String[]{"user-files/Pond/.git/config",
+				"user-files/Pond/.git/HEAD", "user-files/Pond/sub/.git",
+				"user-files/Pond/.gitignore"}) {
+			File file = new File(root, path);
+			file.getParentFile().mkdirs();
+			file.createNewFile();
+		}
+		Set<String> cloud = kept(root, false);
+		assertEquals(Set.of("user-files/Pond/.gitignore"), cloud.stream()
+				.filter(path -> path.contains(".git"))
+				.collect(java.util.stream.Collectors.toSet()));
+		assertTrue(cloud.contains("user-files/Pond/main.frag"));
+		assertTrue(kept(root, true).contains("user-files/Pond/.git/config"));
+	}
+
 	@Test
 	public void theAppHasTheAgentForItsBackups() {
 		ApplicationInfo app = RuntimeEnvironment.getApplication()

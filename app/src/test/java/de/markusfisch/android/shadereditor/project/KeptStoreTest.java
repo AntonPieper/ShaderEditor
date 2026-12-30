@@ -627,10 +627,8 @@ public class KeptStoreTest {
 		assertTrue(kept.earlier(kept.open(POND)).isEmpty());
 		kept.run(kept.open(POND), 1);
 		assertEquals(1, kept.earlier(kept.open(POND)).size());
-		File out = folder.newFolder("out");
-		assertEquals(2, kept.export(kept.open(POND), 1,
-				Set.of(SCORE, SAND), "Pond", out).values().size());
-		assertEquals(2, out.list().length);
+		assertEquals(2, kept.pin(kept.open(POND), 1,
+				Set.of(SCORE, SAND), "Pond").values().size());
 	}
 
 	// Deleted with Undo, the past is back too; gone for good, it is gone.
