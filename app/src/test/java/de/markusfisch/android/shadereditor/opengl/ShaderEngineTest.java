@@ -194,6 +194,28 @@ public class ShaderEngineTest {
 		assertEquals(false, rests);
 	}
 
+	// What a film made in the context is gone with it.
+	@Test
+	public void whoTakesTheFramesIsToldThatTheContextWent() {
+		var calls = new ArrayList<String>();
+		engine.setFrameTaker(new ShaderEngine.FrameTaker() {
+			@Override
+			public void frame(long nanos, long soundPlace) {
+				calls.add("frame");
+			}
+
+			@Override
+			public void lost() {
+				calls.add("lost");
+			}
+		});
+		run(TIME);
+		engine.onContextCreated(3);
+		run(TIME);
+		engine.onContextCreated(3);
+		assertEquals(List.of("frame", "lost"), calls);
+	}
+
 	// The host's limit, the user's too, lets a frame take that long.
 	@Test
 	public void aFrameASecondMovesByASecond() {

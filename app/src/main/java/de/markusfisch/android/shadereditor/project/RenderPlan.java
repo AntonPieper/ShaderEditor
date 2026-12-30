@@ -78,6 +78,42 @@ public record RenderPlan(
 		this(programs, passes, output, reset, List.of(), null, null, null);
 	}
 
+	/**
+	 * Whether the sound may be made of what the microphone or other apps
+	 * say: it reads a pass, and any program of the picture reads those. Not
+	 * which pass it goes through: a way overlooked would record a room.
+	 */
+	public boolean hearsRoom() {
+		if (sound == null || sound.reads().isEmpty()) {
+			return false;
+		}
+		for (Pass pass : passes) {
+			for (Input input : pass.inputs()) {
+				String word = input.source().word();
+				if (HostDirective.MICROPHONE.equals(word) ||
+						HostDirective.PLAYBACK.equals(word)) {
+					return true;
+				}
+			}
+		}
+		for (Program program : programs) {
+			if (saysLoudness(program.lines) || program.vertex != null &&
+					saysLoudness(program.vertex.lines)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean saysLoudness(List<String> lines) {
+		for (String line : lines) {
+			if (line.contains("micAmplitude")) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** The programs of the picture and of its sound, each file once. */
 	public List<Program> allPrograms() {
 		if (sound == null) {

@@ -26,6 +26,8 @@ final class EngineSound implements SoundTexture.Samples {
 	private ProjectPath file;
 	@Nullable
 	private SoundPlayer.Tap tap;
+	// Whether the sound may be made of what the microphone hears.
+	private boolean room;
 	private boolean audible;
 	private boolean paused;
 	private boolean read;
@@ -52,22 +54,24 @@ final class EngineSound implements SoundTexture.Samples {
 		}
 	}
 
-	// What gets the samples the loudspeaker gets.
+	// What gets the samples the loudspeaker gets, but none of the room.
 	synchronized void setTap(@Nullable SoundPlayer.Tap tap) {
 		this.tap = tap;
 		if (maker != null) {
-			maker.player.setTap(tap);
+			maker.player.setTap(room ? null : tap);
 		}
 	}
 
-	// Pairs a second of what is heard, 0 where nothing is.
-	synchronized int heardRate() {
-		return audible && maker != null &&
-				Boolean.TRUE.equals(maker.runs()) ? host.speaker().rate() : 0;
+	// Pairs a second of what a tap gets, heard now or once it is turned on;
+	// 0 where there is no sound or none for a tap.
+	synchronized int tapRate() {
+		return maker != null && !room &&
+				!Boolean.FALSE.equals(maker.runs()) ? host.speaker().rate() : 0;
 	}
 
+	// As SoundPlayer.place(); without a sound everything was heard.
 	synchronized long place() {
-		return maker == null ? 0 : maker.player.place();
+		return maker == null ? Long.MAX_VALUE : maker.player.place();
 	}
 
 	// Whether a pass reads the samples, so that they are made unheard too.
@@ -126,11 +130,12 @@ final class EngineSound implements SoundTexture.Samples {
 			maker = new SoundMaker(host, inputs, contexts.create(), told,
 					this::silence);
 			maker.player.setPlaying(!paused);
-			maker.player.setTap(tap);
 			maker.setAudible(audible);
 			maker.setRead(read && !hidden);
 			maker.setRests(stands, sourcesPaused);
 		}
+		room = plan.hearsRoom();
+		maker.player.setTap(room ? null : tap);
 		if (copies != null) {
 			copies.setOnWanted(told);
 		}

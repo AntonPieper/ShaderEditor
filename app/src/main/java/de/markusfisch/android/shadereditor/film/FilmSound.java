@@ -7,7 +7,8 @@ import java.util.Arrays;
 
 // One thread. Puts what the loudspeaker was given where the film's picture
 // is that was drawn when it was heard, as one sound without a gap: silence
-// where the loudspeaker had none.
+// where the loudspeaker had none, as far as the picture is, so that the file
+// need not wait for a sound that is turned on later or never.
 final class FilmSound {
 	/** Pairs of left and right, and where the loudspeaker has the first. */
 	record Block(long place, @NonNull short[] pairs) {
@@ -35,6 +36,10 @@ final class FilmSound {
 	// loudspeaker.
 	private final long[] zeros = new long[FRAMES];
 	private int frames;
+	// Where the loudspeaker has the end of what came last.
+	private long given;
+	// Whether the next block begins after a silence, exactly where it is.
+	private boolean anew = true;
 	private long written;
 
 	FilmSound(int rate, @NonNull Sink sink) {
@@ -46,6 +51,16 @@ final class FilmSound {
 
 	// A frame nanos into the film was drawn when the pair at place was heard.
 	void frame(long nanos, long place) {
+		if (place >= given) {
+			// All of it was heard: what comes is heard later than this.
+			if (frames > 0) {
+				addEarly();
+			}
+			frames = 0;
+			anew = true;
+			silence(pairs(nanos) - written);
+			return;
+		}
 		zeros[frames++ % FRAMES] = pairs(nanos) - place;
 		if (frames >= FRAMES) {
 			addEarly();
@@ -60,6 +75,7 @@ final class FilmSound {
 
 	void add(@NonNull Block block) {
 		early.add(block);
+		given = block.place + block.pairs.length / 2;
 		if (frames >= FRAMES) {
 			addEarly();
 		}
@@ -75,7 +91,9 @@ final class FilmSound {
 		int count = block.pairs.length / 2;
 		long at = zero() + block.place;
 		long late = at - written;
-		if (written == 0 || Math.abs(late) > jump) {
+		if (anew || Math.abs(late) > jump) {
+			// Not by one that lies before all of it.
+			anew = late + count <= 0;
 			silence(late);
 			put(block.pairs, (int) Math.min(count, Math.max(0, -late)),
 					count);

@@ -1060,6 +1060,37 @@ public class PreparationTest {
 				"float a() { return micAmplitude; }", "#endif"))));
 	}
 
+	// A film holds no sound that may be made of the room (NAVIGATION, "A
+	// film"), whichever way it goes.
+	@Test
+	public void aSoundHearsTheRoomThroughAPassOfThePicture() {
+		String read = lines("#pragma se input \"room.frag\"",
+				"uniform sampler2D room;");
+		for (String room : List.of("uniform sampler2D rawMicrophone;",
+				"uniform sampler2D rawPlayback;",
+				lines("#pragma se input rawMicrophone filter=nearest",
+						"uniform sampler2D rawMicrophone;"),
+				"uniform float micAmplitude;",
+				lines("#pragma se input \"far.frag\"",
+						"uniform sampler2D far;"))) {
+			assertTrue(room, hearsRoom(read, room));
+			// The picture may, beside a sound that reads nothing of it.
+			assertFalse(room, hearsRoom("", room));
+		}
+		assertFalse(hearsRoom(read, "uniform float time;"));
+	}
+
+	private static boolean hearsRoom(String sound, String room) {
+		var preparation = prepare(sound(sound)
+				.put("room.frag", lines(room, MAIN))
+				.put("far.frag", lines("uniform float micAmplitude;", MAIN))
+				.put("main.frag", lines("#pragma se sound \"Song.frag\"",
+						"#pragma se input \"room.frag\"",
+						"uniform sampler2D room;", MAIN)));
+		assertNotNull(messages(preparation).toString(), preparation.plan());
+		return preparation.plan().hearsRoom();
+	}
+
 	@Test
 	public void aSoundThatIsNoShaderIsAnErrorAtItsLine() {
 		for (String name : List.of("gone.frag", "wave.png", "lib/mic.glsl")) {

@@ -239,16 +239,19 @@ public final class ShaderEngine {
 			@NonNull List<ProjectDiagnostic> diagnostics) {
 	}
 
-	// The ceiling of PictureLimit, of 1, and whether the picture eases there.
-	/** Gets every frame that is drawn on the screen. */
+	/** Gets every frame that is drawn on the screen. GL thread. */
 	public interface FrameTaker {
 		/**
-		 * GL thread, before the frame drawn at nanos is swapped to the
-		 * screen, when the loudspeaker was at soundPlace.
+		 * Before the frame drawn at nanos is swapped to the screen, when
+		 * the loudspeaker was at soundPlace.
 		 */
 		void frame(long nanos, long soundPlace);
+
+		/** The context went, and with it what this made there; the last. */
+		void lost();
 	}
 
+	// The ceiling of PictureLimit, of 1, and whether the picture eases there.
 	private record Limit(float ceiling, boolean fade) {
 	}
 
@@ -1027,6 +1030,10 @@ public final class ShaderEngine {
 
 	// GL thread, for every new context.
 	public void onContextCreated(int version) {
+		if (frameTaker != null) {
+			frameTaker.lost();
+			frameTaker = null;
+		}
 		device.disable(GLES20.GL_CULL_FACE);
 		device.disable(GLES20.GL_BLEND);
 		device.disable(GLES20.GL_DEPTH_TEST);
@@ -1126,9 +1133,13 @@ public final class ShaderEngine {
 		sound.setTap(tap);
 	}
 
-	/** Any thread. Pairs a second of the sound heard now, 0 for none. */
-	public int heardRate() {
-		return sound.heardRate();
+	/**
+	 * Any thread. Pairs a second of what a sound tap gets, also while the
+	 * sound is off; 0 for no sound, or one that may be made of what the
+	 * microphone hears.
+	 */
+	public int tapRate() {
+		return sound.tapRate();
 	}
 
 	// Once a pass was looked at, or no longer is: whether that left the

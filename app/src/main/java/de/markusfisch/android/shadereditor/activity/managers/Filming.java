@@ -44,6 +44,9 @@ public final class Filming {
 	private final Runnable count = this::count;
 	private Consumer<File> onFilm = film -> {
 	};
+	// Of the film that is being made; one that ended may take a while still.
+	@Nullable
+	private Film.Listener current;
 	private long begun;
 
 	Filming(@NonNull AppCompatActivity activity, @NonNull ShaderView picture) {
@@ -78,23 +81,31 @@ public final class Filming {
 	boolean start(@NonNull String name) {
 		// Not of this screen, which a turn may end before the film.
 		var ended = state.ended;
-		return picture.startFilm(name,
-				new Film.Listener() {
-					@Override
-					public void onBegun() {
-						begun = SystemClock.elapsedRealtime();
-						place();
-						dot.setVisibility(View.VISIBLE);
-						count();
-					}
+		var listener = new Film.Listener() {
+			@Override
+			public void onBegun() {
+				if (current == this) {
+					begun = SystemClock.elapsedRealtime();
+					place();
+					dot.setVisibility(View.VISIBLE);
+					count();
+				}
+			}
 
-					@Override
-					public void onEnded(@Nullable File film,
-							@Nullable Film.Problem problem) {
-						hide();
-						ended.setValue(new Ended(film, problem));
-					}
-				});
+			@Override
+			public void onEnded(@Nullable File film,
+					@Nullable Film.Problem problem) {
+				if (current == this) {
+					hide();
+				}
+				ended.setValue(new Ended(film, problem));
+			}
+		};
+		if (!picture.startFilm(name, listener)) {
+			return false;
+		}
+		current = listener;
+		return true;
 	}
 
 	void end() {
@@ -103,6 +114,7 @@ public final class Filming {
 	}
 
 	private void hide() {
+		current = null;
 		dot.removeCallbacks(count);
 		dot.setVisibility(View.GONE);
 	}

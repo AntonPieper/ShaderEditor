@@ -324,6 +324,37 @@ public class SoundMakerTest {
 		assertTrue(device.blocks.size() <= host.written.size() + 2);
 	}
 
+	// On or off, a film has a track for it; none for what may be the room,
+	// and that gets nothing of it once it is turned on.
+	@Test
+	public void aTapGetsEverySoundButThatOfTheRoom() {
+		var tapped = new Semaphore(0);
+		assertEquals(0, sound.tapRate());
+		sound.setTap((place, pairs) -> tapped.release());
+		show();
+		assertEquals(48000, sound.tapRate());
+		sound.setAudible(true);
+		until(2);
+		assertTrue(tapped.tryAcquire());
+		sound.end();
+		host.take.release(1000000);
+		host.closed.acquireUninterruptibly();
+		tapped.drainPermits();
+		sound.show(new PlanShader(prepare("main.frag",
+				lines("#pragma se sound \"Song.frag\"", MAIN),
+				"Song.frag", lines("#pragma se input \"room.frag\"",
+						"uniform sampler2D room;", MAIN),
+				"room.frag", lines("uniform sampler2D rawMicrophone;", MAIN)),
+				1f, "fix"), false, null);
+		assertEquals(0, sound.tapRate());
+		// A film that begins and ends meanwhile changes nothing of it.
+		sound.setTap((place, pairs) -> tapped.release());
+		host.began.drainPermits();
+		sound.setAudible(true);
+		host.began.acquireUninterruptibly(3);
+		assertEquals(0, tapped.availablePermits());
+	}
+
 	@Test
 	public void aShaderWithoutASoundMakesNothingForIt() {
 		// Every call on the host throws or counts.

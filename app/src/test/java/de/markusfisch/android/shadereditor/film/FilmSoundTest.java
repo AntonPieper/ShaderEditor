@@ -121,6 +121,31 @@ public class FilmSoundTest {
 		assertAt(5 * RATE / 2, zero + 5 * RATE / 2, RATE / 200);
 	}
 
+	// Never: it is as long as the picture at each frame, so that the file
+	// waits for nothing.
+	@Test
+	public void aSoundThatIsOffIsSilenceUpToThePicture() {
+		for (int i = 0; i < 60; ++i) {
+			// What reads the samples unheard goes on too.
+			sound.frame(i * SECOND / 60, i * 256);
+			assertEquals(i * FRAME, length);
+		}
+	}
+
+	@Test
+	public void oneTurnedOnLaterIsWhereItIsHeard() {
+		for (int i = 0; i < 60; ++i) {
+			sound.frame(i * SECOND / 60, 5120);
+		}
+		// The loudspeaker opens: the pair at 5120 is the first it plays.
+		play(5120, 60, 60, 5120 - RATE, 1);
+		sound.end(2 * SECOND);
+		assertAt(RATE - 1, 0, 0);
+		for (int i = RATE; i < 2 * RATE - FRAME; ++i) {
+			assertAt(i, 5120 + i - RATE, 0);
+		}
+	}
+
 	@Test
 	public void aFilmUnderFifteenFramesHasItsSoundToo() {
 		play(1024, 0, 5, 1024, 1);

@@ -15,6 +15,7 @@ import android.view.Surface;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import java.io.File;
 import java.io.IOException;
@@ -56,8 +57,7 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	private static final String AVC = MediaFormat.MIMETYPE_VIDEO_AVC;
 	private static final String AAC = MediaFormat.MIMETYPE_AUDIO_AAC;
 	private static final int SOUND_BITS = 192000;
-	// The pairs before the first that AAC gives back first, where the
-	// encoder does not say how many (before Android 11): one block that
+	// The pairs before the first that AAC gives back first: one block that
 	// the first overlaps with, and one the encoder looks ahead.
 	private static final int AAC_LEAD = 2 * 1024;
 	private static final int TAIL_MILLIS = 100;
@@ -106,7 +106,6 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	private final ArrayDeque<short[]> pairs = new ArrayDeque<>();
 	private int pairsFrom;
 	private long pairsGiven;
-	private long leadMicros;
 	private boolean soundEnds;
 	private final ArrayDeque<Integer> free = new ArrayDeque<>();
 
@@ -126,7 +125,8 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		}
 	}
 
-	private Film(@NonNull FilmSize size, @NonNull String encoder, int rate,
+	@VisibleForTesting
+	Film(@NonNull FilmSize size, @NonNull String encoder, int rate,
 			@NonNull Context context, @NonNull String name,
 			@NonNull Runnable end,
 			@NonNull Listener listener) {
@@ -223,6 +223,23 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		});
 	}
 
+	// The film's thread, for all that touches encoders and file: any call
+	// throws once an encoder failed, also before it said so.
+	private void guarded(@NonNull Runnable step) {
+		if (over) {
+			return;
+		}
+		try {
+			step.run();
+		} catch (RuntimeException e) {
+			finish(true);
+		}
+	}
+
+	private void post(@NonNull Runnable step) {
+		handler.post(() -> guarded(step));
+	}
+
 	private void openEncoders() throws IOException {
 		folder = FilmFolder.in(context.getNoBackupFilesDir(),
 				context.getCacheDir(), name, System.currentTimeMillis());
@@ -276,11 +293,17 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		track.codec.start();
 	}
 
-	/** GL thread, once open. Whether frames can be copied. */
+	/**
+	 * GL thread, once open. Whether frames can be copied: not after its end,
+	 * which may come while the encoders open.
+	 */
 	public boolean begin() {
+		if (ending) {
+			return false;
+		}
 		surface = FilmSurface.open(input, size);
 		if (surface == null) {
-			handler.post(() -> finish(true));
+			post(() -> finish(true));
 		}
 		return surface != null;
 	}
@@ -298,7 +321,7 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		long at = times.frame(nanos, surface.hasRoom());
 		if (at != FilmTimes.SKIPPED) {
 			surface.copy(at);
-			handler.post(() -> place(at, soundPlace));
+			post(() -> place(at, soundPlace));
 		}
 		if (first) {
 			main.post(listener::onBegun);
@@ -307,7 +330,7 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	}
 
 	private void place(long at, long soundPlace) {
-		if (sound != null && !over) {
+		if (sound != null) {
 			sound.frame(at, soundPlace);
 		}
 	}
@@ -330,7 +353,7 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		ending = true;
 		main.removeCallbacks(end);
 		if (surface == null) {
-			handler.post(() -> finish(false));
+			post(() -> finish(false));
 			return;
 		}
 		if (times.wantsLast(nanos)) {
@@ -340,15 +363,27 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 			surface.copy(last - FilmTimes.FRAME);
 			surface.copy(last);
 		}
+		close(true);
+	}
+
+	@Override
+	public void lost() {
+		if (surface != null && !ending) {
+			ending = true;
+			main.removeCallbacks(end);
+			close(false);
+			// The view lets go of it.
+			end.run();
+		}
+	}
+
+	private void close(boolean sameContext) {
 		long lasts = times.last();
-		surface.close(() -> handler.post(() -> endStreams(lasts)));
+		surface.close(sameContext, () -> post(() -> endStreams(lasts)));
 		surface = null;
 	}
 
 	private void endStreams(long lasts) {
-		if (over) {
-			return;
-		}
 		this.lasts = lasts;
 		if (lasts < FilmTimes.SHORTEST) {
 			finish(false);
@@ -366,8 +401,8 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	@Override
 	public void written(long place, @NonNull short[] pairs) {
 		var block = new FilmSound.Block(place, pairs.clone());
-		handler.post(() -> {
-			if (sound != null && !over && !soundEnds) {
+		post(() -> {
+			if (sound != null && !soundEnds) {
 				sound.add(block);
 			}
 		});
@@ -416,19 +451,18 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		@Override
 		public void onInputBufferAvailable(@NonNull MediaCodec codec,
 				int index) {
-			if (!over && track == audio) {
-				free.add(index);
-				feed();
-			}
+			guarded(() -> {
+				if (track == audio) {
+					free.add(index);
+					feed();
+				}
+			});
 		}
 
 		@Override
 		public void onOutputBufferAvailable(@NonNull MediaCodec codec,
 				int index, @NonNull MediaCodec.BufferInfo info) {
-			if (over) {
-				return;
-			}
-			try {
+			guarded(() -> {
 				boolean config = (info.flags &
 						MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
 				var bytes = codec.getOutputBuffer(index);
@@ -443,21 +477,21 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 						finish(false);
 					}
 				}
-			} catch (RuntimeException e) {
-				finish(true);
-			}
+			});
 		}
 
 		@Override
 		public void onOutputFormatChanged(@NonNull MediaCodec codec,
 				@NonNull MediaFormat format) {
-			if (over || track.index >= 0) {
+			guarded(() -> begin(format));
+		}
+
+		// The file begins once it knows of both tracks.
+		private void begin(@NonNull MediaFormat format) {
+			if (track.index >= 0) {
 				return;
 			}
 			track.index = muxer.addTrack(format);
-			if (track == audio) {
-				leadMicros = lead(format) * 1000000L / rate;
-			}
 			if (video.index >= 0 && (audio == null || audio.index >= 0)) {
 				muxer.start();
 				muxing = true;
@@ -475,19 +509,12 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		}
 	}
 
-	private static int lead(@NonNull MediaFormat format) {
-		return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-				format.containsKey(MediaFormat.KEY_ENCODER_DELAY)
-				? format.getInteger(MediaFormat.KEY_ENCODER_DELAY)
-				: AAC_LEAD;
-	}
-
 	private void write(@NonNull Track track, @NonNull ByteBuffer bytes,
 			@NonNull MediaCodec.BufferInfo info) {
 		if (track == audio) {
 			// As the file has no word for the lead, that is not in it; nor
 			// what is longer than the picture.
-			info.presentationTimeUs -= leadMicros;
+			info.presentationTimeUs -= AAC_LEAD * 1000000L / rate;
 			if (info.presentationTimeUs < 0 ||
 					soundEnds && info.presentationTimeUs > lasts / 1000) {
 				return;

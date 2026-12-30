@@ -115,8 +115,13 @@ final class FilmSurface {
 			EGL14.eglTerminate(display);
 			return null;
 		}
-		var film = EGL14.eglCreateWindowSurface(display, configs[0], surface,
-				new int[]{EGL14.EGL_NONE}, 0);
+		EGLSurface film = EGL14.EGL_NO_SURFACE;
+		try {
+			film = EGL14.eglCreateWindowSurface(display, configs[0], surface,
+					new int[]{EGL14.EGL_NONE}, 0);
+		} catch (IllegalArgumentException e) {
+			// The encoder failed meanwhile and its surface is released.
+		}
 		if (film.equals(EGL14.EGL_NO_SURFACE)) {
 			EGL14.eglDestroyContext(display, context);
 			EGL14.eglTerminate(display);
@@ -180,9 +185,13 @@ final class FilmSurface {
 	}
 
 	// Runs then on the other thread once the encoder has every frame.
-	void close(@NonNull Runnable then) {
-		for (var copy : copies) {
-			GLES30.glDeleteFramebuffers(1, copy.toDraw, 0);
+	// sameContext: whether the thread that draws has the context still that
+	// it had; the names are another's in a new one.
+	void close(boolean sameContext, @NonNull Runnable then) {
+		if (sameContext) {
+			for (var copy : copies) {
+				GLES30.glDeleteFramebuffers(1, copy.toDraw, 0);
+			}
 		}
 		handler.post(() -> {
 			for (var copy : copies) {

@@ -267,7 +267,7 @@ public class ShaderView extends GLSurfaceView {
 		filmHeight = getHeight();
 		var its = new Film[1];
 		var film = its[0] = Film.of(filmWidth, filmHeight,
-				engine.heardRate(), getContext(), name,
+				engine.tapRate(), getContext(), name,
 				() -> main.post(() -> endFilm(its[0])), listener);
 		if (film == null) {
 			return false;
