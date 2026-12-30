@@ -195,8 +195,16 @@ public final class KeptStore implements PictureStore.Follower {
 	public byte[] bytes(Open shader, Value value) throws IOException {
 		synchronized (store.lock()) {
 			File place = stored(shader);
-			return place != null
-					? unpack(new File(place, value.content), value) : null;
+			if (place == null) {
+				return null;
+			}
+			File file = new File(place, value.content);
+			byte[] bytes = unpack(file, value);
+			if (bytes == null) {
+				// Damaged: the next write of this content stores it anew.
+				file.delete();
+			}
+			return bytes;
 		}
 	}
 

@@ -18,8 +18,12 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
+import java.util.HashSet;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
@@ -52,6 +56,9 @@ public class WorldKeepTest {
 	private Keep keep;
 	private Screen screen;
 	private KeepLook look;
+	// Whether there is no memory to read a page of the world.
+	private boolean noMemory;
+	private boolean loading;
 
 	@Before
 	public void setUp() throws Exception {
@@ -81,8 +88,37 @@ public class WorldKeepTest {
 				return ProjectPath.of("main.frag");
 			}
 		};
-		return new Keep(readOnly ? KeptStorage.readOnly(shader)
-				: new KeptStorage(shader));
+		Keep.Storage storage = readOnly ? KeptStorage.readOnly(shader)
+				: new KeptStorage(shader);
+		return new Keep(mayLackMemory(storage));
+	}
+
+	// storage, but with noMemory no page of a world can be read: what the
+	// lists name is read, pages are what no list names.
+	@NonNull
+	private Keep.Storage mayLackMemory(@NonNull Keep.Storage storage) {
+		var named = new HashSet<Object>();
+		return (Keep.Storage) Proxy.newProxyInstance(
+				Keep.Storage.class.getClassLoader(),
+				new Class<?>[]{Keep.Storage.class}, (proxy, method, args) -> {
+					if (noMemory && method.getName().equals("bytes") &&
+							!named.contains(args[0])) {
+						if (loading) {
+							// So the first frame asks for them again.
+							return null;
+						}
+						throw new OutOfMemoryError("test");
+					}
+					try {
+						var result = method.invoke(storage, args);
+						if (result instanceof KeptStore.Kept kept) {
+							named.addAll(kept.values().values());
+						}
+						return result;
+					} catch (InvocationTargetException e) {
+						throw e.getCause();
+					}
+				});
 	}
 
 	// A new run of the app: nothing but the storage is left.
@@ -92,7 +128,9 @@ public class WorldKeepTest {
 		look = new KeepLook(device);
 		var engine = WorldTest.link(device, "", "");
 		engine.runtime.setKeep(keep, null);
+		loading = true;
 		keep.load(engine.runtime.keptNames());
+		loading = false;
 		engine.resize(WorldTest.WIDTH, WorldTest.HEIGHT);
 	}
 
@@ -326,6 +364,62 @@ public class WorldKeepTest {
 		draw(1);
 		WorldTest.assertAt(screen, before.cornerX, before.cornerY);
 		wander(8);
+	}
+
+	@Test
+	public void aWorldThereWasNoMemoryToReadIsNotWrittenOver()
+			throws Exception {
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		wander(6);
+		go(0, 0);
+		leave();
+		var was = like(screen);
+		noMemory = true;
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		screen.x = -1;
+		draw(1);
+		noMemory = false;
+		assertEquals(Said.Kind.KEEP_NOT_READ, keep.problem().kind());
+		var build = screen.engine.runtime;
+		look.now(build.looksAt(), keep, build.stateTurn(), null, false, null,
+				build.looksAtWorld());
+		keep.settle();
+		start(was, false);
+		draw(1);
+		WorldTest.assertAt(screen, 0, 0);
+	}
+
+	@Test
+	public void theWindowWaitsWhileThereIsNoMemoryForAPage() throws Exception {
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		go(0, 0);
+		go(64, 64);
+		leave();
+		// With no room for pages they stay on the storage only, from the
+		// next write on.
+		Object window = screen.engine.runtime.looksAtWorld().window();
+		ReflectionHelpers.setField(ReflectionHelpers.getField(window, "pages"),
+				"limit", 0L);
+		leave();
+		draw(1);
+		// As the engine does once the build has drawn: nor in memory there.
+		keep.done();
+		noMemory = true;
+		// Back to where it was before.
+		screen.wishX = screen.wishY = 0;
+		draw(6);
+		WorldTest.assertAt(screen, 64, 64);
+		keep.settle();
+		assertEquals(Said.Kind.WORLD_NOT_READ, keep.problem().kind());
+		noMemory = false;
+		// The next look has it try again.
+		var build = screen.engine.runtime;
+		assertTrue(look.now(build.looksAt(), keep, build.stateTurn(), null,
+				false, null, build.looksAtWorld()));
+		draw(6);
+		WorldTest.assertAt(screen, 0, 0);
+		keep.settle();
+		assertNull(keep.problem());
 	}
 
 	// Known land goes on, and it is said once.

@@ -382,6 +382,9 @@ final class WorldWindow {
 		if (asking == null || !asking.isDone()) {
 			return false;
 		}
+		if (keep != null) {
+			keep.pageRead(!asking.unread);
+		}
 		if (asking.refused) {
 			stands = goX == wishX && goY == wishY;
 			noRoom |= asking.noRoom;

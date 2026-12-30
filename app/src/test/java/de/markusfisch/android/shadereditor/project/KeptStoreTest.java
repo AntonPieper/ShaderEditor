@@ -677,6 +677,18 @@ public class KeptStoreTest {
 						.get("Pond/b.frag\n 2x2 R8")));
 	}
 
+	@Test
+	public void aDamagedFileIsReplacedByTheSameContent() throws IOException {
+		write(POND, values(1, 2));
+		byte[] sand = Files.readAllBytes(large().toPath());
+		sand[sand.length / 2] ^= 8;
+		Files.write(large().toPath(), sand);
+		var value = kept.read(kept.open(POND)).values().get(SAND);
+		assertNull(kept.bytes(kept.open(POND), value));
+		write(POND, values(1, 2));
+		assertValues(1, 2, POND);
+	}
+
 	// Not damaged, only not readable now.
 	@Test
 	public void whatCannotBeReadNowIsNotTakenForDamaged()

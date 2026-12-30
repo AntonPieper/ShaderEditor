@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -455,6 +456,60 @@ public class KeepTest extends StateFixture {
 		assertPainted(painted);
 		assertEquals(before, storage.stored);
 		assertEquals(Map.of(), storage.left);
+	}
+
+	// Where only a world is kept, it is not there yet at the tap: the look
+	// just taken has still to be written.
+	@Test
+	@Config(sdk = 23)
+	public void aRestartOfAWorldNotWrittenYetCanBeUndoneOnAndroid6()
+			throws Exception {
+		device.copiesTexels = false;
+		restartAWorldNotWrittenYet();
+	}
+
+	@Test
+	public void aRestartOfAWorldNotWrittenYetCanBeUndone() throws Exception {
+		restartAWorldNotWrittenYet();
+	}
+
+	private void restartAWorldNotWrittenYet() throws Exception {
+		var world = prepare("main.frag", lines("#pragma se input \"sim.frag\"",
+				"uniform sampler2D sim;",
+				"void main() { gl_FragColor = texture2D(sim, vec2(0.0)); }"),
+				"eye.frag", lines("#version 300 es",
+						"#pragma se pass size=1x1", "out uvec2 corner;",
+						"void main() { corner = uvec2(0); }"),
+				"sim.frag", past(KEEP.replace("4x2",
+						"4x2 world=4096x4096 window=\"eye.frag\"")));
+		// One frame: no look behind it has ended yet.
+		startApp(world, 1);
+		var painted = write("rgba8", 4 * 2, completed());
+		assertEquals(Map.of(), storage.stored);
+		var disk = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				// Ends by itself only where the Restart waits for it.
+				disk.await(5, TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		// Counts the uploads, none of which fails.
+		device.fail("writeTexels", 1000);
+		engine.restart();
+		frame();
+		// What was just looked at is not read back into the new picture.
+		assertEquals(999, device.failAfter);
+		device.failAt = null;
+		disk.countDown();
+		settle();
+		assertEquals(1, keptAside);
+		assertEquals(Map.of(), storage.stored);
+		assertEquals(1, storage.left.size());
+		engine.undoRestart();
+		frame();
+		assertPainted(painted);
 	}
 
 	// Two quick taps, the second on what has hardly begun.

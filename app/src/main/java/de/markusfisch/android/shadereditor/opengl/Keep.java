@@ -529,13 +529,22 @@ public final class Keep {
 			var bytes = storage.bytes(value);
 			if (bytes == null) {
 				damaged();
-			} else if (isTold(Said.Kind.WORLD_NOT_READ)) {
-				DISK.execute(() -> takeBack(Said.Kind.WORLD_NOT_READ));
+			} else {
+				pageRead(true);
 			}
 			return bytes;
 		} catch (IOException e) {
-			DISK.execute(() -> set(Said.of(Said.Kind.WORLD_NOT_READ)));
+			pageRead(false);
 			throw e;
+		}
+	}
+
+	// Any thread. Whether what is there of a world could be read just now.
+	void pageRead(boolean read) {
+		if (!read) {
+			DISK.execute(() -> set(Said.of(Said.Kind.WORLD_NOT_READ)));
+		} else if (isTold(Said.Kind.WORLD_NOT_READ)) {
+			DISK.execute(() -> takeBack(Said.Kind.WORLD_NOT_READ));
 		}
 	}
 
@@ -1096,7 +1105,9 @@ public final class Keep {
 		}
 		taken = looks;
 		boolean stays = again && undoable;
-		if (values == null || values.isEmpty() && found.isEmpty()) {
+		// A world is in neither until it is written.
+		if (values == null || values.isEmpty() && found.isEmpty() &&
+				worlds.isEmpty()) {
 			undoable = stays;
 			return stays;
 		}
