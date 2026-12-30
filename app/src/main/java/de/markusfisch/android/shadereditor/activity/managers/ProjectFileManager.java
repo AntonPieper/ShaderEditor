@@ -106,6 +106,11 @@ public final class ProjectFileManager {
 		default void onTapLeft(@NonNull ProjectFile file, @NonNull Text text) {
 		}
 
+		// The engine was given what runs with other values for its
+		// controls, as uniforms while their panel is open.
+		default void onAdjusted(boolean open) {
+		}
+
 		// What the engine has stands for the build just made: no picture
 		// of it follows.
 		default void onStands() {
@@ -1079,6 +1084,7 @@ public final class ProjectFileManager {
 				if (picture != null) {
 					engine.continuePlan(made.preparation(), file.getQuality(),
 							picture, uniforms.tunings(), null);
+					listener.onAdjusted(open);
 				}
 			});
 		});

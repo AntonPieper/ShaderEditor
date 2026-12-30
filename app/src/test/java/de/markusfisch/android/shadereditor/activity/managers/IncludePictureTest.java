@@ -69,6 +69,50 @@ public class IncludePictureTest {
 	// What is chosen for a control changes the picture and not one text.
 	@Test
 	public void aTunedControlHasThePictureTakenAgain() {
+		Tuned dot = tunedWithThePanelBuilt();
+		((LibraryScreen) dot.library).closeAdjust();
+		until("another picture asked for", () ->
+				asked(dot.thumbnails) != null);
+
+		// One that could not be taken, as while the app is away, is owed
+		// still.
+		asked(dot.thumbnails).onThumbnail(null);
+		clear(dot.thumbnails);
+		((LibraryScreen) dot.library).onSheetOpens();
+		until("it asked for again", () -> asked(dot.thumbnails) != null);
+	}
+
+	// Another file opened takes the panel away with no Done.
+	@Test
+	public void aTunedControlLeftOpenHasThePictureTakenWhenItRunsNext() {
+		Tuned dot = tunedWithThePanelBuilt();
+		write(dot.projects, dot.key, "other/main.frag",
+				"void main() { gl_FragColor = vec4(1.0); }\n");
+		ProjectPath other = ProjectPath.of("other/main.frag");
+		dot.drawer.openFile(dot.key, other, null);
+		ran(dot, other);
+		asked(dot.thumbnails).onThumbnail(new byte[]{1});
+		clear(dot.thumbnails);
+
+		dot.drawer.openFile(dot.key, dot.main, null);
+		ran(dot, dot.main);
+	}
+
+	private record Tuned(Object library, Projects projects, String key,
+			ProjectPath main, NavigationDrawer drawer, Object looks,
+			Object thumbnails) {
+	}
+
+	private static void ran(Tuned dot, ProjectPath path) {
+		until(path + " and its picture asked for", () -> path.equals(
+				ReflectionHelpers.getField(dot.looks, "ranPath")) &&
+				ReflectionHelpers.getField(dot.looks, "undecided") == null &&
+				asked(dot.thumbnails) != null);
+	}
+
+	// A shader with a picture kept, another value chosen in the panel, and
+	// the panel's own build given to the engine, as when a finger does it.
+	private Tuned tunedWithThePanelBuilt() {
 		var screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		MainActivity activity = screen.get();
@@ -85,27 +129,27 @@ public class IncludePictureTest {
 		NavigationDrawer drawer =
 				ReflectionHelpers.getField(library, "drawer");
 		drawer.openFile(key, main, null);
-		Object view = ReflectionHelpers.getField(library, "shaderViewManager");
+		ShaderViewManager view =
+				ReflectionHelpers.getField(library, "shaderViewManager");
 		Object engine = ReflectionHelpers.callInstanceMethod(
 				ReflectionHelpers.getField(view, "shaderView"), "getEngine");
-		Object thumbnails = ReflectionHelpers.getField(engine, "thumbnails");
-		Object looks = ReflectionHelpers.getField(library, "looks");
-		until("the first picture asked for", () -> main.equals(
-				ReflectionHelpers.getField(looks, "ranPath")) &&
-				ReflectionHelpers.getField(looks, "undecided") == null &&
-				asked(thumbnails) != null);
-		asked(thumbnails).onThumbnail(new byte[]{1});
+		Tuned dot = new Tuned(library, projects, key, main, drawer,
+				ReflectionHelpers.getField(library, "looks"),
+				ReflectionHelpers.getField(engine, "thumbnails"));
+		ran(dot, main);
+		asked(dot.thumbnails).onThumbnail(new byte[]{1});
 		until("the picture kept", () ->
 				projects.previews(key).get(main) != null);
-		clear(thumbnails);
+		clear(dot.thumbnails);
 
 		until("its controls", () -> !IncludePictureTest.adjusting(library)
 				.controls().isEmpty());
 		Adjusting adjusting = adjusting(library);
+		int before = view.given();
 		adjusting.open();
+		until("the panel's build", () -> view.given() > before);
 		adjusting.choose(adjusting.controls().get(0), new double[]{0.75});
-		((LibraryScreen) library).closeAdjust();
-		until("another picture asked for", () -> asked(thumbnails) != null);
+		return dot;
 	}
 
 	private static Adjusting adjusting(Object library) {
