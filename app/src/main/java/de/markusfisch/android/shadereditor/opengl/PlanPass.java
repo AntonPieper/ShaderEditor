@@ -448,6 +448,15 @@ final class PlanPass {
 				32767 / (60 * steps)));
 	}
 
+	// Of a pass in whose pixels the world is this long: where name, a place
+	// in it, is declared without highp, or null.
+	@Nullable
+	ProjectDiagnostic placeWithoutHighp(@NonNull String name, long length) {
+		return length <= 32767 || uniforms.get(name) == null ||
+				!UniformWarnings.lacksHighp(source.code(), name) ? null
+				: warning(name, Said.of(Said.Kind.WORLD_HIGHP, name, length));
+	}
+
 	// What GL reads in a backbuffer that is not of the kind of numbers the
 	// pass draws is undefined, and it says so to nobody. Null when it is.
 	@Nullable

@@ -715,6 +715,11 @@ public record Said(Kind kind, List<Object> values) {
 		WHERE_OR_LEVELS("where= draws parts of one picture and levels= " +
 				"several " +
 				"pictures, write one of them"),
+		WORLD_AND_WINDOW("world= and window= go together: world= is the " +
+				"size of the whole, and window= names the pass that " +
+				"says which part is seen"),
+		WORLD_LEVELS("levels= cannot stand beside world=, nor in a pass " +
+				"of its size whose previous frame is read"),
 		TARGET_GONE("#pragma se target is gone, write %1$s"),
 		TARGET_GONE_OUTPUT("#pragma se target is gone, write #pragma se " +
 				"output%1$s " +
@@ -775,8 +780,10 @@ public record Said(Kind kind, List<Object> values) {
 		WRITE_SIZE("Invalid size=%1$s, write size=WIDTHxHEIGHT such as " +
 				"size=256x256, or the pass whose size it takes, " +
 				"size=\"matter.frag\""),
-		SIZE_POSITIVE("size=%1$s must be positive in both dimensions"),
-		SIZE_TOO_LARGE("size=%1$s is too large"),
+		WRITE_WORLD("Invalid world=%1$s, write the size of the whole " +
+				"world, such as world=16384x16384"),
+		SIZE_POSITIVE("%1$s=%2$s must be positive in both dimensions"),
+		SIZE_TOO_LARGE("%1$s=%2$s is too large"),
 		NAME_FIRST("The name must come right after #pragma se %1$s, before " +
 				"any option"),
 		PATH_FIRST("The path must come right after #pragma se %1$s, before " +
@@ -932,6 +939,29 @@ public record Said(Kind kind, List<Object> values) {
 				"frame=previous"),
 		INPUT_TWICE("%1$s is an input in %2$s:%3$s already, which reads it " +
 				"otherwise; write it once"),
+		WORLD_FOLLOWS_SCREEN("world= needs a size that is the same on " +
+				"every screen, such as size=768x1408"),
+		WORLD_SMALL("world=%1$s is smaller than this pass, which is %2$s"),
+		WORLD_LARGE("world=%1$s is too large, a side has at most %2$s pixels"),
+		WORLD_HIGHP("This shader's world is %2$s pixels long, and without " +
+				"highp %1$s may be 16 bits and end at 32767; declare it " +
+				"uniform highp ivec2 %1$s;"),
+		WORLD_TWICE("%1$s says world= on line %2$s already, and a shader " +
+				"has one"),
+		WORLD_STEP("The window would move by %1$s pixels at once so that " +
+				"this pass moves by whole ones, and 32 is the most: " +
+				"write a scale such as 0.5, 0.25 or 0.125"),
+		WORLD_WHOLE("The window moves by %1$s pixels, so that the smaller " +
+				"passes of its size move by whole ones: size= and " +
+				"world= need multiples of %1$s"),
+		WINDOW_PASS("window= needs another pass of one pixel, size=1x1, " +
+				"with one output, out highp uvec2: the lower left corner. " +
+				"%1$s is none"),
+		WORLD_START("In a world an output starts as a shader of its " +
+				"size, which draws new land by origin, and %1$s is " +
+				"none: that needs size=\"%2$s\""),
+		WORLD_FULL("The world keeps %1$s MB in memory: what was left " +
+				"longest ago is forgotten"),
 		OWN_TILES("%1$s cannot say its own tiles: name a small pass that " +
 				"reads it with frame=previous"),
 		TILES_PICTURE("%1$s is a picture; where= names a pass, whose " +

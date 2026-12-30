@@ -6,6 +6,7 @@ import android.opengl.GLES20;
 import android.opengl.GLES30;
 import android.os.Build;
 
+import androidx.annotation.ChecksSdkIntAtLeast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
@@ -213,6 +214,36 @@ class GlDevice {
 		}
 		bindFramebuffer(framebuffer);
 		deleteFramebuffer(source);
+	}
+
+	// GLES3. Copies a part of from, as it is, into another texture of its
+	// format.
+	void copyPart(@NonNull GlTexture2D from, int x, int y,
+			@NonNull GlTexture2D into, int intoX, int intoY,
+			int width, int height) {
+		var target = createFramebuffer();
+		var source = createFramebuffer();
+		if (attachColor(target, into) == null &&
+				attachColor(source, from) == null) {
+			GLES20.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER,
+					target.getId());
+			GLES30.glBlitFramebuffer(x, y, x + width, y + height,
+					intoX, intoY, intoX + width, intoY + height,
+					GLES20.GL_COLOR_BUFFER_BIT, GLES20.GL_NEAREST);
+		}
+		bindFramebuffer(null);
+		deleteFramebuffer(source);
+		deleteFramebuffer(target);
+	}
+
+	// Until endPart() only this part of any target is cleared and drawn.
+	void beginPart(int x, int y, int width, int height) {
+		GLES20.glEnable(GLES20.GL_SCISSOR_TEST);
+		GLES20.glScissor(x, y, width, height);
+	}
+
+	void endPart() {
+		GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
 	}
 
 	// GLES3. Stretches a part of the screen over framebuffer, which is then
@@ -725,19 +756,20 @@ class GlDevice {
 	}
 
 	// Whether copyTexels() is there: Android 6 lacks the call.
+	@ChecksSdkIntAtLeast(api = Build.VERSION_CODES.N)
 	boolean copiesTexels() {
 		return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N;
 	}
 
-	// GLES3. Asks the GPU to put a level of texture at offset into buffer,
+	// GLES3. Asks the GPU to put a part of a level of texture at offset into buffer,
 	// four numbers of layout and type a pixel, and waits for nothing.
 	@RequiresApi(Build.VERSION_CODES.N)
-	void copyTexels(@NonNull GlTexture2D texture, int level, int width,
-			int height, int layout, int type, int buffer, int offset) {
+	void copyTexels(@NonNull GlTexture2D texture, int level, int x, int y,
+			int width, int height, int layout, int type, int buffer, int offset) {
 		var framebuffer = createFramebuffer();
 		attachColor(framebuffer, texture, 0, level);
 		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, buffer);
-		GLES30.glReadPixels(0, 0, width, height, layout, type, offset);
+		GLES30.glReadPixels(x, y, width, height, layout, type, offset);
 		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0);
 		bindFramebuffer(null);
 		deleteFramebuffer(framebuffer);
@@ -1221,6 +1253,7 @@ class GlDevice {
 			var zeros = new float[9 * size];
 			switch (uniform.type()) {
 				case GLES20.GL_INT, GLES20.GL_BOOL -> uniform1i(location, 0);
+				case GLES20.GL_INT_VEC2 -> uniform2i(location, 0, 0);
 				case GLES20.GL_FLOAT -> uniform1f(location, 0f);
 				case GLES20.GL_FLOAT_VEC2, GLES20.GL_BOOL_VEC2 ->
 						uniform2fv(location, size, zeros);
@@ -1252,6 +1285,12 @@ class GlDevice {
 	void uniform1ui(int location, int value) {
 		if (location > -1) {
 			GLES30.glUniform1ui(location, value);
+		}
+	}
+
+	void uniform2i(int location, int x, int y) {
+		if (location > -1) {
+			GLES20.glUniform2i(location, x, y);
 		}
 	}
 
@@ -1303,20 +1342,20 @@ class GlDevice {
 				buffer);
 	}
 
-	// Rows from y of the bound framebuffer, four numbers of layout and type
+	// Rows from x, y of the bound framebuffer, four numbers of layout and type
 	// a pixel. Returns why it could not, or null.
 	@Nullable
-	String readTexels(int width, int y, int rows, int layout, int type,
+	String readTexels(int x, int y, int width, int rows, int layout, int type,
 			@NonNull Buffer buffer) {
 		clearGlErrors();
-		GLES20.glReadPixels(0, y, width, rows, layout, type, buffer);
+		GLES20.glReadPixels(x, y, width, rows, layout, type, buffer);
 		return takeError("glReadPixels");
 	}
 
-	// Replaces rows from y of a level of texture with tightly packed pixels
+	// Replaces rows from x, y of a level of texture with tightly packed pixels
 	// of layout and type. Returns why it could not, or null.
 	@Nullable
-	String writeTexels(@NonNull GlTexture2D texture, int level, int y,
+	String writeTexels(@NonNull GlTexture2D texture, int level, int x, int y,
 			int width, int rows, int layout, int type, @NonNull Buffer pixels) {
 		if (!texture.isValid()) {
 			return NO_NAME;
@@ -1324,7 +1363,7 @@ class GlDevice {
 		clearGlErrors();
 		bindTexture(0, texture);
 		GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1);
-		GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, level, 0, y, width, rows,
+		GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, level, x, y, width, rows,
 				layout, type, pixels);
 		GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4);
 		return takeError("glTexSubImage2D");

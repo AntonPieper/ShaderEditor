@@ -30,9 +30,9 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 // mask alone, and the query round its tiles answers for it.
 //
 // A pass that reads the clock, the frame, a motion sensor, the camera or a
-// sound never rests, and costs nothing here. Neither does one whose picture
-// depends on when it was drawn last: with fps= and no past. A pass whose
-// picture never is equal is asked less and less often.
+// sound never rests, and costs nothing here. One with fps= that was told of
+// a frame before its own is drawn once more. A pass whose picture never is
+// equal is asked less and less often.
 final class Rest {
 	// The most frames between two looks at pictures that keep moving.
 	static final int LONGEST_WAIT = 64;
@@ -201,7 +201,6 @@ final class Rest {
 
 	private boolean mayRest(int pass) {
 		var changes = plan.passes.get(pass).changes;
-		var clock = plan.clocks[pass];
 		for (var read : plan.passes.get(pass).bindings.passes) {
 			var other = plan.clocks[read.pass()];
 			// Between two draws of a file with fps= its picture before is an
@@ -213,10 +212,7 @@ final class Rest {
 			}
 		}
 		return !changes.contains(Change.ALWAYS) &&
-				!changes.contains(Change.CLOCK) &&
-				(clock == null || clock.fps == 0 ||
-						plan.schedule.keepsHistory(pass) &&
-								plan.schedule.carries(pass));
+				!changes.contains(Change.CLOCK);
 	}
 
 	// Whether pass has to keep its picture: what a pass in tiles that may
@@ -339,8 +335,9 @@ final class Rest {
 			}
 			boolean stands = true;
 			for (int of : plan.schedule.frame) {
-				stands &= !closure[pass][of] || !past[of] || still[of] ||
-						member[of] && equal[of];
+				// One that its fps= holds may have a change yet to draw.
+				stands &= !closure[pass][of] || still[of] ||
+						(past[of] ? member[of] && equal[of] : !isHeldByFps(of));
 			}
 			still[pass] = stands;
 			all &= equal[pass];
@@ -383,14 +380,24 @@ final class Rest {
 				asked[pass] = true;
 				compare(pass, target);
 			}
-		} else if (can[pass] && !still[pass]) {
+		} else if (can[pass] && !still[pass] && (plan.clocks[pass] == null ||
+				!plan.clocks[pass].isLate())) {
 			// Drawn from what it reads, so it stands once that does.
 			boolean stands = true;
 			for (int read : reads[pass]) {
 				stands &= read == pass || still[read];
 			}
+			if (stands && isHeldByFps(pass)) {
+				// Who reads it was equal while it was held, which says
+				// nothing of the picture it has now.
+				changed(pass);
+			}
 			still[pass] = stands;
 		}
+	}
+
+	private boolean isHeldByFps(int pass) {
+		return plan.clocks[pass] != null && plan.clocks[pass].fps > 0;
 	}
 
 	// A pass that is drawn once and then stands.
@@ -598,6 +605,12 @@ final class Rest {
 			}
 			changed |= bits[at] != value;
 			bits[at++] = value;
+		}
+
+		@Override
+		public void setIvec2(int x, int y) {
+			setInt(x);
+			setInt(y);
 		}
 
 		@Override

@@ -374,6 +374,7 @@ public class UniformSourcesTest {
 
 	static int glType(@NonNull GlslType type) {
 		return switch (type) {
+			case IVEC2 -> GLES20.GL_INT_VEC2;
 			case INT -> GLES20.GL_INT;
 			case FLOAT -> GLES20.GL_FLOAT;
 			case VEC2 -> GLES20.GL_FLOAT_VEC2;

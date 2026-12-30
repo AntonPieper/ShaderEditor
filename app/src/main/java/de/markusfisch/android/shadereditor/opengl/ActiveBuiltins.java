@@ -54,6 +54,11 @@ final class ActiveBuiltins {
 		}
 
 		@Override
+		public void setIvec2(int x, int y) {
+			device.uniform2i(location, x, y);
+		}
+
+		@Override
 		public void setFloat(float value) {
 			device.uniform1f(location, value);
 		}

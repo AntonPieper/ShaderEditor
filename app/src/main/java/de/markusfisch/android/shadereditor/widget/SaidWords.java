@@ -471,6 +471,8 @@ public final class SaidWords {
 			case SCALE_AND_SIZE -> R.string.said_scale_and_size;
 			case ORDER_NEEDS_LEVELS -> R.string.said_order_needs_levels;
 			case WHERE_OR_LEVELS -> R.string.said_where_or_levels;
+			case WORLD_AND_WINDOW -> R.string.said_world_and_window;
+			case WORLD_LEVELS -> R.string.said_world_levels;
 			case TARGET_GONE -> R.string.said_target_gone;
 			case TARGET_GONE_OUTPUT -> R.string.said_target_gone_output;
 			case TARGET_GONE_BOTH -> R.string.said_target_gone_both;
@@ -499,6 +501,7 @@ public final class SaidWords {
 			case SCALE_DIGITS -> R.string.said_scale_digits;
 			case SCALE_RANGE -> R.string.said_scale_range;
 			case WRITE_SIZE -> R.string.said_write_size;
+			case WRITE_WORLD -> R.string.said_write_world;
 			case SIZE_POSITIVE -> R.string.said_size_positive;
 			case SIZE_TOO_LARGE -> R.string.said_size_too_large;
 			case NAME_FIRST -> R.string.said_name_first;
@@ -574,6 +577,16 @@ public final class SaidWords {
 			case READS_ITSELF_PREVIOUS -> R.string.said_reads_itself_previous;
 			case INPUT_TWICE -> R.string.said_input_twice;
 			case OWN_TILES -> R.string.said_own_tiles;
+			case WORLD_FOLLOWS_SCREEN -> R.string.said_world_follows_screen;
+			case WORLD_SMALL -> R.string.said_world_small;
+			case WORLD_LARGE -> R.string.said_world_large;
+			case WORLD_HIGHP -> R.string.said_world_highp;
+			case WORLD_TWICE -> R.string.said_world_twice;
+			case WORLD_STEP -> R.string.said_world_step;
+			case WORLD_WHOLE -> R.string.said_world_whole;
+			case WINDOW_PASS -> R.string.said_window_pass;
+			case WORLD_START -> R.string.said_world_start;
+			case WORLD_FULL -> R.string.said_world_full;
 			case TILES_PICTURE -> R.string.said_tiles_picture;
 			case TILES_OUTPUTS -> R.string.said_tiles_outputs;
 			case TILES_VERTEX -> R.string.said_tiles_vertex;

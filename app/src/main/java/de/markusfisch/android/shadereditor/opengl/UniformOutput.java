@@ -5,6 +5,8 @@ import androidx.annotation.NonNull;
 interface UniformOutput {
 	void setInt(int value);
 
+	void setIvec2(int x, int y);
+
 	void setFloat(float value);
 
 	void setVec2(float x, float y);
