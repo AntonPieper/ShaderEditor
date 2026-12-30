@@ -247,6 +247,11 @@ final class WorldWindow {
 		if (was == null) {
 			return false;
 		}
+		// A reset lets the old pages go first: memory may be what is short.
+		if (texels.isEmpty()) {
+			drop();
+			pages = noPages();
+		}
 		var next = noPages();
 		int across = world.size().width() / world.step();
 		int up = world.size().height() / world.step();

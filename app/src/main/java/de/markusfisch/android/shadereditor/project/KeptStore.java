@@ -1026,15 +1026,9 @@ public final class KeptStore implements PictureStore.Follower {
 				throw unwritable();
 			}
 			Map<String, Value> own = part(values, false);
-			for (var entry : own.entrySet()) {
-				var value = entry.getValue();
-				File file = new File(place, value.content);
-				if (!file.isFile()) {
-					byte[] all = bytes.of(value);
-					if (all == null || !replace(place, file,
-							out -> pack(all, out), own)) {
-						throw unwritable();
-					}
+			for (var value : own.values()) {
+				if (!put(place, value, bytes, own)) {
+					throw unwritable();
 				}
 			}
 			int running = running(place);

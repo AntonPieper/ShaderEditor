@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.opengl;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -27,6 +29,7 @@ import java.util.HashSet;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
@@ -61,6 +64,8 @@ public class WorldKeepTest {
 	// Whether there is no memory to read a page of the world.
 	private boolean noMemory;
 	private volatile boolean noHeap;
+	// Run as a page is read from the storage.
+	private Runnable reading;
 	private boolean loading;
 
 	@Before
@@ -104,6 +109,10 @@ public class WorldKeepTest {
 		return (Keep.Storage) Proxy.newProxyInstance(
 				Keep.Storage.class.getClassLoader(),
 				new Class<?>[]{Keep.Storage.class}, (proxy, method, args) -> {
+					if (reading != null && method.getName().equals("bytes") &&
+							!named.contains(args[0])) {
+						reading.run();
+					}
 					if (noMemory && method.getName().equals("bytes") &&
 							!named.contains(args[0])) {
 						if (loading) {
@@ -495,6 +504,28 @@ public class WorldKeepTest {
 		noMemory = false;
 		assertNull(keep.problem());
 		assertTrue(keep.isUsed());
+	}
+
+	// Memory may be what is short then.
+	@Test
+	public void aResetLetsTheOldPagesGoBeforeItReads() throws Exception {
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		go(0, 0);
+		go(64, 64);
+		leave();
+		var window = screen.engine.runtime.looksAtWorld().window();
+		Object old = ReflectionHelpers.getField(window, "pages");
+		byte[] index = null;
+		for (var one : keep.way().present().entrySet()) {
+			index = KeptWorld.isWorld(one.getKey()) ? one.getValue() : index;
+		}
+		keep.done();
+		var held = new Object[1];
+		reading = () -> held[0] = ReflectionHelpers.getField(window, "pages");
+		assertTrue(window.open(index, Map.of()));
+		reading = null;
+		assertNotNull(held[0]);
+		assertNotSame(old, held[0]);
 	}
 
 	// Known land goes on, and it is said once.

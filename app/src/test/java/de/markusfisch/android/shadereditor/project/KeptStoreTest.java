@@ -734,6 +734,21 @@ public class KeptStoreTest {
 				.filter(KeptStore.Picture::left).count());
 	}
 
+	// Going back to a place of the last seconds has the good bytes at hand.
+	@Test
+	public void goingBackWritesOverADamagedFile() throws IOException {
+		write(POND, values(1, 2));
+		var good = kept.read(kept.open(POND)).values().get(SAND);
+		write(POND, values(1, 3));
+		var file = new File(new File(folder.getRoot(), KeptStore.FOLDER)
+				.listFiles()[0], good.content());
+		Files.write(file.toPath(), new byte[]{1, 2, 3});
+		assertNull(kept.bytes(kept.open(POND), good));
+		kept.goBack(kept.open(POND), Map.of(SAND, good), value -> sand(2),
+				1000);
+		assertArrayEquals(sand(2), kept.bytes(kept.open(POND), good));
+	}
+
 	// Each call of the app has a KeptStore of its own.
 	@Test
 	public void aDamagedPageOfAWorldIsReplacedByTheSameContent()
