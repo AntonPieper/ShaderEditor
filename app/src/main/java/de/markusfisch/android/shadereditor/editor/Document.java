@@ -112,20 +112,32 @@ public final class Document {
 	}
 
 	// What a document keeps besides its text, for a document of the same text.
-	// Which state was saved is not part of it.
+	// Which state was saved is not part of it. behind: see isBehind().
 	public record History(List<Step> undo, List<Step> redo, int revision,
-			int state, Selection selection) {
+			int state, Selection selection, boolean behind) {
 		public History {
 			undo = List.copyOf(undo);
 			redo = List.copyOf(redo);
 		}
 
-		// grown is the bytes the step adds to the text.
+		public History(List<Step> undo, List<Step> redo, int revision,
+				int state, Selection selection) {
+			this(undo, redo, revision, state, selection, false);
+		}
+
+		// grown is the bytes the step adds to the text; parts: see part().
 		public record Step(List<Change> changes, Selection selectionBefore,
 				Selection selectionAfter, int stateBefore, int stateAfter,
-				long grown) {
+				long grown, boolean parts) {
 			public Step {
 				changes = List.copyOf(changes);
+			}
+
+			public Step(List<Change> changes, Selection selectionBefore,
+					Selection selectionAfter, int stateBefore, int stateAfter,
+					long grown) {
+				this(changes, selectionBefore, selectionAfter, stateBefore,
+						stateAfter, grown, false);
 			}
 		}
 	}
@@ -169,6 +181,7 @@ public final class Document {
 	// Whether the selection moved since the last change of this batch.
 	private boolean moved;
 	private int historyChars;
+	private boolean behind;
 	// The bytes of UTF-8 of the text.
 	private long bytes;
 
@@ -249,10 +262,11 @@ public final class Document {
 		} else if (batchStep != null) {
 			undone.add(new History.Step(batchStep.changes,
 					batchStep.selectionBefore, selection,
-					batchStep.stateBefore, state, batchStep.grown));
+					batchStep.stateBefore, state, batchStep.grown,
+					batchStep.parts));
 		}
 		return new History(undone, export(redo), revision, state,
-				selection);
+				selection, behind);
 	}
 
 	// A document that is read-only, in a batch, has a history of its own, or
@@ -282,6 +296,7 @@ public final class Document {
 		revision = Math.max(revision, history.revision());
 		saved = state == saved ? history.state() : -1;
 		state = history.state();
+		behind = history.behind();
 		selection = selected;
 		typing = null;
 		return true;
@@ -301,6 +316,16 @@ public final class Document {
 		// Whether something can be undone is told.
 		updated = true;
 		endBatch();
+	}
+
+	/** Whether Undo, or Redo behind it, leads over a step that parts. */
+	public boolean isCrossable() {
+		for (Step step : behind ? redo : undo) {
+			if (step.parts) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public int historyChars() {
@@ -600,6 +625,20 @@ public final class Document {
 		}
 	}
 
+	// The step of the open batch parts the history: undone, and until it is
+	// made again, the text is behind it. Told by the step itself, as it runs,
+	// it holds within a batch and for a history that dropped its steps.
+	public void part() {
+		if (batchStep != null) {
+			batchStep.parts = true;
+			behind = false;
+		}
+	}
+
+	public boolean isBehind() {
+		return behind;
+	}
+
 	public boolean endsWith(Link link) {
 		return endsWith(List.of(link));
 	}
@@ -648,6 +687,7 @@ public final class Document {
 		}
 		beginBatch();
 		typing = null;
+		behind |= step.parts;
 		redo.addLast(step);
 		for (int i = step.changes.size(); i-- > 0; ) {
 			Change change = step.changes.get(i);
@@ -669,6 +709,7 @@ public final class Document {
 		}
 		beginBatch();
 		typing = null;
+		behind &= !step.parts;
 		undo.addLast(step);
 		for (Change change : step.changes) {
 			apply(change, 0);
@@ -806,7 +847,7 @@ public final class Document {
 		for (Step step : steps) {
 			exported.add(new History.Step(step.changes, step.selectionBefore,
 					step.selectionAfter, step.stateBefore, step.stateAfter,
-					step.grown));
+					step.grown, step.parts));
 		}
 		return exported;
 	}
@@ -817,6 +858,7 @@ public final class Document {
 		step.selectionAfter = exported.selectionAfter();
 		step.stateAfter = exported.stateAfter();
 		step.grown = exported.grown();
+		step.parts = exported.parts();
 		step.typed = false;
 		for (Change change : exported.changes()) {
 			step.changes.add(change);
@@ -873,6 +915,7 @@ public final class Document {
 		// folds added at its end is a part of that.
 		private boolean typed = true;
 		private boolean follows;
+		private boolean parts;
 		private Link link;
 		private long time;
 		private int chars;

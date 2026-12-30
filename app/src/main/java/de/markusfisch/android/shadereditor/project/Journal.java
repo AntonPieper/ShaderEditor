@@ -60,10 +60,18 @@ final class Journal {
 	 * keeps it, also after a rename, and unsaved text that starts anew gets
 	 * another. 0 is a journal written before there was one. merged: the
 	 * stored revision the text was last merged with, whose marks it may
-	 * have, null for none.
+	 * have, null for none. read: the stored revision whose text the unsaved
+	 * one was made of, see {@link Histories#base}, null where it is not known;
+	 * behind: whether Undo went back over that merge.
 	 */
 	record Header(ProjectPath path, String base, boolean kept,
-			String keptOver, boolean replaced, long id, String merged) {
+			String keptOver, boolean replaced, long id, String merged,
+			String read, boolean behind) {
+		Header(ProjectPath path, String base, boolean kept,
+				String keptOver, boolean replaced, long id, String merged) {
+			this(path, base, kept, keptOver, replaced, id, merged, null, false);
+		}
+
 		Header(ProjectPath path, String base, boolean kept,
 				String keptOver, boolean replaced, long id) {
 			this(path, base, kept, keptOver, replaced, id, null);
@@ -422,7 +430,9 @@ final class Journal {
 		return recovered != null && recovered.text() != null &&
 				snapshot(new Header(header.path(), header.base(),
 						header.kept(), header.keptOver(), header.replaced(),
-						header.id(), recovered.header().merged()),
+						header.id(), recovered.header().merged(),
+						recovered.header().read(),
+						recovered.header().behind()),
 						recovered.revision(), recovered.text());
 	}
 
@@ -903,7 +913,8 @@ final class Journal {
 			return move(file, target) ? Followed.DONE : Followed.LEFT;
 		} else if (write(target.getName(), new Header(to, header.base(),
 				header.kept(), header.keptOver(), header.replaced(),
-				header.id(), header.merged()), mine.revision(),
+				header.id(), header.merged(), header.read(),
+				header.behind()), mine.revision(),
 				mine.text()) == null) {
 			return Followed.LEFT;
 		} else if (journal) {
@@ -1230,6 +1241,8 @@ final class Journal {
 			out.writeBoolean(header.replaced());
 			out.writeLong(header.id());
 			writeRevision(out, header.merged());
+			writeRevision(out, header.read());
+			out.writeBoolean(header.behind());
 		} catch (IOException e) {
 			throw new IllegalStateException(e);
 		}
@@ -1238,7 +1251,8 @@ final class Journal {
 
 	// One written before the mark of a reload was kept ends after the
 	// revision, one written before journals had an identity after the mark,
-	// and one from before merges after the identity.
+	// one from before merges after the identity, and one written before the
+	// text last read was kept after the merge.
 	private static Header header(DataInputStream in) throws IOException {
 		ProjectParseResult<ProjectPath> path = ProjectPath.parse(
 				in.readUTF());
@@ -1252,7 +1266,9 @@ final class Journal {
 		boolean replaced = in.available() > 0 && in.readBoolean();
 		return new Header(path.value(), base, kept, keptOver, replaced,
 				in.available() >= 8 ? in.readLong() : 0,
-				in.available() > 0 ? readRevision(in) : null);
+				in.available() > 0 ? readRevision(in) : null,
+				in.available() > 0 ? readRevision(in) : null,
+				in.available() > 0 && in.readBoolean());
 	}
 
 	private static int revision(DataInputStream in) throws IOException {

@@ -49,9 +49,16 @@ public final class MenuFocus {
 	 * over this one.
 	 */
 	public static void point(@NonNull View view) {
+		point(view, () -> {
+		});
+	}
+
+	/** The same, and then run then: said before, it is cut short. */
+	public static void point(@NonNull View view, @NonNull Runnable then) {
 		AccessibilityManager manager = (AccessibilityManager) view
 				.getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
 		if (manager == null || !manager.isTouchExplorationEnabled()) {
+			then.run();
 			return;
 		}
 		towards = new WeakReference<>(view);
@@ -63,6 +70,7 @@ public final class MenuFocus {
 				view.performAccessibilityAction(
 						AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
 			}
+			then.run();
 		};
 		// The root's focus: by then view may be hidden.
 		View root = view.getRootView();

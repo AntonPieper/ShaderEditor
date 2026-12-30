@@ -1471,25 +1471,26 @@ public final class ProjectFileManager {
 		boolean merges = decides && !shown.getProject().isMerging(
 				shown.getPath());
 		offer(R.id.conflict_merge, merges, () -> mergeStored(shown, outside));
-		// The bar goes with its button: a screen reader hears that the file's
-		// text is shown now, or that the edits stay.
-		View said = bar;
 		offer(R.id.conflict_reload, decides, () -> {
 			Runnable back = focusBack();
+			boolean heard = bar.findViewById(R.id.conflict_reload)
+					.isAccessibilityFocused();
 			shown.resolve(outside, OpenProject.Choice.RELOAD, () -> {
 				back.run();
-				said.announceForAccessibility(activity.getString(
-						R.string.a11y_reloaded, shown.getTitle()));
+				tellAtCode(heard, activity.getString(R.string.a11y_reloaded,
+						shown.getTitle()));
 			});
 		});
 		offer(R.id.conflict_keep, decides ||
 						kind == ProjectFile.Outside.Kind.DELETED &&
 								away == null, () -> {
 			Runnable back = focusBack();
+			boolean heard = bar.findViewById(R.id.conflict_keep)
+					.isAccessibilityFocused();
 			shown.resolve(outside, OpenProject.Choice.KEEP, () -> {
 				back.run();
-				said.announceForAccessibility(activity.getString(
-						R.string.a11y_kept, shown.getTitle()));
+				tellAtCode(heard, activity.getString(R.string.a11y_kept,
+						shown.getTitle()));
 			});
 		});
 		offer(R.id.conflict_discard, kind == ProjectFile.Outside.Kind.JOURNAL,
@@ -1543,6 +1544,22 @@ public final class ProjectFileManager {
 				editor.focusCode();
 			}
 		};
+	}
+
+	// The bar goes with its button: heard, whether a screen reader was on one,
+	// it is sent to the code first, as what is said before is cut short by
+	// that, and then hears that the file's text is shown, or the edits stay.
+	private void tellAtCode(boolean heard, @NonNull String said) {
+		View code = activity.findViewById(R.id.code_view);
+		if (code == null) {
+			return;
+		}
+		Runnable tell = () -> code.announceForAccessibility(said);
+		if (heard) {
+			MenuFocus.point(code, tell);
+		} else {
+			tell.run();
+		}
 	}
 
 	// Unsaved text that is given up is gone for good: only after a yes.

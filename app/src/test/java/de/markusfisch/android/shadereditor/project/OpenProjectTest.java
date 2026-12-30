@@ -3019,6 +3019,10 @@ public class OpenProjectTest {
 			throws IOException {
 		OpenProject project = open();
 		Document a = document(project, "a.glsl", "stored");
+		// The first text typed also keeps the text of the file, once.
+		edit(project, a, "first");
+		steps.later.run();
+		settle();
 		edit(project, a, "0");
 		steps.later.run();
 		int once = worker.size();
@@ -3611,9 +3615,13 @@ public class OpenProjectTest {
 
 		assertNotEquals(theirs, newer);
 		assertEquals(List.of(newer), heard);
-		// A dialog drawn for the revision before does nothing.
-		project.resolve(a, OpenProject.Choice.RELOAD, theirs);
-		settle();
+		// A bar drawn for the revision before does nothing, and says why.
+		for (OpenProject.Choice choice : OpenProject.Choice.values()) {
+			Said[] why = {null};
+			project.resolve(a, choice, theirs, said -> why[0] = said);
+			settle();
+			assertEquals(Said.Kind.CHANGED_AGAIN, why[0].kind());
+		}
 		assertEquals("mine", project.document(a).text().toString());
 
 		// A reload that finds yet another revision shows that one.
@@ -5049,10 +5057,11 @@ public class OpenProjectTest {
 		ProjectPath a = path("a.glsl");
 		Document document = document(project, "a.glsl", "?");
 		edit(project, document, "\uD800");
-		// The history is kept for the one lone surrogate.
+		// The history is kept for the one lone surrogate; the text the
+		// file had when it was read is beside it.
 		flush(project);
 		File[] histories = new File(new File(sessionsDir, id), "history")
-				.listFiles();
+				.listFiles((dir, name) -> !name.endsWith(".read"));
 		assertEquals(1, histories.length);
 		byte[] kept = Files.readAllBytes(histories[0].toPath());
 
@@ -5589,7 +5598,8 @@ public class OpenProjectTest {
 		edit(project, document, "mine");
 		flush(project);
 		File histories = new File(new File(sessionsDir, id), "history");
-		assertEquals(1, histories.list().length);
+		// The history and the text the file had when it was read.
+		assertEquals(2, histories.list().length);
 
 		// Not without being asked, and not for a text shown before.
 		OpenProject.Moved first = await(done -> project.delete(a, Map.of(),

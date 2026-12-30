@@ -386,15 +386,15 @@ public class FileTextsTest {
 
 		// Not the write the journal holds; then a file that changed
 		// again; then as asked.
-		texts.reload(MAIN, 2, false, null, null, null, null,
+		texts.reload(MAIN, 2, false, null, null, null,
 				reloaded -> aside.add(reloaded.aside()));
-		texts.reload(MAIN, 1, true, "another", null, null, null,
+		texts.reload(MAIN, 1, true, "another", null, null,
 				reloaded -> aside.add(reloaded.aside()));
 		worker.run();
 		main.run();
 		assertEquals(List.of(-1, -1), aside);
 		assertEquals("mine", journal.read(MAIN).text().toString());
-		texts.reload(MAIN, 1, true, base, null, null, null,
+		texts.reload(MAIN, 1, true, base, null, null,
 				reloaded -> aside.add(reloaded.aside()));
 		worker.run();
 		main.run();
@@ -428,7 +428,7 @@ public class FileTextsTest {
 		int state = document.state();
 		document.replace(0, 4, Text.of("stored"));
 		assertTrue(histories.write(MAIN, Histories.hash(document.text()),
-				document.history(), null));
+				new Histories.Kept(document.history(), null)));
 
 		Opened opened = (Opened) open(MAIN, 6);
 
@@ -445,7 +445,7 @@ public class FileTextsTest {
 		document.replace(0, 6, Text.of("other"));
 		document.replace(0, 5, Text.of("stored"));
 		assertTrue(histories.write(MAIN, Histories.hash(document.text()),
-				document.history(), null));
+				new Histories.Kept(document.history(), null)));
 		opened = (Opened) open(MAIN, 6);
 		opened.document().undo();
 		assertEquals("mine", opened.text().toString());

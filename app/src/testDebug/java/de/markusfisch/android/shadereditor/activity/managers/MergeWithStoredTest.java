@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -9,7 +10,9 @@ import static org.robolectric.Shadows.shadowOf;
 import android.content.Context;
 import android.view.Menu;
 import android.view.View;
+import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.TextView;
@@ -33,6 +36,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 
@@ -103,22 +108,117 @@ public class MergeWithStoredTest {
 	}
 
 	@Test
-	public void undoEndsAtTheMergeAndTheMenuHasTheWayBack() {
+	public void undoLeadsToTheTypedTextAndAsksAgain() throws IOException {
 		merge();
 		String merged = document().text().toString();
+		Menu menu = menu();
+		assertEquals("Rest of the file: Yours",
+				menu.getItem(0).getTitle().toString());
 		document().undo();
+		settle();
+		assertEquals(mine, document().text().toString());
+		assertFalse(shown(R.id.merge_bar));
+		assertTrue(shown(R.id.conflict_bar));
+		assertFalse(document().canUndo());
+		file().save(false);
+		settle();
+		assertEquals("// theirs\n" + code, read());
+		document().redo();
 		settle();
 		assertEquals(merged, document().text().toString());
 		assertTrue(shown(R.id.merge_bar));
 		assertFalse(shown(R.id.conflict_bar));
-		Menu menu = menu();
-		assertEquals("Rest of the file: Yours",
-				menu.getItem(0).getTitle().toString());
-		menu.performIdentifierAction(menu.getItem(0).getItemId(), 0);
-		settle();
-		assertEquals(mine, document().text().toString());
 	}
 
+	@Test
+	public void whatOnlyTheFileChangedIsTakenAndSaid() throws IOException {
+		write(code + "// theirs\n");
+		look();
+		click(R.id.conflict_merge);
+		Screens.until("it is merged", () -> !shown(R.id.conflict_bar));
+		settle();
+		assertEquals(mine + "// theirs\n", document().text().toString());
+		assertFalse(view(R.id.merge_bar) != null && shown(R.id.merge_bar));
+		assertEquals("Merged. 1 place taken from the file",
+				message());
+		assertEquals(code + "// theirs\n", read());
+		document().undo();
+		settle();
+		assertEquals(mine, document().text().toString());
+		assertTrue(shown(R.id.conflict_bar));
+	}
+
+	@Test
+	public void besideAClashItSaysWhatItTook() throws IOException {
+		write("// theirs\n" + code + "// more\n");
+		look();
+		merge();
+		// A message would lie over the bar.
+		assertNull(view(com.google.android.material.R.id.snackbar_text));
+		assertEquals("Conflict 1 of 1", text(R.id.merge_bar_state));
+		click(R.id.merge_bar_yours);
+		assertEquals("No conflicts left · 1 place taken from the file",
+				text(R.id.merge_bar_state));
+		assertEquals(mine + "// more\n", document().text().toString());
+	}
+
+	@Test
+	public void undoneItIsSaidByTheButtonThatIsLeft() {
+		touch();
+		merge();
+		click(R.id.merge_bar_theirs);
+		View undo = view(R.id.merge_bar_undo);
+		assertTrue(undo.isShown());
+		undo.performAccessibilityAction(
+				AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+		click(R.id.merge_bar_undo);
+		assertFalse(undo.isShown());
+		View yours = view(R.id.merge_bar_yours);
+		String said = yours.getContentDescription().toString();
+		assertTrue(said, said.startsWith("Undone: "));
+		assertTrue(said, said.endsWith(". Conflict 1 of 1. Keep: Yours"));
+		assertTrue(yours.isAccessibilityFocused());
+		yours.performAccessibilityAction(AccessibilityNodeInfo
+				.ACTION_CLEAR_ACCESSIBILITY_FOCUS, null);
+		assertEquals("Keep: Yours", yours.getContentDescription());
+	}
+
+	@Test
+	public void whatReloadAndKeepDidIsSaidOnceTheCodeIsHeard()
+			throws IOException {
+		touch();
+		for (int id : new int[]{R.id.conflict_reload, R.id.conflict_keep}) {
+			view(id).performAccessibilityAction(AccessibilityNodeInfo
+					.ACTION_ACCESSIBILITY_FOCUS, null);
+			click(id);
+			Screens.until("it is done", () -> !shown(R.id.conflict_bar));
+			settle();
+			List<String> heard = new ArrayList<>();
+			for (AccessibilityEvent event : shadowOf(manager())
+					.getSentAccessibilityEvents()) {
+				int type = event.getEventType();
+				if (type == AccessibilityEvent.TYPE_ANNOUNCEMENT) {
+					heard.add(event.getText().toString());
+				} else if (type == AccessibilityEvent
+						.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
+					heard.add("focus");
+				}
+			}
+			int last = heard.size() - 1;
+			assertEquals(heard.toString(), "[" +
+					(id == R.id.conflict_reload ? "Reloaded "
+							: "Kept your edits to ") + file().getTitle() + "]",
+					heard.get(last));
+			assertEquals(heard.toString(), "focus", heard.get(last - 1));
+			// On 23 the flag of a view with rendered comments does not tell.
+			assertSame(code(), ReflectionHelpers.callInstanceMethod(
+					screen.get().getWindow().getDecorView().getParent(),
+					"getAccessibilityFocusedHost"));
+			if (id == R.id.conflict_reload) {
+				ask();
+			}
+		}
+	}
 
 	@Test
 	public void aDamagedMarkIsNamedAndNotSaved() throws IOException {
@@ -138,11 +238,7 @@ public class MergeWithStoredTest {
 	// The menu's button goes with the last conflict.
 	@Test
 	public void whatTheMenuKeptIsSaidByTheButtonThatIsLeft() {
-		AccessibilityManager manager = (AccessibilityManager) screen.get()
-				.getSystemService(Context.ACCESSIBILITY_SERVICE);
-		shadowOf(manager).setEnabled(true);
-		shadowOf(manager).setTouchExplorationEnabled(true);
-		screen.windowFocusChanged(true);
+		touch();
 		merge();
 		Menu menu = menu();
 		menu.performIdentifierAction(menu.getItem(0).getItemId(), 0);
@@ -233,6 +329,11 @@ public class MergeWithStoredTest {
 			click(R.id.merge_bar_next);
 			Screens.until("it is saved", () -> !shown(R.id.merge_bar));
 			if (early) {
+				document().replace(0, document().text().length(),
+						Text.of(code));
+				file().save(true);
+				// Else it takes along what is typed next.
+				Screens.until("it is saved", () -> !file().isModified());
 				ask();
 			}
 		}
@@ -315,10 +416,11 @@ public class MergeWithStoredTest {
 		settle();
 		assertTrue(shown(R.id.conflict_bar));
 		assertEquals("Conflict 1 of 1", text(R.id.merge_bar_state));
-		write("// newer\n" + code);
-		look();
+		// Undo led over the newer merge to the marks of the first: its side
+		// of the file is the first one's.
 		click(R.id.merge_bar_theirs);
-		assertEquals("// newer\n" + code, document().text().toString());
+		assertEquals("// theirs\n" + code, document().text().toString());
+		assertEquals("// third\n" + code, read());
 	}
 
 	@Test
@@ -378,10 +480,10 @@ public class MergeWithStoredTest {
 		assertTrue(typed, typed.contains("X"));
 		assertTrue(typed, typed.contains("// mined\n"));
 		assertTrue(typed, typed.contains("// theirs\n"));
-		while (document().canUndo()) {
+		while (!document().text().toString().equals(merged)) {
+			assertTrue(document().canUndo());
 			document().undo();
 		}
-		assertEquals(merged, document().text().toString());
 	}
 
 	@Test
@@ -397,6 +499,29 @@ public class MergeWithStoredTest {
 		assertTrue(document().text().toString().contains("<<<<<<<"));
 		assertTrue(shown(R.id.merge_bar));
 		assertEquals("Conflict 1 of 1", text(R.id.merge_bar_state));
+	}
+
+	private AccessibilityManager manager() {
+		return (AccessibilityManager) screen.get().getSystemService(
+				Context.ACCESSIBILITY_SERVICE);
+	}
+
+	private void touch() {
+		View root = screen.get().getWindow().getDecorView();
+		if (root.getWindowVisibility() != View.VISIBLE) {
+			// Robolectric has the window of 23 as gone, and Android takes a
+			// screen reader's focus from such a one with every layout.
+			ReflectionHelpers.setField(ReflectionHelpers.<Object>getField(root,
+					"mAttachInfo"), "mWindowVisibility", View.VISIBLE);
+			assertEquals(View.VISIBLE, root.getWindowVisibility());
+		}
+		shadowOf(manager()).setEnabled(true);
+		shadowOf(manager()).setTouchExplorationEnabled(true);
+		screen.windowFocusChanged(true);
+	}
+
+	private String message() {
+		return text(com.google.android.material.R.id.snackbar_text);
 	}
 
 	private Menu menu() {
