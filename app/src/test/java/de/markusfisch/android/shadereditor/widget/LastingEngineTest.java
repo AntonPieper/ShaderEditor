@@ -36,7 +36,7 @@ import javax.microedition.khronos.opengles.GL;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
-import de.markusfisch.android.shadereditor.activity.ScreenModel;
+import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 
 // The context between two views, on a made up EGL that notes its calls; and
 // the engine of the app's screen over a turn.
@@ -180,8 +180,7 @@ public class LastingEngineTest {
 		ShaderView next = screen.get().findViewById(R.id.preview);
 		assertSame(engine, next.getEngine());
 		assertNotSame(engine, view.getEngine());
-		assertNull(way(lasts, before, screen.get(),
-				new ViewModelProvider(screen.get()).get(ScreenModel.class)));
+		assertNull(way(lasts, before));
 	}
 
 	private static LastingEngine of(MainActivity activity) {
@@ -189,12 +188,11 @@ public class LastingEngineTest {
 	}
 
 	// How from holds of, over the app's own objects and what they collect,
-	// but not what beyond holds.
-	private static String way(Object from, Object of, Object... beyond)
+	// but for what stands to tell of an Undo until the next drawer.
+	private static String way(Object from, Object of)
 			throws ReflectiveOperationException {
 		var seen = Collections.newSetFromMap(
 				new IdentityHashMap<Object, Boolean>());
-		Collections.addAll(seen, beyond);
 		var ways = new IdentityHashMap<Object, String>();
 		var next = new ArrayDeque<Object>();
 		ways.put(from, "");
@@ -204,7 +202,7 @@ public class LastingEngineTest {
 			if (at == of) {
 				return ways.get(at);
 			}
-			if (!seen.add(at)) {
+			if (at instanceof ProjectHolds.Shared || !seen.add(at)) {
 				continue;
 			}
 			for (Object held : heldBy(at)) {
