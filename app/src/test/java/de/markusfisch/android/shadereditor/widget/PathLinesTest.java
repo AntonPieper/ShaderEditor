@@ -135,7 +135,27 @@ public class PathLinesTest {
 			TextView part = (TextView) both.getChildAt(i);
 			assertEquals(0, part.getLayout().getEllipsisCount(0));
 		}
-		assertTrue(crumbs.needed() + " of " + row.getWidth(),
+		assertTrue("below",
 				((View) crumbs.getParent()).getTop() > 0);
+	}
+
+	// A parent too long for any line costs no second one.
+	@Test
+	public void aParentThatFitsNowhereLeavesThePathBesideTheSigns() {
+		header(1, "x");
+		View sheet = LayoutInflater.from(path.getContext()).inflate(
+				R.layout.shader_sheet, null, false);
+		Breadcrumbs crumbs = sheet.findViewById(R.id.navigation_path);
+		crumbs.show(List.of(new Crumb("a very long name of a folder "
+				.repeat(3), Level.TOP), new Crumb("Aurora", Level.TOP)),
+				level -> {
+				});
+		PathRow row = (PathRow) crumbs.getParent().getParent();
+		row.measure(View.MeasureSpec.makeMeasureSpec(360,
+						View.MeasureSpec.EXACTLY),
+				View.MeasureSpec.makeMeasureSpec(0,
+						View.MeasureSpec.UNSPECIFIED));
+		row.layout(0, 0, 360, row.getMeasuredHeight());
+		assertEquals(0, ((View) crumbs.getParent()).getTop());
 	}
 }

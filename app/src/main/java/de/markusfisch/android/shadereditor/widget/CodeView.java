@@ -3914,7 +3914,9 @@ public class CodeView extends View {
 			performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
 		}
 		startDrag(DRAG_WORDS, x, y);
-		pointDx = page ? xOf(offset) - getScrollX() - x : pressed ? 0 : tappedDx;
+		// Outside a page the drag goes by the finger, also where tappedDx
+		// named the word because the first tap moved the view.
+		pointDx = page ? xOf(offset) - getScrollX() - x : 0;
 	}
 
 	private void grabHandle(float x, float y) {
@@ -3987,7 +3989,10 @@ public class CodeView extends View {
 		if (touched == null) {
 			return;
 		}
-		showHiddenCaret();
+		// Of a selection the finger may have taken the end that is in sight.
+		if (touched.isEmpty()) {
+			showHiddenCaret();
+		}
 		showCaretHandle();
 		if (tapped && touched.isEmpty()) {
 			toggleToolbar();

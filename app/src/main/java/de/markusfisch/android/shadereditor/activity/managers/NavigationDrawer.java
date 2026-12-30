@@ -1739,10 +1739,15 @@ public class NavigationDrawer implements ShaderList {
 		if (shown.isAll()) {
 			shown = shown.up();
 		}
-		return shown.key() != null && browser.listing() != null &&
-				!browser.listing().readOnly()
-				? outsideProject(shown)
-				: libraryKey != null ? Level.root(libraryKey) : Level.TOP;
+		if (shown.key() != null && browser.listing() != null &&
+				!browser.listing().readOnly()) {
+			Level beside = browser.source(shown.key()).besideShaders(
+					outsideProject(shown), !shown.key().equals(libraryKey));
+			if (beside != null) {
+				return beside;
+			}
+		}
+		return libraryKey != null ? Level.root(libraryKey) : Level.TOP;
 	}
 
 	// The drawer opens on what was picked, a folder or the folder of a

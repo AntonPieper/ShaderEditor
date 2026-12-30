@@ -140,6 +140,35 @@ public class NewSheetTest {
 	}
 
 	@Test
+	public void aFolderTypedAfterTheSuggestedNameWasDeletedHasNoEnding() {
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		Object[] made = {null};
+		NewSheet sheet = new NewSheet(controller.setup().get(),
+				NewSheet.Kind.SHADER, (NewSheet.Listener) Proxy
+				.newProxyInstance(NewSheetTest.class.getClassLoader(),
+						new Class<?>[]{NewSheet.Listener.class},
+						(proxy, method, args) -> {
+							if ("onCreate".equals(method.getName())) {
+								made[0] = args[1];
+							}
+							return null;
+						}));
+		sheet.showFolder();
+		sheet.setNames(new Naming(List.of()));
+		Dialog dialog = ShadowDialog.getLatestDialog();
+		EditText name = dialog.findViewById(R.id.new_name);
+		name.getText().delete(name.getSelectionStart(),
+				name.getSelectionEnd());
+		((ChipGroup) dialog.findViewById(R.id.new_kind)).check(
+				R.id.new_folder);
+		name.getText().insert(name.getSelectionStart(), "Meins");
+		dialog.findViewById(R.id.new_create).performClick();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertEquals("Meins", made[0]);
+	}
+
+	@Test
 	public void anEndingTypedOnPurposeStays() {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
