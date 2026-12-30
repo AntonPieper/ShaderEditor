@@ -43,16 +43,23 @@ final class LineMerge {
 	/** The clashes of three texts by their lines, or null: too much. */
 	static List<Clash> clashes(List<String> base, List<String> ours,
 			List<String> theirs) {
-		return clashes(base, ours, theirs, new ArrayList<>());
+		return clashes(base, ours, theirs, List.of(), List.of(),
+				new ArrayList<>());
 	}
 
-	/** The same; only gets what theirs alone changed, by lines of ours. */
+	/**
+	 * The same where it is known what became of some lines of base: mine in
+	 * ours and its in theirs, each in their order. No line before or behind
+	 * one of them is looked for beyond it. only gets what theirs alone
+	 * changed, by lines of ours.
+	 */
 	static List<Clash> clashes(List<String> base, List<String> ours,
-			List<String> theirs, List<Hunk> only) {
+			List<String> theirs, List<Hunk> mine, List<Hunk> its,
+			List<Hunk> only) {
 		Map<String, Integer> ids = new HashMap<>();
 		int[] b = ids(base, ids);
-		List<Hunk> a = hunks(b, ids(ours, ids));
-		List<Hunk> c = hunks(b, ids(theirs, ids));
+		List<Hunk> a = hunks(b, ids(ours, ids), mine);
+		List<Hunk> c = hunks(b, ids(theirs, ids), its);
 		if (a == null || c == null) {
 			return null;
 		}
@@ -523,6 +530,34 @@ final class LineMerge {
 		Hunk last = hunks.get(to - 1);
 		return text.subList(first.from - (first.start - start),
 				last.to + (end - last.end));
+	}
+
+	// The same with the hunks of kept, and what lies between them compared.
+	private static List<Hunk> hunks(int[] base, int[] other,
+			List<Hunk> kept) {
+		List<Hunk> all = new ArrayList<>();
+		int start = 0;
+		int from = 0;
+		for (int i = 0; i <= kept.size(); ++i) {
+			Hunk next = i < kept.size() ? kept.get(i) : new Hunk(base.length,
+					base.length, other.length, other.length);
+			List<Hunk> between = hunks(
+					Arrays.copyOfRange(base, start, next.start),
+					Arrays.copyOfRange(other, from, next.from));
+			if (between == null) {
+				return null;
+			}
+			for (Hunk hunk : between) {
+				all.add(new Hunk(start + hunk.start, start + hunk.end,
+						from + hunk.from, from + hunk.to));
+			}
+			if (i < kept.size()) {
+				all.add(next);
+				start = next.end;
+				from = next.to;
+			}
+		}
+		return all;
 	}
 
 	// How other differs from base, or null where that is too much.
