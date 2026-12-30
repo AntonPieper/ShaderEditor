@@ -109,6 +109,10 @@ public final class ProjectFileManager {
 		default void onStands() {
 		}
 
+		// A file asked for is being read, or no longer is without a build.
+		default void onOpening(boolean opening) {
+		}
+
 		// A file was opened, rather than followed to a new name.
 		void onOpened();
 
@@ -339,7 +343,17 @@ public final class ProjectFileManager {
 	// As a tap on it does.
 	public void open(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {
+		listener.onOpening(!isShown(key, path) && mayBuild(key, path));
 		open(key, path, single, true, null);
+	}
+
+	// Not a note, nor what the running shader reads and a tap only shows.
+	private boolean mayBuild(@NonNull String key, @NonNull ProjectPath path) {
+		return ShaderLanguage.tapRule(path.getFileName()) !=
+				ShaderLanguage.TapRule.OPENS && (file == null ||
+				!key.equals(this.key) ||
+				!path.equals(file.getProject().running()) &&
+						runsTapped(file.getProject(), path, true));
 	}
 
 	// Go to path, a file of the row of the one in the editor: at once when
@@ -353,6 +367,7 @@ public final class ProjectFileManager {
 			// A file asked for before no longer comes.
 			++asked;
 			arrived();
+			listener.onOpening(false);
 			return;
 		}
 		OpenProject project = shown.getProject();
@@ -380,6 +395,7 @@ public final class ProjectFileManager {
 			if (ask != asked || destroyed || project.document(path) == null) {
 				if (ask == asked) {
 					arrived();
+					listener.onOpening(false);
 				}
 				holds.release(project);
 				return;
@@ -476,6 +492,7 @@ public final class ProjectFileManager {
 			// A file asked for before no longer comes.
 			++asked;
 			arrived();
+			listener.onOpening(false);
 			editor.navigateTo(line, column);
 			return;
 		}
@@ -574,6 +591,7 @@ public final class ProjectFileManager {
 			@Nullable Said problem, @Nullable Runnable then) {
 		if (ask == asked) {
 			arrived();
+			listener.onOpening(false);
 		}
 		if (ask != asked || destroyed || problem == null) {
 			return;
@@ -733,6 +751,14 @@ public final class ProjectFileManager {
 		}
 	}
 
+	/** A text change dropped a build, and no other is asked for. */
+	void buildDropped() {
+		// What is still read gets its own.
+		if (coming == null) {
+			listener.onOpening(false);
+		}
+	}
+
 	// From the text the documents have now. A picture that nothing was
 	// changed for is left as it is.
 	public void run() {
@@ -882,6 +908,7 @@ public final class ProjectFileManager {
 		editor.setBuilt(lines != null ? lines.off(at, language) : null,
 				prepared.texts().get(at), language, located);
 		if (stands) {
+			listener.onOpening(false);
 			listener.onStands();
 			return;
 		}
