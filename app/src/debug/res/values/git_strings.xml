@@ -51,6 +51,7 @@
 	<string name="git_merge_open">a merge is open</string>
 	<string name="git_changed_here">Not pulled: %s is changed here too</string>
 	<string name="git_not_pulled_move">Not pulled: %s is in the way. Move or rename it first</string>
+	<string name="git_not_pulled_hidden">Not pulled: %s is in the way. Move or rename it in a file app that shows hidden files</string>
 	<plurals name="git_pulled">
 		<item quantity="one">Pulled: %d file changed</item>
 		<item quantity="other">Pulled: %d files changed</item>

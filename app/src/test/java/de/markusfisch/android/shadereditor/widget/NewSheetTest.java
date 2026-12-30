@@ -184,6 +184,16 @@ public class NewSheetTest {
 	}
 
 	@Test
+	public void aTypedEndingWinsOverTheOneThatStoodInTheField() {
+		assertEquals("wave.txt",
+				typedAfterDeleting("wave.txt", R.id.new_empty));
+		assertEquals("wave.vert",
+				typedAfterDeleting("wave.vert", R.id.new_shader));
+		assertEquals("v1.5.frag",
+				typedAfterDeleting("v1.5", R.id.new_shader));
+	}
+
+	@Test
 	public void anEndingTypedOnPurposeStays() {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);

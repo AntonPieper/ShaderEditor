@@ -14,6 +14,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.NameCut;
 import de.markusfisch.android.shadereditor.widget.BarSign;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
@@ -173,9 +174,18 @@ final class StateButtons {
 	// What the name takes where nothing of it is cut.
 	private float wholeName() {
 		String whole = name.getName();
-		return whole == null ? 0 : names.getPaddingLeft() +
-				names.getPaddingRight() + 1 +
-				(float) Math.ceil(name.getPaint().measureText(whole));
+		return whole == null ? 0 : widthOfName(whole);
+	}
+
+	// What the name takes cut to the least that still tells it.
+	private float leastName() {
+		String whole = name.getName();
+		return whole == null ? 0 : widthOfName(NameCut.least(whole));
+	}
+
+	private float widthOfName(@NonNull String text) {
+		return names.getPaddingLeft() + names.getPaddingRight() + 1 +
+				(float) Math.ceil(name.getPaint().measureText(text));
 	}
 
 	// What the word under the name takes that says what is wrong or that it
@@ -223,8 +233,10 @@ final class StateButtons {
 		float needs = inBar.getPaint().measureText(text.toString()) +
 				inBar.getPaddingLeft() + inBar.getPaddingRight() +
 				(runs() ? inBar.getIconSize() + inBar.getIconPadding() : 0);
+		// At a large font that is more than NAME: the name keeps its ending.
+		float keeps = Math.max(NAME * density,
+				Math.min(wholeName(), leastName()));
 		// The way to a note's other side gives way before its name is cut.
-		float keeps = NAME * density;
 		boolean sign = room(bar) + inBar.getMeasuredWidth() - needs <
 				(turns() ? Math.max(keeps, wholeName()) : keeps);
 		if (turns()) {

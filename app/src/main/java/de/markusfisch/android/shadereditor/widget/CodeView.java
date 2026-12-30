@@ -4117,6 +4117,7 @@ public class CodeView extends View {
 					// As a tap: the caret first, so that what the listener writes moves it.
 					// Ending tuning, a click gives the code the focus, and does nothing more.
 					select(offset, offset, y);
+					showHiddenCaret();
 					if (!onTap.onTap(offset) &&
 							!event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
 						requestFocus();
@@ -4137,6 +4138,7 @@ public class CodeView extends View {
 					return true;
 				}
 				startDrag(DRAG_MOUSE, x, y);
+				moved = false;
 				if (event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
 					dragging = 0;
 					contextClick(x, y);
@@ -4151,7 +4153,11 @@ public class CodeView extends View {
 						onName(x + pointDx, offset) ? offset : -1;
 				return true;
 			case MotionEvent.ACTION_MOVE:
-				if (dragging == DRAG_MOUSE) {
+				boolean still = Math.abs(x - clickX) <= touchSlop &&
+						Math.abs(y - clickY) <= touchSlop;
+				dragWaits &= still;
+				moved |= !still;
+				if (dragging == DRAG_MOUSE && !dragWaits) {
 					dragX = x;
 					dragY = y;
 					dragSelection();
@@ -4163,6 +4169,14 @@ public class CodeView extends View {
 						selection.head() == ctrlClick && names() != null &&
 						names.definable()) {
 					names.definition();
+				} else if (dragging == DRAG_MOUSE && (selection.isEmpty() ||
+						// A click with Shift; clicked is 0 after a double.
+						!moved && clicked != 0)) {
+					// Not before the button is up: it would drag from here.
+					int before = getScrollX();
+					showHiddenCaret();
+					// Where a second click here is, as after a tap.
+					tappedDx += before - getScrollX();
 				}
 				// Fall through.
 			case MotionEvent.ACTION_CANCEL:
@@ -4214,7 +4228,10 @@ public class CodeView extends View {
 			tappedDx = page ? xOf(offset) - getScrollX() - x : 0;
 			tappedPage = page;
 		}
-		pointDx = tappedDx;
+		// As for a finger's double tap: after the view moved, another word
+		// is under the pointer, and a tremble keeps the one selected.
+		pointDx = page || tappedPage ? tappedDx : 0;
+		dragWaits = twice && !page && !tappedPage && tappedDx != 0;
 		showKeyboard();
 	}
 
