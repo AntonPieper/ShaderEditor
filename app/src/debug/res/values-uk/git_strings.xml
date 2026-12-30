@@ -50,6 +50,7 @@
 	<string name="git_merge_open">злиття не завершено</string>
 	<string name="git_changed_here">Pull не виконано: %s змінено й тут</string>
 	<string name="git_not_pulled_move">Pull не виконано: %s заважає. Спершу перемістіть або перейменуйте його</string>
+	<string name="git_not_pulled_hidden">Pull не виконано: %s заважає. Перемістіть або перейменуйте його у файловому менеджері, що показує приховані файли</string>
 	<plurals name="git_pulled">
 		<item quantity="one">Отримано %d змінений файл</item>
 		<item quantity="few">Отримано %d змінені файли</item>

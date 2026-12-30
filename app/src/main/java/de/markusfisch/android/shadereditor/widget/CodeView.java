@@ -568,6 +568,10 @@ public class CodeView extends View {
 	// The same after a tap on a page, whose word is elsewhere in the source:
 	// for a double tap.
 	private float tappedDx;
+	// Whether that tap was on a page, and whether a drag of words waits for
+	// the finger to leave the touch slop.
+	private boolean tappedPage;
+	private boolean dragWaits;
 	// Under touch exploration a service sends its long press to the middle
 	// of the view: a touch is moved to where the code was explored last, or
 	// to the caret, by touchDx and touchDy.
@@ -1689,6 +1693,22 @@ public class CodeView extends View {
 		docs.arrived();
 	}
 
+	// A finger can put the caret where the view, panned to the side for a
+	// longer line, does not show it: at the end of a short or empty one.
+	private void showHiddenCaret() {
+		Text text = document.text();
+		int head = document.selection().head();
+		float x = xOf(head);
+		if (x >= getScrollX() + textLeft(text.lineCount()) &&
+				x <= getScrollX() + getWidth() - insets.right) {
+			return;
+		}
+		if (fitsFromTheLineStart(text.lineOf(head))) {
+			scrollInside(0, getScrollY());
+		}
+		bringCaretIntoView();
+	}
+
 	// Before the view goes to x to show the caret at head.
 	private void holdSideways(int x, int head) {
 		int before = sidewaysBefore < 0 ? getScrollX() : sidewaysBefore;
@@ -2193,7 +2213,9 @@ public class CodeView extends View {
 					moved = true;
 					toolbar.hide();
 				}
-				dragSelection();
+				if (moved || dragging != DRAG_WORDS || !dragWaits) {
+					dragSelection();
+				}
 			} else if (action == MotionEvent.ACTION_UP ||
 					action == MotionEvent.ACTION_CANCEL) {
 				drop();
@@ -3867,7 +3889,13 @@ public class CodeView extends View {
 		boolean page = isPageAt(y);
 		// First, so that what the tap's listener writes moves the caret too.
 		select(offset, offset, y);
-		tappedDx = page ? xOf(offset) - getScrollX() - x : 0;
+		int before = getScrollX();
+		showHiddenCaret();
+		// Where a second tap here is: in a page at what it showed, else at
+		// the same text, though the view may have gone to the side.
+		tappedDx = page ? xOf(offset) - getScrollX() - x
+				: before - getScrollX();
+		tappedPage = page;
 		OnTap heard = onTap;
 		if (heard != null && heard.onTap(offset)) {
 			return;
@@ -3893,7 +3921,11 @@ public class CodeView extends View {
 			performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
 		}
 		startDrag(DRAG_WORDS, x, y);
-		pointDx = page ? xOf(offset) - getScrollX() - x : pressed ? 0 : tappedDx;
+		pointDx = page ? xOf(offset) - getScrollX() - x
+				: !pressed && tappedPage ? tappedDx : 0;
+		// Where the first tap moved the view, another word is under the
+		// finger than the one tappedDx named: a tremble keeps that one.
+		dragWaits = !pressed && !page && !tappedPage && tappedDx != 0;
 	}
 
 	private void grabHandle(float x, float y) {
@@ -3965,6 +3997,10 @@ public class CodeView extends View {
 		invalidate();
 		if (touched == null) {
 			return;
+		}
+		// Of a selection the finger may have taken the end that is in sight.
+		if (touched.isEmpty()) {
+			showHiddenCaret();
 		}
 		showCaretHandle();
 		if (tapped && touched.isEmpty()) {
@@ -4081,6 +4117,7 @@ public class CodeView extends View {
 					// As a tap: the caret first, so that what the listener writes moves it.
 					// Ending tuning, a click gives the code the focus, and does nothing more.
 					select(offset, offset, y);
+					showHiddenCaret();
 					if (!onTap.onTap(offset) &&
 							!event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
 						requestFocus();
@@ -4101,6 +4138,7 @@ public class CodeView extends View {
 					return true;
 				}
 				startDrag(DRAG_MOUSE, x, y);
+				moved = false;
 				if (event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
 					dragging = 0;
 					contextClick(x, y);
@@ -4115,7 +4153,11 @@ public class CodeView extends View {
 						onName(x + pointDx, offset) ? offset : -1;
 				return true;
 			case MotionEvent.ACTION_MOVE:
-				if (dragging == DRAG_MOUSE) {
+				boolean still = Math.abs(x - clickX) <= touchSlop &&
+						Math.abs(y - clickY) <= touchSlop;
+				dragWaits &= still;
+				moved |= !still;
+				if (dragging == DRAG_MOUSE && !dragWaits) {
 					dragX = x;
 					dragY = y;
 					dragSelection();
@@ -4127,6 +4169,14 @@ public class CodeView extends View {
 						selection.head() == ctrlClick && names() != null &&
 						names.definable()) {
 					names.definition();
+				} else if (dragging == DRAG_MOUSE && (selection.isEmpty() ||
+						// A click with Shift; clicked is 0 after a double.
+						!moved && clicked != 0)) {
+					// Not before the button is up: it would drag from here.
+					int before = getScrollX();
+					showHiddenCaret();
+					// Where a second click here is, as after a tap.
+					tappedDx += before - getScrollX();
 				}
 				// Fall through.
 			case MotionEvent.ACTION_CANCEL:
@@ -4176,8 +4226,12 @@ public class CodeView extends View {
 		select(touch.anchor(), touch.head(), y);
 		if (!twice) {
 			tappedDx = page ? xOf(offset) - getScrollX() - x : 0;
+			tappedPage = page;
 		}
-		pointDx = tappedDx;
+		// As for a finger's double tap: after the view moved, another word
+		// is under the pointer, and a tremble keeps the one selected.
+		pointDx = page || tappedPage ? tappedDx : 0;
+		dragWaits = twice && !page && !tappedPage && tappedDx != 0;
 		showKeyboard();
 	}
 
