@@ -762,6 +762,10 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		if (e instanceof StoreProblem problem) {
 			return problem.said();
 		}
+		Said system = Said.system(e);
+		if (system != null) {
+			return system;
+		}
 		String message = e.getMessage();
 		return message != null
 				? Said.of(Said.Kind.IO_ERROR_SAYS, message)

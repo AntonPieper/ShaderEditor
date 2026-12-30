@@ -11,6 +11,8 @@ import java.io.IOException;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.database.Database;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 public class DatabaseImporter {
 	public static String importDatabase(@NonNull Context context, @Nullable Uri uri) {
@@ -38,7 +40,8 @@ public class DatabaseImporter {
 				out.write(buffer, 0, len);
 			}
 		} catch (IOException e) {
-			return context.getString(R.string.import_failed, e.getMessage());
+			return context.getString(R.string.import_failed,
+					SaidWords.of(context, Said.caught(e)));
 		}
 
 		// Call the new import method on the Database singleton.

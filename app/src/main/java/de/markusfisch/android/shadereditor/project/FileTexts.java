@@ -898,8 +898,7 @@ public final class FileTexts {
 			end = base != null && store.endsWithCr(path) ? "\r\n" : "\n";
 		} catch (IOException e) {
 			return new Save(state, new OpenProject.Failed(
-					e instanceof StoreProblem stored ? stored.said()
-							: Said.reason(e.getMessage())), null);
+					StoreProblem.said(e)), null);
 		}
 		ProjectStore.Change change = store.write(path,
 				out -> TextBytes.write(bytes, end, out), base);

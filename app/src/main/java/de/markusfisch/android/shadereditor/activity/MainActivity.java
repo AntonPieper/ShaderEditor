@@ -111,6 +111,10 @@ public class MainActivity extends AppCompatActivity {
 	// again then.
 	@Nullable
 	private ProjectDiagnostic lastError;
+	// The error a bar told, while it is the one reported: a build made
+	// again, as when the app comes back, does not say it anew.
+	@Nullable
+	private ProjectDiagnostic toldError;
 
 	/** Whether there is one in this process, not only in the task. */
 	static boolean isAlive() {
@@ -670,6 +674,7 @@ public class MainActivity extends AppCompatActivity {
 					stops.clear();
 					saidOverPicture.clear();
 					lastError = null;
+					toldError = null;
 					errorBanner.hide();
 				});
 			}
@@ -701,6 +706,7 @@ public class MainActivity extends AppCompatActivity {
 				awaited = false;
 				stops.clear();
 				saidOverPicture.clear();
+				toldError = null;
 			}
 
 			@Override
@@ -778,6 +784,9 @@ public class MainActivity extends AppCompatActivity {
 					// the bar tells, whatever time it has left.
 					errorBanner.reported(lastError);
 					ProjectDiagnostic error = lastError;
+					if (error == null || !error.equals(toldError)) {
+						toldError = null;
+					}
 					if (frame.fullScreen().isActive()) {
 						// No error is said there, why a world stops is.
 						tells = this::onFullScreen;
@@ -785,10 +794,12 @@ public class MainActivity extends AppCompatActivity {
 							error.equals(before)) {
 						return;
 					} else {
-						tells = error == null ? null : () -> tellError(error);
+						tells = error == null || toldError != null ? null
+								: () -> tellError(error);
 					}
 				} else {
 					errorBanner.reported(null);
+					toldError = null;
 					// One that no longer holds goes at once, as when
 					// the permission was allowed while the app was
 					// away: hidden, it is not animated out over the
@@ -904,6 +915,9 @@ public class MainActivity extends AppCompatActivity {
 					return;
 				}
 				Snackbar bar = showError(SaidWords.line(MainActivity.this, error));
+				if (bar != null) {
+					toldError = error;
+				}
 				errorBanner.show(error, bar == null ? null : () -> {
 					bar.getView().setVisibility(View.GONE);
 					bar.dismiss();
@@ -1267,6 +1281,8 @@ public class MainActivity extends AppCompatActivity {
 	// nothing back, as a preview in a new task does.
 	private void clearErrors() {
 		editorFragment.clearError();
+		// Who runs it anew is told anew.
+		toldError = null;
 		frame.setProblems(List.of());
 	}
 

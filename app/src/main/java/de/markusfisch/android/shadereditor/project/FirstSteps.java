@@ -74,7 +74,7 @@ public final class FirstSteps {
 			return library.keep(title(context), text(context),
 					png.toByteArray());
 		} catch (IOException e) {
-			return new Library.Created(null, e.getMessage());
+			return new Library.Created(null, StoreProblem.said(e));
 		}
 	}
 

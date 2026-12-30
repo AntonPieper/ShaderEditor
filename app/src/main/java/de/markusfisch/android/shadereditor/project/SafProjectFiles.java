@@ -659,8 +659,13 @@ public final class SafProjectFiles implements ProjectStore {
 		String message = e.getMessage();
 		if (e instanceof StoreProblem problem) {
 			return problem.said();
-		} else if (e instanceof SecurityException) {
+		}
+		Said system = Said.system(e);
+		// Only a picked folder's access is asked for again.
+		if (system != null && system.kind() == Said.Kind.NO_ACCESS) {
 			return lostAccess;
+		} else if (system != null) {
+			return system;
 		} else if (e instanceof FileNotFoundException) {
 			return Said.of(Said.Kind.NO_LONGER_THERE);
 		} else if (e instanceof IOException) {

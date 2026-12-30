@@ -70,6 +70,7 @@ import de.markusfisch.android.shadereditor.markdown.Traced;
 import de.markusfisch.android.shadereditor.navigation.ImageDecode;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 
 /**
  * A Markdown page, one row per block, so that only what shows is laid
@@ -186,7 +187,8 @@ public final class MarkdownView extends RecyclerView {
 				// A provider that lost its grant says so in many ways.
 				read = MarkdownRender.read(context.getString(
 						R.string.file_cannot_open, file.getFileName(),
-						e.getMessage()).getBytes(StandardCharsets.UTF_8), null);
+						SaidWords.of(context, Said.caught(e)))
+						.getBytes(StandardCharsets.UTF_8), null);
 			}
 			MarkdownRender.Page page = read;
 			main.post(() -> {

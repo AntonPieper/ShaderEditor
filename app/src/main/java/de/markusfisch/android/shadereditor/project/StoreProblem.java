@@ -32,9 +32,12 @@ public final class StoreProblem extends IOException {
 
 	/** What e says: a store's own words, else its message. */
 	public static Said said(IOException e) {
-		return e instanceof StoreProblem problem
-				? problem.said
-				// One of the app's own sentences is worded, too.
+		if (e instanceof StoreProblem problem) {
+			return problem.said;
+		}
+		Said system = Said.system(e);
+		// One of the app's own sentences is worded, too.
+		return system != null ? system
 				: e.getMessage() != null ? Said.told(e.getMessage())
 						: Said.reason(null);
 	}
