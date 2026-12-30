@@ -513,11 +513,12 @@ final class ShaderSheet {
 		((TextView) list.findViewById(R.id.list_name)).setText(text);
 	}
 
-	/** Take the second line, in its colour. */
-	void setLine(@Nullable CharSequence text, int color, boolean rate) {
+	/** Take the second line and what of it the bar says, in its colour. */
+	void setLine(@Nullable CharSequence text, @Nullable CharSequence barText,
+			int color, boolean rate) {
 		for (RateText view : new RateText[]{barLine, line,
 				list.findViewById(R.id.list_line)}) {
-			view.say(text, rate);
+			view.say(view == barLine ? barText : text, rate);
 			view.setTextColor(color);
 		}
 	}

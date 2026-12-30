@@ -47,6 +47,12 @@ public final class StoredMerge {
 	record Merged(List<Document.Change> changes, int taken) {
 	}
 
+	// An open conflict: lines from to to of the text read were its file side.
+	// Deciding left lines lines from start, as it then was, and gone lines
+	// fewer than it had.
+	private record Open(int from, int to, int start, int lines, int gone) {
+	}
+
 	// A place where ours, start to end, and theirs, from to to, differ.
 	private record Place(LineMerge.Hunk lines, boolean taken) {
 	}
@@ -131,6 +137,8 @@ public final class StoredMerge {
 		List<String> base = was != null ? lines(was) : null;
 		// Whole, also where the places in base are lost.
 		List<String> read = was != null ? lines(was) : null;
+		// The open ones whose place in base is known, the last first.
+		List<Open> placedOpen = new ArrayList<>();
 		if (before != null) {
 			Conflicts open = Conflicts.of(mine, name(before));
 			for (int i = open.count(), below = Integer.MAX_VALUE; i-- > 0; ) {
@@ -142,15 +150,19 @@ public final class StoredMerge {
 				// A deletion leaves no line that would hold its place.
 				boolean known = said && base != null && from < to &&
 						to <= Math.min(below, base.size());
+				int count = merged.text().lineCount();
 				open.decide(merged, i, i + 1, said && to <= read.size() &&
 						read.subList(from, to).equals(Conflicts.side(mine,
 								one.middle() + 1, one.end()))
 						? Conflicts.Side.OURS
 						: Conflicts.Side.BOTH, false);
+				int gone = count - merged.text().lineCount();
 				if (known) {
 					// A line that is in no text: both sides changed it.
 					base.subList(from, to).clear();
 					base.add(from, "\n" + i);
+					placedOpen.add(new Open(from, to, one.start(),
+							one.end() + 1 - one.start() - gone, gone));
 					below = from;
 				} else {
 					base = null;
@@ -164,7 +176,12 @@ public final class StoredMerge {
 		}
 		List<String> ours = lines(merged.text());
 		List<String> theirs = lines(stored);
-		List<Place> places = places(base, ours, theirs);
+		List<LineMerge.Hunk> mineKept = new ArrayList<>();
+		List<LineMerge.Hunk> fileKept = new ArrayList<>();
+		if (base != null && !placedOpen.isEmpty()) {
+			keep(base, read, ours, theirs, placedOpen, mineKept, fileKept);
+		}
+		List<Place> places = places(base, ours, theirs, mineKept, fileKept);
 		if (places == null) {
 			return null;
 		}
@@ -210,13 +227,101 @@ public final class StoredMerge {
 		return new Merged(changes, taken);
 	}
 
+	// What became of each line that stands for an open conflict in base: in
+	// ours the lines its marks were round, in theirs what the text read, which
+	// still has the file's lines there, tells. Comparing base would not: a "}"
+	// of a side is also the "}" behind it, and lines of one side of the
+	// conflict's end would land on the other. open has the last first.
+	private static void keep(List<String> base, List<String> read,
+			List<String> ours, List<String> theirs, List<Open> open,
+			List<LineMerge.Hunk> mine, List<LineMerge.Hunk> its) {
+		// Where a line could stand on either side of an end at the same cost,
+		// comparing from the front and from the back tell apart, and the
+		// conflict takes it: there it is asked about, never left behind. Only
+		// where the two differ by one line that the front kept: with more
+		// they read otherwise what moved, and would ask about half the file.
+		List<LineMerge.Hunk> moved = LineMerge.hunks(read, theirs);
+		List<LineMerge.Hunk> back = LineMerge.hunks(reversed(read),
+				reversed(theirs));
+		int gone = 0;
+		int done = 0;
+		for (int i = 0; i < open.size(); ++i) {
+			Open one = open.get(open.size() - 1 - i);
+			int at = base.indexOf("\n" + i);
+			int start = one.start() - gone;
+			int end = start + one.lines();
+			// Where nothing is left at the end of the text, its last line is
+			// the empty one behind the conflict, if base has one there.
+			if (one.lines() == 1 && end == ours.size() &&
+					ours.get(start).isEmpty() && at + 1 < base.size()) {
+				end = start;
+			}
+			mine.add(new LineMerge.Hunk(at, at + 1, start, end));
+			gone += one.gone();
+			if (moved != null && back != null) {
+				// One change can reach over two of them.
+				int from = moved(moved, one.from(), false);
+				int before = theirs.size() -
+						moved(back, read.size() - one.from(), true);
+				if (before < from && keeps(moved, before, from) <= 1) {
+					from = before;
+				}
+				int to = moved(moved, one.to(), true);
+				int after = theirs.size() -
+						moved(back, read.size() - one.to(), false);
+				if (after > to && keeps(moved, to, after) <= 1) {
+					to = after;
+				}
+				from = Math.max(done, from);
+				done = Math.max(from, to);
+				its.add(new LineMerge.Hunk(at, at + 1, from, done));
+			}
+		}
+	}
+
+	// How many of the lines from from to to of the other text hunks keep.
+	private static int keeps(List<LineMerge.Hunk> hunks, int from, int to) {
+		int kept = to - from;
+		for (LineMerge.Hunk hunk : hunks) {
+			kept -= Math.max(0, Math.min(to, hunk.to()) -
+					Math.max(from, hunk.from()));
+		}
+		return kept;
+	}
+
+	private static List<String> reversed(List<String> lines) {
+		List<String> reversed = new ArrayList<>(lines);
+		Collections.reverse(reversed);
+		return reversed;
+	}
+
+	// Where the line break before line is after the changes of hunks. A
+	// change across it goes to the conflict: to the end of it where line
+	// ends one, to the start where it begins one.
+	private static int moved(List<LineMerge.Hunk> hunks, int line,
+			boolean ends) {
+		int by = 0;
+		for (LineMerge.Hunk hunk : hunks) {
+			if (hunk.end() < line || hunk.end() == line &&
+					(hunk.start() < line || !ends)) {
+				by = hunk.to() - hunk.end();
+			} else if (hunk.start() < line) {
+				return ends ? hunk.to() : hunk.from();
+			} else {
+				break;
+			}
+		}
+		return line + by;
+	}
+
 	// The last first; all of them asked where nobody knows what was before.
 	private static List<Place> places(List<String> base, List<String> ours,
-			List<String> theirs) {
+			List<String> theirs, List<LineMerge.Hunk> mine,
+			List<LineMerge.Hunk> its) {
 		List<Place> places = new ArrayList<>();
 		List<LineMerge.Hunk> only = new ArrayList<>();
 		List<LineMerge.Clash> clashes = base != null
-				? LineMerge.clashes(base, ours, theirs, only)
+				? LineMerge.clashes(base, ours, theirs, mine, its, only)
 				: null;
 		if (clashes == null) {
 			List<LineMerge.Hunk> hunks = LineMerge.hunks(ours, theirs);

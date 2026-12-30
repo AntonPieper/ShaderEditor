@@ -1855,7 +1855,7 @@
 	<string name="said_world_step">Das Fenster würde um %1$s Pixel auf einmal rücken, damit dieser Pass um ganze rückt, und 32 ist das Höchste: schreib einen Maßstab wie 0.5, 0.25 oder 0.125</string>
 	<string name="said_world_step_axis">Das Fenster würde um %1$s Pixel auf einmal rücken, damit dieser Pass in %2$s um ganze rückt, und 32 ist das Höchste: schreib einen Maßstab wie 0.5x0.25 oder 0.25x0.125</string>
 	<string name="said_world_whole">Das Fenster rückt um %1$s Pixel, damit die kleineren Pässe seiner Größe um ganze rücken: size= und world= brauchen Vielfache von %1$s</string>
-	<string name="said_world_named">%1$s, von dem ein anderer Pass seine Größe nimmt, ist keine ganze Zahl von Pixeln: size= braucht Vielfache von %2$s</string>
+	<string name="said_world_named">%1$s, von dem ein anderer Pass seine Größe nimmt, muss eine ganze Zahl von Pixeln sein: size= braucht Vielfache von %2$s</string>
 	<string name="said_window_pass">window= braucht einen anderen Pass mit einem Pixel, size=1x1, und einer Ausgabe, out highp uvec2: der linken unteren Ecke. %1$s ist keiner</string>
 	<string name="said_world_start">In einer Welt beginnt eine Ausgabe als Shader ihrer Größe, der neues Land nach origin zeichnet, und %1$s ist keiner: der braucht size=\"%2$s\"</string>
 	<string name="said_world_full">Die Welt behält %1$s MB im Speicher: was am längsten verlassen ist, wird vergessen</string>
@@ -1885,7 +1885,9 @@
 	<string name="said_sound_all_heard">Ein Ton kann nicht alles Gehörte lesen; der Sample-Block davor ist se input self frame=previous</string>
 	<string name="said_sound_hears_it">Ein Ton kann %1$s nicht lesen, das ihn hören würde; lies es in einem Pass des Bildes</string>
 	<string name="said_sound_no_camera_it">Ein Ton kann die Kamera nicht lesen, entferne sie</string>
-	<string name="said_sound_no_passes">Ein Ton liest Bilder und Texte, aber keine Pässe; der Sample-Block davor ist se input self frame=previous</string>
+	<string name="said_sound_pass_frame">Ein Ton liest das zuletzt fertige Bild, entferne frame=</string>
+	<string name="said_sound_reads_black">%1$s ist in einem Ton schwarz: dieses Gerät reicht nicht weiter, was ein Pass zeichnet</string>
+	<string name="said_sound_reads_large">%1$s hat %2$s KB der %3$s KB, die dieser Ton von einem Bild liest, und %4$s KB kann er lesen: lies es über einen kleineren Pass</string>
 	<string name="said_is_model">%1$s ist ein Modell, das diese Version noch nicht nutzt; es kann kein Eingang sein</string>
 	<string name="said_without_quotes">%1$s (%2$s wird ohne Anführungszeichen gelesen)</string>
 	<string name="said_neither">%1$s ist weder ein Bild (PNG, JPEG) noch Text</string>

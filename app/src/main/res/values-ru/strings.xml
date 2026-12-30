@@ -1929,7 +1929,7 @@
 	<string name="said_world_step">Окно сдвигалось бы сразу на %1$s пикс., чтобы этот проход сдвигался на целые, а предел 32: напишите масштаб вроде 0.5, 0.25 или 0.125</string>
 	<string name="said_world_step_axis">Окно сдвигалось бы сразу на %1$s пикс., чтобы этот проход сдвигался по %2$s на целые, а предел 32: напишите масштаб вроде 0.5x0.25 или 0.25x0.125</string>
 	<string name="said_world_whole">Окно сдвигается на %1$s пикс., чтобы меньшие проходы его размера сдвигались на целые: size= и world= должны быть кратны %1$s</string>
-	<string name="said_world_named">%1$s, от которого другой проход берёт размер, не из целого числа пикселей: size= должен быть кратен %2$s</string>
+	<string name="said_world_named">%1$s, от которого другой проход берёт размер, должен состоять из целого числа пикселей: size= должен быть кратен %2$s</string>
 	<string name="said_window_pass">window= нужен другой проход из одного пикселя, size=1x1, с одним выходом out highp uvec2: левым нижним углом. %1$s не такой</string>
 	<string name="said_world_start">В мире выход начинается с шейдера его размера, который рисует новую землю по origin, а %1$s не такой: ему нужно size=\"%2$s\"</string>
 	<string name="said_world_full">Мир хранит в памяти %1$s МБ: покинутое раньше всего забывается</string>
@@ -1959,7 +1959,9 @@
 	<string name="said_sound_all_heard">Звук не может читать всё услышанное; предыдущий блок отсчётов это se input self frame=previous</string>
 	<string name="said_sound_hears_it">Звук не может читать %1$s: это услышало бы его; читайте в проходе картинки</string>
 	<string name="said_sound_no_camera_it">Звук не может читать камеру, уберите её</string>
-	<string name="said_sound_no_passes">Звук читает изображения и тексты, но не проходы; предыдущий блок отсчётов это se input self frame=previous</string>
+	<string name="said_sound_pass_frame">Звук читает последнее готовое изображение, уберите frame=</string>
+	<string name="said_sound_reads_black">%1$s в звуке читается чёрным: это устройство не передаёт то, что рисует проход</string>
+	<string name="said_sound_reads_large">%1$s занимает %2$s КБ из %3$s КБ, которые этот звук читает из кадра, а может он читать %4$s КБ: читайте его через проход поменьше</string>
 	<string name="said_is_model">%1$s это модель, эта версия их пока не использует; входом она быть не может</string>
 	<string name="said_without_quotes">%1$s (%2$s читается без кавычек)</string>
 	<string name="said_neither">%1$s не изображение (PNG, JPEG) и не текст</string>

@@ -970,8 +970,8 @@ public record Said(Kind kind, List<Object> values) {
 		WORLD_WHOLE("The window moves by %1$s pixels, so that the smaller " +
 				"passes of its size move by whole ones: size= and " +
 				"world= need multiples of %1$s"),
-		WORLD_NAMED("%1$s, which another pass takes its size from, is not " +
-				"a whole number of pixels: size= needs multiples of %2$s"),
+		WORLD_NAMED("%1$s, which another pass takes its size from, has to " +
+				"be a whole number of pixels: size= needs multiples of %2$s"),
 		WINDOW_PASS("window= needs another pass of one pixel, size=1x1, " +
 				"with one output, out highp uvec2: the lower left corner. " +
 				"%1$s is none"),
@@ -1037,8 +1037,13 @@ public record Said(Kind kind, List<Object> values) {
 				"it; read " +
 				"it in a pass of the picture"),
 		SOUND_NO_CAMERA_IT("A sound cannot read the camera, remove it"),
-		SOUND_NO_PASSES("A sound reads pictures and texts but no passes; the block of " +
-				"samples before is se input self frame=previous"),
+		SOUND_PASS_FRAME("A sound reads the picture finished last, remove " +
+				"frame="),
+		SOUND_READS_BLACK("%1$s reads black in a sound: this device does " +
+				"not hand on what a pass draws"),
+		SOUND_READS_LARGE("%1$s is %2$s KB of the %3$s KB this sound reads " +
+				"of a frame, and it can read %4$s KB: read it through a " +
+				"smaller pass"),
 		IS_MODEL("%1$s is a model, which this version does not use yet; " +
 				"it cannot be an input"),
 		WITHOUT_QUOTES("%1$s (the %2$s is read without quotes)"),

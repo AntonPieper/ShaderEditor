@@ -1,7 +1,5 @@
 package de.markusfisch.android.shadereditor.opengl;
 
-import android.opengl.GLES20;
-import android.opengl.GLES30;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
@@ -49,13 +47,11 @@ final class WorldWindow {
 	}
 
 	// What left with a move, or of a look all that is there, by its place in
-	// the world, on its way from the GPU: in buffer, of which the first at
-	// bytes are in raw.
+	// the world, on its way from the GPU: the first at bytes of it are in
+	// raw.
 	private static final class Strip {
 		private final Part part;
 		private final int size;
-		private int buffer;
-		private long fence;
 		private ByteBuffer mapped;
 		private byte[] raw;
 		private int at;
@@ -69,11 +65,6 @@ final class WorldWindow {
 		}
 	}
 
-	private record Look(int buffer, long fence) {
-	}
-
-	// Four whole numbers.
-	private static final int PIXEL = 16;
 	// Looks at most on their way.
 	private static final int LOOKS = 3;
 	// Bytes one frame takes out of a buffer, a few milliseconds.
@@ -97,6 +88,8 @@ final class WorldWindow {
 	@NonNull
 	private WorldPages pages;
 	private final ArrayDeque<Strip> strips = new ArrayDeque<>();
+	// Of each strip.
+	private final ReadBack landing;
 	private final AtomicLong inHand = new AtomicLong();
 	// What was asked of the pages to go to goX, goY, or null, and what the
 	// last move found.
@@ -125,7 +118,7 @@ final class WorldWindow {
 	private int lookY;
 	@Nullable
 	private WorldPages.Save save;
-	private final ArrayDeque<Look> looks = new ArrayDeque<>();
+	private final ReadBack looks;
 	private int x;
 	private int y;
 	private int movedX;
@@ -141,6 +134,8 @@ final class WorldWindow {
 			@NonNull List<Layer> layers) {
 		this.device = device;
 		this.layers = layers;
+		landing = new ReadBack(device);
+		looks = new ReadBack(device);
 		world = plan.world();
 		var size = plan.passes().get(world.pass()).target()
 				.size(new RenderPlan.Size(1, 1));
@@ -231,7 +226,10 @@ final class WorldWindow {
 		pages = noPages();
 		told = false;
 		x = y = movedX = movedY = 0;
-		wish(said);
+		var now = looks.readPixel(said);
+		if (now != null) {
+			wish(now);
+		}
 		x = wishX;
 		y = wishY;
 	}
@@ -244,22 +242,35 @@ final class WorldWindow {
 		if (was == null) {
 			return false;
 		}
-		drop();
-		pages = noPages();
+		// A reset lets the old pages go first: memory may be what is short.
+		if (texels.isEmpty()) {
+			drop();
+			pages = noPages();
+		}
+		var next = noPages();
 		int across = world.size().width() / world.step();
 		int up = world.size().height() / world.step();
 		if (was.width() != width || was.height() != height ||
 				was.x() > across - width || was.y() > up - height ||
-				!pages.open(was, across, up, texels)) {
+				!next.open(was, across, up, texels)) {
 			Objects.requireNonNull(keep).damaged();
+			drop();
 			pages = noPages();
 			return false;
 		}
+		var read = next.findNow(new Part(was.x(), was.y(), width, height));
+		// A look back, which brings pages along, shows nothing then: only a
+		// reset goes without what is kept.
+		if (read.unread && !texels.isEmpty()) {
+			return false;
+		}
+		drop();
+		pages = next;
 		told = false;
 		x = wishX = was.x();
 		y = wishY = was.y();
 		movedX = movedY = 0;
-		found = pages.findNow(new Part(x, y, width, height));
+		found = read;
 		return hasRead();
 	}
 
@@ -309,38 +320,21 @@ final class WorldWindow {
 
 	// After a frame, with the picture that says it.
 	void look(@NonNull GlTexture2D said) {
-		if (!asked || looks.size() == LOOKS) {
+		if (!asked || looks.underWay() == LOOKS) {
 			return;
 		}
 		asked = false;
-		if (!device.copiesTexels()) {
-			wish(said);
-			return;
+		var now = looks.askPixel(said);
+		if (now != null) {
+			wish(now);
 		}
-		int buffer = device.createReadBuffer(PIXEL);
-		device.copyTexels(said, 0, 0, 0, 1, 1, GLES30.GL_RGBA_INTEGER,
-				GLES20.GL_UNSIGNED_INT, buffer, 0);
-		looks.add(new Look(buffer, device.createFence()));
 	}
 
-	private void wish(@NonNull GlTexture2D said) {
-		var pixel = ByteBuffer.allocateDirect(PIXEL)
-				.order(ByteOrder.nativeOrder());
-		var framebuffer = device.createFramebuffer();
-		if (device.attachColor(framebuffer, said) == null &&
-				device.readTexels(0, 0, 1, 1, GLES30.GL_RGBA_INTEGER,
-						GLES20.GL_UNSIGNED_INT, pixel) == null) {
-			wish(pixel);
-		}
-		device.bindFramebuffer(null);
-		device.deleteFramebuffer(framebuffer);
-	}
-
-	private void wish(@NonNull ByteBuffer pixel) {
+	private void wish(@NonNull int[] pixel) {
 		int x = wishX;
 		int y = wishY;
-		wishX = inside(pixel.getInt(0), world.size().width(), width);
-		wishY = inside(pixel.getInt(4), world.size().height(), height);
+		wishX = inside(pixel[0], world.size().width(), width);
+		wishY = inside(pixel[1], world.size().height(), height);
 		stands &= wishX == x && wishY == y;
 	}
 
@@ -352,15 +346,8 @@ final class WorldWindow {
 
 	// Before a frame. Whether it moves.
 	boolean move() {
-		while (!looks.isEmpty() && device.hasPassed(looks.peek().fence)) {
-			var look = looks.remove();
-			device.deleteFence(look.fence);
-			var pixel = device.mapBuffer(look.buffer, PIXEL);
-			if (pixel != null) {
-				wish(pixel.order(ByteOrder.nativeOrder()));
-			}
-			// Which unmaps it.
-			device.deleteReadBuffer(look.buffer);
+		for (int[] pixel; (pixel = looks.takePixel()) != null; ) {
+			wish(pixel);
 		}
 		land(SLICE);
 		movedX = movedY = 0;
@@ -378,6 +365,9 @@ final class WorldWindow {
 		}
 		if (asking == null || !asking.isDone()) {
 			return false;
+		}
+		if (keep != null) {
+			keep.pageRead(!asking.unread);
 		}
 		if (asking.refused) {
 			stands = goX == wishX && goY == wishY;
@@ -434,7 +424,7 @@ final class WorldWindow {
 			inHand.addAndGet(size);
 			strips.add(strip);
 			if (device.copiesTexels()) {
-				copy(strip, part, pictures);
+				copy(part, pictures);
 				continue;
 			}
 			try {
@@ -452,7 +442,7 @@ final class WorldWindow {
 	void look(@NonNull Pictures pictures) {
 		for (var strip : beginLook()) {
 			strips.add(strip);
-			copy(strip, at(strip.part, -x, -y), pictures);
+			copy(at(strip.part, -x, -y), pictures);
 		}
 	}
 
@@ -529,19 +519,14 @@ final class WorldWindow {
 	}
 
 	@RequiresApi(Build.VERSION_CODES.N)
-	private void copy(@NonNull Strip strip, @NonNull Part part,
-			@NonNull Pictures pictures) {
-		strip.buffer = device.createReadBuffer(strip.size);
-		int offset = 0;
+	private void copy(@NonNull Part part, @NonNull Pictures pictures) {
+		var parts = new ArrayList<ReadBack.Part>();
 		for (var layer : layers) {
 			var from = part.in(layer.unit());
-			device.copyTexels(pictures.of(layer), 0, from.x, from.y,
-					from.width, from.height,
-					ShaderState.layout(layer.format()),
-					ShaderState.type(layer.format()), strip.buffer, offset);
-			offset += (int) size(part, layer);
+			parts.add(new ReadBack.Part(pictures.of(layer), 0, from.x, from.y,
+					from.width, from.height, layer.format()));
 		}
-		strip.fence = device.createFence();
+		landing.ask(parts);
 	}
 
 	private static long size(@NonNull Part part, @NonNull Layer layer) {
@@ -584,14 +569,13 @@ final class WorldWindow {
 		for (int left = most; left > 0 && !strips.isEmpty(); ) {
 			var strip = strips.element();
 			if (strip.mapped == null) {
-				if (most != ALL && (!device.hasPassed(strip.fence) ||
+				if (most != ALL && (!landing.isThere() ||
 						strip.seen && inPages() > MOST)) {
 					return;
 				} else if (strip.seen) {
 					inHand.addAndGet(strip.size);
 				}
-				device.deleteFence(strip.fence);
-				strip.mapped = device.mapBuffer(strip.buffer, strip.size);
+				strip.mapped = landing.map();
 				try {
 					strip.raw = strip.mapped != null ? new byte[strip.size]
 							: null;
@@ -608,10 +592,9 @@ final class WorldWindow {
 					return;
 				}
 			}
-			if (strip.mapped != null && !device.unmapBuffer(strip.buffer)) {
+			if (!landing.done(strip.mapped != null)) {
 				strip.raw = null;
 			}
-			device.deleteReadBuffer(strip.buffer);
 			put(strip);
 		}
 	}
@@ -696,7 +679,7 @@ final class WorldWindow {
 
 	// Whether another frame is to come, whatever the picture does.
 	boolean isBusy() {
-		return asked || !looks.isEmpty() ||
+		return asked || looks.underWay() > 0 ||
 				(wishX != x || wishY != y) && !stands ||
 				(movedX | movedY) != 0 || asking != null ||
 				!strips.isEmpty();
@@ -760,22 +743,14 @@ final class WorldWindow {
 		asked = stands = looking = false;
 		save = null;
 		asking = found = null;
-		for (var look : looks) {
-			device.deleteFence(look.fence);
-			device.deleteReadBuffer(look.buffer);
-		}
-		looks.clear();
+		looks.drop();
 		for (var strip : strips) {
 			if (!strip.seen || strip.mapped != null) {
 				inHand.addAndGet(-strip.size);
 			}
-			if (strip.mapped == null) {
-				device.deleteFence(strip.fence);
-			}
-			// Which unmaps it.
-			device.deleteReadBuffer(strip.buffer);
 		}
 		strips.clear();
+		landing.drop();
 	}
 
 	void release() {
@@ -787,7 +762,8 @@ final class WorldWindow {
 	// After the context was lost with what it had.
 	void discard() {
 		looking = false;
-		looks.clear();
+		looks.discard();
 		strips.clear();
+		landing.discard();
 	}
 }

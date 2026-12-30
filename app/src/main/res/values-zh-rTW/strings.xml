@@ -1799,7 +1799,7 @@
 	<string name="said_world_step">要讓本通道按整像素移動，視窗須一次移動 %1$s 像素，而上限為 32：請寫 0.5、0.25 或 0.125 之類的 scale</string>
 	<string name="said_world_step_axis">要讓本通道在 %2$s 方向按整像素移動，視窗須一次移動 %1$s 像素，而上限為 32：請寫 0.5x0.25 或 0.25x0.125 之類的 scale</string>
 	<string name="said_world_whole">視窗每次移動 %1$s 像素，使沿用其尺寸的較小通道按整像素移動：size= 與 world= 須為 %1$s 的倍數</string>
-	<string name="said_world_named">另一通道沿用其尺寸的 %1$s 不是整數像素：size= 須為 %2$s 的倍數</string>
+	<string name="said_world_named">另一通道沿用其尺寸的 %1$s 必須是整數像素：size= 須為 %2$s 的倍數</string>
 	<string name="said_window_pass">window= 需要另一個單像素通道，即 size=1x1 且只有一個輸出 out highp uvec2（左下角）。%1$s 不是</string>
 	<string name="said_world_start">在世界中，輸出須以與其尺寸相同的著色器開始，由它按 origin 繪製新區域，而 %1$s 不是：它需要 size=\"%2$s\"</string>
 	<string name="said_world_full">世界在記憶體中保留 %1$s MB：最早離開的部分會被遺忘</string>
@@ -1829,7 +1829,9 @@
 	<string name="said_sound_all_heard">聲音不能讀取全部已聽到的內容；前一個取樣區塊是 se input self frame=previous</string>
 	<string name="said_sound_hears_it">聲音不能讀取 %1$s，否則會聽到自身；請在畫面的通道中讀取</string>
 	<string name="said_sound_no_camera_it">聲音不能讀取相機，請移除</string>
-	<string name="said_sound_no_passes">聲音可以讀取圖片和文字但不能讀取通道；前一個取樣區塊是 se input self frame=previous</string>
+	<string name="said_sound_pass_frame">聲音讀取最後完成的畫面，請移除 frame=</string>
+	<string name="said_sound_reads_black">%1$s 在聲音中讀到黑色：此裝置無法傳遞通道繪製的內容</string>
+	<string name="said_sound_reads_large">此聲音每幀讀取 %3$s KB，其中 %1$s 佔 %2$s KB，而最多可讀取 %4$s KB：請透過更小的通道讀取它</string>
 	<string name="said_is_model">%1$s 是模型，目前版本尚不使用；不能作為輸入</string>
 	<string name="said_without_quotes">%1$s（%2$s 讀取時不加引號）</string>
 	<string name="said_neither">%1$s 既不是圖片（PNG、JPEG）也不是文字</string>
