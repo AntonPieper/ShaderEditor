@@ -327,7 +327,7 @@ public class PreparationTest {
 						"{\n\"projectVersion\": 2\n}"));
 		assertNull(preparation.plan());
 		assertEquals(List.of("ERROR shader-project.json:2 Unsupported " +
-				"projectVersion 2, this app reads version 1; write 1 or update the app"),
+				"projectVersion 2, this app reads version 1; update the app; if no newer app wrote this, write 1"),
 				messages(preparation));
 		assertEquals(List.of("shader-project.json", "main.frag", "a.png"),
 				filePaths(preparation));

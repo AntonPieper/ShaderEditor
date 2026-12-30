@@ -239,6 +239,7 @@ public final class SaidWords {
 			case NEEDS_ADDED -> R.string.said_needs_added;
 			case NEEDS_FIRST -> R.string.said_needs_first;
 			case LINE_WRONG -> R.string.said_line_wrong;
+			case LINE_SAYS -> R.string.said_line_says;
 			case SAVE_FIRST -> R.string.said_save_first;
 			case OUTSIDE_LIBRARY -> R.string.said_outside_library;
 			case OTHER_SOURCE -> R.string.said_other_source;

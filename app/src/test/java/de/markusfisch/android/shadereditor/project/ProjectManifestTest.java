@@ -69,7 +69,9 @@ public class ProjectManifestTest {
 
 	@Test
 	public void rejectsMalformedJson() {
-		assertError("{\"entry\":\"a.glsl\"", "Expected ',' or '}'", 1);
+		assertError("{\"entry\":\"a.glsl\"",
+				"The file ends too early; add what is missing", 1);
+		assertError("{\"entry\":\"a.glsl\" 1}", "Expected ',' or '}'", 1);
 		assertError("{\"entry\" \"a.glsl\"}", "Expected ':' after key", 1);
 		assertError("{\"entry\":\"a.glsl\",}", "Expected a string in double quotes", 1);
 		assertError("{} {}", "Unexpected text after the JSON object", 1);
@@ -118,7 +120,7 @@ public class ProjectManifestTest {
 				".git"}) {
 			assertWarning("{\"libraries\": {\n\"" + key + "\": \"../x\",\n" +
 					"\"glow\": \"../glow\"}}",
-					"\"" + key + "\" is not the name of a folder in lib/; write only the folder's name", 2);
+					"\"" + key + "\" is not the name of a folder in lib/; use a plain folder name, not hidden", 2);
 		}
 	}
 
@@ -137,7 +139,7 @@ public class ProjectManifestTest {
 	@Test
 	public void rejectsWhatIsNoJson() {
 		assertError("{\n\"libraries\": \"../glow\"}",
-				"\"libraries\" must be an object, found \"../glow\"; write it between { and }", 2);
+				"\"libraries\" must be an object, found \"../glow\"; write \"name\": \"source\" pairs between { and }", 2);
 		assertError("{\"libraries\": [}", "Values must be strings or numbers", 1);
 		assertError("{\"libraries\": {\"a\": " + "[".repeat(100000),
 				"It is nested too deeply; remove some brackets", 1);
@@ -203,13 +205,13 @@ public class ProjectManifestTest {
 	@Test
 	public void rejectsUnsupportedVersion() {
 		assertError("{\"projectVersion\":2}",
-				"Unsupported projectVersion 2, this app reads version 1; write 1 or update the app", 1);
+				"Unsupported projectVersion 2, this app reads version 1; update the app; if no newer app wrote this, write 1", 1);
 		assertError("{\"projectVersion\":1.0}",
-				"Unsupported projectVersion 1.0, this app reads version 1; write 1 or update the app", 1);
+				"Unsupported projectVersion 1.0, this app reads version 1; update the app; if no newer app wrote this, write 1", 1);
 		assertError("{\"projectVersion\":\"1\"}",
-				"Unsupported projectVersion \"1\", this app reads version 1; write 1 or update the app", 1);
+				"Unsupported projectVersion \"1\", this app reads version 1; update the app; if no newer app wrote this, write 1", 1);
 		assertError("{\"projectVersion\":null}",
-				"Unsupported projectVersion null, this app reads version 1; write 1 or update the app", 1);
+				"Unsupported projectVersion null, this app reads version 1; update the app; if no newer app wrote this, write 1", 1);
 	}
 
 	@Test

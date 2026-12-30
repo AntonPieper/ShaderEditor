@@ -550,7 +550,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 					expect(']', Said.Kind.MANIFEST_LIST_COMMA);
 				}
 				// Nothing this app reads is a list.
-				value = new Value(Type.LITERAL, "a list", line, start, pos,
+				value = new Value(Type.LITERAL, "[…]", line, start, pos,
 						null);
 			}
 			--depth;
@@ -575,8 +575,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			} else if (token.matches("true|false|null")) {
 				return new Value(Type.LITERAL, token, line, start, pos, null);
 			}
-			throw error(token.isEmpty() && pos >= text.length()
-					? Said.Kind.MANIFEST_END : Said.Kind.MANIFEST_VALUE);
+			throw errorHere(Said.Kind.MANIFEST_VALUE);
 		}
 
 		private String readString() throws SyntaxException {
@@ -614,7 +613,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 		private void expect(char c, Said.Kind missing)
 				throws SyntaxException {
 			if (!consume(c)) {
-				throw error(missing);
+				throw errorHere(missing);
 			}
 		}
 
@@ -651,6 +650,14 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 				}
 			}
 			return lines;
+		}
+
+		// Of what should stand at pos: at the end of a text that began,
+		// nothing does.
+		private SyntaxException errorHere(Said.Kind kind) {
+			return error(pos >= text.length() &&
+					kind != Said.Kind.MANIFEST_NOT_OBJECT
+					? Said.Kind.MANIFEST_END : kind);
 		}
 
 		private SyntaxException error(Said.Kind kind) {

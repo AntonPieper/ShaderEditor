@@ -109,15 +109,15 @@ public class EnglishLeftTest {
 
 	@Test
 	public void whatTheManifestSaysWrongIsSaidInGerman() {
-		assertManifest("nicht unterstützte projectVersion 2, diese App liest " +
-				"Version 1; schreibe 1 oder aktualisiere die App",
+		assertManifest("Nicht unterstützte projectVersion 2, diese App liest " +
+				"Version 1; aktualisiere die App; hat keine neuere App " +
+				"das geschrieben, schreibe 1",
 				"{\"projectVersion\": 2}");
 		assertManifest("Ungültiges entry: Der Pfad ist absolut: /a.frag",
 				"{\"entry\": \"/a.frag\"}");
-		assertManifest("\"libraries\" muss ein Objekt sein, gefunden: \"x\"; " +
-				"schreibe es zwischen { und }", "{\"libraries\": \"x\"}");
 		assertManifest("\"a/b\" ist nicht der Name eines Ordners in lib/; " +
-				"schreibe nur den Namen des Ordners",
+				"nimm einen einfachen, nicht versteckten " +
+				"Ordnernamen",
 				"{\"libraries\": {\"a/b\": \"../b\"}}");
 		assertManifest("Die Bibliothek \"A\" steht doppelt da; lösche einen " +
 				"der beiden Einträge",
@@ -137,6 +137,24 @@ public class EnglishLeftTest {
 				"{\"entry\":");
 	}
 
+	// The braces alone are not enough between them.
+	@Test
+	public void whatGoesBetweenTheBracesOfLibrariesIsSaid() {
+		assertManifest("\"libraries\" muss ein Objekt sein, gefunden: \"x\"; " +
+				"schreibe Paare \"Name\": \"Quelle\" zwischen { und }",
+				"{\"libraries\": \"x\"}");
+	}
+
+	@Test
+	public void aManifestCutOffAnywhereBetweenItsPartsEndsTooEarly() {
+		for (String cut : new String[]{"{", "{\"entry\"", "{\"entry\":",
+				"{\"entry\": \"a\"", "{\"entry\": \"a\",\n",
+				"{\"libraries\": [", "{\"libraries\": [1",
+				"{\"projectVersion\": 1"}) {
+			assertManifest("Die Datei endet zu früh; ergänze, was fehlt", cut);
+		}
+	}
+
 	// As the Problems list and the dialog of a library show them.
 	@Test
 	public void theManifestOfAProjectIsSaidInGermanWhereItIsShown()
@@ -150,12 +168,14 @@ public class EnglishLeftTest {
 		disk.project.prepare(BuiltinNames.ALL, Map.of(), false,
 				build -> built[0] = build);
 		disk.settle();
-		assertEquals("nicht unterstützte projectVersion 2, diese App liest " +
-				"Version 1; schreibe 1 oder aktualisiere die App",
+		assertEquals("Nicht unterstützte projectVersion 2, diese App liest " +
+				"Version 1; aktualisiere die App; hat keine neuere App " +
+				"das geschrieben, schreibe 1",
 				words(built[0].preparation().diagnostics().get(0).words()));
-		assertEquals("shader-project.json, Zeile 1: nicht unterstützte " +
-				"projectVersion 2, diese App liest Version 1; schreibe 1 " +
-				"oder aktualisiere die App; korrigiere die Zeile",
+		assertEquals("shader-project.json, Zeile 1: Nicht unterstützte " +
+				"projectVersion 2, diese App liest Version 1; aktualisiere " +
+				"die App; hat keine neuere App das geschrieben, " +
+				"schreibe 1",
 				words(assertThrows(LibraryAdding.Refused.class, () ->
 						LibraryAdding.add(new DirectoryProjectFiles(project),
 								ProjectPath.of("main.frag"), path -> null,
@@ -199,7 +219,7 @@ public class EnglishLeftTest {
 		ContentDocumentResolver resolver = ContentDocumentResolver.forTree(
 				RuntimeEnvironment.getApplication().getContentResolver(),
 				TREE);
-		assertEquals("der Speicher hat nicht in b.frag umbenannt",
+		assertEquals("der Speicher hat es nicht in b.frag umbenannt",
 				words(assertThrows(IOException.class,
 						() -> resolver.rename("a", "b.frag")),
 						Said.Kind.LOST_FOLDER));

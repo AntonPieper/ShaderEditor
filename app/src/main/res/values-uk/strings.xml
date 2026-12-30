@@ -1546,10 +1546,10 @@
 	<string name="said_storage_would_not_delete">сховище відмовило</string>
 	<string name="said_app_storage_not_written">не вдається записати в пам’ять застосунку</string>
 	<string name="said_too_many_to_send">це більше ніж %1$s файлів</string>
-	<string name="said_manifest_version">непідтримувана projectVersion %1$s, застосунок читає версію 1; напишіть 1 або оновіть застосунок</string>
+	<string name="said_manifest_version">Непідтримувана projectVersion %1$s, застосунок читає версію 1; оновіть застосунок; якщо це писала не новіша версія, напишіть 1</string>
 	<string name="said_manifest_entry_path">Неправильне значення entry: %1$s</string>
-	<string name="said_manifest_libraries">\"libraries\" має бути об’єктом, знайдено %1$s; запишіть його між { і }</string>
-	<string name="said_manifest_folder">\"%1$s\" не назва теки в lib/; напишіть лише назву теки</string>
+	<string name="said_manifest_libraries">\"libraries\" має бути об’єктом, знайдено %1$s; запишіть пари \"назва\": \"джерело\" між { і }</string>
+	<string name="said_manifest_folder">\"%1$s\" не назва теки в lib/; візьміть просту назву теки, не приховану</string>
 	<string name="said_manifest_library_twice">Бібліотеку \"%1$s\" указано двічі; видаліть один із двох записів</string>
 	<string name="said_manifest_key_twice">Ключ \"%1$s\" указано двічі; видаліть один із двох</string>
 	<string name="said_manifest_nested">Надто глибока вкладеність; приберіть частину дужок</string>
@@ -1557,8 +1557,9 @@
 	<string name="said_manifest_escape">Неправильна керівна послідовність у рядку; для зворотної скісної риски пишіть \\\\</string>
 	<string name="said_manifest_end">Файл обривається завчасно; допишіть те, чого бракує</string>
 	<string name="said_manifest_list_comma">Очікується \',\' або \']\'</string>
-	<string name="said_storage_did_not_rename">сховище не перейменувало на %1$s</string>
+	<string name="said_storage_did_not_rename">сховище не перейменувало це на %1$s</string>
 	<string name="said_storage_did_not_move">сховище не перемістило це</string>
+	<string name="said_line_says">%1$s, рядок %2$s: %3$s</string>
 	<string name="said_no_room_to_copy">для копіювання бракує місця</string>
 	<string name="said_not_listed_name">не вдається прочитати вміст %1$s</string>
 	<string name="said_name_not_copied">%1$s: таку назву скопіювати не можна</string>

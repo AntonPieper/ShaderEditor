@@ -258,6 +258,8 @@ public record Said(Kind kind, List<Object> values) {
 				"%1$s"),
 		NEEDS_FIRST("%1$s needs %2$s. Open %3$s and add %2$s to it first"),
 		LINE_WRONG("%1$s line %2$s: %3$s; correct that line"),
+		// As LINE_WRONG, where the reason says what to do.
+		LINE_SAYS("%1$s line %2$s: %3$s"),
 		SAVE_FIRST("%1$s has unsaved changes; save it first"),
 		OUTSIDE_LIBRARY("%1$s line %2$s names a file that is not part of the " +
 				"library; change that line"),
@@ -1230,13 +1232,14 @@ public record Said(Kind kind, List<Object> values) {
 		MANIFEST_KEY("Unknown key \"%1$s\""),
 		MANIFEST_ENTRY("\"entry\" must be a string, found %1$s"),
 		MANIFEST_LIBRARY("Library \"%1$s\": name it author/name@version or by a path that begins with ../"),
-		MANIFEST_VERSION("Unsupported projectVersion %1$s, this app reads version " +
-				"1; write 1 or update the app"),
+		MANIFEST_VERSION("Unsupported projectVersion %1$s, this app reads " +
+				"version 1; update the app; if no newer app wrote this, " +
+				"write 1"),
 		MANIFEST_ENTRY_PATH("Invalid entry: %1$s"),
-		MANIFEST_LIBRARIES("\"libraries\" must be an object, found %1$s; write it " +
-				"between { and }"),
-		MANIFEST_FOLDER("\"%1$s\" is not the name of a folder in lib/; write " +
-				"only the folder's name"),
+		MANIFEST_LIBRARIES("\"libraries\" must be an object, found %1$s; " +
+				"write \"name\": \"source\" pairs between { and }"),
+		MANIFEST_FOLDER("\"%1$s\" is not the name of a folder in lib/; " +
+				"use a plain folder name, not hidden"),
 		MANIFEST_LIBRARY_TWICE("Duplicate library \"%1$s\"; delete one of the two " +
 				"entries"),
 		MANIFEST_KEY_TWICE("Duplicate key \"%1$s\"; delete one of the two"),
@@ -1247,7 +1250,7 @@ public record Said(Kind kind, List<Object> values) {
 				"backslash"),
 		MANIFEST_END("The file ends too early; add what is missing"),
 		MANIFEST_LIST_COMMA("Expected ',' or ']'"),
-		STORAGE_DID_NOT_RENAME("the storage did not rename to %1$s"),
+		STORAGE_DID_NOT_RENAME("the storage did not rename it to %1$s"),
 		STORAGE_DID_NOT_MOVE("the storage did not move it"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
@@ -1299,6 +1302,19 @@ public record Said(Kind kind, List<Object> values) {
 	@Override
 	public String toString() {
 		return english();
+	}
+
+	/** Whether this sentence of a manifest names its own next step. */
+	boolean namesItsStep() {
+		return switch (kind) {
+			case MANIFEST_VERSION, MANIFEST_LIBRARIES, MANIFEST_FOLDER,
+					MANIFEST_LIBRARY, MANIFEST_LIBRARY_TWICE,
+					MANIFEST_KEY_TWICE, MANIFEST_NESTED, MANIFEST_CONTROL,
+					MANIFEST_ESCAPE, MANIFEST_END, PATH_BACKSLASH -> true;
+			case MANIFEST_ENTRY_PATH ->
+					((Said) values.get(0)).namesItsStep();
+			default -> false;
+		};
 	}
 
 	/** This without what a button says where one is offered. */
