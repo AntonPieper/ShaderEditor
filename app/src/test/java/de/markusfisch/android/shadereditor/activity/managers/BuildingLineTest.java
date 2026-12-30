@@ -31,6 +31,7 @@ import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -40,6 +41,7 @@ import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 // The bar's line says "Building" while the newest build has neither drawn
@@ -242,11 +244,14 @@ public class BuildingLineTest {
 		hold(read);
 		int before = engine().requested();
 		tap("two.frag");
-		Shadows.shadowOf(Looper.getMainLooper())
-				.idleFor(Duration.ofMillis(299));
+		// Not by after(), which waits for the thread held. The new name is
+		// drawn first, and a frame moves the clock.
+		var main = Shadows.shadowOf(Looper.getMainLooper());
+		main.idle();
+		main.idleFor(Duration.ofMillis(
+				tapped + 299 - SystemClock.uptimeMillis()));
 		assertLine("58 fps");
-		Shadows.shadowOf(Looper.getMainLooper())
-				.idleFor(Duration.ofMillis(1));
+		main.idleFor(Duration.ofMillis(1));
 		assertLine(building());
 		assertEquals(1, announced());
 		read.countDown();
@@ -330,6 +335,202 @@ public class BuildingLineTest {
 		assertEquals(1, announced());
 	}
 
+	@Test
+	public void theNewNameStandsAndIsSpokenFromTheTapOn() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		assertEquals("two.frag", name());
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(300));
+		assertEquals("two.frag, " + building(), lastSaid());
+		read.countDown();
+	}
+
+	@Test
+	public void aShaderThatCannotBeReadGivesTheOldNameBack() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("none.frag");
+		assertEquals("none.frag", name());
+		read.countDown();
+		Screens.untilOnClock("none.frag fails",
+				() -> name().equals("one.frag"));
+	}
+
+	@Test
+	public void theSecondTappedIsSpokenByItsOwnName() {
+		open("two.frag");
+		after(300);
+		open("three.frag");
+		after(300);
+		assertEquals("three.frag, " + building(), lastSaid());
+		assertEquals(2, announced());
+	}
+
+	@Test
+	public void aQuickSecondAfterASlowFirstIsNotSpoken() {
+		open("two.frag");
+		after(300);
+		assertEquals(1, announced());
+		settled(true);
+		open("three.frag");
+		settled(true);
+		engineRate(60);
+		after(700);
+		assertEquals(0, announced());
+		assertNotEquals(building(), line());
+	}
+
+	@Test
+	public void tappedAgainWhileItIsReadItIsSpokenOnce() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(300));
+		assertEquals(1, announced());
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(500));
+		assertLine(building());
+		assertEquals(0, announced());
+		read.countDown();
+	}
+
+	@Test
+	public void tappedAgainWhileItIsPreparedItIsSpokenOnce() {
+		int before = shownNotPrepared();
+		tap("two.frag");
+		Screens.until("runs", () -> engine().requested() != before);
+		after(700);
+		assertLine(building());
+		assertEquals(0, announced());
+	}
+
+	@Test
+	public void aNoteTappedWhileItIsPreparedKeepsTheWord() throws Exception {
+		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		Files.write(new File(folder, "notes.md").toPath(),
+				"# Notes\n".getBytes(StandardCharsets.UTF_8));
+		int before = shownNotPrepared();
+		tap("notes.md");
+		Screens.until("runs", () -> engine().requested() != before);
+		after(700);
+		assertLine(building());
+		assertEquals(0, announced());
+	}
+
+	// The build of the shader before is not that of the one still read.
+	@Test
+	public void theBuildOfTheFirstLeavesTheSecondStillRead() {
+		int before = shownNotPrepared();
+		ProjectFileManager files = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		Object built = files.build();
+		Screens.untilJust("two is prepared", () -> files.build() != built);
+		assertEquals("too late", before, engine().requested());
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("three.frag");
+		var main = Shadows.shadowOf(Looper.getMainLooper());
+		Screens.untilJust("the plan of two",
+				() -> engine().requested() != before);
+		main.idleFor(Duration.ofMillis(400));
+		// Told directly: round() would wait for the thread held.
+		ShaderEngine.Listener listener = ReflectionHelpers.getField(engine(),
+				"listener");
+		listener.onSettled(engine().requested(), true);
+		listener.onFramesPerSecond(57);
+		main.idleFor(Duration.ofMillis(1500));
+		assertEquals("three.frag", name());
+		assertLine(building());
+		int two = engine().requested();
+		read.countDown();
+		Screens.until("three runs", () -> engine().requested() != two);
+		after(700);
+		assertEquals(1, announced());
+	}
+
+	@Test
+	public void aJumpElsewhereWhileTheTappedIsReadLeavesNothingOfIt() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		((ProjectFileManager) ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files"))
+				.openAt(ProjectPath.parse("three.frag").value(), 1, 0);
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(400));
+		assertEquals("one.frag", name());
+		assertLine("58 fps");
+		assertEquals(0, announced());
+		read.countDown();
+	}
+
+	// A main file of another project is called as its folder before that
+	// project is read. The examples open at API 23 only.
+	@Test
+	@Config(sdk = 23)
+	public void aMainFileOfAnotherProjectIsNamedByItsFolder()
+			throws IOException {
+		var other = new AtomicReference<String>();
+		new Projects(RuntimeEnvironment.getApplication()).examples("Examples",
+				other::set);
+		Screens.until("examples", () -> other.get() != null);
+		var assets = RuntimeEnvironment.getApplication().getAssets();
+		String group = assets.list("examples")[0];
+		String folder = assets.list("examples/" + group)[0];
+		var read = new CountDownLatch(1);
+		hold(read);
+		((ProjectFileManager) ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files"))
+				.open(other.get(), ProjectPath.parse(
+						group + "/" + folder + "/main.frag").value(), false);
+		assertEquals(folder, name());
+		read.countDown();
+	}
+
+	// two.frag was said while it was read; its text shows, its build is
+	// still prepared.
+	private int shownNotPrepared() {
+		var read = new CountDownLatch(1);
+		hold(read);
+		int before = engine().requested();
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(310));
+		assertEquals(1, announced());
+		read.countDown();
+		ProjectFileManager files = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		Screens.untilJust("shown", () -> files.file().getPath().toString()
+				.equals("two.frag") && "two.frag".equals(String.valueOf(
+				files.file().getProject().running())));
+		assertEquals("too late", before, engine().requested());
+		return before;
+	}
+
+	private String name() {
+		return ((FileNameView) screen.get().findViewById(R.id.bar_name))
+				.getName();
+	}
+
+	private String lastSaid() {
+		var manager = RuntimeEnvironment.getApplication()
+				.getSystemService(AccessibilityManager.class);
+		String said = "";
+		for (AccessibilityEvent event : Shadows.shadowOf(manager)
+				.getSentAccessibilityEvents()) {
+			if (event.getEventType() ==
+					AccessibilityEvent.TYPE_ANNOUNCEMENT) {
+				said = String.join("", event.getText());
+			}
+		}
+		return said;
+	}
+
 	// Run by hand: a key typed while what was opened is prepared drops that
 	// build, and no other follows until Run.
 	@Test
@@ -378,6 +579,7 @@ public class BuildingLineTest {
 	private void tap(String name) {
 		ProjectFileManager files = ReflectionHelpers.getField(
 				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		tapped = SystemClock.uptimeMillis();
 		files.open(files.key(), ProjectPath.parse(name).value(), false);
 	}
 

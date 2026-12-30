@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.git.GitFeature;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
@@ -109,8 +110,8 @@ public final class ProjectFileManager {
 		default void onStands() {
 		}
 
-		// A file asked for is being read, or no longer is without a build.
-		default void onOpening(boolean opening) {
+		// A shader tapped is read, or nothing is built for it after all.
+		default void onOpening(@Nullable Opening opening) {
 		}
 
 		// A file was opened, rather than followed to a new name.
@@ -340,11 +341,37 @@ public final class ProjectFileManager {
 		return picture;
 	}
 
+	/** A shader tapped, which is to be built, and what it is called. */
+	record Opening(@NonNull String key, @NonNull ProjectPath path,
+			@NonNull String name) {
+	}
+
+	/** Whether path is the file asked for and not shown yet. */
+	boolean reads(@NonNull ProjectPath path) {
+		return path.equals(coming);
+	}
+
 	// As a tap on it does.
 	public void open(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {
-		listener.onOpening(!isShown(key, path) && mayBuild(key, path));
+		if (!isShown(key, path) && mayBuild(key, path)) {
+			// Asked for before it is named.
+			asks(path);
+			listener.onOpening(new Opening(key, path,
+					file != null && key.equals(this.key)
+							? file.called(path) : told(path.toString())));
+		} else {
+			replaces();
+		}
 		open(key, path, single, true, null);
+	}
+
+	// Of a project not read yet: a main file as its folder, as a row.
+	@NonNull
+	private static String told(@NonNull String path) {
+		return PathName.is(path)
+				? path.substring(PathName.start(path), PathName.end(path))
+				: path;
 	}
 
 	// Not a note, nor what the running shader reads and a tap only shows.
@@ -363,11 +390,13 @@ public final class ProjectFileManager {
 		ProjectFile shown = file;
 		if (shown == null) {
 			return;
-		} else if (path.equals(shown.getPath())) {
+		}
+		// Before the file asked for is another.
+		replaces();
+		if (path.equals(shown.getPath())) {
 			// A file asked for before no longer comes.
 			++asked;
 			arrived();
-			listener.onOpening(false);
 			return;
 		}
 		OpenProject project = shown.getProject();
@@ -395,7 +424,7 @@ public final class ProjectFileManager {
 			if (ask != asked || destroyed || project.document(path) == null) {
 				if (ask == asked) {
 					arrived();
-					listener.onOpening(false);
+					listener.onOpening(null);
 				}
 				holds.release(project);
 				return;
@@ -488,11 +517,13 @@ public final class ProjectFileManager {
 		ProjectFile shown = file;
 		if (shown == null) {
 			return;
-		} else if (path.equals(shown.getPath())) {
+		}
+		// Before the file asked for is another.
+		replaces();
+		if (path.equals(shown.getPath())) {
 			// A file asked for before no longer comes.
 			++asked;
 			arrived();
-			listener.onOpening(false);
 			editor.navigateTo(line, column);
 			return;
 		}
@@ -591,7 +622,7 @@ public final class ProjectFileManager {
 			@Nullable Said problem, @Nullable Runnable then) {
 		if (ask == asked) {
 			arrived();
-			listener.onOpening(false);
+			listener.onOpening(null);
 		}
 		if (ask != asked || destroyed || problem == null) {
 			return;
@@ -753,9 +784,22 @@ public final class ProjectFileManager {
 
 	/** A text change dropped a build, and no other is asked for. */
 	void buildDropped() {
-		// What is still read gets its own.
+		notBuilt();
+	}
+
+	// A file asked for next takes the place of one still read; one shown
+	// already is prepared for its build, which still comes.
+	private void replaces() {
+		if (coming != null) {
+			listener.onOpening(null);
+		}
+	}
+
+	// Nothing is built for a shader tapped after all; one still read
+	// gets its own.
+	private void notBuilt() {
 		if (coming == null) {
-			listener.onOpening(false);
+			listener.onOpening(null);
 		}
 	}
 
@@ -908,7 +952,7 @@ public final class ProjectFileManager {
 		editor.setBuilt(lines != null ? lines.off(at, language) : null,
 				prepared.texts().get(at), language, located);
 		if (stands) {
-			listener.onOpening(false);
+			notBuilt();
 			listener.onStands();
 			return;
 		}
