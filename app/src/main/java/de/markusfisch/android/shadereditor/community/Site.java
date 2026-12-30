@@ -150,7 +150,9 @@ public final class Site {
 
 		/** Why, for a screen to word. */
 		public Said said() {
-			return said != null ? said : Said.reason(getMessage());
+			Said system = getCause() != null ? Said.system(getCause()) : null;
+			return said != null ? said
+					: system != null ? system : Said.reason(getMessage());
 		}
 
 		public Why why() {

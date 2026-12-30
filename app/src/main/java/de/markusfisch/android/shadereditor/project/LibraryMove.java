@@ -256,9 +256,10 @@ public final class LibraryMove {
 	}
 
 	private static Said reason(Throwable e) {
+		Said system = Said.system(e);
 		return e instanceof OutOfMemoryError
 				? Said.of(Said.Kind.OUT_OF_MEMORY)
-				: Said.reason(e.getMessage() != null
+				: system != null ? system : Said.reason(e.getMessage() != null
 						? e.getMessage()
 						: e.getClass().getSimpleName());
 	}

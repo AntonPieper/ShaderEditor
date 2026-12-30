@@ -1353,6 +1353,10 @@
 	<string name="said_part_may_be_gone">部分内容可能已删除，%1$s</string>
 	<string name="said_part_is_gone">部分内容已删除，%1$s</string>
 	<string name="said_no_longer_there">它已不可用</string>
+	<string name="said_in_brackets">"（%1$s）"</string>
+	<string name="said_no_access">Shader Editor 无权访问它</string>
+	<string name="said_no_space">存储空间已满；请释放空间后重试</string>
+	<string name="said_system_failed">设备无法读取或写入它；请重试</string>
 	<string name="said_io_error_says">读写错误：%1$s</string>
 	<string name="said_io_error">读写错误</string>
 	<string name="said_storage_failed_says">存储出错：%1$s</string>

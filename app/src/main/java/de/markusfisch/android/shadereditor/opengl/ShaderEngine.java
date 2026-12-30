@@ -2164,7 +2164,9 @@ public final class ShaderEngine {
 			sound.show(shaders.currentRevision().shader().shader(), true,
 					build.handedOn());
 			// What was wrong with the one before is no longer said.
-			report(shaders.currentRevision(), diagnostics());
+			if (build.handedOn().problems().isEmpty()) {
+				report(shaders.currentRevision(), diagnostics());
+			}
 		}
 		return true;
 	}
