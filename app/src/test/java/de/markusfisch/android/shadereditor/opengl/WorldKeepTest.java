@@ -21,6 +21,8 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
+import java.util.AbstractList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -58,6 +60,7 @@ public class WorldKeepTest {
 	private KeepLook look;
 	// Whether there is no memory to read a page of the world.
 	private boolean noMemory;
+	private volatile boolean noHeap;
 	private boolean loading;
 
 	@Before
@@ -422,6 +425,76 @@ public class WorldKeepTest {
 		WorldTest.assertAt(screen, 0, 0);
 		keep.settle();
 		assertNull(keep.problem());
+	}
+
+	// Opened without memory nothing is kept, which a move that lacks memory
+	// too, and then one that does not, leaves said.
+	@Test
+	public void thatNothingIsKeptStaysSaid() throws Exception {
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		wander(6);
+		go(0, 0);
+		leave();
+		noMemory = true;
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		screen.x = -1;
+		draw(1);
+		noMemory = false;
+		go(0, 0);
+		go(64, 64);
+		mayLackHeap();
+		noHeap = true;
+		screen.wishX = screen.wishY = 0;
+		draw(6);
+		keep.settle();
+		noHeap = false;
+		var build = screen.engine.runtime;
+		look.now(build.looksAt(), keep, build.stateTurn(), null, false, null,
+				build.looksAtWorld());
+		keep.settle();
+		draw(6);
+		keep.settle();
+		assertEquals(Said.Kind.KEEP_NOT_READ, keep.problem().kind());
+	}
+
+	// With noHeap every find of the pages' thread lacks memory.
+	private void mayLackHeap() {
+		Object pages = ReflectionHelpers.getField(
+				screen.engine.runtime.looksAtWorld().window(), "pages");
+		List<WorldPages.Layer> layers = ReflectionHelpers.getField(pages,
+				"layers");
+		ReflectionHelpers.setField(pages, "layers",
+				new AbstractList<WorldPages.Layer>() {
+					@Override
+					public WorldPages.Layer get(int i) {
+						if (noHeap) {
+							throw new OutOfMemoryError("test");
+						}
+						return layers.get(i);
+					}
+
+					@Override
+					public int size() {
+						return layers.size();
+					}
+				});
+	}
+
+	// A look back in the sheet that lacks memory shows nothing of the world.
+	@Test
+	public void aLookBackWithoutMemoryLeavesWhatRunsKept() throws Exception {
+		start(WorldTest.screen(2, Format.RGBA8, Format.R8), false);
+		go(0, 0);
+		leave();
+		var picture = new HashMap<>(keep.way().present());
+		// The pages are not at hand, and storage has no memory for them.
+		picture.keySet().removeIf(name -> name.startsWith("p-"));
+		keep.done();
+		noMemory = true;
+		screen.engine.runtime.showKept(picture);
+		noMemory = false;
+		assertNull(keep.problem());
+		assertTrue(keep.isUsed());
 	}
 
 	// Known land goes on, and it is said once.

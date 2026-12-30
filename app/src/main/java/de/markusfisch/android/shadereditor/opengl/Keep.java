@@ -542,7 +542,15 @@ public final class Keep {
 	// Any thread. Whether what is there of a world could be read just now.
 	void pageRead(boolean read) {
 		if (!read) {
-			DISK.execute(() -> set(Said.of(Said.Kind.WORLD_NOT_READ)));
+			DISK.execute(() -> {
+				synchronized (this) {
+					// That nothing is kept says more, and stays.
+					if (values == null) {
+						return;
+					}
+				}
+				set(Said.of(Said.Kind.WORLD_NOT_READ));
+			});
 		} else if (isTold(Said.Kind.WORLD_NOT_READ)) {
 			DISK.execute(() -> takeBack(Said.Kind.WORLD_NOT_READ));
 		}

@@ -689,6 +689,70 @@ public class KeptStoreTest {
 		assertValues(1, 2, POND);
 	}
 
+	// A painting left by a Restart shares a small file with what runs, the eye
+	// at its start: that one is damaged and read.
+	@Test
+	public void aDamagedFileTakesNoLeftPaintingWithIt() throws IOException {
+		write(POND, values(1, 2));
+		var first = kept.read(kept.open(POND)).values();
+		kept.leave(kept.open(POND), false);
+		write(POND, values(1, 3));
+		var eye = new File(large().getParentFile(), first.get(SCORE).content());
+		Files.write(eye.toPath(), new byte[]{1, 2, 3});
+		assertNull(kept.bytes(kept.open(POND), first.get(SCORE)));
+		write(POND, values(4, 3));
+		kept.undo(kept.open(POND));
+		assertArrayEquals(sand(2), kept.bytes(kept.open(POND),
+				kept.read(kept.open(POND)).values().get(SAND)));
+	}
+
+	@Test
+	public void aDamagedFileTakesNoLeftWorldWithIt() throws IOException {
+		var page = KeptStore.Value.of(sand(2));
+		String name = KeptWorld.name("Pond/sim.frag",
+				"4x4 of 64x64 1\nPond/sim.frag\nc RGBA8 1");
+		var all = new LinkedHashMap<KeptStore.Value, byte[]>();
+		all.put(page, sand(2));
+		var values = new LinkedHashMap<String, KeptStore.Value>();
+		byte[] world = new KeptWorld(0, 0, 4, 4, 4, Map.of(0L, page)).bytes();
+		all.put(KeptStore.Value.of(world), world);
+		values.put(name, KeptStore.Value.of(world));
+		all.put(KeptStore.Value.of(new byte[]{1}), new byte[]{1});
+		values.put(SCORE, KeptStore.Value.of(new byte[]{1}));
+		kept.write(kept.open(POND), values, all::get);
+		kept.leave(kept.open(POND), false);
+		var eye = values.get(SCORE);
+		var running = new LinkedHashMap<>(values);
+		running.remove(name);
+		kept.write(kept.open(POND), running, all::get);
+		var place = new File(folder.getRoot(), KeptStore.FOLDER).listFiles()[0];
+		Files.write(new File(place, eye.content()).toPath(), new byte[]{2, 3});
+		assertNull(kept.bytes(kept.open(POND), eye));
+		kept.write(kept.open(POND), Map.of(), all::get);
+		assertTrue(new File(place, page.content()).isFile());
+		assertEquals(1, kept.earlier(kept.open(POND)).stream()
+				.filter(KeptStore.Picture::left).count());
+	}
+
+	// Each call of the app has a KeptStore of its own.
+	@Test
+	public void aDamagedPageOfAWorldIsReplacedByTheSameContent()
+			throws IOException {
+		var page = KeptStore.Value.of(sand(2));
+		byte[] world = new KeptWorld(0, 0, 4, 4, 4, Map.of(0L, page)).bytes();
+		var values = Map.of(KeptWorld.name("Pond/sim.frag",
+				"4x4 of 64x64 1\nPond/sim.frag\nc RGBA8 1"),
+				KeptStore.Value.of(world));
+		KeptStore.Bytes all = value -> value.equals(page) ? sand(2) : world;
+		kept.write(kept.open(POND), values, all);
+		var place = new File(folder.getRoot(), KeptStore.FOLDER).listFiles()[0];
+		Files.write(new File(place, page.content()).toPath(), new byte[]{2});
+		var other = new KeptStore(store.folder(), store);
+		assertNull(other.bytes(other.open(POND), page));
+		kept.write(kept.open(POND), values, all);
+		assertArrayEquals(sand(2), kept.bytes(kept.open(POND), page));
+	}
+
 	// Not damaged, only not readable now.
 	@Test
 	public void whatCannotBeReadNowIsNotTakenForDamaged()

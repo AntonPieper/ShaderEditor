@@ -12,6 +12,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -145,6 +146,12 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
+	// Files found not to hold what their name says, which the next write of
+	// that content writes over: deleted, the earlier pictures that name them
+	// would go. Of the process, as each caller has a KeptStore of its own.
+	private static final Set<String> DAMAGED =
+			Collections.synchronizedSet(new HashSet<String>());
+
 	private final ShaderPlaces places;
 	// Null for the follower itself.
 	private final PictureStore store;
@@ -200,9 +207,8 @@ public final class KeptStore implements PictureStore.Follower {
 			}
 			File file = new File(place, value.content);
 			byte[] bytes = unpack(file, value);
-			if (bytes == null) {
-				// Damaged: the next write of this content stores it anew.
-				file.delete();
+			if (bytes == null && file.isFile()) {
+				DAMAGED.add(file.getPath());
 			}
 			return bytes;
 		}
@@ -523,7 +529,8 @@ public final class KeptStore implements PictureStore.Follower {
 				}
 				for (Value page : world != null ? world.pages().values()
 						: List.<Value>of()) {
-					if (!there.contains(page.content)) {
+					if (!there.contains(page.content) || DAMAGED.contains(
+							new File(place, page.content).getPath())) {
 						put(place, page, bytes, values);
 					}
 				}
@@ -548,19 +555,21 @@ public final class KeptStore implements PictureStore.Follower {
 	private boolean put(File place, Value value, Bytes bytes,
 			Map<String, Value> values) throws IOException {
 		File file = new File(place, value.content);
-		// One that is there is whole: it was named in one rename.
-		if (file.isFile()) {
+		// One that is there is whole, as it was named in one rename, unless
+		// it was found damaged since.
+		if (file.isFile() && !DAMAGED.contains(file.getPath())) {
 			return true;
 		}
 		byte[] all = bytes.of(value);
 		if (all == null) {
-			return false;
+			return file.isFile();
 		}
 		if (!replace(place, file, out -> pack(all, out), values)) {
 			// What was written of it before may be the room it lacks.
 			clean(place);
 			throw unwritable();
 		}
+		DAMAGED.remove(file.getPath());
 		return true;
 	}
 
