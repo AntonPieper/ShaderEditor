@@ -750,6 +750,28 @@ public class DecidingTest {
 	}
 
 	@Test
+	@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+	public void whereNoLineIsLeftTheKeysGiveWayNotTheChoices()
+			throws Exception {
+		merge();
+		start();
+		keyboard(true);
+		Screens.until("the keys", () -> view(R.id.extra_keys).getHeight() > 0);
+		// As a keyboard that leaves the bar and the keys and no more.
+		View main = view(R.id.main_layout);
+		main.setPadding(0, main.getPaddingTop(), 0, main.getHeight() -
+				main.getPaddingTop() - view(R.id.merge_bar).getHeight() -
+				view(R.id.extra_keys).getHeight());
+		layout();
+		Screens.until("the keys give way",
+				() -> view(R.id.extra_keys).getHeight() == 0);
+		assertWhole(R.id.merge_bar_yours);
+		assertWhole(R.id.merge_bar_theirs);
+		assertWhole(R.id.merge_bar_both);
+		keyboard(false);
+	}
+
+	@Test
 	public void whileTypingTheToolsHaveTheOneUndo() throws Exception {
 		merge();
 		start();
