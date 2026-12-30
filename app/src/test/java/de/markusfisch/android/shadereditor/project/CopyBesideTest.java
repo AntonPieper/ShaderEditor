@@ -140,8 +140,8 @@ public class CopyBesideTest {
 	}
 
 	// Each shader of a folder has its own values, also one that is not the
-	// folder's main shader, chosen for a file it reads; two that read one
-	// file may have chosen differently.
+	// folder's main shader, chosen for a file it reads; the others that read
+	// that file, and a copy of the copy, show what the original shows.
 	private void aFolderCopyHasTheValuesOfEveryShaderInIt()
 			throws Exception {
 		String size = "#pragma se control min=1 max=30\n" +
@@ -168,33 +168,25 @@ public class CopyBesideTest {
 			return new ProjectStore.Done(null);
 		});
 		taken("Rings", "Rings copy", true);
-		assertEquals(size.replace("19.8", "5.4"),
-				read("Rings copy/size.glsl"));
 		assertEquals(SHADER.replace("0.25", "0.75"),
 				read("Rings copy/main.frag"));
+		// Only the main shader's values are written into the text: what
+		// another chose would change who reads the same file.
+		assertEquals(size, read("Rings copy/size.glsl"));
+		assertEquals(5.4, drawn("Rings copy/Form.frag"), 1e-6);
+		assertEquals(19.8, drawn("Rings copy/Other.frag"), 1e-6);
 
 		change(done, store -> {
 			choose(store, (PictureStore) storeOf(), "Rings/Other.frag", 7);
 			return new ProjectStore.Done(null);
 		});
 		taken("Rings", "Rings both", true);
-		// The file has one number: the other shader keeps its own beside.
-		Map<String, Double> drawn = new LinkedHashMap<>();
-		change(done, store -> {
-			for (String shader : new String[]{"Form", "Other"}) {
-				ProjectPath path = ProjectPath.of(
-						"Rings both/" + shader + ".frag");
-				List<Control> controls = controls(store, path);
-				double[] chosen = ChosenValues.take(
-						(PictureStore) storeOf(), path, controls, true,
-						Set.of()).get(controls.get(0).key());
-				drawn.put(shader, chosen != null ? chosen[0]
-						: controls.get(0).safe(null)[0]);
-			}
-			return new ProjectStore.Done(null);
-		});
-		assertEquals(5.4, drawn.get("Form"), 1e-6);
-		assertEquals(7, drawn.get("Other"), 1e-6);
+		taken("Rings both", "Rings again", true);
+		for (String copy : new String[]{"Rings both", "Rings again"}) {
+			assertEquals(size, read(copy + "/size.glsl"));
+			assertEquals(5.4, drawn(copy + "/Form.frag"), 1e-6);
+			assertEquals(7, drawn(copy + "/Other.frag"), 1e-6);
+		}
 
 		// One file alone: what it reads is not copied, so the copy keeps
 		// what was chosen for it.
@@ -209,15 +201,22 @@ public class CopyBesideTest {
 			return new ProjectStore.Done(null);
 		});
 		taken("Rings/Dot.frag", "Rings/Dot copy.frag", false);
-		double[] kept = {0};
-		change(done, store -> {
-			ProjectPath path = ProjectPath.of("Rings/Dot copy.frag");
+		assertEquals(3, drawn("Rings/Dot copy.frag"), 1e-6);
+	}
+
+	// What the first control of shader shows.
+	private double drawn(String shader) {
+		double[] drawn = {0};
+		change(new ProjectStore.Change[1], store -> {
+			ProjectPath path = ProjectPath.of(shader);
 			List<Control> controls = controls(store, path);
-			kept[0] = ChosenValues.take((PictureStore) storeOf(), path,
-					controls, true, Set.of()).get(controls.get(0).key())[0];
+			double[] chosen = ChosenValues.take((PictureStore) storeOf(), path,
+					controls, true, Set.of()).get(controls.get(0).key());
+			drawn[0] = chosen != null ? chosen[0]
+					: controls.get(0).safe(null)[0];
 			return new ProjectStore.Done(null);
 		});
-		assertEquals(3, kept[0], 1e-6);
+		return drawn[0];
 	}
 
 	private static void write(ProjectStore store, String path, String text) {

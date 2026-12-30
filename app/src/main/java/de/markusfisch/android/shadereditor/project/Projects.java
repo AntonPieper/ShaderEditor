@@ -26,7 +26,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -427,7 +426,10 @@ public final class Projects {
 		});
 	}
 
-	/** unkept: the copy stands, why without its quality and frame limit. */
+	/**
+	 * unkept: the copy stands, why without something kept beside it: a
+	 * state, a chosen value, its quality or its frame limit.
+	 */
 	public record Beside(Said problem, Said unkept) {
 	}
 
@@ -442,24 +444,32 @@ public final class Projects {
 		boolean own = isLibrary(key);
 		OpenProject project = moment.project();
 		var copied = new Journal.Move(from, to);
-		OwnNumbers[] written = {OwnNumbers.NONE};
 		boolean writable = project.storage().access() !=
 				OpenProject.Access.READ_ONLY;
 		Set<ProjectPath> unsaved = project.unsaved();
-		// The copy has what every shader in it was tuned to, not only the
-		// one that runs.
+		// What each shader in the copy has chosen; only what the one that
+		// runs chose is written into the text, as another's would change
+		// every shader that reads the same file.
+		Map<ProjectPath, Map<Control.Key, double[]>> chosen =
+				new LinkedHashMap<>();
 		OwnNumbers.Source source = (files, entry) -> {
 			PictureStore store = store(project.id());
 			if (store == null) {
 				return OwnNumbers.NONE;
 			}
-			Set<ProjectPath> entries = new LinkedHashSet<>();
-			if (entry != null) {
-				entries.add(entry);
+			for (ProjectPath shader : ChosenValues.shaders(store, copied)) {
+				if (!shader.equals(entry)) {
+					chosen.put(shader, OwnNumbers.of(store, files, shader,
+							writable, unsaved, builtins).values());
+				}
 			}
-			entries.addAll(ChosenValues.shaders(store, copied));
-			return written[0] = OwnNumbers.ofEach(store, files, entries,
-					writable, unsaved, builtins);
+			if (entry == null) {
+				return OwnNumbers.NONE;
+			}
+			OwnNumbers numbers = OwnNumbers.of(store, files, entry, writable,
+					unsaved, builtins);
+			chosen.put(entry, numbers.values());
+			return numbers;
 		};
 		moment.copyBeside(() -> files(key), from, to, folder, source,
 				new Unzip.Unfinished(unfinished(), key), problem -> {
@@ -469,7 +479,7 @@ public final class Projects {
 					}
 					QUEUE.execute(() -> {
 						Said lost = keepStates(key, from, to);
-						Said unchosen = keepChosen(key, copied, written[0],
+						Said unchosen = keepChosen(key, copied, chosen,
 								builtins);
 						if (lost == null) {
 							lost = unchosen;
@@ -488,16 +498,17 @@ public final class Projects {
 				});
 	}
 
-	// What the text of a copy could not say, as two shaders share a file or
-	// the file was not copied, is kept for the copy as it was for the one it
-	// is of. The speed stays the author's (SPEC 3.3 rule 7). Returns why not,
-	// or null.
+	// What the text of a copy does not say, as of a shader that does not
+	// run, is kept for the copy as it was for the one it is of. The speed
+	// stays the author's (SPEC 3.3 rule 7). Returns why not, or null.
 	private Said keepChosen(String id, Journal.Move copied,
-			OwnNumbers numbers, Builtins builtins) {
+			Map<ProjectPath, Map<Control.Key, double[]>> chosen,
+			Builtins builtins) {
 		Said problem = null;
 		for (Map.Entry<ProjectPath, Map<Control.Key, double[]>> shader :
-				numbers.shaders().entrySet()) {
-			if (!copied.touches(shader.getKey())) {
+				chosen.entrySet()) {
+			if (shader.getValue().isEmpty() ||
+					!copied.touches(shader.getKey())) {
 				continue;
 			}
 			ProjectPath to = copied.moved(shader.getKey());

@@ -3,9 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,59 +26,19 @@ public final class OwnNumbers {
 
 	/** Every file as it is. */
 	public static final OwnNumbers NONE = new OwnNumbers(List.of(), Map.of(),
-			Map.of(), Map.of());
+			Map.of());
 
 	private final List<Control> controls;
 	private final Map<Control.Key, double[]> values;
 	// As read for controls, whose places are in these bytes and no others.
 	private final Map<ProjectPath, ProjectFiles.Content> read;
-	// What each shader has chosen; the text has one of them per place.
-	private final Map<ProjectPath, Map<Control.Key, double[]>> shaders;
 
 	private OwnNumbers(List<Control> controls,
 			Map<Control.Key, double[]> values,
-			Map<ProjectPath, ProjectFiles.Content> read,
-			Map<ProjectPath, Map<Control.Key, double[]>> shaders) {
+			Map<ProjectPath, ProjectFiles.Content> read) {
 		this.controls = controls;
 		this.values = values;
 		this.read = read;
-		this.shaders = shaders;
-	}
-
-	/**
-	 * The numbers of all of entries, as {@link #of} has those of one: where
-	 * two chose differently for one place, the first is written.
-	 */
-	static OwnNumbers ofEach(PictureStore store, ProjectFiles files,
-			Collection<ProjectPath> entries, boolean writable,
-			Set<ProjectPath> unsaved, Builtins builtins) {
-		Map<Control.Key, Control> controls = new LinkedHashMap<>();
-		Map<Control.Key, double[]> values = new HashMap<>();
-		Map<ProjectPath, ProjectFiles.Content> read = new HashMap<>();
-		Map<ProjectPath, Map<Control.Key, double[]>> shaders =
-				new LinkedHashMap<>();
-		for (ProjectPath entry : entries) {
-			OwnNumbers one = of(store, files, entry, writable, unsaved,
-					builtins);
-			for (Control control : one.controls) {
-				controls.put(control.key(), control);
-			}
-			for (Map.Entry<Control.Key, double[]> value :
-					one.values.entrySet()) {
-				if (!values.containsKey(value.getKey())) {
-					values.put(value.getKey(), value.getValue());
-				}
-			}
-			read.putAll(one.read);
-			shaders.putAll(one.shaders);
-		}
-		return new OwnNumbers(new ArrayList<>(controls.values()), values,
-				read, shaders);
-	}
-
-	/** What each shader asked for has chosen; none where nothing is. */
-	Map<ProjectPath, Map<Control.Key, double[]>> shaders() {
-		return shaders;
 	}
 
 	/**
@@ -111,8 +69,12 @@ public final class OwnNumbers {
 		for (Control control : controls) {
 			texts.put(control.file(), read.contents().get(control.file()));
 		}
-		return new OwnNumbers(controls, values, texts, values.isEmpty()
-				? Map.of() : Map.of(entry, values));
+		return new OwnNumbers(controls, values, texts);
+	}
+
+	/** What was chosen, for a copy to keep where no text says it. */
+	Map<Control.Key, double[]> values() {
+		return values;
 	}
 
 	/** As fast as the clock goes: 1 where nothing was chosen. */
