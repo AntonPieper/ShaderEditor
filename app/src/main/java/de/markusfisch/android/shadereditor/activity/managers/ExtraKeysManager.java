@@ -574,6 +574,11 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		showKeys();
 	}
 
+	/** Whether the name in the bar is not that of the open file. */
+	void setNamesAnother(boolean another) {
+		files.setNamesAnother(another);
+	}
+
 	/** What says whether the code is shown, for the row of files. */
 	public void setCodeShown(@NonNull Code codeShown) {
 		this.codeShown = codeShown;

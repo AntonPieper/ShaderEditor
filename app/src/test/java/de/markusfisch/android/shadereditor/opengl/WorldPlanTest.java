@@ -196,6 +196,19 @@ public class WorldPlanTest {
 	}
 
 	@Test
+	public void aPassOnlyNamedNeedNotMoveByWholePixels() {
+		// 5x40 and 2x16, both whole, named a tenth and drawn 0.4 of it.
+		assertEquals(25, prepare(cells(
+						"size=50x400 world=200x800 window=\"eye.frag\""),
+				small("scale=0.4 size=\"half.frag\""), "half.frag",
+				small("scale=0.1 size=\"cells.frag\"")).plan().world().step());
+		assertEquals(10, prepare(cells(
+						"size=400x160 world=1200x320 window=\"eye.frag\""),
+				small("scale=0.4 size=\"half.frag\""), "half.frag",
+				small("scale=0.25 size=\"cells.frag\"")).plan().world().step());
+	}
+
+	@Test
 	public void aShaderWithoutAWorldHasNone() {
 		assertNull(prepare(cells("size=64x32"),
 				small("scale=0.5 size=\"cells.frag\"")).plan().world());

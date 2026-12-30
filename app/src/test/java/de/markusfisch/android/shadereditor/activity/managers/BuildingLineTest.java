@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import java.util.List;
+import android.view.View;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -529,6 +531,36 @@ public class BuildingLineTest {
 		Screens.until("two.frag is named over its actions", () ->
 				"two.frag".equals(((FileNameView) screen.get()
 						.findViewById(R.id.sheet_name)).getName()));
+	}
+
+	// One file and no row: the name in the bar is what has its menu.
+	@Test
+	public void theNameOfATappedShaderHasNoMenuOfTheOpenFile() {
+		View names = screen.get().findViewById(R.id.bar_names);
+		Screens.until("the name has the menu", names::isLongClickable);
+		var read = new CountDownLatch(1);
+		hold(read);
+		tap("two.frag");
+		assertFalse(names.isLongClickable());
+		assertFalse(names.performLongClick());
+		assertEquals(0, ReflectionHelpers.<List<?>>callInstanceMethod(
+				(Object) ReflectionHelpers.getField(ReflectionHelpers.getField(
+						ReflectionHelpers.getField(screen.get(), "screen"),
+						"extraKeysManager"), "files"), "nameActs").size());
+		read.countDown();
+		Screens.until("its own menu", names::isLongClickable);
+	}
+
+	// What a file that arrives takes, its title says at once.
+	@Test
+	public void theSheetStillOpeningNamesTheFileThatArrives() {
+		Object frame = ReflectionHelpers.getField(screen.get(), "frame");
+		Object sheet = ReflectionHelpers.getField(frame, "sheet");
+		ReflectionHelpers.setField(sheet, "moving", true);
+		open("two.frag");
+		assertEquals("two.frag", ((FileNameView) screen.get()
+				.findViewById(R.id.sheet_name)).getName());
+		ReflectionHelpers.setField(sheet, "moving", false);
 	}
 
 	@Test

@@ -419,7 +419,8 @@ public final class BarFrame implements Frame {
 		line.setOwn(own, unsaved);
 		if (!now.toString().contentEquals(this.name)) {
 			this.name = now;
-			sheet.atRest(() -> sheet.setName(this.name));
+			// With the actions below, also while the sheet moves.
+			sheet.setName(this.name);
 			nameBar();
 		}
 		Object id = sheet.content().id();
@@ -428,8 +429,8 @@ public final class BarFrame implements Frame {
 			extraKeysManager.tools().textChanged();
 			sheet.content().readSeen(sheet::atRest);
 			// Before the sheet opens, so that nothing on it moves then.
-			// Another file's line goes at once.
-			refresh();
+			// Another file's line goes at once, and its actions.
+			sheet.content().refresh();
 			readDescription();
 		}
 		showState();
@@ -438,6 +439,7 @@ public final class BarFrame implements Frame {
 	@Override
 	public void showTapped(@Nullable CharSequence name) {
 		tapped = name;
+		extraKeysManager.setNamesAnother(name != null);
 		nameBar();
 	}
 

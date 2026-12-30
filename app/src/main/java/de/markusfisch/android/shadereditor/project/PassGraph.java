@@ -615,13 +615,8 @@ final class PassGraph {
 				continue;
 			}
 			HostDirective.Target line = node.target();
-			// A pass only named on the way to the window's size has whole
-			// pixels too.
-			for (Node of = node; of != null;
-					of = of == world ? null : of.sized) {
-				if (!widen(of)) {
-					return;
-				}
+			if (!widen(node)) {
+				return;
 			}
 			if (node.levels() > 1 && node.history) {
 				error(line.file(), line.line(),
@@ -636,9 +631,23 @@ final class PassGraph {
 				}
 			}
 		}
-		if (problem == null && (size.width() % step | size.height() % step |
-				whole.width() % step | whole.height() % step) != 0) {
-			problem = Said.of(Said.Kind.WORLD_WHOLE, step);
+		// A pass only named on the way has a whole size, though it never
+		// moves.
+		long need = step;
+		for (Node node : nodes) {
+			for (Node of = problem == null && share(node) != null ? node.sized
+					: null; of != null && of != world; of = of.sized) {
+				long[][] share = share(of);
+				if ((size.width() % share[0][1] |
+						size.height() % share[1][1]) != 0) {
+					need = lcm(need, lcm(share[0][1], share[1][1]));
+				}
+			}
+		}
+		if (problem == null && (need != step || (size.width() % step |
+				size.height() % step | whole.width() % step |
+				whole.height() % step) != 0)) {
+			problem = Said.of(Said.Kind.WORLD_WHOLE, need);
 		}
 		if (problem != null) {
 			error(said.file(), said.line(), problem);
