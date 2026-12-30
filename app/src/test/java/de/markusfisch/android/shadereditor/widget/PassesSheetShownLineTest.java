@@ -96,13 +96,30 @@ public class PassesSheetShownLineTest {
 		list.layout(0, 0, popup.getWidth(), 5000);
 		assertTrue(list.getChildCount() > 3);
 		for (int i = 0; i < list.getChildCount(); ++i) {
-			var text = (TextView) list.getChildAt(i);
+			var text = words(list.getChildAt(i));
 			assertTrue(text.getText().toString(), text.getLineCount() <= 2);
 			for (int k = 0; k < text.getLineCount(); ++k) {
 				assertEquals(text.getText().toString(), 0,
 						text.getLayout().getEllipsisCount(k));
 			}
 		}
+	}
+
+	// The first words of a row of a menu.
+	private static TextView words(View row) {
+		if (row instanceof TextView text) {
+			return text;
+		}
+		if (!(row instanceof ViewGroup group)) {
+			return null;
+		}
+		for (int i = 0; i < group.getChildCount(); ++i) {
+			TextView text = words(group.getChildAt(i));
+			if (text != null) {
+				return text;
+			}
+		}
+		return null;
 	}
 
 	private static ListView find(ViewGroup group) {
