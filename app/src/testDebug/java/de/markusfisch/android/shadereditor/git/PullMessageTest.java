@@ -201,6 +201,35 @@ public class PullMessageTest {
 				new File(here, "notes.txt").toPath()));
 	}
 
+	// Where the look for that fails, what stopped the pull is still told.
+	@Test
+	public void aLookThatFailsDoesNotHideTheRefusal() throws Exception {
+		clone("a.frag", "a there");
+		Files.writeString(new File(here, "a.frag").toPath(), "mine");
+		// The merge does not walk the folders it leaves alone; the look does.
+		assertTrue(new File(here, "sub").mkdir());
+		Files.writeString(new File(here, "sub/new.txt").toPath(), "new");
+		File unreadable = new File(here, "sub/.gitignore");
+		Files.writeString(unreadable.toPath(), "x");
+		assertTrue(unreadable.setReadable(false));
+		git.pull.start("sky");
+		untilOnClock("why not", () -> said().equals(activity.getString(
+				R.string.git_changed_here, "a.frag")));
+	}
+
+	// The drawer lists no dot file, so the sentence says what can.
+	@Test
+	public void anIgnoredDotFileIsMovedInAFileApp() throws Exception {
+		clone(".env", "there");
+		new File(here, ".git/info").mkdirs();
+		Files.writeString(new File(here, ".git/info/exclude").toPath(),
+				".env\n");
+		Files.writeString(new File(here, ".env").toPath(), "mine");
+		git.pull.start("sky");
+		untilOnClock("why not", () -> said().equals(activity.getString(
+				R.string.git_not_pulled_hidden, ".env")));
+	}
+
 	// The button of the message asked for last.
 	private TextView shownAction() {
 		List<View> found = new ArrayList<>();
