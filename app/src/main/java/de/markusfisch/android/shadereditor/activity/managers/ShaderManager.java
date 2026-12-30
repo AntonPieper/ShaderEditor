@@ -16,6 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.MutableLiveData;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.IntentCompat;
 import androidx.core.util.Consumer;
@@ -58,6 +59,7 @@ public class ShaderManager implements OpenItem {
 	private Placing placing = (file, add) -> add.run();
 	private Bringing bringing = (key, file, statement, done) ->
 			done.accept(statement);
+	private MutableLiveData<Intent> unplaced = new MutableLiveData<>();
 	public final ActivityResultLauncher<Intent> loadSampleLauncher;
 	public final ActivityResultLauncher<Intent> previewShaderLauncher;
 
@@ -155,6 +157,17 @@ public class ShaderManager implements OpenItem {
 		this.bringing = bringing;
 	}
 
+	/** Where a screen made again finds what this one could not place. */
+	public void setUnplaced(@NonNull MutableLiveData<Intent> unplaced) {
+		this.unplaced = unplaced;
+		unplaced.observe(activity, data -> {
+			if (data != null) {
+				unplaced.setValue(null);
+				take(data);
+			}
+		});
+	}
+
 	public ShaderManager(@NonNull AppCompatActivity activity,
 			EditorFragment editorFragment,
 			ShaderViewManager shaderViewManager,
@@ -201,68 +214,7 @@ public class ShaderManager implements OpenItem {
 				new ActivityResultContracts.StartActivityForResult(), result -> {
 					if (result.getResultCode() == Activity.RESULT_OK &&
 							result.getData() != null) {
-						String asked = result.getData().getStringExtra(
-								AddUniformActivity.STATEMENT);
-						String key = result.getData().getStringExtra(
-								AddUniformActivity.PROJECT);
-						String at = result.getData().getStringExtra(
-								AddUniformActivity.FILE);
-						String sampler = result.getData().getStringExtra(
-								AddUniformActivity.SAMPLER);
-						String input = result.getData().getStringExtra(
-								AddUniformActivity.INPUT_FOR);
-						String library = result.getData().getStringExtra(
-								AddUniformActivity.LIBRARY);
-						if (library != null) {
-							placing.place(at, () -> libraries.add(at, library));
-							return;
-						}
-						Consumer<String> place = statement -> {
-							Runnable add = () -> {
-								if (statement != null && input != null) {
-									editorFragment.attachInput(statement, input);
-								} else if (statement != null && key != null &&
-										statement.startsWith("#pragma se input")) {
-									String text = String.valueOf(
-											editorFragment.getText());
-									var edited = at != null
-											? ProjectPath.parse(at)
-											: null;
-									int line = edited != null &&
-											edited.isSuccess()
-											? InsertTexture.readAlready(
-											statement, text,
-											HalfUpdate.place(edited.value()))
-											: 0;
-									// Read once is enough: it says where.
-									if (line > 0) {
-										Message.show(activity,
-												activity.getString(
-														R.string.nav_input_reads_already,
-														line));
-										return;
-									}
-									// Named as the text is when it goes in.
-									InsertTexture.Lines lines =
-											InsertTexture.named(statement, text);
-									editorFragment.insertTexture(lines.statement(),
-											lines.name());
-								} else if (statement != null && sampler != null) {
-									editorFragment.insertTexture(statement, sampler);
-								} else {
-									editorFragment.addUniform(statement);
-								}
-							};
-							placing.place(at, add);
-						};
-						// A picture of the folder says its sampler, and the
-						// text of a statement of the app is made first.
-						if (key != null && at != null && asked != null &&
-								sampler == null && asked.contains("sampler")) {
-							bringing.bring(key, at, asked, place);
-						} else {
-							place.accept(asked);
-						}
+						take(result.getData());
 					}
 				});
 
@@ -424,6 +376,78 @@ public class ShaderManager implements OpenItem {
 	public void setQuality(float quality) {
 		this.quality = quality;
 		setModified(true);
+	}
+
+	// What the page of Add uniform/texture answered.
+	private void take(@NonNull Intent data) {
+		String asked = data.getStringExtra(
+				AddUniformActivity.STATEMENT);
+		String key = data.getStringExtra(
+				AddUniformActivity.PROJECT);
+		String at = data.getStringExtra(
+				AddUniformActivity.FILE);
+		String sampler = data.getStringExtra(
+				AddUniformActivity.SAMPLER);
+		String input = data.getStringExtra(
+				AddUniformActivity.INPUT_FOR);
+		String library = data.getStringExtra(
+				AddUniformActivity.LIBRARY);
+		if (library != null) {
+			placing.place(at, () -> libraries.add(at, library));
+			return;
+		}
+		Consumer<String> place = statement -> {
+			Runnable add = () -> {
+				if (statement != null && input != null) {
+					editorFragment.attachInput(statement, input);
+				} else if (statement != null && key != null &&
+						statement.startsWith("#pragma se input")) {
+					String text = String.valueOf(
+							editorFragment.getText());
+					var edited = at != null
+							? ProjectPath.parse(at)
+							: null;
+					int line = edited != null &&
+							edited.isSuccess()
+							? InsertTexture.readAlready(
+							statement, text,
+							HalfUpdate.place(edited.value()))
+							: 0;
+					// Read once is enough: it says where.
+					if (line > 0) {
+						Message.show(activity,
+								activity.getString(
+										R.string.nav_input_reads_already,
+										line));
+						return;
+					}
+					// Named as the text is when it goes in.
+					InsertTexture.Lines lines =
+							InsertTexture.named(statement, text);
+					editorFragment.insertTexture(lines.statement(),
+							lines.name());
+				} else if (statement != null && sampler != null) {
+					editorFragment.insertTexture(statement, sampler);
+				} else {
+					editorFragment.addUniform(statement);
+				}
+			};
+			placing.place(at, add);
+		};
+		// A picture of the folder says its sampler, and the
+		// text of a statement of the app is made first.
+		if (key != null && at != null && asked != null &&
+				sampler == null && asked.contains("sampler")) {
+			bringing.bring(key, at, asked, text -> {
+				if (activity.isDestroyed()) {
+					unplaced.setValue(data);
+				} else {
+					place.accept(text);
+				}
+			});
+		} else {
+			place.accept(asked);
+		}
 	}
 
 	@Override

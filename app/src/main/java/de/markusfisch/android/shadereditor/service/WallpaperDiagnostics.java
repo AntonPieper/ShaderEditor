@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
@@ -23,7 +24,9 @@ final class WallpaperDiagnostics {
 		var text = new StringBuilder();
 		for (var diagnostic : diagnostics) {
 			if (diagnostic.severity() == ProjectDiagnostic.Severity.ERROR) {
-				append(text, SaidWords.line(context, diagnostic));
+				// Restarting the app need not end a set wallpaper.
+				append(text, SaidWords.line(context, diagnostic).replace(
+						context.getString(R.string.said_restart_step), ""));
 			}
 		}
 		return text.toString();

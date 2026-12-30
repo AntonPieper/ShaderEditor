@@ -257,4 +257,12 @@ public class ProviderDocumentsTest {
 	private static Set<String> onDisk(File dir, String path) {
 		return new TreeSet<>(Arrays.asList(new File(dir, path).list()));
 	}
+
+	// The app's own refusal is said as it is, not as a failing device.
+	@Test
+	public void aLinkIsRefusedAsALink() {
+		String said = assertThrows(FileNotFoundException.class,
+				() -> documents.file("root/alias.glsl")).getMessage();
+		assertTrue(said, said.contains("link"));
+	}
 }

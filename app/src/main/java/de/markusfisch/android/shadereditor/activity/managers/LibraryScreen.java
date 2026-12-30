@@ -848,6 +848,7 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setPlacing(this::addAtFile);
 		// Without it a texture of the app is declared and never supplied.
 		shaderManager.setBringing(this::bring);
+		shaderManager.setUnplaced(model.unplaced());
 		addingLibrary = new AddingLibrary(new LibraryHost());
 		CommunityLibraries.Fetcher community =
 				CommunityLibraries.of(activity, holds.projects());
@@ -1738,21 +1739,23 @@ public final class LibraryScreen implements ShaderScreen {
 					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 					brought[0].problem());
 		}, change -> {
+			// A screen that went places and says nothing: the next one is
+			// asked, which tries again.
+			if (activity.isDestroyed()) {
+				done.accept(statement);
+				return;
+			}
 			if (change instanceof ProjectStore.Refused refused) {
 				Message.show(activity, activity.getString(
 						R.string.nav_cannot_create, brought[0].name(),
 						SaidWords.of(activity, refused.said())));
 				return;
 			}
-			ProjectFile shown = files.file();
-			if (statement.equals(brought[0].text()) || shown == null ||
-					!key.equals(files.key())) {
-				done.accept(brought[0].text());
-				return;
+			// The drawer lists the copy, and the folder made for it.
+			if (!statement.equals(brought[0].text())) {
+				drawer.reread(key);
 			}
-			// The project looks again, so that the build finds the copy.
-			drawer.reread(key);
-			shown.getProject().refresh(read -> done.accept(brought[0].text()));
+			done.accept(brought[0].text());
 		});
 	}
 

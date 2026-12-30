@@ -181,4 +181,13 @@ public class SaidWordsTest {
 	private static Context context() {
 		return RuntimeEnvironment.getApplication();
 	}
+
+	@Test
+	public void anEmptyMessageIsNoReason() {
+		var empty = new IOException("");
+		assertEquals(Said.of(Said.Kind.IO_ERROR), Said.caught(empty));
+		assertEquals(Said.of(Said.Kind.IO_ERROR), Said.words(empty));
+		assertEquals(Said.of(Said.Kind.IO_ERROR),
+				StoreProblem.said(empty));
+	}
 }

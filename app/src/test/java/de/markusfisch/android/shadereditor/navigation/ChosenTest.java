@@ -83,4 +83,17 @@ public class ChosenTest {
 		assertNull(Chosen.where(List.of(folder("Pond"), folder("Box/Pond")),
 				"lib", "Pond", "Pond", entry -> List.of()));
 	}
+
+	// The brackets of a file's own name are no file behind the folder's.
+	@Test
+	public void aNumberedFileIsNotCalledAsItsFolder() {
+		List<Chosen.Entry> shown = List.of(
+				new Chosen.Entry("lib", "Pond (2).frag", "Pond (2).frag",
+						false, "Pond (2).frag", false),
+				new Chosen.Entry("card", "", "Pond", true, "Pond (2).frag",
+						false));
+		assertEquals("Pond", Chosen.where(shown, "card", "Pond (2).frag",
+				"Pond (2).frag", entry -> entry.key().equals("card")
+						? List.of("Downloads", "Pond") : List.of("Top")));
+	}
 }

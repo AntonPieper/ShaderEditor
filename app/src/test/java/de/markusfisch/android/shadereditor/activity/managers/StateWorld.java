@@ -28,6 +28,7 @@ import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -47,6 +48,8 @@ final class StateWorld extends ExternalResource {
 		// The picture cannot be read back; a change of the state ends when
 		// done runs; the thumbnail comes when callback is told.
 		boolean fail;
+		// What cannot be written for lack of room takes so many bytes.
+		long noRoom;
 		boolean hold;
 		boolean late;
 		Runnable done;
@@ -100,6 +103,9 @@ final class StateWorld extends ExternalResource {
 				@NonNull Consumer<IOException> done) {
 			IOException problem = null;
 			try {
+				if (noRoom > 0) {
+					throw new KeptStore.NoRoom(noRoom);
+				}
 				if (fail) {
 					throw new IOException("cannot be read back");
 				}

@@ -1573,6 +1573,8 @@
 	<string name="said_gl_no_sampler">GL не дав семплеру імені</string>
 	<string name="said_gl_failed">%1$s: помилка GL %2$s</string>
 	<string name="said_gl_incomplete">фреймбуфер неповний: %1$s</string>
+	<!-- The end of the sentences that ask for a restart. -->
+	<string name="said_restart_step">; перезапустіть застосунок</string>
 	<string name="said_gl_no_shader">Не вдається створити шейдер; перезапустіть застосунок</string>
 	<string name="said_gl_no_program">Не вдається створити програму; перезапустіть застосунок</string>
 	<string name="said_thumbnail_not_made">Не вдається створити зображення перегляду: %1$s; перезапустіть застосунок</string>

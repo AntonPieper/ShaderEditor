@@ -64,6 +64,11 @@ public final class Keep {
 
 		void undo() throws IOException;
 
+		// Whether fewer than bytes are free.
+		default boolean lacks(long bytes) throws IOException {
+			return false;
+		}
+
 		// See KeptStore: the last seconds of the state that runs.
 		default List<byte[]> seconds() throws IOException {
 			return List.of();
@@ -1597,6 +1602,13 @@ public final class Keep {
 				write();
 				synchronized (this) {
 					if (unwritten || values == null) {
+						long bytes = 0;
+						for (byte[] all : held.values()) {
+							bytes += all.length;
+						}
+						if (values != null && storage.lacks(bytes)) {
+							throw new KeptStore.NoRoom(bytes);
+						}
 						throw new IOException("what runs is not written");
 					}
 				}
