@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import android.database.sqlite.SQLiteCantOpenDatabaseException;
 import android.system.ErrnoException;
 import android.system.OsConstants;
 
@@ -1296,6 +1297,10 @@ public record Said(Kind kind, List<Object> values) {
 		if (e instanceof SecurityException) {
 			return of(Kind.NO_ACCESS);
 		}
+		// Its words are SQLite's, with the path of the database.
+		if (e instanceof SQLiteCantOpenDatabaseException) {
+			return of(Kind.SYSTEM_FAILED);
+		}
 		if (!(e instanceof IOException)) {
 			return null;
 		}
@@ -1324,13 +1329,15 @@ public record Said(Kind kind, List<Object> values) {
 	/** What a screen says of an exception that was caught. */
 	public static Said caught(Throwable e) {
 		Said system = system(e);
-		return system != null ? system : reason(e.getMessage());
+		return system != null ? system
+				: e.getMessage() != null ? reason(e.getMessage())
+						: of(Kind.IO_ERROR);
 	}
 
 	/** The same as a value of a sentence. */
 	public static Object words(Throwable e) {
-		Said system = system(e);
-		return system != null ? system : String.valueOf(e.getMessage());
+		return system(e) == null && e.getMessage() != null
+				? e.getMessage() : caught(e);
 	}
 
 	/** A reason as it was given, the storage's own words for one. */

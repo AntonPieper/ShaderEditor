@@ -153,14 +153,15 @@ public final class Chosen {
 		List<String> names = new ArrayList<>();
 		for (Entry entry : listed) {
 			names.add(entry.name);
-			if (said.startsWith(entry.name)) {
+			if (isCalled(said, entry.name)) {
 				one = entry;
 			}
 		}
+		names.add(said);
 		// Asked about a file, the others are told apart by theirs.
 		file |= !one.folder;
 		// A place called as what it holds itself would tell nothing.
-		String needless = said.startsWith(one.name) ? one.name : null;
+		String needless = isCalled(said, one.name) ? one.name : null;
 		List<String> mine = holders(one, file, places, needless);
 		if (mine.isEmpty()) {
 			return null;
@@ -183,6 +184,11 @@ public final class Chosen {
 			++count;
 		}
 		return String.join("/", end(mine, count));
+	}
+
+	// Whether said is name, alone or with what is said of it in brackets.
+	private static boolean isCalled(String said, String name) {
+		return said.equals(name) || said.startsWith(name + " (");
 	}
 
 	// The place of entry and the folders down to the one it lies in; of

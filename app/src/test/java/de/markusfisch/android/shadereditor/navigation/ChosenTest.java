@@ -54,6 +54,30 @@ public class ChosenTest {
 						? "SD card" : "Downloads", "Sketches")));
 	}
 
+	// Called as a folder the file's name begins with, it keeps its place.
+	@Test
+	public void aPickedFolderCalledMainKeepsItsName() {
+		List<Chosen.Entry> shown = List.of(folder("main"),
+				new Chosen.Entry("card", "", "main", true, "main.frag",
+						false));
+		assertEquals("Downloads/main", Chosen.where(shown, "card",
+				"main.frag", "main.frag", entry -> entry.key().equals("card")
+						? List.of("Downloads", "main") : List.of("Top")));
+	}
+
+	// The question says main.frag, and another tile is called so.
+	@Test
+	public void theNameTheQuestionSaysCountsAmongTheNames() {
+		List<Chosen.Entry> shown = List.of(
+				new Chosen.Entry("lib", "main.frag", "main.frag", false,
+						"main.frag", false),
+				new Chosen.Entry("card", "", "Reef", true, "main.frag",
+						false));
+		assertEquals("Reef", Chosen.where(shown, "card", "main.frag",
+				"main.frag", entry -> entry.key().equals("card")
+						? List.of("Downloads", "Reef") : List.of("Top")));
+	}
+
 	@Test
 	public void whatHasNoPlaceIsToldNone() {
 		assertNull(Chosen.where(List.of(folder("Pond"), folder("Box/Pond")),

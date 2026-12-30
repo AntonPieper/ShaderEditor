@@ -319,7 +319,7 @@ public final class Projects {
 				} catch (IOException e) {
 					return Said.of(Said.Kind.NOT_READ_FILE, Said.words(e));
 				}
-			}, Said::reason);
+			}, Projects::said);
 			main.post(() -> done.done(problem));
 		});
 		return zip;
@@ -1472,8 +1472,7 @@ public final class Projects {
 
 	private void changeWallpaper(Task<Said> task, Callback<Said> done) {
 		QUEUE.execute(() -> {
-			Said problem = guarded(task,
-					reason -> Said.of(Said.Kind.REASON, reason));
+			Said problem = guarded(task, Projects::said);
 			main.post(() -> done.done(problem));
 		});
 	}
