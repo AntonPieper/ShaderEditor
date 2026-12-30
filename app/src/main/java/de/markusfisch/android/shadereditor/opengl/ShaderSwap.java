@@ -70,8 +70,8 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 	@Nullable
 	private Revision<S> taken;
 	// What drew last before the context was lost, or before another picture
-	// ran: built again when nothing newer
-	// can draw, until something draws or its own build fails.
+	// ran: built again when nothing newer can draw, until something draws
+	// or its own build fails.
 	@Nullable
 	private Revision<S> fallback;
 	// GL thread only.
@@ -358,6 +358,12 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 	@Nullable
 	Revision<S> nextRevision() {
 		return next != null ? nextRevision : null;
+	}
+
+	// Main thread, while no GL thread runs. Whether next() has one: it
+	// releases nothing, as no context is current.
+	boolean hasNext() {
+		return nextRevision != null && !isSuperseded(nextRevision);
 	}
 
 	// GL thread. One that a newer request superseded is released.

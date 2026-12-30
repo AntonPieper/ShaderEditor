@@ -591,7 +591,8 @@ public final class ShaderEngine {
 	}
 
 	// Main thread, once the view that drew is gone and its context lasts for
-	// the next one: holds nothing of the screen any more.
+	// the next one: holds nothing of the screen any more. No context is
+	// current, so what is to be released waits for the next frame.
 	public void leaveScreen() {
 		onHidden();
 		var camera = sources.get(CameraSource.KEY);
@@ -603,7 +604,7 @@ public final class ShaderEngine {
 		thumbnails.open();
 		shaders.cancel();
 		// One that ended may be drawn at another size.
-		goesOver = making != null || shaders.next() != null ||
+		goesOver = making != null || shaders.hasNext() ||
 				shaders.current() != null;
 		listener = null;
 		renderRequester = null;
@@ -621,7 +622,7 @@ public final class ShaderEngine {
 	// Main thread, right after leaveScreen() by the next screen: whether
 	// what was set last drew, or will not.
 	public boolean isSettled() {
-		return goesOver && making == null && shaders.next() == null;
+		return goesOver && making == null && !shaders.hasNext();
 	}
 
 	// Any thread, also once the context is lost. What draws or drew last,
@@ -654,10 +655,13 @@ public final class ShaderEngine {
 	}
 
 	// GL thread, instead of keepState() where the context lasts for the next
-	// screen: nothing has to be read.
+	// screen: no state has to be read. What keep= marks is written all the
+	// same, as the app may end before that screen draws.
 	public void endScreen() {
+		var build = shaders.current();
 		if (!hidden) {
-			dropPreview();
+			lookNow(build, null, true);
+			saveSeconds(build);
 		}
 	}
 
@@ -688,8 +692,8 @@ public final class ShaderEngine {
 	}
 
 	// The app is left.
-	private static void saveSeconds(@NonNull PlanRuntime build) {
-		var keep = build.keep();
+	private static void saveSeconds(@Nullable PlanRuntime build) {
+		var keep = build != null ? build.keep() : null;
 		if (keep != null && !keep.isReadOnly()) {
 			keep.saveSeconds();
 		}
