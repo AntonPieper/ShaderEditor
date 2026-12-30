@@ -576,6 +576,8 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void film(@NonNull String name) {
+						frame.closeTop();
+						closeAdjust();
 						frame.fullScreen().film(name);
 					}
 				});

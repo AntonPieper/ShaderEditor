@@ -14,6 +14,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -36,14 +37,17 @@ public class FilmingTest {
 	private final List<Film.Listener> films = new ArrayList<>();
 	private final List<File> got = new ArrayList<>();
 	private boolean can = true;
+	private ActivityController<MainActivity> controller;
+	private Frame frame;
 	private Filming filming;
 	private View dot;
 
 	@Before
 	public void start() {
-		var screen = screens.build(MainActivity.class).setup().get();
+		controller = screens.build(MainActivity.class).setup();
+		var screen = controller.get();
 		dot = screen.findViewById(R.id.film_dot);
-		Frame frame = ReflectionHelpers.getField(screen, "frame");
+		frame = ReflectionHelpers.getField(screen, "frame");
 		filming = frame.fullScreen().filming();
 		ReflectionHelpers.setField(filming, "picture", new ShaderView(screen, 0) {
 			@Override
@@ -67,6 +71,23 @@ public class FilmingTest {
 					View.FIND_VIEWS_WITH_TEXT);
 			return !found.isEmpty();
 		});
+	}
+
+	// Share stands in the sheet, which would stay over the picture.
+	@Test
+	public void shareFilmsThePictureAlone() {
+		Screens.awaitFirstFile(controller);
+		ShaderSheet sheet = ReflectionHelpers.getField(frame, "sheet");
+		sheet.open();
+		LibraryShare share = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(controller.get(), "screen"),
+				"share");
+		LibraryShare.Preview preview =
+				ReflectionHelpers.getField(share, "preview");
+		preview.film("a");
+		assertEquals(1, films.size());
+		assertTrue(frame.fullScreen().isActive());
+		assertFalse(sheet.isOpen());
 	}
 
 	@Test
