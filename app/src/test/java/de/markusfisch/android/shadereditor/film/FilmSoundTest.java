@@ -5,6 +5,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.Random;
+
 // Every pair says its place at the loudspeaker, left as thousands, right
 // as the rest; silence is 0.
 public class FilmSoundTest {
@@ -15,11 +17,13 @@ public class FilmSoundTest {
 
 	private final int[] film = new int[40 * RATE];
 	private int length;
-	private final FilmSound sound = new FilmSound(RATE, pairs -> {
+	private final FilmSound sound = new FilmSound(RATE, this::take);
+
+	private void take(short[] pairs) {
 		for (int i = 0; i < pairs.length; i += 2) {
 			film[length++] = pairs[i] * 1000 + pairs[i + 1];
 		}
-	});
+	}
 
 	private static FilmSound.Block block(long place) {
 		var pairs = new short[2 * BLOCK];
@@ -143,6 +147,55 @@ public class FilmSoundTest {
 		assertAt(RATE - 1, 0, 0);
 		for (int i = RATE; i < 2 * RATE - FRAME; ++i) {
 			assertAt(i, 5120 + i - RATE, 0);
+		}
+	}
+
+	// A loudspeaker by radio says for a while that nothing was heard yet.
+	@Test
+	public void oneTurnedOnLaterIsWhereASlowLoudspeakerIsHeard() {
+		for (int late : new int[]{3, 6, 9, 12, 18}) {
+			length = 0;
+			var sound = new FilmSound(RATE, this::take);
+			for (int i = 0; i < 60; ++i) {
+				sound.frame(i * SECOND / 60, 5120);
+			}
+			long place = 5120;
+			for (int i = 60; i < 180; ++i) {
+				while (place < 5120 + (i - 59) * FRAME + 2 * BLOCK) {
+					sound.add(block(place));
+					place += BLOCK;
+				}
+				sound.frame(i * SECOND / 60,
+						5120 + Math.max(0, i - 60 - late) * FRAME);
+			}
+			sound.end(3 * SECOND);
+			int begins = RATE + late * FRAME;
+			assertAt(begins - 1, 0, 0);
+			for (int i = begins; i < 5 * RATE / 2; ++i) {
+				assertAt(i, 5120 + i - begins, 0);
+			}
+		}
+	}
+
+	// As a busy phone draws: the film has every block, whatever the frames.
+	@Test
+	public void framesThatComeSeldomTakeNothingFromTheSound() {
+		var random = new Random(1);
+		long place = 1024;
+		long nanos = 0;
+		while (nanos < 20 * SECOND) {
+			long heard = 1024 + nanos * RATE / SECOND;
+			sound.frame(nanos, heard);
+			// 8 to 18 a second.
+			nanos += SECOND / (8 + random.nextInt(11));
+			while (place < 1024 + nanos * RATE / SECOND + 2 * BLOCK) {
+				sound.add(block(place));
+				place += BLOCK;
+			}
+		}
+		sound.end(nanos);
+		for (int i = FRAME; i < 20 * RATE; ++i) {
+			assertAt(i, 1024 + i, 1);
 		}
 	}
 

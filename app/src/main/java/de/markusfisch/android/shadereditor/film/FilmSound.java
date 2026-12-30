@@ -40,6 +40,8 @@ final class FilmSound {
 	private long given;
 	// Whether the next block begins after a silence, exactly where it is.
 	private boolean anew = true;
+	// Of the frame before.
+	private long heard = -1;
 	private long written;
 
 	FilmSound(int rate, @NonNull Sink sink) {
@@ -51,6 +53,8 @@ final class FilmSound {
 
 	// A frame nanos into the film was drawn when the pair at place was heard.
 	void frame(long nanos, long place) {
+		boolean stands = place == heard;
+		heard = place;
 		if (place >= given) {
 			// All of it was heard: what comes is heard later than this.
 			if (frames > 0) {
@@ -59,6 +63,11 @@ final class FilmSound {
 			frames = 0;
 			anew = true;
 			silence(pairs(nanos) - written);
+			return;
+		}
+		if (stands) {
+			// Not heard yet, by a loudspeaker that begins late: that says
+			// nothing of where the pair is.
 			return;
 		}
 		zeros[frames++ % FRAMES] = pairs(nanos) - place;
