@@ -392,14 +392,17 @@ public final class BarFrame implements Frame {
 		Boolean page = editorFragment.hasPage()
 				? !editorFragment.isCodeVisible()
 				: null;
-		state = BarState.of(page, waits, paused, problems);
+		// Beside the name of a shader tapped, nothing of the one still open.
+		state = tapped != null ? BarState.NONE
+				: BarState.of(page, waits, paused, problems);
 		foot.showState(state, !line.hasRate() &&
 				(state.kind() == BarState.Kind.FAILS ||
 						state.kind() == BarState.Kind.WAITS));
 		// Beside a page the state place is taken by the way to its other
 		// side; its errors are said under the name.
-		line.setState(state.kind() == BarState.Kind.FAILS || page != null &&
-				ProjectDiagnostic.errorCount(problems) > 0, paused);
+		line.setState(state.kind() == BarState.Kind.FAILS || tapped == null &&
+				page != null && ProjectDiagnostic.errorCount(problems) > 0,
+				tapped == null && paused);
 		showSwitch();
 	}
 
@@ -441,6 +444,7 @@ public final class BarFrame implements Frame {
 		tapped = name;
 		extraKeysManager.setNamesAnother(name != null);
 		nameBar();
+		showState();
 	}
 
 	// The bar names what is tapped from the tap on; the sheet, whose

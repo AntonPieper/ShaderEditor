@@ -652,6 +652,7 @@ final class PassGraph {
 		// A pass only named on the way has a whole size, though it never
 		// moves.
 		long need = step;
+		Node unwhole = null;
 		for (Node node : nodes) {
 			// Above the world there is no share of it.
 			for (Node of = problem == null && node != world &&
@@ -661,13 +662,16 @@ final class PassGraph {
 				if ((size.width() % share[0][1] |
 						size.height() % share[1][1]) != 0) {
 					need = lcm(need, lcm(share[0][1], share[1][1]));
+					unwhole = of;
 				}
 			}
 		}
-		if (problem == null && (need != step || (size.width() % step |
-				size.height() % step | whole.width() % step |
-				whole.height() % step) != 0)) {
-			problem = Said.of(Said.Kind.WORLD_WHOLE, need);
+		if (problem == null && (size.width() % step | size.height() % step |
+				whole.width() % step | whole.height() % step) != 0) {
+			problem = Said.of(Said.Kind.WORLD_WHOLE, step);
+		} else if (problem == null && unwhole != null) {
+			problem = Said.of(Said.Kind.WORLD_NAMED, unwhole.file.toString(),
+					need);
 		}
 		if (problem != null) {
 			error(said.file(), said.line(), problem);

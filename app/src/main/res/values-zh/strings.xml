@@ -1799,6 +1799,7 @@
 	<string name="said_world_step">要让本通道按整像素移动，窗口须一次移动 %1$s 像素，而上限为 32：请写 0.5、0.25 或 0.125 之类的 scale</string>
 	<string name="said_world_step_axis">要让本通道在 %2$s 方向按整像素移动，窗口须一次移动 %1$s 像素，而上限为 32：请写 0.5x0.25 或 0.25x0.125 之类的 scale</string>
 	<string name="said_world_whole">窗口每次移动 %1$s 像素，使沿用其尺寸的较小通道按整像素移动：size= 与 world= 须为 %1$s 的倍数</string>
+	<string name="said_world_named">另一通道沿用其尺寸的 %1$s 不是整数像素：size= 须为 %2$s 的倍数</string>
 	<string name="said_window_pass">window= 需要另一个单像素通道，即 size=1x1 且只有一个输出 out highp uvec2（左下角）。%1$s 不是</string>
 	<string name="said_world_start">在世界中，输出须以与其尺寸相同的着色器开始，由它按 origin 绘制新区域，而 %1$s 不是：它需要 size=\"%2$s\"</string>
 	<string name="said_world_full">世界在内存中保留 %1$s MB：最早离开的部分会被遗忘</string>
