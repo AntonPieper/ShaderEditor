@@ -3,9 +3,8 @@ package de.markusfisch.android.shadereditor.project;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -19,29 +18,16 @@ final class ShaderPlaces implements PictureStore.Follower {
 
 	/** Files of a place that stay, wherever the place goes. */
 	static final class Pin {
-		private File place;
-		private final Set<String> files = new HashSet<>();
+		volatile File place;
+		final Set<String> files = Collections.synchronizedSet(
+				new HashSet<String>());
 
 		private Pin(File place) {
 			this.place = place;
 		}
 
-		File place() {
-			synchronized (PINS) {
-				return place;
-			}
-		}
-
 		void hold(String file) {
-			synchronized (PINS) {
-				files.add(file);
-			}
-		}
-
-		List<String> files() {
-			synchronized (PINS) {
-				return new ArrayList<>(files);
-			}
+			files.add(file);
 		}
 	}
 
@@ -113,12 +99,10 @@ final class ShaderPlaces implements PictureStore.Follower {
 		}
 	}
 
-	// Returns whether its place is one that went, for sweep().
-	boolean release(Pin pin) {
+	static void release(Pin pin) {
 		synchronized (PINS) {
 			PINS.remove(pin);
 		}
-		return aside().equals(pin.place().getParentFile());
 	}
 
 	// Deletes the places that went and have no pin.

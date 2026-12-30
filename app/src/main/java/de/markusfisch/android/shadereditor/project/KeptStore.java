@@ -113,6 +113,8 @@ public final class KeptStore implements PictureStore.Follower {
 	private static final int VERSION = 1;
 
 	private static final int BUFFER = 1 << 14;
+	// So many files are deleted before the lock is let go.
+	private static final int SOME = 256;
 	// More than the largest picture takes.
 	private static final long ROOM = 1 << 25;
 	// What a world that grows leaves to the phone.
@@ -389,7 +391,7 @@ public final class KeptStore implements PictureStore.Follower {
 							throw unwritable();
 						}
 						pin.hold(piece.content);
-						put(pin.place(), piece, value -> all, values);
+						put(pin.place, piece, value -> all, values);
 					}
 				}
 				synchronized (store.lock()) {
@@ -490,7 +492,7 @@ public final class KeptStore implements PictureStore.Follower {
 		byte[] bytes(Value value) throws IOException {
 			synchronized (store.lock()) {
 				read += value.length;
-				return unpack(new File(pin.place(), value.content), value);
+				return unpack(new File(pin.place, value.content), value);
 			}
 		}
 
@@ -504,10 +506,10 @@ public final class KeptStore implements PictureStore.Follower {
 		public long lacks() {
 			synchronized (store.lock()) {
 				long bytes = 0;
-				for (String file : pin.files()) {
-					bytes += new File(pin.place(), file).length() + ENTRY;
+				for (String file : pin.files) {
+					bytes += new File(pin.place, file).length() + ENTRY;
 				}
-				return full.is(pin.place(), bytes) ? bytes : 0;
+				return full.is(pin.place, bytes) ? bytes : 0;
 			}
 		}
 
@@ -519,20 +521,28 @@ public final class KeptStore implements PictureStore.Follower {
 
 	private void letGo(ShaderPlaces.Pin pin) {
 		synchronized (store.lock()) {
-			if (!places.release(pin)) {
-				clean(pin.place());
-				return;
+			ShaderPlaces.release(pin);
+		}
+		// A place that went goes whole.
+		places.sweep();
+		sweep(pin.place);
+	}
+
+	// A world can leave thousands of files: the lock is let go between some
+	// of them, for what runs.
+	private void sweep(File place) {
+		for (boolean more = true; more; ) {
+			File[] files = files(place);
+			synchronized (store.lock()) {
+				more = clean(place, files, SOME);
 			}
 		}
-		places.sweep();
 	}
 
 	/** Deletes what an ended process left: files that no list names. */
 	void sweep() {
 		for (File place : places.all()) {
-			synchronized (store.lock()) {
-				clean(place);
-			}
+			sweep(place);
 		}
 		places.sweep();
 	}
@@ -1658,23 +1668,32 @@ public final class KeptStore implements PictureStore.Follower {
 		}
 	}
 
-	// Deletes what no list names and no pin holds; nothing while one of them cannot be read.
+	// Deletes what no list names and no pin holds; nothing while one of them
+	// cannot be read.
 	// Never fails: what was to be said is said by then.
 	private static void clean(File place) {
+		clean(place, files(place), Integer.MAX_VALUE);
+	}
+
+	// Of files, most at a time; returns whether there may be more.
+	private static boolean clean(File place, File[] files, int most) {
 		Set<String> named;
 		try {
 			cleanThumbs(place);
 			named = named(place, null);
 			named.addAll(ShaderPlaces.pinned(place));
 		} catch (IOException e) {
-			return;
+			return false;
 		}
-		for (File file : files(place)) {
+		int gone = 0;
+		for (File file : files) {
 			if (file.getName().startsWith(LARGE) &&
-					!named.contains(file.getName())) {
-				StateFile.remove(file);
+					!named.contains(file.getName()) &&
+					StateFile.remove(file) && ++gone == most) {
+				return true;
 			}
 		}
+		return false;
 	}
 
 	// The contents all lists in place name, but for the file besides.

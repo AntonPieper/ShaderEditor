@@ -282,13 +282,6 @@ public final class Projects {
 		String own = Process.myPid() + "-";
 		Unzip zip = new Unzip(new File(folder, own + unzips++));
 		OPENING.execute(() -> {
-			File[] there = folder.listFiles();
-			for (File file : there != null ? there : new File[0]) {
-				if (!file.getName().startsWith(own)) {
-					// Of a process that ended.
-					Library.remove(file);
-				}
-			}
 			Said problem = guarded(() -> {
 				String told = displayName(context.getContentResolver(), uri);
 				if (told != null) {

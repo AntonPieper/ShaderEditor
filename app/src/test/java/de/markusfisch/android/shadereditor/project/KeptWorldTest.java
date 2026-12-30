@@ -799,6 +799,29 @@ public class KeptWorldTest {
 		assertEquals(0, pages());
 	}
 
+	// Given up as its last piece came: all go, some at a time.
+	@Test
+	public void aWorldGivenUpLeavesNoPage() throws IOException {
+		write(tick(1));
+		var next = tick(2);
+		for (int i = 0; i < 600; ++i) {
+			next.pages.put(KeptWorld.at(i * SIDE, 8), next.add(
+					new byte[]{5, (byte) i, (byte) (i >> 8)}));
+		}
+		next.values.put(WORLD, next.add(new KeptWorld(2, 0, 4, 4, SIDE,
+				next.pages).bytes()));
+		int[] most = {0};
+		assertThrows(IOException.class, () -> kept.arrive(kept.open(POND),
+				next.values, value -> {
+					most[0] = Math.max(most[0], pages());
+					return value.equals(next.values.get(WORLD)) &&
+							pages() > 600 ? null : next.bytes.get(value);
+				}, null, null, false));
+		assertTrue(most[0] + " pages", most[0] > 600);
+		assertEquals(tick(1).bytes.size(), pages());
+		assertHolds(1);
+	}
+
 	// What an ended process was taking in, or sending as its shader went.
 	@Test
 	public void whatNoListNamesIsSwept() throws IOException {
