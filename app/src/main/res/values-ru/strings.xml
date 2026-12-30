@@ -1563,6 +1563,17 @@
 	<string name="said_manifest_list_comma">Ожидается \',\' или \']\'</string>
 	<string name="said_storage_did_not_rename">хранилище не переименовало это в %1$s</string>
 	<string name="said_storage_did_not_move">хранилище не переместило это</string>
+	<string name="said_gl_no_name">GL не выдал объекту имя</string>
+	<string name="said_gl_no_sampler">GL не выдал сэмплеру имя</string>
+	<string name="said_gl_failed">%1$s: ошибка GL %2$s</string>
+	<string name="said_gl_incomplete">фреймбуфер неполный: %1$s</string>
+	<string name="said_gl_no_shader">Не удаётся создать шейдер; перезапустите приложение</string>
+	<string name="said_gl_no_program">Не удаётся создать программу; перезапустите приложение</string>
+	<string name="said_thumbnail_not_made">Не удаётся создать картинку предпросмотра: %1$s; перезапустите приложение</string>
+	<string name="said_camera_texture">Не удаётся создать текстуру %1$s: %2$s; перезапустите приложение</string>
+	<string name="said_samplers_not_made">Не удаётся создать сэмплеры входов: %1$s; перезапустите приложение</string>
+	<string name="said_tiles_not_kept">Не удаётся сохранить плитки: %1$s</string>
+	<string name="said_decode_not_rgba8">Не удаётся декодировать %1$s в RGBA8; сохраните его как 8-битный PNG</string>
 	<string name="said_line_says">%1$s, строка %2$s: %3$s</string>
 	<string name="said_no_room_to_copy">для копирования не хватает места</string>
 	<string name="said_not_listed_name">не удаётся прочитать содержимое %1$s</string>

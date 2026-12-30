@@ -425,7 +425,7 @@ final class SoundMaker {
 			stop();
 			silenced.accept(SoundPlayer.Loss.FAILED);
 			tell(List.of(atLine(Said.of(
-					Said.Kind.SOUND_STOPPED, problem))));
+					Said.Kind.SOUND_STOPPED, GlDevice.said(problem)))));
 			return false;
 		}
 		for (int i = 0; i < BLOCK; ++i) {

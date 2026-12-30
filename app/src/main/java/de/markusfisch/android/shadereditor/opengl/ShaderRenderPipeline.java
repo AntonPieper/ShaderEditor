@@ -18,6 +18,7 @@ import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
+import de.markusfisch.android.shadereditor.project.Said;
 
 final class ShaderRenderPipeline {
 	// Lossy: 300 pictures are a few megabytes. WEBP is lossy below 100
@@ -119,15 +120,19 @@ final class ShaderRenderPipeline {
 				thumbnailTexture);
 		int status = device.checkFramebufferStatus(thumbnailFramebuffer);
 		if (message != null) {
-			errors.add(ProjectDiagnostic.error("Thumbnail framebuffer: " +
-					message));
+			errors.add(noThumbnail(GlDevice.said(message)));
 		} else if (status != GLES20.GL_FRAMEBUFFER_COMPLETE) {
-			errors.add(ProjectDiagnostic.error(
-					"Thumbnail framebuffer incomplete: 0x" +
-							Integer.toHexString(status)));
+			errors.add(noThumbnail(Said.of(Said.Kind.GL_INCOMPLETE,
+					"0x" + Integer.toHexString(status))));
 		}
 		device.bindFramebuffer(null);
 		return errors;
+	}
+
+	@NonNull
+	private static ProjectDiagnostic noThumbnail(@NonNull Said why) {
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				Said.of(Said.Kind.THUMBNAIL_NOT_MADE, why), null, 0);
 	}
 
 	void discardContextResources() {

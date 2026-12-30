@@ -187,8 +187,8 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 					stored[i] = little ? Integer.reverseBytes(rgba) : rgba;
 				}
 			} else if (bitmap.getRowBytes() != width * 4) {
-				problems.put(path, Said.reason(
-						"Cannot decode " + path + " to RGBA8"));
+				problems.put(path, Said.of(Said.Kind.DECODE_NOT_RGBA8,
+						path.toString()));
 				return null;
 			} else {
 				// The bytes as stored, unlike getPixels(), which converts to

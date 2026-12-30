@@ -63,7 +63,8 @@ final class SoundTexture {
 		}
 		failed = problem != null;
 		return problem == null ? null
-				: Said.of(Said.Kind.SOUND_NO_SAMPLES, problem);
+				: Said.of(Said.Kind.SOUND_NO_SAMPLES,
+						GlDevice.said(problem));
 	}
 
 	// GL thread. Where there is nothing new, as while the microphone
@@ -82,7 +83,8 @@ final class SoundTexture {
 		failed = problem != null;
 		uploaded = written;
 		return problem == null ? null
-				: Said.of(Said.Kind.SOUND_NO_SAMPLES, problem);
+				: Said.of(Said.Kind.SOUND_NO_SAMPLES,
+						GlDevice.said(problem));
 	}
 
 	@Nullable

@@ -185,9 +185,9 @@ final class PassTarget {
 						Said.of(Said.Kind.TARGET_NOT_DRAWN,
 								size.width() + "x" + size.height(),
 								names(kinds), message != null
-										? message
-										: "framebuffer incomplete: 0x" +
-										Integer.toHexString(status)),
+										? GlDevice.said(message)
+										: Said.of(Said.Kind.GL_INCOMPLETE, "0x" +
+										Integer.toHexString(status))),
 						target.file(), target.line()));
 				return null;
 			}
@@ -206,7 +206,7 @@ final class PassTarget {
 						ProjectDiagnostic.Severity.WARNING,
 						Said.of(Said.Kind.TARGET_NO_MIPMAPS,
 								size.width() + "x" + size.height(),
-								names(kinds), message),
+								names(kinds), GlDevice.said(message)),
 						target.file(), target.line()));
 			}
 		}
