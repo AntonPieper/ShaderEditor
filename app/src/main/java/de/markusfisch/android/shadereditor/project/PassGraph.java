@@ -591,6 +591,9 @@ final class PassGraph {
 			}
 			world = node;
 		}
+		for (Node node : nodes) {
+			warnOfUnreadWorld(node);
+		}
 		if (world == null) {
 			return;
 		}
@@ -659,6 +662,21 @@ final class PassGraph {
 			node.unit = share != null
 					? new RenderPlan.Size(unit(share[0]), unit(share[1]))
 					: new RenderPlan.Size(0, 0);
+		}
+	}
+
+	// A size is only asked, so a pass with world= that nothing reads is not
+	// drawn, and what takes its size is no part of a world.
+	private void warnOfUnreadWorld(Node node) {
+		for (Node of = node.sized; node.perFrame && of != null; of = of.sized) {
+			if (!of.perFrame && of.target() != null &&
+					of.target().world() != null) {
+				diagnostics.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.WARNING, Said.of(
+								Said.Kind.WORLD_UNREAD, of.file.toString()),
+						node.target().file(), node.target().line()));
+				return;
+			}
 		}
 	}
 

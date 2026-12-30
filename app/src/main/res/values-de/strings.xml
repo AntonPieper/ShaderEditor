@@ -1833,6 +1833,7 @@
 	<string name="said_world_large">world=%1$s ist zu groß, eine Seite hat höchstens %2$s Pixel</string>
 	<string name="said_world_highp">Die Welt dieses Shaders ist %2$s Pixel lang, und ohne highp kann %1$s 16 Bit haben und bei 32767 enden; deklariere es als uniform highp ivec2 %1$s;</string>
 	<string name="said_world_twice">%1$s sagt schon in Zeile %2$s world=, und ein Shader hat nur eine Welt</string>
+	<string name="said_world_unread">%1$s sagt world=, aber nichts liest die Datei, also wird sie nicht gezeichnet und dieser Pass ist nicht Teil ihrer Welt: Gib einem gezeichneten Pass einen Input davon</string>
 	<string name="said_world_step">Das Fenster würde um %1$s Pixel auf einmal rücken, damit dieser Pass um ganze rückt, und 32 ist das Höchste: schreib einen Maßstab wie 0.5, 0.25 oder 0.125</string>
 	<string name="said_world_step_axis">Das Fenster würde um %1$s Pixel auf einmal rücken, damit dieser Pass in %2$s um ganze rückt, und 32 ist das Höchste: schreib einen Maßstab wie 0.5x0.25 oder 0.25x0.125</string>
 	<string name="said_world_whole">Das Fenster rückt um %1$s Pixel, damit die kleineren Pässe seiner Größe um ganze rücken: size= und world= brauchen Vielfache von %1$s</string>
