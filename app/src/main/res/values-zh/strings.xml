@@ -1795,6 +1795,7 @@
 	<string name="said_world_large">world=%1$s 过大，每边最多 %2$s 像素</string>
 	<string name="said_world_highp">此着色器的世界长 %2$s 像素；不写 highp 时 %1$s 可能只有 16 位，到 32767 为止；请声明为 uniform highp ivec2 %1$s;</string>
 	<string name="said_world_twice">%1$s 第 %2$s 行已写了 world=，一个着色器只有一个世界</string>
+	<string name="said_world_unread">%1$s 写了 world=，但没有任何通道读取它，所以它不会被绘制，此通道也不属于它的世界：请在某个会绘制的通道中把它作为输入</string>
 	<string name="said_world_step">要让本通道按整像素移动，窗口须一次移动 %1$s 像素，而上限为 32：请写 0.5、0.25 或 0.125 之类的 scale</string>
 	<string name="said_world_step_axis">要让本通道在 %2$s 方向按整像素移动，窗口须一次移动 %1$s 像素，而上限为 32：请写 0.5x0.25 或 0.25x0.125 之类的 scale</string>
 	<string name="said_world_whole">窗口每次移动 %1$s 像素，使沿用其尺寸的较小通道按整像素移动：size= 与 world= 须为 %1$s 的倍数</string>

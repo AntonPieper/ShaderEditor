@@ -1222,7 +1222,8 @@ public class WorldTest {
 
 	// What a pass with where= or fps= drew it must draw anew once the window
 	// went on: in the world, as nothing of it is moved, and with where= also
-	// outside, as what it shows went on.
+	// outside, as what it shows went on. One that is read with
+	// frame=previous is moved, so where= holds in that frame too.
 	@Test
 	public void aMoveDrawsAllOfAPassWithoutAPast() {
 		var cells = pass("size=16x16 world=64x64 window=\"eye.frag\"",
@@ -1237,6 +1238,9 @@ public class WorldTest {
 						"out highp uvec2 corner;",
 						"void main() { corner = uvec2(time); }"),
 				"cells.frag", cells, "busy.frag", busy,
+				"past.frag", pass("size=\"cells.frag\" where=\"busy.frag\"",
+						Format.RGBA8, "", input("self frame=previous", "before",
+								Format.RGBA8)),
 				"inside.frag", pass("size=\"cells.frag\" where=\"busy.frag\"",
 						Format.RGBA8, "", input("\"cells.frag\"", "cells",
 								Format.RGBA8)),
@@ -1247,6 +1251,7 @@ public class WorldTest {
 						"#pragma se pass where=\"busy.frag\"",
 						input("\"inside.frag\"", "inside", Format.RGBA8),
 						input("\"held.frag\"", "held", Format.RGBA8),
+						input("\"past.frag\"", "past", Format.RGBA8),
 						"out vec4 color;", "void main() { color = vec4(0); }")),
 				ALL);
 		engine.resize(16, 16);
@@ -1262,6 +1267,9 @@ public class WorldTest {
 						engine.draws(file).get(0).uniforms().get(
 								Tiles.AREA)[2], 0);
 			}
+			assertEquals("past" + i, i == 0 ? 0f : 1f,
+					engine.draws("past.frag").get(0).uniforms().get(
+							Tiles.AREA)[2], 0);
 			assertEquals("held" + i, i == 0 || i == 2 ? 1 : 0,
 					engine.draws("held.frag").size());
 		}

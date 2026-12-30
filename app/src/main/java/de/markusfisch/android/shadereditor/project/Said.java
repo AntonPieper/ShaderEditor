@@ -958,6 +958,9 @@ public record Said(Kind kind, List<Object> values) {
 				"uniform highp ivec2 %1$s;"),
 		WORLD_TWICE("%1$s says world= on line %2$s already, and a shader " +
 				"has one"),
+		WORLD_UNREAD("%1$s says world=, but nothing reads it, so it is not " +
+				"drawn and this pass is no part of its world: give a pass " +
+				"that is drawn an input of it"),
 		WORLD_STEP("The window would move by %1$s pixels at once so that " +
 				"this pass moves by whole ones, and 32 is the most: " +
 				"write a scale such as 0.5, 0.25 or 0.125"),

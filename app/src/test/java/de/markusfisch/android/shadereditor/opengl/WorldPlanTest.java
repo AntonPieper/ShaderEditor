@@ -177,6 +177,44 @@ public class WorldPlanTest {
 						small("size=\"cells.frag\" scale=1x0.5")));
 	}
 
+	// Its size is only asked, so without a reader the world is not drawn.
+	@Test
+	public void aWorldThatNothingReadsIsSaidAtTheSizeThatNamesIt() {
+		var preparation = TestProjects.prepare(
+				"main.frag", "#version 300 es\n" +
+						"#pragma se input \"small.frag\"\n" +
+						"uniform sampler2D small;\nout vec4 color;\n" +
+						"void main() { color = texelFetch(small, ivec2(0), 0); }",
+				"mid.frag", small("size=\"cells.frag\""),
+				"small.frag", small("size=\"mid.frag\" scale=0.5"),
+				"cells.frag", cells("size=64x32 world=1024x512 " +
+						"window=\"eye.frag\""),
+				"eye.frag", EYE);
+		assertNull(preparation.plan().world());
+		var said = preparation.diagnostics();
+		assertEquals(said.toString(), 1, said.size());
+		assertEquals(ProjectDiagnostic.Severity.WARNING,
+				said.get(0).severity());
+		assertTrue(said.toString(),
+				said.get(0).message().contains("cells.frag"));
+		assertEquals("small.frag", said.get(0).file().toString());
+		assertEquals(2, said.get(0).line());
+	}
+
+	// The world that is drawn may take its size from one that is not.
+	@Test
+	public void aPartOfTheDrawnWorldIsNotToldOfAnotherThatNothingReads() {
+		var preparation = prepare(cells("size=\"far.frag\" " +
+						"world=1024x512 window=\"eye.frag\""),
+				small("size=\"cells.frag\" scale=0.125"),
+				"far.frag", cells("size=64x32 world=1024x512 " +
+						"window=\"eye.frag\""));
+		assertTrue(preparation.diagnostics().toString(),
+				preparation.diagnostics().isEmpty());
+		var plan = preparation.plan();
+		assertEquals(find(plan, "cells.frag"), plan.world().pass());
+	}
+
 	@Test
 	public void aShaderWithoutAWorldHasNone() {
 		assertNull(prepare(cells("size=64x32"),
