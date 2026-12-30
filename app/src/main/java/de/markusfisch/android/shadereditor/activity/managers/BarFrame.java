@@ -78,6 +78,8 @@ public final class BarFrame implements Frame {
 	};
 	@NonNull
 	private CharSequence name = "";
+	@Nullable
+	private CharSequence tapped;
 	// Two projects may have files of one name.
 	@Nullable
 	private Object shown;
@@ -417,7 +419,9 @@ public final class BarFrame implements Frame {
 		line.setOwn(own, unsaved);
 		if (!now.toString().contentEquals(this.name)) {
 			this.name = now;
-			sheet.atRest(() -> sheet.setName(this.name));
+			// With the actions below, also while the sheet moves.
+			sheet.setName(this.name);
+			nameBar();
 		}
 		Object id = sheet.content().id();
 		if (!Objects.equals(id, shown)) {
@@ -425,11 +429,29 @@ public final class BarFrame implements Frame {
 			extraKeysManager.tools().textChanged();
 			sheet.content().readSeen(sheet::atRest);
 			// Before the sheet opens, so that nothing on it moves then.
-			// Another file's line goes at once.
-			refresh();
+			// Another file's line goes at once, and its actions.
+			sheet.content().refresh();
 			readDescription();
 		}
 		showState();
+	}
+
+	@Override
+	public void showTapped(@Nullable CharSequence name) {
+		tapped = name;
+		extraKeysManager.setNamesAnother(name != null);
+		nameBar();
+	}
+
+	// The bar names what is tapped from the tap on; the sheet, whose
+	// actions take the open file, goes on naming that one.
+	private void nameBar() {
+		sheet.atRest(() -> sheet.setBarName(barName()));
+	}
+
+	@NonNull
+	private CharSequence barName() {
+		return tapped != null ? tapped : name;
 	}
 
 	@Override
@@ -450,7 +472,7 @@ public final class BarFrame implements Frame {
 		line.setBuilding(building);
 		if (building && opened && !line.isUnseen()) {
 			// With the name, which may have changed at the tap.
-			statusbar.announceForAccessibility(name + ", " +
+			statusbar.announceForAccessibility(barName() + ", " +
 					activity.getString(R.string.tuning_building));
 		}
 	}

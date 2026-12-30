@@ -22,6 +22,8 @@ import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Naming;
@@ -66,6 +68,8 @@ final class FileRow {
 	// The name in the bar, which has the menu where there is no row.
 	@Nullable
 	private View name;
+	// The bar names a shader still read: no menu of the open file there.
+	private boolean namesAnother;
 
 	FileRow(@NonNull View root) {
 		row = root.findViewById(R.id.file_row);
@@ -102,7 +106,7 @@ final class FileRow {
 	void setName(@NonNull View name) {
 		this.name = name;
 		name.setOnLongClickListener(v -> {
-			if (!alone() || !showMenu(v, entries.get(0).path())) {
+			if (!nameHasMenu() || !showMenu(v, entries.get(0).path())) {
 				return false;
 			}
 			// The finger still down does not pull the sheet.
@@ -135,9 +139,28 @@ final class FileRow {
 		return entries.size() == 1 && !adds;
 	}
 
+	// Whether the name in the bar has the menu of the one file.
+	private boolean nameHasMenu() {
+		return alone() && !namesAnother;
+	}
+
+	void setNamesAnother(boolean another) {
+		namesAnother = another;
+		if (another && atName) {
+			dismissMenu();
+		}
+		setNameHeld();
+	}
+
+	private void setNameHeld() {
+		if (name != null) {
+			name.setLongClickable(nameHasMenu() && entries.get(0).menu());
+		}
+	}
+
 	@NonNull
 	private List<Act> nameActs() {
-		return alone() ? flat(entries.get(0).path()) : List.of();
+		return nameHasMenu() ? flat(entries.get(0).path()) : List.of();
 	}
 
 	@NonNull
@@ -199,9 +222,7 @@ final class FileRow {
 				}
 			}
 		}
-		if (name != null) {
-			name.setLongClickable(alone() && entries.get(0).menu());
-		}
+		setNameHeld();
 		if (selected > -1 && (!same || selected != selected(was))) {
 			// Also one that scrolled out of the row.
 			list.scrollToPosition(selected);
@@ -224,7 +245,7 @@ final class FileRow {
 	boolean menuKey(@NonNull KeyEvent event) {
 		int at = selected(entries);
 		// Find and the keyboard hide the name.
-		boolean alone = alone() && name != null && name.isShown();
+		boolean alone = nameHasMenu() && name != null && name.isShown();
 		if (!shows() && !alone || at < 0 || !entries.get(at).menu()) {
 			return false;
 		}
@@ -290,6 +311,28 @@ final class FileRow {
 	}
 
 	private final class Files extends RecyclerView.Adapter<Holder> {
+		// A file keeps its view as others come and go: one newly selected
+		// is said again by a screen reader. "+" is 0.
+		private final Map<ProjectPath, Long> ids = new HashMap<>();
+
+		private Files() {
+			setHasStableIds(true);
+		}
+
+		@Override
+		public long getItemId(int position) {
+			if (position == entries.size()) {
+				return 0;
+			}
+			ProjectPath path = entries.get(position).path();
+			Long id = ids.get(path);
+			if (id == null) {
+				id = ids.size() + 1L;
+				ids.put(path, id);
+			}
+			return id;
+		}
+
 		@Override
 		public int getItemCount() {
 			return entries.size() + (adds ? 1 : 0);

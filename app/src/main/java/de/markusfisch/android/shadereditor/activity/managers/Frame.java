@@ -28,6 +28,14 @@ public interface Frame extends PassesSheet.Line {
 	void showOpen(@Nullable CharSequence name, @Nullable CharSequence line,
 			@NonNull List<String> shorter, boolean unsaved);
 
+	/**
+	 * Name a shader tapped, which is read, over what is open, null for
+	 * none. Only where the name stands alone: what can be done with what
+	 * is open stays named as that is.
+	 */
+	default void showTapped(@Nullable CharSequence name) {
+	}
+
 	/** Set the frame rate, null for none; any thread. */
 	void setFrameRate(@Nullable String frameRate);
 

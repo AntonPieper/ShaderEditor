@@ -782,7 +782,7 @@ public record Said(Kind kind, List<Object> values) {
 		WHOLE_FORMAT("format=%1$s: the type of the out variable says that " +
 				"alone, uint, uvec2 or uvec4; remove it"),
 		WRITE_SCALE("Invalid scale=%1$s, write a decimal number such as " +
-				"scale=0.5"),
+				"scale=0.5, or width by height as scale=0.5x0.25"),
 		SCALE_DIGITS("scale=%1$s has more than six digits after the decimal " +
 				"point"),
 		SCALE_RANGE("scale=%1$s must be greater than 0 and at most 1, use " +

@@ -216,6 +216,45 @@ public class WorldPlanTest {
 	}
 
 	@Test
+	public void aStepOfBothSharesBlamesNeitherAxis() {
+		var preparation = prepare(cells(
+				"size=64x32 world=128x64 window=\"eye.frag\""),
+				small("scale=0.2x0.0625 size=\"cells.frag\""));
+		assertError("by 80 pixels at once so that this pass moves by whole " +
+				"ones, and 32", "small.frag", 2, preparation);
+	}
+
+	@Test
+	public void aPassOnlyNamedHasWholePixelsToo() {
+		// 25 is 12 at half and 4 at two fifths of that, not 5.
+		assertError("moves by 10 pixels", "cells.frag", 2, prepare(
+				cells("size=25x25 world=300x300 window=\"eye.frag\""),
+				small("scale=0.4 size=\"half.frag\""), "half.frag",
+				small("scale=0.5 size=\"cells.frag\"")));
+	}
+
+	@Test
+	public void aPassOnlyNamedNeedNotMoveByWholePixels() {
+		// 5x40 and 2x16, both whole, named a tenth and drawn 0.4 of it.
+		assertEquals(25, prepare(cells(
+						"size=50x400 world=200x800 window=\"eye.frag\""),
+				small("scale=0.4 size=\"half.frag\""), "half.frag",
+				small("scale=0.1 size=\"cells.frag\"")).plan().world().step());
+		assertEquals(10, prepare(cells(
+						"size=400x160 world=1200x320 window=\"eye.frag\""),
+				small("scale=0.4 size=\"half.frag\""), "half.frag",
+				small("scale=0.25 size=\"cells.frag\"")).plan().world().step());
+	}
+
+	@Test
+	public void theWorldMayTakeItsSizeFromAnotherPass() {
+		assertEquals(2, prepare(cells(
+						"size=\"land.frag\" world=128x64 window=\"eye.frag\""),
+				small("scale=0.5 size=\"cells.frag\""), "land.frag",
+				small("size=64x32")).plan().world().step());
+	}
+
+	@Test
 	public void aShaderWithoutAWorldHasNone() {
 		assertNull(prepare(cells("size=64x32"),
 				small("scale=0.5 size=\"cells.frag\"")).plan().world());

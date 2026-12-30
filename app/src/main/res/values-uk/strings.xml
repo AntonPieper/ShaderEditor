@@ -914,7 +914,7 @@
 	<string name="number_quality_label">Частка екрана</string>
 	<string name="number_size_label">Частка або пікселі</string>
 	<string name="number_quality_range" formatted="false">Від 0.01 до 2, наприклад 0.4, 40 % або 2/5</string>
-	<string name="number_size_range" formatted="false">До 1, наприклад 0.4, 40 % або 2/5, або в пікселях: 432x960</string>
+	<string name="number_size_range" formatted="false">До 1: 0.4, 40 %, 2/5, 0.5x0.25 або пікселі 432x960</string>
 	<string name="number_too_large">%1$d × %2$d більше за %3$d — максимум цього пристрою</string>
 	<string name="number_set">Задати</string>
 	<string name="number_other">Інше…</string>
@@ -1841,7 +1841,7 @@
 	<string name="said_choice_twice">Варіант %1$s указано двічі, варіант запам’ятовується за словом</string>
 	<string name="said_choices_two">choices= потрібно щонайменше два, напишіть choices=\"Street, Neon\"</string>
 	<string name="said_whole_format">format=%1$s: це задає сам тип out-змінної, uint, uvec2 або uvec4; приберіть</string>
-	<string name="said_write_scale">Неприпустиме scale=%1$s, напишіть десяткове число, наприклад scale=0.5</string>
+	<string name="said_write_scale">Неприпустиме scale=%1$s, напишіть десяткове число, наприклад scale=0.5, або ширину на висоту, наприклад scale=0.5x0.25</string>
 	<string name="said_scale_digits">у scale=%1$s більше шести знаків після крапки</string>
 	<string name="said_scale_range">scale=%1$s має бути більше 0 і не більше 1, для інших розмірів використовуйте size=WIDTHxHEIGHT</string>
 	<string name="said_write_size">Неприпустиме size=%1$s, напишіть size=WIDTHxHEIGHT, наприклад size=256x256, або прохід, чий розмір береться, size=\"matter.frag\"</string>

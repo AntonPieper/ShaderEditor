@@ -47,6 +47,7 @@ import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -359,16 +360,24 @@ public final class ProjectFileManager {
 			asks(path);
 			listener.onOpening(new Opening(key, path,
 					file != null && key.equals(this.key)
-							? file.called(path) : told(path.toString())));
+							? file.called(path) : told(key, path.toString())));
 		} else {
 			replaces();
 		}
 		open(key, path, single, true, null);
 	}
 
-	// Of a project not read yet: a main file as its folder, as a row.
+	// Of a project not read yet: a main file as its folder, as a row, or,
+	// in no folder, as the list of recents calls its place.
 	@NonNull
-	private static String told(@NonNull String path) {
+	private String told(@NonNull String key, @NonNull String path) {
+		if (path.equals(ProjectManifest.MAIN.toString()) &&
+				!holds.projects().isLibrary(key)) {
+			String name = holds.projects().shownName(key);
+			if (name != null && !name.isEmpty()) {
+				return name;
+			}
+		}
 		return PathName.is(path)
 				? path.substring(PathName.start(path), PathName.end(path))
 				: path;

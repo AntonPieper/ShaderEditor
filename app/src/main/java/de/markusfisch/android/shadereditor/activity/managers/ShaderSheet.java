@@ -502,8 +502,13 @@ final class ShaderSheet {
 		path.setWay(((View) sheet.getParent()).getHeight() - peek);
 	}
 
-	void setName(@NonNull CharSequence text) {
+	/** Take the name in the bar, which may be of a shader still read. */
+	void setBarName(@NonNull CharSequence text) {
 		barName.setName(text);
+	}
+
+	/** Take the name of what is open, over what can be done with it. */
+	void setName(@NonNull CharSequence text) {
 		name.setName(text);
 		((TextView) list.findViewById(R.id.list_name)).setText(text);
 	}

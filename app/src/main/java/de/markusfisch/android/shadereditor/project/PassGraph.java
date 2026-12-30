@@ -628,18 +628,8 @@ final class PassGraph {
 				continue;
 			}
 			HostDirective.Target line = node.target();
-			// One step for both axes.
-			for (long[] axis : share) {
-				long next = step / gcd(step, axis[1]) * axis[1];
-				if (next > MAX_STEP) {
-					error(line.file(), line.line(),
-							Arrays.equals(share[0], share[1])
-									? Said.of(Said.Kind.WORLD_STEP, next)
-									: Said.of(Said.Kind.WORLD_STEP_AXIS, next,
-									axis == share[0] ? "x" : "y"));
-					return;
-				}
-				step = (int) next;
+			if (!widen(node)) {
+				return;
 			}
 			if (node.levels() > 1 && node.history) {
 				error(line.file(), line.line(),
@@ -659,9 +649,25 @@ final class PassGraph {
 				}
 			}
 		}
-		if (problem == null && (size.width() % step | size.height() % step |
-				whole.width() % step | whole.height() % step) != 0) {
-			problem = Said.of(Said.Kind.WORLD_WHOLE, step);
+		// A pass only named on the way has a whole size, though it never
+		// moves.
+		long need = step;
+		for (Node node : nodes) {
+			// Above the world there is no share of it.
+			for (Node of = problem == null && node != world &&
+					share(node) != null ? node.sized : null;
+					of != null && of != world; of = of.sized) {
+				long[][] share = share(of);
+				if ((size.width() % share[0][1] |
+						size.height() % share[1][1]) != 0) {
+					need = lcm(need, lcm(share[0][1], share[1][1]));
+				}
+			}
+		}
+		if (problem == null && (need != step || (size.width() % step |
+				size.height() % step | whole.width() % step |
+				whole.height() % step) != 0)) {
+			problem = Said.of(Said.Kind.WORLD_WHOLE, need);
 		}
 		if (problem != null) {
 			error(said.file(), said.line(), problem);
@@ -673,6 +679,29 @@ final class PassGraph {
 					? new RenderPlan.Size(unit(share[0]), unit(share[1]))
 					: new RenderPlan.Size(0, 0);
 		}
+	}
+
+	// One step for both axes, widened so that node moves by whole pixels.
+	// Says where no step does; an axis is blamed only where it alone does it.
+	private boolean widen(Node node) {
+		long[][] share = share(node);
+		long x = lcm(step, share[0][1]);
+		long y = lcm(step, share[1][1]);
+		long next = lcm(x, share[1][1]);
+		if (next <= MAX_STEP) {
+			step = (int) next;
+			return true;
+		}
+		error(node.target().file(), node.target().line(),
+				(x > MAX_STEP) == (y > MAX_STEP)
+						? Said.of(Said.Kind.WORLD_STEP, next)
+						: Said.of(Said.Kind.WORLD_STEP_AXIS, next,
+						x > MAX_STEP ? "x" : "y"));
+		return false;
+	}
+
+	private static long lcm(long a, long b) {
+		return a / gcd(a, b) * b;
 	}
 
 	// A size is only asked, so a pass with world= that nothing reads is not
