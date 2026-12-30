@@ -36,6 +36,7 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -230,6 +231,30 @@ public class UpdateMergeTest {
 		assertEquals(decided, read(FILE));
 		assertTrue(read(FILE).contains("return 0.5;"));
 		Screens.until("the bar goes", () -> !bar());
+	}
+
+	// Both read lib/noise/noise.glsl in the row, alike to the eye.
+	@Test
+	public void theRowHasTheFileThatWaitsOnce() throws IOException {
+		runsTheLibrary();
+		decide();
+		Screens.until("the folder's files", () -> row().contains(
+				"Sun/shader-project.json"));
+		assertTrue(row().contains(HIDDEN));
+		assertFalse(row().contains(FILE));
+	}
+
+	// The paths of the files in the row over the code.
+	private List<String> row() {
+		Object keys = ReflectionHelpers.getField(ReflectionHelpers.getField(
+				screen.get(), "frame"), "extraKeysManager");
+		List<Object> entries = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(keys, "files"), "entries");
+		List<String> paths = new ArrayList<>();
+		for (Object entry : entries) {
+			paths.add(ReflectionHelpers.getField(entry, "path").toString());
+		}
+		return paths;
 	}
 
 	@Test

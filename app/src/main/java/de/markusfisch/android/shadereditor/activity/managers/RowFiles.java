@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.navigation.ProjectRow;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -132,7 +133,7 @@ final class RowFiles {
 		follow(project, path);
 		List<ProjectPath> opened = project.row();
 		if (files.isEmpty()) {
-			name(opened);
+			name(once(opened, path));
 		} else {
 			Set<ProjectPath> inside = new HashSet<>(files);
 			List<ProjectPath> all = new ArrayList<>(files);
@@ -141,7 +142,7 @@ final class RowFiles {
 					all.add(one);
 				}
 			}
-			name(all);
+			name(once(all, path));
 		}
 		if (!reading) {
 			ask(project);
@@ -159,6 +160,28 @@ final class RowFiles {
 					can != null && (can.write() || can.own() || selected)));
 		}
 		return entries;
+	}
+
+	// While a file of a copy waits to be merged, the text that waits stands
+	// for it: two of one name, alike to the eye, hid which has the conflict.
+	// The file in the editor stays.
+	@NonNull
+	private static List<ProjectPath> once(@NonNull List<ProjectPath> paths,
+			@NonNull ProjectPath shown) {
+		Set<ProjectPath> waiting = new HashSet<>();
+		for (ProjectPath path : paths) {
+			if (HalfUpdate.copyOf(path) != null) {
+				waiting.add(HalfUpdate.target(path));
+			}
+		}
+		waiting.remove(shown);
+		List<ProjectPath> once = new ArrayList<>(paths);
+		for (int i = once.size(); i-- > 0; ) {
+			if (waiting.contains(once.get(i))) {
+				once.remove(i);
+			}
+		}
+		return once;
 	}
 
 	/**
