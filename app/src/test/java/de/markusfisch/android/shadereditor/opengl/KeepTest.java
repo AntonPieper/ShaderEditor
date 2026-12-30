@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -59,6 +60,7 @@ public class KeepTest extends StateFixture {
 		};
 		// Nothing can be written, but a rename needs no room.
 		private boolean full;
+		private long free;
 		private int writes;
 		private KeptStore.Since since;
 		private int reads;
@@ -70,6 +72,16 @@ public class KeepTest extends StateFixture {
 		@Override
 		public boolean isReadOnly() {
 			return readOnly;
+		}
+
+		@Override
+		public int running() {
+			return 1;
+		}
+
+		@Override
+		public boolean lacks(long bytes) {
+			return full && free < bytes;
 		}
 
 		@Override
@@ -747,6 +759,39 @@ public class KeepTest extends StateFixture {
 		assertThrows(IOException.class, () -> keep.goBack(way, 1));
 		assertEquals(turn, keep.turn());
 		assertArrayEquals(new byte[]{2}, keep.get("a\n"));
+	}
+
+	@Test
+	public void aStateNeverWrittenSaysHowMuchRoomItLacks() throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		storage.full = true;
+		take(keep, new byte[]{1, 2, 3});
+		var lacking = assertThrows(KeptStore.NoRoom.class,
+				() -> keep.pin(1, Set.of("a\n"), "Pond"));
+		assertEquals(3, lacking.bytes);
+	}
+
+	// What waits is compared with what is free.
+	@Test
+	public void aWorldLargerThanTheRoomLacksRoom() throws Exception {
+		var keep = new Keep(storage);
+		keep.load(List.of());
+		storage.full = true;
+		storage.free = 40 << 20;
+		take(keep, new byte[60 << 20]);
+		assertEquals(60 << 20, assertThrows(KeptStore.NoRoom.class,
+				() -> keep.pin(1, Set.of("a\n"), "Pond")).bytes);
+	}
+
+	@Test
+	public void whatCannotBeReadIsNotForLackOfRoom() throws Exception {
+		var keep = new Keep(storage);
+		storage.unreadable = true;
+		storage.full = true;
+		keep.load(List.of());
+		assertFalse(assertThrows(IOException.class, () -> keep.pin(1,
+				Set.of("a\n"), "Pond")) instanceof KeptStore.NoRoom);
 	}
 
 	@Test
