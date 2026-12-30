@@ -43,7 +43,7 @@ public final class ProviderDocuments {
 		try {
 			file = path != null ? files.find(path) : files.root();
 		} catch (IOException e) {
-			throw refused(id, e.getMessage());
+			throw refused(id, why(e));
 		}
 		if (file == null) {
 			throw refused(id, "there is no such document");
@@ -172,7 +172,7 @@ public final class ProviderDocuments {
 				}
 			}
 		} catch (IOException e) {
-			throw refused(id, e.getMessage());
+			throw refused(id, why(e));
 		}
 		throw refused(id, "it is outside the user files");
 	}
@@ -182,6 +182,13 @@ public final class ProviderDocuments {
 		if (change instanceof ProjectStore.Refused refused) {
 			throw refused(id, refused.reason());
 		}
+	}
+
+	/** Why, for another app: without the place in the app's storage. */
+	public static String why(IOException e) {
+		Said system = Said.system(e);
+		return (system != null ? system
+				: Said.of(Said.Kind.SYSTEM_FAILED)).english();
 	}
 
 	private static FileNotFoundException refused(String id, String reason) {

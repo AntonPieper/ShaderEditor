@@ -116,17 +116,17 @@ public class UserFilesProvider extends DocumentsProvider {
 			throw new FileNotFoundException(documentId + ": it is a folder");
 		}
 		int access = ParcelFileDescriptor.parseMode(mode);
-		if (access == ParcelFileDescriptor.MODE_READ_ONLY) {
-			return ParcelFileDescriptor.open(file, access);
-		}
 		String parentId = ProviderDocuments.parent(documentId);
 		try {
+			if (access == ParcelFileDescriptor.MODE_READ_ONLY) {
+				return ParcelFileDescriptor.open(file, access);
+			}
 			return ParcelFileDescriptor.open(file, access,
 					new Handler(Looper.getMainLooper()),
 					e -> notifyChildren(parentId));
 		} catch (IOException e) {
 			throw new FileNotFoundException(documentId + ": " +
-					e.getMessage());
+					ProviderDocuments.why(e));
 		}
 	}
 
@@ -185,7 +185,8 @@ public class UserFilesProvider extends DocumentsProvider {
 		if (documents == null) {
 			File dir = getUserFilesDir(context());
 			if (!dir.isDirectory() && !dir.mkdirs()) {
-				throw new FileNotFoundException("cannot create " + dir);
+				throw new FileNotFoundException(
+						"cannot create the folder of the user files");
 			}
 			documents = new ProviderDocuments(dir);
 		}
