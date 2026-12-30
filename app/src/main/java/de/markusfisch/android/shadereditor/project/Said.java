@@ -970,8 +970,8 @@ public record Said(Kind kind, List<Object> values) {
 		WORLD_WHOLE("The window moves by %1$s pixels, so that the smaller " +
 				"passes of its size move by whole ones: size= and " +
 				"world= need multiples of %1$s"),
-		WORLD_NAMED("%1$s, which another pass takes its size from, is not " +
-				"a whole number of pixels: size= needs multiples of %2$s"),
+		WORLD_NAMED("%1$s, which another pass takes its size from, has to " +
+				"be a whole number of pixels: size= needs multiples of %2$s"),
 		WINDOW_PASS("window= needs another pass of one pixel, size=1x1, " +
 				"with one output, out highp uvec2: the lower left corner. " +
 				"%1$s is none"),

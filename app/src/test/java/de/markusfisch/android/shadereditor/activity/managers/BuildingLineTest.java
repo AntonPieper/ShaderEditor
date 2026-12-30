@@ -621,6 +621,46 @@ public class BuildingLineTest {
 		assertEquals("", message());
 	}
 
+	// The engine's order: "no room" is of the build, what is kept is last.
+	@Test
+	public void noRoomIsSaidAfterTheWindowWaits() {
+		full();
+		report(notRead());
+		assertSaysWaits();
+		after(10_000);
+		report(noRoom(), notRead());
+		assertSaysNoRoom();
+	}
+
+	@Test
+	public void noRoomIsNotHiddenByAPartThatStillWaits() {
+		full();
+		report(notRead());
+		after(10_000);
+		report(noRoom(), notRead());
+		assertSaysNoRoom();
+	}
+
+	@Test
+	public void eachReasonIsSaidOnceWhileAPartComesAndGoes() {
+		full();
+		report(noRoom());
+		assertSaysNoRoom();
+		after(10_000);
+		for (int i = 0; i < 4; ++i) {
+			report(noRoom(), notRead());
+			if (i == 0) {
+				assertSaysWaits();
+			} else {
+				assertEquals("", message());
+			}
+			after(10_000);
+			report(noRoom());
+			assertEquals("", message());
+			after(10_000);
+		}
+	}
+
 	private static ProjectDiagnostic notRead() {
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 				Said.of(Said.Kind.WORLD_NOT_READ),

@@ -25,7 +25,9 @@ import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.BarFrame;
@@ -608,13 +610,12 @@ public class MainActivity extends AppCompatActivity {
 			private ProjectDiagnostic barWarning;
 			// The bar telling it: it stays only while the report holds it.
 			private final ErrorBanner errorBanner = new ErrorBanner();
-			// Why a world's window stops, while reported, and what of it
-			// was said over the picture alone: told in the code is not
+			// Why a world's window stops, while reported, and which reasons
+			// were said over the picture alone: told in the code is not
 			// told there.
-			@Nullable
-			private ProjectDiagnostic stops;
-			@Nullable
-			private ProjectDiagnostic saidOverPicture;
+			private final List<ProjectDiagnostic> stops = new ArrayList<>();
+			private final Set<Said.Kind> saidOverPicture =
+					EnumSet.noneOf(Said.Kind.class);
 
 			@Override
 			public void onFramesPerSecond(int fps) {
@@ -666,8 +667,8 @@ public class MainActivity extends AppCompatActivity {
 					frame.setProblems(List.of());
 					Message.after(null);
 					shownWarnings = List.of();
-					stops = null;
-					saidOverPicture = null;
+					stops.clear();
+					saidOverPicture.clear();
 					lastError = null;
 					errorBanner.hide();
 				});
@@ -698,8 +699,8 @@ public class MainActivity extends AppCompatActivity {
 				engineReport = List.of();
 				lateWarnings = List.of();
 				awaited = false;
-				stops = null;
-				saidOverPicture = null;
+				stops.clear();
+				saidOverPicture.clear();
 			}
 
 			@Override
@@ -738,20 +739,21 @@ public class MainActivity extends AppCompatActivity {
 				}
 				// Once, before anyone is told: all lead to the same text.
 				infoLog = screen.placed(infoLog);
-				stops = null;
+				stops.clear();
+				boolean noRoom = false;
 				for (var diagnostic : infoLog) {
 					Said why = diagnostic.said();
 					if (why != null && (why.kind() == Said.Kind.WORLD_NO_ROOM ||
 							why.kind() == Said.Kind.WORLD_NOT_READ)) {
-						stops = diagnostic;
+						stops.add(diagnostic);
+						noRoom |= why.kind() == Said.Kind.WORLD_NO_ROOM;
 					}
 				}
+				// A build takes "no room" back, and its window says it anew.
 				// What cannot be read may be read, and then not again: said
-				// once all the same.
-				if (stops == null && saidOverPicture != null &&
-						saidOverPicture.said().kind() !=
-								Said.Kind.WORLD_NOT_READ) {
-					saidOverPicture = null;
+				// once a shader.
+				if (!noRoom) {
+					saidOverPicture.remove(Said.Kind.WORLD_NO_ROOM);
 				}
 				var read = screen.placed(lateWarnings);
 				// A build that failed tells none of them.
@@ -854,25 +856,32 @@ public class MainActivity extends AppCompatActivity {
 			// that says why is away: also as Full screen starts.
 			@Override
 			public void onFullScreen() {
-				// Not isUntold: the code, fading out, still shows its mark.
-				if (stops == null || stops.equals(saidOverPicture) ||
-						!frame.fullScreen().isActive() ||
-						!concernsAScreenSeen(stops)) {
+				ProjectDiagnostic stop = null;
+				for (var diagnostic : stops) {
+					// Not isUntold: the code, fading out, still shows its
+					// mark.
+					if (!saidOverPicture.contains(diagnostic.said().kind()) &&
+							concernsAScreenSeen(diagnostic)) {
+						stop = diagnostic;
+						break;
+					}
+				}
+				if (stop == null || !frame.fullScreen().isActive()) {
 					return;
 				}
 				if (warningBar != null) {
 					warningBar.dismiss();
 				}
-				barWarning = stops;
+				barWarning = stop;
 				// Without Details, which lead to the code.
 				warningBar = Message.make(MainActivity.this,
 						getString(R.string.warning_message,
-								SaidWords.line(MainActivity.this, stops)),
+								SaidWords.line(MainActivity.this, stop)),
 						Snackbar.LENGTH_LONG);
 				warningBar.show();
-				saidOverPicture = stops;
+				saidOverPicture.add(stop.said().kind());
 				var known = new ArrayList<>(shownWarnings);
-				known.add(stops);
+				known.add(stop);
 				shownWarnings = known;
 			}
 

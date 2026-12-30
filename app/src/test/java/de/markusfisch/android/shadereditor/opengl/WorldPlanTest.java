@@ -229,7 +229,7 @@ public class WorldPlanTest {
 		// 25 is 12 at half and 4 at two fifths of that, not 5.
 		// The window would move by 5: only size= has to change.
 		assertError("half.frag, which another pass takes its size from, " +
-				"is not a whole number of pixels: size= needs multiples " +
+				"has to be a whole number of pixels: size= needs multiples " +
 				"of 10", "cells.frag", 2, prepare(
 				cells("size=25x25 world=300x300 window=\"eye.frag\""),
 				small("scale=0.4 size=\"half.frag\""), "half.frag",
@@ -250,6 +250,16 @@ public class WorldPlanTest {
 		assertEquals(errors.toString(), 2, errors.size());
 		assertTrue(errors.toString(), errors.toString().contains(
 				"size= and world= need multiples of 5"));
+	}
+
+	@Test
+	public void theSizeAskedForFitsTheNamedPassToo() {
+		// 4 is whole at a quarter; the step alone asks for 10, where 0.25
+		// of it is none.
+		assertError("size= needs multiples of 20", "cells.frag", 2, prepare(
+				cells("size=4x4 world=320x320 window=\"eye.frag\""),
+				small("scale=0.4 size=\"half.frag\""), "half.frag",
+				small("scale=0.25 size=\"cells.frag\"")));
 	}
 
 	@Test
