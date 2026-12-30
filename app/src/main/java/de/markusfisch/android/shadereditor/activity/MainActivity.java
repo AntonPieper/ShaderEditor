@@ -47,6 +47,7 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
@@ -207,6 +208,8 @@ public class MainActivity extends AppCompatActivity {
 		// otherwise.
 		frame.fullScreen().registerBack();
 		frame.fullScreen().setOnShowError(this::showFirstError);
+		frame.fullScreen().setOnStart(() ->
+				Message.whenFree(shaderViewListener::onFullScreen));
 		frame.fullScreen().restore();
 
 		editorFragment.setOnEditPausedListener(text ->
@@ -605,6 +608,13 @@ public class MainActivity extends AppCompatActivity {
 			private ProjectDiagnostic barWarning;
 			// The bar telling it: it stays only while the report holds it.
 			private final ErrorBanner errorBanner = new ErrorBanner();
+			// Why a world's window stops, while reported, and what of it
+			// was said over the picture alone: told in the code is not
+			// told there.
+			@Nullable
+			private ProjectDiagnostic stops;
+			@Nullable
+			private ProjectDiagnostic saidOverPicture;
 
 			@Override
 			public void onFramesPerSecond(int fps) {
@@ -656,6 +666,8 @@ public class MainActivity extends AppCompatActivity {
 					frame.setProblems(List.of());
 					Message.after(null);
 					shownWarnings = List.of();
+					stops = null;
+					saidOverPicture = null;
 					lastError = null;
 					errorBanner.hide();
 				});
@@ -686,6 +698,8 @@ public class MainActivity extends AppCompatActivity {
 				engineReport = List.of();
 				lateWarnings = List.of();
 				awaited = false;
+				stops = null;
+				saidOverPicture = null;
 			}
 
 			@Override
@@ -724,6 +738,16 @@ public class MainActivity extends AppCompatActivity {
 				}
 				// Once, before anyone is told: all lead to the same text.
 				infoLog = screen.placed(infoLog);
+				stops = null;
+				for (var diagnostic : infoLog) {
+					if (diagnostic.said() != null && diagnostic.said().kind() ==
+							Said.Kind.WORLD_NO_ROOM) {
+						stops = diagnostic;
+					}
+				}
+				if (stops == null) {
+					saidOverPicture = null;
+				}
 				var read = screen.placed(lateWarnings);
 				// A build that failed tells none of them.
 				editorFragment.awaitsWarnings(awaited ||
@@ -771,17 +795,27 @@ public class MainActivity extends AppCompatActivity {
 							shown.add(warning);
 						}
 					}
-					// One read late does not take the bar of one that
-					// still holds.
-					ProjectDiagnostic tell = late && warningBar != null &&
-							warningBar.isShownOrQueued() &&
-							infoLog.contains(barWarning) ? null
-							: ProjectDiagnostic.firstToTell(infoLog, shownWarnings,
-									editorFragment::showsErrorMessage);
-					if (tell != null) {
-						tells = () -> tellWarning(tell, shown);
+					if (frame.fullScreen().isActive()) {
+						// Nothing else is said there, so nothing else
+						// counts as told.
+						var known = new ArrayList<>(shownWarnings);
+						known.retainAll(shown);
+						shownWarnings = known;
+						tells = this::onFullScreen;
 					} else {
-						shownWarnings = shown;
+						// One read late does not take the bar of one that
+						// still holds.
+						ProjectDiagnostic tell = late && warningBar != null &&
+								warningBar.isShownOrQueued() &&
+								infoLog.contains(barWarning) ? null
+								: ProjectDiagnostic.firstToTell(infoLog,
+										shownWarnings,
+										editorFragment::showsErrorMessage);
+						if (tell != null) {
+							tells = () -> tellWarning(tell, shown);
+						} else {
+							shownWarnings = shown;
+						}
 					}
 				}
 				Message.after(tells);
@@ -807,13 +841,44 @@ public class MainActivity extends AppCompatActivity {
 				screen.onShaderLoading(source);
 			}
 
+			// The window stops under the finger, and the line in the code
+			// that says why is away: also as Full screen starts.
+			@Override
+			public void onFullScreen() {
+				// Not isUntold: the code, fading out, still shows its mark.
+				if (stops == null || stops.equals(saidOverPicture) ||
+						!frame.fullScreen().isActive() ||
+						!concernsAScreenSeen(stops)) {
+					return;
+				}
+				if (warningBar != null) {
+					warningBar.dismiss();
+				}
+				barWarning = stops;
+				// Without Details, which lead to the code.
+				warningBar = Message.make(MainActivity.this,
+						getString(R.string.warning_message,
+								SaidWords.line(MainActivity.this, stops)),
+						Snackbar.LENGTH_LONG);
+				warningBar.show();
+				saidOverPicture = stops;
+				var known = new ArrayList<>(shownWarnings);
+				known.add(stops);
+				shownWarnings = known;
+			}
+
 			// Marked by now, of another file or seen by nobody: the next
 			// report tells.
 			private boolean isUntold(@NonNull ProjectDiagnostic problem) {
+				return concernsAScreenSeen(problem) &&
+						!editorFragment.showsErrorMessage(problem);
+			}
+
+			// Of what is open, and somebody is there to see it.
+			private boolean concernsAScreenSeen(
+					@NonNull ProjectDiagnostic problem) {
 				return getLifecycle().getCurrentState().isAtLeast(
-						Lifecycle.State.STARTED) &&
-						!editorFragment.showsErrorMessage(problem) &&
-						screen.isAbout(problem);
+						Lifecycle.State.STARTED) && screen.isAbout(problem);
 			}
 
 			private void tellError(@NonNull ProjectDiagnostic error) {
