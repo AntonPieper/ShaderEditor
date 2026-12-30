@@ -177,7 +177,7 @@ public class HostDirectivesTest {
 	@Test
 	public void parsesEveryTargetProperty() {
 		Target scaled = target("scale=0.5 present=linear");
-		assertEquals(0.5, scaled.scale(), 0);
+		assertEquals(0.5, scaled.scale().x(), 0);
 		assertNull(scaled.width());
 		assertEquals(Filter.LINEAR, scaled.present());
 		Target sized = target("size=320x200 present=nearest");
@@ -185,8 +185,8 @@ public class HostDirectivesTest {
 		assertEquals(320, (int) sized.width());
 		assertEquals(200, (int) sized.height());
 		assertEquals(Filter.NEAREST, sized.present());
-		assertEquals(1.0, target("scale=1").scale(), 0);
-		assertEquals(0.25, target("scale=.25").scale(), 0);
+		assertEquals(1.0, target("scale=1").scale().x(), 0);
+		assertEquals(0.25, target("scale=.25").scale().x(), 0);
 	}
 
 	@Test
@@ -453,11 +453,35 @@ public class HostDirectivesTest {
 		assertError("six digits",
 				"#pragma se pass scale=1.00000000000000001");
 		assertError("at most 1", "#pragma se pass scale=1.000001");
-		assertEquals(0.000001, target("scale=0.000001").scale(), 0);
-		assertEquals(0.999999, target("scale=0.999999").scale(), 0);
+		assertEquals(0.000001, target("scale=0.000001").scale().x(), 0);
+		assertEquals(0.999999, target("scale=0.999999").scale().x(), 0);
 		assertError("positive", "#pragma se pass size=0x10");
 		assertError("too large", "#pragma se pass size=99999999999x1");
 		assertError("at least one property", "#pragma se pass // empty");
+	}
+
+	@Test
+	public void aScaleMayBeWidthByHeight() {
+		assertEquals(new RenderPlan.Scale(0.5, 0.625),
+				target("scale=0.5x0.625").scale());
+		assertEquals(new RenderPlan.Scale(1, 0.03125),
+				target("scale=1x.03125 fps=3").scale());
+		// One number says the same as twice that number.
+		assertEquals(target("scale=0.25").scale(),
+				target("scale=0.25x0.250").scale());
+		for (String wrong : new String[]{"0.5x", "x0.5", "x", "0.5x0.5x0.5",
+				"0.5X0.5", "0.5xa", "0.5x-1", "1e-1x1", "0.5*0.5"}) {
+			assertError("Invalid scale=" + wrong + ",",
+					"#pragma se pass scale=" + wrong);
+		}
+		for (String wrong : new String[]{"0.5x0", "0x0.5", "0.5x2",
+				"1.000001x1"}) {
+			assertError("scale=" + wrong + " must be greater than 0",
+					"#pragma se pass scale=" + wrong);
+		}
+		assertError("six digits", "#pragma se pass scale=0.5x0.1234567");
+		assertError("cannot be combined",
+				"#pragma se pass scale=0.5x0.25 size=2x2");
 	}
 
 	@Test

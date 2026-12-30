@@ -55,11 +55,13 @@ public record RunningPasses(@NonNull List<Row> rows) {
 	 * size, 0 for none.
 	 */
 	public record SizeLine(@NonNull ProjectPath file, int line,
-			boolean exists, double scale, int width, int height,
+			boolean exists, @NonNull RenderPlan.Scale scale, int width,
+			int height,
 			@Nullable RenderPlan.Target of) {
 		public SizeLine(@NonNull ProjectPath file, int line, boolean exists,
 				double scale, int width, int height) {
-			this(file, line, exists, scale, width, height, null);
+			this(file, line, exists, new RenderPlan.Scale(scale), width,
+					height, null);
 		}
 
 		public boolean fixed() {
@@ -68,7 +70,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 
 		/** Whether it is not the render size. */
 		public boolean sized() {
-			return fixed() || of != null || scale != 1;
+			return fixed() || of != null ||
+					scale.x() != 1 || scale.y() != 1;
 		}
 	}
 
@@ -313,7 +316,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 				version != null && program.file().equals(version.file())
 						? version.line() + 1
 						: 1,
-				false, target.scale(), target.width(), target.height());
+				false, target.scale(), target.width(), target.height(), null);
 	}
 
 	// The plan's index of every row, in order.

@@ -177,17 +177,30 @@ public class PassFactLineTest {
 
 	@Test
 	public void aScaleReadsAsAFractionWhereTheMenuOffersOne() {
-		assertEquals("1/1", PassFactLine.scale(1));
-		assertEquals("1/4", PassFactLine.scale(.25));
-		assertEquals("1/8", PassFactLine.scale(.125));
-		assertEquals("0.3", PassFactLine.scale(.3));
-		assertEquals("1/16", PassFactLine.scale(.0625));
-		assertEquals("1/32", PassFactLine.scale(.03125));
-		assertEquals("0.015625", PassFactLine.scale(.015625));
+		assertEquals("1/1", PassFactLine.scale(
+				new RenderPlan.Scale(1)));
+		assertEquals("1/4", PassFactLine.scale(
+				new RenderPlan.Scale(.25)));
+		assertEquals("1/8", PassFactLine.scale(
+				new RenderPlan.Scale(.125)));
+		assertEquals("0.3", PassFactLine.scale(
+				new RenderPlan.Scale(.3)));
+		assertEquals("1/16", PassFactLine.scale(
+				new RenderPlan.Scale(.0625)));
+		assertEquals("1/32", PassFactLine.scale(
+				new RenderPlan.Scale(.03125)));
+		assertEquals("0.015625", PassFactLine.scale(
+				new RenderPlan.Scale(.015625)));
 		var matter = new RenderPlan.Target(1, 8, 8, null, 0, null, 0, 1, 1,
 				null, ProjectPath.parse("sim/matter.frag").value(), 1);
-		assertEquals("matter.frag", PassFactLine.scale(1, matter));
-		assertEquals("1/4 × matter.frag", PassFactLine.scale(.25, matter));
+		assertEquals("0.5x0.25", PassFactLine.scale(
+				new RenderPlan.Scale(.5, .25)));
+		assertEquals("0.5x0.25 × matter.frag", PassFactLine.scale(
+				new RenderPlan.Scale(.5, .25), matter));
+		assertEquals("matter.frag", PassFactLine.scale(
+				new RenderPlan.Scale(1), matter));
+		assertEquals("1/4 × matter.frag", PassFactLine.scale(
+				new RenderPlan.Scale(.25), matter));
 	}
 
 	@Test

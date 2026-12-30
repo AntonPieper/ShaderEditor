@@ -453,7 +453,7 @@ public record Preparation(
 		if (node == null) {
 			return null;
 		}
-		List<Integer> units = new ArrayList<>();
+		List<RenderPlan.Size> units = new ArrayList<>();
 		for (PassGraph.Node each : graph.nodes) {
 			units.add(each.unit);
 		}

@@ -164,7 +164,7 @@ public class RunningPassesTest {
 							"w", r.file(), 7)),
 					new RunningPasses.SizeLine(size.file(), size.line() + 1,
 							size.exists(), size.scale(), size.width(),
-							size.height()), r.fps() + 1, r.steps(), r.outputs()));
+							size.height(), size.of()), r.fps() + 1, r.steps(), r.outputs()));
 			read.add(new RunningPasses.Row(r.file(), r.kind(), r.output(),
 					r.drawn(), r.output() ? List.of() : r.reads(), r.pictures(),
 					r.words(), r.startsFrom(), r.problems(), size, r.fps(),

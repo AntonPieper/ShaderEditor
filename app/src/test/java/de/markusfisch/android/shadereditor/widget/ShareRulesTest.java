@@ -87,6 +87,14 @@ public class ShareRulesTest {
 		// Of the picture at quality 1/2.
 		assertEquals("216 × 480", rule.read(activity, "0.4").line()
 				.toString());
+		var byAxis = rule.read(activity, "0.5x1/4");
+		assertEquals("scale=0.5x0.25", byAxis.value());
+		assertEquals("270 × 300", byAxis.line().toString());
+		assertEquals("scale=0.4", rule.read(activity, "0.4 × 40 %").value());
+		for (String wrong : new String[]{"0.5x", "x0.5", "0.5x0",
+				"0.5x1.5", "0.5x0.5x0.5"}) {
+			assertNull(wrong, rule.read(activity, wrong).value());
+		}
 		assertEquals("size=432x960", rule.read(activity, "432x960").value());
 		assertEquals("size=432x960", rule.read(activity,
 				NumberDialog.plain("432 × 960"))

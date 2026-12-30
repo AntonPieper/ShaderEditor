@@ -2647,20 +2647,20 @@ public final class PassesSheet {
 		var render = renderSize();
 		var menu = new PopupMenu(activity, anchor);
 		var items = menu.getMenu();
-		var scales = new ArrayList<Double>();
+		var scales = new ArrayList<RenderPlan.Scale>();
 		if (line.fixed()) {
 			scales.add(null);
 		} else if (!PassFactLine.offers(line.scale())) {
 			scales.add(line.scale());
 		}
 		for (double offered : PassFactLine.SCALES) {
-			scales.add(offered);
+			scales.add(new RenderPlan.Scale(offered));
 		}
 		int current = 0;
 		for (int i = 0; i < scales.size(); ++i) {
-			Double scale = scales.get(i);
+			var scale = scales.get(i);
 			boolean is = scale == null || !line.fixed() &&
-					scale == line.scale();
+					scale.equals(line.scale());
 			current = is ? i : current;
 			var size = scale == null
 					? new RenderPlan.Size(line.width(), line.height())

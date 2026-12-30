@@ -67,6 +67,18 @@ public class PassSizeTest {
 	}
 
 	@Test
+	public void eachAxisIsRoundedByItsShare() {
+		var plan = plan("main.frag", pass("", "matter.frag", "part.frag",
+						"wide.frag"),
+				"matter.frag", pass("#pragma se pass size=771x9"),
+				"part.frag", pass(
+						"#pragma se pass size=\"matter.frag\" scale=0.25x0.625"),
+				"wide.frag", pass("#pragma se pass scale=1x0.0625"));
+		assertEquals(new Size(192, 5), size(plan, "part.frag"));
+		assertEquals(new Size(101, 3), size(plan, "wide.frag"));
+	}
+
+	@Test
 	public void theSizeFollowsTheScreenWhereTheOtherDoes() {
 		var plan = plan("main.frag", pass("", "half.frag", "same.frag"),
 				"half.frag", pass("#pragma se pass scale=0.5"),

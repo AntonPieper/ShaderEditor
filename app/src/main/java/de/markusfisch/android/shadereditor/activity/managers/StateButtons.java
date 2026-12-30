@@ -125,7 +125,7 @@ final class StateButtons {
 		float room = room(bar) -
 				(there ? 0 : adjust.getMeasuredWidth());
 		boolean needs = inBar.getVisibility() == View.VISIBLE;
-		if (needs && (runs() || isWrong())) {
+		if (needs && (runs() || isWrong() || turns())) {
 			room += inBar.getMeasuredWidth() - inBar.getPaddingLeft() -
 					inBar.getPaddingRight() - inBar.getIconSize();
 		}
@@ -142,6 +142,12 @@ final class StateButtons {
 	private boolean isWrong() {
 		return state.kind() == BarState.Kind.FAILS ||
 				state.kind() == BarState.Kind.WARNS;
+	}
+
+	// The way to a note's text or its formatted page.
+	private boolean turns() {
+		return state.kind() == BarState.Kind.TEXT ||
+				state.kind() == BarState.Kind.PAGE;
 	}
 
 	// Last: beside a state, or a large font, the switch of the sound is a
@@ -209,15 +215,23 @@ final class StateButtons {
 
 	// Decided from what the words need, not from what stands there now.
 	private boolean fit(@NonNull FittingLinearLayout bar) {
-		if (inBar.getVisibility() != View.VISIBLE || !runs() && !isWrong()) {
+		if (inBar.getVisibility() != View.VISIBLE ||
+				!runs() && !isWrong() && !turns()) {
 			return false;
 		}
 		float density = context.getResources().getDisplayMetrics().density;
 		float needs = inBar.getPaint().measureText(text.toString()) +
 				inBar.getPaddingLeft() + inBar.getPaddingRight() +
 				(runs() ? inBar.getIconSize() + inBar.getIconPadding() : 0);
-		boolean sign = room(bar) + inBar.getMeasuredWidth() -
-				needs < NAME * density;
+		// The way to a note's other side gives way before its name is cut.
+		float keeps = NAME * density;
+		boolean sign = room(bar) + inBar.getMeasuredWidth() - needs <
+				(turns() ? Math.max(keeps, wholeName()) : keeps);
+		if (turns()) {
+			return set(inBar, sign ? "" : text, !sign ? 0
+					: state.kind() == BarState.Kind.PAGE
+					? R.drawable.ic_visibility : R.drawable.ic_code);
+		}
 		// Beside the way to the controls a count stands alone where the red
 		// ground says that it fails.
 		boolean bare = state.kind() == BarState.Kind.FAILS &&

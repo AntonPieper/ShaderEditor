@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -91,10 +92,11 @@ public class WorldPlanTest {
 		assertEquals(new Size(1024, 512), world.size());
 		assertEquals(0, world.output());
 		assertEquals(8, world.step());
-		assertEquals(8, (int) world.units().get(world.pass()));
-		assertEquals(1, (int) world.units().get(find(plan, "small.frag")));
-		assertEquals(0, (int) world.units().get(plan.output()));
-		assertEquals(0, (int) world.units().get(world.window()));
+		assertEquals(new Size(8, 8), world.units().get(world.pass()));
+		assertEquals(new Size(1, 1), world.units().get(
+				find(plan, "small.frag")));
+		assertFalse(world.has(plan.output()));
+		assertFalse(world.has(world.window()));
 		assertTrue(plan.passes().get(world.window()).perFrame());
 		var schedule = PassSchedule.of(plan);
 		assertEquals(1, schedule.locations(world.window()));
@@ -110,10 +112,69 @@ public class WorldPlanTest {
 				small("scale=0.75 size=\"half.frag\""),
 				"half.frag", small("scale=0.5 size=\"cells.frag\"")).plan();
 		assertEquals(8, plan.world().step());
-		assertEquals(4, (int) plan.world().units().get(
+		assertEquals(new Size(4, 4), plan.world().units().get(
 				find(plan, "half.frag")));
-		assertEquals(3, (int) plan.world().units().get(
+		assertEquals(new Size(3, 3), plan.world().units().get(
 				find(plan, "small.frag")));
+	}
+
+	@Test
+	public void eachAxisHasItsShareAndBothOneStep() {
+		var shares = new String[]{"0.5x0.625", "0.5x0.25", "0.25x0.5",
+				"0.125x0.0625", "0.0625x0.03125", "0.03125x0.0625"};
+		var steps = new int[]{8, 4, 4, 16, 32, 32};
+		var units = new Size[]{new Size(4, 5), new Size(2, 1),
+				new Size(1, 2), new Size(2, 1), new Size(2, 1),
+				new Size(1, 2)};
+		for (int i = 0; i < shares.length; ++i) {
+			var plan = prepare(cells(
+							"size=64x32 world=1024x512 window=\"eye.frag\""),
+					small("scale=" + shares[i] + " size=\"cells.frag\""))
+					.plan();
+			assertEquals(shares[i], steps[i], plan.world().step());
+			assertEquals(shares[i], units[i], plan.world().units().get(
+					find(plan, "small.frag")));
+			assertEquals(new Size(steps[i], steps[i]),
+					plan.world().units().get(plan.world().pass()));
+		}
+		// A share of a share: 1/8 x 5/8 and as the window itself.
+		var plan = prepare(cells("size=64x32 world=64x64 window=\"eye.frag\"",
+						"#pragma se input \"half.frag\"",
+						"uniform sampler2D half_;"),
+				small("scale=0.25x1 size=\"half.frag\""), "half.frag",
+				small("scale=0.5x0.625 size=\"cells.frag\"")).plan();
+		assertEquals(8, plan.world().step());
+		assertEquals(new Size(1, 5), plan.world().units().get(
+				find(plan, "small.frag")));
+	}
+
+	@Test
+	public void twoNumbersThatAreOneAreThatOne() {
+		var world = "size=64x32 world=128x64 window=\"eye.frag\"";
+		assertEquals(prepare(cells(world),
+						small("scale=0.25 size=\"cells.frag\"")).plan()
+						.world(),
+				prepare(cells(world),
+						small("scale=0.25x0.25 size=\"cells.frag\""))
+						.plan().world());
+	}
+
+	@Test
+	public void aStepTooLargeNamesItsAxis() {
+		var world = "size=64x32 world=128x64 window=\"eye.frag\"";
+		assertError("by 100 pixels at once so that this pass moves by whole " +
+				"ones in x,", "small.frag", 2, prepare(cells(world),
+				small("scale=0.01x0.5 size=\"cells.frag\"")));
+		assertError("by 64 pixels at once so that this pass moves by whole " +
+				"ones in y,", "small.frag", 2, prepare(cells(world),
+				small("scale=0.5x0.015625 size=\"cells.frag\"")));
+		assertError("moves by 8 pixels", "size=64x36 world=128x72 " +
+				"window=\"eye.frag\"", "scale=0.5x0.125 size=\"cells.frag\"");
+		// Of another shape than the pass it starts.
+		assertError("starts as a shader of its size", "cells.frag", 3,
+				prepare(cells(world, "#pragma se output initial=\"land.frag\""),
+						small("size=8x8"), "land.frag",
+						small("size=\"cells.frag\" scale=1x0.5")));
 	}
 
 	@Test

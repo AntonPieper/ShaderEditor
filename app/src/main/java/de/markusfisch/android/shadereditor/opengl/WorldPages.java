@@ -18,6 +18,7 @@ import java.util.zip.Inflater;
 
 import de.markusfisch.android.shadereditor.opengl.WorldWindow.Part;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // What left the window of a world and is kept (keep=), in memory: square
 // pages of all kept outputs together, those left longest ago packed, and
@@ -25,7 +26,12 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 // by one thread in the order it was given, so what was put in is found.
 final class WorldPages {
 	// One kept output; unit is how many of its pixels a step is.
-	record Layer(int pass, int location, @NonNull Format format, int unit) {
+	record Layer(int pass, int location, @NonNull Format format,
+			@NonNull RenderPlan.Size unit) {
+		Layer(int pass, int location, @NonNull Format format, int unit) {
+			this(pass, location, format, new RenderPlan.Size(unit, unit));
+		}
+
 		// Bytes of a pixel as GL gives it and as it is kept.
 		int raw() {
 			return 4 * ShaderState.step(format);
@@ -184,16 +190,17 @@ final class WorldPages {
 			int start = 0;
 			int offset = 0;
 			for (var layer : layers) {
-				int unit = layer.unit;
-				int row = part.width() * unit;
-				for (int v = 0; v < in.height() * unit; ++v) {
-					from.position(start + (((in.y() - part.y()) * unit + v) *
-							row + (in.x() - part.x()) * unit) * layer.raw());
+				int across = layer.unit.width();
+				int up = layer.unit.height();
+				int row = part.width() * across;
+				for (int v = 0; v < in.height() * up; ++v) {
+					from.position(start + (((in.y() - part.y()) * up + v) *
+							row + (in.x() - part.x()) * across) * layer.raw());
 					into.position(offset + at(layer, in.x() - x, in.y() - y, v));
-					ShaderState.pack(from, in.width() * unit, layer.format,
+					ShaderState.pack(from, in.width() * across, layer.format,
 							into);
 				}
-				start += row * part.height() * unit * layer.raw();
+				start += row * part.height() * up * layer.raw();
 				offset += size(layer);
 			}
 			for (int v = 0; v < in.height(); ++v) {
@@ -205,7 +212,8 @@ final class WorldPages {
 	}
 
 	private int size(@NonNull Layer layer) {
-		return side * side * layer.unit * layer.unit * layer.kept();
+		return side * side * layer.unit.width() * layer.unit.height() *
+				layer.kept();
 	}
 
 	private int size() {
@@ -218,7 +226,8 @@ final class WorldPages {
 
 	// Where in a layer of a page row v of the pixels from step x, y is.
 	private int at(@NonNull Layer layer, int x, int y, int v) {
-		return ((y * layer.unit + v) * side + x) * layer.unit * layer.kept();
+		return ((y * layer.unit.height() + v) * side + x) *
+				layer.unit.width() * layer.kept();
 	}
 
 	private void find(@NonNull Part part, @NonNull Found found) {
@@ -273,8 +282,8 @@ final class WorldPages {
 		var texels = new ArrayList<ByteBuffer>();
 		int offset = 0;
 		for (var layer : layers) {
-			int row = part.width() * layer.unit * layer.kept();
-			int rows = part.height() * layer.unit;
+			int row = part.width() * layer.unit.width() * layer.kept();
+			int rows = part.height() * layer.unit.height();
 			var out = ByteBuffer.allocateDirect(row * rows)
 					.order(ByteOrder.nativeOrder());
 			for (int v = 0; v < rows; ++v) {

@@ -359,9 +359,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private List<WorldPages.Layer> layers() {
 		var layers = new ArrayList<WorldPages.Layer>();
 		for (int pass = 0; pass < targets.length; ++pass) {
-			int unit = plan.world().units().get(pass);
+			var unit = plan.world().units().get(pass);
 			var keep = plan.passes().get(pass).keep();
-			int kept = unit > 0 && keep != null && schedule.keepsHistory(pass)
+			int kept = unit.width() > 0 && keep != null && schedule.keepsHistory(pass)
 					? keep.locations() & schedule.locations(pass) : 0;
 			for (int at = 0; kept >> at != 0; ++at) {
 				if ((kept & 1 << at) != 0) {
