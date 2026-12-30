@@ -218,27 +218,25 @@ public class KeptWorldTest {
 		assertHolds(1);
 	}
 
+	// More of them than the earlier pictures are, as those are thinned out.
 	@Test
-	public void restartsAndPicturesInBetweenLoseNoWorldThatWasLeft()
-			throws IOException {
-		write(tick(1));
-		for (int i = 2; i < 5; ++i) {
-			kept.leave(kept.open(POND), false);
-			// More than the earlier pictures are.
-			for (int k = 0; k < 40; ++k) {
-				write(tick(i * 20 + k));
-			}
-		}
+	public void restartsLoseNoWorldThatWasLeft() throws IOException {
 		var open = kept.open(POND);
-		var left = new ArrayList<Integer>();
-		for (var picture : kept.earlier(open)) {
-			if (picture.values().equals(tick(1).values)) {
-				left.add(picture.id());
-			}
+		var all = new HashSet<Map<String, Value>>();
+		for (int i = 1; i <= 2 * Earlier.MOST_PICTURES; ++i) {
+			write(tick(i));
+			all.add(tick(i).values);
+			kept.leave(open, false);
 		}
-		assertEquals(1, left.size());
-		kept.goBack(open, left.get(0));
-		assertHolds(1);
+		int second = 0;
+		for (var picture : kept.earlier(open)) {
+			all.remove(picture.values());
+			second = picture.values().equals(tick(2).values) ? picture.id()
+					: second;
+		}
+		assertEquals(Set.of(), all);
+		kept.goBack(open, second);
+		assertHolds(2);
 	}
 
 	@Test
