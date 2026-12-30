@@ -8,11 +8,15 @@ import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.PointerIcon;
 import android.view.View;
+import android.widget.TextView;
+
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
 
@@ -45,6 +49,15 @@ public class MouseOnListTest extends DrawerOnScreen {
 	}
 
 	@Test
+	@Config(sdk = 35)
+	public void aLinkRowIsAHandToo() throws IOException {
+		twoShaders();
+		openDrawer();
+		assertEquals(icon(PointerIcon.TYPE_HAND),
+				link("Examples").getPointerIcon());
+	}
+
+	@Test
 	@Config(sdk = {23, 35})
 	public void aRightClickOnATileIsHoldingIt() throws IOException {
 		twoShaders();
@@ -54,6 +67,18 @@ public class MouseOnListTest extends DrawerOnScreen {
 		work();
 		assertTrue("choosing",
 				screen.findViewById(R.id.choosing_end).isShown());
+	}
+
+	// The row in view that leads to the place named name.
+	private View link(String name) {
+		RecyclerView list = ReflectionHelpers.getField(browser, "list");
+		for (int i = 0; i < list.getChildCount(); ++i) {
+			TextView said = list.getChildAt(i).findViewById(R.id.place_name);
+			if (said != null && name.contentEquals(said.getText())) {
+				return list.getChildAt(i);
+			}
+		}
+		throw new AssertionError(name + " is not among " + names());
 	}
 
 	private void twoShaders() throws IOException {

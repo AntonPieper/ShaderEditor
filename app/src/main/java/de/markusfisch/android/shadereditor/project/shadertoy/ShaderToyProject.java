@@ -60,8 +60,14 @@ public final class ShaderToyProject {
 			"precision highp samplerCube;\n";
 	private static final Pattern MAIN = Pattern.compile(
 			"\\bvoid\\s+main\\s*\\(");
-	private static final Pattern VERSION_LINE = Pattern.compile(
-			"\\A\\s*#\\s*version[^\\n]*\\n?");
+	// A #version line, also below a comment, and the output a tab
+	// declares itself: both are stated above the tab's code.
+	private static final Pattern STATED_ABOVE = Pattern.compile(
+			"(?m)^[ \\t]*(?:#[ \\t]*version[^\\r\\n]*" +
+					"|(?:layout\\s*\\([^)\\r\\n]*\\)\\s*)?out[ \\t]+" +
+					"(?:(?:highp|mediump)[ \\t]+)?vec4[ \\t]+" +
+					"shaderToyColor[ \\t]*;[ \\t]*(?://[^\\r\\n]*)?)" +
+					"(?:\\r?\\n|\\r|\\z)");
 	private static final Pattern BUFFER_NAME = Pattern.compile(
 			"(?i)\\bbuf(?:fer)?\\s*([a-z])\\b");
 	private static final Pattern BUFFER_SOURCE = Pattern.compile(
@@ -106,8 +112,8 @@ public final class ShaderToyProject {
 	 * code must not define main.
 	 */
 	public static Tab tab(String code, boolean pass, String common) {
-		// The text states its version above; a second line is an error.
-		code = VERSION_LINE.matcher(code).replaceFirst("");
+		// A second line of either is an error.
+		code = STATED_ABOVE.matcher(code).replaceAll("");
 		ShaderToyShader one = ShaderToyShader.ofTabs(null,
 				Map.of(pass ? "Buffer A" : "Image", code));
 		ShaderToyProject project = new ShaderToyProject(one);

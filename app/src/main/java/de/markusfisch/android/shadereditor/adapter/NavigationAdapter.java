@@ -1193,6 +1193,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			boolean heading = row.kind() == Row.Kind.OTHER;
 			chevron.setVisibility(heading ? View.GONE : View.VISIBLE);
 			ViewCompat.setAccessibilityHeading(itemView, heading);
+			if (heading) {
+				ViewCompat.setPointerIcon(itemView, null);
+			} else {
+				Mouse.onTile(itemView);
+			}
 			itemView.setOnClickListener(heading ? null : v -> {
 				// Where it is not known yet, the first tap waits for it.
 				if (place != null) {

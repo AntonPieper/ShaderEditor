@@ -375,6 +375,7 @@ final class GoToFile {
 	void stop() {
 		if (walk != null) {
 			walk.stopped = true;
+			standing(false);
 			browser.refresh();
 			if (held) {
 				ask();
@@ -486,6 +487,7 @@ final class GoToFile {
 		opened = Map.of();
 		entered = false;
 		if (typed.isEmpty()) {
+			standing(false);
 			result = null;
 			browser.refresh();
 		} else if (walk == null) {
@@ -557,6 +559,7 @@ final class GoToFile {
 	}
 
 	private void end() {
+		standing(false);
 		words = List.of();
 		if (walk != null) {
 			walk.stopped = true;
@@ -1088,8 +1091,10 @@ final class GoToFile {
 		// with every letter.
 		if (!searched && answer.count() == 0 && result != null &&
 				result.count() > 0 && walk != null && !walk.stopped) {
+			standing(true);
 			return;
 		}
+		standing(false);
 		coded = searched;
 		boolean other = result == null ||
 				!result.query().equals(answer.query());
@@ -1111,6 +1116,13 @@ final class GoToFile {
 				walk.reading == 0 && walk.found.isEmpty() && coded)) {
 			say(answer.count());
 		}
+	}
+
+	// The thin bar of a level read again, while the lines of the word before
+	// stand: no notice then, which would move under them.
+	private void standing(boolean still) {
+		column.findViewById(R.id.page_reloading)
+				.setVisibility(still ? View.VISIBLE : View.GONE);
 	}
 
 	private void enter() {
