@@ -668,7 +668,8 @@ final class PassGraph {
 	// A size is only asked, so a pass with world= that nothing reads is not
 	// drawn, and what takes its size is no part of a world.
 	private void warnOfUnreadWorld(Node node) {
-		for (Node of = node.sized; node.perFrame && of != null; of = of.sized) {
+		for (Node of = node.sized; node.perFrame && share(node) == null &&
+				of != null; of = of.sized) {
 			if (!of.perFrame && of.target() != null &&
 					of.target().world() != null) {
 				diagnostics.add(new ProjectDiagnostic(

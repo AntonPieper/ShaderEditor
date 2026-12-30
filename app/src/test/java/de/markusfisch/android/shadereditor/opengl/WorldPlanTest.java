@@ -201,6 +201,20 @@ public class WorldPlanTest {
 		assertEquals(2, said.get(0).line());
 	}
 
+	// The world that is drawn may take its size from one that is not.
+	@Test
+	public void aPartOfTheDrawnWorldIsNotToldOfAnotherThatNothingReads() {
+		var preparation = prepare(cells("size=\"far.frag\" " +
+						"world=1024x512 window=\"eye.frag\""),
+				small("size=\"cells.frag\" scale=0.125"),
+				"far.frag", cells("size=64x32 world=1024x512 " +
+						"window=\"eye.frag\""));
+		assertTrue(preparation.diagnostics().toString(),
+				preparation.diagnostics().isEmpty());
+		var plan = preparation.plan();
+		assertEquals(find(plan, "cells.frag"), plan.world().pass());
+	}
+
 	@Test
 	public void aShaderWithoutAWorldHasNone() {
 		assertNull(prepare(cells("size=64x32"),
