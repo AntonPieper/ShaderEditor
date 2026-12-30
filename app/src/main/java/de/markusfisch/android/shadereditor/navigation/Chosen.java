@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -112,30 +113,81 @@ public final class Chosen {
 				: path + row.main().substring(row.key().length());
 	}
 
+	/** What the place of an entry is called, or null for one without. */
+	public interface Places {
+		String of(Entry entry);
+	}
+
 	/**
-	 * Whether shown has another called as the one at path of key is, which
-	 * a question about it has to tell apart.
+	 * Where the thing at path of key lies, as far as it takes to tell it
+	 * from the others of shown that are called as it is; null if none is,
+	 * or it has no place. path may be that of the file a folder runs.
 	 */
-	public static boolean twin(List<Entry> shown, String key, String path) {
-		for (Entry one : shown) {
-			if (one.key.equals(key) && one.path.equals(path)) {
-				for (Entry other : shown) {
-					if (other.name.equals(one.name) &&
-							!id(other).equals(id(one))) {
-						return true;
-					}
-				}
-				return false;
+	public static String where(List<Entry> shown, String key, String path,
+			Places places) {
+		Entry one = null;
+		boolean file = false;
+		for (Entry entry : shown) {
+			if (entry.key.equals(key) && entry.path.equals(path)) {
+				one = entry;
+				file = false;
+				break;
+			} else if (entry.key.equals(key) && path.equals(entry.runs)) {
+				one = entry;
+				file = true;
+			}
+		}
+		if (one == null) {
+			return null;
+		}
+		List<String> mine = holders(one, file, places);
+		if (mine.isEmpty()) {
+			return null;
+		}
+		List<List<String>> others = new ArrayList<>();
+		for (Entry other : shown) {
+			if (other.name.equals(one.name) && !id(other).equals(id(one))) {
+				others.add(holders(other, file, places));
+			}
+		}
+		if (others.isEmpty()) {
+			return null;
+		}
+		int count = 1;
+		while (count < mine.size() && sameEnd(mine, others, count)) {
+			++count;
+		}
+		return String.join("/", end(mine, count));
+	}
+
+	// The place of entry and the folders down to the one it lies in; of
+	// the file it runs where that is what is asked about.
+	private static List<String> holders(Entry entry, boolean file,
+			Places places) {
+		List<String> holders = new ArrayList<>();
+		String place = places.of(entry);
+		if (place != null) {
+			holders.add(place);
+			String[] parts = (file && entry.runs != null ? entry.runs
+					: entry.path).split("/");
+			holders.addAll(Arrays.asList(parts).subList(0, parts.length - 1));
+		}
+		return holders;
+	}
+
+	private static List<String> end(List<String> holders, int count) {
+		return holders.subList(Math.max(0, holders.size() - count),
+				holders.size());
+	}
+
+	private static boolean sameEnd(List<String> mine,
+			List<List<String>> others, int count) {
+		for (List<String> other : others) {
+			if (end(other, count).equals(end(mine, count))) {
+				return true;
 			}
 		}
 		return false;
-	}
-
-	/** The folder path lies in, by its name; place where that is all. */
-	public static String holder(String path, String place) {
-		int slash = path.lastIndexOf('/');
-		return slash < 0 ? place
-				: path.substring(path.lastIndexOf('/', slash - 1) + 1, slash);
 	}
 
 	private static String id(Entry entry) {

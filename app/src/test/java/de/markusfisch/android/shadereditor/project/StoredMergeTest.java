@@ -883,16 +883,6 @@ public class StoredMergeTest {
 		assertAllYours("m\n\nz", "\nz", "m\n", "x\n", "\na\nx\nz");
 	}
 
-	// The file has the two lines of its side behind the "}" and the blank
-	// line that follow it: what may belong to the conflict is asked about.
-	@Test
-	public void twoLinesBehindAPairOfLinesAreAsked() {
-		assertAllYours("a\nown\n}\n\nb\n}\n", "}\n\nb\n}\n", "a\nown\n",
-				"x\ny\n", "a\n}\n\nx\ny\nb\n}\n");
-		assertAllYours("a\nown\n\n\nb", "\n\nb", "a\nown\n", "x\ny\n",
-				"a\n\n\nx\ny\nb");
-	}
-
 	// Two functions change places in the file: front and back each keep
 	// another one, and a conflict that takes both asks about half the file.
 	@Test

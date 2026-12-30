@@ -28,6 +28,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
@@ -110,17 +111,28 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 	}
 
 	// Two folders called alike in one list: each tile is told with where it
-	// lies, and so is the one Delete asks about.
+	// lies, and Delete's question begins with it under its short title.
 	@Test
 	public void twoCalledAlikeSayWhereTheyLie() throws IOException {
+		assertAskedWhere();
+	}
+
+	@Test
+	@Config(qualifiers = "zh-w411dp-h891dp-xhdpi")
+	public void twoCalledAlikeSayWhereTheyLieInChinese() throws IOException {
+		assertAskedWhere();
+	}
+
+	private void assertAskedWhere() throws IOException {
 		start();
 		file("Pond/main.frag", CODE, 1);
 		file("Box/Pond/main.frag", CODE, 1);
-		file("Box/other.frag", CODE, 1);
+		file("Box/Pond/other.frag", "#include \"main.frag\"\n", 1);
+		file("Box/last.frag", CODE, 1);
 		openDrawer();
 		String key = browser.folder().key();
 		for (String name : new String[]{"Pond/main.frag",
-				"Box/Pond/main.frag", "Box/other.frag"}) {
+				"Box/Pond/main.frag", "Box/last.frag"}) {
 			ProjectPath path = ProjectPath.of(name);
 			drawer.openFile(key, path, null);
 			Screens.until(name + " noted", () -> {
@@ -132,18 +144,87 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 		ViewGroup seen = screen.<SheetPage>findViewById(R.id.shader_sheet)
 				.find(R.id.sheet_seen);
 		untilByFrames("two tiles", () -> seen.getChildCount() == 2);
-		assertEquals("Pond in Box", String.valueOf(
+		assertEquals("Pond, " + in("Box"), String.valueOf(
 				seen.getChildAt(0).getContentDescription()));
-		assertEquals("Pond in ShaderEditor", String.valueOf(
+		assertEquals("Pond, " + in("ShaderEditor"), String.valueOf(
 				seen.getChildAt(1).getContentDescription()));
+		assertAsked("Box/Pond", "Pond", true, in("Box"));
+		// The sheet of the open one asks about the file it runs.
+		assertAsked("Box/Pond/main.frag", "main.frag", false,
+				in("Box/Pond"));
+	}
+
+	private String in(String place) {
+		return screen.getString(R.string.nav_in_folder, place);
+	}
+
+	private void assertAsked(String path, String name, boolean folder,
+			String where) {
+		ShadowDialog.reset();
 		ReflectionHelpers.<FolderActions>getField(drawer, "folderActions")
 				.delete(browser.folder().key(), browser.folder().project(),
-						List.of(ProjectPath.of("Box/Pond")), "Pond", true);
+						List.of(ProjectPath.of(path)), name, folder);
 		untilByFrames("a question", () -> ShadowDialog
 				.getLatestDialog() != null);
-		assertEquals("Delete Pond in Box?", String.valueOf(
-				((TextView) ShadowDialog.getLatestDialog().findViewById(
+		AlertDialog asked = (AlertDialog) ShadowDialog.getLatestDialog();
+		assertEquals(screen.getString(R.string.delete_shader_title, name),
+				String.valueOf(((TextView) asked.findViewById(
 						androidx.appcompat.R.id.alertTitle)).getText()));
+		String message = String.valueOf(((TextView) asked.findViewById(
+				android.R.id.message)).getText());
+		assertTrue(message, message.startsWith(where + "\n\n"));
+		asked.dismiss();
+	}
+
+	// A single document has no place, and a folder from elsewhere called as
+	// what it holds says where it is.
+	@Test
+	public void whatWasOpenedFromElsewhereSaysWhatTells() throws IOException {
+		start();
+		openDrawer();
+		String key = browser.folder().key();
+		ReflectionHelpers.<StorageRoot>getField(drawer, "storageRoot")
+				.setPlaces(List.of(
+						place("tree", ProjectSessions.Kind.TREE, "Pond"),
+						place("one", ProjectSessions.Kind.DOCUMENT,
+								"Lake.frag")));
+		assertTilesSay(List.of(
+						seen(key, "Pond/main.frag", null, null),
+						seen("tree", "main.frag", ProjectSessions.Kind.TREE,
+								"Pond")),
+				"Pond, in ShaderEditor", "Pond, in Downloads");
+		assertTilesSay(List.of(
+						seen(key, "Lake.frag", null, null),
+						seen("one", "Lake.frag",
+								ProjectSessions.Kind.DOCUMENT, "Lake.frag")),
+				"Lake.frag, in ShaderEditor", "Lake.frag");
+	}
+
+	private static ProjectSessions.Recent place(String id,
+			ProjectSessions.Kind kind, String name) {
+		return new ProjectSessions.Recent(id,
+				new ProjectSessions.Locator(kind, id), name, "Downloads", 1,
+				false);
+	}
+
+	private static Projects.Seen seen(String id, String path,
+			ProjectSessions.Kind kind, String name) {
+		return new Projects.Seen(id, ProjectPath.of(path), 1, 1, kind, name,
+				null, null);
+	}
+
+	private void assertTilesSay(List<Projects.Seen> read, String... said) {
+		Object content = ReflectionHelpers.<ShaderSheet>getField(
+				ReflectionHelpers.getField(screen, "frame"), "sheet")
+				.content();
+		ReflectionHelpers.callInstanceMethod(content, "setSeen",
+				ReflectionHelpers.ClassParameter.from(List.class, read));
+		ViewGroup seen = screen.<SheetPage>findViewById(R.id.shader_sheet)
+				.find(R.id.sheet_seen);
+		for (int i = 0; i < said.length; ++i) {
+			assertEquals(said[i], String.valueOf(
+					seen.getChildAt(i).getContentDescription()));
+		}
 	}
 
 	private static void touch(View view, int action, float x, float y) {

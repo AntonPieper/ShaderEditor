@@ -37,7 +37,6 @@ import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.Projects;
-import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
@@ -128,6 +127,9 @@ public final class SheetContent {
 	@NonNull
 	private Consumer<Projects.Seen> onSeen = before -> {
 	};
+	// What the places the tiles lie in are called.
+	@NonNull
+	private Chosen.Places places = entry -> null;
 	// What the strip shows, which is not made again for the same.
 	private List<Projects.Seen> shown = List.of();
 	@Nullable
@@ -370,30 +372,29 @@ public final class SheetContent {
 		}
 	}
 
+	// The name to hear, with where it lies if two tiles sound alike.
 	@NonNull
 	private String said(@NonNull Projects.Seen one, @NonNull String called) {
-		int alike = 0;
-		for (Projects.Seen other : shown) {
-			if (nameOf(other).equals(called)) {
-				++alike;
-			}
+		List<Chosen.Entry> entries = new ArrayList<>();
+		for (Projects.Seen seen : shown) {
+			entries.add(entry(seen));
 		}
-		if (alike < 2) {
-			return called;
-		}
-		ProjectSessions.Kind kind = one.kind();
-		String place = kind == null ? UserFilesProvider.TITLE
-				: kind == ProjectSessions.Kind.EXAMPLES
-				? activity.getString(R.string.nav_examples)
-				: kind == ProjectSessions.Kind.COMMUNITY
-				? activity.getString(R.string.nav_community)
-				: kind == ProjectSessions.Kind.DOCUMENT
-				? activity.getString(R.string.nav_single_file)
-				: one.name();
-		String path = Chosen.seen(one.id(), one.path().toString(), called,
-				one.site(), false).path();
-		return called + " " + activity.getString(R.string.nav_in_folder,
-				Chosen.holder(path, place));
+		Chosen.Entry entry = entry(one);
+		String in = Chosen.where(entries, entry.key(), entry.path(), places);
+		return in != null
+				? called + ", " + activity.getString(R.string.nav_in_folder, in)
+				: called;
+	}
+
+	/** What the tile of seen stands for. */
+	@NonNull
+	static Chosen.Entry entry(@NonNull Projects.Seen seen) {
+		return Chosen.seen(seen.id(), seen.path().toString(), nameOf(seen),
+				seen.site(), false);
+	}
+
+	void setPlaces(@NonNull Chosen.Places places) {
+		this.places = places;
 	}
 
 	/** What the sheet calls it. */

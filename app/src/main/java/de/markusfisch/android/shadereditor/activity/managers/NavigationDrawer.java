@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
@@ -411,10 +412,10 @@ public class NavigationDrawer implements ShaderList {
 					}
 
 					@Override
-					@NonNull
-					public String called(@NonNull String key,
-							@NonNull ProjectPath path, @NonNull String name) {
-						return placed(key, path, name);
+					@Nullable
+					public String where(@NonNull String key,
+							@NonNull ProjectPath path) {
+						return NavigationDrawer.this.where(key, path);
 					}
 				});
 		imageSheets = new ImageSheets(activity, host, folderActions,
@@ -522,6 +523,7 @@ public class NavigationDrawer implements ShaderList {
 		});
 
 		panel.hold(this);
+		panel.strip().setPlaces(this::placeName);
 		browser = new FolderBrowser(panel.view(), holds, listings, handler,
 				storageRoot, libraryRoot, opener(), browserHost());
 		others = OtherShaders.of(activity, projects, this::tell, this::offer, () -> {
@@ -1510,10 +1512,9 @@ public class NavigationDrawer implements ShaderList {
 		};
 	}
 
-	// name, and where it lies if the sheet shows another called so.
-	@NonNull
-	private String placed(@NonNull String key, @NonNull ProjectPath path,
-			@NonNull String name) {
+	// Where the file at path lies, if the sheet shows another of its name.
+	@Nullable
+	private String where(@NonNull String key, @NonNull ProjectPath path) {
 		List<Chosen.Entry> shown = new ArrayList<>();
 		for (Row row : browser.rows()) {
 			Item.Place place = browser.placeOf(row);
@@ -1525,17 +1526,36 @@ public class NavigationDrawer implements ShaderList {
 		}
 		// Last opened stands over the list, not in it.
 		for (Projects.Seen seen : panel.strip().shown()) {
-			shown.add(Chosen.seen(seen.id(), seen.path().toString(),
-					SheetContent.nameOf(seen), seen.site(),
-					projects.isExamples(seen.id())));
+			shown.add(SheetContent.entry(seen));
 		}
-		if (!Chosen.twin(shown, key, path.toString())) {
-			return name;
+		String in = Chosen.where(shown, key, path.toString(),
+				this::placeName);
+		return in != null
+				? activity.getString(R.string.nav_in_folder, in)
+				: null;
+	}
+
+	// What the folder opened before that entry lies in is called; a single
+	// document is in none.
+	@Nullable
+	private String placeName(@NonNull Chosen.Entry entry) {
+		if (entry.isOther()) {
+			return activity.getString(R.string.nav_community);
+		} else if (projects.isLibrary(entry.key())) {
+			return UserFilesProvider.TITLE;
+		} else if (projects.isExamples(entry.key())) {
+			return activity.getString(R.string.nav_examples);
 		}
-		Recent place = storageRoot.find(key);
-		return name + " " + activity.getString(R.string.nav_in_folder,
-				Chosen.holder(path.toString(), place != null ? place.name()
-						: UserFilesProvider.TITLE));
+		Recent place = storageRoot.find(entry.key());
+		if (place == null || place.file()) {
+			return null;
+		}
+		// "Pond in Pond" would tell nothing: then where the folder is.
+		return entry.path().indexOf('/') < 0 &&
+				place.name().equals(entry.name()) &&
+				!TextUtils.isEmpty(place.location())
+				? place.location()
+				: place.name();
 	}
 
 	// Also once what was opened changed, so that it is there before the
@@ -1572,6 +1592,8 @@ public class NavigationDrawer implements ShaderList {
 				handler.post(() -> {
 					storageRoot.setPlaces(places);
 					storageRoot.setPictures(pictures);
+					// Tiles may say their places now.
+					panel.strip().nameSeen();
 					if (browser.isTop()) {
 						browser.refresh();
 					}
