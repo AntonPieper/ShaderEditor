@@ -192,7 +192,7 @@ public class ShareChoiceTest {
 	private static void behind() {
 		var done = new CountDownLatch(1);
 		LibraryShare.BEHIND.execute(done::countDown);
-		until("the files behind", () -> done.getCount() == 0);
+		until("the files behind", done);
 	}
 
 	@Test
