@@ -632,6 +632,11 @@ final class PassGraph {
 				error(line.file(), line.line(),
 						Said.of(Said.Kind.WORLD_LEVELS));
 			}
+			if (node.history && node.keep() != null &&
+					node.keep().shared() != 0) {
+				error(node.keep().file(), node.keep().line(),
+						Said.of(Said.Kind.WORLD_SHARED));
+			}
 			for (Start start : node.starts) {
 				long[][] other = start.pass != null ? share(start.pass) : null;
 				if (!Arrays.deepEquals(other, share) || start.pass.levels() > 1) {

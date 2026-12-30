@@ -579,7 +579,11 @@ public final class ShaderStates {
 		SharedState.Outgoing[] out = {null};
 		view.onKept(shader.keep, () -> out[0] = shader.keep.share(number,
 				view.keptNames(shader.keep), name, folder), problem -> {
-			if (problem != null) {
+			if (problem instanceof KeptStore.TooLarge && !destroyed) {
+				Message.show(activity, activity.getString(
+						R.string.said_larger_than, name,
+						String.valueOf(KeptStore.TooLarge.MOST)));
+			} else if (problem != null) {
 				failed();
 			} else if (destroyed || another(shader.keep)) {
 				out[0].discard();

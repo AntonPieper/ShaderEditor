@@ -1913,6 +1913,9 @@
 	<string name="said_window_pass">window= нужен другой проход из одного пикселя, size=1x1, с одним выходом out highp uvec2: левым нижним углом. %1$s не такой</string>
 	<string name="said_world_start">В мире выход начинается с шейдера его размера, который рисует новую землю по origin, а %1$s не такой: ему нужно size=\"%2$s\"</string>
 	<string name="said_world_full">Мир хранит в памяти %1$s МБ: покинутое раньше всего забывается</string>
+	<string name="said_world_no_room">На этом телефоне свободно меньше 1 ГБ, поэтому окно не идёт на новую землю; всё известное остаётся</string>
+	<string name="said_world_not_read">Часть мира сейчас не читается, поэтому окно ждёт, а эта часть остаётся такой, какой была записана в последний раз</string>
+	<string name="said_world_shared">keep=shared не сочетается с world=: у каждого состояния свой мир, пишите keep=yes</string>
 	<string name="said_tiles_picture">%1$s это изображение; where= называет проход, красный канал которого говорит, где рисовать этот</string>
 	<string name="said_tiles_outputs">where= нужен проход с одним выходом, а у %1$s: %2$s</string>
 	<string name="said_tiles_vertex">where= для прохода, покрывающего цель, а %1$s задаёт, что рисует этот; уберите where=</string>

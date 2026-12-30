@@ -14,6 +14,10 @@ import java.io.OutputStream;
  * changes what a file holds must not take the third for the first.
  */
 final class StateFile {
+	// Runs after each change of the storage, for tests: a kill can come at any.
+	static volatile Runnable stepped = () -> {
+	};
+
 	private StateFile() {
 	}
 
@@ -30,7 +34,9 @@ final class StateFile {
 
 	// Returns whether there is none now.
 	static boolean remove(File file) {
-		return file.delete() || !file.exists();
+		boolean gone = file.delete();
+		stepped.run();
+		return gone || !file.exists();
 	}
 
 	// What is left of in, the length of which is about.
@@ -67,15 +73,18 @@ final class StateFile {
 		}
 		File temp = new File(folder, file.getName() + ".tmp");
 		try (FileOutputStream out = new FileOutputStream(temp)) {
+			stepped.run();
 			content.write(out);
 			if (forced) {
 				out.getFD().sync();
 			}
+			stepped.run();
 		} catch (IOException e) {
 			temp.delete();
 			return false;
 		}
 		if (temp.renameTo(file)) {
+			stepped.run();
 			return true;
 		}
 		temp.delete();

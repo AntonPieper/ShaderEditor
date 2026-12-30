@@ -21,6 +21,7 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -36,30 +37,30 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
  * picture of the world would show there, of which only the window goes on.
  */
 public class WorldTest {
-	private static final int WIDTH = 32;
-	private static final int HEIGHT = 64;
-	private static final int WORLD_WIDTH = 96;
-	private static final int WORLD_HEIGHT = 128;
+	static final int WIDTH = 32;
+	static final int HEIGHT = 64;
+	static final int WORLD_WIDTH = 96;
+	static final int WORLD_HEIGHT = 128;
 	private static final TargetFormats ALL = TargetFormats.of(3,
 			"GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float");
 
 	// The large picture of one pass, last and in the frame before.
-	private static final class Large {
-		private final int width;
-		private final int height;
-		private final Format format;
-		private final int seed;
+	static final class Large {
+		final int width;
+		final int height;
+		final Format format;
+		final int seed;
 		// Its size beside that of cells.frag.
-		private final RenderPlan.Scale share;
-		private int[] last;
-		private int[] before;
-		private boolean kept;
+		final RenderPlan.Scale share;
+		int[] last;
+		int[] before;
+		boolean kept;
 
-		private Large(double share, @NonNull Format format, int seed) {
+		Large(double share, @NonNull Format format, int seed) {
 			this(new RenderPlan.Scale(share), format, seed);
 		}
 
-		private Large(@NonNull RenderPlan.Scale share, @NonNull Format format, int seed) {
+		Large(@NonNull RenderPlan.Scale share, @NonNull Format format, int seed) {
 			this.share = share;
 			this.format = format;
 			this.seed = seed;
@@ -99,7 +100,7 @@ public class WorldTest {
 		}
 
 		@NonNull
-		private Large keep() {
+		Large keep() {
 			kept = true;
 			return this;
 		}
@@ -123,36 +124,43 @@ public class WorldTest {
 
 	// Holds the numbers of every texture as the bits its format has, draws
 	// the passes below, and with each the same in the large picture.
-	private static final class Screen extends FakeGlDevice {
-		private final Map<Integer, int[]> pixels = new HashMap<>();
-		private final Map<Integer, GlTexture2D> textures = new HashMap<>();
-		private final Large cells;
-		private final Large small;
-		private final Random random = new Random(5);
-		private FakeEngine engine;
-		private int[] part;
+	static final class Screen extends FakeGlDevice {
+		final Map<Integer, int[]> pixels = new HashMap<>();
+		final Map<Integer, GlTexture2D> textures = new HashMap<>();
+		final Large cells;
+		final Large small;
+		final Random random = new Random(5);
+		FakeEngine engine;
+		int[] part;
 		// The corner the eye asks for, and where the passes last were.
-		private int wishX;
-		private int wishY;
-		private int x = -1;
-		private int y;
-		private int cornerX;
-		private int cornerY;
-		private int drawn;
-		private int compared;
+		int wishX;
+		int wishY;
+		int x = -1;
+		int y;
+		int cornerX;
+		int cornerY;
+		int drawn;
+		int compared;
 		// In how many calls a fence passes, and the pages do a task, on
 		// average; and what is on its way there.
-		private int slow = 1;
+		int slow = 1;
 		// Whether cells.frag has where=, and how often it drew only its busy
 		// tiles and kept some.
 		private boolean where;
+		// Whether a file outside of the world is drawn before all others.
+		boolean more;
+		// Not null where one more, twin.frag, goes on by itself alone, and
+		// whether it is drawn before small.frag.
+		@Nullable
+		Large twin;
+		boolean ahead;
 		private int tiles;
 		private int copied;
 		// Whether the GPU gives none of it.
-		private boolean loses;
-		private final Set<Integer> flying = new HashSet<>();
+		boolean loses;
+		final Set<Integer> flying = new HashSet<>();
 
-		private Screen(@NonNull Large cells, @NonNull Large small) {
+		Screen(@NonNull Large cells, @NonNull Large small) {
 			this.cells = cells;
 			this.small = small;
 		}
@@ -204,7 +212,7 @@ public class WorldTest {
 			part = null;
 		}
 
-		private boolean isIn(int x, int y) {
+		boolean isIn(int x, int y) {
 			return part == null || x >= part[0] && x < part[0] + part[2] &&
 					y >= part[1] && y < part[1] + part[3];
 		}
@@ -316,7 +324,7 @@ public class WorldTest {
 			return null;
 		}
 
-		private int[] read(@NonNull Draw draw, @NonNull String sampler) {
+		int[] read(@NonNull Draw draw, @NonNull String sampler) {
 			return pixels.get(draw.units().get(programs.get(draw.program())
 					.getTextureUnit(sampler)));
 		}
@@ -370,6 +378,8 @@ public class WorldTest {
 			switch (file) {
 				case "eye.frag" -> paint(Objects.requireNonNull(into),
 						(x, y, c) -> c == 0 ? wishX : c == 1 ? wishY : 0);
+				case "more.frag" -> paint(Objects.requireNonNull(into),
+						(x, y, c) -> 0);
 				case "land.frag" -> land(into, draw, cells);
 				case "sown.frag" -> land(into, draw, small);
 				case "busy.frag" -> {
@@ -405,6 +415,15 @@ public class WorldTest {
 									small.cellY(i[1]), 0})], i[2], 3),
 							small.format));
 				}
+				case "twin.frag" -> {
+					step(draw, twin);
+					var before = read(draw, "before");
+					int width = twin.across(WIDTH);
+					paint(into, (x, y, c) -> bits(mix(before[(y * width + x) *
+							4 + c], 0, c, 5), twin.format));
+					goOn(twin, i -> bits(mix(twin.last[at(twin, i)], 0, i[2],
+							5), twin.format));
+				}
 				case "main.frag" -> {
 					step(draw, cells);
 					var origin = draw.uniforms().get("origin");
@@ -421,6 +440,9 @@ public class WorldTest {
 					compare("small", small, small.last, read(draw, "small"));
 					compare("small before", small, small.before,
 							read(draw, "small2"));
+					if (twin != null) {
+						compare("twin", twin, twin.last, read(draw, "twin"));
+					}
 					++compared;
 				}
 				default -> {
@@ -451,7 +473,7 @@ public class WorldTest {
 			if (x == cornerX && y == cornerY) {
 				return;
 			}
-			for (var of : new Large[]{cells, small}) {
+			for (var of : all()) {
 				for (int i = 0; i < of.last.length; ++i) {
 					int u = i / 4 % of.width;
 					int v = i / 4 / of.width;
@@ -469,9 +491,14 @@ public class WorldTest {
 			cornerY = y;
 		}
 
+		List<Large> all() {
+			return twin != null ? List.of(cells, small, twin)
+					: List.of(cells, small);
+		}
+
 		// All is as it started, or only what the window does not show.
-		private void sow(boolean outside) {
-			for (var of : new Large[]{cells, small}) {
+		void sow(boolean outside) {
+			for (var of : all()) {
 				for (int i = 0; i < of.last.length; ++i) {
 					int u = i / 4 % of.width;
 					int v = i / 4 / of.width;
@@ -515,7 +542,7 @@ public class WorldTest {
 
 		// Goes on by itself and its left neighbour, none at the edge of the
 		// window.
-		private int cell(@NonNull int[] from, int stride, int width, int x,
+		int cell(@NonNull int[] from, int stride, int width, int x,
 				int y, int c, int frame) {
 			boolean edge = (x - (stride > width ? cornerX : 0)) == 0;
 			int at = (y * stride + x) * 4 + c;
@@ -600,7 +627,7 @@ public class WorldTest {
 	}
 
 	@NonNull
-	private static FakeEngine link(@NonNull Screen device,
+	static FakeEngine link(@NonNull Screen device,
 			@NonNull String cells, @NonNull String small) {
 		var one = device.cells.format;
 		var two = device.small.format;
@@ -625,14 +652,23 @@ public class WorldTest {
 						(device.small.seed == 0 ? "" : " initial=\"sown.frag\"") +
 								keep(device.small),
 						input("self frame=previous", "before", two),
-						input("\"cells.frag\"", "cells", one)),
+						input("\"cells.frag\"", "cells", one),
+						device.ahead ? input("\"twin.frag\"", "twin", two)
+								: ""),
+				"twin.frag", pass(share, two, " initial=\"sown.frag\" keep=yes",
+						input("self frame=previous", "before", two)),
+				"more.frag", pass("size=1x1", Format.R8, ""),
 				"main.frag", TestProjects.lines("#version 300 es",
 						"uniform highp ivec2 origin;",
 						"uniform highp ivec2 moved;",
+						device.more ? input("\"more.frag\"", "more", Format.R8)
+								: "",
 						input("\"cells.frag\"", "cells", one),
 						input("\"cells.frag\" frame=previous", "cells2", one),
 						input("\"small.frag\"", "small", two),
 						input("\"small.frag\" frame=previous", "small2", two),
+						device.twin != null ? input("\"twin.frag\"", "twin",
+								two) : "",
 						"out vec4 color;", "void main() { color = vec4(0); }")),
 				ALL);
 		assertEquals(engine.diagnostics.toString(), 0,
@@ -647,19 +683,19 @@ public class WorldTest {
 	}
 
 	@NonNull
-	private static Screen screen(int part, @NonNull Format cells,
+	static Screen screen(int part, @NonNull Format cells,
 			@NonNull Format small) {
 		return screen(new RenderPlan.Scale(1.0 / part), cells, small);
 	}
 
 	@NonNull
-	private static Screen screen(@NonNull RenderPlan.Scale share,
+	static Screen screen(@NonNull RenderPlan.Scale share,
 			@NonNull Format cells, @NonNull Format small) {
 		return new Screen(new Large(1, cells, 1).keep(),
 				new Large(share, small, 2).keep());
 	}
 
-	private static void draw(@NonNull Screen device, int frames) {
+	static void draw(@NonNull Screen device, int frames) {
 		int compared = device.compared;
 		for (int i = 0; i < frames; ++i) {
 			while (!TASKS.isEmpty() && (device.slow == 1 ||
@@ -674,12 +710,12 @@ public class WorldTest {
 		assertEquals(compared + frames, device.compared);
 	}
 
-	private static void assertAt(@NonNull Screen device, int x, int y) {
+	static void assertAt(@NonNull Screen device, int x, int y) {
 		assertEquals(x + "," + y, device.x + "," + device.y);
 	}
 
 	// Goes to x and y, which are whole steps.
-	private static void go(@NonNull Screen device, int x, int y) {
+	static void go(@NonNull Screen device, int x, int y) {
 		device.wishX = x;
 		device.wishY = y;
 		draw(device, 5);
@@ -709,7 +745,7 @@ public class WorldTest {
 
 	// The parts of a picture that has several side by side, and lists of
 	// tiles, each with its step.
-	private static final double[][] SHARES = {{.5, .625, 8}, {.5, .25, 4},
+	static final double[][] SHARES = {{.5, .625, 8}, {.5, .25, 4},
 			{.25, .5, 4}, {.125, .0625, 16}, {.0625, .03125, 32},
 			{.03125, .0625, 32}};
 

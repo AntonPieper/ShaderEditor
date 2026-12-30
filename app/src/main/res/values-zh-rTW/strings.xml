@@ -1783,6 +1783,9 @@
 	<string name="said_window_pass">window= 需要另一個單像素通道，即 size=1x1 且只有一個輸出 out highp uvec2（左下角）。%1$s 不是</string>
 	<string name="said_world_start">在世界中，輸出須以與其尺寸相同的著色器開始，由它按 origin 繪製新區域，而 %1$s 不是：它需要 size=\"%2$s\"</string>
 	<string name="said_world_full">世界在記憶體中保留 %1$s MB：最早離開的部分會被遺忘</string>
+	<string name="said_world_no_room">這支手機的可用空間不足 1 GB，因此視窗不再進入新的區域；已知的部分會保留</string>
+	<string name="said_world_not_read">世界的一部分現在無法讀取，因此視窗會等待；這部分保持上次寫入時的樣子</string>
+	<string name="said_world_shared">keep=shared 不能與 world= 一起使用：每個狀態都有自己的世界，請寫 keep=yes</string>
 	<string name="said_tiles_picture">%1$s 是圖片；where= 指向一個通道，其紅色分量說明本通道在哪裡繪製</string>
 	<string name="said_tiles_outputs">where= 需要只有一個輸出的通道，而 %1$s 有 %2$s</string>
 	<string name="said_tiles_vertex">where= 用於覆蓋整個目標的通道，而 %1$s 指定了本通道畫什麼；請移除 where=</string>
