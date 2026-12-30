@@ -2,8 +2,6 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.ActivityManager;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewStub;
@@ -626,13 +624,10 @@ public final class ProjectFileManager {
 			then.accept(path);
 			return;
 		}
-		Handler handler = new Handler(Looper.getMainLooper());
-		FolderSource.LOOKS.execute(() -> {
-			ProjectPath is = HalfUpdate.waits(project.files(), copy)
-					? path
-					: HalfUpdate.target(path);
-			handler.post(() -> then.accept(is));
-		});
+		project.waits(Collections.singletonList(path), waiting ->
+				then.accept(waiting.isEmpty()
+						? HalfUpdate.target(path)
+						: path));
 	}
 
 	private void loaded(@NonNull String key, @NonNull OpenProject project,

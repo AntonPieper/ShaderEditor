@@ -431,40 +431,33 @@ final class RowFiles {
 			return;
 		}
 		dropping = true;
-		FolderSource.LOOKS.execute(() -> {
-			for (Iterator<ProjectPath> i = texts.iterator(); i.hasNext(); ) {
-				if (HalfUpdate.waits(project.files(),
-						HalfUpdate.copyOf(i.next()))) {
-					i.remove();
+		project.waits(texts, waiting -> {
+			texts.removeAll(waiting);
+			dropping = false;
+			if (changed == null || project != this.project) {
+				again = false;
+				return;
+			}
+			// Only what is new is done: changed asks here again.
+			boolean gone = false;
+			for (ProjectPath text : texts) {
+				if (project.row().contains(text)) {
+					project.forget(text);
+					gone = true;
 				}
 			}
-			handler.post(() -> {
-				dropping = false;
-				if (changed == null || project != this.project) {
-					again = false;
-					return;
-				}
-				// Only what is new is done: changed asks here again.
-				boolean gone = false;
-				for (ProjectPath text : texts) {
-					if (project.row().contains(text)) {
-						project.forget(text);
-						gone = true;
-					}
-				}
-				if (texts.contains(shown) && !shown.equals(left) &&
-						opener != null) {
-					left = shown;
-					opener.open(HalfUpdate.target(shown));
-				}
-				boolean ask = again;
-				again = false;
-				if (gone) {
-					changed.run();
-				} else if (ask && shown != null) {
-					drop(project, shown);
-				}
-			});
+			if (texts.contains(shown) && !shown.equals(left) &&
+					opener != null) {
+				left = shown;
+				opener.open(HalfUpdate.target(shown));
+			}
+			boolean ask = again;
+			again = false;
+			if (gone) {
+				changed.run();
+			} else if (ask && shown != null) {
+				drop(project, shown);
+			}
 		});
 	}
 
