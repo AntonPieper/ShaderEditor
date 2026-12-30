@@ -149,6 +149,22 @@ public class NewJoinsTest {
 	}
 
 	@Test
+	public void aVertexShaderMadeFirstDrawsWithTheShaderMadeAfter()
+			throws IOException {
+		String vertex = create("Form.vert", null);
+		assertTrue(vertex, vertex.contains("#pragma se draw"));
+		opened = null;
+		assertTrue(create("Form.frag", null).startsWith("#version 300 es\n"));
+	}
+
+	@Test
+	public void aVertexShaderMadeSecondStartsAsOne() throws IOException {
+		create("Form.frag", null);
+		opened = null;
+		assertTrue(create("Form.vert", null).contains("#pragma se draw"));
+	}
+
+	@Test
 	public void addPassSpeaksIt() throws IOException {
 		write("Old.frag", OLD);
 		write("b.vert", VERTEX);

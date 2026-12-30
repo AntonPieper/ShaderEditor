@@ -9,6 +9,8 @@ import android.app.Dialog;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -92,34 +94,126 @@ public class NewSheetTest {
 		return (String) asked[0];
 	}
 
-	// The field suggests an ending and selects what stands before it.
+	// A sheet typed into as a keyboard does it, at the caret.
+	private final class Keyboard {
+		private final EditText name;
+		private final Dialog dialog;
+		private Object made;
+
+		private Keyboard(NewSheet.Kind kind) {
+			var controller = screens.build(AppCompatActivity.class);
+			controller.get().setTheme(R.style.Theme_ShaderEditor);
+			NewSheet sheet = new NewSheet(controller.setup().get(), kind,
+					(NewSheet.Listener) Proxy.newProxyInstance(
+							NewSheetTest.class.getClassLoader(),
+							new Class<?>[]{NewSheet.Listener.class},
+							(proxy, method, args) -> {
+								if ("onCreate".equals(method.getName())) {
+									made = args[1];
+								}
+								return null;
+							}));
+			sheet.showFolder();
+			sheet.setNames(new Naming(List.of()));
+			dialog = ShadowDialog.getLatestDialog();
+			name = dialog.findViewById(R.id.new_name);
+		}
+
+		private void type(String text) {
+			for (char c : text.toCharArray()) {
+				// As BaseInputConnection does: the caret to the end of
+				// what is selected, which the replacement takes along.
+				int start = name.getSelectionStart();
+				int end = name.getSelectionEnd();
+				name.setSelection(end);
+				name.getText().replace(start, end, String.valueOf(c));
+			}
+		}
+
+		private void back(int times) {
+			for (int i = 0; i < times; ++i) {
+				int at = name.getSelectionStart();
+				name.getText().delete(at - 1, at);
+			}
+		}
+
+		private void says(String field, int caret) {
+			assertEquals(field, name.getText().toString());
+			assertEquals(field, caret, name.getSelectionStart());
+		}
+
+		private Object create() {
+			dialog.findViewById(R.id.new_create).performClick();
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			return made;
+		}
+	}
+
+	// There, back, there again, back past the dot and there once more: the
+	// kind's ending stands behind what was typed while that has none.
 	@Test
-	public void aTypedEndingTakesThePlaceOfTheSuggestedOne() {
-		var controller = screens.build(AppCompatActivity.class);
-		controller.get().setTheme(R.style.Theme_ShaderEditor);
-		NewSheet sheet = new NewSheet(controller.setup().get(),
-				NewSheet.Kind.EMPTY, (NewSheet.Listener) Proxy
-				.newProxyInstance(NewSheetTest.class.getClassLoader(),
-						new Class<?>[]{NewSheet.Listener.class},
-						(proxy, method, args) -> null));
-		sheet.showFolder();
-		sheet.setNames(new Naming(List.of()));
-		EditText name = ShadowDialog.getLatestDialog().findViewById(
-				R.id.new_name);
-		for (char c : "Form.vert".toCharArray()) {
-			int at = name.getSelectionStart();
-			name.getText().replace(at, name.getSelectionEnd(),
-					String.valueOf(c));
-			name.setSelection(at + 1);
+	public void theFieldFollowsWhatIsTyped() {
+		for (NewSheet.Kind kind : new NewSheet.Kind[]{NewSheet.Kind.SHADER,
+				NewSheet.Kind.EMPTY}) {
+			String ending = kind == NewSheet.Kind.SHADER ? ".frag" : ".glsl";
+			Keyboard keys = new Keyboard(kind);
+			keys.type("Form");
+			keys.says("Form" + ending, 4);
+			keys.type(".vert");
+			keys.says("Form.vert", 9);
+			keys.back(5);
+			keys.says("Form" + ending, 4);
+			keys.type(".vert");
+			keys.says("Form.vert", 9);
+			keys.back(4);
+			keys.says("Form." + ending, 5);
+			keys.back(1);
+			keys.says("Form" + ending, 4);
+			keys.type(".vert");
+			keys.says("Form.vert", 9);
+			assertEquals("Form.vert", keys.create());
 		}
-		assertEquals("Form.vert", name.getText().toString());
-		// Without it again, the suggested one is back.
-		for (int i = 0; i < 5; ++i) {
-			int at = name.getSelectionStart();
-			name.getText().delete(at - 1, at);
+	}
+
+	@Test
+	public void theFieldFollowsTypingInTheMiddle() {
+		Keyboard keys = new Keyboard(NewSheet.Kind.EMPTY);
+		keys.type("Fm.vert");
+		keys.name.setSelection(1);
+		keys.type("or");
+		keys.says("Form.vert", 3);
+		// The dot goes, and comes back.
+		keys.name.setSelection(5);
+		keys.back(1);
+		keys.says("Formvert.glsl", 4);
+		keys.type(".");
+		keys.says("Form.vert", 5);
+	}
+
+	@Test
+	public void theFieldFollowsAKeyboardThatComposes() {
+		Keyboard keys = new Keyboard(NewSheet.Kind.SHADER);
+		InputConnection input = keys.name.onCreateInputConnection(
+				new EditorInfo());
+		for (String word : new String[]{"F", "Fo", "For", "Form", "Form.",
+				"Form.v", "Form.vert", "Form.ver", "Form", "Form.vert"}) {
+			input.setComposingText(word, 1);
 		}
-		assertEquals("Form.glsl", name.getText().toString());
-		assertEquals(4, name.getSelectionStart());
+		input.finishComposingText();
+		keys.says("Form.vert", 9);
+		assertEquals("Form.vert", keys.create());
+	}
+
+	// What was done to the ending itself stays done.
+	@Test
+	public void anEndingChangedByHandIsLeftAlone() {
+		Keyboard keys = new Keyboard(NewSheet.Kind.EMPTY);
+		keys.type("Form");
+		keys.name.setSelection(keys.name.length());
+		keys.back(5);
+		keys.says("Form", 4);
+		keys.type("x");
+		keys.says("Formx", 5);
 	}
 
 	@Test
