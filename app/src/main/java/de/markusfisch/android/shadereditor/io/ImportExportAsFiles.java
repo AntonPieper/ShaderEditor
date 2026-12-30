@@ -75,7 +75,7 @@ public class ImportExportAsFiles {
 			}
 		} catch (IOException e) {
 			Message.show(context, context.getString(R.string.import_failed,
-					SaidWords.of(context, Said.reason(e.getMessage()))));
+					SaidWords.of(context, Said.caught(e))));
 		}
 	}
 
@@ -133,7 +133,7 @@ public class ImportExportAsFiles {
 		} catch (IOException e) {
 			Message.show(context, context.getString(
 					R.string.n_shaders_export_failed,
-					SaidWords.of(context, Said.reason(e.getMessage()))));
+					SaidWords.of(context, Said.caught(e))));
 		}
 	}
 

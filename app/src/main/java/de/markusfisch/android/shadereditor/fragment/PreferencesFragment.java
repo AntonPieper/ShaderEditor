@@ -604,7 +604,7 @@ public class PreferencesFragment
 				message = operation.call();
 			} catch (Exception e) {
 				message = context.getString(failureMessageId,
-						SaidWords.of(context, Said.reason(e.getMessage())));
+						SaidWords.of(context, Said.caught(e)));
 			}
 			String result = message;
 			handler.post(() -> {

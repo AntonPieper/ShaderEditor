@@ -187,7 +187,7 @@ public final class MarkdownView extends RecyclerView {
 				// A provider that lost its grant says so in many ways.
 				read = MarkdownRender.read(context.getString(
 						R.string.file_cannot_open, file.getFileName(),
-						SaidWords.of(context, Said.reason(e.getMessage())))
+						SaidWords.of(context, Said.caught(e)))
 						.getBytes(StandardCharsets.UTF_8), null);
 			}
 			MarkdownRender.Page page = read;

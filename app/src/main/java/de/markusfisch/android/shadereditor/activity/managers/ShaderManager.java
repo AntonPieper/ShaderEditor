@@ -82,6 +82,7 @@ public class ShaderManager implements OpenItem {
 	private final boolean files;
 	private final ExecutorService executor = Executors.newSingleThreadExecutor();
 	private final Handler handler = new Handler(Looper.getMainLooper());
+	private final ShaderViewManager.Listener viewListener;
 	private final Runnable titleListener;
 	private final Runnable savedListener;
 
@@ -172,6 +173,7 @@ public class ShaderManager implements OpenItem {
 		this.dataSource = dataSource;
 		this.files = files;
 		this.titleListener = titleListener;
+		viewListener = shaderViewManagerListener;
 		this.savedListener = savedListener;
 		activity.getLifecycle().addObserver(new DefaultLifecycleObserver() {
 			@Override
@@ -909,6 +911,10 @@ public class ShaderManager implements OpenItem {
 			float quality, @NonNull String toolbarTitle, boolean unsaved) {
 		if (shownListener != null) {
 			shownListener.run();
+		}
+		// What was told of another shader is not told of this one.
+		if (shaderId != selectedShaderId) {
+			viewListener.onOtherShader();
 		}
 		selectedShaderId = shaderId;
 		this.quality = quality;

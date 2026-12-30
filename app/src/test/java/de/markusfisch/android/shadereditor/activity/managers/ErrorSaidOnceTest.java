@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
 // An app left and returned to builds again, and finds the same fault.
@@ -45,17 +46,37 @@ public class ErrorSaidOnceTest {
 		assertEquals(1, bars());
 	}
 
+	@Test
+	public void runByHandIsAnswered() throws IOException {
+		world.write("Grey/main.frag", "void main() { }\n");
+		world.start("Grey/main.frag");
+		report(FAULT);
+		ShadowLooper.idleMainLooper(30, TimeUnit.SECONDS);
+		world.library().run();
+		world.work();
+		report(FAULT);
+		assertEquals(1, bars());
+	}
+
 	private void report(ProjectDiagnostic... said) {
+		report(world.activity(), said);
+	}
+
+	private int bars() {
+		return bars(world.activity());
+	}
+
+	static void report(MainActivity activity, ProjectDiagnostic... said) {
 		ShaderViewManager manager =
-				StateWorld.field(world.activity(), "shaderViewManager");
+				StateWorld.field(activity, "shaderViewManager");
 		ShaderViewManager.Listener screen =
 				ReflectionHelpers.getField(manager, "listener");
 		screen.onInfoLog(List.of(said));
 		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
 	}
 
-	private int bars() {
-		return count(world.activity().getWindow().getDecorView());
+	static int bars(MainActivity activity) {
+		return count(activity.getWindow().getDecorView());
 	}
 
 	private static int count(View view) {

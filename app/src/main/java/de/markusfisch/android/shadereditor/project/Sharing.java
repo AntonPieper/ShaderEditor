@@ -461,7 +461,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		} catch (IOException e) {
 			remove(folder);
 			throw refused(e.getMessage() != null
-					? Said.of(Said.Kind.FILE_NOT_WRITTEN_SAYS, e.getMessage())
+					? Said.of(Said.Kind.FILE_NOT_WRITTEN_SAYS, Said.words(e))
 					: Said.of(Said.Kind.FILE_NOT_WRITTEN), e);
 		}
 	}

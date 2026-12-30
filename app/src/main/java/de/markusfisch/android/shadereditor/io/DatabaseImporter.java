@@ -41,7 +41,7 @@ public class DatabaseImporter {
 			}
 		} catch (IOException e) {
 			return context.getString(R.string.import_failed,
-					SaidWords.of(context, Said.reason(e.getMessage())));
+					SaidWords.of(context, Said.caught(e)));
 		}
 
 		// Call the new import method on the Database singleton.

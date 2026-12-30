@@ -111,6 +111,10 @@ public class MainActivity extends AppCompatActivity {
 	// again then.
 	@Nullable
 	private ProjectDiagnostic lastError;
+	// The error a bar told, while it is the one reported: a build made
+	// again, as when the app comes back, does not say it anew.
+	@Nullable
+	private ProjectDiagnostic toldError;
 
 	/** Whether there is one in this process, not only in the task. */
 	static boolean isAlive() {
@@ -610,10 +614,6 @@ public class MainActivity extends AppCompatActivity {
 			private ProjectDiagnostic barWarning;
 			// The bar telling it: it stays only while the report holds it.
 			private final ErrorBanner errorBanner = new ErrorBanner();
-			// The error a bar told, while it is the one reported: a build
-			// made again, as when the app comes back, does not say it anew.
-			@Nullable
-			private ProjectDiagnostic toldError;
 			// Why a world's window stops, while reported, and which reasons
 			// were said over the picture alone: told in the code is not
 			// told there.
@@ -1281,6 +1281,8 @@ public class MainActivity extends AppCompatActivity {
 	// nothing back, as a preview in a new task does.
 	private void clearErrors() {
 		editorFragment.clearError();
+		// Who runs it anew is told anew.
+		toldError = null;
 		frame.setProblems(List.of());
 	}
 

@@ -100,7 +100,8 @@ public final class Database {
 				return appContext.getString(R.string.import_failed, originalUri.toString());
 			}
 		} catch (SQLException e) {
-			return SaidWords.of(appContext, Said.reason(e.getMessage()));
+			return appContext.getString(R.string.import_failed,
+					SaidWords.of(appContext, Said.caught(e)));
 		} finally {
 			if (db.inTransaction()) {
 				db.endTransaction();

@@ -278,7 +278,7 @@ public final class Library {
 			return new Exported(0, 0, e.said());
 		} catch (IOException e) {
 			return new Exported(0, 0, e.getMessage() != null
-					? Said.of(Said.Kind.FILE_NOT_WRITTEN_SAYS, e.getMessage())
+					? Said.of(Said.Kind.FILE_NOT_WRITTEN_SAYS, Said.words(e))
 					: Said.of(Said.Kind.FILE_NOT_WRITTEN));
 		}
 	}

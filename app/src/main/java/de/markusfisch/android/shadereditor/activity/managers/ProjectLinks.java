@@ -658,7 +658,7 @@ final class ProjectLinks implements FileLinks {
 						.getBytes(StandardCharsets.UTF_8);
 			} catch (IOException e) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-						e.getMessage());
+						Said.caught(e));
 			}
 			return files.write(path, bytes, null);
 		}, change -> {

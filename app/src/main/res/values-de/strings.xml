@@ -1409,7 +1409,8 @@
 	<string name="said_part_may_be_gone">ein Teil davon ist vielleicht schon weg, %1$s</string>
 	<string name="said_part_is_gone">ein Teil davon ist schon weg, %1$s</string>
 	<string name="said_no_longer_there">es ist nicht mehr verfügbar</string>
-	<string name="said_no_access">Shader Editor darf nicht darauf zugreifen; erlaube den Zugriff erneut oder wähle den Ordner neu aus</string>
+	<string name="said_in_brackets">" (%1$s)"</string>
+	<string name="said_no_access">Shader Editor darf nicht darauf zugreifen</string>
 	<string name="said_no_space">der Speicher ist voll; gib Platz frei und versuche es erneut</string>
 	<string name="said_system_failed">das Gerät konnte es nicht lesen oder schreiben; versuche es erneut</string>
 	<string name="said_io_error_says">Lese- oder Schreibfehler: %1$s</string>
