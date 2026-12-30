@@ -116,7 +116,9 @@ final class KeysRow implements FittingLinearLayout.Fit {
 			@Nullable Drawable icon) {
 		Face before = actions.get(button);
 		int gap = before != null ? before.gap() : button.getIconPadding();
-		actions.put(button, new Face(word, icon, null, gap));
+		// What stays with its word at any width keeps doing so.
+		actions.put(button, new Face(word, icon, before != null &&
+				before.shortWord() != null ? word : null, gap));
 		row.requestLayout();
 	}
 
@@ -165,9 +167,29 @@ final class KeysRow implements FittingLinearLayout.Fit {
 				: picture.getVisibility() == View.VISIBLE
 				? outer(picture, picture.getLayoutParams().width) : 0;
 		boolean changed = false;
+		// The tools for lines stand whole: where there is no room for them,
+		// what they can do without leaves.
+		if (commentTools.getVisibility() == View.VISIBLE &&
+				commentKeys.holdsLines() && width - tools - wide(SIGNS) <
+				commentKeys.count() * widestTool) {
+			for (int id : new int[]{R.id.tool_more, R.id.tool_divider,
+					R.id.tool_end}) {
+				View tool = row.findViewById(id);
+				if (tool.getVisibility() == View.VISIBLE) {
+					tool.setVisibility(View.GONE);
+					changed = true;
+				}
+			}
+		}
 		if (commentTools.getVisibility() == View.VISIBLE) {
-			changed = commentKeys.setWidth(StripKeys.width(width - tools -
-					wide(SIGNS), commentKeys.count(), min, widestTool));
+			int free = width - wide(SIGNS) - (commentKeys.holdsLines() &&
+					row.findViewById(R.id.tool_more).getVisibility() ==
+							View.GONE
+					? 2 * row.getResources().getDimensionPixelSize(
+							R.dimen.tool_width)
+					: tools);
+			changed |= commentKeys.setWidth(StripKeys.width(free,
+					commentKeys.count(), min, widestTool));
 		}
 		if (pictureKey.isWanted()) {
 			int own = pictureKey.width();

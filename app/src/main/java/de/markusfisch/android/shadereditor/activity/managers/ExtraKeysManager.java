@@ -37,6 +37,7 @@ import java.util.Objects;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.CompletionsAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.editor.LineTools;
 import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.navigation.ProjectRow;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -173,6 +174,13 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private final HorizontalScrollView commentTools;
 	@NonNull
 	private final MarkdownKeys commentKeys;
+	// Several lines are selected in linesView; null else.
+	@Nullable
+	private LineTools.State lines;
+	@Nullable
+	private CodeView linesView;
+	// The signs stand in place of the tools for the lines, for this selection.
+	private boolean linesAside;
 	// While a number is tuned the bar stands where the keys are.
 	private boolean covered;
 	private boolean adjusting;
@@ -254,7 +262,10 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		});
 		MaterialButton lines = extraKeysView.findViewById(R.id.comment_lines);
 		lines.setOnClickListener(v -> {
-			if (commentView != null) {
+			if (asksLines()) {
+				linesAside = !linesAside;
+				showLines();
+			} else if (commentView != null) {
 				commentView.toggleCommentLines();
 			}
 		});
@@ -394,7 +405,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	// What stands in the row now, but for how wide it is (KeysRow).
 	private void render() {
 		// Words are written there, and no code.
-		boolean writes = projectMode && comment != null && !comment.bare();
+		boolean writes = projectMode && (comment != null && !comment.bare() ||
+				asksLines() && !linesAside);
 		commentTools.setVisibility(getVisibility(writes));
 		boolean refers = !writes && reference != null;
 		referenceView.setVisibility(getVisibility(refers));
@@ -688,21 +700,11 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		CodeView.Comment was = this.comment;
 		commentView = view;
 		this.comment = comment;
-		MaterialButton key = extraKeysView.findViewById(R.id.comment_lines);
-		key.setVisibility(getVisibility(projectMode && comment != null));
-		if (comment != null) {
-			key.setContentDescription(key.getContext().getString(
-					comment.bare() ? R.string.a11y_comment_set
-							: R.string.a11y_comment_lines));
-			// Lit while the lines show.
-			key.setBackgroundTintList(ColorStateList.valueOf(comment.bare()
-					? MaterialColors.getColor(key, com.google.android.material
-							.R.attr.colorPrimaryContainer) : 0));
-			if (!comment.bare()) {
-				showTools(comment, was);
-			}
+		if (comment != null && !comment.bare()) {
+			// The tools for lines may stand where these do.
+			showTools(comment, commentKeys.holdsLines() ? null : was);
 		}
-		render();
+		showLines();
 	}
 
 	private void showTools(@NonNull CodeView.Comment comment,
@@ -734,6 +736,63 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		}
 		commentKeys.setOn(comment.on(), comment.usable());
 		commentKeys.setTag(comment.hasMore());
+	}
+
+	/** Take the lines selected in view, which may be none or one. */
+	public void setLines(@NonNull CodeView view) {
+		LineTools.State state = view.lineState();
+		linesView = view;
+		if (Objects.equals(state, lines)) {
+			return;
+		}
+		lines = state;
+		linesAside &= state != null;
+		showLines();
+		// Back from the tools for lines to those of a comment.
+		if (state == null && comment != null && !comment.bare()) {
+			showTools(comment, null);
+		}
+	}
+
+	// Whether the tools for lines, or the way back to them, are what the
+	// row offers: a comment's tools come before them.
+	private boolean asksLines() {
+		return lines != null && (comment == null || comment.bare());
+	}
+
+	// The tools for lines, and the key at the end that goes from them, or
+	// from those of a comment, to what one types, and back.
+	private void showLines() {
+		MaterialButton key = extraKeysView.findViewById(R.id.comment_lines);
+		key.setVisibility(getVisibility(projectMode &&
+				(comment != null || lines != null)));
+		boolean forLines = asksLines();
+		if (forLines && !linesAside) {
+			if (!commentKeys.holdsLines()) {
+				commentKeys.showLines(act -> {
+					if (linesView != null) {
+						linesView.editLines(act);
+					}
+				});
+				commentTools.scrollTo(0, 0);
+			}
+			commentKeys.setLines(lines);
+		}
+		// Lit while what one types shows.
+		boolean lit = forLines ? linesAside
+				: comment != null && comment.bare();
+		if (keysRow != null) {
+			keysRow.setFace(key, forLines ? "()" : "///", null);
+		}
+		key.setContentDescription(key.getContext().getString(forLines
+				? linesAside ? R.string.a11y_lines_tools
+						: R.string.a11y_lines_signs
+				: lit ? R.string.a11y_comment_set
+						: R.string.a11y_comment_lines));
+		key.setBackgroundTintList(ColorStateList.valueOf(lit
+				? MaterialColors.getColor(key, com.google.android.material
+						.R.attr.colorPrimaryContainer) : 0));
+		render();
 	}
 
 	/** Offer to add a library, doing add; not when null. */

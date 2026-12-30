@@ -82,6 +82,7 @@ import de.markusfisch.android.shadereditor.editor.AutoIndent;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.EditCommands;
 import de.markusfisch.android.shadereditor.editor.KeyCommands;
+import de.markusfisch.android.shadereditor.editor.LineTools;
 import de.markusfisch.android.shadereditor.editor.KeyboardSession;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
@@ -334,6 +335,8 @@ public class CodeView extends View {
 	private boolean writesDocs;
 	@Nullable
 	private OnComment onComment;
+	@Nullable
+	private Runnable onLines;
 	// What it heard last.
 	@Nullable
 	private Comment toldComment;
@@ -943,6 +946,54 @@ public class CodeView extends View {
 		tellComment();
 	}
 
+	/** Hears when what lineState() says may have changed. */
+	public void setOnLines(@Nullable Runnable onLines) {
+		this.onLines = onLines;
+		if (onLines != null) {
+			onLines.run();
+		}
+	}
+
+	/** What the tools for lines offer, null unless several are selected. */
+	@Nullable
+	public LineTools.State lineState() {
+		return document == null ? null : lineTools().state();
+	}
+
+	/** Does act to the lines of the selection or the caret, and says so. */
+	public boolean editLines(@NonNull LineTools.Act act) {
+		if (document == null || keys == null || drops()) {
+			return false;
+		}
+		LineTools tools = lineTools();
+		int said = tools.said(act);
+		boolean shown = touched != null;
+		boolean done;
+		selecting = true;
+		try {
+			done = tools.run(act);
+		} finally {
+			selecting = false;
+		}
+		if (done) {
+			// The handles stay at the lines; the toolbar is in their way.
+			if (shown) {
+				touched = document.selection();
+				toolbar.close();
+			}
+			bringCaretIntoView();
+			invalidate();
+			announceForAccessibility(getContext().getString(said));
+		}
+		return done;
+	}
+
+	private LineTools lineTools() {
+		return new LineTools(document,
+				styles.syntax().indentation().lineComment(),
+				appearance.tabWidth);
+	}
+
 	/** What a link in a comment can lead to, asked when one has no target. */
 	public void setTargets(@NonNull Supplier<List<String>> targets) {
 		this.targets = targets;
@@ -985,6 +1036,9 @@ public class CodeView extends View {
 		tellKeyboard();
 		if (onComment == null) {
 			return;
+		}
+		if (onLines != null) {
+			onLines.run();
 		}
 		Comment comment = document == null || !docs.isAtComment() ? null
 				: docs.isBare() ? Comment.BARE
@@ -2399,6 +2453,11 @@ public class CodeView extends View {
 			}
 			return true;
 		}
+		LineTools.Act lineAct = LineTools.act(keyCode, event);
+		if (lineAct != null && !isReadOnly()) {
+			editLines(lineAct);
+			return true;
+		}
 		int c = event.getUnicodeChar(meta);
 		if ((c & KeyCharacterMap.COMBINING_ACCENT) != 0 &&
 				KeyCommands.types(meta)) {
@@ -3180,6 +3239,8 @@ public class CodeView extends View {
 			return toLibrary();
 		} else if (describe(id)) {
 			return true;
+		} else if (id == R.id.comment_out || id == R.id.comment_in) {
+			return editLines(LineTools.Act.COMMENT);
 		}
 		KeyCommands.Command command = KeyCommands.contextMenuCommand(id);
 		boolean done;
@@ -3353,7 +3414,11 @@ public class CodeView extends View {
 		int describe = isReadOnly() || names() == null ? 0
 				: names().describes(true);
 		ids = own == 0 ? ids : with(ids, own);
-		return describe == 0 ? ids : with(ids, describe);
+		ids = describe == 0 ? ids : with(ids, describe);
+		LineTools tools = lineTools();
+		return selection.isEmpty() || !tools.commentable() ? ids
+				: with(ids, tools.commented() ? R.id.comment_in
+						: R.id.comment_out);
 	}
 
 	private static int[] with(int[] ids, int own) {

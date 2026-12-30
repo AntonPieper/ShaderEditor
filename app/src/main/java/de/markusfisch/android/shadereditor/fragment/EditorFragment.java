@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.Insets;
 import androidx.core.view.GravityCompat;
+import androidx.core.util.Consumer;
 import androidx.core.view.ViewCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
@@ -119,6 +120,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	@Nullable
 	private CodeView.OnComment commentListener;
 	@Nullable
+	private Consumer<CodeView> linesListener;
+	@Nullable
 	private OnShaderToyShaderListener shaderToyShaderListener;
 	/** Hears the number the caret is on that can be tuned. */
 	public interface OnTunableListener {
@@ -191,6 +194,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 				false);
 		CodeView code = view.findViewById(R.id.code_view);
 		code.setWritesDocs(true);
+		code.setOnLines(() -> {
+			if (linesListener != null) {
+				linesListener.accept(code);
+			}
+		});
 		code.setOnComment((from, comment) -> {
 			if (commentListener != null) {
 				commentListener.onComment(from, comment);
@@ -567,6 +575,10 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	public void setOnNameListener(@Nullable OnNameListener listener) {
 		nameListener = listener;
+	}
+
+	public void setOnLines(@NonNull Consumer<CodeView> listener) {
+		linesListener = listener;
 	}
 
 	public void setOnComment(@NonNull CodeView.OnComment listener) {
