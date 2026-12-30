@@ -135,6 +135,15 @@ public class LineRowTest {
 		assertTrue(offered(R.id.comment_in));
 		select(a, a);
 		assertFalse(offered(R.id.comment_in));
+		// As in the released app, which hears of no lines.
+		code.setOnLines(null);
+		select(a, a + 7);
+		assertFalse(offered(R.id.comment_in));
+		assertFalse(offered(R.id.comment_out));
+		String before = text();
+		code.dispatchKeyEvent(new KeyEvent(0, 0, KeyEvent.ACTION_DOWN,
+				KeyEvent.KEYCODE_SLASH, 0, KeyEvent.META_CTRL_ON));
+		assertEquals(before, text());
 	}
 
 	// A comment shown as a page goes along with the lines as text.
@@ -155,6 +164,32 @@ public class LineRowTest {
 		assertTrue(code.editLines(LineTools.Act.DOWN));
 		idle();
 		code.getDocument().undo();
+		assertEquals(text, text());
+	}
+
+	@Test
+	public void theRowChangesWhenTheFingerIsUp() throws Exception {
+		start();
+		ReflectionHelpers.setField(code, "dragging", 1);
+		select(TEXT.indexOf("float a"), TEXT.indexOf("float b") + 3);
+		assertFalse(view(R.id.comment_tools).isShown());
+		ReflectionHelpers.callInstanceMethod(code, "drop");
+		idle();
+		assertTrue(view(R.id.comment_tools).isShown());
+	}
+
+	@Test
+	public void noActsOnLinesInABlockCommentsPage() throws Exception {
+		start();
+		String text = "/**\n * One.\n * Two.\n */\nvoid main() {}\n";
+		code.getDocument().replace(0, code.getDocument().text().length(),
+				Text.of(text));
+		idle();
+		select(text.indexOf("Two"), text.indexOf("Two"));
+		// Nobody takes the key there.
+		code.dispatchKeyEvent(new KeyEvent(0, 0, KeyEvent.ACTION_DOWN,
+				KeyEvent.KEYCODE_SLASH, 0, KeyEvent.META_CTRL_ON));
+		assertFalse(code.editLines(LineTools.Act.DOWN));
 		assertEquals(text, text());
 	}
 

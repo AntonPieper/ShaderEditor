@@ -65,25 +65,40 @@ public final class LineTools {
 		if (document.isReadOnly() || last == first) {
 			return null;
 		}
-		return new State(commentable(), commented(), first > 0,
-				last < document.text().lineCount() - 1);
+		Boolean commented = scan();
+		return new State(commented != null, Boolean.TRUE.equals(commented),
+				first > 0, last < document.text().lineCount() - 1);
 	}
 
 	public boolean commentable() {
-		if (sign == null || document.isReadOnly()) {
-			return false;
-		}
-		for (String s : block(first(), continued())) {
-			if (!blank(s)) {
-				return true;
-			}
-		}
-		return false;
+		return scan() != null;
 	}
 
 	// Whether every line that says something is commented out.
 	public boolean commented() {
-		return commentable() && commented(block(first(), continued()));
+		return Boolean.TRUE.equals(scan());
+	}
+
+	// Null where nothing can be commented. A doc comment's lines, "///",
+	// are not commented out, so that they never come back as "/".
+	private Boolean scan() {
+		if (sign == null || document.isReadOnly()) {
+			return null;
+		}
+		boolean any = false, docs = true;
+		for (int line = first(), end = continued(); line <= end; ++line) {
+			String s = document.text().line(line);
+			int white = white(s);
+			if (white == s.length()) {
+				continue;
+			} else if (!s.startsWith(sign, white)) {
+				return false;
+			}
+			any = true;
+			docs &= s.startsWith("///", white) && (s.length() == white + 3 ||
+					"/*".indexOf(s.charAt(white + 3)) < 0);
+		}
+		return any ? !docs : null;
 	}
 
 	// Returns whether it changed the text.
@@ -115,14 +130,14 @@ public final class LineTools {
 		}
 		int revision = document.revision();
 		replace(from, to, old, lines,
-				act == Act.UP ? -1 : act == Act.DOWN ? 1 : 0);
+				act == Act.UP ? -1 : act == Act.DOWN ? 1 : 0, act);
 		return revision != document.revision();
 	}
 
 	// Puts lines in the place of old, those from from to to, and keeps the
 	// same selected: moved by lines, else shifted with their text.
 	private void replace(int from, int to, List<String> old,
-			List<String> lines, int moved) {
+			List<String> lines, int moved, Act act) {
 		Text text = document.text();
 		Selection selection = document.selection();
 		int[] ends = {selection.anchor(), selection.head()};
@@ -131,10 +146,17 @@ public final class LineTools {
 		for (int i = 0; i < 2; ++i) {
 			line[i] = text.lineOf(ends[i]);
 			column[i] = ends[i] - text.lineStart(line[i]);
-			if (moved == 0 && line[i] >= from && line[i] <= to) {
-				column[i] = shifted(old.get(line[i] - from),
-						lines.get(line[i] - from), column[i],
-						selection.isEmpty());
+			if (moved != 0 || line[i] < from || line[i] > to) {
+				continue;
+			}
+			String is = lines.get(line[i] - from);
+			int was = column[i];
+			column[i] = shifted(old.get(line[i] - from), is, was, act);
+			// The end of a selection of several lines does not come to the
+			// start of its line, which would leave that out.
+			if (was > 0 && ends[i] == selection.end() &&
+					line[i] > text.lineOf(selection.start())) {
+				column[i] = Math.max(Math.min(1, is.length()), column[i]);
 			}
 		}
 		StringBuilder joined = new StringBuilder(lines.get(0));
@@ -142,24 +164,24 @@ public final class LineTools {
 			joined.append('\n').append(lines.get(i));
 		}
 		document.beginBatch();
-		document.replace(text.lineStart(from),
+		boolean put = document.replace(text.lineStart(from),
 				text.lineStart(to) + text.line(to).length(), Text.of(joined));
 		text = document.text();
-		for (int i = 0; i < 2; ++i) {
+		for (int i = 0; put && i < 2; ++i) {
 			int at = line[i] + moved;
 			ends[i] = at < text.lineCount()
 					? text.lineStart(at) + column[i] : text.length();
 		}
-		document.select(ends[0], ends[1]);
+		if (put) {
+			document.select(ends[0], ends[1]);
+		}
 		document.endBatch();
 	}
 
-	// Where column of was is in is. A selection does not come to the start
-	// of a line from inside it, which could leave the line out.
-	private static int shifted(String was, String is, int column,
-			boolean caret) {
+	// Where column of was is in is.
+	private static int shifted(String was, String is, int column, Act act) {
 		int same = 0;
-		while (same < was.length() && same < is.length() &&
+		while (act == Act.COMMENT && same < was.length() && same < is.length() &&
 				was.charAt(same) == is.charAt(same)) {
 			++same;
 		}
@@ -167,14 +189,13 @@ public final class LineTools {
 		if (column < same || column == same && (by < 0 || column == 0)) {
 			return column;
 		}
-		int at = Math.max(same, column + by);
-		return at == 0 && !caret ? Math.min(1, is.length()) : at;
+		return Math.max(same, column + by);
 	}
 
 	// Puts the sign at the least indent of the lines, or takes it from
 	// each, which is the exact way back.
 	private List<String> comment(List<String> lines) {
-		boolean out = !commented(lines);
+		boolean out = !commented();
 		int least = Integer.MAX_VALUE;
 		for (String s : lines) {
 			if (!blank(s)) {
@@ -189,15 +210,6 @@ public final class LineTools {
 					: s.substring(at + sign.length())));
 		}
 		return changed;
-	}
-
-	private boolean commented(List<String> lines) {
-		for (String s : lines) {
-			if (!blank(s) && !s.startsWith(sign, white(s))) {
-				return false;
-			}
-		}
-		return true;
 	}
 
 	private List<String> block(int from, int to) {

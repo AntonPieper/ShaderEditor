@@ -121,6 +121,26 @@ public class LineToolsTest {
 	}
 
 	@Test
+	public void aDocCommentIsNotCommentedOut() {
+		toggles("^/// Glow.\n///|", "^///// Glow.\n/////|");
+		check("^/// a\nfloat f;|", Act.COMMENT, "^///// a\n//float f;|");
+		assertTrue(tools("^////////\n// a|").commented());
+	}
+
+	// Refused for its size, an act changes nothing and leaves no batch open.
+	@Test
+	public void aTextAtTheLimitStaysAsItIs() {
+		String text = "a\n".repeat((int) (Document.MAX_BYTES / 2) - 1) + "aa";
+		for (Act act : new Act[]{Act.COMMENT, Act.INDENT}) {
+			Document full = new Document(Text.of(text));
+			full.select(text.length() - 4, text.length());
+			assertFalse(new LineTools(full, "//", 4).run(act));
+			assertFalse(full.isInBatch());
+			assertEquals(text.length(), full.text().length());
+		}
+	}
+
+	@Test
 	public void outdentTakesOneStepAndNeverText() {
 		check("\t\t^a\n      b\nc|", Act.OUTDENT, "\t^a\n  b\nc|");
 		LineTools tools = tools("^a\nb|");

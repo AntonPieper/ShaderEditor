@@ -749,7 +749,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		linesAside &= state != null;
 		showLines();
 		// Back from the tools for lines to those of a comment.
-		if (state == null && comment != null && !comment.bare()) {
+		if (state == null && comment != null && !comment.bare() &&
+				commentKeys.holdsLines()) {
 			showTools(comment, null);
 		}
 	}

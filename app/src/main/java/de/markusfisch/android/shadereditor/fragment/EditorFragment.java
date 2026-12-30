@@ -194,11 +194,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 				false);
 		CodeView code = view.findViewById(R.id.code_view);
 		code.setWritesDocs(true);
-		code.setOnLines(() -> {
-			if (linesListener != null) {
-				linesListener.accept(code);
-			}
-		});
+		// The released app keeps its keys and menus.
+		if (getResources().getBoolean(R.bool.project_mode)) {
+			code.setOnLines(() -> {
+				if (linesListener != null) {
+					linesListener.accept(code);
+				}
+			});
+		}
 		code.setOnComment((from, comment) -> {
 			if (commentListener != null) {
 				commentListener.onComment(from, comment);

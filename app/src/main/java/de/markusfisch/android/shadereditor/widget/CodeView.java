@@ -957,12 +957,13 @@ public class CodeView extends View {
 	/** What the tools for lines offer, null unless several are selected. */
 	@Nullable
 	public LineTools.State lineState() {
-		return document == null ? null : lineTools().state();
+		return document == null || docs.isWriting() ? null
+				: lineTools().state();
 	}
 
 	/** Does act to the lines of the selection or the caret, and says so. */
 	public boolean editLines(@NonNull LineTools.Act act) {
-		if (document == null || keys == null || drops()) {
+		if (document == null || keys == null || !offersLines() || drops()) {
 			return false;
 		}
 		LineTools tools = lineTools();
@@ -986,6 +987,21 @@ public class CodeView extends View {
 			announceForAccessibility(getContext().getString(said));
 		}
 		return done;
+	}
+
+	// Where nobody hears of lines, as in the released app, there are no acts
+	// on them; nor while a comment is written in as a page, whose end the
+	// lines would move past.
+	private boolean offersLines() {
+		return onLines != null && !docs.isWriting();
+	}
+
+	// Not while a finger or a mouse still drags the selection, so that the
+	// row changes once it is up.
+	private void tellLines() {
+		if (onLines != null && dragging == 0) {
+			onLines.run();
+		}
 	}
 
 	private LineTools lineTools() {
@@ -1037,9 +1053,7 @@ public class CodeView extends View {
 		if (onComment == null) {
 			return;
 		}
-		if (onLines != null) {
-			onLines.run();
-		}
+		tellLines();
 		Comment comment = document == null || !docs.isAtComment() ? null
 				: docs.isBare() ? Comment.BARE
 				: docs.tools(MarkdownTool.asksTarget(document)
@@ -2454,7 +2468,7 @@ public class CodeView extends View {
 			return true;
 		}
 		LineTools.Act lineAct = LineTools.act(keyCode, event);
-		if (lineAct != null && !isReadOnly()) {
+		if (lineAct != null && offersLines() && !isReadOnly()) {
 			editLines(lineAct);
 			return true;
 		}
@@ -3416,7 +3430,8 @@ public class CodeView extends View {
 		ids = own == 0 ? ids : with(ids, own);
 		ids = describe == 0 ? ids : with(ids, describe);
 		LineTools tools = lineTools();
-		return selection.isEmpty() || !tools.commentable() ? ids
+		return selection.isEmpty() || !offersLines() || !tools.commentable()
+				? ids
 				: with(ids, tools.commented() ? R.id.comment_in
 						: R.id.comment_out);
 	}
@@ -4026,6 +4041,7 @@ public class CodeView extends View {
 		boolean tapped = dragging == DRAG_HANDLE && !moved;
 		boolean pressed = dragging == DRAG_WORDS;
 		dragging = 0;
+		tellLines();
 		dismissMagnifier();
 		invalidate();
 		if (touched == null) {
@@ -4197,6 +4213,7 @@ public class CodeView extends View {
 			case MotionEvent.ACTION_CANCEL:
 				ctrlClick = -1;
 				dragging = 0;
+				tellLines();
 				return true;
 			default:
 				return false;
