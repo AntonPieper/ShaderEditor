@@ -653,8 +653,10 @@ final class PassGraph {
 		// moves.
 		long need = step;
 		for (Node node : nodes) {
-			for (Node of = problem == null && share(node) != null ? node.sized
-					: null; of != null && of != world; of = of.sized) {
+			// Above the world there is no share of it.
+			for (Node of = problem == null && node != world &&
+					share(node) != null ? node.sized : null;
+					of != null && of != world; of = of.sized) {
 				long[][] share = share(of);
 				if ((size.width() % share[0][1] |
 						size.height() % share[1][1]) != 0) {

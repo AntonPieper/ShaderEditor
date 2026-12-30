@@ -247,6 +247,14 @@ public class WorldPlanTest {
 	}
 
 	@Test
+	public void theWorldMayTakeItsSizeFromAnotherPass() {
+		assertEquals(2, prepare(cells(
+						"size=\"land.frag\" world=128x64 window=\"eye.frag\""),
+				small("scale=0.5 size=\"cells.frag\""), "land.frag",
+				small("size=64x32")).plan().world().step());
+	}
+
+	@Test
 	public void aShaderWithoutAWorldHasNone() {
 		assertNull(prepare(cells("size=64x32"),
 				small("scale=0.5 size=\"cells.frag\"")).plan().world());
