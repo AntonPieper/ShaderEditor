@@ -15,6 +15,7 @@ import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -229,6 +230,19 @@ public class ShaderView extends GLSurfaceView {
 		keepState();
 		surface = false;
 		super.surfaceDestroyed(holder);
+	}
+
+	/**
+	 * What is on the screen, if that is picture; see
+	 * ShaderEngine.takePicture(). The answer comes on another thread.
+	 */
+	public void requestPicture(@NonNull Object picture,
+			@NonNull Consumer<ShaderEngine.Screenshot> taken) {
+		if (surface) {
+			queueEvent(() -> engine.takePicture(picture, taken));
+		} else {
+			taken.accept(null);
+		}
 	}
 
 	// Run on the GL thread before what pauses it or takes its surface.

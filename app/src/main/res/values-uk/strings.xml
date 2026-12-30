@@ -1155,6 +1155,9 @@
 	<string name="share_unticked_message">Не позначено, але потрібно позначеному шейдеру:\n\n%s</string>
 	<string name="share_anyway">Усе одно поділитися</string>
 	<string name="share_more_files">Додати ще файли</string>
+	<string name="share_as_code">Код</string>
+	<string name="share_as_zip">ZIP-файл</string>
+	<string name="share_as_picture">Зображення</string>
 	<string name="share_named">Поділитися: %1$s</string>
 	<string name="share_needed">Потрібно для %1$s</string>
 	<string name="share_not_there">Бракує або не можна надіслати</string>

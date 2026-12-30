@@ -547,6 +547,24 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		throw new LibraryArchive.Refused(CapturedFiles.said(file, read));
 	}
 
+	/** Where the picture of a shader called name lies among what is shared. */
+	public static File pictureFile(File shared, String name, long time) {
+		return new File(new File(shared, String.valueOf(time)), name + ".png");
+	}
+
+	/** Write the picture at {@link #pictureFile}. */
+	public static void writePicture(File picture, byte[] png, long time)
+			throws IOException {
+		sweep(picture.getParentFile().getParentFile(), time);
+		picture.getParentFile().mkdirs();
+		try (OutputStream out = new FileOutputStream(picture)) {
+			out.write(png);
+		} catch (IOException e) {
+			discard(picture);
+			throw e;
+		}
+	}
+
 	// Older than a day, and at once what a process that ended left half made.
 	static void sweep(File shared, long time) {
 		for (File old : list(shared)) {

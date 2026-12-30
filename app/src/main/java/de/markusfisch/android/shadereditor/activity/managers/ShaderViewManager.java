@@ -758,6 +758,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		return shaderView.getEngine().drawnFormats();
 	}
 
+	public void requestPicture(@NonNull Object picture,
+			@NonNull Consumer<ShaderEngine.Screenshot> taken) {
+		shaderView.requestPicture(picture, taken);
+	}
+
 	public void requestThumbnail(@NonNull ShaderEngine.ThumbnailCallback callback) {
 		shaderView.getEngine().requestThumbnail(callback);
 	}
