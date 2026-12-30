@@ -21,8 +21,7 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		String detail, long changed, Level enters, Set<Mark> marks,
 		Set<Action> actions, int placeAt) {
 	/**
-	 * The placeAt of a row of a line of code, marked for the query as a
-	 * whole.
+	 * The placeAt of a row of a line of code.
 	 */
 	public static final int CODE = -1;
 
@@ -37,12 +36,6 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	Row says(String sentence) {
 		return new Row(key, kind, picture.says(sentence), name, sentence,
 				changed, enters, marks, actions, placeAt);
-	}
-
-	/** The same with that key. */
-	public Row keyed(String key) {
-		return new Row(key, kind, picture, name, detail, changed, enters,
-				marks, actions, placeAt);
 	}
 
 	/** The same, called name. */

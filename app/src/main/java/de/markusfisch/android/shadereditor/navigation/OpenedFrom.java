@@ -5,7 +5,9 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 
 /**
@@ -86,14 +88,15 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 	public static OpenedFrom of(@NonNull Kind kind, @Nullable String label,
 			@NonNull List<Row> rows, @NonNull Level level,
 			@NonNull List<Row> mounts, @NonNull Item.Place open) {
-		List<Entry> entries = new ArrayList<>();
+		// Each once: a search can find a file by its name and in its code.
+		Set<Entry> entries = new LinkedHashSet<>();
 		for (Row row : rows) {
 			Entry entry = entry(row, level, mounts);
 			if (entry != null) {
 				entries.add(entry);
 			}
 		}
-		return of(kind, label, entries, open);
+		return of(kind, label, new ArrayList<>(entries), open);
 	}
 
 	/**
@@ -253,7 +256,8 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 				row.main() == null && row.group() != Row.Group.SHADER) {
 			return null;
 		}
-		Item.Place place = Item.Place.of(level, row.file(), mounts);
+		Item.Place place = Item.Place.of(level, CodeSearch.file(row.file()),
+				mounts);
 		return place.level().key() != null
 				? new Entry(place.level().key(), place.key())
 				: null;

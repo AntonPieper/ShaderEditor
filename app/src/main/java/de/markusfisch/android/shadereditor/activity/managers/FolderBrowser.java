@@ -22,8 +22,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
@@ -184,7 +182,7 @@ final class FolderBrowser {
 	@Nullable
 	private OpenedFrom foundIn;
 	@Nullable
-	private Landing landing;
+	private CodeSearch.Place landing;
 
 	/**
 	 * @param view   holds the path and the lists
@@ -492,23 +490,9 @@ final class FolderBrowser {
 			return;
 		}
 		CodeSearch.Place found = CodeSearch.place(row.key());
-		String word = found != null ? search.query() : null;
-		if (found != null) {
-			row = row.keyed(found.key());
-		}
-		// The list it is found in has each file once, found by name or code.
-		Map<String, Row> listed = new LinkedHashMap<>();
-		for (Row each : rows()) {
-			CodeSearch.Place line = CodeSearch.place(each.key());
-			Row file = line != null ? each.keyed(line.key()) : each;
-			if (!listed.containsKey(file.key())) {
-				listed.put(file.key(), file);
-			}
-		}
 		Item.Place at = placeOf(row);
 		foundIn = finding ? OpenedFrom.of(OpenedFrom.Kind.SEARCH,
-				search.query(), new ArrayList<>(listed.values()), level,
-				mounts(), at) : null;
+				search.query(), rows(), level, mounts(), at) : null;
 		if (Others.id(row.key()) != null) {
 			Level root = storageRoot.mounts().get(0).enters().up();
 			go(others != null ? others.levelOf(root) : root);
@@ -517,8 +501,7 @@ final class FolderBrowser {
 			return;
 		}
 		go(at.level());
-		landing = found != null ? new Landing(at.key(), found.line(),
-				found.column(), word) : null;
+		landing = found;
 		tapped = new Item(null, new Row(at.key(), row.kind(), row.picture(),
 				row.name(), null, row.changed(), null, row.marks(),
 				row.actions()), false, row.marks(), Tap.of(row.kind(), false));
@@ -529,19 +512,13 @@ final class FolderBrowser {
 	@NonNull
 	Item.Place placeOf(@NonNull Row row) {
 		// A line of code stands for its file.
-		CodeSearch.Place line = CodeSearch.place(row.key());
-		return Item.Place.of(level, line != null ? line.key() : row.key(),
-				mounts());
+		return Item.Place.of(level, CodeSearch.file(row.key()), mounts());
 	}
 
-	/** The line of the file at key that a row of code was tapped for. */
-	record Landing(String key, int line, int column, String word) {
-	}
-
-	/** That of the row tapped last, once. */
+	/** The line of code the row tapped last was of, once. */
 	@Nullable
-	Landing takeLanding() {
-		Landing taken = landing;
+	CodeSearch.Place takeLanding() {
+		CodeSearch.Place taken = landing;
 		landing = null;
 		return taken;
 	}

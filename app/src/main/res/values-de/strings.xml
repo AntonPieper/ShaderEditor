@@ -480,9 +480,12 @@
 	<string name="nav_search_none">Nichts gefunden zu „%1$s“</string>
 	<string name="nav_search_code">Im Code</string>
 	<string name="nav_search_none_code">Nichts zu „%1$s“ in Namen, Wörtern und Code</string>
-	<string name="nav_search_code_cut">Nur die ersten %1$d Dateien damit sind aufgeführt</string>
 	<string name="nav_search_what">Durchsucht deine Shader und Entdecken: Namen, Ordner, Wörter wie Wasser, Berührung oder Ton und den Code.</string>
 	<string name="nav_search_cut">Zu viele Dateien: Nur die nächstgelegenen wurden durchsucht</string>
+	<plurals name="nav_search_more_lines">
+		<item quantity="one">%d weitere Zeile</item>
+		<item quantity="other">%d weitere Zeilen</item>
+	</plurals>
 	<plurals name="nav_search_copies">
 		<item quantity="one">Auch in %d weiteren Shader</item>
 		<item quantity="other">Auch in %d weiteren Shadern</item>

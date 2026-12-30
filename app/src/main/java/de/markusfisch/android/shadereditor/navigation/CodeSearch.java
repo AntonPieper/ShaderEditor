@@ -4,6 +4,7 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.text.Normalizer;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -32,11 +33,11 @@ public final class CodeSearch {
 
 	/**
 	 * A file that holds the query: the first line that does, from 1, the
-	 * column of the match in it, from 0, what is shown of that line, and
-	 * how many more lines hold it.
+	 * column of the match in it, from 0, what is shown of that line, how
+	 * many more lines hold it and the match as the file writes it.
 	 */
 	public record Hit(Finding.Root root, OpenProject.Item item, int line,
-			int column, String text, int more) {
+			int column, String text, int more, String word) {
 	}
 
 	private final String[] forms;
@@ -49,9 +50,14 @@ public final class CodeSearch {
 				? new String[]{query} : new String[]{query, apart};
 	}
 
-	/** Whether the text of files is searched for query. */
+	/**
+	 * Whether the text of files is searched for query: from three letters,
+	 * and from one Chinese sign, which says as much as a word.
+	 */
 	public static boolean searches(String query) {
-		return query.codePointCount(0, query.length()) >= FROM;
+		return !query.isEmpty() &&
+				(query.codePointCount(0, query.length()) >= FROM ||
+						Character.isIdeographic(query.codePointAt(0)));
 	}
 
 	/** Whether the file at path is a copy in a library. */
@@ -73,10 +79,18 @@ public final class CodeSearch {
 		if (text.indexOf('\0') > -1) {
 			return null;
 		}
-		int at = next(text, 0);
-		if (at < 0 || copied(item.path().toString(), bytes)) {
+		// Lines as the editor counts them.
+		if (text.indexOf('\r') > -1) {
+			text = text.replace("\r\n", "\n").replace('\r', '\n');
+		}
+		// Where each form stands next, so that none is looked for twice.
+		int[] next = new int[forms.length];
+		Arrays.fill(next, -2);
+		int form = next(text, 0, next);
+		if (form < 0 || copied(item.path().toString(), bytes)) {
 			return null;
 		}
+		int at = next[form];
 		int start = text.lastIndexOf('\n', at) + 1;
 		int line = 1;
 		for (int i = text.indexOf('\n'); i > -1 && i < start;
@@ -85,15 +99,14 @@ public final class CodeSearch {
 		}
 		int end = end(text, at);
 		int more = 0;
-		for (int from = end(text, at); ; ++more) {
-			int found = next(text, from);
-			if (found < 0) {
-				break;
-			}
-			from = end(text, found);
+		for (int from = end, found = next(text, from, next); found > -1;
+				found = next(text, from, next)) {
+			from = end(text, next[found]);
+			++more;
 		}
 		return new Hit(root, item, line, at - start,
-				cut(text, start, at, end), more);
+				cut(text, start, at, end), more,
+				text.substring(at, at + forms[form].length()));
 	}
 
 	// Where the line at at ends, past its line break.
@@ -102,12 +115,16 @@ public final class CodeSearch {
 		return end < 0 ? text.length() : end + 1;
 	}
 
-	private int next(String text, int from) {
+	// The form that stands first at or after from, or -1; next holds where
+	// each stands, -1 for nowhere.
+	private int next(String text, int from, int[] next) {
 		int first = -1;
-		for (String form : forms) {
-			int at = Finding.indexOf(text, form, from);
-			if (at > -1 && (first < 0 || at < first)) {
-				first = at;
+		for (int i = 0; i < forms.length; ++i) {
+			if (next[i] != -1 && next[i] < from) {
+				next[i] = Finding.indexOf(text, forms[i], from);
+			}
+			if (next[i] > -1 && (first < 0 || next[i] < next[first])) {
+				first = i;
 			}
 		}
 		return first;
@@ -115,8 +132,7 @@ public final class CodeSearch {
 
 	// The line from start to end, cut so that the match at at is seen.
 	private String cut(String text, int start, int at, int end) {
-		while (end > start && (text.charAt(end - 1) == '\n' ||
-				text.charAt(end - 1) == '\r')) {
+		if (text.charAt(end - 1) == '\n') {
 			--end;
 		}
 		int from = start;
@@ -161,19 +177,28 @@ public final class CodeSearch {
 	/** The key of the row of hit, which the row's file has key. */
 	static String key(String key, Hit hit) {
 		// No path holds it, and no other key: those begin with \0 at most.
-		return key + '\1' + hit.line() + '\1' + hit.column();
+		return key + '\1' + hit.line() + '\1' + hit.column() + '\1' +
+				hit.more() + '\1' + hit.word();
 	}
 
-	/** Where a row of a hit leads. */
-	public record Place(String key, int line, int column) {
+	/** Where a row of a hit leads, and what its line says. */
+	public record Place(String key, int line, int column, int more,
+			String word) {
 	}
 
 	/** Where the row with key leads, or null for no row of a hit. */
 	public static Place place(String key) {
 		String[] parts = key.split("\1", -1);
-		return parts.length == 3
+		return parts.length == 5
 				? new Place(parts[0], Integer.parseInt(parts[1]),
-						Integer.parseInt(parts[2]))
+						Integer.parseInt(parts[2]),
+						Integer.parseInt(parts[3]), parts[4])
 				: null;
+	}
+
+	/** The key of the file that the row with key stands for. */
+	public static String file(String key) {
+		Place place = place(key);
+		return place != null ? place.key() : key;
 	}
 }

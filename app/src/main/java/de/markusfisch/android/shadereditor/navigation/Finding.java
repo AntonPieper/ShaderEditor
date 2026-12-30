@@ -177,6 +177,10 @@ public final class Finding {
 	private boolean held;
 	// The files whose text holds the query.
 	private List<CodeSearch.Hit> code = List.of();
+	// How many of their rows stood when each row found by name came, by
+	// key(), and how many stand: that row stays below those.
+	private final Map<String, Integer> codeAbove = new HashMap<>();
+	private int codeStands;
 	// And of each library the copy that showed, and where its files stood,
 	// and the shaders of somebody else, which can be taken anew.
 	private Map<String, Copy> nearest = new HashMap<>();
@@ -431,6 +435,8 @@ public final class Finding {
 			nearest = new HashMap<>();
 			stood = new HashMap<>();
 			batches = Map.of();
+			codeAbove.clear();
+			codeStands = 0;
 		}
 		Map<Found, Copy> copies = new IdentityHashMap<>();
 		Map<String, Copied> copied = copied(mine, copies);
@@ -452,17 +458,17 @@ public final class Finding {
 		all = folded(all, copies, copied, open.keySet());
 		Map<String, Shot> before = pictures;
 		pictures = new HashMap<>();
-		List<Listing.Section> sections = sections(all.subList(0,
-				Math.min(shown, all.size())), copied, open, before);
-		// The files whose text holds it stand under all found by name.
-		List<Row> lines = new ArrayList<>();
-		for (CodeSearch.Hit hit : code.subList(0,
-				Math.max(0, Math.min(shown - all.size(), code.size())))) {
-			lines.add(row(hit, before));
+		int above = 0;
+		for (Match match : all) {
+			String key = match.found.key();
+			Integer had = codeAbove.get(key);
+			// A line for copies comes under its copy, wherever that stands.
+			above = had != null ? had
+					: match.found.path.startsWith(LINE) ? above : codeStands;
+			codeAbove.put(key, above);
 		}
-		if (!lines.isEmpty()) {
-			sections.add(section(words.code(), lines, true, 0));
-		}
+		List<Listing.Section> sections = sections(all, shown, copied, open,
+				before);
 		int listed = all.size() + code.size();
 		if (listed > shown) {
 			sections.get(sections.size() - 1).rows().add(Reading.more("",
@@ -476,9 +482,13 @@ public final class Finding {
 
 	// The rows of matches, a heading over each run of one place. A tile that
 	// comes when a row stands is of another batch, as it would go before it.
-	private List<Listing.Section> sections(List<Match> matches,
+	// The files whose text holds the query stand under all found by name by
+	// then; at most shown rows of both.
+	private List<Listing.Section> sections(List<Match> all, int shown,
 			Map<String, Copied> copied, Map<String, Integer> open,
 			Map<String, Shot> before) {
+		List<Match> matches = all.subList(0, Math.min(shown, all.size()));
+		int coded = 0;
 		int stands = matches.size();
 		while (stands > 0 && !batches.containsKey(
 				matches.get(stands - 1).found.key())) {
@@ -492,6 +502,17 @@ public final class Finding {
 		boolean rowStands = false;
 		for (int i = 0; i < matches.size(); ++i) {
 			Found entry = matches.get(i).found;
+			int above = Math.min(codeAbove.get(entry.key()), shown - i);
+			if (above > coded) {
+				sections.add(code(coded, above, before));
+				coded = above;
+				// What follows says its heading once more.
+				place = -1;
+				rows = null;
+			}
+			if (i + coded >= shown) {
+				break;
+			}
 			Row row = row(entry, before);
 			String heading = null;
 			if (place(entry) != place) {
@@ -530,7 +551,22 @@ public final class Finding {
 			}
 		}
 		batches = now;
+		int end = Math.min(code.size(),
+				coded + Math.max(0, shown - all.size() - coded));
+		if (end > coded) {
+			sections.add(code(coded, end, before));
+			coded = end;
+		}
+		codeStands = coded;
 		return sections;
+	}
+
+	private Listing.Section code(int from, int to, Map<String, Shot> before) {
+		List<Row> rows = new ArrayList<>();
+		for (CodeSearch.Hit hit : code.subList(from, to)) {
+			rows.add(row(hit, before));
+		}
+		return section(words.code(), rows, true, 0);
 	}
 
 	private static Listing.Section section(String heading, List<Row> rows,

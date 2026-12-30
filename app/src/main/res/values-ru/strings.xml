@@ -496,9 +496,14 @@
 	<string name="nav_search_none">Ничего не найдено по запросу «%1$s»</string>
 	<string name="nav_search_code">В коде</string>
 	<string name="nav_search_none_code">По запросу «%1$s» ничего не найдено в названиях, словах и коде</string>
-	<string name="nav_search_code_cut">Показаны только первые %1$d файлов с ним</string>
 	<string name="nav_search_what">Поиск по вашим шейдерам и «Обзору»: названия, папки, слова вроде «вода», «касание» или «звук» и код.</string>
 	<string name="nav_search_cut">Файлов слишком много: поиск только по ближайшим</string>
+	<plurals name="nav_search_more_lines">
+		<item quantity="one">ещё %d строка</item>
+		<item quantity="few">ещё %d строки</item>
+		<item quantity="many">ещё %d строк</item>
+		<item quantity="other">ещё %d строки</item>
+	</plurals>
 	<plurals name="nav_search_copies">
 		<item quantity="one">Ещё в %d шейдере</item>
 		<item quantity="few">Ещё в %d шейдерах</item>

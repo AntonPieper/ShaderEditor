@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.widget.TextView;
@@ -21,6 +22,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.FindBar;
 
 // The search finds what stands in the code.
 @RunWith(RobolectricTestRunner.class)
@@ -126,6 +128,61 @@ public class SearchCodeTest extends DrawerOnScreen {
 	}
 
 	@Test
+	public void aTapFindsWhateverTheLastFindWasSetTo() throws IOException {
+		start();
+		file("a.frag", MAIN + "// QqNeedle\n// xqqneedley\n// qqneedle\n", 1);
+		openSearch();
+		search("qqneedle");
+		until("a.frag|// QqNeedle  +2");
+		browser.tap(codeRow("a.frag"));
+		untilCount("1/3");
+
+		// The file in the editor already, after Find was left as it was.
+		FindBar bar = ReflectionHelpers.getField(screen, "findBar");
+		bar.close();
+		work();
+		ReflectionHelpers.setField(bar, "matchCase", true);
+		ReflectionHelpers.setField(bar, "wholeWord", true);
+		editor().getDocument().select(0, 0);
+		openSearch();
+		search("qqneedle");
+		until("a.frag|// QqNeedle  +2");
+		browser.tap(codeRow("a.frag"));
+		untilCount("1/3");
+		assertEquals(2, caretLine());
+
+		// Find left open.
+		openSearch();
+		search("qqneedle");
+		until("a.frag|// QqNeedle  +2");
+		browser.tap(codeRow("a.frag"));
+		untilCount("1/3");
+	}
+
+	private void untilCount(String count) {
+		Screens.until("count " + count, () -> {
+			work();
+			TextView said = screen.findViewById(R.id.find_count);
+			return said != null && count.contentEquals(said.getText()) &&
+					selected().equalsIgnoreCase("qqneedle");
+		});
+	}
+
+	@Test
+	public void anEmptiedFieldDoesNotBreak() throws IOException {
+		start();
+		file("a.frag", "// qqempty\n" + MAIN, 1);
+		openSearch();
+		search("qqempty");
+		until("a.frag|// qqempty");
+
+		search("");
+		work();
+		search("qqempty");
+		until("a.frag|// qqempty");
+	}
+
+	@Test
 	public void whatIsTypedInTheOpenFileCounts() throws IOException {
 		start();
 		file("a.frag", MAIN, 1);
@@ -168,6 +225,10 @@ public class SearchCodeTest extends DrawerOnScreen {
 		assertTrue(new File(library, "a.frag").delete());
 		browser.tap(codeRow("a.frag"));
 		work();
+		// Nothing waits for the file to come.
+		assertNull(ReflectionHelpers.getField(ReflectionHelpers.<Object>getField(
+				ReflectionHelpers.<Object>getField(screen, "screen"), "files"),
+				"land"));
 	}
 
 	private CodeView editor() {

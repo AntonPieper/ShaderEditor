@@ -545,33 +545,31 @@ public final class ProjectFileManager {
 		editor.arriving(true);
 	}
 
-	// Where the caret goes once the file asked for is there.
-	private Runnable land;
-	private String landKey;
-	private ProjectPath landPath;
+	// Where the caret goes once a file asked for is there, and what runs
+	// then.
+	private record Landing(String key, ProjectPath path, int line,
+			int column, Runnable then) {
+	}
+
+	@Nullable
+	private Landing land;
 
 	/**
-	 * Once the file at path of key is in the editor, goes to column of
-	 * line in it and runs then; another file that comes first ends that.
+	 * Once the file at path of key, which is asked for next, is in the
+	 * editor, goes to column of line in it and runs then; another file that
+	 * comes first, or that it cannot be opened, ends that.
 	 */
 	public void landAt(@NonNull String key, @NonNull ProjectPath path,
 			int line, int column, @NonNull Runnable then) {
-		land = () -> {
-				editor.navigateTo(line, column);
-			then.run();
-		};
-		landKey = key;
-		landPath = path;
-		if (coming == null && isShown(key, path)) {
-			land();
-		}
+		land = new Landing(key, path, line, column, then);
 	}
 
 	private void land() {
-		Runnable now = land;
+		Landing now = land;
 		land = null;
-		if (now != null && isShown(landKey, landPath)) {
-			now.run();
+		if (now != null && isShown(now.key, now.path)) {
+			editor.navigateTo(now.line, now.column);
+			now.then.run();
 		}
 	}
 
@@ -661,6 +659,7 @@ public final class ProjectFileManager {
 			@Nullable Said problem, @Nullable Runnable then) {
 		if (ask == asked) {
 			arrived();
+			land = null;
 			listener.onOpening(null);
 		}
 		if (ask != asked || destroyed || problem == null) {

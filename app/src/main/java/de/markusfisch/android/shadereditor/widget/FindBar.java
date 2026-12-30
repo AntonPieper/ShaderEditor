@@ -373,6 +373,8 @@ public class FindBar extends LinearLayout {
 
 	/** Opens with word to find, from the caret on, without the keyboard. */
 	public void open(@NonNull CodeView code, @NonNull String word) {
+		// Left on by the last find, they would pass over what was tapped.
+		matchCase = wholeWord = false;
 		open(code, false, false, false, field);
 		field.setText(word);
 	}

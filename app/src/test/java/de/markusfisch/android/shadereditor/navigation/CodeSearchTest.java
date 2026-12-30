@@ -43,6 +43,14 @@ public class CodeSearchTest {
 		assertTrue(!CodeSearch.searches("ab"));
 		// Two signs that each take two chars are two letters.
 		assertTrue(!CodeSearch.searches("\uD83D\uDE00\uD83D\uDE00"));
+		assertTrue(!CodeSearch.searches(""));
+	}
+
+	@Test
+	public void oneChineseSignIsAWord() {
+		assertTrue(CodeSearch.searches("\u6c34"));
+		assertTrue(CodeSearch.searches("\u566a\u58f0"));
+		assertEquals(3, read("\u6c34", "// \u6c34").column());
 	}
 
 	@Test
@@ -56,7 +64,8 @@ public class CodeSearchTest {
 	public void cyrillicAndAccentsInEitherCaseAndForm() {
 		assertEquals(3, read("ВОДА", "// вода").column());
 		// The file has the accent apart, the query as one sign.
-		assertNotNull(read("caf\u00e9", "// Cafe\u0301 noir"));
+		assertEquals("Cafe\u0301",
+				read("caf\u00e9", "// Cafe\u0301 noir").word());
 	}
 
 	@Test
@@ -80,6 +89,8 @@ public class CodeSearchTest {
 		assertEquals("sin(t);", hit.text());
 		assertEquals(1, hit.more());
 		assertNull(read("sin", "\0\1sin\0"));
+		// A lone CR ends a line, as in the editor.
+		assertEquals(3, read("sin", "a\rb\rsin").line());
 	}
 
 	@Test
@@ -107,6 +118,7 @@ public class CodeSearchTest {
 		assertEquals("p/a.frag", place.key());
 		assertEquals(2, place.line());
 		assertEquals(0, place.column());
+		assertEquals("noise", place.word());
 		assertNull(CodeSearch.place("p/a.frag"));
 		assertNull(CodeSearch.place("\0lib/licht"));
 		assertEquals("\0explore/a", CodeSearch.place(
