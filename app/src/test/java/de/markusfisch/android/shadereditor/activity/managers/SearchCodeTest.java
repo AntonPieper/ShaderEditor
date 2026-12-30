@@ -14,13 +14,19 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.FindBar;
 
@@ -199,6 +205,64 @@ public class SearchCodeTest extends DrawerOnScreen {
 		openSearch();
 		search("qqunsaved word");
 		until("a.frag|// qqunsaved word");
+	}
+
+	@Test
+	public void aPlaceKnownLateIsSearchedForTheWordThatStands()
+			throws IOException {
+		long wait = GoToFile.WAIT_MILLIS;
+		GoToFile.WAIT_MILLIS = 0;
+		try {
+			start();
+			file("own.frag", "// valueNoise\n" + MAIN, 1);
+			openDrawer();
+			StorageRoot root = ReflectionHelpers.getField(browser,
+					"storageRoot");
+			String examples = ReflectionHelpers.getField(root, "examples");
+			root.setExamples(null);
+			screen.findViewById(R.id.navigation_search).performClick();
+			search("valueNoise");
+			until("own.frag|// valueNoise");
+
+			root.setExamples(examples);
+			browser.refresh();
+			Screens.until("the examples' lines", () -> {
+				work();
+				return code().size() > 1;
+			});
+		} finally {
+			GoToFile.WAIT_MILLIS = wait;
+		}
+	}
+
+	@Test
+	public void aSaveBetweenTwoPlacesListsNoFileTwice() throws IOException {
+		start();
+		file("own.frag", "// valueNoise\n" + MAIN, 1);
+		openSearch();
+		work();
+		Executor looks = FolderSource.LOOKS;
+		Deque<Runnable> jobs = new ArrayDeque<>();
+		FolderSource.LOOKS = jobs::add;
+		try {
+			search("valueNoise");
+			// Up to where mine are listed and the examples not searched yet.
+			while (code().isEmpty()) {
+				jobs.remove().run();
+				work();
+			}
+			Kept.of(new Projects(screen).libraryKey()).touched
+					.put("other.frag", 1L);
+			while (!jobs.isEmpty()) {
+				jobs.remove().run();
+				work();
+			}
+		} finally {
+			FolderSource.LOOKS = looks;
+		}
+		assertTrue(code().size() > 1);
+		assertEquals(1, Collections.frequency(code(),
+				"own.frag|// valueNoise"));
 	}
 
 	@Test

@@ -91,9 +91,10 @@ final class GoToFile {
 	// those saved since they were listed.
 	private record Source(Finding.Root root, OpenProject project,
 			List<OpenProject.Item> files, Map<String, Long> touched) {
-		// The order it is searched in: the folder shown, mine, the examples.
+		// The order it is searched in: mine, the folder shown, which can be
+		// slow to read, the examples.
 		private int rank() {
-			return root.explore() ? 2 : root.here() != null ? 0 : 1;
+			return root.explore() ? 2 : root.here() != null ? 1 : 0;
 		}
 	}
 
@@ -134,7 +135,8 @@ final class GoToFile {
 		private volatile CodeSearch code;
 		private String coding;
 		private List<CodeSearch.Hit> hits = List.of();
-		private final Set<Source> searched = new HashSet<>();
+		private final Set<Source> searched =
+				Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 		private boolean busy;
 		private boolean coded;
 		// The examples' root, once read, and the list of Community that
@@ -580,6 +582,8 @@ final class GoToFile {
 	private void read(@NonNull Walk walk, @NonNull String id,
 			@NonNull String key, boolean explore, @Nullable String here) {
 		++walk.reading;
+		// It is to be searched too.
+		walk.coded &= !CodeSearch.searches(query);
 		if (explore) {
 			walk.explores.add(id);
 		} else {

@@ -435,6 +435,8 @@ public final class Finding {
 			nearest = new HashMap<>();
 			stood = new HashMap<>();
 			batches = Map.of();
+		}
+		if (!query.equals(ordered)) {
 			codeAbove.clear();
 			codeStands = 0;
 		}

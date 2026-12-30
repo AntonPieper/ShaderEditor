@@ -859,6 +859,18 @@ public class FindingTest {
 		assertEquals("[qqq1.frag][a.frag][qqq2.frag][b.frag]", runs(finding));
 	}
 
+	@Test
+	public void aNameFoundLateStandsBelowLinesWithNoNameAbove() {
+		Finding finding = new Finding(words());
+		Finding.Root mine = root(false, false);
+		finding.add(mine, items("a.frag"), Map.of());
+		finding.code(List.of(hit(mine, "a.frag")));
+		assertEquals("[a.frag]", runs(finding));
+
+		finding.add(mine, items("qqq.frag"), Map.of());
+		assertEquals("[a.frag][qqq.frag]", runs(finding));
+	}
+
 	private static CodeSearch.Hit hit(Finding.Root root, String path) {
 		return new CodeSearch.Hit(root, items(path).get(0), 1, 0, "qqq", 0,
 				"qqq");
