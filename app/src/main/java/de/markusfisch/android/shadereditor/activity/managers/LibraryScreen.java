@@ -2291,6 +2291,13 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onLand(@NonNull String key, @NonNull ProjectPath path,
+							int line, int column, @NonNull String word) {
+						files.landAt(key, path, line, column,
+								() -> host.find(word));
+					}
+
+					@Override
 					public boolean onOpenFile(@NonNull String key,
 							@NonNull ProjectPath path, boolean single,
 							@Nullable Bundle from, @Nullable OpenedFrom list) {

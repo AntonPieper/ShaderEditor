@@ -1,0 +1,178 @@
+package de.markusfisch.android.shadereditor.navigation;
+
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.text.Normalizer;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
+
+/**
+ * What a search finds in the text of shader files, one file at a time:
+ * the query as a whole, ignoring case. A copy of a library in a
+ * {@code lib/<name>/} is left out where a file of the same text, path in
+ * the library and name of it was found before, so the files read first
+ * are to be one's own. Keeps no text. One thread at a time.
+ */
+public final class CodeSearch {
+	/** A shorter query finds too much in any code to say anything. */
+	public static final int FROM = 3;
+	/** So many files are kept: each row is some 300 bytes. */
+	public static final int MOST = 1000;
+
+	// Before and after the match, what is shown of its line.
+	private static final int BEFORE = 16;
+	private static final int AFTER = 80;
+
+	/**
+	 * A file that holds the query: the first line that does, from 1, the
+	 * column of the match in it, from 0, what is shown of that line, and
+	 * how many more lines hold it.
+	 */
+	public record Hit(Finding.Root root, OpenProject.Item item, int line,
+			int column, String text, int more) {
+	}
+
+	private final String[] forms;
+	private final Set<String> seen = new HashSet<>();
+
+	public CodeSearch(String query) {
+		// A file written with accents apart is searched as such too.
+		String apart = Normalizer.normalize(query, Normalizer.Form.NFD);
+		forms = apart.equals(query)
+				? new String[]{query} : new String[]{query, apart};
+	}
+
+	/** Whether the text of files is searched for query. */
+	public static boolean searches(String query) {
+		return query.codePointCount(0, query.length()) >= FROM;
+	}
+
+	/** Whether the file at path is a copy in a library. */
+	public static boolean isCopy(String path) {
+		return libraryAt(path) > -1;
+	}
+
+	// Where the name of the library starts in path, after lib/, or -1.
+	private static int libraryAt(String path) {
+		int at = path.startsWith("lib/") ? 0 : path.indexOf("/lib/") + 1;
+		return (at > 0 || path.startsWith("lib/")) &&
+				path.indexOf('/', at + 4) > -1 ? at + 4 : -1;
+	}
+
+	/** The hit of the file of root at item with those bytes, or null. */
+	public Hit read(Finding.Root root, OpenProject.Item item, byte[] bytes) {
+		String text = new String(bytes, StandardCharsets.UTF_8);
+		// Not a text, whatever it is named.
+		if (text.indexOf('\0') > -1) {
+			return null;
+		}
+		int at = next(text, 0);
+		if (at < 0 || copied(item.path().toString(), bytes)) {
+			return null;
+		}
+		int start = text.lastIndexOf('\n', at) + 1;
+		int line = 1;
+		for (int i = text.indexOf('\n'); i > -1 && i < start;
+				i = text.indexOf('\n', i + 1)) {
+			++line;
+		}
+		int end = end(text, at);
+		int more = 0;
+		for (int from = end(text, at); ; ++more) {
+			int found = next(text, from);
+			if (found < 0) {
+				break;
+			}
+			from = end(text, found);
+		}
+		return new Hit(root, item, line, at - start,
+				cut(text, start, at, end), more);
+	}
+
+	// Where the line at at ends, past its line break.
+	private static int end(String text, int at) {
+		int end = text.indexOf('\n', at);
+		return end < 0 ? text.length() : end + 1;
+	}
+
+	private int next(String text, int from) {
+		int first = -1;
+		for (String form : forms) {
+			int at = Finding.indexOf(text, form, from);
+			if (at > -1 && (first < 0 || at < first)) {
+				first = at;
+			}
+		}
+		return first;
+	}
+
+	// The line from start to end, cut so that the match at at is seen.
+	private String cut(String text, int start, int at, int end) {
+		while (end > start && (text.charAt(end - 1) == '\n' ||
+				text.charAt(end - 1) == '\r')) {
+			--end;
+		}
+		int from = start;
+		while (from < at && Character.isWhitespace(text.charAt(from))) {
+			++from;
+		}
+		boolean before = at - from > BEFORE;
+		if (before) {
+			from = at - BEFORE;
+			from += Character.isLowSurrogate(text.charAt(from)) ? 1 : 0;
+		}
+		int to = Math.min(end, at + Math.max(AFTER, forms[0].length()));
+		if (to < end && Character.isHighSurrogate(text.charAt(to - 1))) {
+			--to;
+		}
+		return (before ? "\u2026" : "") +
+				text.substring(from, to).replace('\t', ' ') +
+				(to < end ? "\u2026" : "");
+	}
+
+	// Whether it is a copy of what was found before; else it is noted.
+	private boolean copied(String path, byte[] bytes) {
+		MessageDigest digest = ProjectFiles.sha256();
+		String text = new BigInteger(1, digest.digest(bytes))
+				.toString(16) + "/";
+		String lower = path.toLowerCase(Locale.ROOT);
+		int library = libraryAt(path);
+		if (library > -1) {
+			return !seen.add(text + lower.substring(library));
+		}
+		// One's own file is never left out, and stands for the copies of a
+		// library of any of the folders it is in.
+		for (int i = 0; i > -1; i = lower.indexOf('/', i) + 1) {
+			seen.add(text + lower.substring(i));
+			if (lower.indexOf('/', i) < 0) {
+				break;
+			}
+		}
+		return false;
+	}
+
+	/** The key of the row of hit, which the row's file has key. */
+	static String key(String key, Hit hit) {
+		// No path holds it, and no other key: those begin with \0 at most.
+		return key + '\1' + hit.line() + '\1' + hit.column();
+	}
+
+	/** Where a row of a hit leads. */
+	public record Place(String key, int line, int column) {
+	}
+
+	/** Where the row with key leads, or null for no row of a hit. */
+	public static Place place(String key) {
+		String[] parts = key.split("\1", -1);
+		return parts.length == 3
+				? new Place(parts[0], Integer.parseInt(parts[1]),
+						Integer.parseInt(parts[2]))
+				: null;
+	}
+}

@@ -1234,6 +1234,13 @@ public class MainActivity extends AppCompatActivity {
 	private ShaderScreen.Host createScreenHost() {
 		return new ShaderScreen.Host() {
 			@Override
+			public void find(@NonNull String word) {
+				screen.showCode();
+				editorFragment.whenFindable(
+						code -> findBar().open(code, word));
+			}
+
+			@Override
 			public void showWallpaper() {
 				MainActivity.this.showWallpaper();
 			}

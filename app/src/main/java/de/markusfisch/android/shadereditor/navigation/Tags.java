@@ -57,11 +57,14 @@ public final class Tags {
 
 	/** Whether the file at path is read for them: a shader or a part. */
 	public static boolean reads(String path) {
-		String name = path.toLowerCase(Locale.ROOT);
 		// A lib/ holds copies, whose words are no shader's own.
-		if (path.startsWith("lib/") || path.contains("/lib/")) {
-			return false;
-		}
+		return isShader(path) && !path.startsWith("lib/") &&
+				!path.contains("/lib/");
+	}
+
+	/** Whether the file at path is named as a shader or a part of one. */
+	public static boolean isShader(String path) {
+		String name = path.toLowerCase(Locale.ROOT);
 		for (String ending : ENDINGS) {
 			if (name.endsWith(ending)) {
 				return true;

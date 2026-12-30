@@ -30,6 +30,9 @@ public interface ShaderScreen {
 		// Pick it if it is not picked, else say it is set.
 		void showWallpaper();
 
+		/** Opens Find on the code with word, at the caret. */
+		void find(@NonNull String word);
+
 		// Something of the open project changed: the menu may say it.
 		void projectChanged();
 

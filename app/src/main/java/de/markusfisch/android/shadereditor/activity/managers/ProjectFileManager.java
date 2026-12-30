@@ -545,6 +545,36 @@ public final class ProjectFileManager {
 		editor.arriving(true);
 	}
 
+	// Where the caret goes once the file asked for is there.
+	private Runnable land;
+	private String landKey;
+	private ProjectPath landPath;
+
+	/**
+	 * Once the file at path of key is in the editor, goes to column of
+	 * line in it and runs then; another file that comes first ends that.
+	 */
+	public void landAt(@NonNull String key, @NonNull ProjectPath path,
+			int line, int column, @NonNull Runnable then) {
+		land = () -> {
+				editor.navigateTo(line, column);
+			then.run();
+		};
+		landKey = key;
+		landPath = path;
+		if (coming == null && isShown(key, path)) {
+			land();
+		}
+	}
+
+	private void land() {
+		Runnable now = land;
+		land = null;
+		if (now != null && isShown(landKey, landPath)) {
+			now.run();
+		}
+	}
+
 	private void open(@NonNull String key, @NonNull ProjectPath path,
 			boolean single, boolean tapped, @Nullable Runnable made) {
 		// A file asked for that is not the one shown before: something else
@@ -686,6 +716,7 @@ public final class ProjectFileManager {
 			editor.landed();
 		}
 		arrived();
+		land();
 		deciding = tapped ? path : null;
 		decide();
 		if (look()) {

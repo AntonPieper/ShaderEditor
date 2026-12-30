@@ -41,7 +41,7 @@ public final class Finding {
 	public record Words(String mine, String examples, String community,
 			String more,
 			String shownOf, String in, Counted copies,
-			Counted differ) {
+			Counted differ, String code) {
 	}
 
 	/** Says count of something. */
@@ -175,6 +175,8 @@ public final class Finding {
 	// In which batch under its heading each row shown last came, by key().
 	private Map<String, Integer> batches = Map.of();
 	private boolean held;
+	// The files whose text holds the query.
+	private List<CodeSearch.Hit> code = List.of();
 	// And of each library the copy that showed, and where its files stood,
 	// and the shaders of somebody else, which can be taken anew.
 	private Map<String, Copy> nearest = new HashMap<>();
@@ -288,6 +290,11 @@ public final class Finding {
 	 */
 	public void hold(boolean held) {
 		this.held = held;
+	}
+
+	/** Takes the files whose text holds the words asked next. */
+	public void code(List<CodeSearch.Hit> hits) {
+		code = hits;
 	}
 
 	/**
@@ -447,11 +454,22 @@ public final class Finding {
 		pictures = new HashMap<>();
 		List<Listing.Section> sections = sections(all.subList(0,
 				Math.min(shown, all.size())), copied, open, before);
-		if (all.size() > shown) {
-			sections.get(sections.size() - 1).rows().add(Reading.more("",
-					words.more(), words.shownOf(), shown, all.size()));
+		// The files whose text holds it stand under all found by name.
+		List<Row> lines = new ArrayList<>();
+		for (CodeSearch.Hit hit : code.subList(0,
+				Math.max(0, Math.min(shown - all.size(), code.size())))) {
+			lines.add(row(hit, before));
 		}
-		return new Result(query, count, sections, exact.size() == 1
+		if (!lines.isEmpty()) {
+			sections.add(section(words.code(), lines, true, 0));
+		}
+		int listed = all.size() + code.size();
+		if (listed > shown) {
+			sections.get(sections.size() - 1).rows().add(Reading.more("",
+					words.more(), words.shownOf(), shown, listed));
+		}
+		return new Result(query, count + code.size(), sections,
+				exact.size() == 1
 				? row(exact.get(0), before)
 				: null);
 	}
@@ -582,6 +600,16 @@ public final class Finding {
 	 */
 	public static List<int[]> marks(String text, String query) {
 		return marks(text, query, 0);
+	}
+
+	/** The places of text that hold query as a whole, ignoring case. */
+	public static List<int[]> whole(String text, String query) {
+		List<int[]> marks = new ArrayList<>();
+		for (int at = indexOf(text, query, 0); at > -1;
+				at = indexOf(text, query, at + query.length())) {
+			marks.add(new int[]{at, at + query.length()});
+		}
+		return marks;
 	}
 
 	/** As above, but only in text from index start on. */
@@ -1025,6 +1053,23 @@ public final class Finding {
 
 	private boolean isNearest(Copy copy) {
 		return nearest.get(copy.library).project.equals(copy.project);
+	}
+
+	// Its file as found by name, with the line that holds the query under
+	// its name; a file that is not a folder's main shader is named by its
+	// path, which says whose it is.
+	private Row row(CodeSearch.Hit hit, Map<String, Shot> before) {
+		Root root = hit.root();
+		String path = hit.item().path().toString();
+		Found entry = new Found(root, hit.item(), path, null,
+				project(root, path));
+		Row row = row(entry, before);
+		String line = hit.more() > 0
+				? hit.text() + "  +" + hit.more() : hit.text();
+		return new Row(CodeSearch.key(row.key(), hit), row.kind(),
+				row.picture().with(null, row.picture().inside()),
+				entry.project != null ? row.name() : path, line,
+				row.changed(), null, row.marks(), row.actions(), Row.CODE);
 	}
 
 	// As its own folder lists it, named as it stands with the folder it

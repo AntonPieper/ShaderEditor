@@ -1,0 +1,187 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.widget.TextView;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.widget.CodeView;
+
+// The search finds what stands in the code.
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35, qualifiers = "w411dp-h891dp-xhdpi")
+public class SearchCodeTest extends DrawerOnScreen {
+	private static final String MAIN = "void main() {}\n";
+
+	private void search(String text) {
+		((TextView) screen.findViewById(R.id.navigation_search_field))
+				.setText(text);
+	}
+
+	private void openSearch() {
+		openDrawer();
+		screen.findViewById(R.id.navigation_search).performClick();
+	}
+
+	// The rows under In the code, each as name|line.
+	private List<String> code() {
+		List<String> found = new ArrayList<>();
+		for (Row row : rows()) {
+			if (row.placeAt() == Row.CODE) {
+				found.add(row.name() + "|" + row.detail());
+			}
+		}
+		return found;
+	}
+
+	private void until(String... wanted) {
+		Screens.until("code " + List.of(wanted), () -> {
+			work();
+			return code().equals(List.of(wanted));
+		});
+	}
+
+	private Row codeRow(String name) {
+		for (Row row : rows()) {
+			if (row.placeAt() == Row.CODE && row.name().equals(name)) {
+				return row;
+			}
+		}
+		throw new AssertionError(name + " is not among " + code());
+	}
+
+	@Test
+	public void aFileIsOneRowUnderAllThatIsFoundByName() throws IOException {
+		start();
+		file("qqzz.glsl", "float qqzz;\n", 1);
+		file("Teich/main.frag", MAIN + "// qqzz\nqqzz();\nqqzz();\n", 1);
+		file("Teich/lib/n/n.glsl", "float qqzz2;\n", 1);
+		file("Zwei/main.frag", MAIN, 1);
+		file("Zwei/lib/n/n.glsl", "float qqzz2;\n", 1);
+		openSearch();
+
+		search("qq");
+		Screens.until("found", () -> {
+			work();
+			return names().contains("qqzz.glsl");
+		});
+		assertEquals(List.of(), code());
+
+		search("qqzz");
+		until("qqzz.glsl|float qqzz;", "Teich|// qqzz  +2",
+				"Teich/lib/n/n.glsl|float qqzz2;");
+		// By name first.
+		assertEquals(Row.CODE, rows().get(rows().size() - 1).placeAt());
+		assertTrue(rows().get(0).placeAt() != Row.CODE);
+	}
+
+	@Test
+	public void nothingFoundSaysWhatWasLookedAt() throws IOException {
+		start();
+		file("a.frag", MAIN, 1);
+		openSearch();
+
+		search("zebra");
+		Screens.until("said", () -> {
+			work();
+			return said("Nothing found for \u201czebra\u201d in names, " +
+					"words and code");
+		});
+	}
+
+	private boolean said(String text) {
+		return browser.listing().notice() != null &&
+				text.equals(browser.listing().notice().reason());
+	}
+
+	@Test
+	public void aTapOpensAtTheLineWithFindOnTheWord() throws IOException {
+		start();
+		file("a.frag", MAIN + "\n\n  // the qqneedle is here\n// qqneedle\n", 1);
+		openSearch();
+		search("qqneedle");
+		until("a.frag|// the qqneedle is here  +1");
+
+		browser.tap(codeRow("a.frag"));
+		Screens.until("found on", () -> {
+			work();
+			return selected().equals("qqneedle");
+		});
+		assertEquals(4, caretLine());
+	}
+
+	@Test
+	public void whatIsTypedInTheOpenFileCounts() throws IOException {
+		start();
+		file("a.frag", MAIN, 1);
+		openSearch();
+		search("a.frag");
+		Screens.until("found", () -> {
+			work();
+			return names().contains("a.frag");
+		});
+		browser.tap(rows().get(0));
+		work();
+		code(editor().getDocument().text().length(), "// qqunsaved word\n");
+
+		openSearch();
+		search("qqunsaved word");
+		until("a.frag|// qqunsaved word");
+	}
+
+	@Test
+	public void aFileGoneBeforeTheTapDoesNotBreak() throws IOException {
+		start();
+		file("a.frag", "// qqgone soon\n" + MAIN, 1);
+		openSearch();
+		search("qqgone soon");
+		until("a.frag|// qqgone soon");
+
+		assertTrue(new File(library, "a.frag").delete());
+		browser.tap(codeRow("a.frag"));
+		work();
+	}
+
+	private CodeView editor() {
+		EditorFragment fragment = ReflectionHelpers.getField(screen,
+				"editorFragment");
+		return fragment.findableCode();
+	}
+
+	private void code(int at, String text) {
+		editor().getDocument().replace(at, at,
+				de.markusfisch.android.shadereditor.editor.Text.of(text));
+		work();
+	}
+
+	private String selected() {
+		CodeView code = editor();
+		if (code == null) {
+			return "";
+		}
+		var selection = code.getDocument().selection();
+		return code.getDocument().text().substring(selection.start(),
+				selection.end()).toString();
+	}
+
+	private int caretLine() {
+		CodeView code = editor();
+		return code.getDocument().text().lineOf(
+				code.getDocument().selection().start()) + 1;
+	}
+}

@@ -845,7 +845,8 @@ public class FindingTest {
 	private static Finding.Words words() {
 		return new Finding.Words("My shaders", "Examples", "Community", "Show more",
 				"%1$d of %2$d", "in %s",
-				shaders -> "Also in " + shaders, shaders -> shaders + " differ");
+				shaders -> "Also in " + shaders, shaders -> shaders + " differ",
+				"In the code");
 	}
 
 	private static List<OpenProject.Item> items(String... paths) {

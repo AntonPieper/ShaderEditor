@@ -4852,6 +4852,17 @@ public final class OpenProject {
 					"editor:" + ProjectFiles.revision(bytes), text);
 		}
 
+		// The start of a text that is being written, else of the stored one.
+		@Override
+		public byte[] head(ProjectPath path, int count) {
+			return snapshot.containsKey(path) || journaled.contains(path)
+					? read(path, Document.MAX_BYTES) instanceof Content content
+							? Arrays.copyOf(content.bytes(),
+									Math.min(count, content.bytes().length))
+							: null
+					: stored.head(path, count);
+		}
+
 		@Override
 		public Listing list(ProjectPath folder) {
 			return stored.list(folder);

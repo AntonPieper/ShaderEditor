@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Explore;
+import de.markusfisch.android.shadereditor.navigation.CodeSearch;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
@@ -180,6 +181,8 @@ final class FolderBrowser {
 	// The search the tapped row was found by, until it is taken.
 	@Nullable
 	private OpenedFrom foundIn;
+	@Nullable
+	private Landing landing;
 
 	/**
 	 * @param view   holds the path and the lists
@@ -486,9 +489,21 @@ final class FolderBrowser {
 			go(row.enters());
 			return;
 		}
+		CodeSearch.Place found = CodeSearch.place(row.key());
+		String word = found != null ? search.query() : null;
+		List<Row> listed = rows();
+		if (found != null) {
+			row = row.keyed(found.key());
+		}
+		for (int i = 0; i < listed.size(); ++i) {
+			CodeSearch.Place other = CodeSearch.place(listed.get(i).key());
+			if (other != null) {
+				listed.set(i, listed.get(i).keyed(other.key()));
+			}
+		}
 		Item.Place at = placeOf(row);
 		foundIn = finding ? OpenedFrom.of(OpenedFrom.Kind.SEARCH,
-				search.query(), rows(), level, mounts(), at) : null;
+				search.query(), listed, level, mounts(), at) : null;
 		if (Others.id(row.key()) != null) {
 			Level root = storageRoot.mounts().get(0).enters().up();
 			go(others != null ? others.levelOf(root) : root);
@@ -497,6 +512,8 @@ final class FolderBrowser {
 			return;
 		}
 		go(at.level());
+		landing = found != null ? new Landing(at.key(), found.line(),
+				found.column(), word) : null;
 		tapped = new Item(null, new Row(at.key(), row.kind(), row.picture(),
 				row.name(), null, row.changed(), null, row.marks(),
 				row.actions()), false, row.marks(), Tap.of(row.kind(), false));
@@ -507,6 +524,18 @@ final class FolderBrowser {
 	@NonNull
 	Item.Place placeOf(@NonNull Row row) {
 		return Item.Place.of(level, row.key(), mounts());
+	}
+
+	/** The line of the file at key that a row of code was tapped for. */
+	record Landing(String key, int line, int column, String word) {
+	}
+
+	/** That of the row tapped last, once. */
+	@Nullable
+	Landing takeLanding() {
+		Landing taken = landing;
+		landing = null;
+		return taken;
 	}
 
 	/** The search the row tapped last was found by, once. */

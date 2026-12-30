@@ -1897,7 +1897,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		@Nullable
 		private CharSequence marked(@Nullable String text, int start) {
 			List<int[]> found = query != null && text != null
-					? Finding.marks(text, query, start)
+					? start == Row.CODE
+							? Finding.whole(text, query)
+							: Finding.marks(text, query, start)
 					: List.of();
 			if (found.isEmpty()) {
 				return text;
