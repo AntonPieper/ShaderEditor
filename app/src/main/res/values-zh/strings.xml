@@ -1141,7 +1141,7 @@
 	<string name="library_comparing">正在比较 %1$s…</string>
 	<string name="library_half">%1$s 只更改了一部分：%2$s</string>
 	<string name="library_kept">%1$s 已完成。期间更改的内容在 %2$s</string>
-	<string name="library_replaced">%1$s 已完成。旧文件在 %2$s</string>
+	<string name="library_replaced">%1$s 现在是版本 %2$d。旧文件在 %3$s</string>
 	<string name="library_demo">%1$s 的效果</string>
 	<string name="library_demo_live">运行中</string>
 	<string name="library_demo_touch">运行中 · 触摸试试</string>

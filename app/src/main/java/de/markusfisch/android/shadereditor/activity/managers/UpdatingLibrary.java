@@ -868,9 +868,9 @@ final class UpdatingLibrary {
 			host.tell(R.string.library_half, undo, name, log.withKept(why));
 		} else if (!kept.isEmpty()) {
 			host.tell(R.string.library_kept, undo, name, kept);
-		} else if (old != null) {
+		} else if (old != null && log.version() > 0) {
 			host.tell(R.string.library_replaced, undo, name,
-					LibraryUpdateSheet.shown(old));
+					log.version(), LibraryUpdateSheet.shown(old));
 		} else if (!log.isUndo()) {
 			host.tell(log.version() > 0 ? R.string.library_is_version
 					: R.string.library_updated, undo, name, log.version());

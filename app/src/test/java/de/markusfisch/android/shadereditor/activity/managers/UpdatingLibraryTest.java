@@ -199,7 +199,8 @@ public class UpdatingLibraryTest {
 						: message == R.string.library_kept
 								? "kept " + args[1] + " "
 						: message == R.string.library_replaced
-								? "old " + args[1] + " "
+								? "version " + args[1] + ", old in " +
+										args[2] + " "
 						: message == R.string.library_half_gone ? "cut, gone "
 						: message == R.string.library_half_renamed
 								? "cut, now " + args[1] + " "
@@ -586,7 +587,7 @@ public class UpdatingLibraryTest {
 		unchangedNoise();
 		chosen.apply(compared.take(), true);
 		run();
-		assertEquals("old Sunset/lib/noise old noise",
+		assertEquals("version 2, old in Sunset / lib / noise old noise",
 				told.get(told.size() - 1));
 		undo.run();
 		run();
@@ -854,7 +855,8 @@ public class UpdatingLibraryTest {
 		assertEquals(OLD, disk.stored(file.toString()));
 		chosen.apply(compared.take(), true);
 		run();
-		assertEquals("version 5 glow", told.get(1));
+		assertEquals("version 5, old in Sunset / lib / glow old glow",
+				told.get(1));
 		assertEquals(NEW, document.text().toString());
 		assertEquals(OLD, disk.stored("Sunset/lib/glow old/fog.glsl"));
 		assertFalse(new File(root, "Sunset/lib/glow/fog.glsl").exists());

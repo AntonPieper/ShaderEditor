@@ -1198,7 +1198,7 @@
 	<string name="library_comparing">Comparing %1$s…</string>
 	<string name="library_half">%1$s was changed in part: %2$s</string>
 	<string name="library_kept">%1$s is done. What was changed in between is in %2$s</string>
-	<string name="library_replaced">%1$s is done. The old files are in %2$s</string>
+	<string name="library_replaced">%1$s is version %2$d now. The old files are in %3$s</string>
 	<string name="library_demo">What %1$s does</string>
 	<string name="library_demo_live">Running</string>
 	<string name="library_demo_touch">Running · touch it</string>
