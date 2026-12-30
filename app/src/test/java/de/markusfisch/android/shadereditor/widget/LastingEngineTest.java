@@ -51,6 +51,8 @@ public class LastingEngineTest {
 	// Its users, as a view that draws is one.
 	private int users = 1;
 	private boolean current = true;
+	// The context current on the thread that asked last.
+	private Object bound;
 	private int error = EGL11.EGL_CONTEXT_LOST;
 	private final EGL10 egl = (EGL10) Proxy.newProxyInstance(
 			EGL10.class.getClassLoader(), new Class<?>[]{EGL10.class},
@@ -69,7 +71,12 @@ public class LastingEngineTest {
 					calls.add("destroy");
 					yield true;
 				}
-				case "eglMakeCurrent" -> current;
+				case "eglMakeCurrent" -> {
+					if (args[3] == EGL10.EGL_NO_CONTEXT || current) {
+						bound = args[3];
+					}
+					yield current;
+				}
 				case "eglGetError" -> error;
 				default -> throw new AssertionError(method.getName());
 			});
@@ -116,6 +123,16 @@ public class LastingEngineTest {
 			assertNull(lasting.take(egl));
 		}
 		assertEquals(List.of(), calls);
+	}
+
+	// The view binds it with its surface. Where none can be made, its thread
+	// ends without another call, and no other could bind it.
+	@Test
+	public void aContextTakenIsNotCurrentYet() {
+		go();
+		++users;
+		assertSame(context, lasting.take(egl));
+		assertNull(bound);
 	}
 
 	@Test

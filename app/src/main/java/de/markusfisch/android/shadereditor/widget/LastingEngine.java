@@ -71,6 +71,10 @@ public final class LastingEngine extends ViewModel {
 			end();
 			return null;
 		}
+		// The view binds it with its surface: a thread that gets none ends
+		// without letting go of it.
+		egl.eglMakeCurrent(display, EGL10.EGL_NO_SURFACE,
+				EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT);
 		letGo();
 		return kept;
 	}
