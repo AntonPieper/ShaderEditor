@@ -58,6 +58,10 @@ final class SelectionToolbar extends ActionMode.Callback2 {
 				item = menu.add(Menu.NONE, id, i, R.string.look_up);
 			} else if (id == R.id.to_library) {
 				item = menu.add(Menu.NONE, id, i, R.string.to_library);
+			} else if (id == R.id.comment_out) {
+				item = menu.add(Menu.NONE, id, i, R.string.comment_out);
+			} else if (id == R.id.comment_in) {
+				item = menu.add(Menu.NONE, id, i, R.string.comment_in);
 			} else if (id == R.id.describe) {
 				item = menu.add(Menu.NONE, id, i, R.string.describe);
 			} else if (id == R.id.description_change) {
@@ -68,7 +72,9 @@ final class SelectionToolbar extends ActionMode.Callback2 {
 						.setAlphabeticShortcut('a');
 			}
 			// Share and select all go to the overflow first.
-			item.setShowAsAction(id == android.R.id.shareText ||
+			item.setShowAsAction(id == R.id.comment_out ||
+					id == R.id.comment_in ? MenuItem.SHOW_AS_ACTION_NEVER
+					: id == android.R.id.shareText ||
 					id == android.R.id.selectAll
 					? MenuItem.SHOW_AS_ACTION_IF_ROOM
 					: MenuItem.SHOW_AS_ACTION_ALWAYS);

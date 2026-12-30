@@ -239,7 +239,7 @@ public final class EditCommands {
 			document.type(start, selection.end(), Text.of("\t"));
 			return;
 		}
-		shiftLines("\t");
+		lines(LineTools.Act.INDENT);
 	}
 
 	// A key of the strip that opens a pair puts it around the selection,
@@ -274,7 +274,7 @@ public final class EditCommands {
 				end >= text.lineStart(last) + text.line(last).length() &&
 				!text.substring(start, end).isBlank()) {
 			String white = line.substring(0, indent);
-			shiftLines("\t");
+			lines(LineTools.Act.INDENT);
 			text = document.text();
 			int after = text.lineStart(last) + text.line(last).length();
 			document.replace(after, after, Text.of("\n" + white + close));
@@ -292,7 +292,7 @@ public final class EditCommands {
 
 	// The white space before the first tab stop of each line.
 	public void unindent() {
-		shiftLines(null);
+		lines(LineTools.Act.OUTDENT);
 	}
 
 	// A word offered replaces what was typed of it, so it is heard whole, and
@@ -322,76 +322,10 @@ public final class EditCommands {
 		return offset;
 	}
 
-	// Unindents if level is null. An end of the selection at the start of a
-	// line stays there; one inside a line moves with its text.
-	private void shiftLines(String level) {
-		Text text = document.text();
-		Selection selection = document.selection();
-		int first = text.lineOf(selection.start());
-		int last = text.lineOf(selection.end());
-		if (last > first && selection.end() == text.lineStart(last)) {
-			--last;
-		}
-		int anchorLine = text.lineOf(selection.anchor());
-		int headLine = text.lineOf(selection.head());
-		int anchor = selection.anchor() - text.lineStart(anchorLine);
-		int head = selection.head() - text.lineStart(headLine);
-		StringBuilder shifted = new StringBuilder();
-		boolean changed = false;
-		for (int line = first; line <= last; ++line) {
-			String s = text.line(line);
-			if (line > first) {
-				shifted.append('\n');
-			}
-			int added;
-			if (level != null) {
-				added = s.isEmpty() ? 0 : level.length();
-				shifted.append(added > 0 ? level : "").append(s);
-			} else {
-				added = -leadingLevel(s);
-				shifted.append(s, -added, s.length());
-			}
-			changed |= added != 0;
-			if (line == anchorLine) {
-				anchor = shift(anchor, added);
-			}
-			if (line == headLine) {
-				head = shift(head, added);
-			}
-		}
-		if (!changed) {
-			return;
-		}
-		document.beginBatch();
-		if (document.replace(text.lineStart(first),
-				text.lineStart(last) + text.line(last).length(),
-				Text.of(shifted))) {
-			text = document.text();
-			document.select(text.lineStart(anchorLine) + anchor,
-					text.lineStart(headLine) + head);
-		}
-		document.endBatch();
+	private void lines(LineTools.Act act) {
+		new LineTools(document, null, tabWidth).run(act);
 	}
 
-	// Returns the length of the white space before the first tab stop.
-	private int leadingLevel(String s) {
-		int i = 0;
-		for (int column = 0; i < s.length() && column < tabWidth; ++i) {
-			char c = s.charAt(i);
-			if (c == '\t') {
-				column = tabWidth;
-			} else if (c == ' ') {
-				++column;
-			} else {
-				break;
-			}
-		}
-		return i;
-	}
-
-	private static int shift(int column, int added) {
-		return column == 0 ? 0 : Math.max(0, column + added);
-	}
 	private boolean deleteSelection() {
 		Selection selection = document.selection();
 		if (selection.isEmpty()) {

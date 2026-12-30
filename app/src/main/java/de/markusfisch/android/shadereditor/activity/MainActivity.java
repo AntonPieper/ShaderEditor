@@ -231,6 +231,7 @@ public class MainActivity extends AppCompatActivity {
 		editorFragment.setOnNameListener(extraKeysManager::showName);
 		editorFragment.setOnMissingListener(extraKeysManager::setMissing);
 		editorFragment.setOnComment(extraKeysManager::setComment);
+		editorFragment.setOnLines(extraKeysManager::setLines);
 		extraKeysManager.setCodeShown(editorFragment::isCodeShown);
 		// The tuning bar and Find never stand together: tuning closes Find.
 		editorFragment.setOnTunableListener(

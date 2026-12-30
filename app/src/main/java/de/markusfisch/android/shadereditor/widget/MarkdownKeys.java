@@ -10,6 +10,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.LineTools;
 import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 
 /**
@@ -112,6 +114,59 @@ public final class MarkdownKeys {
 		}
 	}
 
+	/** Show the tools for several selected lines, each doing run. */
+	public void showLines(@NonNull Consumer<LineTools.Act> run) {
+		row.removeAllViews();
+		tag = null;
+		for (LineTools.Act act : LineTools.Act.values()) {
+			View key = switch (act) {
+				case COMMENT -> letter("//");
+				case OUTDENT -> sign(R.drawable.ic_indent_less);
+				case INDENT -> sign(R.drawable.ic_indent_more);
+				case UP -> sign(R.drawable.ic_keyboard_arrow_up);
+				case DOWN -> sign(R.drawable.ic_keyboard_arrow_down);
+			};
+			key.setContentDescription(context.getString(switch (act) {
+				case COMMENT -> R.string.comment_out;
+				case OUTDENT -> R.string.a11y_lines_outdent;
+				case INDENT -> R.string.a11y_lines_indent;
+				case UP -> R.string.a11y_lines_up;
+				case DOWN -> R.string.a11y_lines_down;
+			}));
+			key.setTag(act);
+			key.setOnClickListener(v -> run.accept(act));
+			add(key, width);
+		}
+	}
+
+	/** Light the sign of comments while all the lines are commented out,
+	 * and grey what cannot be done. */
+	public void setLines(@NonNull LineTools.State state) {
+		for (LineTools.Act act : LineTools.Act.values()) {
+			View key = row.findViewWithTag(act);
+			boolean usable = switch (act) {
+				case UP -> state.up();
+				case DOWN -> state.down();
+				default -> true;
+			};
+			key.setEnabled(usable);
+			key.setAlpha(usable ? 1 : OFF);
+			if (act == LineTools.Act.COMMENT) {
+				key.setVisibility(state.commentable()
+						? View.VISIBLE : View.GONE);
+				key.setActivated(state.commented());
+				key.setContentDescription(context.getString(state.commented()
+						? R.string.comment_in : R.string.comment_out));
+			}
+		}
+	}
+
+	/** Whether the tools for lines show. */
+	public boolean holdsLines() {
+		return row.getChildCount() > 0 && row.getChildAt(0).getTag()
+				instanceof LineTools.Act;
+	}
+
 	/** Light the tools that are on, and grey those that can do nothing. */
 	public void setOn(@NonNull Set<MarkdownTool> on,
 			@NonNull Set<MarkdownTool> usable) {
@@ -154,8 +209,12 @@ public final class MarkdownKeys {
 	/** How many tools show; none while words do. */
 	public int count() {
 		int count = row.getChildCount();
-		return count > 0 && row.getChildAt(count - 1).getTag()
-				instanceof MarkdownTool ? count : 0;
+		if (count == 0) {
+			return 0;
+		}
+		Object last = row.getChildAt(count - 1).getTag();
+		return last instanceof MarkdownTool || last instanceof LineTools.Act
+				? count : 0;
 	}
 
 	/** Take how wide each tool is; returns whether that changed any. */
@@ -175,7 +234,8 @@ public final class MarkdownKeys {
 	}
 
 	private TextView letter(String letter) {
-		TextView button = button(new TextView(context));
+		// A button to TalkBack, with no style of the theme.
+		TextView button = button(new Button(context, null, 0));
 		button.setText(letter);
 		button.setTypeface(Typeface.DEFAULT_BOLD);
 		// A sign, as large as the others at every font size.
