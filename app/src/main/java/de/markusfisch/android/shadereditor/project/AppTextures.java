@@ -17,9 +17,12 @@ import de.markusfisch.android.shadereditor.project.ProjectStore.Entries;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Entry;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Refused;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Unlisted;
+import de.markusfisch.android.shadereditor.project.legacy.CubemapAtlas;
 import de.markusfisch.android.shadereditor.project.legacy.LegacySamplerSettings;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.TextureFile;
+import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
+import de.markusfisch.android.shadereditor.project.legacy.StoredFiles.Stored;
 
 /**
  * Brings the textures of the app that the statement of Add uniform
@@ -113,6 +116,42 @@ public final class AppTextures {
 		// The options are in the directive: the old comment is not kept.
 		return new Brought(text.replaceAll(";[ \\t]*///.*", ";"), null,
 				null);
+	}
+
+	/**
+	 * The pictures but the copies of cube maps of the app, which no
+	 * sampler2D shows as one picture. A copy is named as its cube map,
+	 * maybe numbered, and is a PNG of the size of its strip. Reads the
+	 * database and files: off the main thread.
+	 */
+	@NonNull
+	public static List<ProjectPath> withoutCubes(@NonNull TextureDao textures,
+			@NonNull List<ProjectPath> pictures,
+			@NonNull ProjectFiles files) {
+		List<TextureInfo> cubes = textures.getSamplerCubeTextures(null);
+		List<ProjectPath> left = new ArrayList<>(pictures);
+		for (ProjectPath picture : pictures) {
+			String name = picture.getFileName();
+			for (TextureInfo cube : cubes) {
+				if ((name.equals(cube.name() + ".png") ||
+						name.startsWith(cube.name() + " ")) &&
+						isStripOf(cube, files.read(picture))) {
+					left.remove(picture);
+					break;
+				}
+			}
+		}
+		return left;
+	}
+
+	// By the header: making the strip to compare takes too long for a
+	// page that waits for it.
+	private static boolean isStripOf(TextureInfo cube,
+			ProjectFiles.Read picture) {
+		int side = CubemapAtlas.faceSize(cube.width(), cube.height());
+		return side > 0 && picture instanceof Content content &&
+				StoredFiles.png(new Stored(cube.id(), cube.name(), side * 6,
+						side, true), content.bytes());
 	}
 
 	/**

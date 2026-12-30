@@ -1573,6 +1573,8 @@
 	<string name="said_gl_no_sampler">GL не выдал сэмплеру имя</string>
 	<string name="said_gl_failed">%1$s: ошибка GL %2$s</string>
 	<string name="said_gl_incomplete">фреймбуфер неполный: %1$s</string>
+	<!-- The end of the sentences that ask for a restart. -->
+	<string name="said_restart_step">; перезапустите приложение</string>
 	<string name="said_gl_no_shader">Не удаётся создать шейдер; перезапустите приложение</string>
 	<string name="said_gl_no_program">Не удаётся создать программу; перезапустите приложение</string>
 	<string name="said_thumbnail_not_made">Не удаётся создать картинку предпросмотра: %1$s; перезапустите приложение</string>

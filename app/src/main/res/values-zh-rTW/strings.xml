@@ -1443,6 +1443,8 @@
 	<string name="said_gl_no_sampler">GL 沒有給取樣器配置名稱</string>
 	<string name="said_gl_failed">%1$s 失敗，GL 錯誤 %2$s</string>
 	<string name="said_gl_incomplete">影格緩衝區不完整：%1$s</string>
+	<!-- The end of the sentences that ask for a restart. -->
+	<string name="said_restart_step">；請重新啟動應用程式</string>
 	<string name="said_gl_no_shader">無法建立著色器；請重新啟動應用程式</string>
 	<string name="said_gl_no_program">無法建立程式；請重新啟動應用程式</string>
 	<string name="said_thumbnail_not_made">無法產生預覽圖：%1$s；請重新啟動應用程式</string>

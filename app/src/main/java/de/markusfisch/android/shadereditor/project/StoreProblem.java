@@ -36,7 +36,7 @@ public final class StoreProblem extends IOException {
 			return problem.said;
 		}
 		// One of the app's own sentences is worded, too.
-		return Said.system(e) == null && e.getMessage() != null
+		return Said.system(e) == null && Said.says(e)
 				? Said.told(e.getMessage()) : Said.caught(e);
 	}
 
