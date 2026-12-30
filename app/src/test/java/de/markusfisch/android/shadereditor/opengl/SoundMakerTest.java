@@ -161,6 +161,12 @@ public class SoundMakerTest {
 			return null;
 		}
 
+		@NonNull
+		@Override
+		public MicInputListener.Opener playback() {
+			return microphone();
+		}
+
 		// Counts what would open it.
 		@NonNull
 		@Override
@@ -324,36 +330,16 @@ public class SoundMakerTest {
 		assertTrue(device.blocks.size() <= host.written.size() + 2);
 	}
 
-	// On or off, a film has a track for it; none for what may be the room,
-	// and that gets nothing of it once it is turned on.
+	// On or off, a film has a track for it.
 	@Test
-	public void aTapGetsEverySoundButThatOfTheRoom() {
-		var tapped = new Semaphore(0);
+	public void aTapGetsTheSound() {
 		assertEquals(0, sound.tapRate());
-		sound.setTap((place, pairs) -> tapped.release());
+		tap();
 		show();
 		assertEquals(48000, sound.tapRate());
 		sound.setAudible(true);
-		// The tap gets a block before the loudspeaker does.
-		host.began.acquireUninterruptibly();
-		assertTrue(tapped.tryAcquire());
-		sound.end();
-		host.take.release(1000000);
-		host.closed.acquireUninterruptibly();
-		tapped.drainPermits();
-		sound.show(new PlanShader(prepare("main.frag",
-				lines("#pragma se sound \"Song.frag\"", MAIN),
-				"Song.frag", lines("#pragma se input \"room.frag\"",
-						"uniform sampler2D room;", MAIN),
-				"room.frag", lines("uniform sampler2D rawMicrophone;", MAIN)),
-				1f, "fix"), false, null);
-		assertEquals(0, sound.tapRate());
-		// A film that begins and ends meanwhile changes nothing of it.
-		sound.setTap((place, pairs) -> tapped.release());
-		host.began.drainPermits();
-		sound.setAudible(true);
-		host.began.acquireUninterruptibly(3);
-		assertEquals(0, tapped.availablePermits());
+		untilTapped(true);
+		assertEquals(48000, sound.tapRate());
 	}
 
 	@Test
@@ -1554,5 +1540,213 @@ public class SoundMakerTest {
 		assertTrue(engine.runtime.handedOn().isLeft());
 		ended.release();
 		contextClosed.acquireUninterruptibly();
+	}
+
+	// What the tap gets: of each block whether it is more than silence.
+	private final Semaphore loud = new Semaphore(0);
+	private final Semaphore silent = new Semaphore(0);
+
+	private void tap() {
+		// A block that read no picture yet is silence and has no room in it.
+		device.floats = draw -> {
+			int unit = device.programs.get(draw.program())
+					.getTextureUnit("heat");
+			float loud = unit > -1 && Integer.valueOf(FakeGlDevice.EMPTY)
+					.equals(draw.units().get(unit)) ? 0 : .5f;
+			return new float[]{loud, loud, 0, 0};
+		};
+		sound.setTap((place, pairs) -> {
+			boolean sounds = false;
+			for (short sample : pairs) {
+				sounds |= sample != 0;
+			}
+			(sounds ? loud : silent).release();
+		});
+	}
+
+	// Until it got a block of that kind.
+	private void untilTapped(boolean sounds) {
+		host.take.release();
+		while (!(sounds ? loud : silent).tryAcquire()) {
+			until(device.blocks.size() + 1);
+		}
+	}
+
+	// From now on not one that is more than silence, though blocks come.
+	private void assertTapHearsNothing(ShaderEngine engine) {
+		assertEquals(0, sound.tapRate());
+		silent.drainPermits();
+		loud.drainPermits();
+		int written = host.written.size();
+		frames(engine, 40);
+		assertTrue(host.written.size() > written + 10);
+		assertEquals(0, loud.availablePermits());
+		assertEquals(0, sound.tapRate());
+	}
+
+	private static Preparation hears(String song, String... heat) {
+		return prepare("main.frag",
+				lines("#pragma se sound \"Song.frag\"", MAIN),
+				"Song.frag", READS_HEAT + song + MAIN,
+				"heat.frag", lines(String.join("\n", heat), MAIN),
+				"far.frag", lines("uniform float micAmplitude;", MAIN));
+	}
+
+	private static final String MICROPHONE =
+			"uniform sampler2D rawMicrophone;";
+
+	// NEVER (NAVIGATION, "A film"), whichever way the room goes, and the
+	// next picture is free of it.
+	@Test
+	public void aTapGetsNothingOfTheRoom() throws ReflectiveOperationException {
+		tap();
+		var engine = runs(50);
+		sound.setAudible(true);
+		untilHeat(engine);
+		untilTapped(true);
+		for (String room : List.of(MICROPHONE,
+				"uniform sampler2D rawPlayback;",
+				lines("#pragma se input rawMicrophone filter=nearest",
+						"uniform sampler2D heard;"),
+				"uniform float micAmplitude;",
+				// GLSL joins the lines, the text of neither says it.
+				"uniform float micAmp\\\nlitude;",
+				lines("#pragma se input \"far.frag\"",
+						"uniform sampler2D far;"))) {
+			engine.setPlan(hears("", room), 1f, room, null);
+			untilHeat(engine);
+			assertTapHearsNothing(engine);
+			engine.setPlan(hears("", "uniform float time;"), 1f, "clean",
+					null);
+			frames(engine, 5);
+			assertEquals(room, 48000, sound.tapRate());
+			loud.drainPermits();
+			untilTapped(true);
+		}
+	}
+
+	// The picture may read it beside a sound that reads nothing of it.
+	@Test
+	public void aTapGetsASoundBesideThePictureOfTheRoom()
+			throws ReflectiveOperationException {
+		tap();
+		var engine = runs(50);
+		engine.setPlan(prepare("main.frag",
+				lines("#pragma se sound \"Song.frag\"", MICROPHONE, MAIN),
+				"Song.frag", lines("uniform int soundSample;", MAIN)),
+				1f, "main.frag", null);
+		sound.setAudible(true);
+		frames(engine, 5);
+		assertEquals(48000, sound.tapRate());
+		untilTapped(true);
+	}
+
+	// A plan changed while a film is made: what was made of the room
+	// reaches it as silence, though the film has a track.
+	@Test
+	public void aTapFallsSilentOnceTheRoomComesIn()
+			throws ReflectiveOperationException {
+		tap();
+		var engine = runs(50);
+		sound.setAudible(true);
+		untilHeat(engine);
+		untilTapped(true);
+		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		frames(engine, 40);
+		assertTapHearsNothing(engine);
+	}
+
+	// The passes and the sound may still have some of it in their past.
+	@Test
+	public void theRoomStaysAfterAnEditThatTakesTheMicrophoneOut()
+			throws ReflectiveOperationException {
+		tap();
+		var engine = runs(50);
+		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		sound.setAudible(true);
+		untilHeat(engine);
+		assertTapHearsNothing(engine);
+		engine.setPlan(hears("", "uniform float time;"), 1f, "main.frag",
+				null);
+		frames(engine, 10);
+		assertTapHearsNothing(engine);
+		// Nor through a sound that was away meanwhile.
+		engine.setPlan(prepare("main.frag", MAIN), 1f, "main.frag", null);
+		engine.drawFrame();
+		engine.setPlan(hears("", "uniform float time;"), 1f, "main.frag",
+				null);
+		untilHeat(engine);
+		assertTapHearsNothing(engine);
+	}
+
+	// It reads the picture no more, but may have some in its own past.
+	@Test
+	public void theRoomStaysInTheSoundsOwnPast()
+			throws ReflectiveOperationException {
+		tap();
+		var engine = runs(50);
+		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		sound.setAudible(true);
+		untilHeat(engine);
+		assertTapHearsNothing(engine);
+		engine.setPlan(prepare("main.frag",
+				lines("#pragma se sound \"Song.frag\"", MAIN),
+				"Song.frag", lines("uniform int soundSample;", MAIN)),
+				1f, "main.frag", null);
+		frames(engine, 40);
+		assertTapHearsNothing(engine);
+	}
+
+	// The old sound is heard on where the new one has a mistake.
+	@Test
+	public void theRoomStaysWhileTheOldSoundIsHeard()
+			throws ReflectiveOperationException {
+		tap();
+		var engine = runs(50);
+		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		sound.setAudible(true);
+		untilHeat(engine);
+		device.fail("createProgram", 1);
+		engine.setPlan(hears("uniform float typo;", "uniform float time;"),
+				1f, "main.frag", null);
+		frames(engine, 10);
+		assertFalse(sound.problems().isEmpty());
+		assertTapHearsNothing(engine);
+	}
+
+	// The passes were filled while the sound was off.
+	@Test
+	public void theRoomIsKnownBeforeTheSoundIsTurnedOn()
+			throws ReflectiveOperationException {
+		tap();
+		var engine = runs(50);
+		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		for (int i = 0; i < 5; ++i) {
+			engine.drawFrame();
+		}
+		assertEquals(0, sound.tapRate());
+		engine.setPlan(hears("", "uniform float time;"), 1f, "main.frag",
+				null);
+		for (int i = 0; i < 5; ++i) {
+			engine.drawFrame();
+		}
+		assertEquals(0, sound.tapRate());
+		sound.setAudible(true);
+		untilHeat(engine);
+		assertTapHearsNothing(engine);
+	}
+
+	// Over a turn the passes go on from what was read back.
+	@Test
+	public void theRoomStaysOverATurn() throws ReflectiveOperationException {
+		tap();
+		var engine = runs(50);
+		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		sound.setAudible(true);
+		untilHeat(engine);
+		// Which sets a text without it.
+		turn(engine, 100, 60);
+		untilHeat(engine, 100 * 60);
+		assertTapHearsNothing(engine);
 	}
 }

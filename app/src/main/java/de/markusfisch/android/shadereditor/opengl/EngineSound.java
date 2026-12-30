@@ -26,8 +26,9 @@ final class EngineSound implements SoundTexture.Samples {
 	private ProjectPath file;
 	@Nullable
 	private SoundPlayer.Tap tap;
-	// Whether the sound may be made of what the microphone hears.
+	// Whether the picture may be made of the room, and the sound reads it.
 	private boolean room;
+	private boolean readsPicture;
 	private boolean audible;
 	private boolean paused;
 	private boolean read;
@@ -54,18 +55,26 @@ final class EngineSound implements SoundTexture.Samples {
 		}
 	}
 
-	// What gets the samples the loudspeaker gets, but none of the room.
+	// What gets the samples the loudspeaker gets, and silence for those that
+	// may be made of the room (SoundMaker.room).
 	synchronized void setTap(@Nullable SoundPlayer.Tap tap) {
 		this.tap = tap;
 		if (maker != null) {
-			maker.player.setTap(room ? null : tap);
+			maker.player.setTap(tap);
 		}
 	}
 
+	// Whether the picture may be made of what the microphone or other apps
+	// say (ShaderEngine.room).
+	synchronized void setRoom(boolean room) {
+		this.room = room;
+	}
+
 	// Pairs a second of what a tap gets, heard now or once it is turned on;
-	// 0 where there is no sound or none for a tap.
+	// 0 where there is no sound or a tap would get silence of it.
 	synchronized int tapRate() {
-		return maker != null && !room &&
+		return maker != null && !(room && readsPicture) &&
+				!maker.hearsRoom() &&
 				!Boolean.FALSE.equals(maker.runs()) ? host.speaker().rate() : 0;
 	}
 
@@ -134,8 +143,8 @@ final class EngineSound implements SoundTexture.Samples {
 			maker.setRead(read && !hidden);
 			maker.setRests(stands, sourcesPaused);
 		}
-		room = plan.hearsRoom();
-		maker.player.setTap(room ? null : tap);
+		readsPicture = copies != null;
+		maker.player.setTap(tap);
 		if (copies != null) {
 			copies.setOnWanted(told);
 		}

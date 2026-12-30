@@ -65,7 +65,8 @@ public final class SoundPlayer {
 	/** Gets what the loudspeaker gets, on the thread that writes it. */
 	public interface Tap {
 		// pairs are the writer's: copy what is kept. place is that of the
-		// first of them, as of place().
+		// first of them, as of place(). Silence where they may be made of
+		// what the microphone or other apps say.
 		void written(long place, @NonNull short[] pairs);
 	}
 
@@ -134,6 +135,8 @@ public final class SoundPlayer {
 	private final SoundRing ring = new SoundRing(MARKS * BLOCK, 0);
 	// The samples made and not written, a second.
 	private final float[] queue;
+	// Of each block of those, whether the room may be in it.
+	private final boolean[] rooms;
 	private final int second;
 	private Run run;
 	private int lead = LEAD;
@@ -174,6 +177,7 @@ public final class SoundPlayer {
 		rate = opener.rate();
 		second = rate / BLOCK * BLOCK;
 		queue = new float[2 * second];
+		rooms = new boolean[second / BLOCK];
 		run = new Run();
 	}
 
@@ -257,10 +261,13 @@ public final class SoundPlayer {
 	}
 
 	// The maker's. Dropped when the sound jumped since next().
-	public synchronized void put(long first, @NonNull float[] pairs) {
+	// room: whether what the microphone or other apps say may be in it.
+	public synchronized void put(long first, @NonNull float[] pairs,
+			boolean room) {
 		if (first == run.next) {
 			System.arraycopy(pairs, 0, queue, (int) (2 * (first % second)),
 					2 * BLOCK);
+			rooms[(int) (first % second) / BLOCK] = room;
 			run.next += BLOCK;
 			run.jumped = false;
 			waits = 0;
@@ -427,6 +434,8 @@ public final class SoundPlayer {
 		Run run;
 		float level = 0f;
 		long due = 0;
+		// Of the block taken last, which a gap fades out.
+		boolean room = false;
 		boolean took = true;
 		while (took) {
 			boolean goes;
@@ -463,6 +472,7 @@ public final class SoundPlayer {
 					}
 					System.arraycopy(queue, (int) (2 * (taken % second)),
 							block, 0, 2 * BLOCK);
+					room = rooms[(int) (taken % second) / BLOCK];
 					due = run.taken += BLOCK;
 				} else if (goes && level > 0f && !run.jumped &&
 						taken == run.next) {
@@ -491,7 +501,8 @@ public final class SoundPlayer {
 			} else {
 				level = 0f;
 			}
-			took = write(run, speaker, pairs, follows ? due - BLOCK : ~due);
+			took = write(run, speaker, pairs, room,
+					follows ? due - BLOCK : ~due);
 		}
 		// What it holds is heard before it closes.
 		Arrays.fill(pairs, (short) 0);
@@ -499,7 +510,7 @@ public final class SoundPlayer {
 			run = this.run;
 		}
 		for (int i = speaker.buffer(); took && i > 0; i -= BLOCK) {
-			took = write(run, speaker, pairs, ~due);
+			took = write(run, speaker, pairs, room, ~due);
 		}
 		synchronized (this) {
 			this.run.heard = this.run.taken;
@@ -510,11 +521,11 @@ public final class SoundPlayer {
 	}
 
 	private boolean write(@NonNull Run run, @NonNull Speaker speaker,
-			@NonNull short[] pairs, long mark) {
+			@NonNull short[] pairs, boolean room, long mark) {
 		run.marks.set((int) (ring.written() / BLOCK % MARKS), mark);
 		var tap = this.tap;
 		if (tap != null && !(speaker instanceof Picture)) {
-			tap.written(ring.written(), pairs);
+			tap.written(ring.written(), room ? new short[pairs.length] : pairs);
 		}
 		ring.appendPairs(pairs);
 		return speaker.write(pairs);

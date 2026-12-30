@@ -465,6 +465,15 @@ public final class ShaderEngine {
 	private PassTarget standing;
 	// Whether it was drawn by another picture than the current one.
 	private boolean standingOfAnother;
+	// GL thread. Whether what draws may be made of what the microphone or
+	// other apps say: a build of this picture read them, by what GL says is
+	// used, and its passes, its sound or its state may still have some of
+	// it; or it keeps, and nobody knows what was read when that was
+	// written. Until another picture draws, also over a turn or a build
+	// that failed.
+	boolean room;
+	@Nullable
+	private Object roomOf;
 	// GL thread. The camera was waited for, so a frame is to be drawn.
 	private boolean awaited;
 	// The formats that formats says are drawn into, for any thread.
@@ -1140,7 +1149,7 @@ public final class ShaderEngine {
 	/**
 	 * Any thread. Pairs a second of what a sound tap gets, also while the
 	 * sound is off; 0 for no sound, or one that may be made of what the
-	 * microphone hears.
+	 * microphone or other apps say, of which a tap gets silence.
 	 */
 	public int tapRate() {
 		return sound.tapRate();
@@ -2194,6 +2203,12 @@ public final class ShaderEngine {
 		runSources(next);
 		showPasses(next.running());
 		tellOrientation(next.orientation());
+		var picture = shown.shader().picture();
+		room &= continues || picture.equals(roomOf);
+		roomOf = picture;
+		room |= activeBuiltins.hearsRoom() || next.keep() != null;
+		next.setRoom(room);
+		sound.setRoom(room);
 		next.setOwnSound(sound);
 		sound.setRead(next.readsOwnSound());
 		if (drawing != null) {

@@ -39,12 +39,13 @@ final class PassCopies {
 			int offset) {
 	}
 
+	// room: whether the room may be in them, as offer() was told.
 	private record Texels(@Nullable ByteBuffer bytes,
-			@NonNull List<Level> levels) {
+			@NonNull List<Level> levels, boolean room) {
 	}
 
 	// Of a picture that begins anew.
-	private static final Texels NONE = new Texels(null, List.of());
+	private static final Texels NONE = new Texels(null, List.of(), false);
 
 	// What the picture drew into an output of a pass last, or null.
 	interface Drawn {
@@ -79,6 +80,8 @@ final class PassCopies {
 	private final GlTexture2D[] sources;
 	@NonNull
 	private final int[] sent;
+	// Whether a picture offered so far may have the room in it.
+	private boolean room;
 	// Whether the frame offered last was asked for.
 	private boolean asked;
 	// The newest the sound has not taken, and bytes to write into again.
@@ -89,6 +92,7 @@ final class PassCopies {
 	private final GlTexture2D[] textures;
 	private List<Level> made = List.of();
 	private boolean holds;
+	private boolean tookRoom;
 
 	PassCopies(@NonNull GlDevice device, @NonNull RenderPlan plan,
 			@NonNull TargetFormats formats) {
@@ -241,8 +245,11 @@ final class PassCopies {
 
 	// The picture's thread, after a frame drew; same: what was offered last,
 	// drawn again. False when the sound does not have that frame yet, and it
-	// is to be offered again.
-	boolean offer(@NonNull Drawn drawn, boolean same) {
+	// is to be offered again. room: whether the picture may be made of what
+	// the microphone or other apps say.
+	boolean offer(@NonNull Drawn drawn, boolean same, boolean room) {
+		// Before what is under way is laid down.
+		this.room |= room;
 		if (back == null || levels.isEmpty()) {
 			return true;
 		} else if (!wanted || !problems.isEmpty()) {
@@ -311,7 +318,7 @@ final class PassCopies {
 				bytes.clear();
 				bytes.put(mapped);
 			}
-			var texels = new Texels(bytes, levels);
+			var texels = new Texels(bytes, levels, room);
 			if (back.done(mapped != null)) {
 				texels = newest.getAndSet(texels);
 			} else {
@@ -357,6 +364,7 @@ final class PassCopies {
 			if (texels.levels.equals(made) || make(device, texels.levels)) {
 				upload(device, texels);
 				holds = true;
+				tookRoom |= texels.room;
 			}
 			spare.set(texels.bytes);
 		}
@@ -384,6 +392,12 @@ final class PassCopies {
 	boolean hasArrived(@NonNull GlDevice device) {
 		take(device);
 		return holds || back == null;
+	}
+
+	// The sound's thread. Whether anything it was ever given to read may
+	// have the room in it.
+	boolean tookRoom() {
+		return tookRoom;
 	}
 
 	// The sound's thread. Null, which reads black, before the first.

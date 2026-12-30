@@ -69,6 +69,10 @@ final class SoundMaker {
 	private Boolean runs;
 	private boolean freshlyKnown;
 	private volatile boolean readsTouch;
+	// Whether a block was made of what may have the room in it, so that
+	// each after it may: by its own past, or one that fades into the next.
+	// Until a sound begins that has nothing of the one before.
+	private volatile boolean room;
 	// The thread's own.
 	private final FrameInputs frame = new FrameInputs();
 	private final FloatBuffer pixels = ByteBuffer
@@ -179,6 +183,12 @@ final class SoundMaker {
 		return readsTouch;
 	}
 
+	// Any thread. Whether what is heard may be made of the microphone or
+	// of other apps.
+	boolean hearsRoom() {
+		return room;
+	}
+
 	// Any thread. What is wrong with the newest sound.
 	@NonNull
 	synchronized List<ProjectDiagnostic> diagnostics() {
@@ -270,6 +280,7 @@ final class SoundMaker {
 		if (offer.restarts) {
 			player.restart();
 			stop();
+			room = false;
 		}
 		if (refusal != null) {
 			fail(List.of(atLine(Said.of(Said.Kind.NO_SOUND, refusal))));
@@ -401,7 +412,7 @@ final class SoundMaker {
 				block[i] += (other[i] - block[i]) * t;
 			}
 		}
-		player.put(first, block);
+		player.put(first, block, room);
 	}
 
 	private void retune() {
@@ -428,6 +439,8 @@ final class SoundMaker {
 					Said.Kind.SOUND_STOPPED, GlDevice.said(problem)))));
 			return false;
 		}
+		var copies = current.copies();
+		room |= builtins.hearsRoom() || copies != null && copies.tookRoom();
 		for (int i = 0; i < BLOCK; ++i) {
 			pairs[2 * i] = pixels.get(4 * i);
 			pairs[2 * i + 1] = pixels.get(4 * i + 1);

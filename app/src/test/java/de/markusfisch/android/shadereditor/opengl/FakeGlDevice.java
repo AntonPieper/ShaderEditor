@@ -955,8 +955,9 @@ class FakeGlDevice extends GlDevice {
 		var uniforms = new ArrayList<GlUniform>();
 		// A vertex shader declares uniforms too, once a name.
 		var names = new java.util.HashSet<String>();
-		var matcher = UNIFORM.matcher(defined(COMMENT.matcher(fragmentSource +
-				"\n" + vertexSource)
+		// GLSL ES 3.00 joins a line that ends in \ with the next.
+		var matcher = UNIFORM.matcher(defined(COMMENT.matcher((fragmentSource +
+				"\n" + vertexSource).replace("\\\n", ""))
 				.replaceAll(" ")));
 		int location = 0;
 		while (matcher.find()) {
