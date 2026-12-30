@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
@@ -95,7 +96,8 @@ public class ShareRefusalTest {
 			View window = activity.getWindow().getDecorView();
 			until("the refusal", () -> said(window).contains("Nicht geteilt: " +
 					"Ink/main.frag ließ sich nicht lesen: " +
-					"Lese- oder Schreibfehler"));
+					"Shader Editor darf nicht darauf zugreifen"));
+			assertFalse(said(window).contains(file.getParent()));
 		} finally {
 			assertTrue(file.setReadable(true));
 		}
