@@ -1259,6 +1259,9 @@ public final class ShaderEngine {
 		if (draw == Playback.Draw.PRESENT) {
 			build.present(renderPipeline, inputs.getSurfaceWidth(),
 					inputs.getSurfaceHeight(), shownPass);
+			if (build.owes()) {
+				requestRender();
+			}
 			build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),
 					lookView);
 			tellValue(build);
@@ -1326,6 +1329,10 @@ public final class ShaderEngine {
 				requestRender();
 			}
 		}
+		if (paused && build.owes()) {
+			// Until its sound has this frame, which the next ones present.
+			requestRender();
+		}
 		look(build, now);
 		long unseen = watch(build, now, draw != Playback.Draw.FRAME ||
 				swap != Playback.Swap.NONE || pauseChanged);
@@ -1342,8 +1349,8 @@ public final class ShaderEngine {
 			// the frame a touch began in, and a lifted finger is in one.
 			// And until it is known what the passes take, or that the
 			// GPU cannot tell.
-			boolean again = first || build.holds() || cameToRest ||
-					!still ||
+			boolean again = first || build.holds() || build.owes() ||
+					cameToRest || !still ||
 					(frame.touchBegan || frame.lifted > 0) &&
 							reads.contains(Change.TOUCH);
 			again |= look.isBusy();
@@ -2028,7 +2035,7 @@ public final class ShaderEngine {
 		tellOrientation(next.orientation());
 		next.setOwnSound(sound);
 		sound.setRead(next.readsOwnSound());
-		sound.show(shown.shader().shader(), samePicture);
+		sound.show(shown.shader().shader(), samePicture, next.handedOn());
 		tellSound();
 		built = errors;
 		if (!host.hasPlayback()) {
@@ -2056,6 +2063,7 @@ public final class ShaderEngine {
 			return true;
 		}
 		var errors = new ArrayList<ProjectDiagnostic>();
+		var handedOn = build.handedOn();
 		int width = inputs.getRenderWidth();
 		int height = inputs.getRenderHeight();
 		var allocation = goesOn
@@ -2066,6 +2074,9 @@ public final class ShaderEngine {
 		} else if (allocation != ShaderSwap.Allocation.MADE) {
 			report(shaders.currentRevision(), errors);
 			endCurrentWithoutTargets();
+		} else if (build.handedOn() != handedOn) {
+			sound.show(shaders.currentRevision().shader().shader(), true,
+					build.handedOn());
 		}
 		return true;
 	}

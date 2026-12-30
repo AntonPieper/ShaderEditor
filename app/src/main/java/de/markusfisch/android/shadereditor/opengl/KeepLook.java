@@ -23,11 +23,6 @@ final class KeepLook {
 	record Part(@NonNull String name, @Nullable ProjectPath file,
 			int location, @NonNull Format format,
 			@NonNull GlTexture2D texture, int level, int width, int height) {
-		// As it is read back.
-		private long size() {
-			return (long) width * height * 4 * ShaderState.step(format);
-		}
-
 		// As it is kept.
 		private int length() {
 			return width * height * format.channels *
@@ -57,10 +52,7 @@ final class KeepLook {
 	private int era;
 	// Whether the look is also to be written.
 	private boolean write;
-	// 0 for none.
-	private int buffer;
-	private int size;
-	private long fence;
+	private final ReadBack back;
 	// Not null while the frames take it out: part at, from pixel on.
 	private ByteBuffer mapped;
 	private int at;
@@ -72,10 +64,11 @@ final class KeepLook {
 
 	KeepLook(@NonNull GlDevice device) {
 		this.device = device;
+		back = new ReadBack(device);
 	}
 
 	boolean isBusy() {
-		return buffer != 0 || world != null;
+		return back.underWay() > 0 || world != null;
 	}
 
 	// False where it cannot.
@@ -91,15 +84,18 @@ final class KeepLook {
 			world.window.beginsLook();
 		}
 		parts = with(parts, shot);
+		var reads = new ArrayList<ReadBack.Part>();
 		long all = 0;
 		for (var part : parts) {
-			all += part.size();
+			var read = new ReadBack.Part(part.texture, part.level, 0, 0,
+					part.width, part.height, part.format);
+			reads.add(read);
+			all += read.size();
 		}
 		if (all > MOST || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
 			// See GlDevice.copiesTexels().
 			return false;
 		}
-		size = (int) all;
 		this.parts = parts;
 		this.keep = keep;
 		this.write = write;
@@ -109,39 +105,28 @@ final class KeepLook {
 		this.world = world;
 		if (world != null) {
 			world.window.look(world.pictures);
-			if (size == 0) {
+			if (parts.isEmpty()) {
 				return true;
 			}
 		}
-		buffer = device.createReadBuffer(size);
-		int offset = 0;
-		for (var part : parts) {
-			device.copyTexels(part.texture, part.level, 0, 0, part.width,
-					part.height, ShaderState.layout(part.format),
-					ShaderState.type(part.format), buffer, offset);
-			offset += (int) part.size();
-		}
-		fence = device.createFence();
+		back.ask(reads);
 		return true;
 	}
 
 	// Once a frame while it is busy. False when it came to nothing.
 	boolean step() {
-		if (buffer == 0) {
+		if (back.underWay() == 0) {
 			return takeWithWorld();
 		}
-		if (fence != 0) {
-			if (!device.hasPassed(fence)) {
+		if (mapped == null) {
+			if (!back.isThere()) {
 				return true;
 			}
-			device.deleteFence(fence);
-			fence = 0;
-			mapped = device.mapBuffer(buffer, size);
+			mapped = back.map();
 			if (mapped == null) {
 				drop();
 				return false;
 			}
-			mapped.order(ByteOrder.nativeOrder());
 		}
 		for (int left = SLICE; left > 0 && at < parts.size(); ) {
 			var part = parts.get(at);
@@ -171,10 +156,8 @@ final class KeepLook {
 			return true;
 		}
 		mapped = null;
-		boolean whole = device.unmapBuffer(buffer);
+		boolean whole = back.done(true);
 		if (whole && world != null) {
-			device.deleteReadBuffer(buffer);
-			buffer = 0;
 			return true;
 		}
 		if (whole) {
@@ -272,20 +255,13 @@ final class KeepLook {
 	}
 
 	void drop() {
-		if (buffer != 0) {
-			// Which unmaps it.
-			device.deleteReadBuffer(buffer);
-		}
-		if (fence != 0) {
-			device.deleteFence(fence);
-		}
+		back.drop();
 		discard();
 	}
 
 	// After the context was lost with what it had.
 	void discard() {
-		buffer = 0;
-		fence = 0;
+		back.discard();
 		mapped = null;
 		at = 0;
 		pixel = 0;

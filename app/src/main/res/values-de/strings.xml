@@ -1884,7 +1884,9 @@
 	<string name="said_sound_all_heard">Ein Ton kann nicht alles Gehörte lesen; der Sample-Block davor ist se input self frame=previous</string>
 	<string name="said_sound_hears_it">Ein Ton kann %1$s nicht lesen, das ihn hören würde; lies es in einem Pass des Bildes</string>
 	<string name="said_sound_no_camera_it">Ein Ton kann die Kamera nicht lesen, entferne sie</string>
-	<string name="said_sound_no_passes">Ein Ton liest Bilder und Texte, aber keine Pässe; der Sample-Block davor ist se input self frame=previous</string>
+	<string name="said_sound_pass_frame">Ein Ton liest das zuletzt fertige Bild, entferne frame=</string>
+	<string name="said_sound_reads_black">%1$s ist in einem Ton schwarz: dieses Gerät reicht nicht weiter, was ein Pass zeichnet</string>
+	<string name="said_sound_reads_large">%1$s hat %2$s KB der %3$s KB, die dieser Ton von einem Bild liest, und %4$s KB kann er lesen: lies es über einen kleineren Pass</string>
 	<string name="said_is_model">%1$s ist ein Modell, das diese Version noch nicht nutzt; es kann kein Eingang sein</string>
 	<string name="said_without_quotes">%1$s (%2$s wird ohne Anführungszeichen gelesen)</string>
 	<string name="said_neither">%1$s ist weder ein Bild (PNG, JPEG) noch Text</string>
