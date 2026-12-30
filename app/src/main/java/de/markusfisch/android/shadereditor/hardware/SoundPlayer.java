@@ -62,6 +62,13 @@ public final class SoundPlayer {
 		Speaker open(@NonNull Consumer<Loss> lost);
 	}
 
+	/** Gets what the loudspeaker gets, on the thread that writes it. */
+	public interface Tap {
+		// pairs are the writer's: copy what is kept. place is that of the
+		// first of them, as of place().
+		void written(long place, @NonNull short[] pairs);
+	}
+
 	// Where nothing is heard, as long as a pass reads the samples.
 	private final class Picture implements Speaker {
 		private double due;
@@ -144,6 +151,8 @@ public final class SoundPlayer {
 	private Thread writer;
 	@Nullable
 	private Speaker speaker;
+	@Nullable
+	private volatile Tap tap;
 	// The places in the ring of the first pair it plays, and of the one
 	// the picture shows.
 	private long start;
@@ -304,6 +313,16 @@ public final class SoundPlayer {
 	// goes on from there.
 	static double due(double due, long written, double frames, double half) {
 		return Math.min(due + frames, written + Math.max(half, frames));
+	}
+
+	public void setTap(@Nullable Tap tap) {
+		this.tap = tap;
+	}
+
+	// The picture's, after heard(): the pair heard now, of all that was
+	// ever written.
+	public synchronized long place() {
+		return shown;
 	}
 
 	// The picture's, after heard(): the samples up to the one heard now,
@@ -493,6 +512,10 @@ public final class SoundPlayer {
 	private boolean write(@NonNull Run run, @NonNull Speaker speaker,
 			@NonNull short[] pairs, long mark) {
 		run.marks.set((int) (ring.written() / BLOCK % MARKS), mark);
+		var tap = this.tap;
+		if (tap != null && !(speaker instanceof Picture)) {
+			tap.written(ring.written(), pairs);
+		}
 		ring.appendPairs(pairs);
 		return speaker.write(pairs);
 	}

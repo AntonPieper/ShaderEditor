@@ -240,6 +240,15 @@ public final class ShaderEngine {
 	}
 
 	// The ceiling of PictureLimit, of 1, and whether the picture eases there.
+	/** Gets every frame that is drawn on the screen. */
+	public interface FrameTaker {
+		/**
+		 * GL thread, before the frame drawn at nanos is swapped to the
+		 * screen, when the loudspeaker was at soundPlace.
+		 */
+		void frame(long nanos, long soundPlace);
+	}
+
 	private record Limit(float ceiling, boolean fade) {
 	}
 
@@ -359,6 +368,8 @@ public final class ShaderEngine {
 	private boolean wasStands;
 	private boolean wasSourcesPaused;
 	private volatile int glesVersion;
+	@Nullable
+	private FrameTaker frameTaker;
 	private volatile int language;
 	@Nullable
 	private volatile Fit fit;
@@ -1093,12 +1104,31 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void drawFrame() {
+		long now = host.nanoTime();
 		drawNextFrame();
 		if (endLost()) {
 			device.bindFramebuffer(null);
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
 			tellRate(rate.none());
 		}
+		if (frameTaker != null) {
+			frameTaker.frame(now, sound.place());
+		}
+	}
+
+	/** GL thread. */
+	public void setFrameTaker(@Nullable FrameTaker taker) {
+		frameTaker = taker;
+	}
+
+	/** Any thread. As {@link SoundPlayer#setTap}. */
+	public void setSoundTap(@Nullable SoundPlayer.Tap tap) {
+		sound.setTap(tap);
+	}
+
+	/** Any thread. Pairs a second of the sound heard now, 0 for none. */
+	public int heardRate() {
+		return sound.heardRate();
 	}
 
 	// Once a pass was looked at, or no longer is: whether that left the

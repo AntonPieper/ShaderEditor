@@ -24,6 +24,8 @@ final class EngineSound implements SoundTexture.Samples {
 	private SoundMaker maker;
 	@Nullable
 	private ProjectPath file;
+	@Nullable
+	private SoundPlayer.Tap tap;
 	private boolean audible;
 	private boolean paused;
 	private boolean read;
@@ -48,6 +50,24 @@ final class EngineSound implements SoundTexture.Samples {
 		if (maker != null) {
 			maker.setAudible(audible);
 		}
+	}
+
+	// What gets the samples the loudspeaker gets.
+	synchronized void setTap(@Nullable SoundPlayer.Tap tap) {
+		this.tap = tap;
+		if (maker != null) {
+			maker.player.setTap(tap);
+		}
+	}
+
+	// Pairs a second of what is heard, 0 where nothing is.
+	synchronized int heardRate() {
+		return audible && maker != null &&
+				Boolean.TRUE.equals(maker.runs()) ? host.speaker().rate() : 0;
+	}
+
+	synchronized long place() {
+		return maker == null ? 0 : maker.player.place();
 	}
 
 	// Whether a pass reads the samples, so that they are made unheard too.
@@ -106,6 +126,7 @@ final class EngineSound implements SoundTexture.Samples {
 			maker = new SoundMaker(host, inputs, contexts.create(), told,
 					this::silence);
 			maker.player.setPlaying(!paused);
+			maker.player.setTap(tap);
 			maker.setAudible(audible);
 			maker.setRead(read && !hidden);
 			maker.setRests(stands, sourcesPaused);

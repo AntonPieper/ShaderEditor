@@ -216,6 +216,37 @@ public class SoundPlayerTest {
 	}
 
 	@Test
+	public void aTapGetsWhatTheLoudspeakerGetsAndWhereItIs() {
+		var tapped = Collections.synchronizedList(new ArrayList<short[]>());
+		var places = Collections.synchronizedList(new ArrayList<Long>());
+		player.setTap((place, pairs) -> {
+			places.add(place);
+			tapped.add(pairs.clone());
+		});
+		start();
+		play(8);
+		for (int i = 0; i < 8; ++i) {
+			assertEquals(i * BLOCK, (long) places.get(i));
+			assertArrayEquals(speaker.written.get(i), tapped.get(i));
+		}
+		speaker.played = 5 * BLOCK + 17;
+		player.heard(0);
+		assertEquals(5 * BLOCK + 17, player.place());
+	}
+
+	@Test
+	public void aTapGetsNothingThatIsNotHeard() {
+		player.setTap((place, pairs) -> {
+			throw new AssertionError("tapped unheard");
+		});
+		player.setRead(true);
+		long made = feed(0, 10);
+		player.heard(.01);
+		assertTrue(feed(made, 10) > 0);
+		assertEquals(0, speaker.opened.get());
+	}
+
+	@Test
 	public void aGapFadesGoesOnFromItsSampleAndMakesTheLeadLonger() {
 		start();
 		make(2);

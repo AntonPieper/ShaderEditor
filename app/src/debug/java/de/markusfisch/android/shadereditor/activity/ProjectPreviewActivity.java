@@ -33,6 +33,7 @@ import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.film.Film;
 import de.markusfisch.android.shadereditor.fragment.ListedErrors;
 import de.markusfisch.android.shadereditor.widget.ErrorListModal;
 
@@ -53,6 +54,7 @@ import de.markusfisch.android.shadereditor.widget.ErrorListModal;
  * <li>"save", true, saves explicitly; "refresh", true, looks for changes
  * made elsewhere;</li>
  * <li>"audible", true or false, lets the sound of what runs be heard;</li>
+ * <li>"film", a number of seconds, films so many, 0 ends that;</li>
  * <li>"resolve", reload or keep, resolves the conflict of the path in
  * "file".</li>
  * </ul>
@@ -192,6 +194,9 @@ public class ProjectPreviewActivity extends PreviewActivity
 			getShaderView().getEngine().setAudible(
 					extras.getBoolean("audible"));
 		}
+		if (extras.containsKey("film")) {
+			film(extras.getInt("film"));
+		}
 		OpenProject current = project;
 		if (current == null) {
 			then.run();
@@ -220,6 +225,29 @@ public class ProjectPreviewActivity extends PreviewActivity
 			resolve(current, extras);
 			then.run();
 		}
+	}
+
+	private void film(int seconds) {
+		if (seconds == 0) {
+			getShaderView().endFilm();
+			return;
+		}
+		boolean starts = getShaderView().startFilm(getCacheDir(), "film",
+				new Film.Listener() {
+					@Override
+					public void onBegun() {
+						log("film begins");
+						getShaderView().postDelayed(getShaderView()::endFilm,
+								seconds * 1000L);
+					}
+
+					@Override
+					public void onEnded(@Nullable File film,
+							@Nullable Film.Problem problem) {
+						log("film " + film + ", problem " + problem);
+					}
+				});
+		log("film starts " + starts);
 	}
 
 	private void resolve(OpenProject current, Bundle extras) {

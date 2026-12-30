@@ -19,6 +19,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,7 @@ import javax.microedition.khronos.egl.EGLDisplay;
 import javax.microedition.khronos.opengles.GL10;
 
 import de.markusfisch.android.shadereditor.database.Database;
+import de.markusfisch.android.shadereditor.film.Film;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.Pace;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
@@ -130,6 +132,11 @@ public class ShaderView extends GLSurfaceView {
 	// Not post(): the wallpaper's view is never in a window.
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final Runnable frameDue = this::drawOnChange;
+	// Main thread. The film being made.
+	@Nullable
+	private Film film;
+	private int filmWidth;
+	private int filmHeight;
 	private final EdgeHold edge = new EdgeHold();
 	private final Runnable edgeTimeUp =
 			() -> handOn(edge.timeUp());
@@ -207,6 +214,7 @@ public class ShaderView extends GLSurfaceView {
 
 	@Override
 	public void onPause() {
+		endFilm();
 		// Queued events run before the GL thread pauses, while the last
 		// frame is still there.
 		queueEvent(engine::answerThumbnails);
@@ -226,9 +234,77 @@ public class ShaderView extends GLSurfaceView {
 	// An activity's surface goes before its view pauses, as it stops.
 	@Override
 	public void surfaceDestroyed(SurfaceHolder holder) {
+		endFilm();
 		keepState();
 		surface = false;
 		super.surfaceDestroyed(holder);
+	}
+
+	@Override
+	public void surfaceChanged(SurfaceHolder holder, int format, int w,
+			int h) {
+		if (w != filmWidth || h != filmHeight) {
+			endFilm();
+		}
+		super.surfaceChanged(holder, format, w, h);
+	}
+
+	/** Whether this device can film a picture of this size. */
+	public boolean canFilm() {
+		return surface && engine.glesVersion() >= 3 &&
+				Film.isPossible(getWidth(), getHeight());
+	}
+
+	/**
+	 * Record what is shown and heard from now on into a file called name,
+	 * see Film.of(); false where that cannot be.
+	 */
+	public boolean startFilm(@NonNull File cache, @NonNull String name,
+			@NonNull Film.Listener listener) {
+		if (film != null || !surface || engine.glesVersion() < 3) {
+			return false;
+		}
+		filmWidth = getWidth();
+		filmHeight = getHeight();
+		var its = new Film[1];
+		var film = its[0] = Film.of(filmWidth, filmHeight,
+				engine.heardRate(), cache, name,
+				() -> main.post(() -> endFilm(its[0])), listener);
+		if (film == null) {
+			return false;
+		}
+		this.film = film;
+		engine.setSoundTap(film);
+		film.open(() -> queueEvent(() -> {
+			if (film.begin()) {
+				engine.setFrameTaker(film);
+				requestRender();
+			}
+		}));
+		return true;
+	}
+
+	/** End the film being made, if any; its listener gets it. */
+	public void endFilm() {
+		if (film != null) {
+			endFilm(film);
+		}
+	}
+
+	private void endFilm(@NonNull Film film) {
+		if (this.film != film) {
+			return;
+		}
+		this.film = null;
+		engine.setSoundTap(null);
+		queueEvent(() -> {
+			engine.setFrameTaker(null);
+			long now = System.nanoTime();
+			if (film.wantsLast(now)) {
+				engine.drawFrame();
+			}
+			film.end(now);
+		});
 	}
 
 	// Run on the GL thread before what pauses it or takes its surface.

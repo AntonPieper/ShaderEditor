@@ -1,0 +1,571 @@
+package de.markusfisch.android.shadereditor.film;
+
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaCodecList;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaMuxer;
+import android.os.Build;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
+import android.view.Surface;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.util.ArrayDeque;
+
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+
+/**
+ * Records what a view shows and what its sound gives the loudspeaker as an
+ * MP4 file, while both go on. A frame is copied from the screen to the
+ * encoder's surface; where the encoder does not follow, it is left out.
+ * Encoders and file belong to a thread of its own.
+ */
+public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
+	/** Told on the main thread. */
+	public interface Listener {
+		/** The first frame is in it. */
+		void onBegun();
+
+		/**
+		 * It is over: the film, or null with what went wrong; both null
+		 * where it was under a second.
+		 */
+		void onEnded(@Nullable File film, @Nullable Problem problem);
+	}
+
+	/** Why there is no film. */
+	public enum Problem {
+		FAILED,
+		/** The storage is full. */
+		SPACE
+	}
+
+	private static final String AVC = MediaFormat.MIMETYPE_VIDEO_AVC;
+	private static final String AAC = MediaFormat.MIMETYPE_AUDIO_AAC;
+	private static final int SOUND_BITS = 192000;
+	// The pairs before the first that AAC gives back first, where the
+	// encoder does not say how many (before Android 11): one block that
+	// the first overlaps with, and one the encoder looks ahead.
+	private static final int AAC_LEAD = 2 * 1024;
+	private static final int TAIL_MILLIS = 100;
+	// What is left for the end of the file, and for everybody else.
+	private static final long SPACE = 32L << 20;
+
+	private final FilmSize size;
+	private final String encoder;
+	private final FilmFolder folder;
+	// Of the sound, 0 for a film without.
+	private final int rate;
+	private final Runnable end;
+	private final Listener listener;
+	private final Handler main = new Handler(Looper.getMainLooper());
+	private final HandlerThread thread = new HandlerThread("Film");
+	private final Handler handler;
+
+	// GL thread.
+	private final FilmTimes times = new FilmTimes();
+	@Nullable
+	private FilmSurface surface;
+	private boolean ending;
+
+	// The film's thread, as below.
+	private Track video;
+	@Nullable
+	private Track audio;
+	@Nullable
+	private FilmSound sound;
+	private MediaMuxer muxer;
+	private Surface input;
+	private boolean muxing;
+	private boolean over;
+	private long lasts;
+	// The time of the last frame in the file, in microseconds.
+	private long written;
+	private final ArrayDeque<short[]> pairs = new ArrayDeque<>();
+	private int pairsFrom;
+	private long pairsGiven;
+	private long leadMicros;
+	private boolean soundEnds;
+	private final ArrayDeque<Integer> free = new ArrayDeque<>();
+
+	private record Sample(@NonNull ByteBuffer bytes,
+			@NonNull MediaCodec.BufferInfo info) {
+	}
+
+	private static final class Track {
+		private final MediaCodec codec;
+		private int index = -1;
+		private boolean done;
+		// Until the file knows of both tracks.
+		private final ArrayDeque<Sample> early = new ArrayDeque<>();
+
+		private Track(MediaCodec codec) {
+			this.codec = codec;
+		}
+	}
+
+	private Film(@NonNull FilmSize size, @NonNull String encoder, int rate,
+			@NonNull FilmFolder folder, @NonNull Runnable end,
+			@NonNull Listener listener) {
+		this.size = size;
+		this.encoder = encoder;
+		this.rate = rate;
+		this.folder = folder;
+		this.end = end;
+		this.listener = listener;
+		thread.start();
+		// Here, as the sound comes as soon as anybody has the film.
+		handler = new Handler(thread.getLooper());
+	}
+
+	/** Whether the device has an encoder for a picture of this size. */
+	public static boolean isPossible(int width, int height) {
+		return encoder(width, height) != null;
+	}
+
+	/**
+	 * A film of a picture of width x height, called name, among what is
+	 * shared in cache; null where the device has no encoder for it.
+	 *
+	 * @param rate of its sound, 0 for none
+	 * @param end  run on any thread when it is to end by itself
+	 */
+	@Nullable
+	public static Film of(int width, int height, int rate,
+			@NonNull File cache, @NonNull String name,
+			@NonNull Runnable end, @NonNull Listener listener) {
+		var encoder = encoder(width, height);
+		return encoder != null
+				? new Film(encoder.size, encoder.name, rate,
+						FilmFolder.in(cache, name,
+								System.currentTimeMillis()), end, listener)
+				: null;
+	}
+
+	private record Encoder(@NonNull String name, @NonNull FilmSize size) {
+	}
+
+	@Nullable
+	private static Encoder encoder(int width, int height) {
+		for (var info : new MediaCodecList(MediaCodecList.REGULAR_CODECS)
+				.getCodecInfos()) {
+			FilmSize size = info.isEncoder() ? sizeFor(info, width, height)
+					: null;
+			if (size != null) {
+				return new Encoder(info.getName(), size);
+			}
+		}
+		return null;
+	}
+
+	@Nullable
+	private static FilmSize sizeFor(@NonNull MediaCodecInfo info, int width,
+			int height) {
+		for (var type : info.getSupportedTypes()) {
+			if (!type.equalsIgnoreCase(AVC)) {
+				continue;
+			}
+			var takes = info.getCapabilitiesForType(type)
+					.getVideoCapabilities();
+			return FilmSize.of(width, height, new FilmSize.Encoder() {
+				@Override
+				public int stepX() {
+					return Math.max(2, takes.getWidthAlignment());
+				}
+
+				@Override
+				public int stepY() {
+					return Math.max(2, takes.getHeightAlignment());
+				}
+
+				@Override
+				public boolean takes(int width, int height) {
+					return takes.isSizeSupported(width, height);
+				}
+			});
+		}
+		return null;
+	}
+
+	/** Main thread. Opens the encoders, then runs opened on any thread. */
+	public void open(@NonNull Runnable opened) {
+		handler.post(() -> {
+			try {
+				openEncoders();
+			} catch (IOException | RuntimeException e) {
+				finish(true);
+				return;
+			}
+			opened.run();
+		});
+	}
+
+	private void openEncoders() throws IOException {
+		folder.making().getParentFile().mkdirs();
+		if (space() < 2 * SPACE) {
+			throw new IOException("no space");
+		}
+		muxer = new MediaMuxer(folder.making().getPath(),
+				MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+		if (rate > 0) {
+			audio = new Track(MediaCodec.createEncoderByType(AAC));
+			sound = new FilmSound(rate, given -> {
+				pairs.add(given);
+				feed();
+			});
+			var format = MediaFormat.createAudioFormat(AAC, rate, 2);
+			format.setInteger(MediaFormat.KEY_BIT_RATE, SOUND_BITS);
+			format.setInteger(MediaFormat.KEY_AAC_PROFILE,
+					MediaCodecInfo.CodecProfileLevel.AACObjectLC);
+			start(audio, format);
+		}
+		video = new Track(MediaCodec.createByCodecName(encoder));
+		var format = MediaFormat.createVideoFormat(AVC, size.width(),
+				size.height());
+		format.setInteger(MediaFormat.KEY_COLOR_FORMAT,
+				MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+		// A tenth of a bit a pixel.
+		format.setInteger(MediaFormat.KEY_BIT_RATE,
+				size.width() * size.height() / 10 * FilmTimes.FPS);
+		format.setInteger(MediaFormat.KEY_FRAME_RATE, FilmTimes.FPS);
+		format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+			// Else a player guesses which RGB it was.
+			format.setInteger(MediaFormat.KEY_COLOR_STANDARD,
+					MediaFormat.COLOR_STANDARD_BT709);
+			format.setInteger(MediaFormat.KEY_COLOR_RANGE,
+					MediaFormat.COLOR_RANGE_LIMITED);
+			format.setInteger(MediaFormat.KEY_COLOR_TRANSFER,
+					MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
+		}
+		start(video, format);
+	}
+
+	private void start(@NonNull Track track, @NonNull MediaFormat format) {
+		track.codec.setCallback(new Callback(track), handler);
+		track.codec.configure(format, null, null,
+				MediaCodec.CONFIGURE_FLAG_ENCODE);
+		if (track == video) {
+			input = track.codec.createInputSurface();
+		}
+		track.codec.start();
+	}
+
+	/** GL thread, once open. Whether frames can be copied. */
+	public boolean begin() {
+		surface = FilmSurface.open(input, size);
+		if (surface == null) {
+			handler.post(() -> finish(true));
+		}
+		return surface != null;
+	}
+
+	@Override
+	public void frame(long nanos, long soundPlace) {
+		if (surface == null || ending) {
+			return;
+		}
+		if (times.isOver(nanos)) {
+			end.run();
+			return;
+		}
+		boolean first = !times.hasBegun();
+		long at = times.frame(nanos, surface.hasRoom());
+		if (at != FilmTimes.SKIPPED) {
+			surface.copy(at);
+			handler.post(() -> place(at, soundPlace));
+		}
+		if (first) {
+			main.post(listener::onBegun);
+			main.postDelayed(end, FilmTimes.LONGEST / 1000000);
+		}
+	}
+
+	private void place(long at, long soundPlace) {
+		if (sound != null && !over) {
+			sound.frame(at, soundPlace);
+		}
+	}
+
+	/**
+	 * GL thread. Whether the picture is to be drawn once more before
+	 * end(nanos).
+	 */
+	public boolean wantsLast(long nanos) {
+		return surface != null && !ending && times.wantsLast(nanos);
+	}
+
+	/**
+	 * GL thread, for good. A picture that rests is in the film until now.
+	 */
+	public void end(long nanos) {
+		if (ending) {
+			return;
+		}
+		ending = true;
+		main.removeCallbacks(end);
+		if (surface == null) {
+			handler.post(() -> finish(false));
+			return;
+		}
+		if (times.wantsLast(nanos)) {
+			long last = times.end(nanos);
+			// Twice: the file says of its last frame that it is shown as
+			// long as the one before.
+			surface.copy(last - FilmTimes.FRAME);
+			surface.copy(last);
+		}
+		long lasts = times.last();
+		surface.close(() -> handler.post(() -> endStreams(lasts)));
+		surface = null;
+	}
+
+	private void endStreams(long lasts) {
+		if (over) {
+			return;
+		}
+		this.lasts = lasts;
+		if (lasts < FilmTimes.SHORTEST) {
+			finish(false);
+			return;
+		}
+		video.codec.signalEndOfInputStream();
+		if (sound != null) {
+			// So that what the encoder holds back comes out.
+			sound.end(lasts + TAIL_MILLIS * 1000000L);
+			soundEnds = true;
+			feed();
+		}
+	}
+
+	@Override
+	public void written(long place, @NonNull short[] pairs) {
+		var block = new FilmSound.Block(place, pairs.clone());
+		handler.post(() -> {
+			if (sound != null && !over && !soundEnds) {
+				sound.add(block);
+			}
+		});
+	}
+
+	// Gives the encoder of the sound what is there.
+	private void feed() {
+		while (audio != null && !free.isEmpty() &&
+				(!pairs.isEmpty() || soundEnds)) {
+			int index = free.poll();
+			var buffer = audio.codec.getInputBuffer(index);
+			if (buffer == null) {
+				return;
+			}
+			long micros = pairsGiven * 1000000L / rate;
+			var shorts = buffer.asShortBuffer();
+			while (!pairs.isEmpty() && shorts.hasRemaining()) {
+				var next = pairs.peek();
+				int count = Math.min(shorts.remaining(),
+						next.length - pairsFrom);
+				shorts.put(next, pairsFrom, count);
+				pairsFrom += count;
+				if (pairsFrom == next.length) {
+					pairs.poll();
+					pairsFrom = 0;
+				}
+			}
+			boolean last = soundEnds && pairs.isEmpty();
+			pairsGiven += shorts.position() / 2;
+			audio.codec.queueInputBuffer(index, 0, shorts.position() * 2,
+					micros, last ? MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
+			if (last) {
+				free.clear();
+				return;
+			}
+		}
+	}
+
+	private final class Callback extends MediaCodec.Callback {
+		private final Track track;
+
+		private Callback(Track track) {
+			this.track = track;
+		}
+
+		@Override
+		public void onInputBufferAvailable(@NonNull MediaCodec codec,
+				int index) {
+			if (!over && track == audio) {
+				free.add(index);
+				feed();
+			}
+		}
+
+		@Override
+		public void onOutputBufferAvailable(@NonNull MediaCodec codec,
+				int index, @NonNull MediaCodec.BufferInfo info) {
+			if (over) {
+				return;
+			}
+			try {
+				boolean config = (info.flags &
+						MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0;
+				var bytes = codec.getOutputBuffer(index);
+				if (info.size > 0 && !config && bytes != null) {
+					write(track, bytes, info);
+				}
+				codec.releaseOutputBuffer(index, false);
+				if ((info.flags &
+						MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+					track.done = true;
+					if (video.done && (audio == null || audio.done)) {
+						finish(false);
+					}
+				}
+			} catch (RuntimeException e) {
+				finish(true);
+			}
+		}
+
+		@Override
+		public void onOutputFormatChanged(@NonNull MediaCodec codec,
+				@NonNull MediaFormat format) {
+			if (over || track.index >= 0) {
+				return;
+			}
+			track.index = muxer.addTrack(format);
+			if (track == audio) {
+				leadMicros = lead(format) * 1000000L / rate;
+			}
+			if (video.index >= 0 && (audio == null || audio.index >= 0)) {
+				muxer.start();
+				muxing = true;
+				drain(video);
+				if (audio != null) {
+					drain(audio);
+				}
+			}
+		}
+
+		@Override
+		public void onError(@NonNull MediaCodec codec,
+				@NonNull MediaCodec.CodecException e) {
+			finish(true);
+		}
+	}
+
+	private static int lead(@NonNull MediaFormat format) {
+		return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+				format.containsKey(MediaFormat.KEY_ENCODER_DELAY)
+				? format.getInteger(MediaFormat.KEY_ENCODER_DELAY)
+				: AAC_LEAD;
+	}
+
+	private void write(@NonNull Track track, @NonNull ByteBuffer bytes,
+			@NonNull MediaCodec.BufferInfo info) {
+		if (track == audio) {
+			// As the file has no word for the lead, that is not in it; nor
+			// what is longer than the picture.
+			info.presentationTimeUs -= leadMicros;
+			if (info.presentationTimeUs < 0 ||
+					soundEnds && info.presentationTimeUs > lasts / 1000) {
+				return;
+			}
+		}
+		if (muxing) {
+			put(track, bytes, info);
+			if (track == video && space() < SPACE) {
+				end.run();
+			}
+			return;
+		}
+		var copy = ByteBuffer.allocate(info.size);
+		copy.put(bytes);
+		copy.flip();
+		var its = new MediaCodec.BufferInfo();
+		its.set(0, info.size, info.presentationTimeUs, info.flags);
+		track.early.add(new Sample(copy, its));
+	}
+
+	private void put(@NonNull Track track, @NonNull ByteBuffer bytes,
+			@NonNull MediaCodec.BufferInfo info) {
+		muxer.writeSampleData(track.index, bytes, info);
+		if (track == video) {
+			written = info.presentationTimeUs;
+		}
+	}
+
+	private void drain(@NonNull Track track) {
+		while (!track.early.isEmpty()) {
+			var sample = track.early.poll();
+			put(track, sample.bytes, sample.info);
+		}
+	}
+
+	private long space() {
+		return folder.making().getParentFile().getUsableSpace();
+	}
+
+	// Once. What an encoder that failed had given is a film too.
+	private void finish(boolean failed) {
+		if (over) {
+			return;
+		}
+		over = true;
+		release(video);
+		release(audio);
+		if (input != null) {
+			input.release();
+		}
+		boolean tooShort = !failed && lasts < FilmTimes.SHORTEST;
+		boolean kept = endFile() && !tooShort &&
+				written >= FilmTimes.SHORTEST / 1000 &&
+				folder.making().renameTo(folder.film());
+		// Asked before what was written goes.
+		var problem = kept || tooShort ? null
+				: space() < 2 * SPACE ? Problem.SPACE : Problem.FAILED;
+		if (!kept) {
+			folder.remove();
+		}
+		main.removeCallbacks(end);
+		main.post(() -> listener.onEnded(kept ? folder.film() : null,
+				problem));
+		// The view lets go of it.
+		end.run();
+		thread.quitSafely();
+	}
+
+	// Whether that made a file that plays. Android 6 does not say that the
+	// storage was full as it wrote the end, without which nothing plays it.
+	private boolean endFile() {
+		if (muxer == null) {
+			return false;
+		}
+		try {
+			// Ends it too.
+			muxer.release();
+		} catch (RuntimeException e) {
+			return false;
+		}
+		var extractor = new MediaExtractor();
+		try {
+			extractor.setDataSource(folder.making().getPath());
+			return extractor.getTrackCount() > 0;
+		} catch (IOException e) {
+			return false;
+		} finally {
+			extractor.release();
+		}
+	}
+
+	private static void release(@Nullable Track track) {
+		if (track != null) {
+			track.codec.release();
+		}
+	}
+}
