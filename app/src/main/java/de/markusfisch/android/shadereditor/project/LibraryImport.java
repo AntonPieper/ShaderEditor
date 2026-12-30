@@ -189,7 +189,8 @@ final class LibraryImport {
 			// 14 and later refuse a name with ".." or a leading slash
 			// here themselves, before the names are checked.
 			throw new Refused(Said.of(Said.Kind.NOT_ZIP_SAYS,
-					e.getMessage() != null ? " (" + e.getMessage() + ")"
+					e.getMessage() != null
+							? Said.of(Said.Kind.IN_BRACKETS, Said.words(e))
 							: ""));
 		}
 		if (entries == 0) {

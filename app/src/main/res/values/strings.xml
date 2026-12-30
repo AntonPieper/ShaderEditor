@@ -1409,6 +1409,10 @@
 	<string name="said_part_may_be_gone">part of it may be gone, %1$s</string>
 	<string name="said_part_is_gone">part of it is gone, %1$s</string>
 	<string name="said_no_longer_there">it is no longer available</string>
+	<string name="said_in_brackets">" (%1$s)"</string>
+	<string name="said_no_access">ShaderEditor may not access it</string>
+	<string name="said_no_space">the storage is full; free some space and try again</string>
+	<string name="said_system_failed">the device could not read or write it; try again</string>
 	<string name="said_io_error_says">I/O error: %1$s</string>
 	<string name="said_io_error">I/O error</string>
 	<string name="said_storage_failed_says">the storage failed: %1$s</string>

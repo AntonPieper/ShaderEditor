@@ -317,8 +317,7 @@ public final class Projects {
 					}
 					return read;
 				} catch (IOException e) {
-					return Said.of(Said.Kind.NOT_READ_FILE,
-							String.valueOf(e.getMessage()));
+					return Said.of(Said.Kind.NOT_READ_FILE, Said.words(e));
 				}
 			}, Said::reason);
 			main.post(() -> done.done(problem));
@@ -851,7 +850,7 @@ public final class Projects {
 									? beside(whole.entry(), runs)
 									: under(whole.entry(), runs)));
 				} catch (IOException e) {
-					return new Library.Created(null, e.getMessage());
+					return new Library.Created(null, StoreProblem.said(e));
 				}
 			}, problem -> new Library.Created(null, problem));
 			main.post(() -> done.done(made));
@@ -1016,7 +1015,7 @@ public final class Projects {
 			} catch (IOException e) {
 				problem = StoreProblem.said(e);
 			} catch (RuntimeException e) {
-				problem = Said.reason(e.getMessage());
+				problem = Said.caught(e);
 			} catch (OutOfMemoryError e) {
 				problem = Said.of(Said.Kind.OUT_OF_MEMORY);
 			}
@@ -1453,8 +1452,11 @@ public final class Projects {
 		try {
 			return task.run();
 		} catch (RuntimeException | OutOfMemoryError e) {
+			Said system = Said.system(e);
 			return failure.of(e instanceof OutOfMemoryError
 					? NO_MEMORY
+					// Its English is read back as the same kind.
+					: system != null ? system.english()
 					: e.getMessage() != null
 							? e.getMessage()
 							: e.getClass().getSimpleName());

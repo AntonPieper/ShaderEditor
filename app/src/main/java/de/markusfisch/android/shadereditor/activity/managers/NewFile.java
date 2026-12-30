@@ -273,7 +273,7 @@ final class NewFile {
 									path.getFileName()));
 				} catch (IOException e) {
 					return new ProjectStore.Refused(
-							ProjectStore.Refusal.FAILED, e.getMessage());
+							ProjectStore.Refusal.FAILED, Said.caught(e));
 				}
 			}
 			String text;
@@ -283,7 +283,7 @@ final class NewFile {
 						: "";
 			} catch (IOException e) {
 				return new ProjectStore.Refused(
-						ProjectStore.Refusal.FAILED, e.getMessage());
+						ProjectStore.Refusal.FAILED, Said.caught(e));
 			}
 			return files.write(path, NewVertex.or(path, files, text)
 					.getBytes(StandardCharsets.UTF_8), null);

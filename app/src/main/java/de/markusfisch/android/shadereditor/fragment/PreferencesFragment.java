@@ -63,6 +63,8 @@ import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 public class PreferencesFragment
 		extends PreferenceFragmentCompat
@@ -601,7 +603,8 @@ public class PreferencesFragment
 			try {
 				message = operation.call();
 			} catch (Exception e) {
-				message = context.getString(failureMessageId, e.getMessage());
+				message = context.getString(failureMessageId,
+						SaidWords.of(context, Said.caught(e)));
 			}
 			String result = message;
 			handler.post(() -> {

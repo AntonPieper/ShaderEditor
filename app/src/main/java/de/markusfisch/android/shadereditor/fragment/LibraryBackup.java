@@ -286,7 +286,7 @@ public final class LibraryBackup {
 					count += n;
 				}
 			} catch (IOException | RuntimeException e) {
-				problem = e.getMessage();
+				problem = SaidWords.of(context, Said.caught(e));
 			}
 			boolean zip = count > 1 && head[0] == 'P' && head[1] == 'K';
 			boolean sqlite = count == SQLITE.length &&
@@ -522,7 +522,7 @@ public final class LibraryBackup {
 			} catch (IOException e) {
 				written = new Library.Exported(0, 0, e.getMessage() != null
 						? Said.of(Said.Kind.FILE_NOT_WRITTEN_SAYS,
-								e.getMessage())
+								Said.words(e))
 						: Said.of(Said.Kind.FILE_NOT_WRITTEN));
 			}
 			if (written.problem() != null) {
@@ -565,7 +565,7 @@ public final class LibraryBackup {
 				// What was read whole is not undone by its close.
 				if (taken == null) {
 					taken = Library.Imported.refused(e.getMessage() != null
-							? Said.of(Said.Kind.NOT_READ_FILE, e.getMessage())
+							? Said.of(Said.Kind.NOT_READ_FILE, Said.words(e))
 							: Said.of(Said.Kind.CANNOT_BE_READ));
 				}
 			}

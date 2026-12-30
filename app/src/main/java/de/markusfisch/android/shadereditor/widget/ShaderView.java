@@ -784,7 +784,7 @@ public class ShaderView extends GLSurfaceView {
 		} catch (RuntimeException e) {
 			preparation = new Preparation(null, List.of(new ProjectDiagnostic(
 					ProjectDiagnostic.Severity.ERROR, Said.of(
-					Said.Kind.LOAD_TEXTURES, String.valueOf(e.getMessage())),
+					Said.Kind.LOAD_TEXTURES, Said.words(e)),
 					null, 0)), List.of(), Map.of());
 		} catch (OutOfMemoryError e) {
 			preparation = Preparation.noMemory(LegacyShaderConverter.SHADER);

@@ -1380,6 +1380,40 @@ public class SoundMakerTest {
 		assertEquals(1, contexts.get());
 	}
 
+	// The mark does not go and come at each resize while it stays.
+	@Test
+	public void aPassStillTooLargeKeepsItsErrorOverAResize()
+			throws ReflectiveOperationException {
+		var engine = runs(50);
+		sound.setAudible(true);
+		untilHeat(engine, 50 * 100);
+		turn(engine, 300, 100);
+		untilHeat(engine, 0);
+		while (said.isEmpty()) {
+			frames(engine, 1);
+		}
+		var reports = new java.util.ArrayList<List<ProjectDiagnostic>>();
+		engine.setListener(new ShaderEngine.Listener() {
+			@Override
+			public void onDiagnostics(
+					@NonNull List<ProjectDiagnostic> diagnostics) {
+				reports.add(diagnostics);
+			}
+
+			@Override
+			public void onFramesPerSecond(int fps) {
+			}
+		});
+		for (int width : new int[]{310, 320, 330}) {
+			engine.onSurfaceChanged(width, 100);
+			frames(engine, 5);
+		}
+		for (var report : reports) {
+			assertTrue(reports.toString(),
+					ProjectDiagnostic.errorCount(report) > 0);
+		}
+	}
+
 	// Frames and blocks in turns, until the sound reads a picture.
 	private void untilHeat(ShaderEngine engine) {
 		for (int i = 0; i < 100; ++i) {

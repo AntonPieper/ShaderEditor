@@ -359,7 +359,7 @@ public final class Unzip {
 				return fail(cancelled ? null
 						: e instanceof OutOfMemoryError
 						? Said.of(Said.Kind.OUT_OF_MEMORY)
-						: Said.reason(e.getMessage()));
+						: Said.caught(e));
 			}
 		}
 

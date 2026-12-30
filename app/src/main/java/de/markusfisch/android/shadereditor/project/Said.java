@@ -1,7 +1,14 @@
 package de.markusfisch.android.shadereditor.project;
 
+import android.system.ErrnoException;
+import android.system.OsConstants;
+
+import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * What the app found, as a kind and its values: a screen words it in the
@@ -1253,6 +1260,10 @@ public record Said(Kind kind, List<Object> values) {
 		MANIFEST_LIST_COMMA("Expected ',' or ']'"),
 		STORAGE_DID_NOT_RENAME("the storage did not rename it to %1$s"),
 		STORAGE_DID_NOT_MOVE("the storage did not move it"),
+		NO_ACCESS("ShaderEditor may not access it"),
+		NO_SPACE("the storage is full; free some space and try again"),
+		SYSTEM_FAILED("the device could not read or write it; try again"),
+		IN_BRACKETS(" (%1$s)"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 
@@ -1265,6 +1276,61 @@ public record Said(Kind kind, List<Object> values) {
 
 	public static Said of(Kind kind, Object... values) {
 		return new Said(kind, List.of(values));
+	}
+
+	// How Android and a JVM write a failed file, where no number says it.
+	private static final Pattern FAILED_FILE = Pattern.compile(
+			"failed: (E[A-Z]+) \\(|\\((Permission denied|" +
+					"No space left on device|No such file or directory)\\)$");
+
+	/**
+	 * What went wrong where e is the system's about a file, whose words
+	 * name it by its place in the app's storage; else null.
+	 */
+	public static Said system(Throwable e) {
+		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+			if (cause instanceof ErrnoException failed) {
+				return failed(OsConstants.errnoName(failed.errno));
+			}
+		}
+		if (e instanceof SecurityException) {
+			return of(Kind.NO_ACCESS);
+		}
+		if (!(e instanceof IOException)) {
+			return null;
+		}
+		String message = e.getMessage();
+		Matcher words = message != null ? FAILED_FILE.matcher(message) : null;
+		if (words != null && words.find()) {
+			return failed(words.group(1) != null
+					? words.group(1) : words.group(2));
+		}
+		return e instanceof FileNotFoundException
+				? of(Kind.NO_LONGER_THERE) : null;
+	}
+
+	private static Said failed(String error) {
+		return of(switch (String.valueOf(error)) {
+			case "EACCES", "EPERM", "EROFS", "Permission denied" ->
+					Kind.NO_ACCESS;
+			case "ENOSPC", "EDQUOT", "No space left on device" ->
+					Kind.NO_SPACE;
+			case "ENOENT", "No such file or directory" ->
+					Kind.NO_LONGER_THERE;
+			default -> Kind.SYSTEM_FAILED;
+		});
+	}
+
+	/** What a screen says of an exception that was caught. */
+	public static Said caught(Throwable e) {
+		Said system = system(e);
+		return system != null ? system : reason(e.getMessage());
+	}
+
+	/** The same as a value of a sentence. */
+	public static Object words(Throwable e) {
+		Said system = system(e);
+		return system != null ? system : String.valueOf(e.getMessage());
 	}
 
 	/** A reason as it was given, the storage's own words for one. */

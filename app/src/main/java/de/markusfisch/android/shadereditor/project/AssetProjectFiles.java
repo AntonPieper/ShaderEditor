@@ -68,7 +68,7 @@ public final class AssetProjectFiles implements ProjectStore {
 			return null;
 		} catch (IOException e) {
 			return new Failed(SafProjectFiles.said(e,
-					Said.reason(e.getMessage())));
+					Said.of(Said.Kind.NO_ACCESS)));
 		}
 	}
 
@@ -106,7 +106,7 @@ public final class AssetProjectFiles implements ProjectStore {
 			return new Entries(entries);
 		} catch (IOException e) {
 			return new Unlisted(SafProjectFiles.said(e,
-					Said.reason(e.getMessage())));
+					Said.of(Said.Kind.NO_ACCESS)));
 		}
 	}
 
