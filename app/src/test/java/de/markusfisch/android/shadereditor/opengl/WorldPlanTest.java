@@ -227,7 +227,10 @@ public class WorldPlanTest {
 	@Test
 	public void aPassOnlyNamedHasWholePixelsToo() {
 		// 25 is 12 at half and 4 at two fifths of that, not 5.
-		assertError("moves by 10 pixels", "cells.frag", 2, prepare(
+		// The window would move by 5: only size= has to change.
+		assertError("half.frag, which another pass takes its size from, " +
+				"is not a whole number of pixels: size= needs multiples " +
+				"of 10", "cells.frag", 2, prepare(
 				cells("size=25x25 world=300x300 window=\"eye.frag\""),
 				small("scale=0.4 size=\"half.frag\""), "half.frag",
 				small("scale=0.5 size=\"cells.frag\"")));
