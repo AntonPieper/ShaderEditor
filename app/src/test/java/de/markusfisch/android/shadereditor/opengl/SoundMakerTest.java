@@ -334,7 +334,8 @@ public class SoundMakerTest {
 		show();
 		assertEquals(48000, sound.tapRate());
 		sound.setAudible(true);
-		until(2);
+		// The tap gets a block before the loudspeaker does.
+		host.began.acquireUninterruptibly();
 		assertTrue(tapped.tryAcquire());
 		sound.end();
 		host.take.release(1000000);
