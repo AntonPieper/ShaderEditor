@@ -262,7 +262,11 @@ final class FolderActions {
 									R.string.library_not_kept,
 									SaidWords.of(activity, copied.unkept())));
 						}
-						next.run();
+						if (folder && copied.problem() == null) {
+							keepLibrary(key, project, name, copy, next);
+						} else {
+							next.run();
+						}
 					});
 		};
 		// Read once: of three hundred beside each other each reading takes
@@ -284,6 +288,42 @@ final class FolderActions {
 			}
 			return new ProjectStore.Done(null);
 		}, listed -> save.accept(names));
+	}
+
+	// A folder is a library by the file named like it (Contents): in the
+	// copy of one, that file takes the copy's name, and so do the lines
+	// that name it.
+	private void keepLibrary(@NonNull String key,
+			@NonNull OpenProject project, @NonNull String name,
+			@NonNull ProjectPath copy, @NonNull Runnable next) {
+		ProjectPath from = ProjectPath.of(
+				copy + "/" + name + ShaderLanguage.INCLUDE);
+		boolean[] library = {false};
+		projects.change(key, store -> {
+			library[0] = store.exists(from);
+			return new ProjectStore.Done(null);
+		}, asked -> {
+			if (!library[0]) {
+				next.run();
+				return;
+			}
+			Reading reading = new Reading(project, List.of(from));
+			reading.whenTold(() -> {
+				OpenProject.Readers told = reading.first();
+				var rename = new RenameReferences.Rename(key, project, from,
+						sibling(from, copy.getFileName() +
+								ShaderLanguage.INCLUDE), told.beside());
+				RenameReferences.load(project, told.all(), rename,
+						() -> rename.run(moved -> {
+							if (moved instanceof OpenProject.Renamed) {
+								RenameReferences.change(project, told.all(),
+										rename.from, rename.to, rename, next);
+							} else {
+								next.run();
+							}
+						}));
+			});
+		});
 	}
 
 	/** The names in the folder of path, as storage has them now. */
