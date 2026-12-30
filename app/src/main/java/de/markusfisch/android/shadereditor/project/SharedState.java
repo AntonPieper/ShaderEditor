@@ -231,7 +231,9 @@ public record SharedState(ProjectPath entry,
 					}
 					long pages = 0;
 					for (KeptStore.Value page : world.pages().values()) {
-						if ((pages += page.length()) > MOST_WORLD || !page.equals(pictures.get(page.content()))) {
+						pages += page.length();
+						if (pages > MOST_WORLD || !page.equals(
+								pictures.get(page.content()))) {
 							throw damaged();
 						}
 						taken.put(page, parts.get(FOLDER + page.content()));
