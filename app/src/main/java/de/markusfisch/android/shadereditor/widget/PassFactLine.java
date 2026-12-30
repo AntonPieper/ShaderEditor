@@ -37,6 +37,9 @@ final class PassFactLine {
 
 		String runs(int steps);
 
+		// The same where they are at most so many.
+		String runsUpTo(int steps);
+
 		String points(int count);
 
 		String lines(int count);
@@ -60,9 +63,9 @@ final class PassFactLine {
 	// vertex shader draws and how many times it runs.
 	@Nullable
 	static String does(@Nullable HostDirective.Draw draw, int pointSize,
-			int steps, @NonNull Words words) {
+			int steps, boolean counted, @NonNull Words words) {
 		String drawn = draw != null ? drawn(draw, pointSize, words) : null;
-		String runs = steps > 1 ? words.runs(steps) : null;
+		String runs = runs(steps, counted, words);
 		return drawn != null && runs != null ? drawn + " \u00b7 " + runs
 				: drawn != null ? drawn : runs;
 	}
@@ -75,12 +78,20 @@ final class PassFactLine {
 	@Nullable
 	static String worth(@Nullable PassFacts facts,
 			@Nullable HostDirective.Draw draw, int pointSize, int steps,
-			@NonNull Words words) {
+			boolean counted, @NonNull Words words) {
 		String second = facts != null ? second(facts, words) : null;
 		if (second == null) {
-			return does(draw, pointSize, steps, words);
+			return does(draw, pointSize, steps, counted, words);
 		}
-		return steps > 1 ? words.runs(steps) + " \u00b7 " + second : second;
+		String runs = runs(steps, counted, words);
+		return runs != null ? runs + " \u00b7 " + second : second;
+	}
+
+	@Nullable
+	private static String runs(int steps, boolean counted,
+			@NonNull Words words) {
+		return counted ? words.runsUpTo(steps)
+				: steps > 1 ? words.runs(steps) : null;
 	}
 
 	// What GL makes of the vertices, copies times; points with the size

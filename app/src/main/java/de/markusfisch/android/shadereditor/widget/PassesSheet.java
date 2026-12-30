@@ -2436,7 +2436,7 @@ public final class PassesSheet {
 				more = activity.getString(R.string.passes_first_frame);
 			} else {
 				more = PassFactLine.worth(facts, row.draw(), row.pointSize(),
-						row.steps(), words);
+						row.steps(), row.counted(), words);
 			}
 			// Of a pass with several pictures, the line says which the facts
 			// are of, by its name.
@@ -2803,6 +2803,12 @@ public final class PassesSheet {
 			public String runs(int steps) {
 				return context.getResources().getQuantityString(
 						R.plurals.passes_runs, steps, steps);
+			}
+
+			@Override
+			public String runsUpTo(int steps) {
+				return context.getString(R.string.passes_runs_up_to,
+						runs(steps));
 			}
 
 			@Override

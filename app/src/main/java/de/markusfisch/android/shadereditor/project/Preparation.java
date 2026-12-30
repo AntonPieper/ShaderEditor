@@ -416,7 +416,7 @@ public record Preparation(
 			RenderPlan.Pass pass = new RenderPlan.Pass(self, inputs,
 					target(node), starts, node.history, node.perFrame,
 					node.vertex != null ? node.vertex.draw() : null,
-					node.loop, node.keep());
+					loop(node, index), node.keep());
 			passes.add(pass);
 			Said problem = pass.keep() != null ? pass.keep().problem(
 					pass.target(), node.source) : null;
@@ -436,6 +436,15 @@ public record Preparation(
 				: new RenderPlan(programs, passes, index.get(graph.entry),
 						reset, graph.controls, orientation(graph.entry),
 						sound, world(graph, index));
+	}
+
+	private static RenderPlan.Loop loop(PassGraph.Node node,
+			Map<PassGraph.Node, Integer> index) {
+		RenderPlan.Loop loop = node.loop;
+		return loop == null || node.count == null ? loop
+				: new RenderPlan.Loop(loop.file(), loop.line(), loop.turns(),
+						index.get(node.count), Math.max(0, node.count.source
+						.outputs().get(0).location()));
 	}
 
 	private static RenderPlan.World world(PassGraph graph,

@@ -793,6 +793,7 @@
 		<item quantity="one">%d Lauf</item>
 		<item quantity="other">%d Läufe</item>
 	</plurals>
+	<string name="passes_runs_up_to">bis zu %s</string>
 	<string name="passes_key">liest letzten Frame</string>
 	<string name="passes_first_frame">erster Frame</string>
 	<string name="passes_key_badge">liest den letzten Frame</string>
@@ -1730,7 +1731,8 @@
 	<string name="said_target_gone_both">#pragma se target gibt es nicht mehr, schreib #pragma se pass%1$s und über die Ausgabe #pragma se output%2$s</string>
 	<string name="said_output_needs">#pragma se output braucht ein Format oder den Anfangsinhalt, zum Beispiel #pragma se output format=rgba16f</string>
 	<string name="said_loop_needs">#pragma se loop braucht eine Anzahl Runden und die Dateien, die sich mit dieser abwechseln, zum Beispiel #pragma se loop 8 \"magnetic.frag\"</string>
-	<string name="said_loop_turns">Eine Schleife hat mindestens 2 und höchstens %1$s Runden, nicht %2$s</string>
+	<string name="said_loop_turns">Eine Schleife hat mindestens %3$s und höchstens %1$s Runden, nicht %2$s</string>
+	<string name="said_loop_count">turns= braucht einen anderen Pass mit einem Pixel, size=1x1, außerhalb der Schleife, mit einer Ausgabe, out highp uint: wie viele Runden sie macht. %1$s ist keiner</string>
 	<string name="said_loop_alone">Eine Schleife besteht aus mehreren Dateien, nenne die anderen; um nur diesen Pass %1$s-mal laufen zu lassen, schreib #pragma se pass steps=%1$s</string>
 	<string name="said_loop_itself">Diese Datei ist von selbst in ihrer Schleife, entferne %1$s</string>
 	<string name="said_loop_twice">%1$s ist zweimal genannt, hat aber je Runde nur einen Zug; soll sie in jeder 2-mal laufen, schreib dort #pragma se pass steps=2</string>

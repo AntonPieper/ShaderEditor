@@ -92,6 +92,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 	 * @param pointSize  the widest point of the device, in pixels
 	 * @param vertex     its vertex shader, null for none or where the look
 	 *                   at that one is at another pass
+	 * @param counted    whether steps is only the most, as a pass says how
+	 *                   many turns its loop makes
 	 */
 	public record Row(
 			@NonNull ProjectPath file,
@@ -109,7 +111,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 			@NonNull List<PassOutputs.Output> outputs,
 			@Nullable HostDirective.Draw draw,
 			int pointSize,
-			@Nullable ProjectPath vertex) {
+			@Nullable ProjectPath vertex,
+			boolean counted) {
 		public Row {
 			reads = List.copyOf(reads);
 			pictures = List.copyOf(pictures);
@@ -128,7 +131,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 				@NonNull List<PassOutputs.Output> outputs) {
 			this(file, kind, output, drawn, reads, pictures, words,
 					startsFrom, problems, sizeLine, fps, steps, outputs, null,
-					1, null);
+					1, null, false);
 		}
 
 		public Row(@NonNull ProjectPath file, @NonNull Kind kind,
@@ -271,7 +274,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 							schedule.locations(index)),
 					pass.draw(), pointSize,
 					vertex != null && VertexLook.passOf(plan, schedule,
-							vertex.file()) == index ? vertex.file() : null));
+							vertex.file()) == index ? vertex.file() : null,
+					pass.isCounted()));
 		}
 		return new RunningPasses(rows);
 	}

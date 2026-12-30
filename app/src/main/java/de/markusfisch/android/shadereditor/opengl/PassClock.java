@@ -19,6 +19,10 @@ final class PassClock implements Cloneable {
 	final int fps;
 	// The runs of a draw, of all its turns.
 	final int runs;
+	// Whether something else than fps= may leave out a frame too.
+	private boolean counted;
+	// The runs of the draw last, 0 where the last frame had none though due.
+	private int drew;
 	private long now;
 	private long due;
 	private boolean lost;
@@ -50,7 +54,19 @@ final class PassClock implements Cloneable {
 
 	PassClock(int fps, int runs) {
 		this.fps = fps;
-		this.runs = runs;
+		this.runs = drew = runs;
+	}
+
+	// Of a loop that makes as many turns as a pass says, runs at most.
+	@NonNull
+	static PassClock counted(int fps, int runs) {
+		var clock = new PassClock(fps, runs);
+		clock.counted = true;
+		return clock;
+	}
+
+	int drew() {
+		return drew;
 	}
 
 	// The clock as it is: a frame may still be drawn after a state was taken.
@@ -68,9 +84,11 @@ final class PassClock implements Cloneable {
 	// which a pass without one went. Neither key starts it anew: a shader
 	// that sets itself up in frame 0 would erase its past.
 	@NonNull
-	static PassClock goOn(int fps, int runs, @Nullable PassClock before,
+	static PassClock goOn(@NonNull PassClock like, @Nullable PassClock before,
 			@NonNull EngineInputs.Clock picture) {
-		var clock = new PassClock(fps, runs);
+		int fps = like.fps;
+		var clock = new PassClock(fps, like.runs);
+		clock.counted = like.counted;
 		clock.drawn = true;
 		if (before == null) {
 			clock.time = picture.time();
@@ -80,6 +98,7 @@ final class PassClock implements Cloneable {
 			clock.frame = picture.lastFrame();
 			return clock;
 		}
+		clock.drew = Math.min(before.drew, clock.runs);
 		clock.waited = before.waited;
 		clock.touched = before.touched;
 		clock.missed = before.missed;
@@ -141,7 +160,13 @@ final class PassClock implements Cloneable {
 
 	// Goes on by in, in which the pass is drawn when it is due.
 	void advance(@NonNull FrameInputs in) {
-		boolean draws = isDue(in);
+		advance(in, runs);
+	}
+
+	// The same, with this many runs, which may be none.
+	void advance(@NonNull FrameInputs in, int runs) {
+		boolean draws = isDue(in) && runs > 0;
+		drew = runs == 0 ? 0 : drew;
 		if (!drawn) {
 			now = due = 0;
 			waited = 0;
@@ -159,6 +184,12 @@ final class PassClock implements Cloneable {
 		} else if (fps > 0 && Pace.isDue(due, now, delta(in))) {
 			due = Pace.next(due, now, fps);
 		}
+		draw(in, runs);
+	}
+
+	// Drawn in the frame in, by which it went on already.
+	void draw(@NonNull FrameInputs in, int runs) {
+		drew = runs;
 		lost = false;
 		drawn = true;
 		time = in.time;
@@ -186,7 +217,7 @@ final class PassClock implements Cloneable {
 	// it, or the next one will be, so that the next one reads something else
 	// without another value in the frame.
 	boolean isLate() {
-		return caughtUp() || missed.length > 0 || fps > 0 && (touchBegan ||
+		return caughtUp() || missed.length > 0 || (fps > 0 || counted) && (touchBegan ||
 				touched || (movedX | movedY | wentX | wentY) != 0);
 	}
 
@@ -217,7 +248,7 @@ final class PassClock implements Cloneable {
 		in.runtime = runtime;
 		in.timeDelta = timeDelta;
 		in.frameRate = (fps > 0 ? Math.min(in.frameRate, fps) : in.frameRate) *
-				runs;
+				drew;
 		in.frame = frame + run;
 		in.touchBegan = run == 0 && touchBegan;
 		in.movedX = run == 0 ? movedX : 0;

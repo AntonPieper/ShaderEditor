@@ -752,6 +752,7 @@
 	<plurals name="passes_runs">
 		<item quantity="other">运行 %d 次</item>
 	</plurals>
+	<string name="passes_runs_up_to">最多%s</string>
 	<string name="passes_key">读取上一帧</string>
 	<string name="passes_first_frame">第一帧</string>
 	<string name="passes_key_badge">读取上一帧</string>
@@ -1674,7 +1675,8 @@
 	<string name="said_target_gone_both">#pragma se target 已取消，请写 #pragma se pass%1$s，并在输出上方写 #pragma se output%2$s</string>
 	<string name="said_output_needs">#pragma se output 需要格式或初始内容，例如 #pragma se output format=rgba16f</string>
 	<string name="said_loop_needs">#pragma se loop 需要轮数以及与本文件轮流执行的文件，例如 #pragma se loop 8 \"magnetic.frag\"</string>
-	<string name="said_loop_turns">循环最少 2 轮、最多 %1$s 轮，不能是 %2$s</string>
+	<string name="said_loop_turns">循环最少 %3$s 轮、最多 %1$s 轮，不能是 %2$s</string>
+	<string name="said_loop_count">turns= 需要循环之外的另一个单像素通道，即 size=1x1 且只有一个输出 out highp uint：循环的轮数。%1$s 不是</string>
 	<string name="said_loop_alone">循环由多个文件组成，请列出其他文件；若只让本通道运行 %1$s 次，请写 #pragma se pass steps=%1$s</string>
 	<string name="said_loop_itself">本文件本来就在自己的循环中，请移除 %1$s</string>
 	<string name="said_loop_twice">%1$s 列出了两次，但每轮只轮到一次；若要每轮运行 2 次，请在其中写 #pragma se pass steps=2</string>

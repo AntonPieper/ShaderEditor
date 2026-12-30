@@ -116,6 +116,7 @@ public final class HostCompletion {
 	private static final String INITIAL = "initial=\"";
 	private static final String SIZE = "size=\"";
 	private static final String WHERE = HostDirective.WHERE_KEY + "=\"";
+	private static final String COUNT = HostDirective.TURNS_KEY + "=\"";
 	private static final String WINDOW = HostDirective.WINDOW_KEY + "=\"";
 	private static final String UP = "../";
 
@@ -602,7 +603,9 @@ public final class HostCompletion {
 			return new Offer(List.of(), 0);
 		}
 		if (tokens.command.equals("loop")) {
-			return at.index > 2 ? new Offer(List.of(), 0)
+			return at.index > 2 ? words(tokens.has(HostDirective.TURNS_KEY)
+							? List.of() : List.of(COUNT), at, line, column,
+					tokens.spaced ? " " : "", "")
 					: words(TURNS, at, line, column, "", " \"");
 		}
 		if (tokens.command.equals("draw") && at.index == 2) {
@@ -713,7 +716,8 @@ public final class HostCompletion {
 					"0.03125");
 			// Pixels are typed; the quote starts the name of a pass.
 			case "size", HostDirective.WHERE_KEY,
-					HostDirective.WINDOW_KEY -> List.of("\"");
+					HostDirective.WINDOW_KEY, HostDirective.TURNS_KEY ->
+					List.of("\"");
 			case "world" -> List.of("16384x16384", "4096x4096");
 			case "fps" -> List.of("60", "30", "20", "15", "5", "1");
 			case "steps" -> List.of("32", "16", "8", "4", "2");
@@ -734,6 +738,7 @@ public final class HostCompletion {
 			case "control" -> HostDirective.CONTROL_KEYS;
 			case "draw" -> HostDirective.DRAW_KEYS;
 			case "output" -> HostDirective.OUTPUT_KEYS;
+			case "loop" -> List.of(HostDirective.TURNS_KEY);
 			default -> HostDirective.PASS_KEYS;
 		}).contains(key);
 		if (values == null || !known) {
@@ -905,7 +910,9 @@ public final class HostCompletion {
 			} else if (index == 2 && quote == start &&
 					"sound".equals(word(1))) {
 				path = new Path(Kind.SOUND, quote + 1, end, close >= 0);
-			} else if (index > 2 && quote == start &&
+			} else if (index > 2 && (quote == start ||
+					line.startsWith(COUNT, start) &&
+							quote == start + COUNT.length() - 1) &&
 					"loop".equals(word(1))) {
 				path = new Path(Kind.LOOP, quote + 1, end, close >= 0);
 			} else if (index >= 2 && line.startsWith(INITIAL, start) &&

@@ -266,11 +266,16 @@ public record RenderPlan(
 			return loop != null && loop.equals(other.loop);
 		}
 
+		/** Whether a pass says how many turns it takes. */
+		public boolean isCounted() {
+			return loop != null && loop.isCounted();
+		}
+
 		public int turns() {
 			return loop != null ? loop.turns : 1;
 		}
 
-		/** How often it is drawn at a level when it is due. */
+		/** How often it is drawn at a level when it is due, at most. */
 		public int runs() {
 			return turns() * target.steps();
 		}
@@ -309,8 +314,28 @@ public record RenderPlan(
 		}
 	}
 
-	/** Passes drawn one after the other, turns times; line of file says so. */
-	public record Loop(ProjectPath file, int line, int turns) {
+	/**
+	 * Passes drawn one after the other, turns times; line of file says so.
+	 * With count, the index of a pass of one pixel, as often as that says in
+	 * its out variable at output, at most turns times; else count is -1.
+	 */
+	public record Loop(ProjectPath file, int line, int turns, int count,
+			int output) {
+		public Loop(ProjectPath file, int line, int turns) {
+			this(file, line, turns, -1, 0);
+		}
+
+		public boolean isCounted() {
+			return count >= 0;
+		}
+
+		// One of a fixed number reads as a plan always said.
+		@Override
+		public String toString() {
+			return "Loop[file=" + file + ", line=" + line + ", turns=" + turns +
+					(isCounted() ? ", count=" + count + ", output=" + output
+							: "") + "]";
+		}
 	}
 
 	/**

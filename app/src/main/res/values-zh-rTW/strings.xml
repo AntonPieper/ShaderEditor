@@ -752,6 +752,7 @@
 	<plurals name="passes_runs">
 		<item quantity="other">執行 %d 次</item>
 	</plurals>
+	<string name="passes_runs_up_to">最多%s</string>
 	<string name="passes_key">讀取上一個影格</string>
 	<string name="passes_first_frame">第一個影格</string>
 	<string name="passes_key_badge">讀取上一個影格</string>
@@ -1674,7 +1675,8 @@
 	<string name="said_target_gone_both">#pragma se target 已移除，請寫 #pragma se pass%1$s，並在輸出上方寫 #pragma se output%2$s</string>
 	<string name="said_output_needs">#pragma se output 需要格式或初始內容，例如 #pragma se output format=rgba16f</string>
 	<string name="said_loop_needs">#pragma se loop 需要輪數以及與本檔案輪流執行的檔案，例如 #pragma se loop 8 \"magnetic.frag\"</string>
-	<string name="said_loop_turns">迴圈最少 2 輪、最多 %1$s 輪，不能是 %2$s</string>
+	<string name="said_loop_turns">迴圈最少 %3$s 輪、最多 %1$s 輪，不能是 %2$s</string>
+	<string name="said_loop_count">turns= 需要迴圈之外的另一個單像素通道，即 size=1x1 且只有一個輸出 out highp uint：迴圈的輪數。%1$s 不是</string>
 	<string name="said_loop_alone">迴圈由多個檔案組成，請列出其他檔案；若只讓本通道執行 %1$s 次，請寫 #pragma se pass steps=%1$s</string>
 	<string name="said_loop_itself">本檔案本來就在自己的迴圈中，請移除 %1$s</string>
 	<string name="said_loop_twice">%1$s 列出了兩次，但每輪只輪到一次；若要每輪執行 2 次，請在其中寫 #pragma se pass steps=2</string>

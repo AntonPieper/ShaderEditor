@@ -340,16 +340,17 @@ public class PassGraphTest {
 				messages(graph));
 	}
 
-	// A build draws at most 512 runs a frame; the pass that goes over
+	// A build draws at most 1024 runs a frame; the pass that goes over
 	// it is told, at its own line, with the number.
 	@Test
 	public void rejectsMoreRunsThanTheLimit() {
 		String steps = "#pragma se pass steps=64\n";
 		String over = "ERROR h.glsl:%d The passes of this build would run " +
-				"more than 512 times a frame; lower steps=, levels= or the " +
+				"more than 1024 times a frame; lower steps=, levels= or the " +
 				"turns of a loop, here or in another pass";
-		// Eight passes of 64 runs: 512.
-		String[] names = {"a", "b", "c", "d", "e", "f", "g"};
+		// Sixteen passes of 64 runs: 1024.
+		String[] names = {"a", "b", "c", "d", "e", "f", "g", "i", "j",
+				"k", "l", "m", "n", "o", "p"};
 		MemoryProjectFiles files = new MemoryProjectFiles();
 		StringBuilder main = new StringBuilder(steps);
 		for (String name : names) {

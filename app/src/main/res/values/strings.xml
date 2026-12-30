@@ -797,6 +797,7 @@
 		<item quantity="one">%d run</item>
 		<item quantity="other">%d runs</item>
 	</plurals>
+	<string name="passes_runs_up_to">up to %s</string>
 	<string name="passes_key">read the last frame</string>
 	<string name="passes_first_frame">first frame</string>
 	<string name="passes_key_badge">reads the last frame</string>
@@ -1727,7 +1728,8 @@
 	<string name="said_target_gone_both">#pragma se target is gone, write #pragma se pass%1$s and #pragma se output%2$s above the output</string>
 	<string name="said_output_needs">#pragma se output needs a format or what it starts as, for example #pragma se output format=rgba16f</string>
 	<string name="said_loop_needs">#pragma se loop needs a number of turns and the files that take turns with this one, for example #pragma se loop 8 \"magnetic.frag\"</string>
-	<string name="said_loop_turns">A loop has at least 2 and at most %1$s turns, not %2$s</string>
+	<string name="said_loop_turns">A loop has at least %3$s and at most %1$s turns, not %2$s</string>
+	<string name="said_loop_count">turns= needs another pass of one pixel, size=1x1, outside of the loop, with one output, out highp uint: how many turns it makes. %1$s is none</string>
 	<string name="said_loop_alone">A loop is of several files, name the others; to run this pass alone %1$s times write #pragma se pass steps=%1$s</string>
 	<string name="said_loop_itself">This file is in its loop by itself, remove %1$s</string>
 	<string name="said_loop_twice">%1$s is named twice, but has one turn after the other; to run it 2 times in each write #pragma se pass steps=2 there</string>
