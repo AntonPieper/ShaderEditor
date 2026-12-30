@@ -2,6 +2,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.ActivityManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewStub;
@@ -11,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.util.Consumer;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -305,10 +308,6 @@ public final class ProjectFileManager {
 	private int heard;
 	private boolean stale;
 	private boolean destroyed;
-	// See whenLeft().
-	@Nullable
-	private Runnable whenLeft;
-	private ProjectPath waitedFor;
 
 	public ProjectFileManager(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editor, @NonNull ProjectHolds holds,
@@ -426,7 +425,9 @@ public final class ProjectFileManager {
 	private boolean showNow(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, boolean single, boolean tapped,
 			float quality) {
-		if (project.document(path) == null) {
+		// A text of an update is opened only once storage says it waits.
+		if (project.document(path) == null ||
+				HalfUpdate.copyOf(path) != null) {
 			return false;
 		}
 		int ask = ++asked;
@@ -484,25 +485,6 @@ public final class ProjectFileManager {
 		ProjectFile shown = file;
 		if (shown != null && holds.projects().isLibrary(key)) {
 			editor.setShaderToy(Library.convertsShaderToy(shown.getPath()));
-		}
-	}
-
-	/**
-	 * Run left once the editor shows no text that waits for copy, at once
-	 * where it shows none now.
-	 */
-	void whenLeft(@NonNull ProjectPath copy, @NonNull Runnable left) {
-		waitedFor = copy;
-		whenLeft = left;
-		leftFor(file != null ? file.getPath() : null);
-	}
-
-	private void leftFor(@Nullable ProjectPath shown) {
-		Runnable left = whenLeft;
-		if (left != null && (shown == null ||
-				!waitedFor.equals(HalfUpdate.copyOf(shown)))) {
-			whenLeft = null;
-			left.run();
 		}
 	}
 
@@ -627,10 +609,29 @@ public final class ProjectFileManager {
 				holds.release(project);
 				return;
 			}
-			project.load(path, ProjectStore.UNKNOWN, problem ->
-					prepare(project, path, () -> loaded(key, project, path,
-							single, tapped, quality, made, failed, ask,
-							problem)));
+			waiting(project, path, is ->
+					project.load(is, ProjectStore.UNKNOWN, problem ->
+							prepare(project, is, () -> loaded(key, project,
+									is, single, tapped, quality, made, failed,
+									ask, problem))));
+		});
+	}
+
+	// The file to open for path: of a text of an update that no longer
+	// waits, the library's file.
+	private static void waiting(@NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull Consumer<ProjectPath> then) {
+		ProjectPath copy = HalfUpdate.copyOf(path);
+		if (copy == null) {
+			then.accept(path);
+			return;
+		}
+		Handler handler = new Handler(Looper.getMainLooper());
+		FolderSource.LOOKS.execute(() -> {
+			ProjectPath is = HalfUpdate.waits(project.files(), copy)
+					? path
+					: HalfUpdate.target(path);
+			handler.post(() -> then.accept(is));
 		});
 	}
 
@@ -715,8 +716,6 @@ public final class ProjectFileManager {
 				() -> holds.projects().isLibrary(key), listener);
 		shown.setQuality(quality);
 		file = shown;
-		// Before it is looked at: what is forgotten now stays so.
-		leftFor(path);
 		project.remember();
 		noteOpen();
 		heard = last(project.events(0));

@@ -143,9 +143,6 @@ public class NavigationDrawer implements ShaderList {
 		/** Show the file at path of key; what runs stays. */
 		void onShowFile(@NonNull String key, @NonNull ProjectPath path);
 
-		/** Run left once the editor shows no text that waits for copy. */
-		void whenLeft(@NonNull ProjectPath copy, @NonNull Runnable left);
-
 		/** The picture reads other files than before. */
 		void onPicture();
 
@@ -948,13 +945,11 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	/** The update of copy goes: the file of it in the editor does too. */
-	void leaveUpdate(@NonNull String key, @NonNull ProjectPath copy,
-			@NonNull Runnable left) {
+	void leaveUpdate(@NonNull String key, @NonNull ProjectPath copy) {
 		ProjectPath path = updateMerge.path(key);
 		if (path != null && copy.equals(HalfUpdate.copyOf(path))) {
 			host.onShowFile(key, HalfUpdate.target(path));
 		}
-		host.whenLeft(copy, left);
 	}
 
 	/** Shows the New sheet for a shader in the library's root. */

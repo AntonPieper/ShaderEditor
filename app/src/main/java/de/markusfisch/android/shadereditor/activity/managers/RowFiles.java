@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -115,6 +116,13 @@ final class RowFiles {
 	private int tapped;
 	// Whether the opener was told of a tap and waits for its end.
 	private boolean told;
+	// Whether storage is asked which texts of an update are over, and is
+	// to be asked again: it may have answered before one ended.
+	private boolean dropping;
+	private boolean again;
+	// The text the editor was asked to leave.
+	@Nullable
+	private ProjectPath left;
 
 	RowFiles(@NonNull Host host) {
 		this.host = host;
@@ -137,6 +145,7 @@ final class RowFiles {
 			return List.of();
 		}
 		follow(project, path);
+		drop(project, path);
 		List<ProjectPath> opened = project.row();
 		if (files.isEmpty()) {
 			name(once(opened, path));
@@ -397,6 +406,65 @@ final class RowFiles {
 			all.addAll(opened);
 			Map<ProjectPath, Can> cans = cans(project, folder, all);
 			handler.post(() -> take(read, of, folder, creates, ordered, cans));
+		});
+	}
+
+	// Texts of an update that no longer waits, left where the screen that
+	// applied it turned or ended, are no files: they leave the row, and the
+	// editor goes to the library's.
+	private void drop(@NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		Set<ProjectPath> texts = new LinkedHashSet<>(project.row());
+		texts.add(path);
+		for (Iterator<ProjectPath> i = texts.iterator(); i.hasNext(); ) {
+			if (HalfUpdate.copyOf(i.next()) == null) {
+				i.remove();
+			}
+		}
+		if (HalfUpdate.copyOf(path) == null) {
+			left = null;
+		}
+		if (texts.isEmpty()) {
+			return;
+		} else if (dropping) {
+			again = true;
+			return;
+		}
+		dropping = true;
+		FolderSource.LOOKS.execute(() -> {
+			for (Iterator<ProjectPath> i = texts.iterator(); i.hasNext(); ) {
+				if (HalfUpdate.waits(project.files(),
+						HalfUpdate.copyOf(i.next()))) {
+					i.remove();
+				}
+			}
+			handler.post(() -> {
+				dropping = false;
+				if (changed == null || project != this.project) {
+					again = false;
+					return;
+				}
+				// Only what is new is done: changed asks here again.
+				boolean gone = false;
+				for (ProjectPath text : texts) {
+					if (project.row().contains(text)) {
+						project.forget(text);
+						gone = true;
+					}
+				}
+				if (texts.contains(shown) && !shown.equals(left) &&
+						opener != null) {
+					left = shown;
+					opener.open(HalfUpdate.target(shown));
+				}
+				boolean ask = again;
+				again = false;
+				if (gone) {
+					changed.run();
+				} else if (ask && shown != null) {
+					drop(project, shown);
+				}
+			});
 		});
 	}
 

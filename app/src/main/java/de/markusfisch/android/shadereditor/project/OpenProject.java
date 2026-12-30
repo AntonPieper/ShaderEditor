@@ -1061,6 +1061,10 @@ public final class OpenProject {
 	public void forgetUpdate(ProjectPath copy) {
 		openedFiles.follow(new Journal.Move(HalfUpdate.folder(copy), null));
 		keepSelection(false);
+		// Said even where nothing looks different: the rows ask storage
+		// which texts still wait.
+		announced = null;
+		changed();
 	}
 
 	/**

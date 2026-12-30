@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static org.robolectric.Shadows.shadowOf;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
@@ -7,6 +8,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import android.os.Looper;
+import android.os.Bundle;
 import android.app.Dialog;
 import android.content.DialogInterface;
 import android.graphics.Bitmap;
@@ -260,6 +263,63 @@ public class UpdateMergeTest {
 		shows("Sun/main.frag");
 		Screens.until("the library's file alone, " + row(), () ->
 				row().contains(FILE) && !row().contains(HIDDEN));
+	}
+
+	// The screen that applied it is gone before it can forget the update.
+	@Test
+	public void aTurnWhileAnUpdateIsAppliedLeavesTheLibrarysFile()
+			throws IOException {
+		runsTheLibrary();
+		decide();
+		press(R.id.merge_bar_yours);
+		compare();
+		untilSheet("Update");
+		button(R.id.library_apply).performClick();
+		// Some way into it; the end is the same wherever that is.
+		var main = shadowOf(Looper.getMainLooper());
+		for (int i = 0; i < 6 && !main.isIdle(); ++i) {
+			main.runOneTask();
+		}
+		screen.recreate();
+		until("it is over", store -> !waits(store));
+
+		assertTheLibrarysFile();
+	}
+
+	// As a process leaves it that ended before it forgot the update.
+	@Test
+	public void aTextOfNoUpdateInTheSessionIsNoFile() throws IOException {
+		runsTheLibrary();
+		decide();
+		press(R.id.merge_bar_yours);
+		compare();
+		untilSheet("Update");
+		button(R.id.library_apply).performClick();
+		until("it is over", store -> !waits(store));
+		assertTheLibrarysFile();
+		files().file().getProject().look(ProjectPath.of(HIDDEN));
+		var saved = new Bundle();
+		screen.pause().stop().saveInstanceState(saved).destroy();
+		screen = screens.build(MainActivity.class).create(saved).start()
+				.restoreInstanceState(saved).postCreate(saved).resume()
+				.visible();
+
+		assertTheLibrarysFile();
+		files().open(files().key(), ProjectPath.of(HIDDEN), false);
+		assertTheLibrarysFile();
+	}
+
+	// The row has it, the text that waited is gone, also from the editor.
+	private void assertTheLibrarysFile() {
+		try {
+		Screens.until("the library's file", () -> files() != null &&
+				files().file() != null &&
+				!HIDDEN.equals(files().file().getPath().toString()) &&
+				row().contains(FILE) && !row().contains(HIDDEN));
+		} catch (AssertionError e) {
+			System.out.println("PROBE open=" + files().file().getPath() + " row=" + row() + " waits=" + ask(store -> waits(store)) + "");
+			throw e;
+		}
 	}
 
 	// It was offered in the folder view of lib/noise alone.
