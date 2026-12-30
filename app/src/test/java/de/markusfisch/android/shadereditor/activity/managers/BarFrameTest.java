@@ -47,6 +47,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowDialog;
@@ -362,6 +363,23 @@ public class BarFrameTest {
 		round();
 		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
 		assertEquals(1, view(R.id.shader_bar).getAlpha(), 0);
+	}
+
+	// The chip is its sign before the name keeps nothing but its start.
+	@Test
+	@Config(sdk = 35, qualifiers = "w360dp-h640dp-xxhdpi", fontScale = 2f)
+	@GraphicsMode(GraphicsMode.Mode.NATIVE)
+	public void theChipGivesWayBeforeTheNameLosesWhatTellsIt()
+			throws IOException {
+		write(new File(libraryFolder(), "Unbenannt 2.frag"),
+				"void main() {}\n");
+		open("Unbenannt 2.frag");
+		fails(Severity.WARNING, 8);
+		Screens.built(screen);
+		TextView name = (TextView) view(R.id.bar_name);
+		String shown = name.getText().toString();
+		assertTrue(shown, shown.endsWith("2.frag"));
+		assertEquals("", state());
 	}
 
 	@Test
