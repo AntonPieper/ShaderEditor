@@ -449,9 +449,10 @@ public final class BarFrame implements Frame {
 	}
 
 	// The bar names what is tapped from the tap on; the sheet, whose
-	// actions take the open file, goes on naming that one.
+	// actions take the open file, goes on naming that one. Also while the
+	// sheet moves: it closes over the new code, with the bar in sight.
 	private void nameBar() {
-		sheet.atRest(() -> sheet.setBarName(barName()));
+		sheet.setBarName(barName());
 	}
 
 	@NonNull

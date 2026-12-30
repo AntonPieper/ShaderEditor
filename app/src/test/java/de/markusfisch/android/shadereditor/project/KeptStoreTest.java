@@ -15,12 +15,14 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.DataFormatException;
 
 // What shaders keep is whole or as it was, and follows its files.
 public class KeptStoreTest {
@@ -863,5 +865,23 @@ public class KeptStoreTest {
 			bytes[i] = (byte) (i * number >> 3);
 		}
 		return bytes;
+	}
+	// Android 6 throws a plain IOException for packing it cannot unpack.
+	@Test
+	public void brokenPackingIsDamageAndAFailedReadIsNot() throws Exception {
+		KeptStore.Value value = KeptStore.Value.of(new byte[]{1});
+		assertNull(KeptStore.unpacked(failing(new IOException()
+				.initCause(new DataFormatException())), value));
+		assertThrows(IOException.class, () -> KeptStore.unpacked(
+				failing(new IOException("EIO")), value));
+	}
+
+	private static InputStream failing(Throwable why) {
+		return new InputStream() {
+			@Override
+			public int read() throws IOException {
+				throw (IOException) why;
+			}
+		};
 	}
 }

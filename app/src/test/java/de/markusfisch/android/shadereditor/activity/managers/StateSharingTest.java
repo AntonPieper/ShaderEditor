@@ -52,6 +52,8 @@ public class StateSharingTest {
 			"#pragma se output keep=yes\n" + StateWorld.PAST;
 	private static final ProjectPath POND = ProjectPath.of("Pond/main.frag");
 	private static final String NAME = "Pond/main.frag\ngl_FragColor 4x2 RGBA8";
+	private static final String THERE =
+			"Pond was there already and stayed as it is";
 
 	@Rule
 	public final StateWorld world = new StateWorld();
@@ -89,15 +91,38 @@ public class StateSharingTest {
 	}
 
 	@Test
-	public void theSameOnceMoreIsOnlyOpened() throws Exception {
+	public void theSameAsAnEarlierStateIsGoneBackToWithUndo()
+			throws Exception {
 		File zip = shared();
 		press(0);
 		keep(new byte[]{2});
+		kept().name(open(), 1, "Calm");
 		takeIn(zip);
 		assertEquals(1, kept().running(open()));
 		assertEquals(2, states().size());
-		assertNull(world.activity().findViewById(
-				com.google.android.material.R.id.snackbar_text));
+		assertEquals("Back to Calm", message());
+		action().performClick();
+		settle();
+		assertEquals(2, kept().running(open()));
+		assertEquals(2, states().size());
+	}
+
+	@Test
+	public void ofTwoThatHoldItTheOneThatRunsStays() throws Exception {
+		File zip = shared();
+		press(0);
+		keep(new byte[]{1});
+		takeIn(zip);
+		assertEquals(2, kept().running(open()));
+		assertEquals(THERE, message());
+	}
+
+	@Test
+	public void theSameOverTheSameSaysThatItIsThere() throws Exception {
+		File zip = shared();
+		takeIn(zip);
+		assertEquals(1, states().size());
+		assertEquals(THERE, message());
 	}
 
 	@Test

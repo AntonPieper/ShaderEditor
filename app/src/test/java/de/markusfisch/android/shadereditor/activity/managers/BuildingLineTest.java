@@ -271,6 +271,21 @@ public class BuildingLineTest {
 		assertLine("58 fps");
 	}
 
+	// A tap in the list closes the sheet over the code, and the bar is in
+	// sight before the sheet stands.
+	@Test
+	public void theBarNamesTheTappedShaderWhileTheSheetStillMoves() {
+		ShaderSheet sheet = ReflectionHelpers.getField(frame(), "sheet");
+		var read = new CountDownLatch(1);
+		hold(read);
+		ReflectionHelpers.setField(sheet, "moving", true);
+		tap("two.frag");
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertEquals("two.frag", ((FileNameView) screen.get()
+				.findViewById(R.id.bar_name)).getName());
+		read.countDown();
+	}
+
 	@Test
 	public void aShaderThatCannotBeReadStopsSayingIt() {
 		var read = new CountDownLatch(1);

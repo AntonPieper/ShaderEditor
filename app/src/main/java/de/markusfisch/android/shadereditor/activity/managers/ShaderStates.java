@@ -698,7 +698,7 @@ public final class ShaderStates {
 						}
 					} else {
 						goToArrived(project, arrival, keep, store, open,
-								result, own != null ? own
+								result, result.name() != null ? result.name()
 										: result.number() == 1 ? stem
 										: stem + " " + result.number(), stem, done);
 					}
@@ -738,19 +738,30 @@ public final class ShaderStates {
 			if (arrival.added()) {
 				Message.show(screen.activity, screen.activity.getString(
 						R.string.states_shader_added, stem));
-			} else if (arrived.added()) {
+			} else if (arrived.added() || arrived.number() != arrived.ran()) {
 				screen.offerArrived(keep, arrived, name);
+			} else {
+				Message.show(screen.activity, screen.activity.getString(
+						R.string.library_was_there, stem));
 			}
 		});
 	}
 
-	// The message with Undo of a state that joined a shader.
+	// The message with Undo of a state that joined a shader, or of going
+	// back to one it had.
 	private void offerArrived(@NonNull Keep keep,
 			@NonNull KeptStore.Arrived arrived, @NonNull String name) {
 		said = Message.make(activity, activity.getString(
-				R.string.states_added, name), Snackbar.LENGTH_LONG);
+				arrived.added() ? R.string.states_added
+						: R.string.go_back_went, name), Snackbar.LENGTH_LONG);
 		Message.hold(said.setAction(R.string.undo, v -> {
-			view.onKept(keep, () -> keep.drop(arrived.number(), arrived.ran()),
+			view.onKept(keep, () -> {
+				if (arrived.added()) {
+					keep.drop(arrived.number(), arrived.ran());
+				} else {
+					keep.goTo(arrived.ran());
+				}
+			},
 					problem -> {
 						ShaderStates screen = model.screen;
 						if (screen == null) {

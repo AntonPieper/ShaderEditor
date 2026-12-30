@@ -8,6 +8,7 @@ import java.io.EOFException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.Inflater;
@@ -224,13 +226,26 @@ public final class KeptStore implements PictureStore.Follower {
 		// 512 bytes of its own a large picture takes seconds.
 		try (var in = new InflaterInputStream(new FileInputStream(file),
 				inflater, BUFFER)) {
+			return unpacked(in, value);
+		} finally {
+			inflater.end();
+		}
+	}
+
+	// Null where the packing in is broken or holds something else.
+	static byte[] unpacked(InputStream in, Value value) throws IOException {
+		try {
 			byte[] bytes = new byte[value.length];
 			new DataInputStream(in).readFully(bytes);
 			return value.equals(Value.of(bytes)) ? bytes : null;
 		} catch (EOFException | ZipException e) {
 			return null;
-		} finally {
-			inflater.end();
+		} catch (IOException e) {
+			// Android 6 says broken packing like this.
+			if (e.getCause() instanceof DataFormatException) {
+				return null;
+			}
+			throw e;
 		}
 	}
 
@@ -306,29 +321,37 @@ public final class KeptStore implements PictureStore.Follower {
 		return true;
 	}
 
-	/** Which state holds what arrived, the one that ran, and whether new. */
-	public record Arrived(int number, int ran, boolean added) {
+	/**
+	 * Which state holds what arrived, the one that ran, whether it is new,
+	 * and its name, or null.
+	 */
+	public record Arrived(int number, int ran, boolean added, String name) {
 	}
 
 	/**
-	 * A state from elsewhere: the one that holds the same already, else a
-	 * new one. The one that runs stays. fresh: the shader is new, so that
+	 * A state from elsewhere: the one that holds the same already, of
+	 * several the one that runs, else a new one. The one that runs stays. fresh: the shader is new, so that
 	 * what arrives is its first state.
 	 */
 	public Arrived arrive(Open shader, Map<String, Value> values, Bytes bytes,
 			String name, byte[] shot, boolean fresh) throws IOException {
 		synchronized (store.lock()) {
 			int ran = running(shader);
+			State same = null;
 			for (State state : states(shader)) {
 				// What waits under other names beside it says nothing.
-				if (values(shader, state.number()).entrySet()
-						.containsAll(values.entrySet())) {
-					return new Arrived(state.number(), ran, false);
+				if ((same == null || state.number() == ran) &&
+						values(shader, state.number()).entrySet()
+								.containsAll(values.entrySet())) {
+					same = state;
 				}
+			}
+			if (same != null) {
+				return new Arrived(same.number(), ran, false, same.name());
 			}
 			int number = fresh && isEmpty(shader) ? ran : next(shader);
 			add(shader, number, values, bytes, name, shot);
-			return new Arrived(number, ran, true);
+			return new Arrived(number, ran, true, name);
 		}
 	}
 

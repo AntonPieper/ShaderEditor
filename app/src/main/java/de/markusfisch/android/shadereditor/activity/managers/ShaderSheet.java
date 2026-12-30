@@ -504,7 +504,10 @@ final class ShaderSheet {
 
 	/** Take the name in the bar, which may be of a shader still read. */
 	void setBarName(@NonNull CharSequence text) {
-		barName.setName(text);
+		// The same again would lay the bar out, also while it is dragged.
+		if (!text.toString().equals(barName.getName())) {
+			barName.setName(text);
+		}
 	}
 
 	/** Take the name of what is open, over what can be done with it. */
