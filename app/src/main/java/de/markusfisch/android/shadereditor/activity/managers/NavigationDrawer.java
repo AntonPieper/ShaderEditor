@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
@@ -91,6 +92,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.view.MenuFocus;
+import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -408,6 +410,13 @@ public class NavigationDrawer implements ShaderList {
 					public void written(@NonNull Runnable then) {
 						host.written(then);
 					}
+
+					@Override
+					@Nullable
+					public String where(@NonNull String key,
+							@NonNull ProjectPath path, @NonNull String name) {
+						return NavigationDrawer.this.where(key, path, name);
+					}
 				});
 		imageSheets = new ImageSheets(activity, host, folderActions,
 				this::delete,
@@ -514,6 +523,7 @@ public class NavigationDrawer implements ShaderList {
 		});
 
 		panel.hold(this);
+		panel.strip().setPlaces(this::placeOf);
 		browser = new FolderBrowser(panel.view(), holds, listings, handler,
 				storageRoot, libraryRoot, opener(), browserHost());
 		others = OtherShaders.of(activity, projects, this::tell, this::offer, () -> {
@@ -1502,6 +1512,51 @@ public class NavigationDrawer implements ShaderList {
 		};
 	}
 
+	// Where the file at path, called name in the question, lies, if the
+	// sheet shows another of its name.
+	@Nullable
+	private String where(@NonNull String key, @NonNull ProjectPath path,
+			@NonNull String name) {
+		List<Chosen.Entry> shown = new ArrayList<>();
+		for (Row row : browser.rows()) {
+			Item.Place place = browser.placeOf(row);
+			Chosen.Entry entry = Chosen.of(row, place,
+					projects.isExamples(place.level().key()));
+			if (entry != null) {
+				shown.add(entry);
+			}
+		}
+		// Last opened stands over the list, not in it.
+		for (Projects.Seen seen : panel.strip().shown()) {
+			shown.add(SheetContent.entry(seen));
+		}
+		String in = Chosen.where(shown, key, path.toString(), name,
+				this::placeOf);
+		return in != null
+				? activity.getString(R.string.nav_in_folder, in)
+				: null;
+	}
+
+	// What holds the folder opened before that entry lies in, and what
+	// that is called; a single document is in none.
+	@NonNull
+	private List<String> placeOf(@NonNull Chosen.Entry entry) {
+		if (entry.isOther()) {
+			return List.of(activity.getString(R.string.nav_community));
+		} else if (projects.isLibrary(entry.key())) {
+			return List.of(UserFilesProvider.TITLE);
+		} else if (projects.isExamples(entry.key())) {
+			return List.of(activity.getString(R.string.nav_examples));
+		}
+		Recent place = storageRoot.find(entry.key());
+		if (place == null || place.file()) {
+			return List.of();
+		}
+		return TextUtils.isEmpty(place.location())
+				? List.of(place.name())
+				: List.of(place.location(), place.name());
+	}
+
 	// Also once what was opened changed, so that it is there before the
 	// drawer is.
 	void loadRecent() {
@@ -1536,6 +1591,8 @@ public class NavigationDrawer implements ShaderList {
 				handler.post(() -> {
 					storageRoot.setPlaces(places);
 					storageRoot.setPictures(pictures);
+					// Tiles may say their places now.
+					panel.strip().nameSeen();
 					if (browser.isTop()) {
 						browser.refresh();
 					}

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.util.Consumer;
 import androidx.lifecycle.DefaultLifecycleObserver;
@@ -41,6 +42,8 @@ final class Deleting {
 	private final String name;
 	// How many are called name.
 	private final int count;
+	// The line that says which name is meant, or null.
+	private final String where;
 	// The user was told that Undo may not bring them back.
 	private boolean forGood;
 	private final Consumer<Map<ProjectPath, OpenProject.Moved>> done;
@@ -50,13 +53,14 @@ final class Deleting {
 	private final List<ProjectPath> stayed = new ArrayList<>();
 
 	private Deleting(@NonNull Context context, @NonNull ProjectHolds holds,
-			@NonNull OpenProject project, @NonNull String name, int count,
-			boolean forGood,
+			@NonNull OpenProject project, @NonNull String name,
+			@Nullable String where, int count, boolean forGood,
 			@NonNull Consumer<Map<ProjectPath, OpenProject.Moved>> done) {
 		this.context = context;
 		this.holds = holds;
 		this.project = project;
 		this.name = name;
+		this.where = where;
 		this.count = count;
 		this.forGood = forGood;
 		this.done = done;
@@ -70,7 +74,7 @@ final class Deleting {
 	 */
 	static void delete(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull OpenProject project, @NonNull List<ProjectPath> paths,
-			@NonNull String name, boolean forGood,
+			@NonNull String name, @Nullable String where, boolean forGood,
 			@NonNull Consumer<Map<ProjectPath, OpenProject.Moved>> done) {
 		if (project.closed()) {
 			// It went while the question stood: nothing answers anymore.
@@ -79,8 +83,8 @@ final class Deleting {
 		// The editor lets its project go with the file, before it answers.
 		holds.hold(project);
 		holds.changing(project.id());
-		new Deleting(context, holds, project, name, paths.size(), forGood,
-				done).ask(paths, Map.of());
+		new Deleting(context, holds, project, name, where, paths.size(),
+				forGood, done).ask(paths, Map.of());
 	}
 
 	// left: what is still to go; discard: the unsaved text that may.
@@ -200,7 +204,8 @@ final class Deleting {
 		AlertDialog dialog = new MaterialAlertDialogBuilder(context)
 				.setTitle(context.getString(R.string.delete_shader_title,
 						called))
-				.setMessage(message)
+				.setMessage(where != null && called.equals(name)
+						? where + "\n\n" + message : message)
 				.setPositiveButton(R.string.nav_delete,
 						(d, which) -> answer.accept(yes))
 				.setNegativeButton(android.R.string.cancel,
