@@ -26,7 +26,6 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
 import de.markusfisch.android.shadereditor.project.Said;
-import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.Word;
 
 // What each active sampler of a pass reads, decided once after linking
@@ -94,9 +93,6 @@ final class PlanBindings {
 	final GlUniform camera;
 	@NonNull
 	final Sampling cameraSampling;
-	// Annotated inputs the compiler optimized away.
-	@NonNull
-	final List<ProjectDiagnostic> warnings;
 	// What the text declares as samplerExternalOES, in order.
 	@NonNull
 	private final Set<String> external;
@@ -109,8 +105,7 @@ final class PlanBindings {
 			@NonNull List<SoundBinding> sounds,
 			@NonNull List<PassBinding> drawn,
 			@Nullable GlUniform camera,
-			@NonNull Sampling cameraSampling,
-			@NonNull List<ProjectDiagnostic> warnings) {
+			@NonNull Sampling cameraSampling) {
 		this.samplers = List.copyOf(samplers);
 		this.external = external;
 		this.images = List.copyOf(images);
@@ -119,7 +114,6 @@ final class PlanBindings {
 		this.drawn = List.copyOf(drawn);
 		this.camera = camera;
 		this.cameraSampling = cameraSampling;
-		this.warnings = List.copyOf(warnings);
 	}
 
 	// self is the index of the pass in its plan, code what its program
@@ -144,7 +138,6 @@ final class PlanBindings {
 		var sounds = new ArrayList<SoundBinding>();
 		var drawn = new ArrayList<PassBinding>();
 		var declared = new HashSet<String>();
-		var warnings = new ArrayList<ProjectDiagnostic>();
 		var cameraSampling = Sampling.CAMERA;
 		for (var input : plan.passes().get(self).inputs()) {
 			declared.add(input.uniform());
@@ -154,25 +147,10 @@ final class PlanBindings {
 					sampler.textureTarget() != GLES20.GL_TEXTURE_2D)) {
 				// The text only seemed to have a backbuffer.
 				declared.remove(input.uniform());
-			} else if (sampler == null &&
-					input.uniform().equals(input.source().word())) {
-				// Said by its name and not read by this program.
-				continue;
-			} else if (sampler == null &&
-					Word.find(code, input.uniform(), Word.find(code,
-							input.uniform(), 0) + 1) >= 0) {
-				// Read where a constant says no, as a choice of controls
-				// does: it is not bound, and nobody forgot it.
-				continue;
-			} else if (sampler == null && isIncluded(plan, self, input)) {
-				// A library is included before it is used, or for another
-				// of its functions.
-				continue;
 			} else if (sampler == null) {
-				warnings.add(new ProjectDiagnostic(
-						ProjectDiagnostic.Severity.WARNING,
-						Said.of(Said.Kind.INPUT_UNUSED, input.uniform()),
-						input.file(), input.line()));
+				// Not used, or not yet: an input just added is bound once
+				// the shader reads it.
+				continue;
 			} else if (source.kind() == Source.Kind.IMAGE) {
 				images.add(new ImageBinding(sampler, input));
 			} else if (source.kind() == Source.Kind.WORD) {
@@ -190,7 +168,7 @@ final class PlanBindings {
 			}
 		}
 		return new PlanBindings(samplers, external, images, passes, sounds,
-				drawn, camera, cameraSampling, warnings);
+				drawn, camera, cameraSampling);
 	}
 
 	// Whether an active input reads this word.
@@ -536,14 +514,6 @@ final class PlanBindings {
 		return plan.programs().get(plan.passes().get(pass).program()).file();
 	}
 
-	// Whether an included file says input, not one of the pass's own two.
-	private static boolean isIncluded(@NonNull RenderPlan plan, int pass,
-			@NonNull RenderPlan.Input input) {
-		String own = file(plan, pass).toString();
-		String file = input.file().toString();
-		return !file.equals(own) &&
-				!file.equals(ShaderLanguage.vertexOf(own));
-	}
 
 	@NonNull
 	private static ProjectDiagnostic error(

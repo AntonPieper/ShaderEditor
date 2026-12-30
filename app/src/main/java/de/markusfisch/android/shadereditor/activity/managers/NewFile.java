@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 
@@ -98,6 +99,8 @@ final class NewFile {
 	// The shader a pass is made for, until the sheet is gone; else null.
 	@Nullable
 	ProjectPath reads;
+	// The names in the folder, as read for the sheet.
+	private Set<String> present = Set.of();
 	// Counts the folders asked for; an answer for one before is void.
 	private int asked;
 	private boolean destroyed;
@@ -247,8 +250,10 @@ final class NewFile {
 		asking.setBusy(true);
 		// The library names its copy of the template .frag: another ending,
 		// as of a vertex shader or of code to include, is written as typed.
+		// Nor one beside its vertex shader, whose version it speaks.
 		if (kind == NewSheet.Kind.SHADER && folder == null && reads == null &&
 				name.endsWith(ShaderLanguage.PASS) &&
+				!present.contains(ShaderLanguage.vertexOf(name)) &&
 				holds.projects().isLibrary(at)) {
 			newShader(asking, in, at, name);
 			return;
@@ -508,6 +513,7 @@ final class NewFile {
 		for (OpenProject.Item item : items.items()) {
 			names.add(item.path().getFileName());
 		}
+		present = Set.copyOf(names);
 		// The library keeps the names of the folders its shaders share.
 		if (in == null && holds.projects().isLibrary(key)) {
 			names.addAll(LIBRARY_NAMES);

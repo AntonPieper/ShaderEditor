@@ -127,8 +127,8 @@ final class FileFixes implements CodeView.RowFix {
 		} else if (library(missing) == null && missing != null &&
 				missing.creatable() && index-- == 0) {
 			if (links != null) {
-				links.create(missing.path(),
-						missing.kind() == HostCompletion.Kind.INCLUDE);
+				links.create(missing.path(), missing.kind(),
+						host.document().text().line(line));
 			}
 		} else {
 			other.apply(line, messages, index);

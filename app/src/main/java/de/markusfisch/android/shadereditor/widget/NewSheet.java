@@ -111,6 +111,16 @@ public final class NewSheet {
 			if (!filling) {
 				suggested = false;
 				String text = nameView.getText().toString();
+				// "Form.vert" typed in front of the suggested ending is the
+				// name: the field shows what will be made.
+				if (ending != null && !ending.isEmpty() &&
+						text.endsWith(ending) && hasEnding(text.substring(0,
+						text.length() - ending.length()))) {
+					int at = text.length() - ending.length();
+					ending = null;
+					nameView.getText().delete(at, text.length());
+					return;
+				}
 				// A folder has none, so a dot typed for one is theirs.
 				if (ending != null && (!text.endsWith(ending) ||
 						ending.isEmpty() && text.indexOf('.') >= 0)) {
@@ -386,17 +396,15 @@ public final class NewSheet {
 		};
 	}
 
+	// Whether name ends in an ending the app knows: Naming leaves it.
+	private static boolean hasEnding(String name) {
+		return !name.isEmpty() && Naming.shader(name).equals(name);
+	}
+
 	// What would be made.
 	@NonNull
 	private String name() {
 		String name = nameView.getText().toString().trim();
-		if (ending != null && !ending.isEmpty() && name.endsWith(ending)) {
-			// A typed ending wins over the one that stood in the field.
-			String stem = name.substring(0, name.length() - ending.length());
-			if (!stem.isEmpty() && Naming.shader(stem).equals(stem)) {
-				return stem;
-			}
-		}
 		return kind() == Kind.SHADER ? Naming.shader(name) : name;
 	}
 

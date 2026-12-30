@@ -92,6 +92,29 @@ public class NewSheetTest {
 		return (String) asked[0];
 	}
 
+	// The field suggests an ending and selects what stands before it.
+	@Test
+	public void aTypedEndingTakesThePlaceOfTheSuggestedOne() {
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		NewSheet sheet = new NewSheet(controller.setup().get(),
+				NewSheet.Kind.EMPTY, (NewSheet.Listener) Proxy
+				.newProxyInstance(NewSheetTest.class.getClassLoader(),
+						new Class<?>[]{NewSheet.Listener.class},
+						(proxy, method, args) -> null));
+		sheet.showFolder();
+		sheet.setNames(new Naming(List.of()));
+		EditText name = ShadowDialog.getLatestDialog().findViewById(
+				R.id.new_name);
+		for (char c : "Form.vert".toCharArray()) {
+			int at = name.getSelectionStart();
+			name.getText().replace(at, name.getSelectionEnd(),
+					String.valueOf(c));
+			name.setSelection(at + 1);
+		}
+		assertEquals("Form.vert", name.getText().toString());
+	}
+
 	@Test
 	public void aShaderTypedWithoutAnEndingIsAFragmentShader() {
 		assertEquals("Beta.frag", created("Beta"));

@@ -90,4 +90,19 @@ public class NewVertexTest {
 					"as before"));
 		}
 	}
+
+	@Test
+	public void aPassMadeBesideAVertexShaderSpeaksItsVersion() {
+		String old = "void main() { gl_FragColor = vec4(1.0); }";
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("Form.vert", NewVertex.or(path("x.vert"),
+						new MemoryProjectFiles().put("x.frag", PASS), null));
+		files.put("Form.frag", NewVertex.or(path("Form.frag"), files, old));
+		assertEquals(List.of(), Preparation.prepare(files, path("Form.frag"),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL).diagnostics());
+		assertEquals("", NewVertex.or(path("Form.frag"), files, ""));
+		files.put("Late.vert", "#version 320 es\nvoid main() {}\n");
+		assertEquals("#version 320 es", NewVertex.or(path("Late.frag"),
+				files, old).split("\n")[0]);
+	}
 }

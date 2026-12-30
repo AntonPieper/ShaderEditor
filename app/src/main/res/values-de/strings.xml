@@ -1754,7 +1754,6 @@
 	<string name="said_tiles_too_many">%1$s hat %2$s Pixel, und hier ist jedes eine Kachel: höchstens %3$s, verkleinere es mit size= oder scale=</string>
 	<string name="said_sound_mic">Ein Ton kann micAmplitude nicht lesen: Das Mikrofon würde ihn hören; lies es in einem Pass des Bildes</string>
 	<string name="said_sound_camera">Ein Ton kann die Kamera nicht lesen, entferne %1$s</string>
-	<string name="said_input_unused">%1$s hat einen Eingang, aber der Shader benutzt ihn nicht, deshalb ist nichts daran gebunden</string>
 	<string name="said_not_a_strip">%1$s ist %2$s groß, aber ein samplerCube liest einen Streifen aus sechs quadratischen Flächen, sechsmal so breit wie hoch</string>
 	<string name="said_image_too_large">%1$s ist %2$s groß, mehr als %3$s, die größte Textur dieses Geräts</string>
 	<string name="said_faces_too_large">%1$s hat Flächen von %2$s, mehr als %3$s, die größte Cubemap-Fläche dieses Geräts</string>
@@ -1943,7 +1942,7 @@
 	<string name="said_loop_in_fragment">Die Schleife eines Passes wird in seinem Fragment-Shader angegeben, verschiebe diese Zeile nach %1$s</string>
 	<string name="said_not_vertex">definiert kein %1$s und kann deshalb nicht der Vertex-Shader von %2$s sein</string>
 	<string name="said_says_no_draw">%1$s sagt nicht, was es zeichnet: füge %2$s points vertices=1000 blend=add hinzu</string>
-	<string name="said_needs_blend">Ohne blend= zeichnet eine spätere Version das Nähere über das Fernere; diese braucht blend=add oder blend=mix</string>
+	<string name="said_needs_blend">Schreib blend=add oder blend=mix in diese Zeile</string>
 	<string name="said_blend_whole">blend=%1$s in ganze Zahlen ist nicht möglich</string>
 	<string name="said_blend_float">blend=%1$s in ein 32-Bit-Float-Ziel ist nicht möglich; schreib format=%2$s in %3$s</string>
 	<string name="said_not_sound_shader">%1$s ist kein Shader; nenne einen, der in jedes Pixel ein Sample schreibt</string>

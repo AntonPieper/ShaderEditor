@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.editor.NewText;
 import de.markusfisch.android.shadereditor.editor.NewVertex;
 import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -638,7 +639,8 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	@Override
-	public void create(@NonNull ProjectPath path, boolean include) {
+	public void create(@NonNull ProjectPath path,
+			@NonNull HostCompletion.Kind kind, @NonNull String line) {
 		OpenProject open = project;
 		if (open == null) {
 			return;
@@ -646,10 +648,13 @@ final class ProjectLinks implements FileLinks {
 		holds.projects().change(open.id(), files -> {
 			byte[] bytes;
 			try {
-				bytes = NewVertex.or(path, files, include
-						? guard(path.getFileName())
-						: Resources.loadRawResource(context,
-						R.raw.new_shader))
+				String asked = NewText.of(kind, line, path);
+				bytes = NewVertex.or(path, files,
+						kind == HostCompletion.Kind.INCLUDE
+								? guard(path.getFileName())
+								: asked != null ? asked
+								: Resources.loadRawResource(context,
+										R.raw.new_shader))
 						.getBytes(StandardCharsets.UTF_8);
 			} catch (IOException e) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,

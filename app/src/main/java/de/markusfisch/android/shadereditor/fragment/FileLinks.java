@@ -83,9 +83,11 @@ public interface FileLinks extends HostCompletion.Listing {
 
 	void attachInput(@NonNull String sampler, boolean shaders);
 
-	// A pass from the template for a new shader, or an empty include with
-	// an include guard; then build what runs again.
-	void create(@NonNull ProjectPath path, boolean include);
+	// What the line asks for (NewText), a pass from the template for a new
+	// shader or an empty include with an include guard; then build what
+	// runs again.
+	void create(@NonNull ProjectPath path, @NonNull HostCompletion.Kind kind,
+			@NonNull String line);
 
 	// The folder in lib/ that path, which is not there, would be in, where
 	// the manifest says a source to have it from.
