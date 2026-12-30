@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.FolderChoice;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Moves;
+import de.markusfisch.android.shadereditor.navigation.ProjectRow;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.FileTexts;
@@ -1100,26 +1101,22 @@ final class FolderActions {
 		if (users.isEmpty()) {
 			return notChecked(told);
 		}
-		String named = named(users.get(0), users) + (users.size() > 1
-				? ", " + named(users.get(1), users) : "");
+		String named = named(users, 0) + (users.size() > 1
+				? ", " + named(users, 1) : "");
 		return users.size() > 2
 				? activity.getString(R.string.nav_read_by_more, named,
 				users.size() - 2)
 				: activity.getString(R.string.nav_read_by, named);
 	}
 
-	// Every folder shader has a main.frag, so that one is told with its
-	// folder, and so is each of two users of one name.
+	// As the row over the code tells files apart; every folder shader has a
+	// main.frag, so that one is told with its folder also when alone.
 	@NonNull
-	private static String named(@NonNull ProjectPath user,
-			@NonNull List<ProjectPath> users) {
-		String name = user.getFileName();
-		boolean told = name.equals(ProjectManifest.MAIN.toString());
-		for (ProjectPath other : users) {
-			told |= !other.equals(user) && other.getFileName().equals(name);
-		}
-		String folder = user.getFolder();
-		return told && !folder.isEmpty()
+	static String named(@NonNull List<ProjectPath> users, int at) {
+		String name = ProjectRow.names(users).get(at);
+		String folder = users.get(at).getFolder();
+		return name.equals(ProjectManifest.MAIN.toString()) &&
+				!folder.isEmpty()
 				? folder.substring(folder.lastIndexOf('/') + 1) + "/" + name
 				: name;
 	}
@@ -1132,7 +1129,7 @@ final class FolderActions {
 		return running != null && !running.equals(path) &&
 				project.uses(path)
 				? activity.getString(R.string.nav_used_by,
-						named(running, List.of(running)))
+						named(List.of(running), 0))
 				: null;
 	}
 
