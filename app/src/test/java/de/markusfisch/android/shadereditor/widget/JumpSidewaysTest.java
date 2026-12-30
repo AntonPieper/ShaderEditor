@@ -162,4 +162,21 @@ public class JumpSidewaysTest {
 						document.selection().head()));
 		assertEquals(100, head - view.getScrollX(), 60);
 	}
+
+	// The first tap moves the view, so that another word is under the
+	// finger than the one that was tapped.
+	@Test
+	public void aTremblingDoubleTapKeepsItsWordWhereTheViewMoved() {
+		long at = SystemClock.uptimeMillis();
+		touch(MotionEvent.ACTION_DOWN, 60, middle(0), at);
+		touch(MotionEvent.ACTION_UP, 60, middle(0), at + 20);
+		assertEquals(0, view.getScrollX());
+		ReflectionHelpers.callInstanceMethod(view, "dragWords",
+				ReflectionHelpers.ClassParameter.from(float.class, 60f),
+				ReflectionHelpers.ClassParameter.from(float.class, middle(0)),
+				ReflectionHelpers.ClassParameter.from(boolean.class, false));
+		Document.Selection word = document.selection();
+		touch(MotionEvent.ACTION_MOVE, 61, middle(0), at + 100);
+		assertEquals(word, document.selection());
+	}
 }

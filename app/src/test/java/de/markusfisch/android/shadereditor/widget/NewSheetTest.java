@@ -139,8 +139,9 @@ public class NewSheetTest {
 				field("Version 1.5", R.id.new_folder));
 	}
 
-	@Test
-	public void aFolderTypedAfterTheSuggestedNameWasDeletedHasNoEnding() {
+	// What Create asks for when the suggested name is deleted, the kinds are
+	// tapped in turn and typed is typed then.
+	private String typedAfterDeleting(String typed, int... kinds) {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		Object[] made = {null};
@@ -160,12 +161,26 @@ public class NewSheetTest {
 		EditText name = dialog.findViewById(R.id.new_name);
 		name.getText().delete(name.getSelectionStart(),
 				name.getSelectionEnd());
-		((ChipGroup) dialog.findViewById(R.id.new_kind)).check(
-				R.id.new_folder);
-		name.getText().insert(name.getSelectionStart(), "Meins");
+		ChipGroup group = dialog.findViewById(R.id.new_kind);
+		for (int kind : kinds) {
+			group.check(kind);
+		}
+		name.getText().insert(name.getSelectionStart(), typed);
 		dialog.findViewById(R.id.new_create).performClick();
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
-		assertEquals("Meins", made[0]);
+		return (String) made[0];
+	}
+
+	@Test
+	public void aFolderTypedAfterTheSuggestedNameWasDeletedHasNoEnding() {
+		assertEquals("Meins",
+				typedAfterDeleting("Meins", R.id.new_folder));
+	}
+
+	@Test
+	public void aFileAfterAFolderGetsItsEndingAgain() {
+		assertEquals("wave.glsl", typedAfterDeleting("wave",
+				R.id.new_folder, R.id.new_empty));
 	}
 
 	@Test

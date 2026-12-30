@@ -344,7 +344,7 @@ public final class NewSheet {
 	private void changeEnding() {
 		String name = nameView.getText().toString();
 		String extension = extension();
-		if (ending == null || name.isEmpty()) {
+		if (ending == null) {
 			return;
 		}
 		String stem = name.substring(0, name.length() - ending.length());
