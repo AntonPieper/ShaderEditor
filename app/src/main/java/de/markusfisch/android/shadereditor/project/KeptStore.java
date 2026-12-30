@@ -321,29 +321,37 @@ public final class KeptStore implements PictureStore.Follower {
 		return true;
 	}
 
-	/** Which state holds what arrived, the one that ran, and whether new. */
-	public record Arrived(int number, int ran, boolean added) {
+	/**
+	 * Which state holds what arrived, the one that ran, whether it is new,
+	 * and its name, or null.
+	 */
+	public record Arrived(int number, int ran, boolean added, String name) {
 	}
 
 	/**
-	 * A state from elsewhere: the one that holds the same already, else a
-	 * new one. The one that runs stays. fresh: the shader is new, so that
+	 * A state from elsewhere: the one that holds the same already, of
+	 * several the one that runs, else a new one. The one that runs stays. fresh: the shader is new, so that
 	 * what arrives is its first state.
 	 */
 	public Arrived arrive(Open shader, Map<String, Value> values, Bytes bytes,
 			String name, byte[] shot, boolean fresh) throws IOException {
 		synchronized (store.lock()) {
 			int ran = running(shader);
+			State same = null;
 			for (State state : states(shader)) {
 				// What waits under other names beside it says nothing.
-				if (values(shader, state.number()).entrySet()
-						.containsAll(values.entrySet())) {
-					return new Arrived(state.number(), ran, false);
+				if ((same == null || state.number() == ran) &&
+						values(shader, state.number()).entrySet()
+								.containsAll(values.entrySet())) {
+					same = state;
 				}
+			}
+			if (same != null) {
+				return new Arrived(same.number(), ran, false, same.name());
 			}
 			int number = fresh && isEmpty(shader) ? ran : next(shader);
 			add(shader, number, values, bytes, name, shot);
-			return new Arrived(number, ran, true);
+			return new Arrived(number, ran, true, name);
 		}
 	}
 

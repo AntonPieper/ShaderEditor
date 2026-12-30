@@ -91,13 +91,29 @@ public class StateSharingTest {
 	}
 
 	@Test
-	public void theSameAsAnEarlierStateIsOpenedAndSaid() throws Exception {
+	public void theSameAsAnEarlierStateIsGoneBackToWithUndo()
+			throws Exception {
 		File zip = shared();
 		press(0);
 		keep(new byte[]{2});
+		kept().name(open(), 1, "Calm");
 		takeIn(zip);
 		assertEquals(1, kept().running(open()));
 		assertEquals(2, states().size());
+		assertEquals("Back to Calm", message());
+		action().performClick();
+		settle();
+		assertEquals(2, kept().running(open()));
+		assertEquals(2, states().size());
+	}
+
+	@Test
+	public void ofTwoThatHoldItTheOneThatRunsStays() throws Exception {
+		File zip = shared();
+		press(0);
+		keep(new byte[]{1});
+		takeIn(zip);
+		assertEquals(2, kept().running(open()));
 		assertEquals(THERE, message());
 	}
 
