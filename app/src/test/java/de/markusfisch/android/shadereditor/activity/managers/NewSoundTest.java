@@ -18,6 +18,7 @@ import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
+import android.os.CancellationSignal;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
@@ -29,6 +30,7 @@ import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.lifecycle.LiveData;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.viewpager2.widget.ViewPager2;
 
@@ -369,8 +371,18 @@ public class NewSoundTest extends DrawerOnScreen {
 		pick("b.mp3", new byte[]{0, 2});
 		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
 				Duration.ofSeconds(1));
+		Object job = ReflectionHelpers.<LiveData<?>>getField(
+				new ViewModelProvider(page.get()).get(
+						ChoosingSong.State.class), "job").getValue();
 		ShadowDialog.getLatestDialog().cancel();
+		// The dialog tells it by a message.
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		// At once: a read that ends now is not written any more.
+		assertTrue(ReflectionHelpers.<CancellationSignal>getField(job,
+				"cancel").isCanceled());
 		Songs.waits.countDown();
+		Screens.until("the end of the read", () ->
+				(boolean) ReflectionHelpers.getField(job, "done"));
 		work();
 		assertFalse(ShadowDialog.getLatestDialog().isShowing());
 		assertFalse(page.get().isFinishing());
