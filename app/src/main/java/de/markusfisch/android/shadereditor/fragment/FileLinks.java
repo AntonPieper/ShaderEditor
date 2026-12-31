@@ -87,6 +87,15 @@ public interface FileLinks extends HostCompletion.Listing {
 	// again.
 	void create(@NonNull HostCompletion.Missing missing);
 
+	/**
+	 * Return the name of the library the manifest names for path that does
+	 * not have that file, or null.
+	 */
+	@Nullable
+	default String lackingLibrary(@NonNull ProjectPath path) {
+		return null;
+	}
+
 	// The folder in lib/ that path, which is not there, would be in, where
 	// the manifest says a source to have it from.
 	@Nullable

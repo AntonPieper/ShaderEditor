@@ -1985,8 +1985,21 @@ public final class ShaderEngine {
 	// running pass is not; null when there is none to show.
 	public void requestThumbnail(@Nullable ProjectPath file,
 			@NonNull ThumbnailCallback callback) {
+		requestThumbnail(file, callback, false);
+	}
+
+	// Any thread. As requestThumbnail(), but only of the picture once it
+	// stands: after PICTURE_FRAMES frames or at rest, and with the camera's
+	// first picture. Leaving does not answer it with an earlier frame, which
+	// is often black.
+	public void requestStandingThumbnail(@NonNull ThumbnailCallback callback) {
+		requestThumbnail(null, callback, true);
+	}
+
+	private void requestThumbnail(@Nullable ProjectPath file,
+			@NonNull ThumbnailCallback callback, boolean waits) {
 		if (!thumbnails.add(shaders.requested(),
-				new Thumbnail(file, callback))) {
+				new Thumbnail(file, callback), waits)) {
 			callback.onThumbnail(null);
 			return;
 		}
@@ -2033,9 +2046,14 @@ public final class ShaderEngine {
 
 	private void answerDueThumbnails() {
 		var build = shaders.current();
-		if (build == null || paused || rests() || !build.hasPast() ||
-				inputs.lastFrame() >= PICTURE_FRAMES) {
+		boolean stood = build == null || paused || rests() && still ||
+				inputs.lastFrame() >= PICTURE_FRAMES;
+		// A request that waits wants this of every shader, and a camera's
+		// first picture too.
+		if (stood && !sources.cameraComing()) {
 			encodeThumbnails(host.thumbnailEncoder());
+		} else if (stood || !build.hasPast()) {
+			encodeThumbnails(host.thumbnailEncoder(), true);
 		}
 	}
 
@@ -2047,7 +2065,7 @@ public final class ShaderEngine {
 			answerThumbnails(thumbnails.take(), null);
 			return;
 		}
-		encodeThumbnails(Runnable::run);
+		encodeThumbnails(Runnable::run, true);
 		if (endLost()) {
 			requestRender();
 		}
@@ -2055,7 +2073,12 @@ public final class ShaderEngine {
 
 	// GL thread. Reads what is asked for and leaves the rest to encoder.
 	private void encodeThumbnails(@NonNull Executor encoder) {
-		var requests = thumbnails.take();
+		encodeThumbnails(encoder, false);
+	}
+
+	private void encodeThumbnails(@NonNull Executor encoder,
+			boolean notWaiting) {
+		var requests = thumbnails.take(notWaiting);
 		if (requests.isEmpty()) {
 			return;
 		}
@@ -2515,7 +2538,7 @@ public final class ShaderEngine {
 			return Change.NEVER;
 		}
 		// Where no frame may follow, the facts are of this one.
-		if (fresh || first || rests() ||
+		if (fresh || first || rests() && still ||
 				now - lastFacts >= FACT_INTERVAL_NS) {
 			lastFacts = now;
 			watching.facts(watcher, inspector.facts(build.running(), now,
