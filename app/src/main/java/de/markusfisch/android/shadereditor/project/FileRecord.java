@@ -91,6 +91,8 @@ final class FileRecord {
 	// Where its history was kept.
 	int historyAt;
 	Document.Selection historySelection;
+	private Document.Selection came;
+	private int cameAt;
 	Side historyOther;
 
 	private final List<Runnable> waiting = new ArrayList<>();
@@ -547,6 +549,7 @@ final class FileRecord {
 		lineage = id;
 		another = journal >= 0 && noted;
 		this.document = document;
+		cameNow();
 		boolean consented = kept;
 		take(side);
 		kept = consented;
@@ -566,6 +569,19 @@ final class FileRecord {
 		this.replaced.clear();
 		this.replaced.addAll(replaced);
 		return true;
+	}
+
+	// Whether text and selection are still as the document came into
+	// memory, with the caret of its history: nobody typed or moved since.
+	boolean asCame() {
+		return document.revision() == cameAt &&
+				document.selection().equals(came);
+	}
+
+	// Also after an edit that is not the user's.
+	void cameNow() {
+		cameAt = document.revision();
+		came = document.selection();
 	}
 
 	// As sent, else -1.
