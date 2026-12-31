@@ -468,6 +468,19 @@ public class UpdateMergeTest {
 		assertFalse(titles("Sun/main.frag").contains(compare));
 	}
 
+	// The text that waits is read-only, so it offered only the copy.
+	@Test
+	public void theMenuOfTheFileThatWaitsOffersToGoOn() throws IOException {
+		runsTheLibrary();
+		decide();
+		files().open(files().key(), ProjectPath.of("Sun/main.frag"), false);
+		shows("Sun/main.frag");
+		String goOn = screen.get().getString(R.string.library_go_on);
+		Screens.until("the tab", () -> row().contains(HIDDEN) ||
+				row().contains(FILE));
+		Screens.until("the act", () -> titles(HIDDEN).contains(goOn));
+	}
+
 	private List<String> titles(String path) {
 		Object rowFiles = ReflectionHelpers.getField(ReflectionHelpers.getField(
 				ReflectionHelpers.getField(ReflectionHelpers.getField(
