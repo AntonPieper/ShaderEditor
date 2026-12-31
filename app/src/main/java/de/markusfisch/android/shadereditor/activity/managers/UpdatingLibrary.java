@@ -801,6 +801,10 @@ final class UpdatingLibrary {
 							return refused(e.said());
 						}
 					}, ended -> {
+						// For a screen made since: it is over now.
+						if (!log[0].isUndo()) {
+							project.forgetUpdate(copy);
+						}
 						host.changed(key);
 						host.release(project);
 						then.done(log[0], ended instanceof

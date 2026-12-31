@@ -224,6 +224,9 @@ public class NoViewKeepsAskingTest {
 		tap(R.id.bar_code);
 		screen.recreate();
 		awaitPicture();
+		// The new screen still reads the library and the folder's names,
+		// and tells the bar the open file's after each.
+		settle();
 		assertTrue(isFull());
 		tap(R.id.bar_code);
 		assertFalse(isFull());
@@ -288,6 +291,17 @@ public class NoViewKeepsAskingTest {
 		Screens.until("the picture is there",
 				() -> view(R.id.bar_code).isEnabled());
 		rests();
+	}
+
+	// Until no thread of the app has work and nothing is due here.
+	private void settle() {
+		var main = Shadows.shadowOf(Looper.getMainLooper());
+		do {
+			main.idle();
+			Object queue = ReflectionHelpers.getStaticField(Projects.class,
+					"QUEUE");
+			Screens.finishThreads(List.of(screen.get(), queue));
+		} while (!main.isIdle());
 	}
 
 	private boolean isFull() {

@@ -56,6 +56,13 @@ public record Act(@NonNull CharSequence title, @DrawableRes int icon,
 				R.drawable.ic_play_arrow, run);
 	}
 
+	/** Compare the folder of the file, a copy, with its library. */
+	@NonNull
+	static Act compare(@NonNull Context context, @NonNull Runnable run) {
+		return new Act(context.getString(R.string.library_compare),
+				R.drawable.kind_library, run);
+	}
+
 	@NonNull
 	static Act delete(@NonNull Context context, @NonNull Runnable run) {
 		return new Act(context.getString(R.string.nav_delete),

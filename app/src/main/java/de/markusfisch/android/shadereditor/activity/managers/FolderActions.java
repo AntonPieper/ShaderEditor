@@ -263,7 +263,11 @@ final class FolderActions {
 									R.string.library_not_kept,
 									SaidWords.of(activity, copied.unkept())));
 						}
-						next.run();
+						if (folder && copied.problem() == null) {
+							keepLibrary(key, project, name, copy, next);
+						} else {
+							next.run();
+						}
 					});
 		};
 		// Read once: of three hundred beside each other each reading takes
@@ -285,6 +289,55 @@ final class FolderActions {
 			}
 			return new ProjectStore.Done(null);
 		}, listed -> save.accept(names));
+	}
+
+	// A folder is a library by the file named like it (Contents): in the
+	// copy of one, that file takes the copy's name, and so do the lines
+	// that name it.
+	private void keepLibrary(@NonNull String key,
+			@NonNull OpenProject project, @NonNull String name,
+			@NonNull ProjectPath copy, @NonNull Runnable next) {
+		ProjectPath from = ProjectPath.of(
+				copy + "/" + name + ShaderLanguage.INCLUDE);
+		boolean[] library = {false};
+		projects.change(key, store -> {
+			library[0] = store.exists(from);
+			return new ProjectStore.Done(null);
+		}, asked -> {
+			if (!library[0]) {
+				next.run();
+				return;
+			}
+			// Not a Reading: it says nothing once the screen is gone, and
+			// the copy is made also then.
+			project.readers(from, () -> true, told -> {
+				if (told.givenUp() || told.unchecked() != null) {
+					// The lines are not known: alone, the rename would break
+					// them.
+					next.run();
+					return;
+				}
+				var rename = new RenameReferences.Rename(key, project, from,
+						sibling(from, copy.getFileName() +
+								ShaderLanguage.INCLUDE), told.beside());
+				RenameReferences.load(project, told.all(), rename,
+						() -> rename.run(moved -> {
+							if (!(moved instanceof OpenProject.Renamed)) {
+								next.run();
+								return;
+							}
+							RenameReferences.change(project, told.all(),
+									rename.from, rename.to, rename, () -> {
+										// Making the copy is no step to undo.
+										for (Document changed :
+												rename.changed.keySet()) {
+											changed.forgetHistory();
+										}
+										next.run();
+									});
+						}));
+			});
+		});
 	}
 
 	/** The names in the folder of path, as storage has them now. */

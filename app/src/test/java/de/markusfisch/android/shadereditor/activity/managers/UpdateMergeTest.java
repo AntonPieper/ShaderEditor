@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static org.robolectric.Shadows.shadowOf;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
@@ -7,6 +8,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import android.os.Looper;
+import android.os.Bundle;
 import android.app.Dialog;
 import android.content.DialogInterface;
 import android.graphics.Bitmap;
@@ -30,12 +33,16 @@ import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.util.concurrent.Executor;
+import java.util.concurrent.CountDownLatch;
+import java.time.Duration;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -230,6 +237,269 @@ public class UpdateMergeTest {
 		assertEquals(decided, read(FILE));
 		assertTrue(read(FILE).contains("return 0.5;"));
 		Screens.until("the bar goes", () -> !bar());
+	}
+
+	// Both read lib/noise/noise.glsl in the row, alike to the eye.
+	@Test
+	public void theRowHasTheFileThatWaitsOnce() throws IOException {
+		runsTheLibrary();
+		decide();
+		Screens.until("the folder's files", () -> row().contains(
+				"Sun/shader-project.json"));
+		Screens.until("the tab", () -> files() != null &&
+				files().file() != null && row().contains(HIDDEN));
+	}
+
+	// The text that waited was forgotten under the editor, which listed it
+	// again: its dead tab stood in place of the library's file.
+	@Test
+	public void afterTheUpdateTheRowHasTheLibrarysFile() throws IOException {
+		runsTheLibrary();
+		decide();
+		press(R.id.merge_bar_yours);
+		press(R.id.merge_bar_next);
+		untilSheet("Update");
+		button(R.id.library_apply).performClick();
+		shows(FILE);
+		until("it is over", store -> !waits(store));
+		files().open(files().key(), ProjectPath.of("Sun/main.frag"), false);
+		shows("Sun/main.frag");
+		Screens.until("the library's file alone, " + row(), () ->
+				row().contains(FILE) && !row().contains(HIDDEN));
+	}
+
+	// The screen that applied it is gone before it can forget the update.
+	@Test
+	public void aTurnWhileAnUpdateIsAppliedLeavesTheLibrarysFile()
+			throws IOException {
+		runsTheLibrary();
+		decide();
+		press(R.id.merge_bar_yours);
+		compare();
+		untilSheet("Update");
+		button(R.id.library_apply).performClick();
+		// Some way into it; the end is the same wherever that is.
+		var main = shadowOf(Looper.getMainLooper());
+		for (int i = 0; i < 6 && !main.isIdle(); ++i) {
+			main.runOneTask();
+		}
+		screen.recreate();
+		until("it is over", store -> !waits(store));
+
+		assertTheLibrarysFile();
+	}
+
+	// As a process leaves it that ended before it forgot the update.
+	@Test
+	public void aTextOfNoUpdateInTheSessionIsNoFile() throws IOException {
+		runsTheLibrary();
+		decide();
+		press(R.id.merge_bar_yours);
+		compare();
+		untilSheet("Update");
+		button(R.id.library_apply).performClick();
+		until("it is over", store -> !waits(store));
+		assertTheLibrarysFile();
+		files().file().getProject().look(ProjectPath.of(HIDDEN));
+		var saved = new Bundle();
+		screen.pause().stop().saveInstanceState(saved).destroy();
+		screen = screens.build(MainActivity.class).create(saved).start()
+				.restoreInstanceState(saved).postCreate(saved).resume()
+				.visible();
+
+		assertTheLibrarysFile();
+		files().open(files().key(), ProjectPath.of(HIDDEN), false);
+		assertTheLibrarysFile();
+	}
+
+	// The row has it, the text that waited is gone, also from the editor.
+	private void assertTheLibrarysFile() {
+		Screens.until("the library's file", () -> files() != null &&
+				files().file() != null &&
+				!HIDDEN.equals(files().file().getPath().toString()) &&
+				row().contains(FILE) && !row().contains(HIDDEN));
+	}
+
+	// The screen has the library's new name before the update's folder
+	// follows on the projects' queue: the text waits all along.
+	@Test
+	public void aLibraryRenamedWhileItsUpdateWaitsKeepsTheText()
+			throws IOException {
+		runsTheLibrary();
+		decide();
+		press(R.id.merge_bar_yours);
+		rest();
+		boolean[] done = {false};
+		files().file().getProject().rename(ProjectPath.of("Sun/lib/noise"),
+				ProjectPath.of("Sun/lib/noise2"), moved -> done[0] = true);
+		// What follows the rename is queued after this.
+		var held = new CountDownLatch(1);
+		ReflectionHelpers.<Executor>getStaticField(Projects.class, "QUEUE")
+				.execute(() -> {
+					try {
+						held.await();
+					} catch (InterruptedException e) {
+						Thread.currentThread().interrupt();
+					}
+				});
+		try {
+			// Time for an answer given beside the queue.
+			for (int i = 0; i < 5; ++i) {
+				idle();
+				pause();
+			}
+		} finally {
+			held.countDown();
+		}
+		Screens.until("renamed", () -> done[0]);
+		rest();
+
+		String now = "Sun/lib/noise2/.shadereditor-update/noise.glsl";
+		assertEquals(now, files().file().getPath().toString());
+		assertTrue(row().contains(now));
+	}
+
+	// A card that is out, or a provider that is gone, says nothing of
+	// what waits in app data.
+	@Test
+	public void aFolderAwayAtAStartKeepsTheTabOfItsText() throws IOException {
+		awayAndBack(false);
+
+		Screens.until("the tab", () -> files() != null &&
+				files().file() != null && row().contains(HIDDEN));
+	}
+
+	@Test
+	public void aFolderAwayAtAStartKeepsTheTextInTheEditor()
+			throws IOException {
+		awayAndBack(true);
+
+		Screens.until("the text", () -> files().file() != null &&
+				HIDDEN.equals(files().file().getPath().toString()) &&
+				row().contains(HIDDEN));
+	}
+
+	// A folder of its own, whose update waits, is away for one start of the
+	// app and back for the next.
+	private void awayAndBack(boolean textShown) throws IOException {
+		File dir = new File(RuntimeEnvironment.getApplication()
+				.getExternalFilesDir(null), "elsewhere");
+		folder = dir;
+		write("Sun/shader-project.json", "{\"libraries\": " +
+				"{\"noise\": \"shadereditor/noise@1\"}}\n");
+		write(FILE, MINE);
+		write("Sun/main.frag", "precision mediump float;\n" +
+				"#include \"lib/noise/noise.glsl\"\n" +
+				"void main() { gl_FragColor = vec4(hash21(vec2(0.0))); }\n");
+		Projects.Opened[] got = {null};
+		new Projects(RuntimeEnvironment.getApplication()).openDirectory(dir,
+				opened -> got[0] = opened);
+		Screens.until("the folder", () -> got[0] != null);
+		files().open(got[0].project().id(), ProjectPath.of("Sun/main.frag"),
+				false);
+		shows("Sun/main.frag");
+		rest();
+		decide();
+		press(R.id.merge_bar_yours);
+		rest();
+		if (!textShown) {
+			files().open(files().key(), ProjectPath.of("Sun/main.frag"),
+					false);
+			shows("Sun/main.frag");
+			rest();
+		}
+		File away = new File(dir.getParentFile(), "away");
+		assertTrue(dir.renameTo(away));
+		// Unsaved, so the file is there to be opened again.
+		code().getDocument().replace(0, 0, Text.of("// typed\n"));
+		rest();
+		restart();
+		assertTrue(away.renameTo(dir));
+		restart();
+	}
+
+	// The process ends and the screen is made again.
+	private void restart() {
+		var saved = new Bundle();
+		screen.pause().stop().saveInstanceState(saved).destroy();
+		idle();
+		Screens.forgetProjects();
+		screen = screens.build(MainActivity.class).create(saved).start()
+				.restoreInstanceState(saved).postCreate(saved).resume()
+				.visible();
+		// The library's start and looks come in turns.
+		for (int i = 0; i < 6; ++i) {
+			idle();
+			pause();
+		}
+	}
+
+	private static void idle() {
+		for (int i = 0; i < 20; ++i) {
+			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+		}
+	}
+
+	private static void pause() {
+		try {
+			Thread.sleep(100);
+		} catch (InterruptedException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	// Until the projects' queue and the main thread have nothing left.
+	private void rest() {
+		for (int i = 0; i < 20; ++i) {
+			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+			ask(store -> 0);
+		}
+	}
+
+	// It was offered in the folder view of lib/noise alone.
+	@Test
+	public void theMenuOfMyLibrarysFileOffersToCompare() throws IOException {
+		write("Sun/shader-project.json",
+				"{\"libraries\": {\"noise\": \"../noise\"}}\n");
+		write("noise/noise.glsl", MINE);
+		runsTheLibrary();
+		String compare = screen.get().getString(R.string.library_compare);
+		Screens.until("the act", () -> titles(FILE).contains(compare));
+		assertFalse(titles("Sun/main.frag").contains(compare));
+	}
+
+	private List<String> titles(String path) {
+		Object rowFiles = ReflectionHelpers.getField(ReflectionHelpers.getField(
+				ReflectionHelpers.getField(ReflectionHelpers.getField(
+						screen.get(), "frame"), "extraKeysManager"), "files"),
+				"files");
+		if (rowFiles == null) {
+			return List.of();
+		}
+		List<List<Act>> groups = ReflectionHelpers.callInstanceMethod(rowFiles,
+				"acts", ClassParameter.from(ProjectPath.class,
+						ProjectPath.of(path)),
+				ClassParameter.from(boolean.class, false));
+		List<String> titles = new ArrayList<>();
+		for (List<Act> group : groups) {
+			for (Act act : group) {
+				titles.add(ReflectionHelpers.getField(act, "title").toString());
+			}
+		}
+		return titles;
+	}
+
+	// The paths of the files in the row over the code.
+	private List<String> row() {
+		Object keys = ReflectionHelpers.getField(ReflectionHelpers.getField(
+				screen.get(), "frame"), "extraKeysManager");
+		List<Object> entries = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(keys, "files"), "entries");
+		List<String> paths = new ArrayList<>();
+		for (Object entry : entries) {
+			paths.add(ReflectionHelpers.getField(entry, "path").toString());
+		}
+		return paths;
 	}
 
 	@Test

@@ -1062,6 +1062,10 @@ public class NavigationDrawer implements ShaderList {
 			file.add(Act.move(activity, null,
 					() -> move(key, project, path)));
 		}
+		if (can.copy() != null) {
+			file.add(Act.compare(activity, () -> host.onCompareLibrary(key,
+					can.copy().toString())));
+		}
 		groups.add(file);
 		groups.add(List.of(Act.delete(activity,
 				() -> delete(key, project, path))));
