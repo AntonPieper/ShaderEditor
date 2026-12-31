@@ -26,11 +26,14 @@ final class Readings {
 	// Up to where a frame reads, and the fingers that were down then.
 	static final class Snapshot {
 		private long end;
+		// Pictures of a camera that came after the last row.
+		int waiting;
 		private boolean[] down;
 		private float[] at;
 
 		void set(@NonNull Snapshot from) {
 			end = from.end;
+			waiting = from.waiting;
 			down = from.down;
 			at = from.at;
 		}
@@ -81,6 +84,7 @@ final class Readings {
 	private final float[] skippedAt;
 	private long newestNanos;
 	private boolean stays;
+	private boolean pictures;
 
 	Readings(int stride, boolean touches) {
 		this(stride, touches ? FINGERS : 0, false);
@@ -108,6 +112,13 @@ final class Readings {
 	// It tells only what changed: its newest reading holds until the next.
 	synchronized void setStays() {
 		stays = true;
+	}
+
+	// A row for each picture of a camera: z says how many came since. The
+	// picture stays, and with it its row.
+	synchronized void setPictures() {
+		stays = true;
+		pictures = true;
 	}
 
 	boolean isMissing() {
@@ -287,7 +298,9 @@ final class Readings {
 			}
 			reader.rows[to] = values[at * stride + a] * sx;
 			reader.rows[to + 1] = values[at * stride + b] * sy;
-			reader.rows[to + 2] = touches ? tags[at] : values[at * stride + 2];
+			reader.rows[to + 2] = touches ? tags[at]
+					: pictures ? snapshot.end - 1 - order[at] + snapshot.waiting
+					: values[at * stride + 2];
 			reader.rows[to + 3] = previous == NONE ? 0
 					: Math.max(0, times[at] - previous) / 1e9f;
 			previous = times[at];

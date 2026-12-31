@@ -42,7 +42,7 @@ public final class Tags {
 				"gyroscopeUncalibratedReadings magneticUncalibratedReadings");
 		reads("microphone", "micAmplitude microphoneSamples");
 		reads("camera", "cameraBack cameraFront cameraOrientation " +
-				"cameraAddent");
+				"cameraAddent cameraBackExposures cameraFrontExposures");
 		reads("clock", "date daytime");
 		reads("feedback", "backbuffer");
 	}

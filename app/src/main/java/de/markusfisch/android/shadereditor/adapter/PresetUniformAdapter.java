@@ -104,6 +104,8 @@ public class PresetUniformAdapter extends BaseAdapter implements Filterable {
 			case "gyroscopeUncalibratedReadings",
 					"magneticUncalibratedReadings" ->
 					R.string.docs_list_uncalibrated;
+			case "cameraBackExposures", "cameraFrontExposures" ->
+					R.string.docs_camera_exposures;
 			default -> R.string.docs_list;
 		};
 	}
