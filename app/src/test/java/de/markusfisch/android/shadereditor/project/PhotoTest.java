@@ -42,6 +42,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.List;
 import java.util.zip.CRC32;
@@ -75,6 +76,10 @@ public class PhotoTest {
 		told.setResults(new Object[][]{{name}});
 		resolver.setCursor(uri, told);
 		return Photo.open(app, uri, cancel);
+	}
+
+	private ProjectPath add(Photo photo, Photo.Plan plan) throws IOException {
+		return photo.place(photo.make(plan, cancel), store(), cancel);
 	}
 
 	private ProjectStore store() {
@@ -130,8 +135,8 @@ public class PhotoTest {
 			Photo.Plan plan = photo.plan(Photo.Wish.WHOLE, GPU);
 			assertEquals(new Photo.Plan(6, new Rect(0, 0, 32, 48), false, 32,
 					48, false, true), plan);
-			ProjectPath path = photo.add(plan, store(), cancel);
-			assertEquals(path, photo.add(plan, store(), cancel));
+			ProjectPath path = add(photo, plan);
+			assertEquals(path, add(photo, plan));
 			assertArrayEquals(jpeg, ((ProjectFiles.Content) store()
 					.read(path)).bytes());
 			assertEquals(1, new File(folder.getRoot(), "textures")
@@ -168,8 +173,8 @@ public class PhotoTest {
 		try (Photo photo = open(name, bytes)) {
 			Photo.Plan plan = photo.plan(Photo.Wish.WHOLE, GPU);
 			assertEquals(copied, plan.copied());
-			ProjectPath path = photo.add(plan, store(), cancel);
-			assertEquals(path, photo.add(plan, store(), cancel));
+			ProjectPath path = add(photo, plan);
+			assertEquals(path, add(photo, plan));
 			return latin(((ProjectFiles.Content) store().read(path)).bytes());
 		}
 	}
@@ -343,7 +348,7 @@ public class PhotoTest {
 						false, 0), GPU);
 				assertTrue(plan.copied());
 				byte[] made = ((ProjectFiles.Content) store().read(
-						photo.add(plan, store(), cancel))).bytes();
+						add(photo, plan))).bytes();
 				assertArrayEquals("exif " + turn[0], turn[2] == 1 ? jpeg
 						: turned(jpeg, turn[2]), made);
 				assertFalse(photo.plan(new Photo.Wish(turn[1], null, false,
@@ -391,7 +396,6 @@ public class PhotoTest {
 		}
 		try (Photo photo = open("sky.png",
 				file(sky, Bitmap.CompressFormat.PNG))) {
-			assertTrue(photo.isPanorama());
 			Photo.Plan plan = photo.plan(new Photo.Wish(null, true, 0), GPU);
 			assertEquals(6 * 64, plan.width());
 			assertEquals(64, plan.height());
@@ -433,7 +437,7 @@ public class PhotoTest {
 			Photo.Plan plan = photo.plan(Photo.Wish.WHOLE, GPU);
 			// A shader reads no WebP (SPEC 4).
 			assertFalse(plan.copied());
-			ProjectPath path = photo.add(plan, store(), cancel);
+			ProjectPath path = add(photo, plan);
 			assertEquals("textures/a.png", path.toString());
 		}
 	}
@@ -480,9 +484,9 @@ public class PhotoTest {
 				file(blocks(), Bitmap.CompressFormat.PNG))) {
 			cancel.cancel();
 			for (int longest : new int[]{0, 8}) {
-				assertThrows(OperationCanceledException.class, () -> photo.add(
-						photo.plan(new Photo.Wish(null, false, longest), GPU),
-						store(), cancel));
+				assertThrows(OperationCanceledException.class, () -> add(photo,
+						photo.plan(new Photo.Wish(null, false, longest),
+								GPU)));
 			}
 		}
 		assertEquals(0, folder.getRoot().list().length);
@@ -511,9 +515,35 @@ public class PhotoTest {
 		for (String[] names : new String[][]{{"1000023456", "photo2.png"},
 				{"beach.png", "beach 2.png"}}) {
 			try (Photo photo = open(names[0], png)) {
-				assertEquals("textures/" + names[1], photo.add(photo.plan(
-						Photo.Wish.WHOLE, GPU), store(), cancel).toString());
+				assertEquals("textures/" + names[1], add(photo, photo.plan(
+						Photo.Wish.WHOLE, GPU)).toString());
 			}
+		}
+	}
+
+	// As a slow provider takes them; what was there already stays.
+	@Test
+	public void cancelledWhileTheFolderTakesTheBytesItLeavesNone()
+			throws Exception {
+		byte[] png = file(blocks(), Bitmap.CompressFormat.PNG);
+		CancellationSignal late = new CancellationSignal();
+		ProjectStore slow = (ProjectStore) Proxy.newProxyInstance(
+				ProjectStore.class.getClassLoader(),
+				new Class<?>[]{ProjectStore.class},
+				(proxy, method, arguments) -> {
+					if (method.getName().equals("write")) {
+						late.cancel();
+					}
+					return method.invoke(store(), arguments);
+				});
+		try (Photo photo = open("a.png", png)) {
+			byte[] made = photo.make(photo.plan(Photo.Wish.WHOLE, GPU),
+					cancel);
+			assertThrows(OperationCanceledException.class,
+					() -> photo.place(made, slow, late));
+			assertTrue(late.isCanceled());
+			assertEquals(0, new File(folder.getRoot(), "textures")
+					.list().length);
 		}
 	}
 

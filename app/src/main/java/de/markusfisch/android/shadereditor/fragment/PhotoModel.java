@@ -216,22 +216,32 @@ public final class PhotoModel extends ViewModel {
 		CancellationSignal cancel = adding = new CancellationSignal();
 		problem = null;
 		changed.setValue(this);
-		List<Outcome<ProjectPath>> outcome = new ArrayList<>();
-		new Projects(context).change(key, store -> {
-			// Not closed before this is over.
-			synchronized (photo) {
-				outcome.add(attempt(cancel,
-						() -> photo.add(plan, store, cancel)));
+		Photo photo = this.photo;
+		worker.execute(() -> {
+			Outcome<byte[]> made = attempt(cancel,
+					() -> photo.make(plan, cancel));
+			if (made == null || made.problem() != null) {
+				main.post(() -> added(cancel, made == null ? null
+						: new Outcome<>(null, made.problem())));
+				return;
 			}
-			return new ProjectStore.Done(null);
-		}, done -> {
-			adding = null;
-			Outcome<ProjectPath> made = outcome.get(0);
-			take(cancel, made == null || made.problem() == null ? made
-					: new Outcome<>(null, context.getString(
-							R.string.nav_cannot_create, photo.stem,
-							made.problem())), path -> added = path);
+			// The queue all folders are saved by has only the writing.
+			List<Outcome<ProjectPath>> placed = new ArrayList<>();
+			new Projects(context).change(key, store -> {
+				placed.add(attempt(cancel,
+						() -> photo.place(made.made(), store, cancel)));
+				return new ProjectStore.Done(null);
+			}, done -> added(cancel, placed.get(0)));
 		});
+	}
+
+	private void added(CancellationSignal cancel,
+			Outcome<ProjectPath> outcome) {
+		adding = null;
+		take(cancel, outcome == null || outcome.problem() == null ? outcome
+				: new Outcome<>(null, context.getString(
+						R.string.nav_cannot_create, photo.stem,
+						outcome.problem())), path -> added = path);
 	}
 
 	@Override
@@ -246,9 +256,7 @@ public final class PhotoModel extends ViewModel {
 		}
 		worker.execute(() -> {
 			if (opened != null) {
-				synchronized (opened) {
-					opened.close();
-				}
+				opened.close();
 			}
 		});
 		worker.shutdown();

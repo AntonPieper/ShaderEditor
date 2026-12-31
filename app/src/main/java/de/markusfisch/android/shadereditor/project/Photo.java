@@ -176,11 +176,6 @@ public final class Photo implements Closeable {
 		height = swap ? storedWidth : storedHeight;
 	}
 
-	/** Whether it can be asked for as {@link Wish#around}. */
-	public boolean isPanorama() {
-		return isPanorama(width, height);
-	}
-
 	/**
 	 * What wish comes to on a GPU whose textures have at most maxTexture
 	 * pixels a side. The engine tells that number only once it has drawn:
@@ -218,14 +213,10 @@ public final class Photo implements Closeable {
 				kept && (long) toWidth * toHeight == (long) width * height);
 	}
 
-	/**
-	 * Write what plan says into textures/ of target, as the picture is
-	 * called there, or numbered; where the same bytes are there already
-	 * they are used (UX 4). Cancelled or failed, it leaves no file.
-	 */
+	/** The file plan says; takes seconds for a large photo. */
 	@NonNull
-	public ProjectPath add(@NonNull Plan plan, @NonNull ProjectStore target,
-			@NonNull CancellationSignal cancel) throws IOException {
+	public byte[] make(@NonNull Plan plan, @NonNull CancellationSignal cancel)
+			throws IOException {
 		// Turned, its bytes stay and only its Exif is another.
 		boolean asIs = plan.copied() && plan.orientation() == orientation;
 		File made = asIs
@@ -248,16 +239,7 @@ public final class Photo implements Closeable {
 					bitmap.recycle();
 				}
 			}
-			byte[] bytes = bytes(made);
-			cancel.throwIfCanceled();
-			AppTextures.Placed placed = AppTextures.place(target,
-					AppTextures.FOLDER.toString(),
-					stem + (jpeg ? ".jpg" : ".png"),
-					stem.equals("photo") ? "" : " ", bytes);
-			if (placed.path() == null) {
-				throw failed(placed.problem());
-			}
-			return placed.path();
+			return bytes(made);
 		} catch (OutOfMemoryError e) {
 			throw failed(Said.of(Said.Kind.DECODE_NO_MEMORY, stem));
 		} finally {
@@ -265,6 +247,31 @@ public final class Photo implements Closeable {
 				made.delete();
 			}
 		}
+	}
+
+	/**
+	 * Write what {@link #make} made into textures/ of target, as the picture
+	 * is called there, or numbered; where the same bytes are there already
+	 * they are used (UX 4). Cancelled or failed, it leaves no file. Works
+	 * also once it is closed.
+	 */
+	@NonNull
+	public ProjectPath place(@NonNull byte[] made,
+			@NonNull ProjectStore target, @NonNull CancellationSignal cancel)
+			throws IOException {
+		cancel.throwIfCanceled();
+		AppTextures.Placed placed = AppTextures.place(target,
+				AppTextures.FOLDER.toString(),
+				stem + (jpeg ? ".jpg" : ".png"),
+				stem.equals("photo") ? "" : " ", made);
+		if (placed.path() == null) {
+			throw failed(placed.problem());
+		}
+		if (cancel.isCanceled() && placed.revision() != null) {
+			target.delete(placed.path(), placed.revision());
+		}
+		cancel.throwIfCanceled();
+		return placed.path();
 	}
 
 	/**

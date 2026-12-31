@@ -427,6 +427,24 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		draw("land");
 	}
 
+	// The sampler that had the name of its picture takes that of the new one.
+	@Test
+	public void inPlaceOfAnotherTheMessageNamesTheSamplerThereIsNow()
+			throws Exception {
+		open("#pragma se input \"textures/old.png\"\n// the coast\n" +
+				"uniform sampler2D old;\nvoid main() {\n" +
+				"\tgl_FragColor = texture2D(old, vec2(.5));\n}\n", 4096);
+		replace("old");
+		pick(0, "Coast.png", photo(40, 30, Bitmap.CompressFormat.PNG));
+		assertEquals(View.GONE, find(R.id.photo_name_layout).getVisibility());
+		add();
+		assertTrue(text(), text().startsWith("#pragma se input " +
+				"\"textures/Coast.png\"\n// the coast\n" +
+				"uniform sampler2D coast;\n"));
+		assertTrue(said(), said().contains(
+				"Added in line 1: sampler2D coast"));
+	}
+
 	// The release has no folder: the button and the crop page of before.
 	@Test
 	public void aShaderOfTheDatabaseKeepsItsWay() {
@@ -467,6 +485,12 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		work();
 		((ShaderScreen) library()).addUniform();
 		request = Shadows.shadowOf(screen).getNextStartedActivityForResult();
+	}
+
+	private void replace(String sampler) {
+		request.intent.putExtra(AddUniformActivity.INPUT_FOR, sampler)
+				.putExtra(AddUniformActivity.INPUT_TYPE, "sampler2D")
+				.putExtra(AddUniformActivity.COPIES, true);
 	}
 
 	private Object library() {
