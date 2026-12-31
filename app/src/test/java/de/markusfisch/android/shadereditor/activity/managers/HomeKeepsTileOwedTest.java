@@ -110,12 +110,16 @@ public class HomeKeepsTileOwedTest {
 			world.work();
 		}
 
-		int newest = engine().requested();
-		boolean asks = false;
-		for (Asked asked : asked()) {
-			asks |= asked.revision == newest;
-		}
-		assertTrue("the picture of the new value is asked for", asks);
+		// The build that puts the value in the text is made on a thread of
+		// the files' own, which work() does not wait for.
+		world.until(() -> {
+			int newest = engine().requested();
+			boolean asks = false;
+			for (Asked asked : asked()) {
+				asks |= asked.revision == newest;
+			}
+			return asks;
+		});
 	}
 
 	private record Asked(int revision, ShaderEngine.ThumbnailCallback callback) {
