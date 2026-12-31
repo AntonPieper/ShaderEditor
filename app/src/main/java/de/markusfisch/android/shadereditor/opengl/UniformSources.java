@@ -255,6 +255,13 @@ final class UniformSources {
 		return camera != null && !camera.seen;
 	}
 
+	// Whether a camera's first picture is still to come: not of one that
+	// cannot be had.
+	boolean cameraComing() {
+		var camera = get(CameraSource.KEY);
+		return camera != null && camera.coming();
+	}
+
 	// See CameraSource.awaitPicture().
 	void awaitPicture() {
 		var camera = get(CameraSource.KEY);

@@ -1,6 +1,7 @@
 # Change Log
 
 ## Unreleased
+* Let the colours of the phone follow the wallpaper's shader (Android 8.1 and newer)
 * Hide the extra keys beside a hardware keyboard, too, if "Auto hide extra keys" is on
 
 ## 2.37.0

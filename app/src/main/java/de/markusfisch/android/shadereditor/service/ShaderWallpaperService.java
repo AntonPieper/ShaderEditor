@@ -1,10 +1,12 @@
 package de.markusfisch.android.shadereditor.service;
 
+import android.app.WallpaperColors;
 import android.app.WallpaperInfo;
 import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.service.wallpaper.WallpaperService;
@@ -16,12 +18,14 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.core.graphics.Insets;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.LifecycleRegistry;
 
+import java.io.File;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -64,6 +68,14 @@ public class ShaderWallpaperService extends WallpaperService {
 	public void onDestroy() {
 		super.onDestroy();
 		engines.clear();
+		if (!isActive(this)) {
+			colorsFile(this).delete();
+		}
+	}
+
+	// The last picture the phone's colours were taken of, in no backup.
+	private static File colorsFile(Context context) {
+		return new File(context.getNoBackupFilesDir(), "wallpaper-colors");
 	}
 
 	@Override
@@ -84,6 +96,14 @@ public class ShaderWallpaperService extends WallpaperService {
 		private ShaderWallpaperView view;
 		private Insets covered = Insets.NONE;
 		private long runtimeShaderId;
+		// Null before Android 8.1, which asks a wallpaper for no colours.
+		@Nullable
+		private final ShaderColors colors =
+				Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1
+						? new ShaderColors(
+								colorsFile(ShaderWallpaperService.this),
+								this::notifyColorsChanged)
+						: null;
 		// GL thread only.
 		private String shownDiagnostics = "";
 
@@ -137,6 +157,10 @@ public class ShaderWallpaperService extends WallpaperService {
 				view.destroy();
 				view = null;
 			}
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 &&
+					colors != null) {
+				colors.end();
+			}
 			lifecycle.setCurrentState(Lifecycle.State.DESTROYED);
 		}
 
@@ -144,6 +168,22 @@ public class ShaderWallpaperService extends WallpaperService {
 		@Override
 		public Lifecycle getLifecycle() {
 			return lifecycle;
+		}
+
+		// The phone's palette follows the shader's picture.
+		@Nullable
+		@Override
+		@RequiresApi(Build.VERSION_CODES.O_MR1)
+		public WallpaperColors onComputeColors() {
+			return colors != null ? colors.get() : null;
+		}
+
+		@Override
+		public void onShaderSet(@NonNull String shader) {
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 &&
+					colors != null && view != null) {
+				colors.take(view.getEngine(), shader);
+			}
 		}
 
 		@Override
@@ -254,6 +294,10 @@ public class ShaderWallpaperService extends WallpaperService {
 						? 0
 						: ShaderEditorApp.preferences.getWallpaperRuntimeNanos(
 								runtimeShaderId));
+				onShaderSet("database " + runtimeShaderId + " " +
+						shader.quality() + " " +
+						shader.fragmentShader().length() + " " +
+						shader.fragmentShader().hashCode());
 			}
 		}
 

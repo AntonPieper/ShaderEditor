@@ -222,6 +222,11 @@ public class ShaderDreamService extends DreamService
 		}
 	}
 
+	// The phone's colours are the wallpaper's.
+	@Override
+	public void onShaderSet(@NonNull String shader) {
+	}
+
 	// The runtime is the wallpaper's.
 	@Override
 	public void saveRuntime() {

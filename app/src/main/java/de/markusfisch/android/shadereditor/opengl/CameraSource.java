@@ -131,7 +131,7 @@ final class CameraSource implements Counted {
 
 	// Under a pause: opens it for one picture, where it has none yet.
 	void awaitPicture() {
-		if (awaitable()) {
+		if (coming()) {
 			wanted = true;
 			rest();
 		}
@@ -149,10 +149,11 @@ final class CameraSource implements Counted {
 	}
 
 	boolean awaited() {
-		return wanted && awaitable();
+		return wanted && coming();
 	}
 
-	private boolean awaitable() {
+	// Whether its first picture is still to come.
+	boolean coming() {
 		return listener != null && !pictured && !failed;
 	}
 
