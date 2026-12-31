@@ -43,6 +43,13 @@
 	<string name="wallpaper">桌布</string>
 	<string name="save_battery">省電模式</string>
 	<string name="save_battery_summary">電量低或開啟省電模式時停止渲染</string>
+	<string name="screensaver">螢幕保護程式</string>
+	<string name="same_as_wallpaper">與桌布相同</string>
+	<string name="same_as_wallpaper_named">與桌布相同：%s</string>
+	<string name="turn_on_in_android">在 Android 中開啟</string>
+	<string name="screensaver_on">已開啟</string>
+	<string name="screensaver_off">已關閉</string>
+	<string name="cannot_set_screensaver">無法設定螢幕保護程式：%s</string>
 	<string name="sort_by_last_modification">按最後修改時間排序</string>
 	<string name="no_shader_selected">未選取著色器</string>
 	<string name="file_in_folder">%1$s · %2$s</string>

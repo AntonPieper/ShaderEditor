@@ -1097,7 +1097,7 @@ public final class Projects {
 		boolean own = whole.zip() == null && isLibrary(whole.key());
 		OwnNumbers.Source numbers = own ? savedNumbers(builtins)
 				: (files, entry) -> numbers(whole, builtins).of(files, entry);
-		changeWallpaper(() -> install(Preparation.prepare(
+		changeWallpaper(() -> install(wallpaper(), Preparation.prepare(
 				store(whole), whole.entry(), ProjectLimits.DEFAULT, builtins),
 				whole.entry(), quality, frameRateLimit,
 				own ? whole.entry() : null, own ? null : whole.name(), numbers,
@@ -1492,6 +1492,24 @@ public final class Projects {
 		return WallpaperSnapshots.of(context.getFilesDir());
 	}
 
+	// Off the main thread.
+	public WallpaperSnapshots screensaver() {
+		return WallpaperSnapshots.screensaver(context.getFilesDir());
+	}
+
+	// The screensaver's own file of the library, in place of the wallpaper's.
+	public void setScreensaver(Preparation preparation, ProjectPath entry,
+			float quality, int frameRateLimit, OwnNumbers.Source numbers,
+			Callback<Said> done) {
+		changeWallpaper(() -> install(screensaver(), preparation, entry,
+				quality, frameRateLimit, entry, null, numbers, null), done);
+	}
+
+	// The screensaver shows the wallpaper's shader again.
+	public void clearScreensaver(Callback<Said> done) {
+		changeWallpaper(() -> screensaver().uninstall(), done);
+	}
+
 	// See WallpaperSnapshots.install. The wallpaper service looks again
 	// when the preference of the wallpaper shader changes. keptBy: the id of
 	// the project outside the library that this is of, or null.
@@ -1499,8 +1517,8 @@ public final class Projects {
 			float quality, int frameRateLimit, ProjectPath origin,
 			String source, OwnNumbers.Source numbers, String keptBy,
 			Callback<Said> done) {
-		changeWallpaper(() -> install(preparation, entry, quality, frameRateLimit,
-				origin, source, numbers, keptBy), done);
+		changeWallpaper(() -> install(wallpaper(), preparation, entry, quality,
+				frameRateLimit, origin, source, numbers, keptBy), done);
 	}
 
 	/**
@@ -1515,10 +1533,11 @@ public final class Projects {
 	}
 
 	// On the queue.
-	private Said install(Preparation preparation, ProjectPath entry,
-			float quality, int frameRateLimit, ProjectPath origin,
-			String source, OwnNumbers.Source numbers, String keptBy) {
-		return wallpaper().install(preparation, entry, quality,
+	private Said install(WallpaperSnapshots to, Preparation preparation,
+			ProjectPath entry, float quality, int frameRateLimit,
+			ProjectPath origin, String source, OwnNumbers.Source numbers,
+			String keptBy) {
+		return to.install(preparation, entry, quality,
 				frameRateLimit, origin, source, preparation != null
 						? numbers.of(preparation.reading(
 								preparation.files()), entry)

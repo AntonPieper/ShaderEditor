@@ -169,6 +169,19 @@
 			android:defaultValue="true"/>
 	</PreferenceCategory>
 	<PreferenceCategory
+		app:iconSpaceReserved="false"
+		android:key="screensaver"
+		android:title="@string/screensaver">
+		<de.markusfisch.android.shadereditor.preference.ShaderListPreference
+			app:iconSpaceReserved="false"
+			android:key="screensaver_shader"
+			android:title="@string/shader"/>
+		<Preference
+			app:iconSpaceReserved="false"
+			android:key="screensaver_turn_on"
+			android:title="@string/turn_on_in_android"/>
+	</PreferenceCategory>
+	<PreferenceCategory
 			app:iconSpaceReserved="false"
 			android:key="import_export"
 			android:title="@string/import_export">

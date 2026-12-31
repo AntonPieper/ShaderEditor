@@ -187,6 +187,8 @@ On screen (NAVIGATION 11): the move runs at every start before the library opens
 
 Before step 2, **Save as files** converts one shader on request with the usual Name/Location flow and keeps the original. Do not display internal terms such as compatibility mode or converter in normal navigation.
 
+**The screensaver** (the owner, 2026-12-31: "Zeile in den Einstellungen"). Without doing anything it shows the wallpaper's shader, without a wallpaper First steps. Settings has a section **Screensaver**: **Shader** names what really runs ("Same as wallpaper: Silk.frag", or the file chosen) and offers the wallpaper's list with **Same as wallpaper** first; **Turn on in Android** opens Android's page, says **On** or **Off** where Android tells and nothing where it does not, and is not there where Android has no such page. The cog beside the app in Android's list opens Settings at this section. A chosen file is copied as the wallpaper's is: editing or deleting it changes nothing until it is chosen again. Where no wallpaper was ever set, the wallpaper's row says that no shader is selected.
+
 ## 9. Acceptance and implementation restraint
 
 Use the existing Android components and localization/accessibility conventions. Long filenames retain a way to see the full path (the drawer's header shows it, and the passes sheet's **Also reads** says what each file is for), focus returns to the editor after insertion, and save/error state is not color-only. Do not add an onboarding tour for concepts that the actions already explain.

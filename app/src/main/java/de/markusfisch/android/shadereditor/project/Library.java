@@ -219,7 +219,9 @@ public final class Library {
 				new OpenTimes(state()),
 				MoveNote.follower(state()),
 				WallpaperSnapshots.follower(
-						new File(appFiles, "wallpaper"))));
+						new File(appFiles, "wallpaper")),
+				WallpaperSnapshots.follower(
+						new File(appFiles, "screensaver"))));
 	}
 
 	/**

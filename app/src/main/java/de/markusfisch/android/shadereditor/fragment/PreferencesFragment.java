@@ -40,6 +40,7 @@ import java.util.concurrent.Executors;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.git.GitFeature;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.activity.ScreensaverSettingsActivity;
 import de.markusfisch.android.shadereditor.activity.managers.CommunityHold;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryStart;
 import de.markusfisch.android.shadereditor.app.AppIcons;
@@ -62,6 +63,7 @@ import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
+import de.markusfisch.android.shadereditor.service.ShaderDreamService;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
@@ -216,6 +218,11 @@ public class PreferencesFragment
 		wireHidden();
 		wireImportExport();
 		wireFirstSteps();
+		ScreensaverRows.wire(this);
+		if (state == null &&
+				getActivity() instanceof ScreensaverSettingsActivity) {
+			ScreensaverRows.scrollTo(this);
+		}
 		if (getResources().getBoolean(R.bool.project_mode)) {
 			GitFeature.addSettings(getPreferenceScreen());
 		}
@@ -322,6 +329,25 @@ public class PreferencesFragment
 		if (preference instanceof ShaderListPreference &&
 				getResources().getBoolean(R.bool.project_mode)) {
 			LibraryChoice.summarize(this, preference);
+		} else if (Preferences.SCREENSAVER_SHADER.equals(preference.getKey())) {
+			long own = ShaderEditorApp.preferences.getScreensaverShader();
+			long wallpaper = ShaderEditorApp.preferences.getWallpaperShader();
+			Context app = requireContext().getApplicationContext();
+			databaseExecutor.execute(() -> {
+				String title = getShaderTitle(own > 0 ? own
+						: ShaderDreamService.wallpaperIsSet(app)
+						? wallpaper : 0);
+				String name = title != null ? title
+						: FirstSteps.title(app) + ".frag";
+				handler.post(() -> {
+					if (isAdded()) {
+						preference.setSummary(own > 0 ? name : getString(
+								R.string.same_as_wallpaper_named, name));
+					}
+				});
+			});
+		} else if (ScreensaverRows.TURN_ON.equals(preference.getKey())) {
+			preference.setSummary(ScreensaverRows.state(requireContext()));
 		} else if (preference instanceof ShaderListPreference) {
 			long id = Preferences.WALLPAPER_SHADER.equals(preference.getKey())
 					? ShaderEditorApp.preferences.getWallpaperShader()

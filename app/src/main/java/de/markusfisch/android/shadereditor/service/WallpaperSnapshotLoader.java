@@ -9,6 +9,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.File;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -34,6 +35,11 @@ final class WallpaperSnapshotLoader {
 		DataRecords.Shader getWallpaperShader();
 
 		void setDatabaseShader(@Nullable DataRecords.Shader shader);
+
+		// Off the main thread: where what is to be shown was installed.
+		default WallpaperSnapshots snapshots(@NonNull File filesDir) {
+			return WallpaperSnapshots.of(filesDir);
+		}
 
 		// Before another shader is shown.
 		void saveRuntime();
@@ -116,7 +122,7 @@ final class WallpaperSnapshotLoader {
 		int request = ++this.request;
 		LOADER.execute(() -> {
 			// Where the files are is read from the disk too.
-			WallpaperSnapshots snapshots = WallpaperSnapshots.of(
+			WallpaperSnapshots snapshots = host.snapshots(
 					context.getFilesDir());
 			WallpaperSnapshots.Snapshot first = snapshots.current();
 			Preparation prepared = prepare(first);

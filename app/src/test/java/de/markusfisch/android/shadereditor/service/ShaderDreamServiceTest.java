@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.service;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -18,6 +19,7 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.service.dreams.DreamService;
 import android.view.View;
+import android.view.ViewGroup;
 
 import org.junit.After;
 import org.junit.Before;
@@ -35,6 +37,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.Screens;
@@ -44,12 +47,14 @@ import de.markusfisch.android.shadereditor.opengl.EngineHost;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
+import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.OwnNumbers;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -300,6 +305,79 @@ public class ShaderDreamServiceTest {
 		assertEquals(FirstSteps.text(app), given());
 	}
 
+	@Test
+	public void showsItsOwnChoiceAndLeavesTheWallpaper() throws IOException {
+		install(RED);
+		own(BLUE);
+		dream();
+		shows(BLUE);
+		assertEquals(RED, installed());
+	}
+
+	@Test
+	public void withoutItsOwnChoiceItShowsTheWallpapersAgain()
+			throws IOException {
+		install(RED);
+		own(BLUE);
+		done(projects::clearScreensaver);
+		dream();
+		shows(RED);
+	}
+
+	@Test
+	public void aBrokenChoiceShowsTheFirstSteps() throws IOException {
+		install(RED);
+		own(BLUE);
+		Files.write(new File(projects.screensaver().current().folder(),
+				MAIN.toString()).toPath(), "#include \"none.glsl\"\n"
+				.getBytes(StandardCharsets.UTF_8));
+		dream();
+		shows(FirstSteps.text(app));
+		assertEquals(RED, installed());
+	}
+
+	// The release, whose shaders are of the database.
+	@Test
+	public void showsItsOwnShaderOfTheDatabaseWhileThatIsThere()
+			throws IOException {
+		choose(RED);
+		ShaderEditorApp.preferences.setScreensaverShader(
+				Database.getInstance(app).getDataSource().shader
+						.insertShader(BLUE, "Own", null, 1f));
+		dream();
+		shows(BLUE);
+		dream.onDetachedFromWindow();
+		ShaderEditorApp.preferences.setScreensaverShader(4711);
+		dream();
+		shows(FirstSteps.text(app));
+	}
+
+	@Test
+	public void movesAFewPixelsEachMinuteWithoutGrowing() {
+		dream();
+		var seen = new java.util.HashSet<String>();
+		for (int minute = 0; minute < 9; ++minute) {
+			var at = (ViewGroup.MarginLayoutParams) dream.view()
+					.getLayoutParams();
+			// The same size wherever it is, over the whole window.
+			assertEquals(-2 * ShaderDreamService.SHIFT,
+					at.leftMargin + at.rightMargin);
+			assertEquals(-2 * ShaderDreamService.SHIFT,
+					at.topMargin + at.bottomMargin);
+			assertTrue(at.leftMargin <= 0 && at.rightMargin <= 0 &&
+					at.topMargin <= 0 && at.bottomMargin <= 0);
+			seen.add(at.leftMargin + " " + at.topMargin);
+			shadowOf(Looper.getMainLooper()).idleFor(
+					Duration.ofMillis(ShaderDreamService.STEP));
+		}
+		assertEquals(9, seen.size());
+		dream.onDreamingStopped();
+		var left = dream.view().getLayoutParams();
+		shadowOf(Looper.getMainLooper()).idleFor(
+				Duration.ofMillis(ShaderDreamService.STEP));
+		assertSame(left, dream.view().getLayoutParams());
+	}
+
 	// As Android does once the window is there.
 	private void dream() {
 		dream = Robolectric.buildService(ShaderDreamService.class)
@@ -363,19 +441,34 @@ public class ShaderDreamServiceTest {
 	}
 
 	private void install(String text) throws IOException {
-		File file = new File(folder.getRoot(), MAIN.toString());
-		file.getParentFile().mkdirs();
-		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+		var preparation = prepared(text);
+		done(done -> projects.setWallpaper(preparation, MAIN, 1f, 0, null,
+				null, (read, entry) -> OwnNumbers.NONE, null, done));
+	}
+
+	private void own(String text) throws IOException {
+		var preparation = prepared(text);
+		done(done -> projects.setScreensaver(preparation, MAIN, 1f, 0,
+				(read, entry) -> OwnNumbers.NONE, done));
+	}
+
+	private void done(java.util.function.Consumer<FileTexts.Callback<Said>>
+			change) {
 		boolean[] done = {false};
-		projects.setWallpaper(Preparation.prepare(
-				new DirectoryProjectFiles(folder.getRoot()), MAIN,
-				ProjectLimits.DEFAULT, UniformTable.builtins()), MAIN, 1f, 0,
-				null, null, (read, entry) -> OwnNumbers.NONE, null,
-				problem -> {
+		change.accept(problem -> {
 			assertNull(problem);
 			done[0] = true;
 		});
-		Screens.until("installed", () -> done[0]);
+		Screens.until("changed", () -> done[0]);
+	}
+
+	private Preparation prepared(String text) throws IOException {
+		File file = new File(folder.getRoot(), MAIN.toString());
+		file.getParentFile().mkdirs();
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+		return Preparation.prepare(
+				new DirectoryProjectFiles(folder.getRoot()), MAIN,
+				ProjectLimits.DEFAULT, UniformTable.builtins());
 	}
 
 	private String installed() throws IOException {

@@ -24,8 +24,12 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataRecords.ShaderInfo;
 import de.markusfisch.android.shadereditor.graphics.PictureSize;
+import de.markusfisch.android.shadereditor.navigation.Tiles;
 
 public class ShaderAdapter extends BaseAdapter {
+	/** The id of a choice that is no shader: it has no picture. */
+	public static final long NO_PICTURE = -1;
+
 	private final int rowLayout;
 	private final int textColorSelected;
 	private final int textColorUnselected;
@@ -131,6 +135,14 @@ public class ShaderAdapter extends BaseAdapter {
 				icon.setImageResource(placeholder);
 			}
 
+			boolean bare = shader.id() == NO_PICTURE;
+			// A list to choose from has no pictures at a large font, where
+			// its names would be cut beside them.
+			icon.setVisibility(bare || selected != null && Tiles.isLarge(
+					icon.getResources().getConfiguration().fontScale)
+					? View.GONE : View.VISIBLE);
+			// Its words are not cut: at a large font they take two lines.
+			title.setMaxLines(bare ? 2 : 1);
 			title.setText(shader.getTitle());
 			boolean isSelected = shader.id() == selectedShaderId;
 			if (selected != null) {

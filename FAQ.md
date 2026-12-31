@@ -196,6 +196,15 @@ speed: it must range from at least 0 to above 1. A control may be in an
 include, once for each file and constant, but not inside `#if`, except the
 `#ifndef` guard of the include.
 
+## How do I use a shader as the screensaver?
+
+In the app, open **Settings** and, under **Screensaver**, tap **Turn on in
+Android**: switch the screen saver on there and choose **Shader Editor**. It
+shows the shader of your wallpaper. To show another one, choose it under
+**Screensaver → Shader**. It keeps a copy, so choose it again after you change
+it. Android starts it while the phone charges or sits in a dock; a touch ends
+it.
+
 ## How can wallpaper animations continue after a pause?
 
 Use `uniform highp float runtime;` instead of `time` for animation time.
