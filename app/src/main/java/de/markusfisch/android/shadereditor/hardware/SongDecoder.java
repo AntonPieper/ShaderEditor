@@ -5,10 +5,14 @@ import android.media.MediaCodec;
 import android.media.MediaDataSource;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
+import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -65,13 +69,24 @@ public final class SongDecoder implements Song {
 	}
 
 	private void begin(@NonNull byte[] file) throws Unplayable {
+		// Android 6 takes the length of a MediaDataSource for an error from
+		// the second time on it asks (JMediaDataSource::getSize, cured in 7),
+		// and cannot seek in a FLAC or OGG without it.
+		var copy = Build.VERSION.SDK_INT < Build.VERSION_CODES.N
+				? copy(file) : null;
 		String type;
 		try {
-			extractor.setDataSource(new Bytes(file));
+			if (copy != null) {
+				extractor.setDataSource(copy.getFD());
+			} else {
+				extractor.setDataSource(new Bytes(file));
+			}
 			type = select();
 		} catch (IOException | IllegalArgumentException |
 				IllegalStateException e) {
 			throw new Unplayable(null, e);
+		} finally {
+			close(copy);
 		}
 		if (type == null) {
 			throw new Unplayable(null, null);
@@ -90,6 +105,37 @@ public final class SongDecoder implements Song {
 		} catch (IOException | IllegalArgumentException |
 				IllegalStateException e) {
 			throw new Unplayable(type, e);
+		}
+	}
+
+	// In a file that has no name any more, and goes with the last who has it
+	// open.
+	@NonNull
+	private static FileInputStream copy(@NonNull byte[] file) {
+		File name = null;
+		try {
+			name = File.createTempFile("song", null);
+			try (var out = new FileOutputStream(name)) {
+				out.write(file);
+			}
+			return new FileInputStream(name);
+		} catch (IOException e) {
+			// No room: no fault of the song.
+			throw new IllegalStateException(e.getMessage(), e);
+		} finally {
+			if (name != null) {
+				name.delete();
+			}
+		}
+	}
+
+	private static void close(@Nullable FileInputStream copy) {
+		try {
+			if (copy != null) {
+				copy.close();
+			}
+		} catch (IOException e) {
+			// It was only read.
 		}
 	}
 

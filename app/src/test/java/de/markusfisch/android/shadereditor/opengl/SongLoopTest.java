@@ -272,7 +272,7 @@ public class SongLoopTest {
 		assertLoops(0);
 	}
 
-	// SoftVorbis: nothing for the first packet, and the end alone.
+	// SoftOpus: the end alone; here nothing for the first packet, as Vorbis.
 	@Test
 	public void anOggIsHeardOverAndOver() {
 		show("audio/vorbis", RATE, 1024, 1024, new Decoder() {

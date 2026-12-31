@@ -316,7 +316,9 @@ public final class HostCompletion {
 			Choice use, boolean text) {
 		// A text file.
 		public boolean creatable() {
-			return FileKind.hint(path.getFileName(), null) != FileKind.PICTURE;
+			String name = path.getFileName();
+			return FileKind.hint(name, null) != FileKind.PICTURE &&
+					!ShaderLanguage.isSoundName(name);
 		}
 	}
 

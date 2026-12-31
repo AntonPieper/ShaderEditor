@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.hardware;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
@@ -7,6 +8,8 @@ import static org.junit.Assert.assertThrows;
 import android.app.Application;
 import android.media.AudioFormat;
 import android.media.MediaCodec;
+import android.media.MediaDataSource;
+import android.media.MediaExtractor;
 import android.media.MediaFormat;
 
 import org.junit.After;
@@ -21,9 +24,14 @@ import org.robolectric.shadows.ShadowMediaExtractor;
 import org.robolectric.shadows.util.DataSource;
 import org.robolectric.util.ReflectionHelpers;
 
+import java.io.File;
+import java.io.FileDescriptor;
+import java.io.FileInputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 // With Robolectric's codec, which gives back what it is given: the pieces
@@ -187,6 +195,55 @@ public class SongDecoderTest {
 		protected int native_dequeueOutputBuffer(MediaCodec.BufferInfo info,
 				long micros) {
 			return MediaCodec.INFO_TRY_AGAIN_LATER;
+		}
+	}
+
+	// As there its FLAC and OGG extractors ask for the length again.
+	@Test
+	@Config(sdk = 23, shadows = Android6.class)
+	public void onAndroid6ItIsReadFromAFile() throws Exception {
+		track("audio/raw", 1, AudioFormat.ENCODING_PCM_16BIT, bytes(2)
+				.putShort((short) 16384).array());
+		File[] before = temporary();
+		var song = SongDecoder.open(new byte[]{7, 8, 9});
+		assertArrayEquals(new byte[]{7, 8, 9}, Android6.read);
+		assertArrayEquals(before, temporary());
+		song.seek(0);
+		Song.Piece piece;
+		do {
+			piece = song.read();
+		} while (piece == null);
+		assertArrayEquals(new float[]{.5f, .5f}, piece.pairs(), 0f);
+		song.close();
+	}
+
+	private static File[] temporary() {
+		var files = new File(System.getProperty("java.io.tmpdir")).listFiles(
+				(folder, name) -> name.startsWith("song"));
+		Arrays.sort(files);
+		return files;
+	}
+
+	@Implements(MediaExtractor.class)
+	public static class Android6 extends ShadowMediaExtractor {
+		static byte[] read;
+
+		@Implementation
+		@Override
+		protected void setDataSource(MediaDataSource source) {
+			throw new AssertionError("its length is lost");
+		}
+
+		@Implementation
+		@Override
+		protected void setDataSource(FileDescriptor file) {
+			read = new byte[3];
+			try {
+				assertEquals(3, new FileInputStream(file).read(read));
+			} catch (IOException e) {
+				throw new AssertionError(e);
+			}
+			super.setDataSource((MediaDataSource) null);
 		}
 	}
 

@@ -81,9 +81,19 @@ public class SongFileTest {
 
 	@Test
 	public void aPictureIsNoSoundAndALongTextIsAShader() {
+		// By its name it was meant as a sound, and else as a shader.
 		files.put("Night drive.mp3", Pictures.png());
+		assertEquals(Said.of(Said.Kind.SONG_NO_SOUND, "Night drive.mp3"),
+				prepare().diagnostics().get(0).said());
+		files.put("Night drive.mp3", "Not found\n");
+		assertEquals(Said.of(Said.Kind.SONG_NO_SOUND, "Night drive.mp3"),
+				prepare().diagnostics().get(0).said());
+		files.put("main.frag", "#pragma se sound \"a.dat\"\nvoid main() {}\n")
+				.put("a.dat", Pictures.png());
 		assertEquals(Said.Kind.NOT_SOUND_SHADER,
 				prepare().diagnostics().get(0).said().kind());
+		files.put("main.frag", "#pragma se sound \"Night drive.mp3\"\n" +
+				"void main() {}\n");
 		// Cut within a character, wherever that is.
 		for (int i = 0; i < 4; ++i) {
 			files.put("Night drive.mp3", "//" + "x".repeat(i) +
