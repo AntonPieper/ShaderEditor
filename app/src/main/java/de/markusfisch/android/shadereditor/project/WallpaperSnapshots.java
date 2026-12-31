@@ -81,6 +81,11 @@ public final class WallpaperSnapshots {
 		return new WallpaperSnapshots(new File(filesDir, "screensaver"));
 	}
 
+	// What the wallpaper shows on the lock screen where it is not the same.
+	public static WallpaperSnapshots lockScreen(File filesDir) {
+		return new WallpaperSnapshots(new File(filesDir, "lockscreen"));
+	}
+
 	public Snapshot current() {
 		File current = new File(root, CURRENT);
 		byte[] bytes = current.isFile()
@@ -443,6 +448,15 @@ public final class WallpaperSnapshots {
 		return !current.exists() || current.delete()
 				? null
 				: Said.of(Said.Kind.SNAPSHOT_NOT_REMOVED);
+	}
+
+	/** As uninstall(), of failed only: false where another is installed. */
+	public boolean uninstall(Snapshot failed) {
+		synchronized (PUBLISHING) {
+			Snapshot now = current();
+			return now != null && now.folder().equals(failed.folder()) &&
+					uninstall() == null;
+		}
 	}
 
 	private static KeptStore store(File folder, KeptStore.Full full) {
