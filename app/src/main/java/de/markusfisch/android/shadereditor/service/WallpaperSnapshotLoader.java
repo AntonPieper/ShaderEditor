@@ -40,6 +40,9 @@ final class WallpaperSnapshotLoader {
 
 		// Before another shader is shown.
 		void saveRuntime();
+
+		// After the view was given a snapshot, or the database's shader.
+		void onShaderSet();
 	}
 
 	private static final String TAG = "ShaderWallpaper";
@@ -164,6 +167,7 @@ final class WallpaperSnapshotLoader {
 					view.getEngine().setSpeed(snapshot.speed());
 					given = snapshot;
 					givenRequest = view.getEngine().requested();
+					host.onShaderSet();
 				}
 			});
 		});

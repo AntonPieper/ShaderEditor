@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.service;
 
+import android.app.WallpaperColors;
 import android.app.WallpaperInfo;
 import android.app.WallpaperManager;
 import android.content.BroadcastReceiver;
@@ -9,6 +10,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.opengl.GLSurfaceView;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -21,6 +23,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.core.graphics.Insets;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.Lifecycle;
@@ -114,6 +117,12 @@ public class ShaderWallpaperService extends WallpaperService {
 		private ShaderWallpaperView view;
 		private Insets covered = Insets.NONE;
 		private long runtimeShaderId;
+		// Null before Android 8.1, which asks a wallpaper for no colours.
+		@Nullable
+		private final ShaderColors colors =
+				Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1
+						? new ShaderColors(this::notifyColorsChanged)
+						: null;
 		// GL thread only.
 		private String shownDiagnostics = "";
 
@@ -167,6 +176,10 @@ public class ShaderWallpaperService extends WallpaperService {
 				view.destroy();
 				view = null;
 			}
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 &&
+					colors != null) {
+				colors.end();
+			}
 			lifecycle.setCurrentState(Lifecycle.State.DESTROYED);
 		}
 
@@ -174,6 +187,22 @@ public class ShaderWallpaperService extends WallpaperService {
 		@Override
 		public Lifecycle getLifecycle() {
 			return lifecycle;
+		}
+
+		// The phone's palette follows the shader's picture.
+		@Nullable
+		@Override
+		@RequiresApi(Build.VERSION_CODES.O_MR1)
+		public WallpaperColors onComputeColors() {
+			return colors != null ? colors.get() : null;
+		}
+
+		@Override
+		public void onShaderSet() {
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 &&
+					colors != null && view != null) {
+				colors.take(view.getEngine());
+			}
 		}
 
 		@Override
@@ -284,6 +313,7 @@ public class ShaderWallpaperService extends WallpaperService {
 						? 0
 						: ShaderEditorApp.preferences.getWallpaperRuntimeNanos(
 								runtimeShaderId));
+				onShaderSet();
 			}
 		}
 

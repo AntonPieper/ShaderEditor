@@ -15,7 +15,8 @@ final class ThumbnailRequests<C> {
 		boolean canDraw(int revision);
 	}
 
-	private record Request<C>(int revision, @NonNull C callback) {
+	private record Request<C>(int revision, @NonNull C callback,
+			boolean waits) {
 	}
 
 	// Guarded by this.
@@ -27,10 +28,16 @@ final class ThumbnailRequests<C> {
 	// Any thread, with the number of the revision requested last. False
 	// when the requests are closed, so the caller answers it with nothing.
 	synchronized boolean add(int revision, @NonNull C callback) {
+		return add(revision, callback, false);
+	}
+
+	// One that waits is not taken as the picture is left.
+	synchronized boolean add(int revision, @NonNull C callback,
+			boolean waits) {
 		if (closed) {
 			return false;
 		}
-		requests.add(new Request<>(revision, callback));
+		requests.add(new Request<>(revision, callback, waits));
 		return true;
 	}
 
@@ -49,13 +56,19 @@ final class ThumbnailRequests<C> {
 	// a frame, so nothing is made while none waits.
 	@NonNull
 	synchronized List<C> take() {
+		return take(false);
+	}
+
+	// As take(); leaving, those that wait stay.
+	@NonNull
+	synchronized List<C> take(boolean leaving) {
 		if (framed == 0 || requests.isEmpty()) {
 			return Collections.emptyList();
 		}
 		var answered = new ArrayList<C>();
 		for (var it = requests.iterator(); it.hasNext(); ) {
 			var request = it.next();
-			if (request.revision() == framed) {
+			if (request.revision() == framed && !(leaving && request.waits())) {
 				answered.add(request.callback());
 				it.remove();
 			}
