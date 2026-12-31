@@ -6,6 +6,7 @@ import android.graphics.Matrix;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -64,10 +65,14 @@ public final class PhotoView extends AppCompatImageView {
 				Math.max(1, (int) (cut.bottom * photo.getHeight()) - top));
 	}
 
-	void setRoom(int room) {
+	// Its parents up to column would else answer from what they measured.
+	void setRoom(int room, @NonNull View column) {
 		if (room != this.room) {
 			this.room = room;
-			forceLayout();
+			for (View view = this; view != column;
+					view = (View) view.getParent()) {
+				view.forceLayout();
+			}
 		}
 	}
 

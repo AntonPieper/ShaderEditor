@@ -43,7 +43,7 @@ public final class SheetColumn extends LinearLayout {
 		PhotoView picture = findViewWithTag("fits") instanceof PhotoView it
 				? it : null;
 		if (picture != null) {
-			picture.setRoom(Integer.MAX_VALUE);
+			picture.setRoom(Integer.MAX_VALUE, this);
 		}
 		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 		if (picture != null && fit(picture)) {
@@ -99,11 +99,7 @@ public final class SheetColumn extends LinearLayout {
 				getResources().getDisplayMetrics().density) {
 			return false;
 		}
-		picture.setRoom(room);
-		for (View view = picture; view != this;
-				view = (View) view.getParent()) {
-			view.forceLayout();
-		}
+		picture.setRoom(room, this);
 		return true;
 	}
 
