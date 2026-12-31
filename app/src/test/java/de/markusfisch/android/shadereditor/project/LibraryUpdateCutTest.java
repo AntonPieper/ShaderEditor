@@ -244,11 +244,24 @@ public class LibraryUpdateCutTest {
 	@Test
 	public void aFileDeletedFromANeededLibraryStaysDeleted()
 			throws Exception {
-		open("spectrum", 4);
+		open("spectrum", 5);
 		Applying.take(files(), compared(), false);
 		assertTrue(compare(texts()).same());
 		assertTrue(new File(root, "Sunset/lib/fft/LICENSE").delete());
 		assertTrue(compare(texts()).same());
+	}
+
+	// Where the text chose the phone, the update asks before it goes; else
+	// it comes whole, and the sheet says what the names hear now.
+	@Test
+	public void theSourceChosenInSpectrumIsNotLostUnasked() throws Exception {
+		open("spectrum", 4);
+		assertEquals(List.of(), compared().take().clashes());
+		edit("fft.frag", "LISTEN_TO = 0", "LISTEN_TO = 1");
+		List<HalfUpdate.Clash> clashes = compared().take().clashes();
+		assertEquals(1, clashes.size());
+		assertEquals("fft.frag", clashes.get(0).file());
+		assertTrue(clashes.get(0).open() > 0);
 	}
 
 	private static String now(String file) throws IOException {

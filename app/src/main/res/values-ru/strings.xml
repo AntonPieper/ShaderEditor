@@ -1315,6 +1315,7 @@
 	<string name="library_versions">автор: %1$s · версия %2$d → версия %3$d</string>
 	<string name="library_base_unknown">Нельзя определить, что вы изменили после версии %1$d: это не будет перенесено</string>
 	<string name="library_news_drag">drag теперь приносит свой проход: достаточно include и dragged(). Ваша строка input по-прежнему работает. Свой проход подключает drag/read.glsl.</string>
+	<string name="library_news_spectrum">В spectrum теперь у каждого источника своё имя, а «Listen to» в «Настроить» больше нет: noteAt(), beatNow(), notes.frag и beat.frag слушают микрофон. Если этот шейдер слушал то, что играет телефон, подключите spectrum/playback.glsl и пишите playbackNoteAt() и playbackBeatNow() или читайте notes-playback.frag и beat-playback.frag.</string>
 	<string name="library_look_update">Проверить обновление</string>
 	<string name="library_update">Обновить %1$s</string>
 	<string name="library_update_now">Обновить</string>

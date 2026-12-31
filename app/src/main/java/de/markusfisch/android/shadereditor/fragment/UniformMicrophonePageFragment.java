@@ -31,7 +31,7 @@ import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
- * Add to shader, Microphone or Sound: on Sound first New sound, or Open
+ * Add to shader, Microphone, Playback or Sound: on Sound first New sound, or Open
  * the sound, for the shader that runs; Notes, a pass of the bundled library
  * spectrum, which is added with it, and Samples, the samples as they are.
  * Listed where the file edited is a shader of a folder, else why not, as the
@@ -172,8 +172,11 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 	/** The pass of Notes for that word, as LibraryAdding names it. */
 	@NonNull
 	public static String notes(@NonNull String word) {
-		return LibraryAdding.pass("spectrum", HostDirective.SOUND.equals(word)
-				? "notes-sound.frag" : "notes.frag");
+		return LibraryAdding.pass("spectrum", switch (word) {
+			case HostDirective.PLAYBACK -> "notes-playback.frag";
+			case HostDirective.SOUND -> "notes-sound.frag";
+			default -> "notes.frag";
+		});
 	}
 
 	/** The line Samples adds for a word. */

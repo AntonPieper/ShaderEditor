@@ -6,8 +6,8 @@ precision highp float;
 /// Up is higher, right is now. Left stand the hertz, right the keys of a
 /// piano with every C; the numbers below are seconds ago. A sung tone is a
 /// ladder of lines, a clap a wall, a whistle one thin line.
-/// It hears the microphone. "Listen to" in Adjust changes that to what the
-/// phone plays, from any app.
+/// It hears the microphone. The include in History.frag says so, and what to
+/// write there and here for what the phone plays.
 /// Change first: RANGE in History.frag, SECONDS, LOW and HIGH in scale.glsl.
 ///
 /// #microphone #visualizer #tool

@@ -1194,6 +1194,7 @@
 	<string name="library_versions">作者 %1$s · 版本 %2$d → 版本 %3$d</string>
 	<string name="library_base_unknown">無法判斷你在版本 %1$d 之後改動了什麼：這些改動不會帶入新版本</string>
 	<string name="library_news_drag">drag 現在自帶通道：只需 include 和 dragged()。你原有的 input 行仍然有效。自己撰寫的通道請 include drag/read.glsl。</string>
+	<string name="library_news_spectrum">spectrum 現在為每個聲源提供各自的名稱，「調整」中不再有「Listen to」：noteAt()、beatNow()、notes.frag 和 beat.frag 聽麥克風。如果此著色器原本聽的是手機播放的聲音，請 include spectrum/playback.glsl 並使用 playbackNoteAt() 和 playbackBeatNow()，或讀取 notes-playback.frag 和 beat-playback.frag。</string>
 	<string name="library_look_update">檢查更新</string>
 	<string name="library_update">更新 %1$s</string>
 	<string name="library_update_now">更新</string>

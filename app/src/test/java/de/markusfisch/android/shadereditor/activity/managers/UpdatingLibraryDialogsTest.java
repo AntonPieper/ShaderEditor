@@ -196,6 +196,30 @@ public class UpdatingLibraryDialogsTest {
 				.getVisibility());
 	}
 
+	@Test
+	public void anUpdateOfSpectrumSaysWhatItsNamesHear() {
+		String news = activity.getString(R.string.library_news_spectrum);
+		for (int had = 3; had <= 5; ++had) {
+			LibraryUpdateSheet.show(activity, new LibraryUpdate.Compared(COPY,
+					ProjectPath.of("spectrum"), compared.manifest(),
+					compared.take(), compared.put(),
+					"shadereditor/spectrum@" + had, "shadereditor/spectrum@5",
+					Set.of(), null, false, null, false), "Sunset",
+					new OnApply() {
+				@Override
+				public void apply(LibraryUpdate.Side side, boolean keep) {
+				}
+
+				@Override
+				public void putAway(boolean keep) {
+				}
+			});
+			TextView from = dialog().findViewById(R.id.library_from);
+			assertEquals(had < 5, from.getText().toString().contains(news));
+			dialog().dismiss();
+		}
+	}
+
 	// A list of paths is a wall: the first and how many more.
 	@Test
 	public void manyFilesThatCannotBeCheckedAreToldShortly() {

@@ -43,6 +43,7 @@ public class UniformPageAdapterTest {
 				UniformSamplerCubePageFragment.class,
 				UniformShaderPageFragment.class,
 				UniformMicrophonePageFragment.class,
+				UniformMicrophonePageFragment.class,
 				UniformMicrophonePageFragment.class), pages);
 		assertEquals(UniformShaderPageFragment.class,
 				adapter.createFragment(adapter.shadersAt()).getClass());

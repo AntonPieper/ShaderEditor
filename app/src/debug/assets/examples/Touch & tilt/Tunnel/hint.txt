@@ -1,3 +1,4 @@
-No sound arrives.
-Play music, and allow
-the microphone.
+Nothing plays.
+Play music on the phone,
+and allow the microphone:
+Android asks for it.

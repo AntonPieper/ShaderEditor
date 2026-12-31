@@ -28,6 +28,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.ToLibrary;
+import de.markusfisch.android.shadereditor.fragment.UniformMicrophonePageFragment;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
@@ -491,6 +492,29 @@ public class AddingLibraryTest {
 		run();
 		assertTrue(document(main).text().toString()
 				.contains("lib/spectrum/notes-sound.frag"));
+	}
+
+	// What the page of each source adds, one after the other.
+	@Test
+	public void theNotesOfEverySourceStandSideBySide() throws IOException {
+		put("Song.frag", "void main() {}\n");
+		Document document = document(main);
+		document.replace(0, document.text().length(), Text.of(
+				"#pragma se sound \"Song.frag\"\nvoid main() {}\n"));
+		String[][] sources = {{"rawMicrophone", "notes"},
+				{"rawPlayback", "notes-playback"}, {"rawSound", "notes-sound"}};
+		for (String[] source : sources) {
+			String pass = source[1] + ".frag";
+			assertEquals(LibraryAdding.pass("spectrum", pass),
+					UniformMicrophonePageFragment.notes(source[0]));
+			notes(main, pass);
+			run();
+			builds(main);
+		}
+		for (String[] source : sources) {
+			assertTrue(document.text().toString().contains(
+					"\"lib/spectrum/" + source[1] + ".frag\""));
+		}
 	}
 
 	// What Notes wrote before the libraries stays and builds as it did.

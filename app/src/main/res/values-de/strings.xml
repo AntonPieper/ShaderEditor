@@ -1247,6 +1247,7 @@
 	<string name="library_versions">von %1$s · Version %2$d → Version %3$d</string>
 	<string name="library_base_unknown">Was du seit Version %1$d geändert hast, ist nicht mehr feststellbar: Es wird nicht übernommen</string>
 	<string name="library_news_drag">drag bringt jetzt seinen eigenen Pass mit: Include und dragged() genügen. Deine eigene Input-Zeile funktioniert weiter. Ein eigener Pass bindet drag/read.glsl ein.</string>
+	<string name="library_news_spectrum">spectrum hat jetzt für jede Quelle einen Namen und kein „Listen to“ mehr unter Anpassen: noteAt(), beatNow(), notes.frag und beat.frag hören das Mikrofon. Hörte dieser Shader, was das Telefon abspielt, binde spectrum/playback.glsl ein und schreibe playbackNoteAt() und playbackBeatNow(), oder lies notes-playback.frag und beat-playback.frag.</string>
 	<string name="library_look_update">Update suchen</string>
 	<string name="library_update">%1$s aktualisieren</string>
 	<string name="library_update_now">Aktualisieren</string>
