@@ -43,6 +43,14 @@
 	<string name="wallpaper">壁纸</string>
 	<string name="save_battery">省电模式</string>
 	<string name="save_battery_summary">电量低或开启省电模式时停止渲染</string>
+	<string name="screensaver">屏保</string>
+	<string name="same_as_wallpaper">与壁纸相同</string>
+	<string name="same_as_wallpaper_named">与壁纸相同：%s</string>
+	<string name="turn_on_in_android">在 Android 中开启</string>
+	<string name="screensaver_on">已开启</string>
+	<string name="screensaver_off">已关闭</string>
+	<string name="screensaver_changed_since">%s，此后有改动</string>
+	<string name="cannot_set_screensaver">无法设置屏保：%s</string>
 	<string name="sort_by_last_modification">按修改时间排序</string>
 	<string name="no_shader_selected">未选择着色器</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
@@ -830,7 +838,7 @@
 	<string name="passes_reads">读取</string>
 	<string name="passes_microphone">麦克风</string>
 	<string name="passes_playback">播放中的声音</string>
-	<string name="playback_why">此着色器显示手机正在播放的声音。为此 Android 会请求麦克风权限；麦克风不会被使用，也不会录音。</string>
+	<string name="playback_why">此着色器读取手机正在播放的声音。为此 Android 会请求麦克风权限，因为两者共用一个权限；读取手机播放的声音不使用麦克风，也不会录音。</string>
 	<string name="passes_sound">声音</string>
 	<string name="sound_new">新建声音</string>
 	<string name="sound_open">打开声音</string>
@@ -841,6 +849,8 @@
 	<string name="microphone_notes_rationale">每个音符的响度，由低到高，来自 spectrum 库</string>
 	<string name="microphone_samples">采样</string>
 	<string name="microphone_samples_rationale">最新的 2048 个声音采样，原样提供</string>
+	<string name="playback_notes_rationale">手机播放的声音（来自任何应用）中每个音符的响度，由低到高，来自 spectrum 库</string>
+	<string name="playback_samples_rationale">手机播放的声音（来自任何应用）的最新 2048 个采样，原样提供</string>
 	<string name="passes_read_by">被读取</string>
 	<string name="passes_itself_last">自身，上一帧</string>
 	<string name="passes_last_chip">%1$s，上一帧</string>
@@ -1194,6 +1204,7 @@
 	<string name="library_versions">作者 %1$s · 版本 %2$d → 版本 %3$d</string>
 	<string name="library_base_unknown">无法判断你在版本 %1$d 之后改动了什么：这些改动不会带入新版本</string>
 	<string name="library_news_drag">drag 现在自带通道：只需 include 和 dragged()。你原有的 input 行仍然有效。自己编写的通道请 include drag/read.glsl。</string>
+	<string name="library_news_spectrum">spectrum 现在为每个声源提供各自的名称，“调整”中不再有“Listen to”：noteAt()、beatNow()、notes.frag 和 beat.frag 听麦克风。如果此着色器原来听的是手机播放的声音，请 include spectrum/playback.glsl 并使用 playbackNoteAt() 和 playbackBeatNow()，或读取 notes-playback.frag 和 beat-playback.frag。fft.frag 中你自己的 LISTEN_TO 即使保留也不再起作用。</string>
 	<string name="library_look_update">检查更新</string>
 	<string name="library_update">更新 %1$s</string>
 	<string name="library_update_now">更新</string>
@@ -1294,6 +1305,8 @@
 	<string name="film_hint">点按红点即可结束，最长 30 秒</string>
 	<string name="film_no_space">存储空间不足，无法录制视频</string>
 	<string name="film_silent">此视频没有声音：其中可能会听到麦克风的声音</string>
+	<string name="film_silent_playback">此视频没有声音：其中可能会听到其他应用播放的声音</string>
+	<string name="film_silent_both">此视频没有声音：其中可能会听到麦克风或其他应用播放的声音</string>
 	<string name="film_too_short">视频太短：不到一秒</string>
 	<string name="full_screen_foot_hint">触摸画面即可互动。按返回键可重新显示此栏。</string>
 	<plurals name="bar_warnings">
@@ -1522,6 +1535,7 @@
 	<string name="said_add_to_shader">请把 %1$s 添加到使用此文件的着色器</string>
 	<string name="said_library_own_file">%1$s 是该库自己的文件；请把它添加到另一个着色器</string>
 	<string name="said_copy_lacks">%1$s 不存在；lib/%2$s 保持原样；请重命名 lib/%2$s，然后重新添加库</string>
+	<string name="said_copy_older">%1$s 不存在：lib/%2$s 是版本 %3$s；请在文件夹 lib/%2$s 中点按“检查更新”，然后重新添加</string>
 	<string name="said_include_cannot_say">include 无法写出“%1$s”；请重命名</string>
 	<string name="said_needs_added">%1$s 需要 %2$s。请打开 %1$s，在其中添加 %2$s，然后添加 %1$s</string>
 	<string name="said_needs_first">%1$s 需要 %2$s。请打开 %3$s，先在其中添加 %2$s</string>
@@ -1743,6 +1757,9 @@
 	<string name="said_song_long">%1$s 超过 %2$s 分钟，声音文件不能更长</string>
 	<string name="said_song_no_sound">此手机在 %1$s 中找不到声音；请指定 MP3、M4A、OGG、WAV 或 FLAC 文件</string>
 	<string name="said_song_no_codec">此手机无法播放 %1$s（%2$s）；请另存为 MP3 或 M4A</string>
+	<string name="said_song_no_encoder">此手机无法缩小歌曲；请在其他设备上将其另存为 MP3 或 M4A</string>
+	<string name="said_song_breaks_off">%1$s 只能读取 %3$s 中的 %2$s；文件不完整，或其存储已不可用</string>
+	<string name="said_song_not_smaller">无法缩小这首歌曲；请关闭其他正在播放或录音的应用，然后重试</string>
 	<string name="said_decode_no_memory">无法解码 %1$s，内存放不下</string>
 	<string name="said_decode_failed_says">无法解码 %1$s：%2$s</string>
 	<string name="said_not_an_image">无法解码 %1$s，它不是 PNG 或 JPEG 图片</string>

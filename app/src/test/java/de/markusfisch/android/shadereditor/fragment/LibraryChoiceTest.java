@@ -20,7 +20,9 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.database.DataRecords;
+import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
@@ -42,22 +44,24 @@ public class LibraryChoiceTest {
 					StandardCharsets.UTF_8));
 			file.setLastModified(time += 60_000L);
 		}
-		for (boolean wallpaper : new boolean[]{false, true}) {
+		for (String key : new String[]{Preferences.DEFAULT_NEW_SHADER,
+				Preferences.WALLPAPER_SHADER,
+				Preferences.SCREENSAVER_SHADER}) {
 			Object choice = ReflectionHelpers.callStaticMethod(
 					LibraryChoice.class, "read",
 					ClassParameter.from(Context.class, context),
 					ClassParameter.from(Projects.class,
 							new Projects(context)),
-					ClassParameter.from(boolean.class, wallpaper),
-					ClassParameter.from(long.class, 0L),
-					ClassParameter.from(String.class, "None"));
+					ClassParameter.from(String.class, key),
+					ClassParameter.from(long.class, 0L));
 			List<String> names = new ArrayList<>();
 			for (DataRecords.ShaderInfo row : ReflectionHelpers
 					.<List<DataRecords.ShaderInfo>>getField(choice,
 							"rows")) {
 				names.add(row.name());
 			}
-			names.remove("None");
+			names.remove(context.getString(R.string.no_shader_selected));
+			names.remove(context.getString(R.string.same_as_wallpaper));
 			assertEquals(List.of("Aurora 2.frag", "Aurora 10.frag",
 					"Moss.frag", "zebra.frag"), names);
 		}

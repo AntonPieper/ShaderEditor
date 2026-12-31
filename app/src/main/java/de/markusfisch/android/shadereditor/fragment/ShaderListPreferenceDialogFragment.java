@@ -59,7 +59,11 @@ public class ShaderListPreferenceDialogFragment
 
 		// 2. Add an empty "(no shader selected)" item if required.
 		if (Preferences.DEFAULT_NEW_SHADER.equals(key)) {
-			shaders = addEmptyItem(shaders);
+			shaders = addEmptyItem(shaders, 0, R.string.no_shader_selected);
+		} else if (Preferences.SCREENSAVER_SHADER.equals(key)) {
+			shaders = addEmptyItem(shaders, ShaderAdapter.NO_PICTURE,
+					R.string.same_as_wallpaper);
+			builder.setTitle(R.string.screensaver);
 		}
 
 		// 3. Create the adapter and set its data.
@@ -67,11 +71,16 @@ public class ShaderListPreferenceDialogFragment
 		adapter.setData(shaders);
 
 		// 4. Find the index of the currently selected shader.
+		long own = ShaderEditorApp.preferences.getScreensaverShader();
 		long currentId = Preferences.WALLPAPER_SHADER.equals(key)
 				? ShaderEditorApp.preferences.getWallpaperShader()
-				: ShaderEditorApp.preferences.getDefaultNewShader();
+				: !Preferences.SCREENSAVER_SHADER.equals(key)
+				? ShaderEditorApp.preferences.getDefaultNewShader()
+				: own > 0 ? own : ShaderAdapter.NO_PICTURE;
 		adapter.setSelectedId(currentId);
-		int selectedIndex = 0;
+		// A chosen screensaver that is gone leaves none selected.
+		int selectedIndex = Preferences.SCREENSAVER_SHADER.equals(key)
+				? -1 : 0;
 		for (int i = 0; i < shaders.size(); ++i) {
 			if (shaders.get(i).id() == currentId) {
 				selectedIndex = i;
@@ -87,6 +96,8 @@ public class ShaderListPreferenceDialogFragment
 					long selectedId = adapter.getItemId(which);
 					if (Preferences.WALLPAPER_SHADER.equals(key)) {
 						ShaderEditorApp.preferences.setWallpaperShader(selectedId);
+					} else if (Preferences.SCREENSAVER_SHADER.equals(key)) {
+						ShaderEditorApp.preferences.setScreensaverShader(selectedId);
 					} else {
 						ShaderEditorApp.preferences.setDefaultNewShader(selectedId);
 					}
@@ -109,12 +120,13 @@ public class ShaderListPreferenceDialogFragment
 	}
 
 	@NonNull
-	private List<DataRecords.ShaderInfo> addEmptyItem(List<DataRecords.ShaderInfo> shaders) {
+	private List<DataRecords.ShaderInfo> addEmptyItem(
+			List<DataRecords.ShaderInfo> shaders, long id, int title) {
 		// Create a new list to add the empty item to the beginning.
 		List<DataRecords.ShaderInfo> listWithEmpty = new ArrayList<>();
 		listWithEmpty.add(new DataRecords.ShaderInfo(
-				0, // Use 0 as the ID for "no shader".
-				getString(R.string.no_shader_selected),
+				id,
+				getString(title),
 				null,
 				null
 		));

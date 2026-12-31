@@ -60,6 +60,13 @@ public final class SoundPlayer {
 		// another app takes the sound away, or has it already.
 		@Nullable
 		Speaker open(@NonNull Consumer<Loss> lost);
+
+		// The same for a sound known long before it is heard: it is held
+		// longer, so that a writer kept from the CPU leaves no gap.
+		@NonNull
+		default Opener patient() {
+			return this;
+		}
 	}
 
 	/** Gets what the loudspeaker gets, on the thread that writes it. */

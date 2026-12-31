@@ -45,6 +45,14 @@
 	<string name="wallpaper">Hintergrundbild</string>
 	<string name="save_battery">Akku sparen</string>
 	<string name="save_battery_summary">Bei niedrigem Akku oder im Energiesparmodus anhalten</string>
+	<string name="screensaver">Bildschirmschoner</string>
+	<string name="same_as_wallpaper">Wie das Hintergrundbild</string>
+	<string name="same_as_wallpaper_named">Wie das Hintergrundbild: %s</string>
+	<string name="turn_on_in_android">In Android einschalten</string>
+	<string name="screensaver_on">Ein</string>
+	<string name="screensaver_off">Aus</string>
+	<string name="screensaver_changed_since">%s, seitdem geändert</string>
+	<string name="cannot_set_screensaver">Bildschirmschoner nicht festgelegt: %s</string>
 	<string name="sort_by_last_modification">Nach letzter Änderung sortieren</string>
 	<string name="no_shader_selected">Kein Shader ausgewählt</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
@@ -872,7 +880,7 @@
 	<string name="passes_reads">Liest</string>
 	<string name="passes_microphone">Mikrofon</string>
 	<string name="passes_playback">Wiedergabe</string>
-	<string name="playback_why">Dieser Shader zeigt, was dein Handy spielt. Android fragt dafür nach dem Mikrofon; das Mikrofon wird nicht benutzt und nichts wird aufgenommen.</string>
+	<string name="playback_why">Dieser Shader liest, was dein Handy spielt. Android fragt dafür nach dem Mikrofon, weil es für beides nur eine Berechtigung hat; was das Handy spielt, wird ohne Mikrofon gelesen, und nichts wird aufgenommen.</string>
 	<string name="passes_sound">Ton</string>
 	<string name="sound_new">Neuer Ton</string>
 	<string name="sound_open">Ton öffnen</string>
@@ -883,6 +891,8 @@
 	<string name="microphone_notes_rationale">Lautstärke jeder Note, tief bis hoch, aus der Bibliothek spectrum</string>
 	<string name="microphone_samples">Samples</string>
 	<string name="microphone_samples_rationale">Die neuesten 2048 Samples des Tons, unverändert</string>
+	<string name="playback_notes_rationale">Lautstärke jeder Note von dem, was das Handy abspielt, aus jeder App, tief bis hoch, aus der Bibliothek spectrum</string>
+	<string name="playback_samples_rationale">Die neuesten 2048 Samples von dem, was das Handy abspielt, aus jeder App, unverändert</string>
 	<string name="passes_read_by">Gelesen von</string>
 	<string name="passes_itself_last">sich selbst, letzter Frame</string>
 	<string name="passes_last_chip">%1$s, letzter Frame</string>
@@ -1247,6 +1257,7 @@
 	<string name="library_versions">von %1$s · Version %2$d → Version %3$d</string>
 	<string name="library_base_unknown">Was du seit Version %1$d geändert hast, ist nicht mehr feststellbar: Es wird nicht übernommen</string>
 	<string name="library_news_drag">drag bringt jetzt seinen eigenen Pass mit: Include und dragged() genügen. Deine eigene Input-Zeile funktioniert weiter. Ein eigener Pass bindet drag/read.glsl ein.</string>
+	<string name="library_news_spectrum">spectrum hat jetzt für jede Quelle einen Namen und kein „Listen to“ mehr unter Anpassen: noteAt(), beatNow(), notes.frag und beat.frag hören das Mikrofon. Hörte dieser Shader, was das Telefon abspielt, binde spectrum/playback.glsl ein und schreibe playbackNoteAt() und playbackBeatNow(), oder lies notes-playback.frag und beat-playback.frag. Ein eigenes LISTEN_TO in fft.frag bewirkt nichts mehr, auch wenn du es behältst.</string>
 	<string name="library_look_update">Update suchen</string>
 	<string name="library_update">%1$s aktualisieren</string>
 	<string name="library_update_now">Aktualisieren</string>
@@ -1351,6 +1362,8 @@
 	<string name="film_hint">Zum Beenden auf den roten Punkt tippen, höchstens 30 Sekunden</string>
 	<string name="film_no_space">Der Speicher ist zu voll für einen Film</string>
 	<string name="film_silent">Dieser Film bleibt stumm: Das Mikrofon könnte darin zu hören sein</string>
+	<string name="film_silent_playback">Dieser Film bleibt stumm: Was andere Apps abspielen, könnte darin zu hören sein</string>
+	<string name="film_silent_both">Dieser Film bleibt stumm: Das Mikrofon oder was andere Apps abspielen, könnte darin zu hören sein</string>
 	<string name="film_too_short">Der Film war zu kurz: unter einer Sekunde</string>
 	<string name="full_screen_foot_hint">Berühren zum Spielen. Zurück holt diese Leiste wieder.</string>
 	<plurals name="bar_warnings">
@@ -1580,6 +1593,7 @@
 	<string name="said_add_to_shader">füge %1$s dem Shader hinzu, der diese Datei benutzt</string>
 	<string name="said_library_own_file">%1$s ist eine Datei dieser Bibliothek; füge sie einem anderen Shader hinzu</string>
 	<string name="said_copy_lacks">%1$s ist nicht da; lib/%2$s blieb, wie es war; benenne lib/%2$s um und füge die Bibliothek neu hinzu</string>
+	<string name="said_copy_older">%1$s ist nicht da: lib/%2$s hat Version %3$s; tippe im Ordner lib/%2$s auf „Update suchen“ und füge es dann neu hinzu</string>
 	<string name="said_include_cannot_say">ein include kann „%1$s“ nicht nennen; benenne es um</string>
 	<string name="said_needs_added">%1$s braucht %2$s. Öffne %1$s, füge dort %2$s hinzu und füge dann %1$s hinzu</string>
 	<string name="said_needs_first">%1$s braucht %2$s. Öffne %3$s und füge dort zuerst %2$s hinzu</string>
@@ -1801,6 +1815,9 @@
 	<string name="said_song_long">%1$s ist länger als %2$s Minuten, länger darf eine Tondatei nicht sein</string>
 	<string name="said_song_no_sound">Dieses Handy findet keinen Ton in %1$s; nenne eine MP3-, M4A-, OGG-, WAV- oder FLAC-Datei</string>
 	<string name="said_song_no_codec">Dieses Handy kann %1$s nicht abspielen (%2$s); speichere es als MP3 oder M4A</string>
+	<string name="said_song_no_encoder">Dieses Handy kann kein Lied verkleinern; speichere es auf einem anderen Gerät als MP3 oder M4A</string>
+	<string name="said_song_breaks_off">Von %1$s sind nur %2$s von %3$s lesbar; die Datei ist abgeschnitten, oder ihr Speicher ist nicht mehr da</string>
+	<string name="said_song_not_smaller">Das Lied konnte nicht verkleinert werden; schließe andere Apps, die abspielen oder aufnehmen, und versuche es erneut</string>
 	<string name="said_decode_no_memory">%1$s kann nicht dekodiert werden, es passt nicht in den Speicher</string>
 	<string name="said_decode_failed_says">%1$s kann nicht dekodiert werden: %2$s</string>
 	<string name="said_not_an_image">%1$s kann nicht dekodiert werden, es ist kein PNG- oder JPEG-Bild</string>

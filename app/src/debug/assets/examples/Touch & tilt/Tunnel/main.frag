@@ -7,8 +7,8 @@ precision highp float;
 /// both sides higher and higher. What sounds now comes out of the light in
 /// the middle and flies past you. A drum is a ring, a held note a rail, a
 /// tune a rail that bends.
-/// It hears what the phone plays, from any app. "Listen to" in Adjust
-/// changes that to the microphone.
+/// It hears what the phone plays, from any app. The include in History.frag
+/// says so, and what to write there for the microphone.
 /// Change first: SPEED, TWIST and the two colours.
 ///
 /// #visualizer #3D
@@ -17,8 +17,6 @@ precision highp float;
 #pragma se pass scale=0.7 present=linear
 #pragma se input "History.frag" filter=linear
 uniform sampler2D history;
-#pragma se input "lib/spectrum/beat.frag"
-uniform highp sampler2D beat;
 #pragma se input "hint.txt" as=text
 uniform highp usampler2D hint;
 #pragma se input "lib/text/font.png"
@@ -58,7 +56,8 @@ void main() {
 	vec2 p = (gl_FragCoord.xy - 0.5 * resolution) / min(resolution.x, resolution.y);
 	p += 0.03 * vec2(sin(0.5 * time), cos(0.37 * time)); // the flight sways
 	float r = length(p), way = 0.3 / max(r, 0.01); // how far down the tunnel
-	vec4 b = texelFetch(beat, ivec2(0), 0);
+	// The newest column of the history: its beat, and whether all is silent.
+	vec4 newest = texelFetch(history, ivec2(int(mod(floor(time * 60.0), 512.0)), 0), 0);
 
 	// Round the wall: 0 at the bottom, 1 at the top, the same on both sides.
 	float turn = atan(p.x, -p.y) + TWIST * way * sin(0.23 * time);
@@ -78,12 +77,11 @@ void main() {
 		light *= smoothstep(FAR, 0.6 * FAR, way) * 0.8 + 0.2;
 	}
 	// The light at the end.
-	light += mix(HIGH_COLOR, vec3(1.0), 0.6) * (0.5 + 1.2 * b.g) * exp(-pow(r * FAR / 0.3, 2.0) * (1.0 - 0.5 * b.g));
+	light += mix(HIGH_COLOR, vec3(1.0), 0.6) * (0.5 + 1.2 * newest.g) * exp(-pow(r * FAR / 0.3, 2.0) * (1.0 - 0.5 * newest.g));
 	color = vec4(1.0 - exp(-1.6 * light), 1.0);
 	// Nothing plays, or it is not allowed: say so, rather than show a picture
 	// that does not move. A quiet room is louder than nothing.
-	float now = mod(floor(time * 60.0), 512.0);
-	if (texelFetch(history, ivec2(int(now), 0), 0).b > 0.95) {
+	if (newest.b > 0.95) {
 		color.rgb = mix(0.4 * color.rgb, vec3(1.0), words(gl_FragCoord.xy));
 	}
 }

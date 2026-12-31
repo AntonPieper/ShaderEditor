@@ -13,6 +13,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAudioManager;
+import org.robolectric.shadows.ShadowAudioTrack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +30,24 @@ public class LoudspeakerTest {
 					AudioManager.class));
 	private final Loudspeaker loudspeaker = new Loudspeaker(
 			RuntimeEnvironment.getApplication());
+
+	// Android 6 fills all of it, later ones only what gaps ask for.
+	@Test
+	@Config(sdk = 23)
+	public void aPatientOneHoldsFourTimesAsMuchUpToAQuarterOfASecond() {
+		int most = loudspeaker.rate() / 4;
+		assertPatient(4 * 2052, 2052);
+		assertPatient(most, most / 2);
+		// As of Bluetooth, on Android 6.
+		assertPatient(most, 11152);
+		assertPatient(20000, 20000);
+	}
+
+	private void assertPatient(int pairs, int least) {
+		ShadowAudioTrack.setMinBufferSize(4 * least);
+		assertEquals(least, loudspeaker.open(lost::add).buffer());
+		assertEquals(pairs, loudspeaker.patient().open(lost::add).buffer());
+	}
 
 	// A call has it, or an app that shares it with none.
 	@Test
