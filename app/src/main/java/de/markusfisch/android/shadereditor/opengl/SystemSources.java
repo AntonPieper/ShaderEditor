@@ -406,6 +406,8 @@ final class SystemSources {
 		private final boolean playback;
 		private final boolean unprocessed;
 		boolean recording;
+		// The phone has no such source: nothing of the room comes from it.
+		boolean absent;
 		float amplitude;
 		// Samples appended, those of the texture where one was made.
 		private long total;
@@ -444,6 +446,7 @@ final class SystemSources {
 					: unprocessed ? host.unprocessedMicrophone()
 					: host.microphone();
 			if (!opener.supported()) {
+				absent = true;
 				return;
 			}
 			var processed = unprocessed ? sources.get(KEY) : null;

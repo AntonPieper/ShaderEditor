@@ -932,6 +932,7 @@
 	<string name="passes_starts_from">Начинает с</string>
 	<string name="passes_reads">Читает</string>
 	<string name="passes_microphone">Микрофон</string>
+	<string name="passes_unprocessed">Микрофон без обработки</string>
 	<string name="passes_playback">Воспроизведение</string>
 	<string name="playback_why">Этот шейдер читает то, что воспроизводит телефон. Для этого Android спрашивает разрешение на микрофон: оно одно на оба источника; чтобы читать то, что играет телефон, микрофон не нужен, и ничего не записывается.</string>
 	<string name="passes_sound">Звук</string>

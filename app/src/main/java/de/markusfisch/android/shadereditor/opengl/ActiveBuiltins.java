@@ -189,6 +189,10 @@ final class ActiveBuiltins {
 		// shader that also reads micAmplitude asks for the microphone as
 		// one that uses it, before it asks for what the phone plays.
 		keys.addAll(inputs);
+		// Its count may stand before: it yields to the processed one.
+		if (keys.remove(SystemSources.Microphone.UNPROCESSED)) {
+			keys.add(SystemSources.Microphone.UNPROCESSED);
+		}
 		// Runs what these shaders read and stops what they do not.
 		sources.run(keys);
 		slots = new Slot[active.size()][];
@@ -253,7 +257,8 @@ final class ActiveBuiltins {
 	}
 
 	int heard() {
-		return (microphone() != null || unprocessed() != null
+		var bare = unprocessed();
+		return (microphone() != null || bare != null && !bare.absent
 				? ShaderEngine.HEARS_MICROPHONE : 0) |
 				(playback() != null ? ShaderEngine.HEARS_PLAYBACK : 0);
 	}

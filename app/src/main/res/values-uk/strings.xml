@@ -932,6 +932,7 @@
 	<string name="passes_starts_from">Починає з</string>
 	<string name="passes_reads">Читає</string>
 	<string name="passes_microphone">Мікрофон</string>
+	<string name="passes_unprocessed">Мікрофон без обробки</string>
 	<string name="passes_playback">Відтворення</string>
 	<string name="playback_why">Цей шейдер читає те, що відтворює телефон. Для цього Android питає дозвіл на мікрофон: він один на обидва джерела; щоб читати те, що грає телефон, мікрофон не потрібен, і нічого не записується.</string>
 	<string name="passes_sound">Звук</string>

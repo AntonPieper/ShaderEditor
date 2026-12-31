@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
@@ -54,6 +55,7 @@ public class SoundInputTest {
 		Microphone bare;
 		boolean stereo;
 		boolean missing;
+		boolean refuses;
 
 		@NonNull
 		@Override
@@ -149,7 +151,7 @@ public class SoundInputTest {
 		@Override
 		public MicInputListener.Recorder open() {
 			++opened;
-			return this;
+			return refuses ? null : this;
 		}
 
 		@Override
@@ -781,5 +783,40 @@ public class SoundInputTest {
 		assertEquals(.5f, half(values[2047 * 4]), 0f);
 		assertEquals(-.25f, half(values[2047 * 4 + 1]), 0f);
 		assertEquals(0, mic.opened);
+	}
+
+	// The count's uniform stands before the inputs' sources.
+	private static final String COUNTED = lines(
+			"uniform highp sampler2D microphoneUnprocessedSamples;",
+			"uniform highp sampler2D microphoneSamples;",
+			"uniform int microphoneUnprocessedSampleCount;", MAIN);
+
+	@Test
+	public void theCountDoesNotTurnTheOrder() throws Exception {
+		var mic = withBare();
+		mic.refuses = true;
+		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS, COUNTED);
+		var source = engine.builtins().unprocessed();
+		assertFalse(mic.bare.reading.tryAcquire(3, TimeUnit.SECONDS));
+		assertEquals(0, mic.bare.opened);
+		assertTrue(source.lacks("microphoneUnprocessedSampleCount"));
+	}
+
+	@Test
+	public void theCountAsksForTheMicrophoneOnce() {
+		var mic = withBare();
+		mic.allowed = mic.bare.allowed = false;
+		engine(mic, new FakeGlDevice(), HALF_FLOATS, COUNTED);
+		assertEquals(List.of("microphone"), mic.asked);
+	}
+
+	// What a film goes by, on a phone without the source.
+	@Test
+	public void aMissingSourceIsNotTheRoom() {
+		var mic = withBare();
+		mic.bare.missing = true;
+		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS, lines(
+				"uniform highp sampler2D microphoneUnprocessedSamples;", MAIN));
+		assertEquals(0, engine.builtins().heard());
 	}
 }

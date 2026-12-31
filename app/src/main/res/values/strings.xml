@@ -890,6 +890,7 @@
 	<string name="passes_starts_from">Starts from</string>
 	<string name="passes_reads">Reads</string>
 	<string name="passes_microphone">Microphone</string>
+	<string name="passes_unprocessed">Unprocessed mic</string>
 	<string name="passes_playback">Playback</string>
 	<string name="playback_why">This shader reads what your phone plays. Android asks for the microphone for that, as it has one permission for both; reading what the phone plays uses no microphone, and nothing is recorded.</string>
 	<string name="passes_sound">Sound</string>

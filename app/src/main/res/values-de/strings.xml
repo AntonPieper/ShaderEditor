@@ -886,6 +886,7 @@
 	<string name="passes_starts_from">Startet mit</string>
 	<string name="passes_reads">Liest</string>
 	<string name="passes_microphone">Mikrofon</string>
+	<string name="passes_unprocessed">Mikrofon (roh)</string>
 	<string name="passes_playback">Wiedergabe</string>
 	<string name="playback_why">Dieser Shader liest, was dein Handy spielt. Android fragt dafür nach dem Mikrofon, weil es für beides nur eine Berechtigung hat; was das Handy spielt, wird ohne Mikrofon gelesen, und nichts wird aufgenommen.</string>
 	<string name="passes_sound">Ton</string>

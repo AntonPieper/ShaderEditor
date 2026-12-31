@@ -844,6 +844,7 @@
 	<string name="passes_starts_from">起始自</string>
 	<string name="passes_reads">讀取</string>
 	<string name="passes_microphone">麥克風</string>
+	<string name="passes_unprocessed">未處理的麥克風</string>
 	<string name="passes_playback">播放中的聲音</string>
 	<string name="playback_why">此著色器讀取手機正在播放的聲音。為此 Android 會要求麥克風權限，因為兩者共用一個權限；讀取手機播放的聲音不使用麥克風，也不會錄音。</string>
 	<string name="passes_sound">聲音</string>
