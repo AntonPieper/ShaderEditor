@@ -49,7 +49,7 @@ public class ListNamesTest {
 	public void everyNameAsksWithoutALine() {
 		for (String name : ListWords.LISTS) {
 			var one = prepare("main.frag", shader("uniform vec4 " + name +
-					"[8];", "uniform int " + name + "Count;"));
+					"[8];", "uniform int " + ListWords.countOf(name) + ";"));
 			assertEquals(List.of(), said(one));
 			assertEquals(List.of(name + "[8]"), asked(one));
 		}

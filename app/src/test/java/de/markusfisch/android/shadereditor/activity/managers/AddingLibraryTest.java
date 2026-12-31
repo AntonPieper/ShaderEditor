@@ -520,7 +520,7 @@ public class AddingLibraryTest {
 		assertTrue(new File(root, "lib/fft/fft.glsl").isFile());
 		assertFalse(new File(root, "lib/spectrum/main.frag").exists());
 		assertTrue(document(manifest).text().toString()
-				.contains("shadereditor/fft@2"));
+				.contains("shadereditor/fft@3"));
 		builds(main);
 		undo.run();
 		run();
@@ -565,7 +565,7 @@ public class AddingLibraryTest {
 				.delete());
 		Document names = document(manifest);
 		names.replace(0, names.text().length(), Text.of(names.text().toString()
-				.replace("spectrum@5", "spectrum@4")));
+				.replace("spectrum@6", "spectrum@5")));
 		String before = document(main).text().toString();
 		notes(main, "notes-playback.frag");
 		run();
@@ -577,7 +577,7 @@ public class AddingLibraryTest {
 		Files.write(new File(root, "lib/spectrum/notes.frag").toPath(),
 				"float mine;\n".getBytes(StandardCharsets.UTF_8));
 		names.replace(0, names.text().length(), Text.of(names.text().toString()
-				.replace("spectrum@4", "spectrum@5")));
+				.replace("spectrum@5", "spectrum@6")));
 		notes(main, "notes-playback.frag");
 		run();
 		assertTrue(why, why.contains("rename"));

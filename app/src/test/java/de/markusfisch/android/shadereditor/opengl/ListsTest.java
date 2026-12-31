@@ -17,6 +17,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.SensorEvents;
+import de.markusfisch.android.shadereditor.project.ListWords;
 import de.markusfisch.android.shadereditor.project.Preparation;
 
 // Touches and sensors as lists (SPEC 3.2.1). The surface is 8x4, a frame is
@@ -56,10 +57,11 @@ public class ListsTest extends StateFixture {
 	}
 
 	private static Preparation sensor(String name, String shape) {
+		String count = ListWords.countOf(name);
 		return prepare("main.frag", lines("uniform vec4 " + name + shape + ";",
-				"uniform int " + name + "Count;",
+				"uniform int " + count + ";",
 				"void main() { gl_FragColor = " + name + "[0] + float(" +
-						name + "Count); }"));
+						count + "); }"));
 	}
 
 	private float[] drawn(String name) {
@@ -359,7 +361,7 @@ public class ListsTest extends StateFixture {
 
 	// The numbers of the fingers and what they do, of the last draw.
 	private List<Integer> tags(String list) {
-		int count = (int) drawn(list + "Count")[0];
+		int count = (int) drawn(ListWords.countOf(list))[0];
 		var tags = new java.util.ArrayList<Integer>();
 		for (int i = 0; i < count; ++i) {
 			tags.add((int) drawn(list + "[0]")[i * 4 + 2]);
