@@ -273,9 +273,9 @@ public final class ChoosingSong {
 		if (job != null) {
 			dialog = WaitDialog.show(activity, activity.getString(
 					R.string.song_reading), () -> {
-				// Told at once, whatever the provider does with it.
 				state.job.setValue(null);
-				READING.execute(job.cancel::cancel);
+				// At once, so that a read that ends now is not written.
+				job.cancel.cancel();
 			});
 			dialog.setCanceledOnTouchOutside(false);
 		}
