@@ -385,6 +385,11 @@ public class NavigationDrawer implements ShaderList {
 					}
 
 					@Override
+					public void awaits() {
+						browser.awaits();
+					}
+
+					@Override
 					public void comes(@NonNull ProjectPath path) {
 						browser.comes(path.toString());
 					}

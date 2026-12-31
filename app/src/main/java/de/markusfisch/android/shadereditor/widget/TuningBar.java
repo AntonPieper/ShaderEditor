@@ -740,6 +740,12 @@ public class TuningBar extends LinearLayout {
 	 */
 	public void retarget(@Nullable TuningSession.Tuned number,
 			boolean announce) {
+		retarget(number, announce, true);
+	}
+
+	// Where rename is false, the pane keeps its title.
+	private void retarget(@Nullable TuningSession.Tuned number,
+			boolean announce, boolean rename) {
 		if (tuned == null || host == null || number == null) {
 			return;
 		}
@@ -764,9 +770,11 @@ public class TuningBar extends LinearLayout {
 		show();
 		// The title follows to another number, and Android says a title
 		// that changes: not said a second time here.
-		boolean said = number.id() != named &&
+		boolean said = rename && number.id() != named &&
 				namePane(shownValue(tuned));
-		named = number.id();
+		if (rename) {
+			named = number.id();
+		}
 		if (announce && !said) {
 			// The focus stays, and a pane title says only what is new: not
 			// the value Undo brings back.
@@ -854,10 +862,14 @@ public class TuningBar extends LinearLayout {
 	}
 
 	private void selectPart(int index) {
+		selectPart(index, true);
+	}
+
+	private void selectPart(int index, boolean rename) {
 		Tuned now = tuned;
 		TunedPlace.Vector vector = now != null ? now.place().vector() : null;
 		if (vector != null && index != vector.index() && session != null) {
-			retarget(session.selectPart(index), false);
+			retarget(session.selectPart(index), false, rename);
 		}
 	}
 
@@ -1038,7 +1050,9 @@ public class TuningBar extends LinearLayout {
 			return;
 		}
 		if (part != now.place().vector().index()) {
-			selectPart(part);
+			// A new pane title would be said after the slider's own words,
+			// with the value from before.
+			selectPart(part, false);
 			now = tuned;
 			if (now == null || now.place().vector().index() != part) {
 				return;

@@ -71,6 +71,10 @@ final class FolderActions {
 		/** Several folders of the project of key changed. */
 		void changed(@NonNull String key);
 
+		/** A file to bring into sight is being made. */
+		default void awaits() {
+		}
+
 		/** Bring the file at path into sight once it is listed. */
 		default void comes(@NonNull ProjectPath path) {
 		}
@@ -191,6 +195,7 @@ final class FolderActions {
 	 */
 	void saveCopies(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths) {
+		host.awaits();
 		holds.hold(project);
 		host.written(() -> saveCopy(key, project, paths, 0, new ArrayList<>(),
 				new ArrayList<>(), new HashMap<>()));

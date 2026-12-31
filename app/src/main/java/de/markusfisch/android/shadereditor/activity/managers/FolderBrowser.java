@@ -165,6 +165,8 @@ final class FolderBrowser {
 	// The key of a row to bring into sight once it is listed.
 	@Nullable
 	private String coming;
+	// Whether the list was dragged since a row was last asked for.
+	private boolean dragged;
 	// Finds files below the level, or null where nothing is searched.
 	@Nullable
 	private final GoToFile search;
@@ -442,9 +444,16 @@ final class FolderBrowser {
 		((KeptFocusLayout) list.getLayoutManager()).stay(shows);
 	}
 
+	/** A row will be asked for: a drag from now on is not undone. */
+	void awaits() {
+		dragged = false;
+	}
+
 	/** The row with key comes into sight once it is listed here. */
 	void comes(@NonNull String key) {
-		coming = key;
+		if (!dragged) {
+			coming = key;
+		}
 	}
 
 	private void showComing() {
@@ -1074,6 +1083,7 @@ final class FolderBrowser {
 					int state) {
 				// Who scrolls is not taken elsewhere afterwards.
 				if (state == RecyclerView.SCROLL_STATE_DRAGGING) {
+					dragged = true;
 					left = null;
 					coming = null;
 				}

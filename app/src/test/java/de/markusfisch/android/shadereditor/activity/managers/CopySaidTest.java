@@ -105,6 +105,37 @@ public class CopySaidTest extends DrawerOnScreen {
 		assertFalse(inSight("z copy.frag"));
 	}
 
+	// Nor the one dragged while the copy was still being made.
+	@Test
+	public void aListDraggedWhileCopyingStays() throws IOException {
+		start();
+		for (int i = 0; i < 30; ++i) {
+			file("Box/a" + i + ".frag", SHADER, 1);
+		}
+		file("Box/z.frag", SHADER, 1);
+		enter("Box");
+		open("Box/a0.frag");
+		enter("Box");
+		FolderActions folders = ReflectionHelpers.getField(drawer,
+				"folderActions");
+		ProjectFile edited = ReflectionHelpers.getField(ReflectionHelpers
+				.<Object>getField(screen, "screen"), "open");
+
+		folders.saveCopyOf(edited.getProject().id(), edited.getProject(),
+				ProjectPath.of("Box/z.frag"));
+		RecyclerView list = ReflectionHelpers.getField(browser, "list");
+		for (int state : new int[]{RecyclerView.SCROLL_STATE_DRAGGING,
+				RecyclerView.SCROLL_STATE_IDLE}) {
+			ReflectionHelpers.callInstanceMethod(RecyclerView.class, list,
+					"setScrollState", ReflectionHelpers.ClassParameter.from(
+							int.class, state));
+		}
+
+		awaitSaid("Copy saved: z copy.frag");
+		work();
+		assertFalse(inSight("z copy.frag"));
+	}
+
 	private void open(String path) {
 		drawer.openFile(new Projects(screen).libraryKey(), ProjectPath.of(path), null);
 		Object world = ReflectionHelpers.getField(screen, "screen");
