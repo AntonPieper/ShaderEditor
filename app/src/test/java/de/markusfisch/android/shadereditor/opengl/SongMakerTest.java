@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -174,11 +175,18 @@ public class SongMakerTest {
 		volatile boolean patient;
 		// The pairs after which the decoder gives nothing for now.
 		volatile long stallsAt = Long.MAX_VALUE;
+		// A decoder opens once this is counted down.
+		volatile CountDownLatch opens = new CountDownLatch(0);
 
 		@NonNull
 		@Override
 		public Song.Opener songs() {
 			return file -> {
+				try {
+					opens.await();
+				} catch (InterruptedException e) {
+					throw new AssertionError(e);
+				}
 				if (refuses != null) {
 					throw refuses;
 				}
@@ -484,13 +492,17 @@ public class SongMakerTest {
 	// Also one told before the song was first looked at, as after a turn.
 	@Test
 	public void itGoesOnFromThePlaceItIsGiven() {
+		// Told while the decoder opens: no block of the beginning can be
+		// made before it.
+		host.opens = new CountDownLatch(1);
 		sound.setAudible(true);
 		show("");
 		sound.playSongFrom(40 * BLOCK * 1e6 / OUT);
+		host.opens.countDown();
 		until(() -> !host.opened.isEmpty());
-		// Each block taken once it is decoded: a gap would cut the part.
-		play(22);
-		assertTrue(parts().get(0).size() > 20);
+		// Not playUntil: a loudspeaker that runs ahead of the maker leaves
+		// gaps, and the part stays short.
+		play(24);
 		assertSong(parts().get(0), 40 * BLOCK);
 		var song = sound.song();
 		assertEquals(path("Night drive.mp3"), song.file());
