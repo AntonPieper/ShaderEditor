@@ -412,8 +412,6 @@ public final class OpenProject {
 	// The copies whose update is over: what is typed in its texts still goes
 	// into the library's files.
 	private final Set<ProjectPath> over = new HashSet<>();
-	// What was carried there last, by those files.
-	private final Map<ProjectPath, Carried> carried = new HashMap<>();
 	// Counts the changes of text and of what runs, and the choices of what
 	// runs alone; a result asked for before is stale.
 	// Read on the worker too, by a reading that stops once it moved on.
@@ -1084,17 +1082,6 @@ public final class OpenProject {
 	/** An update of copy waits, or is about to be written. */
 	public void startUpdate(ProjectPath copy) {
 		over.remove(copy);
-		carried.keySet().removeAll(carriedIn(copy).keySet());
-	}
-
-	private Map<ProjectPath, Carried> carriedIn(ProjectPath copy) {
-		Map<ProjectPath, Carried> in = new HashMap<>();
-		for (Map.Entry<ProjectPath, Carried> one : carried.entrySet()) {
-			if (one.getKey().toString().startsWith(copy + "/")) {
-				in.put(one.getKey(), one.getValue());
-			}
-		}
-		return in;
 	}
 
 	/**
@@ -1114,12 +1101,6 @@ public final class OpenProject {
 		// which texts still wait.
 		announced = null;
 		changed();
-	}
-
-	// The text typed for an update, the library's file with it, and that file
-	// before.
-	private record Carried(ProjectPath text, Text typed, Text before,
-			Text after) {
 	}
 
 	/**
@@ -1169,21 +1150,15 @@ public final class OpenProject {
 			// Carried by another call meanwhile.
 			return;
 		}
-		Text typed = document.text();
-		Text before = to.document().text();
+		String typed = document.text().toString();
 		String after = LineMerge.typed(base != null ? base.toString() : null,
-				typed.toString(), before.toString());
+				typed, to.document().text().toString());
 		edit(to.document(), after);
-		if (after.contentEquals(typed.toString())) {
+		if (after.equals(typed)) {
 			// Typing goes on where it was.
 			to.document().select(document.selection().anchor(),
 					document.selection().head());
 		}
-		Carried last = carried.get(to.path);
-		carried.put(to.path, new Carried(from.path, typed,
-				last != null && last.after().toString().equals(
-						before.toString()) ? last.before() : before,
-				to.document().text()));
 		// Its journal is there before the other goes.
 		flush(to);
 		from.given();
@@ -1208,76 +1183,6 @@ public final class OpenProject {
 			document.replace(start, is.length() - end, Text.of(
 					text.substring(start, text.length() - end)));
 		}
-	}
-
-	/** What {@link #takeBack} took out of the library's files. */
-	public interface TakenBack {
-		/** The update waits again: it goes to the texts that wait. */
-		void waits();
-
-		/** The update stays: it is in the library's files again. */
-		void stays();
-	}
-
-	/**
-	 * Take what was carried into the files of copy, and not edited since, out
-	 * of them, so that its update can be undone.
-	 */
-	public void takeBack(ProjectPath copy, Callback<TakenBack> done) {
-		Map<ProjectPath, Carried> taken = carriedIn(copy);
-		each(new ArrayList<>(taken.keySet()), path -> {
-			Document document = document(path);
-			Carried one = taken.get(path);
-			if (document != null && document.text().toString().equals(
-					one.after().toString())) {
-				edit(document, one.before().toString());
-			} else {
-				taken.remove(path);
-			}
-		}, () -> done.done(new TakenBack() {
-			@Override
-			public void waits() {
-				startUpdate(copy);
-				Map<ProjectPath, Text> texts = new HashMap<>();
-				for (Carried one : taken.values()) {
-					texts.put(one.text(), one.typed());
-				}
-				each(new ArrayList<>(texts.keySet()), path -> {
-					if (document(path) != null) {
-						edit(document(path), texts.get(path).toString());
-						save(path, saved -> {
-						});
-					}
-				}, () -> {
-				});
-			}
-
-			@Override
-			public void stays() {
-				each(new ArrayList<>(taken.keySet()), path -> {
-					Carried one = taken.get(path);
-					if (document(path) != null && document(path).text()
-							.toString().equals(one.before().toString())) {
-						edit(document(path), one.after().toString());
-					}
-				}, () -> {
-				});
-			}
-		}));
-	}
-
-	// work with each of paths while its document is in memory, if it can be.
-	private void each(List<ProjectPath> paths, Callback<ProjectPath> work,
-			Runnable done) {
-		if (paths.isEmpty()) {
-			done.run();
-			return;
-		}
-		ProjectPath path = paths.remove(0);
-		load(path, ProjectStore.UNKNOWN, problem -> {
-			work.done(path);
-			each(paths, work, done);
-		});
 	}
 
 	/** The editor leaves path, or its screen ends. */

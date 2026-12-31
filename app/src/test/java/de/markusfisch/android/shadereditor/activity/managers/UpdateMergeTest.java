@@ -472,19 +472,24 @@ public class UpdateMergeTest {
 		assertFalse(row().contains(HIDDEN));
 	}
 
+	// What was typed counts as an edit since: the update's Undo says so and is
+	// offered again, and works once the edit is undone.
 	@Test
-	public void undoOfTheUpdateTakesWhatWasTypedBackToTheTextThatWaits()
+	public void undoOfTheUpdateWorksOnceWhatWasTypedIsUndone()
 			throws Exception {
 		update(true);
 		untilWritten();
 		typeLine(0);
 		shows(FILE);
 		rest();
+		refusedUndo();
 		assertTyped(1, inEditor());
+		assertFalse(ask(store -> waits(store)));
+		code().getDocument().undo();
+		assertFalse(inEditor().contains("typed"));
 		undoUpdate();
 
 		assertEquals(MINE, read(FILE));
-		assertTyped(1, draft());
 		assertTrue(files().file().getProject().unsaved().isEmpty());
 
 		// And the next, right after.
@@ -497,24 +502,45 @@ public class UpdateMergeTest {
 		typeLine(1);
 		shows(FILE);
 		rest();
-		assertTyped(2, inEditor());
+		assertTrue(inEditor(), inEditor().startsWith("// typed 1\n"));
 	}
 
-	// Edited since, it is the person's: the update's Undo says so, and all
-	// that was typed stays.
+	private void refusedUndo() {
+		press(com.google.android.material.R.id.snackbar_action);
+		untilMessageWith("noise.glsl was changed since");
+		rest();
+	}
+
+	private void untilMessageWith(String part) {
+		Screens.until(part, () -> screen.get().findViewById(
+				com.google.android.material.R.id.snackbar_text)
+				instanceof TextView message &&
+				message.getText().toString().contains(part));
+	}
+
+	// Before each of the tasks of an Undo that is refused, too.
 	@Test
-	public void undoOfTheUpdateLeavesWhatWasTypedSince() throws Exception {
+	public void whatIsTypedWhileUndoOfTheUpdateIsRefusedStays()
+			throws Exception {
 		update(true);
 		untilWritten();
 		typeLine(0);
 		shows(FILE);
 		rest();
-		typeLine(1);
 		press(com.google.android.material.R.id.snackbar_action);
+		int typed = 1;
+		for (int task = 0; task < 60; ++task) {
+			if (task < 20 || task % 20 == 0) {
+				typeLine(typed++);
+			}
+			step();
+		}
+		untilMessageWith("noise.glsl was changed since");
 		rest();
 
+		assertEquals(FILE, files().file().getPath().toString());
+		assertTyped(typed, inEditor());
 		assertFalse(ask(store -> waits(store)));
-		assertTyped(2, inEditor());
 	}
 
 	@Test
@@ -681,6 +707,20 @@ public class UpdateMergeTest {
 		}
 		assertTrue(project.unsaved().toString(), project.unsaved().stream()
 				.noneMatch(path -> path.toString().contains("-update/")));
+
+		// The other was edited since: Undo is refused as one types on here.
+		typeLine(1);
+		files().open(files().key(), ProjectPath.of(FILE), false);
+		shows(FILE);
+		rest();
+		press(com.google.android.material.R.id.snackbar_action);
+		for (int task = 0; task < 20; ++task) {
+			typeLine(task + 1);
+			step();
+		}
+		untilMessageWith("was changed since");
+		rest();
+		assertTyped(21, inEditor());
 	}
 
 	@Test

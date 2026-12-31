@@ -819,6 +819,8 @@ final class UpdatingLibrary {
 						// For a screen made since: it is over now.
 						if (!log[0].isUndo()) {
 							project.forgetUpdate(copy);
+						} else {
+							project.startUpdate(copy);
 						}
 						host.changed(key);
 						host.release(project);
@@ -1234,11 +1236,8 @@ final class UpdatingLibrary {
 					notPutBack(key, copy, log, problem);
 					return;
 				}
-				// What was typed as it was written is no change of its files.
-				project.takeBack(copy, typed -> read(project, copy,
-						log.target(), (texts, changed) -> {
+				read(project, copy, log.target(), (texts, changed) -> {
 					if (changed != null) {
-						typed.stays();
 						notPutBack(key, copy, log, changed);
 						host.release(project);
 						return;
@@ -1247,17 +1246,15 @@ final class UpdatingLibrary {
 						@Override
 						public void done(@NonNull UpdateLog back,
 								@Nullable Said why) {
-							typed.waits();
 							told(key, copy, back, why);
 						}
 
 						@Override
 						public void failed(@NonNull Said why, boolean half) {
-							typed.stays();
 							notPutBack(key, copy, log, why);
 						}
 					}, null);
-				}));
+				});
 			});
 		};
 	}
