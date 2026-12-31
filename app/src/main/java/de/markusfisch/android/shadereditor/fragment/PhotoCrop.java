@@ -1,0 +1,212 @@
+package de.markusfisch.android.shadereditor.fragment;
+
+import android.content.DialogInterface;
+import android.graphics.RectF;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
+import androidx.annotation.VisibleForTesting;
+import androidx.appcompat.widget.Toolbar;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.fragment.app.DialogFragment;
+
+import com.google.android.material.chip.ChipGroup;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.Photo;
+import de.markusfisch.android.shadereditor.widget.PhotoFrameView;
+
+/**
+ * The page that takes a part of the photo of {@link PhotoSheet}: a frame
+ * of one of four shapes, under which the photo is moved and zoomed.
+ */
+public final class PhotoCrop extends DialogFragment {
+	enum Shape {
+		ORIGINAL(R.id.crop_original, R.string.photo_original),
+		SQUARE(R.id.crop_square, R.string.photo_square),
+		SCREEN(R.id.crop_screen, R.string.photo_screen),
+		PANORAMA(R.id.crop_panorama, R.string.photo_two_to_one);
+
+		private final int chip;
+		@StringRes
+		final int words;
+
+		Shape(int chip, @StringRes int words) {
+			this.chip = chip;
+			this.words = words;
+		}
+	}
+
+	private static final String SHAPE = "shape";
+	private static final String CUT = "cut";
+
+	private PhotoSheet sheet;
+	private PhotoFrameView frame;
+	private ChipGroup shapes;
+	// What is in the frame before the photo is there.
+	@Nullable
+	private RectF cut;
+
+	@NonNull
+	static PhotoCrop of(@NonNull Shape shape) {
+		Bundle arguments = new Bundle();
+		arguments.putString(SHAPE, shape.name());
+		PhotoCrop crop = new PhotoCrop();
+		crop.setArguments(arguments);
+		return crop;
+	}
+
+	@Override
+	public void onCreate(@Nullable Bundle state) {
+		super.onCreate(state);
+		setStyle(STYLE_NO_FRAME, R.style.ThemeOverlay_ShaderEditor_Page);
+		sheet = (PhotoSheet) requireParentFragment();
+	}
+
+	@NonNull
+	@Override
+	public View onCreateView(@NonNull LayoutInflater inflater,
+			@Nullable ViewGroup container, @Nullable Bundle state) {
+		return inflater.inflate(R.layout.page_photo_crop, container, false);
+	}
+
+	@SuppressWarnings("deprecation")
+	@Override
+	public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
+		frame = view.findViewById(R.id.crop_frame);
+		shapes = view.findViewById(R.id.crop_shapes);
+		Shape asked = Shape.valueOf(requireArguments().getString(SHAPE));
+		cut = state != null ? state.getParcelable(CUT) : sheet.cut(asked);
+		shapes.check((state != null
+				? Shape.valueOf(state.getString(SHAPE)) : asked).chip);
+		shapes.setOnCheckedStateChangeListener((group, ids) -> {
+			if (frame.getDrawable() != null) {
+				frame.setFrame(ratio(), null);
+			}
+		});
+		view.<Toolbar>findViewById(R.id.crop_toolbar)
+				.setNavigationOnClickListener(v -> dismiss());
+		view.findViewById(R.id.crop_cancel).setOnClickListener(v ->
+				dismiss());
+		view.findViewById(R.id.crop_done).setOnClickListener(v -> {
+			sheet.setCut(taken(), shape());
+			dismiss();
+		});
+		sheet.model().changed.observe(getViewLifecycleOwner(), changed ->
+				show(view));
+		show(view);
+		ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
+			Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() |
+					WindowInsetsCompat.Type.displayCutout());
+			v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+			return WindowInsetsCompat.CONSUMED;
+		});
+	}
+
+	private void show(View view) {
+		PhotoModel model = sheet.model();
+		if (model.photo != null) {
+			model.look(Photo.Wish.WHOLE);
+		}
+		if (model.seen == null || model.seenAround) {
+			if (model.problem != null) {
+				// The sheet says it.
+				dismiss();
+			}
+		} else if (frame.getDrawable() == null) {
+			frame.setImageBitmap(model.seen);
+			frame.setFrame(ratio(), cut);
+			view.findViewById(R.id.crop_done).setEnabled(true);
+		}
+	}
+
+	@Override
+	public void onStart() {
+		super.onStart();
+		Window window = requireDialog().getWindow();
+		if (window != null) {
+			window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+					ViewGroup.LayoutParams.MATCH_PARENT);
+			WindowCompat.setDecorFitsSystemWindows(window, false);
+		}
+	}
+
+	@Override
+	public void onSaveInstanceState(@NonNull Bundle state) {
+		super.onSaveInstanceState(state);
+		if (shapes != null) {
+			state.putString(SHAPE, shape().name());
+			state.putParcelable(CUT, frame.getDrawable() != null
+					? frame.cut() : cut);
+		}
+	}
+
+	@Override
+	public void onDismiss(@NonNull DialogInterface dialog) {
+		super.onDismiss(dialog);
+		// Not where the phone is turned.
+		View view = sheet.getView();
+		if (view != null) {
+			view.post(sheet::render);
+		}
+	}
+
+	private Shape shape() {
+		for (Shape shape : Shape.values()) {
+			if (shape.chip == shapes.getCheckedChipId()) {
+				return shape;
+			}
+		}
+		return Shape.ORIGINAL;
+	}
+
+	// The width of the shape for a height of 1.
+	private double ratio() {
+		Photo photo = sheet.model().photo;
+		View screen = requireActivity().getWindow().getDecorView();
+		return switch (shape()) {
+			case ORIGINAL -> (double) photo.width / photo.height;
+			case SQUARE -> 1;
+			case SCREEN -> (double) Math.max(1, screen.getWidth()) /
+					Math.max(1, screen.getHeight());
+			case PANORAMA -> 2;
+		};
+	}
+
+	@Nullable
+	private RectF taken() {
+		Photo photo = sheet.model().photo;
+		return exact(frame.cut(), photo.width, photo.height, ratio());
+	}
+
+	/**
+	 * cut in whole pixels of a photo of width by height, so that its shape
+	 * is exact; null for all of the photo.
+	 */
+	@Nullable
+	@VisibleForTesting
+	static RectF exact(@NonNull RectF cut, int width, int height,
+			double ratio) {
+		int h = (int) Math.max(1, Math.min(Math.round(cut.height() * height),
+				Math.min(height, (long) (width / ratio + 1e-6))));
+		int w = (int) Math.max(1, Math.min(width, Math.round(h * ratio)));
+		if (w == width && h == height) {
+			return null;
+		}
+		int left = Math.max(0, Math.min(width - w,
+				Math.round(cut.left * width)));
+		int top = Math.max(0, Math.min(height - h,
+				Math.round(cut.top * height)));
+		return new RectF((float) left / width, (float) top / height,
+				(float) (left + w) / width, (float) (top + h) / height);
+	}
+}

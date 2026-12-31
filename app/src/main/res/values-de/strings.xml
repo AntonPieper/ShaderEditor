@@ -2172,6 +2172,12 @@
 	<string name="photo_add">Bild hinzufügen</string>
 	<string name="photo_loading">Bild wird geladen…</string>
 	<string name="photo_adding">Bild wird hinzugefügt…</string>
+	<string name="photo_crop">Zuschneiden</string>
+	<string name="photo_whole">Ganzes Bild</string>
+	<string name="photo_original">Original</string>
+	<string name="photo_square">Quadrat</string>
+	<string name="photo_screen">Bildschirm</string>
+	<string name="photo_sampling">Filter und Ränder</string>
 	<string name="photo_name">Name im Shader</string>
 	<string name="photo_name_taken">%1$s wird im Shader schon verwendet</string>
 	<string name="photo_size">Größe</string>
@@ -2184,8 +2190,30 @@
 	<string name="photo_around">Rundum</string>
 	<string name="photo_no_panorama">Kein ganzes Panorama</string>
 	<string name="photo_no_panorama_says">Rundum braucht ein Bild, das doppelt so breit wie hoch ist. Dieses hat %1$s.</string>
+	<string name="photo_crop_panorama">Auf 2 : 1 zuschneiden</string>
 	<string name="photo_one_panorama">Ein Panorama</string>
 	<string name="photo_six_pictures">Sechs Bilder</string>
 	<string name="photo_seen">Das Bild, wie es eingefügt wird</string>
 	<string name="photo_added">In Zeile %1$d hinzugefügt: %2$s %3$s</string>
+	<string name="photo_min">Kleiner als das Bild</string>
+	<string name="photo_mag">Größer als das Bild</string>
+	<string name="photo_edge_across">Über den linken und rechten Rand hinaus</string>
+	<string name="photo_edge_down">Über den oberen und unteren Rand hinaus</string>
+	<string-array name="photo_min_names">
+		<item>Weich</item>
+		<item>Harte Pixel</item>
+		<item>Weich, Mipmaps gemischt</item>
+		<item>Weich, nächste Mipmap</item>
+		<item>Harte Pixel, Mipmaps gemischt</item>
+		<item>Harte Pixel, nächste Mipmap</item>
+	</string-array>
+	<string-array name="photo_mag_names">
+		<item>Weich</item>
+		<item>Harte Pixel</item>
+	</string-array>
+	<string-array name="photo_edge_names">
+		<item>Bleibt am Rand</item>
+		<item>Wiederholt sich</item>
+		<item>Spiegelt sich</item>
+	</string-array>
 </resources>

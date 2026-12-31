@@ -24,6 +24,7 @@ import android.view.ViewGroup;
 import android.widget.AutoCompleteTextView;
 import android.widget.TextView;
 
+import androidx.fragment.app.DialogFragment;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.textfield.TextInputLayout;
@@ -189,6 +190,7 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		draw("panorama");
 		find(R.id.photo_around).performClick();
 		shows(R.id.photo_size, "Cube map, 6 × 128 × 128");
+		assertEquals(View.GONE, find(R.id.photo_crop).getVisibility());
 		draw("around");
 		add();
 		assertTrue(text(), text().contains("uniform samplerCube meadow;"));
@@ -219,6 +221,58 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		assertNothingCached();
 	}
 
+	@Test
+	public void whatIsNoPanoramaIsCutToOne() throws Exception {
+		open(SHADER, 4096);
+		choose(CUBES, "a.png", () -> new ByteArrayInputStream(
+				photo(403, 301, Bitmap.CompressFormat.PNG)));
+		Screens.until("the question", () -> page.get()
+				.getSupportFragmentManager().isStateSaved() ||
+				ShadowDialog.getLatestDialog() instanceof
+						androidx.appcompat.app.AlertDialog);
+		androidx.appcompat.app.AlertDialog question =
+				(androidx.appcompat.app.AlertDialog) ShadowDialog
+						.getLatestDialog();
+		assertTrue(question.<TextView>findViewById(android.R.id.message)
+				.getText().toString().contains("403 × 301"));
+		assertFalse(sheet().requireDialog().isShowing() && sheet()
+				.requireDialog().getWindow().getDecorView().isShown());
+		question.getButton(Dialog.BUTTON_POSITIVE).performClick();
+		View crop = child("crop");
+		Screens.until("the photo", () ->
+				crop.findViewById(R.id.crop_done).isEnabled());
+		drawView("crop", crop);
+		crop.findViewById(R.id.crop_done).performClick();
+		shows(R.id.photo_size, "Cube map, 6 × 100 × 100");
+		add();
+		assertTrue(text(), text().contains("uniform samplerCube a;"));
+	}
+
+	@Test
+	public void aSquareIsCutAndReadAsChosen() throws Exception {
+		open(SHADER, 4096);
+		pick(TEXTURES, "a.png", photo(400, 300, Bitmap.CompressFormat.PNG));
+		find(R.id.photo_crop).performClick();
+		View crop = child("crop");
+		Screens.until("the photo", () ->
+				crop.findViewById(R.id.crop_done).isEnabled());
+		crop.findViewById(R.id.crop_square).performClick();
+		drawView("square", crop);
+		crop.findViewById(R.id.crop_done).performClick();
+		shows(R.id.photo_size, "300 × 300");
+		shows(R.id.photo_cropped, "Square");
+		draw("cut");
+		find(R.id.photo_sampling).performClick();
+		View sampling = child("sampling");
+		drawView("sampling", sampling);
+		((AutoCompleteTextView) sampling.findViewById(R.id.sampling_across))
+				.getOnItemClickListener().onItemClick(null, null, 1, 1);
+		sampling.findViewById(R.id.sampling_done).performClick();
+		idle();
+		add();
+		assertTrue(text(), text().contains(
+				"\"textures/a.png\" wrap=repeat,clamp\n"));
+	}
 	@Test
 	public void aTurnOfThePhoneKeepsWhatWasChosen() throws Exception {
 		open(SHADER, 4096);
@@ -312,6 +366,11 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		pick(TEXTURES, "a.png", photo(400, 300, Bitmap.CompressFormat.PNG));
 		shows(R.id.photo_size, "200 × 150");
 		draw("text2");
+		find(R.id.photo_crop).performClick();
+		View crop = child("crop");
+		Screens.until("the photo", () ->
+				crop.findViewById(R.id.crop_done).isEnabled());
+		drawView("text2-crop", crop);
 	}
 
 	@Test
@@ -435,6 +494,14 @@ public class PhotoSheetTest extends DrawerOnScreen {
 
 	private View find(int id) {
 		return sheet().requireView().findViewById(id);
+	}
+
+	private View child(String tag) {
+		Screens.until(tag, () -> sheet().getChildFragmentManager()
+				.findFragmentByTag(tag) instanceof DialogFragment child &&
+				child.getView() != null && child.getView().getWidth() > 0);
+		return sheet().getChildFragmentManager().findFragmentByTag(tag)
+				.requireView();
 	}
 
 	private void shows(int id, String text) {

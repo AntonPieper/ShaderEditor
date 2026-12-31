@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.fragment;
 
 import android.content.Intent;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
@@ -34,31 +36,43 @@ import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Photo;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.legacy.LegacySamplerSettings;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.PhotoView;
 
 /**
  * A photo of the phone before it goes into a shader (UX 4): all of it is
- * there and one tap adds it; its size and its name can be changed first. A
- * panorama can become a cubemap.
+ * there and one tap adds it; the part taken, its size, how it is read and
+ * its name can be changed first. A panorama can become a cubemap.
  */
 public final class PhotoSheet extends BottomSheetDialogFragment {
 	public static final String TAG = "PhotoSheet";
 
 	private static final String URI = "uri";
 	private static final String AROUND = "around";
+	private static final String CUT = "cut";
+	private static final String SHAPE = "shape";
 	private static final String LONGEST = "longest";
 	private static final String NAME = "name";
+	private static final String SAMPLING = "sampling";
+	private static final String CROP = "crop";
 	// The longer side of a picture, and the side of a face.
 	private static final int[] SIZES = {2048, 1024, 512};
 	private static final int[] FACES = {1024, 512, 256};
 
 	private PhotoModel model;
+	// What was chosen: none for all of the photo.
+	@Nullable
+	private RectF cut;
+	private PhotoCrop.Shape shape = PhotoCrop.Shape.ORIGINAL;
 	private boolean around;
 	private int longest;
 	// Null until the text it must not be in is known.
 	@Nullable
 	private String name;
+	// As LegacySamplerSettings.withShortcuts() takes them.
+	private String[] sampling = {"l", "l", "c", "c"};
 	// The sampler that gets the photo, null for a new one.
 	@Nullable
 	private String sampler;
@@ -81,9 +95,12 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 		super.onCreate(state);
 		around = requireArguments().getBoolean(AROUND);
 		if (state != null) {
+			cut = state.getParcelable(CUT);
+			shape = PhotoCrop.Shape.valueOf(state.getString(SHAPE));
 			around = state.getBoolean(AROUND);
 			longest = state.getInt(LONGEST);
 			name = state.getString(NAME);
+			sampling = state.getStringArray(SAMPLING);
 		}
 		Intent intent = requireActivity().getIntent();
 		sampler = intent.getStringExtra(AddUniformActivity.INPUT_FOR);
@@ -95,9 +112,12 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 	@Override
 	public void onSaveInstanceState(@NonNull Bundle state) {
 		super.onSaveInstanceState(state);
+		state.putParcelable(CUT, cut);
+		state.putString(SHAPE, shape.name());
 		state.putBoolean(AROUND, around);
 		state.putInt(LONGEST, longest);
 		state.putString(NAME, name);
+		state.putStringArray(SAMPLING, sampling);
 	}
 
 	@Override
@@ -123,6 +143,11 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 		view.findViewById(R.id.photo_cancel).setOnClickListener(v -> dismiss());
 		view.findViewById(R.id.photo_add).setOnClickListener(v ->
 				model.add(plan()));
+		view.findViewById(R.id.photo_crop).setOnClickListener(v ->
+				crop(shape));
+		view.findViewById(R.id.photo_sampling).setOnClickListener(v ->
+				PhotoSampling.of(sampling, around).show(
+						getChildFragmentManager(), SAMPLING));
 		view.<MaterialButtonToggleGroup>findViewById(R.id.photo_kind)
 				.addOnButtonCheckedListener((group, id, checked) -> {
 					if (checked && around != (id == R.id.photo_around)) {
@@ -170,8 +195,48 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 		super.onDestroyView();
 	}
 
+	@NonNull
+	PhotoModel model() {
+		return model;
+	}
+
+	/** The part taken, if it is of the shape asked. */
+	@Nullable
+	RectF cut(@NonNull PhotoCrop.Shape asked) {
+		return shape == asked ? cut : null;
+	}
+
+	/** Take the part cut, null for all, of the shape shape. */
+	void setCut(@Nullable RectF cut, @NonNull PhotoCrop.Shape shape) {
+		this.cut = cut;
+		this.shape = shape;
+	}
+
+	void setSampling(@NonNull String[] sampling) {
+		this.sampling = sampling;
+	}
+
+	private void crop(@NonNull PhotoCrop.Shape shape) {
+		PhotoCrop.of(shape).show(getChildFragmentManager(), CROP);
+	}
+
 	private Photo.Plan plan() {
-		return model.plan(new Photo.Wish(null, around, longest));
+		return model.plan(wish(longest));
+	}
+
+	private Photo.Wish wish(int longest) {
+		return new Photo.Wish(cut, around, longest);
+	}
+
+	// The part taken, in pixels.
+	private Rect taken() {
+		return model.plan(new Photo.Wish(cut, false, 0)).cut();
+	}
+
+	// Whether what is taken is a panorama all around.
+	private boolean isPanorama() {
+		Rect taken = taken();
+		return taken.width() == 2L * taken.height();
 	}
 
 	/** Show what there is of the photo, and what was chosen. */
@@ -195,7 +260,7 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 					: getString(R.string.photo_loading));
 			return;
 		}
-		if (around && !model.photo.isPanorama()) {
+		if (around && !isPanorama()) {
 			askForPanorama();
 			return;
 		}
@@ -216,14 +281,15 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 		add.setText(plan.shrinks() ? R.string.photo_shrink
 				: R.string.add_uniform);
 		add.setEnabled(!busy && wrong == null);
-		model.look(around);
-		view.<PhotoView>findViewById(R.id.photo_picture)
-				.setImageBitmap(model.seen);
+		model.look(wish(longest));
+		if (model.seenAround == around) {
+			view.<PhotoView>findViewById(R.id.photo_picture)
+					.show(model.seen, around ? null : cut);
+		}
 	}
 
 	private void renderChoices(View view, Photo.Plan plan, boolean busy) {
-		visible(view, R.id.photo_kind, sampler == null &&
-				model.photo.isPanorama());
+		visible(view, R.id.photo_kind, sampler == null && isPanorama());
 		MaterialButtonToggleGroup kind = view.findViewById(R.id.photo_kind);
 		kind.check(around ? R.id.photo_around : R.id.photo_flat);
 		for (int id : new int[]{R.id.photo_flat, R.id.photo_around}) {
@@ -231,11 +297,20 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 			button.setIconResource(button.isChecked() ? R.drawable.ic_check
 					: 0);
 		}
+		visible(view, R.id.photo_crop, !around);
+		String taken = getString(cut == null ? R.string.photo_whole
+				: shape.words);
+		text(view, R.id.photo_cropped, taken);
+		// Beside large text there is no room for it.
+		visible(view, R.id.photo_cropped, getResources().getConfiguration()
+				.fontScale <= 1.3f);
+		view.findViewById(R.id.photo_crop).setContentDescription(
+				getString(R.string.photo_crop) + ", " + taken);
 		visible(view, R.id.photo_name_layout, sampler == null);
 		MaterialAutoCompleteTextView size = view.findViewById(R.id.photo_size);
 		List<String> words = new ArrayList<>();
 		for (int most : sizes()) {
-			words.add(said(model.plan(new Photo.Wish(null, around, most))));
+			words.add(said(model.plan(wish(most))));
 		}
 		size.setText(said(plan), false);
 		if (!plan.shrinks()) {
@@ -249,15 +324,16 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 						plan.cut().height())));
 		visible(view, R.id.photo_note, model.problem != null ||
 				plan.shrinks());
-		for (int id : new int[]{R.id.photo_flat, R.id.photo_around,
-				R.id.photo_name_layout, R.id.photo_size_layout}) {
+		for (int id : new int[]{R.id.photo_crop, R.id.photo_sampling,
+				R.id.photo_flat, R.id.photo_around, R.id.photo_name_layout,
+				R.id.photo_size_layout}) {
 			view.findViewById(id).setEnabled(!busy);
 		}
 	}
 
 	// What can be chosen for longest: 0, for all that fits, and less.
 	private List<Integer> sizes() {
-		Photo.Plan most = model.plan(new Photo.Wish(null, around, 0));
+		Photo.Plan most = model.plan(wish(0));
 		int side = around ? most.height()
 				: Math.max(most.width(), most.height());
 		List<Integer> sizes = new ArrayList<>();
@@ -316,23 +392,34 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 	// A cubemap cannot be made of it: nothing is stretched for that.
 	private void askForPanorama() {
 		requireDialog().hide();
-		if (asking != null) {
+		if (asking != null ||
+				getChildFragmentManager().findFragmentByTag(CROP) != null) {
 			return;
 		}
+		Rect taken = taken();
 		asking = new MaterialAlertDialogBuilder(requireContext())
 				.setTitle(R.string.photo_no_panorama)
 				.setMessage(getString(R.string.photo_no_panorama_says,
-						size(model.photo.width, model.photo.height)))
+						size(taken.width(), taken.height())))
 				.setNegativeButton(android.R.string.cancel,
 						(dialog, which) -> dismiss())
+				.setPositiveButton(R.string.photo_crop_panorama,
+						(dialog, which) -> {
+							asking = null;
+							crop(PhotoCrop.Shape.PANORAMA);
+						})
 				.setOnCancelListener(dialog -> dismiss())
 				.show();
 	}
 
 	private void answer() {
+		RenderPlan.Sampling image = RenderPlan.Sampling.IMAGE;
 		InsertTexture.Lines lines = InsertTexture.of(model.edited.toString(),
 				model.added.toString(), around,
-				sampler != null ? sampler : name, "");
+				sampler != null ? sampler : name,
+				LegacySamplerSettings.TEXTURE.withShortcuts(sampling[0],
+						sampling[1], sampling[2], sampling[3])
+						.options(image, !around));
 		if (requireActivity() instanceof AddUniformActivity activity &&
 				!activity.isFinishing()) {
 			activity.answer(new Intent()

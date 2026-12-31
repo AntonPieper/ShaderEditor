@@ -2111,6 +2111,12 @@
 	<string name="photo_add">添加图片</string>
 	<string name="photo_loading">正在加载图片…</string>
 	<string name="photo_adding">正在添加图片…</string>
+	<string name="photo_crop">裁剪</string>
+	<string name="photo_whole">整张图片</string>
+	<string name="photo_original">原始比例</string>
+	<string name="photo_square">正方形</string>
+	<string name="photo_screen">屏幕</string>
+	<string name="photo_sampling">滤波与边缘</string>
 	<string name="photo_name">在着色器中的名称</string>
 	<string name="photo_name_taken">着色器已使用 %1$s</string>
 	<string name="photo_size">尺寸</string>
@@ -2123,8 +2129,30 @@
 	<string name="photo_around">环绕</string>
 	<string name="photo_no_panorama">不是完整的全景图</string>
 	<string name="photo_no_panorama_says">环绕需要宽度为高度两倍的图片。这张是 %1$s。</string>
+	<string name="photo_crop_panorama">裁剪为 2 : 1</string>
 	<string name="photo_one_panorama">一张全景图</string>
 	<string name="photo_six_pictures">六张图片</string>
 	<string name="photo_seen">将要添加的图片</string>
 	<string name="photo_added">已添加到第 %1$d 行：%2$s %3$s</string>
+	<string name="photo_min">比图片小时</string>
+	<string name="photo_mag">比图片大时</string>
+	<string name="photo_edge_across">超出左右边缘</string>
+	<string name="photo_edge_down">超出上下边缘</string>
+	<string-array name="photo_min_names">
+		<item>平滑</item>
+		<item>清晰像素</item>
+		<item>平滑，混合 mipmap</item>
+		<item>平滑，最近 mipmap</item>
+		<item>清晰像素，混合 mipmap</item>
+		<item>清晰像素，最近 mipmap</item>
+	</string-array>
+	<string-array name="photo_mag_names">
+		<item>平滑</item>
+		<item>清晰像素</item>
+	</string-array>
+	<string-array name="photo_edge_names">
+		<item>停在边缘</item>
+		<item>重复</item>
+		<item>镜像</item>
+	</string-array>
 </resources>

@@ -52,9 +52,10 @@ public final class PhotoModel extends ViewModel {
 	/** Null while it is read, and where it cannot be. */
 	@Nullable
 	Photo photo;
-	/** What it looks like, once {@link #look} brought it. */
+	/** What {@link #look} brought last: a scene, or all of the photo. */
 	@Nullable
 	Bitmap seen;
+	boolean seenAround;
 	/** What did not work, in the user's words. */
 	@Nullable
 	String problem;
@@ -70,7 +71,7 @@ public final class PhotoModel extends ViewModel {
 	private final CancellationSignal gone = new CancellationSignal();
 	private CancellationSignal looking = new CancellationSignal();
 	private CancellationSignal adding;
-	private Boolean shown;
+	private Photo.Wish shown;
 	private boolean started;
 	private Context context;
 	private String key;
@@ -169,21 +170,30 @@ public final class PhotoModel extends ViewModel {
 		return photo.plan(wish, most[wish.around() ? 1 : 0]);
 	}
 
-	/** Bring all of the photo, flat or as a scene, into {@link #seen}. */
-	void look(boolean around) {
-		if (shown != null && shown == around) {
+	/**
+	 * Bring all of the photo into {@link #seen}, or the scene of a wish that
+	 * goes around.
+	 */
+	void look(@NonNull Photo.Wish wish) {
+		// Of the faces one is seen, half as high as wide.
+		Photo.Wish look = wish.around()
+				? new Photo.Wish(wish.cut(), true, SEEN / 2)
+				: new Photo.Wish(null, false, SEEN);
+		if (look.equals(shown)) {
 			return;
 		}
-		shown = around;
+		shown = look;
+		problem = null;
 		looking.cancel();
 		CancellationSignal cancel = looking = new CancellationSignal();
-		Photo.Plan plan = plan(new Photo.Wish(null, around,
-				// Of the faces one is seen, half as high as wide.
-				around ? SEEN / 2 : SEEN));
+		Photo.Plan plan = plan(look);
 		work(cancel, () -> {
 			Bitmap bitmap = opened.preview(plan, cancel);
-			return around ? ahead(bitmap) : bitmap;
-		}, bitmap -> seen = bitmap);
+			return look.around() ? ahead(bitmap) : bitmap;
+		}, bitmap -> {
+			seen = bitmap;
+			seenAround = look.around();
+		});
 	}
 
 	// What one sees inside, looking to -Z, the last face of the strip: its

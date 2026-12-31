@@ -40,12 +40,91 @@
 			app:iconGravity="textStart" />
 	</de.markusfisch.android.shadereditor.widget.Choices>
 
+	<LinearLayout
+		android:id="@+id/photo_crop"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:background="?attr/selectableItemBackground"
+		android:clickable="true"
+		android:focusable="true"
+		android:gravity="center_vertical"
+		android:minHeight="@dimen/se_row_height"
+		android:orientation="horizontal"
+		android:paddingHorizontal="@dimen/se_margin_sheet">
+
+		<ImageView
+			android:layout_width="24dp"
+			android:layout_height="24dp"
+			android:importantForAccessibility="no"
+			app:srcCompat="@drawable/ic_crop"
+			app:tint="?attr/colorOnSurfaceVariant" />
+
+		<TextView
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="@dimen/se_margin_screen"
+			android:layout_weight="1"
+			android:text="@string/photo_crop"
+			android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+		<TextView
+			android:id="@+id/photo_cropped"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="8dp"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant" />
+
+		<ImageView
+			android:layout_width="24dp"
+			android:layout_height="24dp"
+			android:layout_marginStart="8dp"
+			android:importantForAccessibility="no"
+			app:srcCompat="@drawable/ic_chevron_right"
+			app:tint="?attr/colorOnSurfaceVariant" />
+	</LinearLayout>
+
+	<LinearLayout
+		android:id="@+id/photo_sampling"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:background="?attr/selectableItemBackground"
+		android:clickable="true"
+		android:focusable="true"
+		android:gravity="center_vertical"
+		android:minHeight="@dimen/se_row_height"
+		android:orientation="horizontal"
+		android:paddingHorizontal="@dimen/se_margin_sheet">
+
+		<ImageView
+			android:layout_width="24dp"
+			android:layout_height="24dp"
+			android:importantForAccessibility="no"
+			app:srcCompat="@drawable/ic_tune"
+			app:tint="?attr/colorOnSurfaceVariant" />
+
+		<TextView
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="@dimen/se_margin_screen"
+			android:layout_weight="1"
+			android:text="@string/photo_sampling"
+			android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+		<ImageView
+			android:layout_width="24dp"
+			android:layout_height="24dp"
+			android:layout_marginStart="8dp"
+			android:importantForAccessibility="no"
+			app:srcCompat="@drawable/ic_chevron_right"
+			app:tint="?attr/colorOnSurfaceVariant" />
+	</LinearLayout>
+
 	<com.google.android.material.textfield.TextInputLayout
 		android:id="@+id/photo_name_layout"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:layout_marginHorizontal="@dimen/se_margin_sheet"
-		android:layout_marginTop="4dp"
 		android:hint="@string/photo_name">
 
 		<com.google.android.material.textfield.TextInputEditText
