@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.hardware;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
@@ -14,6 +13,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAudioManager;
+import org.robolectric.shadows.ShadowAudioTrack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,11 +34,19 @@ public class LoudspeakerTest {
 	// Android 6 fills all of it, later ones only what gaps ask for.
 	@Test
 	@Config(sdk = 23)
-	public void aPatientOneHoldsFourTimesAsMuch() {
-		var speaker = loudspeaker.open(lost::add);
-		var patient = loudspeaker.patient().open(lost::add);
-		assertNotEquals(0, speaker.buffer());
-		assertEquals(4 * speaker.buffer(), patient.buffer());
+	public void aPatientOneHoldsFourTimesAsMuchUpToAQuarterOfASecond() {
+		int most = loudspeaker.rate() / 4;
+		assertPatient(4 * 2052, 2052);
+		assertPatient(most, most / 2);
+		// As of Bluetooth, on Android 6.
+		assertPatient(most, 11152);
+		assertPatient(20000, 20000);
+	}
+
+	private void assertPatient(int pairs, int least) {
+		ShadowAudioTrack.setMinBufferSize(4 * least);
+		assertEquals(least, loudspeaker.open(lost::add).buffer());
+		assertEquals(pairs, loudspeaker.patient().open(lost::add).buffer());
 	}
 
 	// A call has it, or an app that shares it with none.

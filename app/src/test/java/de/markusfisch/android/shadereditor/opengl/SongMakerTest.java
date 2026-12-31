@@ -172,6 +172,7 @@ public class SongMakerTest {
 		volatile Song.Unplayable refuses;
 		volatile boolean busy;
 		volatile long micros;
+		volatile boolean patient;
 
 		@NonNull
 		@Override
@@ -215,6 +216,13 @@ public class SongMakerTest {
 		@NonNull
 		@Override
 		public SoundPlayer.Speaker open(@NonNull Consumer<Loss> lost) {
+			return this;
+		}
+
+		@NonNull
+		@Override
+		public SoundPlayer.Opener patient() {
+			patient = true;
 			return this;
 		}
 
@@ -388,6 +396,12 @@ public class SongMakerTest {
 		for (var value : values) {
 			assertTrue(problem.message(), problem.message().contains(value));
 		}
+	}
+
+	@Test
+	public void theLoudspeakerHoldsItLonger() {
+		hear("");
+		assertTrue(host.patient);
 	}
 
 	@Test

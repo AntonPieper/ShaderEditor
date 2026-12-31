@@ -18,32 +18,27 @@ import androidx.core.util.Consumer;
 // and with the shortest way its Android has. While one is open, the app
 // has the audio focus: other music stops.
 public final class Loudspeaker implements SoundPlayer.Opener {
-	// How many times the least buffer a patient one has: about 0.2 s where
-	// that is 46 ms. From Android 7 on it is only as much of it as gaps ask
-	// for.
-	private static final int PATIENT = 4;
-
 	private final AudioManager manager;
 	private final int rate;
-	private final int length;
+	private final boolean patient;
 
 	public Loudspeaker(@NonNull Context context) {
 		manager = (AudioManager) context.getSystemService(
 				Context.AUDIO_SERVICE);
 		rate = rate(context);
-		length = 1;
+		patient = false;
 	}
 
-	private Loudspeaker(@NonNull Loudspeaker other, int length) {
+	private Loudspeaker(@NonNull Loudspeaker other) {
 		manager = other.manager;
 		rate = other.rate;
-		this.length = length;
+		patient = true;
 	}
 
 	@NonNull
 	@Override
 	public SoundPlayer.Opener patient() {
-		return new Loudspeaker(this, PATIENT);
+		return new Loudspeaker(this);
 	}
 
 	// The samples a second of all sound: the phone's own, if its
@@ -94,9 +89,7 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 						.setSampleRate(rate)
 						.setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
 						.build())
-				.setBufferSizeInBytes(length * AudioTrack.getMinBufferSize(rate,
-						AudioFormat.CHANNEL_OUT_STEREO,
-						AudioFormat.ENCODING_PCM_16BIT));
+				.setBufferSizeInBytes(bytes());
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 			builder.setPerformanceMode(
 					AudioTrack.PERFORMANCE_MODE_LOW_LATENCY);
@@ -104,6 +97,18 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 			attributes.setFlags(AudioAttributes.FLAG_LOW_LATENCY);
 		}
 		return builder.setAudioAttributes(attributes.build()).build();
+	}
+
+	// The least there is, or for a patient one four times that, but no more
+	// than a quarter of a second (of 4 bytes a pair) unless the least is:
+	// Bluetooth's is long already, and SoundPlayer knows only the last half
+	// second it wrote. From Android 7 on this is the room, of which only as
+	// much is filled as gaps ask for.
+	private int bytes() {
+		int least = AudioTrack.getMinBufferSize(rate,
+				AudioFormat.CHANNEL_OUT_STEREO,
+				AudioFormat.ENCODING_PCM_16BIT);
+		return patient ? Math.max(least, Math.min(4 * least, rate)) : least;
 	}
 
 	private static int property(@NonNull AudioManager manager,
