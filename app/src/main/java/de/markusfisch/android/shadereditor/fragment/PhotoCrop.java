@@ -144,11 +144,12 @@ public final class PhotoCrop extends DialogFragment {
 	}
 
 	// The photo as it is turned, with cut in the frame. One made for the
-	// screen before the phone was turned keeps its shape.
+	// screen before the phone was turned keeps its shape; the other shapes
+	// are exact, which a part measured on the preview is not.
 	private void lay(@Nullable RectF cut) {
 		frame.setImageBitmap(PhotoView.turned(sheet.model().seen, turn));
 		ratio = ratio();
-		if (cut != null) {
+		if (cut != null && shape() == Shape.SCREEN) {
 			Rect photo = photo();
 			double width = cut.width() * photo.width();
 			double height = cut.height() * photo.height();
