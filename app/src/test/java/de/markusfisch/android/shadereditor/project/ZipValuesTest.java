@@ -301,10 +301,80 @@ public class ZipValuesTest {
 				BuiltinNames.ALL);
 		write("Ink/main.frag", OWN + "// two\n");
 
-		assertEquals(with("0.5", OWN) + "// two\n", entries(list.write(
+		assertEquals(with("0.5", OWN) + "// one\n", entries(list.write(
 				List.of("Ink/x.txt"), temp.newFolder(), "Ink", null, null,
 				1f, "1", 1794751402000L, () -> true, BuiltinNames.ALL))
 				.get("Ink/main.frag"));
+	}
+
+	// Changed elsewhere while the list stands: the text is the one first
+	// read, and so are its numbers.
+	@Test
+	public void theNumbersAreThoseOfTheTextThatGoes() throws IOException {
+		write("Ink/main.frag", OWN);
+		write("Ink/x.txt", "x");
+		choose("Ink/main.frag", "Ink/main.frag", 0.5);
+		ShareList one = ShareList.of(new DirectoryProjectFiles(root),
+				ProjectPath.of("Ink"), null, null, Set.of(), numbers(),
+				BuiltinNames.ALL);
+		ShareList marked = ShareList.ofAll(new DirectoryProjectFiles(root),
+				List.of(ProjectPath.of("Ink/main.frag"),
+						ProjectPath.of("Ink/x.txt")), numbers(),
+				BuiltinNames.ALL);
+		write("Ink/main.frag", OWN.replace("0.25", "0.125"));
+
+		for (ShareList list : List.of(one, marked)) {
+			assertEquals(with("0.5", OWN), entries(list.write(
+					List.of("Ink/x.txt"), temp.newFolder(), "Ink", null, null,
+					1f, "1", 1794751402000L, () -> true, BuiltinNames.ALL))
+					.get("Ink/main.frag"));
+		}
+	}
+
+	// A picture hides no reader of a number, of a marked shader or another.
+	@Test
+	public void aPictureThatIsNotReadTakesNoNumber() throws IOException {
+		write("Ink/main.frag", "void main() {}\n");
+		write("Ink/a.frag", OWN);
+		write("Ink/z.frag", "#pragma se input \"p.png\"\n" +
+				"uniform sampler2D a;\n" + OWN);
+		write("Ink/p.png", "not read");
+		choose("Ink/a.frag", "Ink/a.frag", 0.5);
+		ProjectStore full = withoutPictures(new DirectoryProjectFiles(root),
+				ProjectFiles.NO_MEMORY);
+
+		ShareList marked = ShareList.ofAll(full, List.of(
+				ProjectPath.of("Ink/a.frag"), ProjectPath.of("Ink/z.frag")),
+				numbers(), BuiltinNames.ALL);
+		assertEquals(with("0.5", OWN), new String(marked.needed().files()
+				.get("Ink/a.frag"), StandardCharsets.UTF_8));
+
+		ShareList folder = ShareList.of(full, ProjectPath.of("Ink"), null,
+				null, Set.of(), numbers(), BuiltinNames.ALL);
+		assertEquals(with("0.5", OWN), entries(folder.write(
+				List.of("Ink/a.frag", "Ink/z.frag"), temp.newFolder(), "Ink",
+				null, null, 1f, "1", 1794751402000L, () -> true,
+				BuiltinNames.ALL)).get("Ink/a.frag"));
+	}
+
+	// files, but no picture can be read.
+	private static ProjectStore withoutPictures(ProjectStore files,
+			Said why) {
+		return (ProjectStore) Proxy.newProxyInstance(
+				ProjectStore.class.getClassLoader(),
+				new Class<?>[]{ProjectStore.class}, (proxy, method, args) -> {
+			if (method.getName().equals("walk")) {
+				return proxy;
+			} else if (method.getName().equals("read") &&
+					args[0].toString().endsWith(".png")) {
+				return new ProjectFiles.Failed(why);
+			}
+			try {
+				return method.invoke(files, args);
+			} catch (InvocationTargetException e) {
+				throw e.getCause();
+			}
+		});
 	}
 
 	@Test
@@ -319,9 +389,10 @@ public class ZipValuesTest {
 				send("Ink", "Ink/x.txt").get("Ink/ink.glsl"));
 	}
 
-	// Nothing about another shader takes the shared one's number.
+	// Nothing about another shader takes the shared one's number. Another's
+	// own goes too, but where reading that shader itself fails.
 	@Test
-	public void noMemoryForAnothersPictureDropsOnlyTheOthers()
+	public void noMemoryForAnothersPictureDropsNoSharedNumber()
 			throws IOException {
 		write("Ink/main.frag", OWN);
 		write("Ink/t.frag", OWN);
@@ -330,21 +401,7 @@ public class ZipValuesTest {
 		write("Ink/p.png", "not read");
 		choose("Ink/main.frag", "Ink/main.frag", 0.5);
 		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
-		ProjectStore full = (ProjectStore) Proxy.newProxyInstance(
-				ProjectStore.class.getClassLoader(),
-				new Class<?>[]{ProjectStore.class}, (proxy, method, args) -> {
-			if (method.getName().equals("walk")) {
-				return proxy;
-			} else if (method.getName().equals("read") &&
-					args[0].toString().endsWith(".png")) {
-				return new ProjectFiles.Failed(ProjectFiles.NO_MEMORY);
-			}
-			try {
-				return method.invoke(files, args);
-			} catch (InvocationTargetException e) {
-				throw e.getCause();
-			}
-		});
+		ProjectStore full = withoutPictures(files, ProjectFiles.NO_MEMORY);
 		for (int tuned = 0; tuned < 3; ++tuned) {
 			if (tuned == 1) {
 				choose("Ink/t.frag", "Ink/t.frag", 0.75);
@@ -359,7 +416,8 @@ public class ZipValuesTest {
 					1794751402000L, () -> true, BuiltinNames.ALL));
 
 			assertEquals(with("0.5", OWN), sent.get("Ink/main.frag"));
-			assertEquals(OWN, sent.get("Ink/t.frag"));
+			assertEquals(tuned == 1 ? with("0.75", OWN) : OWN,
+					sent.get("Ink/t.frag"));
 		}
 	}
 

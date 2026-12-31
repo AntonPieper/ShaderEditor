@@ -46,6 +46,14 @@
 	<string name="wallpaper">Шпалери</string>
 	<string name="save_battery">Економія батареї</string>
 	<string name="save_battery_summary">Зупинити при низькому заряді або економії батареї</string>
+	<string name="screensaver">Заставка</string>
+	<string name="same_as_wallpaper">Як на шпалерах</string>
+	<string name="same_as_wallpaper_named">Як на шпалерах: %s</string>
+	<string name="turn_on_in_android">Увімкнути в Android</string>
+	<string name="screensaver_on">Увімкнена</string>
+	<string name="screensaver_off">Вимкнена</string>
+	<string name="screensaver_changed_since">%s, відтоді змінено</string>
+	<string name="cannot_set_screensaver">Не вдалося задати заставку: %s</string>
 	<string name="sort_by_last_modification">Сортувати за датою останньої зміни</string>
 	<string name="no_shader_selected">Шейдер не вибрано</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
@@ -1896,6 +1904,9 @@
 	<string name="said_song_long">%1$s довший за %2$s хвилин, а звуковий файл не може бути довшим</string>
 	<string name="said_song_no_sound">Цей телефон не знаходить звуку в %1$s; назвіть файл MP3, M4A, OGG, WAV або FLAC</string>
 	<string name="said_song_no_codec">Цей телефон не може відтворити %1$s (%2$s); збережіть його як MP3 або M4A</string>
+	<string name="said_song_no_encoder">Цей телефон не може зменшити пісню; збережіть її як MP3 або M4A на іншому пристрої</string>
+	<string name="said_song_breaks_off">З %1$s можна прочитати лише %2$s із %3$s; файл обрізано, або його сховище більше недоступне</string>
+	<string name="said_song_not_smaller">Не вдалося зменшити пісню; закрийте інші програми, які відтворюють або записують звук, і повторіть спробу</string>
 	<string name="said_decode_no_memory">Не вдається декодувати %1$s: не вміщається в пам’ять</string>
 	<string name="said_decode_failed_says">Не вдається декодувати %1$s: %2$s</string>
 	<string name="said_not_an_image">Не вдається декодувати %1$s: це не PNG і не JPEG</string>

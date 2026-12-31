@@ -46,6 +46,14 @@
 	<string name="wallpaper">Wallpaper</string>
 	<string name="save_battery">Save battery</string>
 	<string name="save_battery_summary">Stop on low battery or Battery Saver</string>
+	<string name="screensaver">Screensaver</string>
+	<string name="same_as_wallpaper">Same as wallpaper</string>
+	<string name="same_as_wallpaper_named">Same as wallpaper: %s</string>
+	<string name="turn_on_in_android">Turn on in Android</string>
+	<string name="screensaver_on">On</string>
+	<string name="screensaver_off">Off</string>
+	<string name="screensaver_changed_since">%s, changed since</string>
+	<string name="cannot_set_screensaver">Cannot set the screensaver: %s</string>
 	<string name="sort_by_last_modification">Sort by last modification</string>
 	<string name="no_shader_selected">No shader selected</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
@@ -1815,6 +1823,9 @@
 	<string name="said_song_long">%1$s is longer than %2$s minutes, which is the most a sound file may last</string>
 	<string name="said_song_no_sound">This phone finds no sound in %1$s; name an MP3, M4A, OGG, WAV or FLAC file</string>
 	<string name="said_song_no_codec">This phone cannot play %1$s (%2$s); save it as MP3 or M4A</string>
+	<string name="said_song_no_encoder">This phone cannot make a song smaller; save it as MP3 or M4A on another device</string>
+	<string name="said_song_breaks_off">Only %2$s of the %3$s of %1$s can be read; the file is cut off, or its storage is gone</string>
+	<string name="said_song_not_smaller">The song could not be made smaller; close other apps that play or record, and try again</string>
 	<string name="said_decode_no_memory">Cannot decode %1$s, it does not fit into memory</string>
 	<string name="said_decode_failed_says">Cannot decode %1$s: %2$s</string>
 	<string name="said_not_an_image">Cannot decode %1$s, it is not a PNG or JPEG image</string>

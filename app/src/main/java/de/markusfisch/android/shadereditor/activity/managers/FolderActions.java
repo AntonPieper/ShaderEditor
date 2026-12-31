@@ -411,13 +411,20 @@ final class FolderActions {
 								? Naming.Note.NONE : naming.note(old, typed);
 						shown[0].note(line(note),
 								note == Naming.Note.VERTEX_LEFT
-										? ShaderLanguage.vertexOf(old) : name);
+										? ShaderLanguage.vertexOf(old) : name,
+								null);
 					}
 					asking[0] = name;
 					if (!folder && to != null && !name.equals(old) &&
 							problem == Naming.Problem.NONE &&
 							ShaderLanguage.passOf(name) != null) {
-						tellOlderPass(key, project, to, shown, asking);
+						// What is added stays said above it.
+						tellOlderPass(key, project, to, shown, asking,
+								naming.note(old, typed) ==
+										Naming.Note.ENDING_ADDED
+										? activity.getString(
+												R.string.nav_name_becomes, name)
+										: null);
 					}
 					return NewSheet.describe(activity, problem, name);
 				},
@@ -520,7 +527,7 @@ final class FolderActions {
 	private void tellOlderPass(@NonNull String key,
 			@NonNull OpenProject project, @NonNull ProjectPath vertex,
 			@NonNull RenameDialog.Shown[] shown,
-			@NonNull String[] asking) {
+			@NonNull String[] asking, @Nullable String above) {
 		ProjectFiles files = project.edited();
 		ProjectPath[] pass = {null};
 		projects.change(key, store -> {
@@ -531,7 +538,7 @@ final class FolderActions {
 			if (pass[0] != null &&
 					vertex.getFileName().equals(asking[0])) {
 				shown[0].note(R.string.nav_new_vertex_needs,
-						pass[0].getFileName());
+						pass[0].getFileName(), above);
 			}
 		});
 	}
