@@ -195,6 +195,53 @@ public class OpenProjectTest {
 		assertEquals(6, file.selection().head());
 	}
 
+	// The screen shows the file before the late carry lands, and a key is
+	// typed there.
+	@Test
+	public void aCaretThatComesLateDoesNotMoveWhatWasTypedOnTheScreen()
+			throws IOException {
+		OpenProject project = open();
+		Document text = waiting(project, "lib/noise", "one\n\n\ntwo\n");
+		text.type(7, 7, Text.of("a"));
+		project.forgetUpdate(path("lib/noise"));
+		project.left(path("lib/noise/.shadereditor-update/noise.glsl"));
+		ProjectPath path = path("lib/noise/noise.glsl");
+		project.load(path, ProjectStore.UNKNOWN, problem -> {
+			Document file = project.document(path);
+			file.type(0, 0, Text.of("x"));
+			file.select(1, 1);
+		});
+		settle();
+		Document file = project.document(path);
+		assertEquals("xone\n\n\ntawo\n", file.text().toString());
+		assertEquals(1, file.selection().head());
+	}
+
+	// The file's history brings a caret of its own, which the late one is to
+	// replace.
+	@Test
+	public void aCaretThatComesLateReplacesThatOfTheHistory()
+			throws IOException {
+		OpenProject project = open();
+		write("lib/noise/noise.glsl", "one\ntwo\nthree\nfour\n");
+		Document before = shown(project, "lib/noise/noise.glsl");
+		before.select(12, 12);
+		project.leftEditor();
+		project.flush(() -> {
+		});
+		settle();
+		project = open();
+		Document text = waiting(project, "lib/noise",
+				"one\ntwo\nthree\nfour\n");
+		text.type(5, 5, Text.of("a"));
+		text.select(6, 6);
+		project.forgetUpdate(path("lib/noise"));
+		project.left(path("lib/noise/.shadereditor-update/noise.glsl"));
+		settle();
+		assertEquals(6, project.document(path("lib/noise/noise.glsl"))
+				.selection().head());
+	}
+
 	// Its text is gone from storage and has nothing unsaved: showing another
 	// file lets go of it.
 	@Test
