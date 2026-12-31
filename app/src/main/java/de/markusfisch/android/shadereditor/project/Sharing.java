@@ -369,7 +369,8 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 	// store when it is written, so that memory holds one of them, and with
 	// numbers in it.
 	File write(ProjectStore store, Collection<String> more,
-			OwnNumbers numbers, ShareList.Wanted wanted, File shared, String name, String project,
+			OwnNumbers numbers, ShareList.Wanted wanted, File shared,
+			String name, String project,
 			LibrarySettings library, float quality, String app, long time)
 			throws IOException {
 		return write(store, more, numbers, wanted, shared, name, project,
@@ -377,7 +378,8 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 	}
 
 	private File write(ProjectStore store, Collection<String> more,
-			OwnNumbers numbers, ShareList.Wanted wanted, File shared, String name, String project,
+			OwnNumbers numbers, ShareList.Wanted wanted, File shared,
+			String name, String project,
 			LibrarySettings library, float quality, String app, long time,
 			SharedState.Outgoing state) throws IOException {
 		sweep(shared, time);

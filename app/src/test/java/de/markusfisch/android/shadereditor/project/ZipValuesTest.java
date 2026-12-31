@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 
 import org.junit.Before;
@@ -184,6 +185,133 @@ public class ZipValuesTest {
 		// A marked file as in a folder.
 		assertEquals(SIZE, entries(all("Sea/main.frag", "Sky/main.frag"))
 				.get("common/size.glsl"));
+	}
+
+	// A pass has a main of its own, but nobody runs it: it does not count
+	// against the shader that draws it.
+	@Test
+	public void markedShadersKeepWhatWasTunedInTheirPasses()
+			throws IOException {
+		write("Sea/main.frag", draws("wave.frag"));
+		write("Sea/wave.frag", OWN);
+		write("Sky/main.frag", draws("cloud.frag"));
+		write("Sky/cloud.frag", OWN);
+		choose("Sea/main.frag", "Sea/wave.frag", 0.5);
+		choose("Sky/main.frag", "Sky/cloud.frag", 0.75);
+
+		Map<String, String> sent = entries(all("Sea/main.frag",
+				"Sky/main.frag"));
+
+		assertEquals(with("0.5", OWN), sent.get("Sea/wave.frag"));
+		assertEquals(with("0.75", OWN), sent.get("Sky/cloud.frag"));
+	}
+
+	@Test
+	public void anotherShaderKeepsWhatWasTunedInItsPass() throws IOException {
+		write("Ink/main.frag", "void main() {}\n");
+		write("Ink/other.frag", draws("blur.frag"));
+		write("Ink/blur.frag", OWN);
+		write("Sea/main.frag", draws("wave.frag"));
+		write("Sea/wave.frag", OWN);
+		choose("Ink/other.frag", "Ink/blur.frag", 0.5);
+		choose("Sea/main.frag", "Sea/wave.frag", 0.75);
+
+		assertEquals(with("0.5", OWN), send("Ink", "Ink/other.frag",
+				"Ink/blur.frag").get("Ink/blur.frag"));
+		assertEquals(with("0.75", OWN), entries(all("Ink", "Sea"))
+				.get("Sea/wave.frag"));
+		// Tuned by itself too, it is somebody's shader, and they differ.
+		choose("Ink/blur.frag", "Ink/blur.frag", 1);
+		assertEquals(OWN, send("Ink", "Ink/other.frag", "Ink/blur.frag")
+				.get("Ink/blur.frag"));
+	}
+
+	@Test
+	public void markedShadersWinAndTwoThatDifferLeaveTheAuthors()
+			throws IOException {
+		write("Ink/size.glsl", SIZE);
+		write("Ink/a.frag", READS);
+		write("Ink/b.frag", READS);
+		write("Ink/c.frag", READS);
+		choose("Ink/a.frag", "Ink/size.glsl", 0.5);
+		choose("Ink/c.frag", "Ink/size.glsl", 1);
+
+		// c goes along in no list of marked files, so a alone decides.
+		assertEquals(with("0.5", SIZE),
+				entries(all("Ink/a.frag")).get("Ink/size.glsl"));
+		assertEquals(SIZE, entries(all("Ink/a.frag", "Ink/b.frag"))
+				.get("Ink/size.glsl"));
+		choose("Ink/b.frag", "Ink/size.glsl", 0.5);
+		assertEquals(with("0.5", SIZE), entries(all("Ink/a.frag",
+				"Ink/b.frag")).get("Ink/size.glsl"));
+		// A marked folder's shader does not count against them.
+		assertEquals(with("0.5", SIZE), entries(all("Ink/a.frag", "Ink"))
+				.get("Ink/size.glsl"));
+	}
+
+	@Test
+	public void noNumbersWithoutTheMemoryToKnowEveryReader()
+			throws IOException {
+		write("Ink/size.glsl", SIZE);
+		write("Ink/a.frag", READS);
+		write("Ink/z.frag", READS);
+		choose("Ink/a.frag", "Ink/size.glsl", 0.75);
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		ProjectFiles full = path -> path.toString().equals("Ink/z.frag")
+				? new ProjectFiles.Failed(ProjectFiles.NO_MEMORY)
+				: files.read(path);
+
+		assertEquals(SIZE, numbered(full, () -> true));
+		assertEquals(with("0.75", SIZE), numbered(path ->
+				path.toString().equals("Ink/z.frag") ? null
+						: files.read(path), () -> true));
+	}
+
+	@Test
+	public void whatIsNotWantedIsNotWalked() throws IOException {
+		write("Ink/size.glsl", SIZE);
+		write("Ink/a.frag", READS);
+		write("Ink/z.frag", "void main() {}\n");
+		choose("Ink/a.frag", "Ink/size.glsl", 0.75);
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		ProjectFiles watched = path -> {
+			assertFalse(path.toString().equals("Ink/z.frag"));
+			return files.read(path);
+		};
+
+		assertEquals(SIZE, numbered(watched, () -> false));
+	}
+
+	// A file changed elsewhere since the list: a number goes only into the
+	// bytes it was read from.
+	@Test
+	public void aNumberGoesIntoTheTextItWasReadFrom() throws IOException {
+		write("Ink/main.frag", OWN + "// one\n");
+		write("Ink/x.txt", "x");
+		choose("Ink/main.frag", "Ink/main.frag", 0.5);
+		ShareList list = ShareList.of(new DirectoryProjectFiles(root),
+				ProjectPath.of("Ink"), null, null, Set.of(), numbers(),
+				BuiltinNames.ALL);
+		write("Ink/main.frag", OWN + "// two\n");
+
+		assertEquals(with("0.5", OWN) + "// two\n", entries(list.write(
+				List.of("Ink/x.txt"), temp.newFolder(), "Ink", null, null,
+				1f, "1", 1794751402000L, () -> true, BuiltinNames.ALL))
+				.get("Ink/main.frag"));
+	}
+
+	// Ink/size.glsl as among Ink/a.frag and Ink/z.frag.
+	private String numbered(ProjectFiles files, ShareList.Wanted wanted) {
+		return new String(OwnNumbers.among(numbers(), files, Set.of(),
+				List.of("Ink/a.frag", "Ink/z.frag"), BuiltinNames.ALL, wanted)
+				.into(ProjectPath.of("Ink/size.glsl"),
+						SIZE.getBytes(StandardCharsets.UTF_8)),
+				StandardCharsets.UTF_8);
+	}
+
+	private static String draws(String pass) {
+		return "#pragma se input \"" + pass + "\"\nuniform sampler2D a;\n" +
+				"void main() {}\n";
 	}
 
 	// Sent with its other files at the paths of more.

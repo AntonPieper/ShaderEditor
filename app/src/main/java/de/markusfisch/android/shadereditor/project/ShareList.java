@@ -25,10 +25,11 @@ import java.util.TreeMap;
  *               has a line of its own and is not of its folder's
  * @param plain  needed as it was read
  * @param source of the numbers chosen, which depend on what goes along
+ * @param chosen the shaders that are shared, which win in what they read
  */
 public record ShareList(ProjectStore files, String folder, Sharing needed,
 		List<Line> needs, List<Line> others, Sharing plain,
-		OwnNumbers.Source source) {
+		OwnNumbers.Source source, Set<ProjectPath> chosen) {
 	/** The most bytes that are sent with chosen files: a mail takes less. */
 	public static final long MOST_BYTES = 100_000_000;
 	/** The most files; the archive keeps its own beside them. */
@@ -91,10 +92,12 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 		}
 		Sharing plain;
 		Sharing needed;
+		Set<ProjectPath> chosen = new HashSet<>();
 		if (entry != null && walk.exists(entry)) {
+			chosen.add(entry);
 			plain = Sharing.of(files, null, entry, builtins);
-			needed = plain.with(OwnNumbers.among(numbers, files, entry,
-					plain.files().keySet(), builtins));
+			// It reads all of it, and so wins in all of it.
+			needed = plain.with(numbers.of(files, entry));
 		} else {
 			plain = needed = new Sharing(entry, new TreeMap<>(), entry != null
 					? List.of(entry.toString()) : List.of());
@@ -121,7 +124,7 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 		}
 		return new ShareList(files, folder != null ? folder.toString() : "",
 				needed, needs(needed, in),
-				List.copyOf(others.values()), plain, numbers);
+				List.copyOf(others.values()), plain, numbers, chosen);
 	}
 
 	/**
@@ -135,12 +138,14 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 				new ArrayList<>());
 		Map<String, byte[]> more = new TreeMap<>();
 		ProjectStore walk = files.walk();
+		Set<ProjectPath> chosen = new HashSet<>();
 		for (ProjectPath path : paths) {
 			if (walk.list(path) instanceof ProjectStore.Entries) {
 				Sharing.add(walk, path, more, needed.missing(), MOST_FILES,
 						null);
 			} else if (Naming.namesShader(path.getFileName()) &&
 					walk.exists(path)) {
+				chosen.add(path);
 				Sharing one = Sharing.of(files, null, path, builtins);
 				needed.files().putAll(one.files());
 				needed.missing().addAll(one.missing());
@@ -150,7 +155,7 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 		}
 		more.keySet().removeAll(needed.files().keySet());
 		ShareList list = new ShareList(files, "", needed, List.of(),
-				List.of(), needed, numbers);
+				List.of(), needed, numbers, chosen);
 		// What the shaders in the folders read elsewhere.
 		for (String path : list.lacks(more.keySet(), builtins, () -> true)) {
 			if (walk.exists(ProjectPath.of(path))) {
@@ -166,9 +171,9 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 		Set<String> going = new LinkedHashSet<>(needed.files().keySet());
 		going.addAll(more.keySet());
 		return new ShareList(files, "", needed.with(OwnNumbers.among(numbers,
-				files, null, going, builtins)), List.of(), List.of(
-				new Line("", new ArrayList<>(more.keySet()), true,
-						ProjectStore.UNKNOWN, null)), needed, numbers);
+				files, chosen, going, builtins, () -> true)), List.of(),
+				List.of(new Line("", new ArrayList<>(more.keySet()), true,
+						ProjectStore.UNKNOWN, null)), needed, numbers, chosen);
 	}
 
 	// The shader of the project in, null where it is none or names none.
@@ -341,8 +346,8 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 			throws IOException {
 		Set<String> going = new LinkedHashSet<>(plain.files().keySet());
 		going.addAll(more);
-		OwnNumbers numbers = OwnNumbers.among(source, files, plain.entry(),
-				going, builtins);
+		OwnNumbers numbers = OwnNumbers.among(source, files, chosen, going,
+				builtins, wanted);
 		return plain.with(numbers).write(files.walk(), more, numbers, wanted,
 				shared, name, project, library, quality, app, time);
 	}

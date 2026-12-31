@@ -4,7 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,88 +78,117 @@ public final class OwnNumbers {
 	}
 
 	/**
-	 * The numbers of what leaves with the files going (SPEC 3.3 rule 7):
-	 * those of entry, null for none, and those of any other shader among
-	 * them in a file whose readers among them all have the same. A shader's
-	 * readers are what its build reads, so nothing more is walked, and
-	 * nothing at all where no other shader has a value.
+	 * The numbers of what leaves with the files going (SPEC 3.3 rule 7).
+	 * A number is written where every shader that reads its file shows it;
+	 * where shared ones read it, those alone count. A file another shader
+	 * draws as a pass is no reader of its own, unless it is shared or has
+	 * something chosen. A shader reads what its build reads, so nothing
+	 * more is walked, and nothing at all where only the one shared shader
+	 * has a value. None at all without the memory to know every reader, or
+	 * once that is not wanted.
 	 */
 	static OwnNumbers among(Source source, ProjectFiles files,
-			ProjectPath entry, Collection<String> going, Builtins builtins) {
-		OwnNumbers own = entry != null ? source.of(files, entry) : NONE;
-		Map<ProjectPath, OwnNumbers> others = new LinkedHashMap<>();
-		List<ProjectPath> shaders = new ArrayList<>();
+			Set<ProjectPath> shared, Collection<String> going,
+			Builtins builtins, ShareList.Wanted wanted) {
+		Map<ProjectPath, OwnNumbers> numbers = new LinkedHashMap<>();
+		List<ProjectPath> tuned = new ArrayList<>();
 		for (String name : going) {
-			if (!Naming.namesShader(name) ||
-					!ProjectPath.parse(name).isSuccess()) {
-				continue;
-			}
-			ProjectPath path = ProjectPath.of(name);
-			shaders.add(path);
-			OwnNumbers numbers = path.equals(entry) ? NONE
-					: source.of(files, path);
-			if (!numbers.values.isEmpty()) {
-				others.put(path, numbers);
-			}
-		}
-		if (others.isEmpty()) {
-			return own;
-		}
-		// Each file is read once, however many shaders read it.
-		ProjectLimits all = ProjectLimits.DEFAULT;
-		CapturedFiles read = new CapturedFiles(files, new ProjectLimits(
-				all.includeDepth(), all.sourceBytes(), all.includeExpansions(),
-				Integer.MAX_VALUE, all.imagePixels()));
-		Map<ProjectPath, List<OwnNumbers>> readers = new HashMap<>();
-		for (ProjectPath shader : shaders) {
-			if (!(read.read(shader) instanceof ProjectFiles.Content content)) {
-				continue;
-			}
-			String text = SourceText.decode(content.bytes());
-			if (text == null || !EditorLanguage.runnable(
-					ShaderLanguage.of(shader.toString()), Text.of(text))) {
-				continue;
-			}
-			OwnNumbers numbers = shader.equals(entry) ? own
-					: others.containsKey(shader)
-					? others.get(shader) : NONE;
-			for (SourceAssembly.Dependency used :
-					Sharing.read(read, shader, builtins).dependencies()) {
-				if (!used.marks()) {
-					List<OwnNumbers> of = readers.get(used.path());
-					if (of == null) {
-						readers.put(used.path(), of = new ArrayList<>());
-					}
-					of.add(numbers);
+			if (Naming.namesShader(name) &&
+					ProjectPath.parse(name).isSuccess()) {
+				ProjectPath path = ProjectPath.of(name);
+				numbers.put(path, source.of(files, path));
+				if (!numbers.get(path).values.isEmpty()) {
+					tuned.add(path);
 				}
 			}
 		}
-		List<Control> controls = new ArrayList<>(own.controls);
-		Map<Control.Key, double[]> values = new HashMap<>(own.values);
-		Map<ProjectPath, ProjectFiles.Content> texts = new HashMap<>(own.read);
-		for (OwnNumbers other : others.values()) {
-			for (Control control : other.controls) {
-				double[] value = other.values.get(control.key());
+		if (tuned.isEmpty()) {
+			return NONE;
+		} else if (shared.size() == 1 && tuned.size() == 1 &&
+				shared.contains(tuned.get(0))) {
+			return numbers.get(tuned.get(0));
+		}
+		ProjectFiles walk = files.walk();
+		Map<ProjectPath, Set<ProjectPath>> reads = new LinkedHashMap<>();
+		for (ProjectPath shader : numbers.keySet()) {
+			if (!wanted.still()) {
+				return NONE;
+			}
+			// One shader's files are held at a time.
+			CapturedFiles read = Sharing.read(walk, shader, builtins);
+			Set<ProjectPath> used = new HashSet<>();
+			for (SourceAssembly.Dependency one : read.dependencies()) {
+				if (ProjectFiles.isNoMemory(read.read(one.path()))) {
+					return NONE;
+				}
+				if (!one.marks()) {
+					used.add(one.path());
+				}
+			}
+			ProjectFiles.Content content = read.contents().get(shader);
+			String text = content != null
+					? SourceText.decode(content.bytes()) : null;
+			if (text != null && (EditorLanguage.runnable(
+					ShaderLanguage.of(shader.toString()), Text.of(text)) ||
+					shared.contains(shader) && tuned.contains(shader))) {
+				reads.put(shader, used);
+			}
+		}
+		Set<ProjectPath> drawn = new HashSet<>();
+		for (Map.Entry<ProjectPath, Set<ProjectPath>> one : reads.entrySet()) {
+			for (ProjectPath used : one.getValue()) {
+				if (!used.equals(one.getKey()) && reads.containsKey(used)) {
+					drawn.add(used);
+				}
+			}
+		}
+		Map<ProjectPath, List<ProjectPath>> readers = new HashMap<>();
+		for (Map.Entry<ProjectPath, Set<ProjectPath>> one : reads.entrySet()) {
+			ProjectPath shader = one.getKey();
+			if (drawn.contains(shader) && !shared.contains(shader) &&
+					!tuned.contains(shader)) {
+				continue;
+			}
+			for (ProjectPath used : one.getValue()) {
+				List<ProjectPath> of = readers.get(used);
+				if (of == null) {
+					readers.put(used, of = new ArrayList<>());
+				}
+				of.add(shader);
+			}
+		}
+		List<Control> controls = new ArrayList<>();
+		Map<Control.Key, double[]> values = new HashMap<>();
+		Map<ProjectPath, ProjectFiles.Content> texts = new HashMap<>();
+		for (ProjectPath shader : tuned) {
+			OwnNumbers own = numbers.get(shader);
+			for (Control control : own.controls) {
+				double[] value = own.values.get(control.key());
 				if (value != null && !values.containsKey(control.key()) &&
-						agree(readers.get(control.file()), control, value)) {
+						agree(readers.get(control.file()), shared, numbers,
+								control, value)) {
 					controls.add(control);
 					values.put(control.key(), value);
-					texts.put(control.file(), other.read.get(control.file()));
+					texts.put(control.file(), own.read.get(control.file()));
 				}
 			}
 		}
 		return new OwnNumbers(controls, values, texts);
 	}
 
-	// Whether every reader shows value: one without has the author's.
-	private static boolean agree(List<OwnNumbers> readers, Control control,
-			double[] value) {
+	// Whether every reader that counts shows value: one without has the
+	// author's.
+	private static boolean agree(List<ProjectPath> readers,
+			Set<ProjectPath> shared, Map<ProjectPath, OwnNumbers> numbers,
+			Control control, double[] value) {
 		if (readers == null) {
 			return false;
 		}
-		for (OwnNumbers reader : readers) {
-			if (!Arrays.equals(control.safe(reader.values.get(control.key())),
-					control.safe(value))) {
+		boolean byShared = !Collections.disjoint(readers, shared);
+		for (ProjectPath reader : readers) {
+			if ((!byShared || shared.contains(reader)) && !Arrays.equals(
+					control.safe(numbers.get(reader).values
+							.get(control.key())), control.safe(value))) {
 				return false;
 			}
 		}

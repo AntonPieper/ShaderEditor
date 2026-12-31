@@ -532,22 +532,26 @@ public final class Projects {
 		return problem;
 	}
 
-	// What every shader of the folder of id but entry has chosen, for a
-	// copy of all of it, whose text has only entry's.
-	private Map<ProjectPath, Map<Control.Key, double[]>> others(String id,
-			ProjectFiles files, ProjectPath entry, Builtins builtins) {
-		Map<ProjectPath, Map<Control.Key, double[]>> chosen =
-				new LinkedHashMap<>();
-		PictureStore store = id != null ? store(id) : null;
-		if (store != null) {
-			for (ProjectPath shader : ChosenValues.shaders(store, null)) {
-				if (!shader.equals(entry)) {
-					chosen.put(shader, OwnNumbers.of(store, files, shader,
-							false, Set.of(), builtins).values());
+	// A copy of all of the folder of id, entry at runs in library, has only
+	// entry's numbers in its text: what every other shader chose is kept
+	// beside it. Returns why not, or null; the copy stands by then.
+	private Said keepOthers(String id, ProjectFiles files, ProjectPath entry,
+			Library library, ProjectPath runs, Builtins builtins) {
+		return guarded(() -> {
+			Map<ProjectPath, Map<Control.Key, double[]>> chosen =
+					new LinkedHashMap<>();
+			PictureStore store = store(id);
+			if (store != null) {
+				for (ProjectPath shader : ChosenValues.shaders(store, null)) {
+					if (!shader.equals(entry)) {
+						chosen.put(shader, OwnNumbers.of(store, files, shader,
+								false, Set.of(), builtins).values());
+					}
 				}
 			}
-		}
-		return chosen;
+			return keepChosen(library.store(), library.files(),
+					under(entry, runs), chosen, builtins);
+		}, problem -> Said.of(Said.Kind.CHOSEN_NOT_KEPT));
 	}
 
 	// On the queue: what the shaders at and under from keep, for their
@@ -935,10 +939,8 @@ public final class Projects {
 					Said lost = keepStates(id, whole.entry(), library(), runs,
 							whole.zip() == null ? beside(whole.entry(), runs)
 									: under(whole.entry(), runs));
-					Said unchosen = whole.zip() == null ? null : keepChosen(
-							library().store(), library().files(),
-							under(whole.entry(), runs), others(id,
-									whole.zip(), whole.entry(), builtins),
+					Said unchosen = whole.zip() == null ? null : keepOthers(
+							id, whole.zip(), whole.entry(), library(), runs,
 							builtins);
 					return new Library.Created(runs,
 							lost != null ? lost : unchosen);
@@ -1008,10 +1010,8 @@ public final class Projects {
 					String id = moment.project().id();
 					Said lost = runs == null ? null : keepStates(id, entry,
 							library, runs, under(entry, runs));
-					Said unchosen = runs == null ? null : keepChosen(
-							library.store(), library.files(),
-							under(entry, runs), others(id, files(id), entry,
-									builtins), builtins);
+					Said unchosen = runs == null ? null : keepOthers(id,
+							files(id), entry, library, runs, builtins);
 					if (lost == null) {
 						lost = unchosen;
 					}
