@@ -468,6 +468,19 @@ public class UpdateMergeTest {
 		assertFalse(titles("Sun/main.frag").contains(compare));
 	}
 
+	// The text that waits is read-only, so it offered only the copy.
+	@Test
+	public void theMenuOfTheFileThatWaitsOffersToGoOn() throws IOException {
+		runsTheLibrary();
+		decide();
+		files().open(files().key(), ProjectPath.of("Sun/main.frag"), false);
+		shows("Sun/main.frag");
+		String goOn = screen.get().getString(R.string.library_go_on);
+		Screens.until("the tab", () -> row().contains(HIDDEN) ||
+				row().contains(FILE));
+		Screens.until("the act", () -> titles(HIDDEN).contains(goOn));
+	}
+
 	private List<String> titles(String path) {
 		Object rowFiles = ReflectionHelpers.getField(ReflectionHelpers.getField(
 				ReflectionHelpers.getField(ReflectionHelpers.getField(
@@ -968,6 +981,54 @@ public class UpdateMergeTest {
 				return false;
 			}
 		});
+	}
+
+	// The sheet after deciding is made anew: what was ticked stays.
+	@Test
+	public void theTickStaysOverDeciding() throws IOException {
+		Screens.until("the library", () -> files().key() != null);
+		compare();
+		untilSheet("Decide");
+		CompoundButton box = ShadowDialog.getLatestDialog()
+				.findViewById(R.id.library_keep);
+		boolean ticked = !box.isChecked();
+		box.performClick();
+		button(R.id.library_apply).performClick();
+		shows(HIDDEN);
+		Screens.until("the bar", this::bar);
+		press(R.id.merge_bar_yours);
+		press(R.id.merge_bar_next);
+		untilSheet("Update");
+		assertEquals(ticked, ((CompoundButton) ShadowDialog.getLatestDialog()
+				.findViewById(R.id.library_keep)).isChecked());
+	}
+
+	// Changed on the sheet of what waits, which is put away: it stays.
+	@Test
+	public void theTickStaysOverPuttingAway() throws IOException {
+		Screens.until("the library", () -> files().key() != null);
+		compare();
+		untilSheet("Decide");
+		button(R.id.library_apply).performClick();
+		shows(HIDDEN);
+		Screens.until("the bar", this::bar);
+		press(R.id.merge_bar_yours);
+		press(R.id.merge_bar_next);
+		untilSheet("Update");
+		CompoundButton box = ShadowDialog.getLatestDialog()
+				.findViewById(R.id.library_keep);
+		boolean ticked = !box.isChecked();
+		box.performClick();
+		ShadowDialog.getLatestDialog().cancel();
+		idle();
+		for (int i = 0; i < 40; ++i) {
+			pause();
+			idle();
+		}
+		compare();
+		untilSheet("Update");
+		assertEquals(ticked, ((CompoundButton) ShadowDialog.getLatestDialog()
+				.findViewById(R.id.library_keep)).isChecked());
 	}
 
 	@Test

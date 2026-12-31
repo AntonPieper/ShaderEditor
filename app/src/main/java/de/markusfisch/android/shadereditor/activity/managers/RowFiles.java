@@ -59,13 +59,14 @@ final class RowFiles {
 	/**
 	 * What storage says of a file: whether its folder takes changes,
 	 * whether it can be moved, whether it is one of the shader's own
-	 * folder, and the folder it is in where that is a copy of a library of
-	 * one's own, else null.
+	 * folder, the folder it is in where that is a copy of a library of
+	 * one's own, else null, and of a text of an update that waits the folder
+	 * it updates, else null; copy is that one then.
 	 */
 	record Can(boolean write, boolean movable, boolean own,
-			@Nullable ProjectPath copy) {
+			@Nullable ProjectPath copy, @Nullable ProjectPath waits) {
 		Can(boolean write, boolean movable, boolean own) {
-			this(write, movable, own, null);
+			this(write, movable, own, null, null);
 		}
 	}
 
@@ -507,9 +508,11 @@ final class RowFiles {
 						: ProjectPath.of(parent)).create();
 				writes.put(parent, write);
 			}
+			ProjectPath waits = HalfUpdate.copyOf(path);
 			cans.put(path, new Can(write, Choosing.movable(write, path,
 					() -> walk.offers(path)), isIn(folder, path),
-					copy(project, parent)));
+					copy(project, waits != null ? waits.toString() : parent),
+					waits));
 		}
 		return cans;
 	}

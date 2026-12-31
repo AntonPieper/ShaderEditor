@@ -21,4 +21,14 @@ public final class Mouse {
 		tile.setOnContextClickListener(v -> v.isLongClickable() &&
 				v.performLongClick());
 	}
+
+	/**
+	 * A row that was one of those leads nowhere now: it is no hand, and,
+	 * as one that hears the other button, is not tinted under the mouse.
+	 */
+	public static void offTile(@NonNull View row) {
+		ViewCompat.setPointerIcon(row, null);
+		row.setOnContextClickListener(null);
+		row.setContextClickable(false);
+	}
 }

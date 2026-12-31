@@ -1037,12 +1037,20 @@ public class NavigationDrawer implements ShaderList {
 			boolean isOpen, boolean alone) {
 		List<Act> file = new ArrayList<>();
 		List<List<Act>> groups = new ArrayList<>();
+		ProjectPath waits = can.waits();
+		if (waits != null) {
+			String key = project.id();
+			file.add(Act.goOn(activity, can.copy() != null,
+					() -> host.onCompareLibrary(key, waits.toString())));
+		}
 		if (!can.write()) {
 			// Nothing can be written beside it: the shader it is part of
 			// goes to the own shaders, the file with it.
 			if (can.own() || isOpen) {
 				file.add(Act.saveCopy(activity,
 						() -> host.onCopyElsewhere(path)));
+			}
+			if (!file.isEmpty()) {
 				groups.add(file);
 			}
 			return groups;
@@ -1067,7 +1075,7 @@ public class NavigationDrawer implements ShaderList {
 			file.add(Act.move(activity, null,
 					() -> move(key, project, path)));
 		}
-		if (can.copy() != null) {
+		if (can.copy() != null && waits == null) {
 			file.add(Act.compare(activity, () -> host.onCompareLibrary(key,
 					can.copy().toString())));
 		}
