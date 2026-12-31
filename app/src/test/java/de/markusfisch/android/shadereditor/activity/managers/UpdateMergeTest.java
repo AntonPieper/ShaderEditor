@@ -983,6 +983,26 @@ public class UpdateMergeTest {
 		});
 	}
 
+	// The sheet after deciding is made anew: what was ticked stays.
+	@Test
+	public void theTickStaysOverDeciding() throws IOException {
+		Screens.until("the library", () -> files().key() != null);
+		compare();
+		untilSheet("Decide");
+		CompoundButton box = ShadowDialog.getLatestDialog()
+				.findViewById(R.id.library_keep);
+		boolean ticked = !box.isChecked();
+		box.performClick();
+		button(R.id.library_apply).performClick();
+		shows(HIDDEN);
+		Screens.until("the bar", this::bar);
+		press(R.id.merge_bar_yours);
+		press(R.id.merge_bar_next);
+		untilSheet("Update");
+		assertEquals(ticked, ((CompoundButton) ShadowDialog.getLatestDialog()
+				.findViewById(R.id.library_keep)).isChecked());
+	}
+
 	@Test
 	public void aTurnKeepsTheThirdChoiceAndTheOldFilesAreKept()
 			throws IOException {

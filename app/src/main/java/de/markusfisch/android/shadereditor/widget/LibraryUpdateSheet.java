@@ -155,8 +155,12 @@ public final class LibraryUpdateSheet {
 		MaterialCheckBox keep = view.findViewById(R.id.library_keep);
 		keep.setSaveEnabled(false);
 		keep.setOnClickListener(v -> v.setTag(true));
-		keep.setChecked(was == null || compared.unknown() ||
-				!compared.yours().isEmpty());
+		HalfUpdate half = (compared.merge() != null
+				? compared.merge() : compared).half();
+		Boolean ticked = half != null ? half.keeps() : null;
+		keep.setTag(ticked != null ? true : null);
+		keep.setChecked(ticked != null ? ticked : was == null ||
+				compared.unknown() || !compared.yours().isEmpty());
 		dialog = LibrarySheet.dialog(context, view, title);
 		view.findViewById(R.id.library_cancel).setOnClickListener(v -> {
 			if (compared.canAbort()) {

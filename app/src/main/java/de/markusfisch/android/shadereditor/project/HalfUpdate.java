@@ -105,6 +105,8 @@ public final class HalfUpdate {
 	// All of it, as it is written; null: it is made then.
 	private byte[] zip;
 	private boolean begun;
+	// What the person ticked of keeping the old files, else null.
+	private Boolean keeps;
 
 	// theirs: the files of source as they were looked at, as one's own may
 	// change until this is written; null: they are read once needed.
@@ -223,6 +225,11 @@ public final class HalfUpdate {
 							Said.of(Said.Kind.UPDATE_DAMAGED));
 		}
 		half.begun = true;
+		byte[] keeps = ask(files, copy, updates ->
+				updates.read(copy, WaitingUpdates.KEEP));
+		if (keeps != null) {
+			half.keeps = Boolean.valueOf(text(keeps));
+		}
 		byte[] choices = ask(files, copy, updates ->
 				updates.read(copy, WaitingUpdates.CHOICES));
 		for (String line : choices != null ? text(choices).split("\n")
@@ -546,6 +553,21 @@ public final class HalfUpdate {
 		});
 		begun = true;
 		return written;
+	}
+
+	/** Whether the person ticked keeping the old files; null: neither. */
+	public Boolean keeps() {
+		return keeps;
+	}
+
+	/** Keep what the person ticked with what waits for copy. */
+	public static void keep(ProjectStore files, ProjectPath copy,
+			boolean keep) throws LibraryAdding.Refused {
+		ask(files, copy, updates -> {
+			updates.write(copy, WaitingUpdates.KEEP, String.valueOf(keep)
+					.getBytes(StandardCharsets.UTF_8));
+			return null;
+		});
 	}
 
 	/** Say what becomes of the file of clash, or, for null, nothing yet. */

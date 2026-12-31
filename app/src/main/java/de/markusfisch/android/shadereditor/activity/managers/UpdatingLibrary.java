@@ -66,6 +66,12 @@ final class UpdatingLibrary {
 				@NonNull String project,
 				@NonNull LibraryUpdateSheet.Chosen chosen);
 
+		/** What the person ticked of keeping the old files, else null. */
+		@Nullable
+		default Boolean keeps() {
+			return null;
+		}
+
 		/** Files of it are missing: it is compared in the same version too. */
 		boolean isHalf();
 
@@ -149,6 +155,16 @@ final class UpdatingLibrary {
 			return dialogs;
 		}
 
+		@Nullable
+		@Override
+		public Boolean keeps() {
+			if (!(dialog instanceof BottomSheetDialog)) {
+				return keep;
+			}
+			CompoundButton box = dialog.findViewById(R.id.library_keep);
+			return box.getTag() != null ? box.isChecked() : null;
+		}
+
 		void save(@NonNull Bundle state) {
 			if (copy == null) {
 				return;
@@ -160,11 +176,7 @@ final class UpdatingLibrary {
 					: null);
 			state.putBundle(CHOICE, dialog instanceof BottomSheetDialog
 					? dialog.onSaveInstanceState() : choice);
-			Boolean set = keep;
-			if (dialog instanceof BottomSheetDialog) {
-				CompoundButton box = dialog.findViewById(R.id.library_keep);
-				set = box.getTag() != null ? box.isChecked() : null;
-			}
+			Boolean set = keeps();
 			if (set != null) {
 				state.putBoolean(KEEP, set);
 			}
@@ -1013,9 +1025,13 @@ final class UpdatingLibrary {
 			@Nullable HalfUpdate.Choice choice, @NonNull Asker asker,
 			@NonNull Runnable done) {
 		List<ProjectPath> written = new ArrayList<>();
+		Boolean keep = asker.keeps();
 		change(key, compared.copy(), seen, store -> {
 			written.addAll(compared.half().write(store,
 					compared.take().clashes()));
+			if (keep != null) {
+				HalfUpdate.keep(store, compared.copy(), keep);
+			}
 			if (clash != null) {
 				HalfUpdate.choose(store, compared.copy(), clash.file(),
 						clash.yours(), choice);
