@@ -1230,7 +1230,7 @@ public class MainActivity extends AppCompatActivity {
 		int messageId = R.string.wallpaper_set;
 		if (!WallpaperManager.getInstance(this).isWallpaperSupported()) {
 			messageId = R.string.cannot_set_wallpaper;
-		} else if (!ShaderWallpaperService.isActive(this)) {
+		} else if (!ShaderWallpaperService.isAtHome(this)) {
 			Intent intent = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
 					.putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
 							new ComponentName(this, ShaderWallpaperService.class));

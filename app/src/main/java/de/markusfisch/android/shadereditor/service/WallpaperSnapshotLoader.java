@@ -27,7 +27,7 @@ import de.markusfisch.android.shadereditor.widget.ShaderView;
 // it; any other the shader of the database.
 final class WallpaperSnapshotLoader {
 	interface Host {
-		// Null once the wallpaper is gone.
+		// Null once the wallpaper is gone. Asked only to be given a snapshot.
 		@Nullable
 		ShaderView view();
 
@@ -42,8 +42,16 @@ final class WallpaperSnapshotLoader {
 			return WallpaperSnapshots.of(filesDir);
 		}
 
+		// Off the main thread: the GPU refused snapshot. True where what is
+		// to be shown is another now.
+		default boolean refuse(@NonNull File filesDir,
+				@NonNull WallpaperSnapshots.Snapshot snapshot) {
+			return snapshots(filesDir).reject(snapshot);
+		}
+
 		// Before another shader is shown.
-		void saveRuntime();
+		default void saveRuntime() {
+		}
 
 		// After the view was given a snapshot, or the database's shader:
 		// what it is, so that the same is told apart from another.
@@ -100,9 +108,9 @@ final class WallpaperSnapshotLoader {
 	/**
 	 * The engine settled a request: when it is the snapshot's and nothing
 	 * drew of it, the GPU's compiler refused it, which only the engine can
-	 * know. The snapshot installed before it takes its place for good, so
-	 * that the picture of the home screen is never worse after the process
-	 * ended than before.
+	 * know. The snapshot installed before it takes its place for good, or
+	 * what the host says, so that the picture is never worse after the
+	 * process ended than before.
 	 */
 	void settled(int request, boolean drew) {
 		WallpaperSnapshots.Snapshot snapshot = given;
@@ -114,8 +122,7 @@ final class WallpaperSnapshotLoader {
 			return;
 		}
 		LOADER.execute(() -> {
-			if (WallpaperSnapshots.of(context.getFilesDir())
-					.reject(snapshot)) {
+			if (host.refuse(context.getFilesDir(), snapshot)) {
 				mainHandler.post(this::load);
 			}
 		});
@@ -146,11 +153,15 @@ final class WallpaperSnapshotLoader {
 					? host.getWallpaperShader()
 					: null;
 			mainHandler.post(() -> {
-				ShaderView view = host.view();
-				if (view == null || request != this.request) {
+				if (request != this.request) {
 					return;
 				} else if (snapshot == null) {
 					host.setDatabaseShader(shader);
+					return;
+				}
+				ShaderView view = host.view();
+				if (view == null) {
+					return;
 				} else if (preparation.plan() == null) {
 					// What is shown stays; a build that failed is never what the wallpaper
 					// is set to.

@@ -221,7 +221,9 @@ public final class Library {
 				WallpaperSnapshots.follower(
 						new File(appFiles, "wallpaper")),
 				WallpaperSnapshots.follower(
-						new File(appFiles, "screensaver"))));
+						new File(appFiles, "screensaver")),
+				WallpaperSnapshots.follower(
+						new File(appFiles, "lockscreen"))));
 	}
 
 	/**
