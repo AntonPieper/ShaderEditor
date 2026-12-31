@@ -9,7 +9,11 @@ import static org.robolectric.util.ReflectionHelpers.ClassParameter.from;
 import android.app.Application;
 import android.content.Intent;
 import android.content.res.Resources;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+
+import com.google.android.material.slider.Slider;
 
 import org.junit.After;
 import org.junit.Before;
@@ -255,6 +259,105 @@ public class WallpaperControlsActivityTest {
 		assertEquals(TEXT.replace("0.5;", "0.75;"), copy());
 	}
 
+	private static final String HUM = """
+			#version 300 es
+			precision highp float;
+			#pragma se control min=0 max=1
+			const float LOUD = 0.5;
+			out vec4 c;
+			void main() {
+				c = vec4(LOUD);
+			}
+			""";
+
+	// A wallpaper is silent.
+	@Test
+	public void controlsOfTheSoundAloneOpenSettings() throws IOException {
+		wallpaper("#pragma se sound \"hum.frag\"\nvoid main() {}\n");
+		write(new File(file.getParentFile(), "hum.frag"), HUM);
+		assertEquals(1, controls().size());
+		install();
+		assertOpensSettings();
+	}
+
+	@Test
+	public void thoseOfTheSoundAreNotInThePanel() throws IOException {
+		wallpaper("#pragma se sound \"hum.frag\"\n" + TEXT);
+		write(new File(file.getParentFile(), "hum.frag"), HUM);
+		assertEquals(4, controls().size());
+		install();
+		open();
+		assertEquals(3, adjusting().controls().size());
+	}
+
+	// Android takes the window away after the screen was destroyed, and
+	// a finger on it lifts then: a number that needs a build has none.
+	@Test
+	public void backUnderAFingerEndsIt() throws IOException {
+		wallpaper("""
+				#pragma se control min=1 max=9
+				const int N = 3;
+				void main() {
+					float a[N];
+					a[0] = 1.0;
+					gl_FragColor = vec4(a[0]);
+				}
+				""");
+		install();
+		var before = projects.wallpaper().current();
+		open();
+		Screens.settle(screen.get());
+		View slider = slider(screen.get().findViewById(R.id.control_list));
+		View top = screen.get().getWindow().getDecorView();
+		int[] at = new int[2];
+		slider.getLocationInWindow(at);
+		for (int i = 5; i < 10; ++i) {
+			top.dispatchTouchEvent(MotionEvent.obtain(0, i, i == 5
+							? MotionEvent.ACTION_DOWN
+							: MotionEvent.ACTION_MOVE,
+					at[0] + slider.getWidth() * i / 10f,
+					at[1] + slider.getHeight() / 2f, 0));
+		}
+		assertTrue(value(0) != 3);
+		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		screen.pause().stop().destroy();
+		if (top.getParent() != null) {
+			screen.get().getWindowManager().removeViewImmediate(top);
+		}
+		assertEquals(before, projects.wallpaper().current());
+	}
+
+	private static View slider(View in) {
+		if (in instanceof ViewGroup group && !(in instanceof Slider)) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				View slider = slider(group.getChildAt(i));
+				if (slider != null) {
+					return slider;
+				}
+			}
+		}
+		return in instanceof Slider ? in : null;
+	}
+
+	// The new screen reads what is installed behind the one on its way.
+	@Test
+	public void aTurnRightAfterDoneShowsWhatWasInstalled()
+			throws IOException {
+		wallpaper(TEXT);
+		install();
+		open();
+		move(1, 0.75);
+		screen.get().findViewById(R.id.control_done).performClick();
+		screen.recreate();
+		shown();
+		assertEquals(TEXT.replace("0.5;", "0.75;"), copy());
+		assertEquals(0.75, value(1), 0);
+		assertFalse(adjusting().anyChanged());
+		move(1, 0.25);
+		done();
+		assertEquals(TEXT.replace("0.5;", "0.25;"), copy());
+	}
+
 	@Test
 	public void theReleaseOpensSettings() throws IOException {
 		wallpaper(TEXT);
@@ -314,6 +417,10 @@ public class WallpaperControlsActivityTest {
 				projects.library(), "folder");
 		file = new File(folder, MAIN.toString());
 		file.getParentFile().mkdirs();
+		write(file, text);
+	}
+
+	private static void write(File file, String text) throws IOException {
 		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
 	}
 

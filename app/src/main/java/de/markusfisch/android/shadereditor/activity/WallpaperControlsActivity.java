@@ -26,10 +26,12 @@ import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.service.StartedSnapshot;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.tuning.ControlValues;
+import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -50,9 +52,11 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 	private static final String TURNED = "turned";
 	private static final String TURNED_OF = "turned_of";
 
-	// The installed copy and its build, no plan where there is none.
+	// The installed copy, its build and the controls of its picture; first:
+	// the build that shows until they are uniforms.
 	private record Installed(@Nullable WallpaperSnapshots.Snapshot snapshot,
-			@Nullable Preparation author, @Nullable Preparation first) {
+			@Nullable Preparation author, @NonNull List<Control> controls,
+			@Nullable Preparation first) {
 	}
 
 	private final ExecutorService builds =
@@ -147,6 +151,11 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 	@Override
 	protected void onDestroy() {
 		super.onDestroy();
+		if (panel != null) {
+			// Before its window goes: a finger still on it lifts then, and
+			// would have its value built.
+			panel.close();
+		}
 		builds.shutdown();
 	}
 
@@ -204,12 +213,11 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 		WallpaperSnapshots.Snapshot before = shown;
 		Map<Control.Key, double[]> values = turned;
 		String of = turnedOf;
-		builds.execute(() -> {
-			Projects projects = new Projects(this);
-			projects.onLibrary(library -> read(projects.wallpaper()
-							.current(), before, values, of),
-					problem -> new Installed(null, null, null), this::show);
-		});
+		Projects projects = new Projects(this);
+		projects.onLibrary(library -> read(projects.wallpaper().current(),
+						before, values, of),
+				problem -> new Installed(null, null, List.of(), null),
+				this::show);
 	}
 
 	@NonNull
@@ -219,12 +227,12 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 			@NonNull Map<Control.Key, double[]> values, @Nullable String of) {
 		if (snapshot == null || before != null &&
 				snapshot.folder().equals(before.folder())) {
-			return new Installed(snapshot, null, null);
+			return new Installed(snapshot, null, List.of(), null);
 		}
 		Preparation author = Preparation.prepare(snapshot.files(),
 				snapshot.entry(), ProjectLimits.DEFAULT,
 				UniformTable.builtins());
-		return new Installed(snapshot, author,
+		return new Installed(snapshot, author, controls(snapshot, author),
 				snapshot.folder().getName().equals(of)
 						? ControlValues.prepare(author, snapshot.entry(),
 								values, UniformTable.builtins())
@@ -237,8 +245,8 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 				shown != null && snapshot.folder().equals(shown.folder())) {
 			return;
 		}
-		if (snapshot == null || installed.author().plan() == null ||
-				installed.author().plan().controls().isEmpty()) {
+		List<Control> controls = installed.controls();
+		if (controls.isEmpty()) {
 			// Back from the settings it would only lead there again.
 			if (shown == null) {
 				openSettings();
@@ -264,7 +272,6 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 		}
 		view.setPlan(installed.first(), snapshot.quality(), picture, null);
 		view.setFrameRateLimit(snapshot.frameRateLimit());
-		List<Control> controls = controls(snapshot, author);
 		adjusting = new Adjusting(host).runs(
 				new Adjusting.Shader(folder, snapshot.entry()), controls,
 				turned);
@@ -280,18 +287,35 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 	}
 
 	// As the author's values, those the copy has: the speed is beside it.
+	// None of its sound, which a wallpaper does not have.
 	@NonNull
 	private static List<Control> controls(
 			@NonNull WallpaperSnapshots.Snapshot snapshot,
 			@NonNull Preparation author) {
 		List<Control> controls = new ArrayList<>();
-		for (Control control : author.plan().controls()) {
-			controls.add(control.kind() == Control.Kind.SPEED
-					? control.withAuthor(control.safe(
-							new double[]{snapshot.speed()})[0])
-					: control);
+		RenderPlan plan = author.plan();
+		if (plan == null) {
+			return controls;
+		}
+		for (Control control : plan.controls()) {
+			if (isOfPicture(plan, control)) {
+				controls.add(control.kind() == Control.Kind.SPEED
+						? control.withAuthor(control.safe(
+								new double[]{snapshot.speed()})[0])
+						: control);
+			}
 		}
 		return controls;
+	}
+
+	private static boolean isOfPicture(@NonNull RenderPlan plan,
+			@NonNull Control control) {
+		for (RenderPlan.Program program : plan.programs()) {
+			if (TunedPreparation.reads(program, control.file())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// A main.frag is called as its folder is.
@@ -346,9 +370,7 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 			return;
 		}
 		installing = true;
-		WallpaperSnapshots.Snapshot of = shown;
-		Map<Control.Key, double[]> values = turned;
-		builds.execute(() -> new Projects(this).turnWallpaper(of, values,
+		new Projects(this).turnWallpaper(shown, turned,
 				UniformTable.builtins(), problem -> {
 			installing = false;
 			if (problem == null) {
@@ -358,7 +380,9 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 				Message.show(this, getString(
 						R.string.cannot_install_wallpaper,
 						SaidWords.of(this, problem)));
+				// Another may have been set meanwhile.
+				look();
 			}
-		}));
+		});
 	}
 }

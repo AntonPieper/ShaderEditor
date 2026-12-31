@@ -41,7 +41,7 @@ public final class WallpaperSnapshots {
 		 * writes nothing.
 		 */
 		public KeptStore kept() {
-			return store(folder);
+			return store(folder, KeptStore.FREE);
 		}
 
 		// The file at path as it was when the wallpaper was set.
@@ -93,9 +93,15 @@ public final class WallpaperSnapshots {
 	private static final Object PUBLISHING = new Object();
 
 	private final File root;
+	private final KeptStore.Full full;
 
 	public WallpaperSnapshots(File root) {
+		this(root, KeptStore.FREE);
+	}
+
+	WallpaperSnapshots(File root, KeptStore.Full full) {
 		this.root = root;
+		this.full = full;
 	}
 
 	public static WallpaperSnapshots of(File filesDir) {
@@ -179,8 +185,8 @@ public final class WallpaperSnapshots {
 	 * As {@link #touched}, for what preparation read of paths, which need
 	 * not be stored yet: reads, one of them is not what an install of it
 	 * now would write, with the numbers chosen for running. What was turned
-	 * over the wallpaper since is no difference. On the queue the projects
-	 * work on.
+	 * over the wallpaper since is no difference, nor is what it shows
+	 * already. On the queue the projects work on.
 	 */
 	public Touched differs(Preparation preparation,
 			java.util.Set<ProjectPath> paths, ProjectPath running,
@@ -197,15 +203,21 @@ public final class WallpaperSnapshots {
 			ProjectPath at = path.equals(installed.origin())
 					? installed.entry()
 					: path;
-			if (now != null && installed.asSet(at) instanceof
-					ProjectFiles.Content was && !SourceText.decode(
-							chosen.into(path, now.bytes()))
-							.equals(SourceText.decode(was.bytes()))) {
+			String text = now != null
+					? SourceText.decode(chosen.into(path, now.bytes()))
+					: null;
+			if (text != null && isOther(text, installed.asSet(at)) &&
+					isOther(text, installed.files().read(at))) {
 				return new Touched(true,
 						installed.origin().equals(running));
 			}
 		}
 		return new Touched(false, false);
+	}
+
+	private static boolean isOther(String text, ProjectFiles.Read file) {
+		return file instanceof ProjectFiles.Content content &&
+				!text.equals(SourceText.decode(content.bytes()));
 	}
 
 	/**
@@ -319,7 +331,7 @@ public final class WallpaperSnapshots {
 				now.frameRateLimit(), now.origin(), now.source(),
 				OwnNumbers.turned(preparation, values, now.speed()),
 				(to, entry) -> from.copyRunning(from.open(entry), to,
-						to.open(entry), file -> file), now);
+						to.open(entry), file -> file, true), now);
 	}
 
 	// turned: the one this is of with other values, or null.
@@ -339,7 +351,9 @@ public final class WallpaperSnapshots {
 		String[] names = root.list();
 		for (String name : names != null ? names : new String[0]) {
 			try {
-				number = Math.max(number, Integer.parseInt(name) + 1);
+				// Past what a process that was ended left of one, too.
+				number = Math.max(number, Integer.parseInt(
+						name.replace(KEPT, "").replace(SET, "")) + 1);
 			} catch (NumberFormatException e) {
 				// Not a snapshot.
 			}
@@ -376,7 +390,7 @@ public final class WallpaperSnapshots {
 		}
 		if (start != null) {
 			try {
-				start.keep(store(folder), entry);
+				start.keep(store(folder, full), entry);
 			} catch (java.io.IOException e) {
 				discard(folder);
 				return StoreProblem.said(e);
@@ -455,9 +469,9 @@ public final class WallpaperSnapshots {
 				: Said.of(Said.Kind.SNAPSHOT_NOT_REMOVED);
 	}
 
-	private static KeptStore store(File folder) {
+	private static KeptStore store(File folder, KeptStore.Full full) {
 		PictureStore store = Previews.store(new File(folder.getPath() + KEPT));
-		return new KeptStore(store.folder(), store);
+		return new KeptStore(store.folder(), store, full);
 	}
 
 	private static ProjectStore set(File folder) {
