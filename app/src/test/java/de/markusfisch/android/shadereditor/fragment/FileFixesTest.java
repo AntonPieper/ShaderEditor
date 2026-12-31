@@ -98,6 +98,50 @@ public class FileFixesTest {
 				quoted("#pragma se sound a b.frag /* the tune */"));
 	}
 
+	@Test
+	public void aFileThatNamesItselfIsWrittenAsSelf() {
+		assertEquals("#pragma se input self frame=previous // me",
+				selfed("#pragma se input \"main.frag\" frame=previous // me"));
+	}
+
+	private static String selfed(String line) {
+		Document document = new Document(Text.of(line + "\nvoid main() {}"));
+		Said said = Said.of(Said.Kind.READS_ITSELF_PREVIOUS, "main.frag");
+		FileFixes fixes = new FileFixes(RuntimeEnvironment.getApplication(),
+				new FileFixes.Host() {
+					@Override
+					public FileLinks links() {
+						return null;
+					}
+
+					@Override
+					public Said said(String message) {
+						return said;
+					}
+
+					@Override
+					public Document document() {
+						return document;
+					}
+				}, new CodeView.RowFix() {
+					@Override
+					public List<CodeView.Fix> fixes(int at,
+							List<String> messages) {
+						return List.of();
+					}
+
+					@Override
+					public void apply(int at, List<String> messages,
+							int index) {
+					}
+				});
+		List<String> messages = List.of(said.english());
+		assertEquals("Use self",
+				fixes.fixes(0, messages).get(0).spoken());
+		fixes.apply(0, messages, 0);
+		return document.text().line(0);
+	}
+
 	// The line after the fix that the row offers for it.
 	private static String quoted(String line) {
 		Document document = new Document(Text.of(line + "\nvoid main() {}"));

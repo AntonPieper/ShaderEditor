@@ -1929,8 +1929,8 @@
 	<string name="said_reads_silence">%1$s читає тишу, бо в %2$s немає звуку; назвіть його там через se sound \"Song.frag\"</string>
 	<string name="said_spelling">Написання se%1$s не підтримується, напишіть #pragma se %2$s</string>
 	<string name="said_before_se">Між #pragma і se %1$s не може бути нічого, пишіть директиву одразу після #pragma</string>
-	<string name="said_no_command">#pragma se потрібна команда: напишіть #pragma se input, pass, output, loop, control, draw, sound або ask</string>
-	<string name="said_unknown_command">Невідома команда se %1$s, є лише #pragma se input, pass, output, loop, control, draw, sound і ask</string>
+	<string name="said_no_command">#pragma se потрібна команда: напишіть #pragma se input, pass, output, loop, control, draw або sound</string>
+	<string name="said_unknown_command">Невідома команда se %1$s, є лише #pragma se input, pass, output, loop, control, draw і sound</string>
 	<string name="said_path_unclosed">У шляху немає закривальної лапки</string>
 	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, слова: %2$s, %3$s, %4$s, %5$s і %6$s; файл пишеться в лапках, \"%1$s\"</string>
 	<string name="said_axes">axes=%1$s: напишіть два з %2$s</string>

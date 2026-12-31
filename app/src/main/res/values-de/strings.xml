@@ -1851,8 +1851,8 @@
 	<string name="said_reads_silence">%1$s liest Stille, weil %2$s keinen Ton hat; nenne dort einen mit se sound \"Song.frag\"</string>
 	<string name="said_spelling">Die Schreibweise se%1$s wird nicht unterstützt, schreib #pragma se %2$s</string>
 	<string name="said_before_se">Zwischen #pragma und se %1$s darf nichts stehen, schreib die Host-Direktive direkt hinter #pragma</string>
-	<string name="said_no_command">#pragma se braucht einen Befehl: schreib #pragma se input, pass, output, loop, control, draw, sound oder ask</string>
-	<string name="said_unknown_command">Unbekannter Befehl se %1$s, es gibt nur #pragma se input, pass, output, loop, control, draw, sound und ask</string>
+	<string name="said_no_command">#pragma se braucht einen Befehl: schreib #pragma se input, pass, output, loop, control, draw oder sound</string>
+	<string name="said_unknown_command">Unbekannter Befehl se %1$s, es gibt nur #pragma se input, pass, output, loop, control, draw und sound</string>
 	<string name="said_path_unclosed">Beim Pfad fehlt das schließende Anführungszeichen</string>
 	<string name="said_unknown_source">Unbekannte Quelle %1$s in #pragma se input, die Wörter sind %2$s, %3$s, %4$s, %5$s und %6$s; eine Datei steht in Anführungszeichen, \"%1$s\"</string>
 	<string name="said_axes">axes=%1$s: Schreibe zwei von %2$s</string>

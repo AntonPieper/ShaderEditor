@@ -1929,8 +1929,8 @@
 	<string name="said_reads_silence">%1$s читает тишину, потому что у %2$s нет звука; назовите его там через se sound \"Song.frag\"</string>
 	<string name="said_spelling">Написание se%1$s не поддерживается, напишите #pragma se %2$s</string>
 	<string name="said_before_se">Между #pragma и se %1$s не может быть ничего, пишите директиву сразу после #pragma</string>
-	<string name="said_no_command">#pragma se нужна команда: напишите #pragma se input, pass, output, loop, control, draw, sound или ask</string>
-	<string name="said_unknown_command">Неизвестная команда se %1$s, есть только #pragma se input, pass, output, loop, control, draw, sound и ask</string>
+	<string name="said_no_command">#pragma se нужна команда: напишите #pragma se input, pass, output, loop, control, draw или sound</string>
+	<string name="said_unknown_command">Неизвестная команда se %1$s, есть только #pragma se input, pass, output, loop, control, draw и sound</string>
 	<string name="said_path_unclosed">У пути нет закрывающей кавычки</string>
 	<string name="said_unknown_source">Неизвестный источник %1$s в #pragma se input, слова: %2$s, %3$s, %4$s, %5$s и %6$s; файл пишется в кавычках, \"%1$s\"</string>
 	<string name="said_axes">axes=%1$s: напишите два из %2$s</string>

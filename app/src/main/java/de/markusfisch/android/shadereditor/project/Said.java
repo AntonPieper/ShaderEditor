@@ -709,10 +709,10 @@ public record Said(Kind kind, List<Object> values) {
 		BEFORE_SE("Nothing may stand between #pragma and se %1$s, write " +
 				"the host directive right after #pragma"),
 		NO_COMMAND("#pragma se needs a command, write #pragma se input, " +
-				"pass, output, loop, control, draw, sound or ask"),
+				"pass, output, loop, control, draw or sound"),
 		UNKNOWN_COMMAND("Unknown command se %1$s, only #pragma se " +
 				"input, pass, " +
-				"output, loop, control, draw, sound and ask exist"),
+				"output, loop, control, draw and sound exist"),
 		PATH_UNCLOSED("Path has no closing quote"),
 		UNKNOWN_SOURCE("Unknown source %1$s in #pragma se input, the " +
 				"words are " +

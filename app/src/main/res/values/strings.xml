@@ -1848,8 +1848,8 @@
 	<string name="said_reads_silence">%1$s reads silence, because %2$s has no sound; name one there with se sound \"Song.frag\"</string>
 	<string name="said_spelling">Unsupported spelling se%1$s, write #pragma se %2$s</string>
 	<string name="said_before_se">Nothing may stand between #pragma and se %1$s, write the host directive right after #pragma</string>
-	<string name="said_no_command">#pragma se needs a command, write #pragma se input, pass, output, loop, control, draw, sound or ask</string>
-	<string name="said_unknown_command">Unknown command se %1$s, only #pragma se input, pass, output, loop, control, draw, sound and ask exist</string>
+	<string name="said_no_command">#pragma se needs a command, write #pragma se input, pass, output, loop, control, draw or sound</string>
+	<string name="said_unknown_command">Unknown command se %1$s, only #pragma se input, pass, output, loop, control, draw and sound exist</string>
 	<string name="said_path_unclosed">Path has no closing quote</string>
 	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s, %4$s, %5$s and %6$s; write a file in quotes, \"%1$s\"</string>
 	<string name="said_axes">axes=%1$s: write two of %2$s</string>

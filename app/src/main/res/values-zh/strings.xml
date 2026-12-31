@@ -1793,8 +1793,8 @@
 	<string name="said_reads_silence">%1$s 读到的是静音，因为 %2$s 没有声音；请在其中用 se sound \"Song.frag\" 指定</string>
 	<string name="said_spelling">不支持写法 se%1$s，请写 #pragma se %2$s</string>
 	<string name="said_before_se">#pragma 和 se %1$s 之间不能有任何内容，请紧接 #pragma 写指令</string>
-	<string name="said_no_command">#pragma se 需要命令：请写 #pragma se input、pass、output、loop、control、draw、sound 或 ask</string>
-	<string name="said_unknown_command">未知命令 se %1$s，只有 #pragma se input、pass、output、loop、control、draw、sound 和 ask</string>
+	<string name="said_no_command">#pragma se 需要命令：请写 #pragma se input、pass、output、loop、control、draw 或 sound</string>
+	<string name="said_unknown_command">未知命令 se %1$s，只有 #pragma se input、pass、output、loop、control、draw 和 sound</string>
 	<string name="said_path_unclosed">路径缺少右引号</string>
 	<string name="said_unknown_source">#pragma se input 中的来源 %1$s 未知，可用的词有 %2$s、%3$s、%4$s、%5$s 和 %6$s；文件请用引号括起，\"%1$s\"</string>
 	<string name="said_axes">axes=%1$s：请从 %2$s 中写两个</string>
