@@ -200,6 +200,12 @@ public final class AppTextures {
 	// root, or why none.
 	static Placed place(ProjectStore target, String folder, String name,
 			byte[] bytes) {
+		return place(target, folder, name, " ", bytes);
+	}
+
+	// gap: what stands between the name and the number of a taken one.
+	static Placed place(ProjectStore target, String folder, String name,
+			String gap, byte[] bytes) {
 		ProjectPath in = folder.isEmpty()
 				? null
 				: ProjectPath.parse(folder).value();
@@ -217,7 +223,7 @@ public final class AppTextures {
 		}
 		Naming naming = new Naming(taken);
 		for (int n = 1; ; ++n) {
-			String base = n == 1 ? stem : stem + " " + n;
+			String base = n == 1 ? stem : stem + gap + n;
 			ProjectPath path = ProjectPath.parse((in == null ? "" : folder + "/") +
 					base + extension).value();
 			boolean free = naming.unused(base, extension)

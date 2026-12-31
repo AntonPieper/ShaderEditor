@@ -42,11 +42,17 @@ final class WallpaperSnapshotLoader {
 		// After the view was given a snapshot, or the database's shader:
 		// what it is, so that the same is told apart from another.
 		void onShaderSet(@NonNull String shader);
+
+		// The snapshot set cannot be shown. True when the host shows
+		// something else then, so that nobody has to be told.
+		default boolean showInstead() {
+			return false;
+		}
 	}
 
 	private static final String TAG = "ShaderWallpaper";
 	// Reads an installed snapshot off the main thread.
-	private static final Executor LOADER =
+	static final Executor LOADER =
 			Executors.newSingleThreadExecutor();
 
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -155,7 +161,7 @@ final class WallpaperSnapshotLoader {
 					Log.e(TAG, "snapshot: " + (left != null
 							? left
 							: preparation.diagnostics()));
-					if (!text.isEmpty()) {
+					if (!host.showInstead() && !text.isEmpty()) {
 						Toast.makeText(context, text, Toast.LENGTH_LONG)
 								.show();
 					}

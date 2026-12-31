@@ -412,7 +412,7 @@ final class SystemSources {
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			this.host = host;
 			this.sources = sources;
-			if (playback && !host.hasPlayback()) {
+			if (!(playback ? host.hasPlayback() : host.hasMicrophone())) {
 				return;
 			}
 			var listener = new MicInputListener(

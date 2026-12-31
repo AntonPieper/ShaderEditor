@@ -343,6 +343,11 @@ final class ContextEngineHost implements EngineHost {
 	}
 
 	@Override
+	public boolean hasMicrophone() {
+		return !(context instanceof ShaderView.AsScreensaver);
+	}
+
+	@Override
 	public float refreshRate() {
 		float refreshRate = 0f;
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
