@@ -802,8 +802,9 @@ final class UpdatingLibrary {
 				return;
 			}
 			if (!log[0].isUndo() && asker != null) {
-				asker.leave(key, copy);
+				// First: what is typed as the editor leaves goes along.
 				project.forgetUpdate(copy);
+				asker.leave(key, copy);
 			}
 			name(project, manifest, names[0] ? log[0] : null, (why, waits) ->
 					host.change(key, store -> {
@@ -1064,9 +1065,9 @@ final class UpdatingLibrary {
 		asker.ended();
 		change(key, copy, seen, store -> LibraryUpdate.abort(store, copy),
 				asker, project -> {
+			project.forgetUpdate(copy);
 			asker.leave(key, copy);
 			project.refresh(read -> {
-				project.forgetUpdate(copy);
 				host.changed(key);
 				host.release(project);
 			});

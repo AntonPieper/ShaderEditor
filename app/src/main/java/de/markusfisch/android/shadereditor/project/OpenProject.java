@@ -1154,11 +1154,6 @@ public final class OpenProject {
 		String after = LineMerge.typed(base != null ? base.toString() : null,
 				typed, to.document().text().toString());
 		edit(to.document(), after);
-		if (after.equals(typed)) {
-			// Typing goes on where it was.
-			to.document().select(document.selection().anchor(),
-					document.selection().head());
-		}
 		// Its journal is there before the other goes.
 		flush(to);
 		from.given();
@@ -1188,9 +1183,30 @@ public final class OpenProject {
 	/** The editor leaves path, or its screen ends. */
 	public void left(ProjectPath path) {
 		ProjectPath copy = HalfUpdate.copyOf(path);
-		if (copy != null && over.contains(copy)) {
-			carry(path);
+		if (copy == null || !over.contains(copy)) {
+			return;
 		}
+		carry(path);
+		Document from = document(path);
+		Document to = document(HalfUpdate.target(path));
+		if (from != null && to != null) {
+			// Typing goes on where it was.
+			String text = from.text().toString();
+			String there = to.text().toString();
+			to.select(LineMerge.place(text, there, from.selection().anchor()),
+					LineMerge.place(text, there, from.selection().head()));
+			keepPlace(HalfUpdate.target(path), scroll(path));
+		}
+	}
+
+	/**
+	 * Whether the text of an update at path is over and became the file at
+	 * to: what is typed in it until it is left is typed in that one.
+	 */
+	public boolean became(ProjectPath path, ProjectPath to) {
+		ProjectPath copy = HalfUpdate.copyOf(path);
+		return copy != null && over.contains(copy) &&
+				to.equals(HalfUpdate.target(path));
 	}
 
 	/**

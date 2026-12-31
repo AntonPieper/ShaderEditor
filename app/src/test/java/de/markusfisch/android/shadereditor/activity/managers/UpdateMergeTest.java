@@ -15,6 +15,8 @@ import android.content.DialogInterface;
 import android.graphics.Bitmap;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.widget.CompoundButton;
 import android.widget.TextView;
 
@@ -472,6 +474,97 @@ public class UpdateMergeTest {
 		assertFalse(row().contains(HIDDEN));
 	}
 
+	// A key at each task of the main thread, wherever the switch is just
+	// then, until the library's file is in the editor.
+	private String keysUntilItIsOver(InputConnection keyboard,
+			boolean composes) {
+		String keys = "";
+		long end = System.nanoTime() + 20_000_000_000L;
+		for (int task = 0; !shown(FILE); ++task) {
+			assertTrue("not shown", System.nanoTime() < end);
+			if (task < 20 || task % 20 == 0) {
+				keys = key(keyboard, keys, composes);
+			}
+			step();
+		}
+		return keys;
+	}
+
+	private static String key(InputConnection keyboard, String keys,
+			boolean composes) {
+		String key = String.valueOf((char) ('a' + keys.length() % 26));
+		if (composes) {
+			keyboard.setComposingText(keys + key, 1);
+		} else {
+			keyboard.commitText(key, 1);
+		}
+		return keys + key;
+	}
+
+	private String typedOver;
+	private int caret;
+
+	private InputConnection keyboardBefore(String word) {
+		typedOver = inEditor();
+		int at = caret = typedOver.indexOf(word);
+		assertTrue(at > 0);
+		code().getDocument().select(at, at);
+		return code().onCreateInputConnection(new EditorInfo());
+	}
+
+	private void assertKeys(String keys) {
+		assertEquals(typedOver.substring(0, caret) + keys +
+				typedOver.substring(caret), inEditor());
+		assertEquals(caret + keys.length(),
+				code().getDocument().selection().head());
+	}
+
+	@Test
+	public void noKeyIsLostWhileTheLibrarysFileComes() throws Exception {
+		update(true);
+		untilWritten();
+		InputConnection keyboard = keyboardBefore("hash21");
+		String keys = keysUntilItIsOver(keyboard, false);
+		// Sent before the keyboard could hear of another connection.
+		assertKeys(key(keyboard, keys, false));
+	}
+
+	@Test
+	public void aWordGoesOnWhileTheLibrarysFileComes() throws Exception {
+		update(true);
+		untilWritten();
+		InputConnection keyboard = keyboardBefore("hash21");
+		String keys = key(keyboard, keysUntilItIsOver(keyboard, true), true);
+		assertKeys(keys);
+		keyboard.commitText(keys + "0", 1);
+		assertKeys(keys + "0");
+	}
+
+	@Test
+	public void theCaretStaysWhereNothingWasTyped() throws Exception {
+		update(true);
+		untilWritten();
+		InputConnection keyboard = keyboardBefore("hash21");
+		stepUntil("not shown", () -> shown(FILE));
+		keyboard.commitText("x", 1);
+		assertKeys("x");
+	}
+
+	@Test
+	public void noKeyIsLostAsAnUpdateIsGivenUp() throws Exception {
+		decide();
+		rest();
+		InputConnection keyboard = keyboardBefore("vec2 p");
+		giveUp();
+		String keys = keysUntilItIsOver(keyboard, false);
+		// The conflict's marks are gone: another text, begun anew.
+		keys = key(code().onCreateInputConnection(new EditorInfo()), keys,
+				false);
+		assertEquals(MINE.replace("vec2 p", keys + "vec2 p"), inEditor());
+		assertEquals(MINE.indexOf("vec2 p") + keys.length(),
+				code().getDocument().selection().head());
+	}
+
 	// What was typed counts as an edit since: the update's Undo says so and is
 	// offered again, and works once the edit is undone.
 	@Test
@@ -728,17 +821,21 @@ public class UpdateMergeTest {
 			throws Exception {
 		decide();
 		rest();
+		giveUp();
+		typeLine(0);
+		shows(FILE);
+		rest();
+
+		assertEquals("// typed 0\n" + MINE, inEditor());
+	}
+
+	private void giveUp() throws Exception {
 		compare();
 		untilSheet("Decide");
 		button(R.id.library_cancel).performClick();
 		((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
 				DialogInterface.BUTTON_POSITIVE).performClick();
 		stepUntil("not given up", () -> !waitsOnDisk());
-		typeLine(0);
-		shows(FILE);
-		rest();
-
-		assertEquals("// typed 0\n" + MINE, inEditor());
 	}
 
 	private static List<Path> appFiles(Predicate<Path> which)

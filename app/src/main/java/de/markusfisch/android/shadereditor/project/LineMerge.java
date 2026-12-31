@@ -168,6 +168,40 @@ final class LineMerge {
 		return both != null ? new String(both, StandardCharsets.UTF_8) : mine;
 	}
 
+	/** Where offset of text is in other: at the same place of its line. */
+	static int place(String text, String other, int offset) {
+		List<String> lines = lines(text);
+		List<Hunk> hunks = hunks(lines, lines(other));
+		if (hunks == null) {
+			return Math.min(offset, other.length());
+		}
+		int line = 0;
+		int column = offset;
+		while (line < lines.size() && column >= lines.get(line).length()) {
+			column -= lines.get(line++).length();
+		}
+		int to = line;
+		for (Hunk hunk : hunks) {
+			if (hunk.start > line) {
+				break;
+			} else if (line < hunk.end) {
+				// Its line is another there, or gone.
+				to = Math.min(hunk.from + line - hunk.start, hunk.to);
+				column = to < hunk.to ? column : 0;
+				break;
+			}
+			to = hunk.to + line - hunk.end;
+		}
+		List<String> there = lines(other);
+		int start = 0;
+		for (int i = 0; i < to; ++i) {
+			start += there.get(i).length();
+		}
+		String its = to < there.size() ? there.get(to) : "";
+		return start + Math.min(column,
+				its.length() - (its.endsWith("\n") ? 1 : 0));
+	}
+
 	private static String yours(String text) {
 		Document decided = new Document(Text.of(text));
 		Conflicts open = Conflicts.of(decided.text());

@@ -271,7 +271,7 @@ public final class ProjectFileManager {
 	private boolean landing;
 	// The file asked for last until it is shown, and the one tapped in the
 	// row until it is known what it is; null for the one shown. While there
-	// is one, no key reaches the text shown.
+	// is one, no key reaches the text shown, unless that became it.
 	@Nullable
 	private ProjectPath coming;
 	@Nullable
@@ -829,7 +829,12 @@ public final class ProjectFileManager {
 			Message.dismiss(loading);
 			loading = null;
 		}
-		editor.setAwaiting(awaited != null ? this::sayLoading : null);
+		// Nobody asked for the file that a text of an update became: the
+		// editor follows it there, and so does what is typed until then.
+		boolean follows = awaited != null && file != null &&
+				file.getProject().became(file.getPath(), awaited);
+		editor.setAwaiting(awaited != null && !follows
+				? this::sayLoading : null);
 	}
 
 	// What was asked for last is there, or does not come.
