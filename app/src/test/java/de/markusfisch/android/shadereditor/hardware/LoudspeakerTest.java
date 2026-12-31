@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
 import android.media.AudioManager;
+import android.media.AudioTrack;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -12,6 +13,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowAudioManager;
 import org.robolectric.shadows.ShadowAudioTrack;
 
@@ -41,6 +44,34 @@ public class LoudspeakerTest {
 		// As of Bluetooth, on Android 6.
 		assertPatient(most, 11152);
 		assertPatient(20000, 20000);
+	}
+
+	// At once, and not on a track that is closed.
+	@Test
+	@Config(shadows = Volumes.class)
+	public void aLoudspeakerWhoseSoundAnotherAppTakesIsMuted() {
+		Volumes.set.clear();
+		var speaker = loudspeaker.open(lost::add);
+		var focus = audio.getLastAudioFocusRequest().listener;
+		focus.onAudioFocusChange(
+				AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK);
+		assertEquals(List.of(), Volumes.set);
+		focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
+		assertEquals(List.of(0f), Volumes.set);
+		speaker.close();
+		focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS);
+		assertEquals(List.of(0f), Volumes.set);
+	}
+
+	@Implements(AudioTrack.class)
+	public static class Volumes extends ShadowAudioTrack {
+		static final List<Float> set = new ArrayList<>();
+
+		@Implementation
+		protected int setVolume(float gain) {
+			set.add(gain);
+			return AudioTrack.SUCCESS;
+		}
 	}
 
 	private void assertPatient(int pairs, int least) {

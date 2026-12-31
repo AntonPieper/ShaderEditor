@@ -177,6 +177,18 @@ public class MoveSeveralTest extends DrawerOnScreen {
 				"Target"), said());
 	}
 
+	// As Rename says it of the same: the pass there is made an error by it.
+	@Test
+	public void aVertexShaderMovedBesideAnOlderPassSaysWhatThatNeeds()
+			throws IOException {
+		files("Box/x.vert", "Target/x.frag");
+		press(choose("Box/x.vert"));
+		assertEquals(screen.getString(R.string.nav_moved, "x.vert", "Target") +
+				". " + screen.getString(R.string.nav_new_vertex_needs,
+				"x.frag"), said());
+		assertEquals(Set.of("x.frag", "x.vert"), on("Target"));
+	}
+
 	// One rename moves both.
 	@Test
 	public void aPairChosenIsTwoThereAndBack() throws IOException {

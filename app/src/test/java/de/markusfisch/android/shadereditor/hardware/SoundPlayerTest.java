@@ -388,6 +388,21 @@ public class SoundPlayerTest {
 		assertEquals(1, speaker.opened.get());
 	}
 
+	// A tap on Play before the muted loudspeaker closed gets a new one.
+	@Test
+	public void audibleAgainBeforeItClosedItOpensAnother() {
+		start();
+		play(4);
+		speaker.lost.accept(Loss.APP);
+		player.setAudible(true);
+		for (int i = 0; i < 20 && speaker.opened.get() < 2; ++i) {
+			speaker.step();
+		}
+		assertEquals(2, speaker.opened.get());
+		player.end();
+		speaker.take.release(100);
+	}
+
 	@Test
 	public void withoutALoudspeakerItIsSilentAndSaysSo() {
 		speaker.free = false;

@@ -264,6 +264,9 @@ public record Said(Kind kind, List<Object> values) {
 				"lib/%2$s, then add the library again"),
 		COPY_OLDER("%1$s is not there: lib/%2$s is version %3$s; tap Look " +
 				"for an update in the folder lib/%2$s, then add it again"),
+		// As COPY_OLDER, while the update waits for its conflicts.
+		COPY_WAITS("%1$s is not there: lib/%2$s is version %3$s; tap " +
+				"Continue update in the folder lib/%2$s, then add it again"),
 		INCLUDE_CANNOT_SAY("an include cannot say \"%1$s\"; rename it"),
 		NEEDS_ADDED("%1$s needs %2$s. Open %1$s, add %2$s to it, then add " +
 				"%1$s"),

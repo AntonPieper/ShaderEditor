@@ -1588,6 +1588,7 @@
 	<string name="said_library_own_file">%1$s is that library\'s own file; add it to another shader</string>
 	<string name="said_copy_lacks">%1$s is not there; lib/%2$s stayed as it is; rename lib/%2$s, then add the library again</string>
 	<string name="said_copy_older">%1$s is not there: lib/%2$s is version %3$s; tap Look for an update in the folder lib/%2$s, then add it again</string>
+	<string name="said_copy_waits">%1$s is not there: lib/%2$s is version %3$s; tap Continue update in the folder lib/%2$s, then add it again</string>
 	<string name="said_include_cannot_say">an include cannot say \"%1$s\"; rename it</string>
 	<string name="said_needs_added">%1$s needs %2$s. Open %1$s, add %2$s to it, then add %1$s</string>
 	<string name="said_needs_first">%1$s needs %2$s. Open %3$s and add %2$s to it first</string>

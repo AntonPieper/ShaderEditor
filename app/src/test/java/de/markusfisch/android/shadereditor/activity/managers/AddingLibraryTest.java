@@ -100,7 +100,8 @@ public class AddingLibraryTest {
 					FileTexts.Callback<ProjectStore.Change> done) {
 				queue.add(() -> {
 					ProjectStore.Change made = change.make(
-							new DirectoryProjectFiles(root));
+							disk.updating(new DirectoryProjectFiles(root),
+									false));
 					if (deletes) {
 						assertTrue(new File(root, "shader-project.json")
 								.delete());
@@ -286,6 +287,42 @@ public class AddingLibraryTest {
 				"#pragma se input \"../noise/soft.frag\"\n"));
 		assertEquals("// mine\n" + SHADER, disk.stored(
 				copy + "/bright.frag"));
+	}
+
+	// The folder's button says "Continue update" then, not "Look for an
+	// update".
+	@Test
+	public void aCopyWhoseUpdateWaitsNamesTheButtonThatStandsThere()
+			throws Exception {
+		ProjectPath copy = ProjectPath.of("lib/glow");
+		assertTrue(new File(root, copy.toString()).mkdirs());
+		disk.write(copy + "/bright.frag", "// mine\n" + SHADER);
+		disk.write("shader-project.json",
+				"{\"libraries\": {\"glow\": \"mira/glow@1\"}}");
+		disk.restart();
+		disk.project.load(main, ProjectStore.UNKNOWN,
+				problem -> disk.project.show(main));
+		disk.settle();
+		add(glow(2), "glow.glsl");
+		assertTrue(why, why.contains("Look for an update"));
+		OpenProject.FolderTexts[] texts = {null};
+		disk.project.folderTexts(() -> true, read -> texts[0] = read);
+		disk.settle();
+		ProjectStore files = disk.updating(new DirectoryProjectFiles(root),
+				false);
+		LibraryUpdate.Compared compared = LibraryUpdate.comparePublished(
+				files, texts[0], copy, "mira/glow@1",
+				glow(2), glow(1), null, 0, "%s old");
+		compared.half().write(files, compared.take().clashes());
+		add(glow(2), "glow.glsl");
+		assertTrue(why, why.contains("Continue update"));
+		assertFalse(why, why.contains("Look for an update"));
+	}
+
+	private void add(LibraryAdding.Source source, String chosen) {
+		adding.add("key", disk.project, main, null, source, List.of(chosen),
+				null);
+		run();
 	}
 
 	private LibraryAdding.Source glow(int version) throws IOException {

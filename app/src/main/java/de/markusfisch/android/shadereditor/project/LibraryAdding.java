@@ -516,7 +516,10 @@ public final class LibraryAdding {
 					throw new Refused(older.isEmpty()
 							? Said.of(Said.Kind.COPY_LACKS, path.toString(),
 									folder)
-							: Said.of(Said.Kind.COPY_OLDER, path.toString(),
+							: Said.of(HalfUpdate.waits(files,
+									ProjectPath.of(into.lib() + "/" + folder))
+									? Said.Kind.COPY_WAITS
+									: Said.Kind.COPY_OLDER, path.toString(),
 									folder, older.get(0).has()));
 				}
 				includes.add(folder + "/" + include);

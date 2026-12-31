@@ -14,12 +14,15 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.NewVertex;
 import de.markusfisch.android.shadereditor.navigation.FolderChoice;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
@@ -228,9 +231,40 @@ final class MovingFiles {
 				break;
 			}
 		}
-		// Told on the screen there is by now, also where this one went.
-		offer(done.get(0), job.moves, said);
-		holds.release(job.project);
+		tellMoved(job, said);
+	}
+
+	// Told on the screen there is by now, also where this one went. As Rename
+	// says it: a vertex shader that moved without its pass beside an older
+	// one makes that one an error.
+	private void tellMoved(@NonNull Job job, @NonNull String said) {
+		RenameReferences.Rename first = job.moves.done.get(0);
+		List<ProjectPath> vertices = new ArrayList<>();
+		for (ProjectPath path : job.moves.moved) {
+			String pass = ShaderLanguage.passOf(path.toString());
+			if (pass != null && !job.moves.moved.contains(
+					ProjectPath.of(pass))) {
+				vertices.add(job.now(path));
+			}
+		}
+		if (vertices.isEmpty()) {
+			offer(first, job.moves, said);
+			holds.release(job.project);
+			return;
+		}
+		ProjectFiles files = job.project.edited();
+		ProjectPath[] older = {null};
+		holds.projects().change(job.key, store -> {
+			for (int i = 0; older[0] == null && i < vertices.size(); ++i) {
+				older[0] = NewVertex.olderPass(vertices.get(i), files);
+			}
+			return new ProjectStore.Done(null);
+		}, read -> {
+			offer(first, job.moves, older[0] == null ? said : said + ". " +
+					activity.getString(R.string.nav_new_vertex_needs,
+							older[0].getFileName()));
+			holds.release(job.project);
+		});
 	}
 
 	private void offer(@NonNull RenameReferences.Rename of,

@@ -241,6 +241,7 @@ public final class SaidWords {
 			case LIBRARY_OWN_FILE -> R.string.said_library_own_file;
 			case COPY_LACKS -> R.string.said_copy_lacks;
 			case COPY_OLDER -> R.string.said_copy_older;
+			case COPY_WAITS -> R.string.said_copy_waits;
 			case INCLUDE_CANNOT_SAY -> R.string.said_include_cannot_say;
 			case NEEDS_ADDED -> R.string.said_needs_added;
 			case NEEDS_FIRST -> R.string.said_needs_first;
