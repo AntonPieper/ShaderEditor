@@ -26,7 +26,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 public final class StoredMerge {
 	private static final String END = ">>>>>>> ";
 	// The line that begins each conflict, with the first of the stored lines,
-	// from 0, and how many behind it; one of before they were said has none.
+	// from 0, and how many behind it.
 	static final String BEGIN = "<<<<<<< yours";
 	private static final Pattern PLACE = Pattern.compile(
 			BEGIN + " (\\d{1,9}),(\\d{1,9})");
@@ -58,7 +58,7 @@ public final class StoredMerge {
 	}
 
 	private static boolean begins(String line) {
-		return line.equals(BEGIN) || PLACE.matcher(line).matches();
+		return PLACE.matcher(line).matches();
 	}
 
 	/** What ends the marks of a merge with the text stored at revision. */

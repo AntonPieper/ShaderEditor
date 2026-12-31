@@ -12,16 +12,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import java.io.ByteArrayInputStream;
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -1283,7 +1278,7 @@ public class StoredMergeTest {
 				}
 				case 2 -> document.replace(from, to, Text.of("\n"));
 				case 3 -> document.replace(from, from, Text.of("\n" +
-						(random.nextBoolean() ? mark : StoredMerge.BEGIN) +
+						(random.nextBoolean() ? mark : StoredMerge.BEGIN + " 0,1") +
 						"\n"));
 				case 4 -> {
 					document.beginBatch();
@@ -1633,36 +1628,6 @@ public class StoredMergeTest {
 		undoAll();
 		save(false);
 		assertEquals("", read());
-	}
-
-	@Test
-	public void aJournalOfBeforeIsRead() throws IOException {
-		// One of before merges, and one of before the text last read was kept.
-		journalWithout(78);
-		journalWithout(75);
-	}
-
-	private void journalWithout(int older) throws IOException {
-		conflict("b", "mine", "file");
-		File journal = new ProjectSessions(sessions).journal(id).file(A);
-		byte[] all = Files.readAllBytes(journal.toPath());
-		try (DataInputStream in = new DataInputStream(
-				new ByteArrayInputStream(all));
-				DataOutputStream out = new DataOutputStream(
-						new FileOutputStream(journal))) {
-			out.writeInt(in.readInt());
-			byte[] header = Journal.readBlock(in, all.length);
-			Journal.writeBlock(out, Arrays.copyOf(header,
-					header.length - older));
-			byte[] rest = new byte[in.available()];
-			in.readFully(rest);
-			out.write(rest);
-		}
-		kill(false);
-		load();
-		assertEquals("mine", text());
-		assertNotNull(project.conflict(A));
-		merge();
 	}
 
 	@Test
