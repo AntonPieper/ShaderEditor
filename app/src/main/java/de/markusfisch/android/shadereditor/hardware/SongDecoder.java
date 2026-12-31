@@ -218,30 +218,30 @@ public final class SongDecoder implements Song {
 
 	@Override
 	public long micros() {
-		return micros;
+		return count(new CancellationSignal());
 	}
 
 	/**
-	 * How long it is, before anything else is asked of it; decodes nothing.
-	 * Of an MP3 Android may only guess that by its first frame, so its
-	 * frames are counted, as far as most micros.
+	 * As micros(), until signal: where the storage is slow, this takes long.
+	 * Decodes nothing.
 	 */
-	public long count(long most, @NonNull CancellationSignal signal) {
+	public long count(@NonNull CancellationSignal signal) {
+		signal.throwIfCanceled();
 		if (micros > 0 && !MediaFormat.MIMETYPE_AUDIO_MPEG.equals(
 				track.getString(MediaFormat.KEY_MIME))) {
 			return micros;
 		}
+		long before = 0;
 		long last = 0;
 		long at;
 		while ((at = extractor.getSampleTime()) >= 0) {
 			signal.throwIfCanceled();
-			if (at > most) {
-				return Math.max(micros, at);
-			}
+			before = last;
 			last = at;
 			extractor.advance();
 		}
-		return last;
+		// The last frame is as long as the one before it.
+		return last > 0 ? 2 * last - before : micros;
 	}
 
 	@Override

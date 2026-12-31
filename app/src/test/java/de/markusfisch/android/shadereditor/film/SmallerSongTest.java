@@ -42,6 +42,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.hardware.SongDecoder;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Sharing;
@@ -65,6 +66,7 @@ public class SmallerSongTest {
 	private static long frames;
 	private static long furthest;
 	private static int kept;
+	private static CancellationSignal cancels;
 
 	// A tone of 100 Hz of any length, which takes no memory.
 	@Implements(MediaExtractor.class)
@@ -77,6 +79,9 @@ public class SmallerSongTest {
 		protected void setDataSource(FileDescriptor file, long offset,
 				long length) {
 			assertEquals(9, length);
+			if (cancels != null) {
+				cancels.cancel();
+			}
 		}
 
 		// What was made is looked at.
@@ -167,6 +172,7 @@ public class SmallerSongTest {
 		uri = Uri.fromFile(file);
 		furthest = 0;
 		kept = 1;
+		cancels = null;
 		song(44100, 2, AudioFormat.ENCODING_PCM_16BIT, 44100);
 		for (var decoded : new String[]{"audio/raw", "audio/mpeg"}) {
 			ShadowMediaCodec.addDecoder(decoded,
@@ -310,27 +316,74 @@ public class SmallerSongTest {
 		assertEquals(100, (int) told.get(told.size() - 1));
 	}
 
-	// Android takes the first frame's bitrate for that of all.
-	@Test
-	public void theFramesOfAnMp3AreCounted() throws Exception {
-		song(8000, 1, 2, 300 * 8000);
+	private static void mp3(double header, int seconds) {
+		song(8000, 1, 2, seconds * 8000L);
 		type = "audio/mpeg";
-		said = 60 * SECOND;
-		var asked = ask();
-		assertEquals(300 * SECOND, asked.micros(), SECOND / 5);
-		assertEquals(300 * 16250 + 5000, asked.bytes(), 5000);
-		assertFalse(asked.isTooLong());
-		frames = 1000 * 8000;
-		furthest = 0;
-		assertTrue(ask().isTooLong());
-		assertTrue(furthest < 901 * 8000);
-		// Nor does a header that says nothing.
-		type = "audio/raw";
-		said = 0;
-		frames = 60 * 8000;
-		assertEquals(60 * SECOND, ask().micros(), SECOND / 5);
+		said = Math.round(header * SECOND);
 	}
 
+	// The engine asks for micros() (SongMaker.begin), the dialog here.
+	private void assertLasts(int seconds, boolean tooLong) throws Exception {
+		var song = SongDecoder.open(app, uri, signal);
+		assertEquals(seconds * SECOND, song.micros());
+		song.close();
+		assertEquals(seconds * SECOND, ask().micros());
+		assertEquals(tooLong, ask().isTooLong());
+	}
+
+	// Android takes the first frame's bitrate for that of all.
+	@Test
+	public void anMp3IsAsLongAsItsFrames() throws Exception {
+		mp3(1200, 240);
+		assertLasts(240, false);
+		assertEquals(240 * 16250 + 5000, ask().bytes());
+		mp3(900.02, 900);
+		assertLasts(900, false);
+		mp3(600, 7200);
+		assertLasts(7200, true);
+		// As is what says nothing of its length.
+		mp3(0, 60);
+		type = "audio/raw";
+		assertLasts(60, false);
+	}
+
+	@Test
+	public void aSourceThatBreaksOffIsNotASuccess() throws Exception {
+		song(8000, 1, 2, 60 * 8000);
+		frames = 20 * 8000;
+		var said = assertThrows(SmallerSong.Failed.class, this::make).said;
+		assertEquals(Said.of(Said.Kind.SONG_BREAKS_OFF, "Night drive.wav",
+				"00:20", "01:00"), said);
+		assertNothingStays();
+		// What a decoder leaves out is no break.
+		frames = 59 * 8000 + 4000;
+		make();
+	}
+	@Test
+	public void ratesAtTheEdges() throws Exception {
+		for (int[] kind : new int[][]{{1000, 1, 2}, {192000, 2, 21},
+				{384000, 2, 4}, {44100, 1, 4}}) {
+			encoder(false);
+			song(kind[0], kind[1], kind[2], kind[0] + 3L);
+			told.clear();
+			var file = make();
+			int count = (int) (frames * RATE / rate);
+			assertEquals((count + 1023) / 1024 * 4096L, file.length());
+			Sharing.discard(file);
+		}
+	}
+	@Test
+	public void tooLongByOneFrameOfAac() throws Exception {
+		for (long f : new long[]{900 * 8000L - 1, 900 * 8000L,
+				900 * 8000L + 1}) {
+			encoder(true);
+			song(8000, 1, 2, f);
+			assertEquals(f > 900 * 8000L, ask().isTooLong());
+			var file = make();
+			assertEquals(42187 * 342, file.length());
+			Sharing.discard(file);
+		}
+	}
 	@Test
 	public void ofOneThatIsCancelledNothingStays() throws Exception {
 		song(8000, 1, 2, 300 * 8000);
@@ -346,6 +399,26 @@ public class SmallerSongTest {
 		assertNothingStays();
 	}
 
+	@Test
+	public void cancelledWhileItIsClosedNothingStays() throws Exception {
+		song(8000, 1, 2, 30 * 8000);
+		var asked = ask();
+		ShadowMediaCodec.addEncoder("audio/mp4a-latm",
+				new ShadowMediaCodec.CodecConfig(4096, 4096, (in, out) -> {
+					if (!in.hasRemaining()) {
+						signal.cancel();
+					}
+					out.put(in);
+				}));
+		assertThrows(OperationCanceledException.class, () -> asked.make(app,
+				told::add, signal));
+		assertNothingStays();
+	}
+	@Test
+	public void cancelledWhileOpeningAskSaysSo() {
+		cancels = signal;
+		assertThrows(OperationCanceledException.class, this::ask);
+	}
 	@Test
 	public void aFullStorageIsSaid() {
 		var large = new SmallerSong(uri, "Night drive.wav", SECOND, 1L << 60);
@@ -365,10 +438,11 @@ public class SmallerSongTest {
 	}
 
 	@Test
-	public void aPhoneWithoutAnEncoderSaysSoWhenItIsAsked() {
+	public void aPhoneWithoutAnEncoderSaysSoOnceItIsNeeded()
+			throws Exception {
 		ShadowMediaCodecList.reset();
-		assertEquals(Said.Kind.SONG_NO_ENCODER, assertThrows(
-				SmallerSong.Failed.class, this::ask).said.kind());
+		assertFalse(ask().isTooLong());
+		assertFails(Said.Kind.SONG_NO_ENCODER);
 	}
 
 	@Test

@@ -11,7 +11,8 @@ import java.io.File;
  * next start where the process ended while it was made (project/Leftovers).
  * Outside of the cache, as Android empties that when the storage is low, also
  * under who writes, and under who was handed the film: unlike a picture it
- * cannot be made again. A song made smaller lies there too (SmallerSong). In no backup (service/SavedStatesAgent).
+ * cannot be made again. A song made smaller lies there too (SmallerSong). In
+ * no backup (service/SavedStatesAgent).
  */
 public record FilmFolder(@NonNull File film, @NonNull File making) {
 	/** files: the app's; name: of the film. */

@@ -1744,6 +1744,7 @@
 	<string name="said_song_no_sound">此手機在 %1$s 中找不到聲音；請指定 MP3、M4A、OGG、WAV 或 FLAC 檔案</string>
 	<string name="said_song_no_codec">此手機無法播放 %1$s（%2$s）；請另存為 MP3 或 M4A</string>
 	<string name="said_song_no_encoder">此手機無法縮小歌曲；請在其他裝置上將其另存為 MP3 或 M4A</string>
+	<string name="said_song_breaks_off">%1$s 只能讀取 %3$s 中的 %2$s；檔案不完整，或其儲存空間已無法使用</string>
 	<string name="said_song_not_smaller">無法縮小這首歌曲；請關閉其他正在播放或錄音的應用程式，然後再試一次</string>
 	<string name="said_decode_no_memory">無法解碼 %1$s，記憶體放不下</string>
 	<string name="said_decode_failed_says">無法解碼 %1$s：%2$s</string>

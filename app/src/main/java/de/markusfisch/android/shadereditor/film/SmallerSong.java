@@ -8,6 +8,7 @@ import android.media.MediaFormat;
 import android.media.MediaMuxer;
 import android.net.Uri;
 import android.os.CancellationSignal;
+import android.text.format.DateUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.WorkerThread;
@@ -64,6 +65,8 @@ public record SmallerSong(@NonNull Uri uri, @NonNull String name, long micros,
 	// In whole frames, as a file has no others.
 	private static final long MOST_PAIRS =
 			Song.MOST_MINUTES * 60L * RATE / FRAME * FRAME;
+	// What a decoder may leave out at both ends, and more.
+	private static final long LOOSE_MICROS = 1000000;
 	private static final long WAIT_MICROS = 10000;
 	// Ten seconds in which the encoder does nothing at all.
 	private static final int MOST_WAITS = 1000;
@@ -79,13 +82,9 @@ public record SmallerSong(@NonNull Uri uri, @NonNull String name, long micros,
 	public static SmallerSong ask(@NonNull Context context, @NonNull Uri uri,
 			@NonNull String name, @NonNull CancellationSignal signal)
 			throws Failed {
-		if (new MediaCodecList(MediaCodecList.REGULAR_CODECS)
-				.findEncoderForFormat(format()) == null) {
-			throw new Failed(Said.of(Said.Kind.SONG_NO_ENCODER), null);
-		}
 		var song = open(context, uri, name, signal);
 		try {
-			long micros = song.count(MOST_MICROS, signal);
+			long micros = song.count(signal);
 			return new SmallerSong(uri, name, micros, FRAME_BYTES +
 					Math.min(micros, MOST_MICROS) * BYTES / 1000000);
 		} finally {
@@ -130,6 +129,10 @@ public record SmallerSong(@NonNull Uri uri, @NonNull String name, long micros,
 	@WorkerThread
 	public File make(@NonNull Context context, @NonNull Progress progress,
 			@NonNull CancellationSignal signal) throws Failed {
+		if (new MediaCodecList(MediaCodecList.REGULAR_CODECS)
+				.findEncoderForFormat(format()) == null) {
+			throw new Failed(Said.of(Said.Kind.SONG_NO_ENCODER), null);
+		}
 		var folder = FilmFolder.in(context.getFilesDir(), "song.m4a",
 				System.currentTimeMillis());
 		var parent = folder.making().getParentFile();
@@ -146,6 +149,7 @@ public record SmallerSong(@NonNull Uri uri, @NonNull String name, long micros,
 			} finally {
 				song.close();
 			}
+			signal.throwIfCanceled();
 			kept = folder.keep();
 			if (!kept) {
 				throw new IOException("not renamed");
@@ -208,9 +212,20 @@ public record SmallerSong(@NonNull Uri uri, @NonNull String name, long micros,
 				progress.onProgress(percent);
 			}
 		}
+		// A storage that is gone, and a file that was cut off, end like a
+		// song that is over.
+		if (made.pairs < (whole - LOOSE_MICROS) / 1e6 * RATE) {
+			throw new Failed(Said.of(Said.Kind.SONG_BREAKS_OFF, name,
+					time(made.pairs / RATE), time(micros / 1000000)), null);
+		}
 		if (made.pairs == 0) {
 			throw new Failed(Said.of(Said.Kind.SONG_NO_SOUND, name), null);
 		}
+	}
+
+	@NonNull
+	private static String time(long seconds) {
+		return DateUtils.formatElapsedTime(seconds);
 	}
 
 	private static Song.Piece read(@NonNull SongDecoder song) throws Failed {

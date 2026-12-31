@@ -678,6 +678,9 @@ public record Said(Kind kind, List<Object> values) {
 				"or M4A"),
 		SONG_NO_ENCODER("This phone cannot make a song smaller; save it as " +
 				"MP3 or M4A on another device"),
+		// The song, how much of it was read, and how long it is.
+		SONG_BREAKS_OFF("Only %2$s of the %3$s of %1$s can be read; the file " +
+				"is cut off, or its storage is gone"),
 		SONG_NOT_SMALLER("The song could not be made smaller; close other " +
 				"apps that play or record, and try again"),
 		DECODE_NO_MEMORY("Cannot decode %1$s, it does not fit into memory"),
