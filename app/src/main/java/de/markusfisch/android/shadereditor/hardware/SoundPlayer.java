@@ -155,6 +155,9 @@ public final class SoundPlayer {
 	private boolean filling;
 	private boolean woken;
 	private boolean ended;
+	// Another app has the sound of the open loudspeaker: it is muted and
+	// given up, also if the player is audible again before it closed.
+	private boolean givenUp;
 	// Unheard, what the writer waits for: 0 nothing, 1 blocks, 2 the
 	// picture's time.
 	private int waits;
@@ -400,6 +403,7 @@ public final class SoundPlayer {
 
 	private void silence(@NonNull Loss why) {
 		synchronized (this) {
+			givenUp = true;
 			if (!audible) {
 				return;
 			}
@@ -418,6 +422,7 @@ public final class SoundPlayer {
 					writer = null;
 					return;
 				}
+				givenUp = false;
 			}
 			var opened = sounds ? opener.open(this::silence) : new Picture();
 			if (opened == null || !play(opened)) {
@@ -465,7 +470,8 @@ public final class SoundPlayer {
 				waits = 0;
 				run = this.run;
 				long taken = run.taken;
-				goes = unheard ? read && !sounds() && !ended : sounds();
+				goes = unheard ? read && !sounds() && !ended
+						: sounds() && !givenUp;
 				if (!goes && (unheard || level == 0f)) {
 					break;
 				}

@@ -1594,6 +1594,7 @@
 	<string name="said_library_own_file">%1$s ist eine Datei dieser Bibliothek; füge sie einem anderen Shader hinzu</string>
 	<string name="said_copy_lacks">%1$s ist nicht da; lib/%2$s blieb, wie es war; benenne lib/%2$s um und füge die Bibliothek neu hinzu</string>
 	<string name="said_copy_older">%1$s ist nicht da: lib/%2$s hat Version %3$s; tippe im Ordner lib/%2$s auf „Update suchen“ und füge es dann neu hinzu</string>
+	<string name="said_copy_waits">%1$s ist nicht da: lib/%2$s hat Version %3$s; tippe im Ordner lib/%2$s auf „Update fortsetzen“ und füge es dann neu hinzu</string>
 	<string name="said_include_cannot_say">ein include kann „%1$s“ nicht nennen; benenne es um</string>
 	<string name="said_needs_added">%1$s braucht %2$s. Öffne %1$s, füge dort %2$s hinzu und füge dann %1$s hinzu</string>
 	<string name="said_needs_first">%1$s braucht %2$s. Öffne %3$s und füge dort zuerst %2$s hinzu</string>

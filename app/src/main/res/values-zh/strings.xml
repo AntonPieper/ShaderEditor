@@ -1536,6 +1536,7 @@
 	<string name="said_library_own_file">%1$s 是该库自己的文件；请把它添加到另一个着色器</string>
 	<string name="said_copy_lacks">%1$s 不存在；lib/%2$s 保持原样；请重命名 lib/%2$s，然后重新添加库</string>
 	<string name="said_copy_older">%1$s 不存在：lib/%2$s 是版本 %3$s；请在文件夹 lib/%2$s 中点按“检查更新”，然后重新添加</string>
+	<string name="said_copy_waits">%1$s 不存在：lib/%2$s 是版本 %3$s；请在文件夹 lib/%2$s 中点按“继续更新”，然后重新添加</string>
 	<string name="said_include_cannot_say">include 无法写出“%1$s”；请重命名</string>
 	<string name="said_needs_added">%1$s 需要 %2$s。请打开 %1$s，在其中添加 %2$s，然后添加 %1$s</string>
 	<string name="said_needs_first">%1$s 需要 %2$s。请打开 %3$s，先在其中添加 %2$s</string>

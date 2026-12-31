@@ -1672,6 +1672,7 @@
 	<string name="said_library_own_file">%1$s — файл самої цієї бібліотеки; додайте її до іншого шейдера</string>
 	<string name="said_copy_lacks">%1$s немає; lib/%2$s залишилася як є; перейменуйте lib/%2$s і додайте бібліотеку знову</string>
 	<string name="said_copy_older">%1$s немає: lib/%2$s версії %3$s; натисніть «Перевірити оновлення» в папці lib/%2$s і додайте знову</string>
+	<string name="said_copy_waits">%1$s немає: lib/%2$s версії %3$s; натисніть «Продовжити оновлення» в папці lib/%2$s і додайте знову</string>
 	<string name="said_include_cannot_say">include не може назвати «%1$s»; перейменуйте</string>
 	<string name="said_needs_added">%1$s потребує %2$s. Відкрийте %1$s, додайте туди %2$s, потім додайте %1$s</string>
 	<string name="said_needs_first">%1$s потребує %2$s. Відкрийте %3$s і спочатку додайте туди %2$s</string>

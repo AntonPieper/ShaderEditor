@@ -200,12 +200,21 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 			manager.abandonAudioFocus(this);
 		}
 
+		// At once: what the track holds would play on over the other app.
+		// The track is given up; the next one is loud again.
+		private synchronized void mute() {
+			if (!closed) {
+				track.setVolume(0f);
+			}
+		}
+
 		@Override
 		public void onAudioFocusChange(int change) {
 			// Where others may play over it, Android 8 and later make it
 			// quieter; before, both are as loud.
 			if (change == AudioManager.AUDIOFOCUS_LOSS ||
 					change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+				mute();
 				lost.accept(SoundPlayer.Loss.APP);
 			}
 		}
