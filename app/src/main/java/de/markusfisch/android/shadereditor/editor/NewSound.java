@@ -122,6 +122,14 @@ public final class NewSound {
 				: new Edit(at[0], at[1], line(name));
 	}
 
+	/** What takes the se sound line out of text; null where it has none. */
+	public static Edit remove(String text, ProjectPath running) {
+		int[] at = lineIn(text, running);
+		return at != null
+				? new Edit(at[0], Math.min(at[1] + 1, text.length()), "")
+				: null;
+	}
+
 	// Where the se sound line of text starts and ends, or null.
 	private static int[] lineIn(String text, ProjectPath running) {
 		PreprocessorScan.Directive pragma = find(PreprocessorScan.scan(

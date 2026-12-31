@@ -78,6 +78,7 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.opengl.SongPlace;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.opengl.ValueAsk;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
@@ -98,6 +99,7 @@ import de.markusfisch.android.shadereditor.view.Motion;
 import de.markusfisch.android.shadereditor.widget.NumberDialog;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
+import de.markusfisch.android.shadereditor.widget.SongRow;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 /**
@@ -329,8 +331,14 @@ public final class LibraryScreen implements ShaderScreen {
 	});
 	private ControlPanel controlPanel;
 	private boolean codeBeforeAdjusting;
+	// Whether what runs has a song that plays here.
+	private boolean song;
+	private final ChoosingSong choosingSong;
 	// A turn closed it: it opens again once the controls are known.
 	private boolean adjusts;
+	// Of whom, once a shader without controls runs: its song may come.
+	@Nullable
+	private Adjusting.Shader adjustsOf;
 	// What runs, named as the drawer names it.
 	@NonNull
 	private String adjustName = "";
@@ -592,6 +600,12 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public Supplier<Boolean> canFilm() {
 						return frame.fullScreen().filming().isPossible();
+					}
+
+					@Nullable
+					@Override
+					public String filmSays() {
+						return frame.filmSays();
 					}
 
 					@Override
@@ -909,6 +923,10 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setPlacing(this::addAtFile);
 		shaderManager.setSounding(this::addSound);
 		shaderManager.setSongs(this::addSong);
+		choosingSong = new ChoosingSong(activity,
+				(shader, name) -> addSong(shader.toString(), name));
+		controlPanel.setSong(new SongHost());
+		frame.setOnSong(this::songChanged);
 		// Without it a texture of the app is declared and never supplied.
 		shaderManager.setBringing(this::bring);
 		shaderManager.setUnplaced(model.unplaced());
@@ -1963,6 +1981,81 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
+	// Its line goes, the file stays.
+	private void removeSong(@NonNull String name) {
+		ProjectFile shown = files.file();
+		ProjectPath running = shown.getProject().running();
+		if (shown.isReadOnly()) {
+			tellReadOnly(shown);
+			return;
+		}
+		addAtFile(running.toString(), () -> {
+			String before = String.valueOf(editorFragment.getText());
+			NewSound.Edit edit = NewSound.remove(before, running);
+			if (edit == null) {
+				return;
+			}
+			editorFragment.edit(edit);
+			files.run();
+			String after = editorFragment.getText();
+			String line = before.substring(edit.start(), edit.end()).trim();
+			Message.hold(Message.make(activity, activity.getString(
+					R.string.song_removed, name), Snackbar.LENGTH_LONG)
+					.setAction(R.string.undo, v -> addAtFile(
+							running.toString(), () -> {
+								// Typed since, that stays.
+								if (Objects.equals(after,
+										editorFragment.getText())) {
+									editorFragment.undo();
+								} else {
+									editorFragment.addUniform(line);
+								}
+								files.run();
+							})));
+		});
+	}
+
+	private final class SongHost implements SongRow.Host {
+		@Nullable
+		@Override
+		public SongPlace song() {
+			return shaderViewManager.song();
+		}
+
+		@NonNull
+		@Override
+		public String shader() {
+			return adjustName;
+		}
+
+		@Override
+		public void playFrom(double micros) {
+			frame.playSongFrom(micros);
+		}
+
+		@Override
+		public void another() {
+			ProjectFile file = files.file();
+			if (file == null || file.getProject().running() == null) {
+				return;
+			} else if (file.isReadOnly()) {
+				tellReadOnly(file);
+			} else {
+				choosingSong.choose(files.key(),
+						file.getProject().running());
+			}
+		}
+
+		@Override
+		public void remove() {
+			SongPlace song = song();
+			if (song != null && files.file() != null &&
+					files.file().getProject().running() != null) {
+				removeSong(song.file().getFileName());
+			}
+		}
+	}
+
 	// Its action is the way out of a folder that cannot be written.
 	private void tellReadOnly(@NonNull ProjectFile file) {
 		tellReadOnly(file, R.string.file_read_only);
@@ -2744,6 +2837,25 @@ public final class LibraryScreen implements ShaderScreen {
 		return true;
 	}
 
+	// A song has its place in the panel, also without a control.
+	private void songChanged() {
+		boolean now = shaderViewManager.song() != null;
+		if (now != song) {
+			song = now;
+			adjusting.setBare(now);
+			if (!now && adjusting.controls().isEmpty()) {
+				closeAdjust();
+			}
+			frame.setAdjust(now || !adjusting.controls().isEmpty(),
+					adjusting.isOpen(), adjusting.anyChanged());
+		}
+		if (now && adjustsOf != null) {
+			adjusts = false;
+			adjustsOf = null;
+			openAdjust();
+		}
+	}
+
 	private void hideAdjust() {
 		controlPanel.close();
 		backAdjusts.setEnabled(false);
@@ -2779,12 +2891,19 @@ public final class LibraryScreen implements ShaderScreen {
 			controlPanel.close();
 			showPanel();
 		}
-		frame.setAdjust(!controls.isEmpty(), adjusting.isOpen(),
+		frame.setAdjust(song || !controls.isEmpty(), adjusting.isOpen(),
 				adjusting.anyChanged());
 		if (adjusts && runs) {
-			adjusts = false;
-			if (!controls.isEmpty()) {
+			var now = new Adjusting.Shader(key, shader);
+			if (song || !controls.isEmpty()) {
+				adjusts = false;
+				adjustsOf = null;
 				openAdjust();
+			} else if (adjustsOf != null && !adjustsOf.equals(now)) {
+				adjusts = false;
+				adjustsOf = null;
+			} else {
+				adjustsOf = now;
 			}
 		}
 	}

@@ -28,9 +28,13 @@ import com.google.android.material.snackbar.Snackbar;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.editor.NewSound;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer.Loss;
+import de.markusfisch.android.shadereditor.opengl.SongPlace;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.SongRow;
 import de.markusfisch.android.shadereditor.widget.SoundChip;
 import de.markusfisch.android.shadereditor.widget.SoundSign;
 
@@ -68,6 +72,10 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 		private Object picture;
 		private boolean has;
 		private boolean on;
+		// The place in a song chosen last, where a film begins.
+		@Nullable
+		private ProjectPath song;
+		private double chosen;
 		// What took the sound and is not said yet, or 0.
 		@StringRes
 		private volatile int loss;
@@ -198,6 +206,41 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 				audio.getStreamVolume(AudioManager.STREAM_MUSIC) > 0;
 	}
 
+	/** Let the song go on from there: a person chose the place. */
+	void playFrom(double micros) {
+		var song = shaders.song();
+		if (song != null) {
+			state.song = song.file();
+			state.chosen = micros;
+			shaders.playSongFrom(micros);
+		}
+	}
+
+	/** To the place chosen last, else the beginning: a film begins. */
+	void toChosen() {
+		var song = shaders.song();
+		if (song != null) {
+			shaders.playSongFrom(chosen(song));
+		}
+	}
+
+	private double chosen(@NonNull SongPlace song) {
+		return song.file().equals(state.song) ? state.chosen : 0;
+	}
+
+	/** What a film would have of the song, or null: there is none to say. */
+	@Nullable
+	String filmSays() {
+		var song = shaders.song();
+		if (song == null || state.on && !song.filmed()) {
+			return null;
+		}
+		return !state.on ? activity.getString(R.string.share_film_silent)
+				: activity.getString(R.string.share_film_from,
+						SongRow.time((long) (chosen(song) / 1e6)),
+						NewSound.title(song.file().getFileName()));
+	}
+
 	// By a person.
 	private void turn(boolean on) {
 		ShaderEditorApp.preferences.setSoundKnown();
@@ -242,6 +285,7 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 		if (ran && picture != state.picture) {
 			state.picture = picture;
 			state.has = false;
+			state.song = null;
 			set(false);
 		}
 	}

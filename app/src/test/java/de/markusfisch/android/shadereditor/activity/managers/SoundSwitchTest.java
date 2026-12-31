@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Intent;
 import android.media.AudioManager;
+import android.os.Bundle;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
@@ -22,6 +23,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
+import com.google.android.material.slider.Slider;
 import com.google.android.material.snackbar.Snackbar;
 
 import org.junit.After;
@@ -38,6 +40,7 @@ import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowAudioManager;
+import org.robolectric.shadows.ShadowPopupMenu;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -55,6 +58,7 @@ import de.markusfisch.android.shadereditor.activity.PreviewActivity;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer.Loss;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.opengl.SongPlace;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -67,7 +71,7 @@ import de.markusfisch.android.shadereditor.widget.ShaderView;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35}, qualifiers = "w360dp-h808dp-port-xhdpi",
 		shadows = {SoundSwitchTest.Keyboard.class,
-				SoundSwitchTest.Volume.class})
+				SoundSwitchTest.Volume.class, SoundSwitchTest.Engine.class})
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class SoundSwitchTest {
 	// Robolectric has none to be open.
@@ -90,6 +94,23 @@ public class SoundSwitchTest {
 		protected void adjustStreamVolume(int stream, int direction,
 				int flags) {
 			asked.add(stream + " " + direction + " " + flags);
+		}
+	}
+
+	// Without GL none has a song.
+	@Implements(ShaderEngine.class)
+	public static class Engine {
+		static SongPlace song;
+		static double from;
+
+		@Implementation
+		protected SongPlace song() {
+			return song;
+		}
+
+		@Implementation
+		protected void playSongFrom(double micros) {
+			from = micros;
 		}
 	}
 
@@ -142,6 +163,98 @@ public class SoundSwitchTest {
 	public void end() {
 		Keyboard.open = false;
 		Volume.asked.clear();
+		Engine.song = null;
+	}
+
+	private void openSong() throws IOException {
+		add("Song/main.frag", SONG);
+		add("Song/Night drive.mp3", "\0\1");
+		open("Song/main.frag");
+		Engine.song = new SongPlace(ProjectPath.of("Song/Night drive.mp3"),
+				222e6, 72e6, true);
+		sounds(true);
+		view(R.id.bar_adjust).performClick();
+		settle();
+	}
+
+	private static final String SONG =
+			"#pragma se sound \"Night drive.mp3\"\nvoid main() {}\n";
+
+	// The shader has no control: the panel is there for the song.
+	@Test
+	public void aSongHasItsNameAndItsPlaceUnderAdjust() throws IOException {
+		openSong();
+		assertEquals("Night drive", chip(R.id.control_song));
+		assertEquals("1:12", chip(R.id.control_song_at));
+		assertEquals("3:42", chip(R.id.control_song_length));
+		assertEquals(72 / 222f, ((Slider) view(R.id.control_song_slider))
+				.getValue(), 1e-6);
+		Engine.song = null;
+		sounds(false);
+		assertFalse(shows(R.id.control_panel));
+		assertFalse(shows(R.id.bar_adjust));
+	}
+
+	@Test
+	public void aFilmBeginsAtThePlaceChosenLastElseAtTheBeginning()
+			throws IOException {
+		openSong();
+		assertEquals("silent: the sound is off", frame().filmSays());
+		view(R.id.control_sound).performClick();
+		settle();
+		assertEquals("from 0:00, with Night drive", frame().filmSays());
+		frame().fullScreen().filming().start("a");
+		assertEquals(0, Engine.from, 0);
+		var to = new Bundle();
+		to.putFloat(AccessibilityNodeInfoCompat
+				.ACTION_ARGUMENT_PROGRESS_VALUE, .5f);
+		assertTrue(view(R.id.control_song_slider)
+				.getAccessibilityNodeProvider().performAction(0,
+						android.R.id.accessibilityActionSetProgress, to));
+		assertEquals(111e6, Engine.from, 1);
+		assertEquals("from 1:51, with Night drive", frame().filmSays());
+		Engine.from = -1;
+		frame().fullScreen().filming().start("a");
+		assertEquals(111e6, Engine.from, 1);
+		// The microphone could be heard: the film says itself that it is
+		// silent.
+		Engine.song = new SongPlace(Engine.song.file(), 222e6, 0, false);
+		assertNull(frame().filmSays());
+	}
+
+	@Test
+	public void aSongIsRemovedByItsMenuAndUndoBringsItsLineBack()
+			throws IOException {
+		openSong();
+		view(R.id.control_song).performClick();
+		var menu = ShadowPopupMenu.getLatestPopupMenu().getMenu();
+		assertEquals(text(R.string.song_another),
+				menu.getItem(0).getTitle().toString());
+		assertEquals("Remove from Song", menu.getItem(1).getTitle()
+				.toString());
+		ReflectionHelpers.callInstanceMethod(menu.getItem(1), "invoke");
+		settle();
+		EditorFragment editor = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"),
+				"editorFragment");
+		assertEquals("void main() {}\n", editor.getText());
+		assertEquals("Night drive.mp3 removed", words(message()));
+		message().getView().findViewById(com.google.android.material.R.id
+				.snackbar_action).performClick();
+		settle();
+		assertEquals(SONG, editor.getText());
+		assertTrue(new File(folder("Song"), "Night drive.mp3").isFile());
+	}
+
+	@Test
+	public void thePanelOfASongIsOpenAgainAfterATurn() throws IOException {
+		openSong();
+		screen.recreate();
+		Screens.awaitFirstFile(screen);
+		awaitOpen("Song/main.frag");
+		sounds(true);
+		assertTrue(shows(R.id.control_panel));
+		assertEquals("Night drive", chip(R.id.control_song));
 	}
 
 	@Test
@@ -178,7 +291,9 @@ public class SoundSwitchTest {
 		assertEquals(text(R.string.sound_off), chip(R.id.control_sound));
 		ViewGroup list = screen.get().findViewById(R.id.control_list);
 		assertEquals(view(R.id.control_sound_row), list.getChildAt(0));
-		assertEquals(2, list.getChildCount());
+		assertEquals(View.GONE, view(R.id.control_song_row).getVisibility());
+		assertEquals(View.GONE, view(R.id.control_song).getVisibility());
+		assertEquals(3, list.getChildCount());
 		sound.performClick();
 		settle();
 		assertTrue(audible());

@@ -47,6 +47,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -71,6 +72,7 @@ public class ShareChoiceTest {
 	private int shots;
 	// Whether the device films, and what was asked to be.
 	private boolean films;
+	private String filmSays;
 	private final List<String> filmed = new ArrayList<>();
 	// What the preview is given to draw.
 	private ProjectHolds.Picture drawn;
@@ -158,6 +160,11 @@ public class ShareChoiceTest {
 					}
 
 					@Override
+					public String filmSays() {
+						return filmSays;
+					}
+
+					@Override
 					public void film(String name) {
 						filmed.add(name);
 					}
@@ -167,7 +174,9 @@ public class ShareChoiceTest {
 	private void write(ProjectPath path, String text) {
 		boolean[] done = {false};
 		projects.change(projects.libraryKey(), store -> store.write(
-				path, text.getBytes(StandardCharsets.UTF_8), null), change -> {
+				path, text.getBytes(StandardCharsets.UTF_8), store.read(path)
+						instanceof ProjectFiles.Content there
+						? there.revision() : null), change -> {
 			assertTrue(change instanceof ProjectStore.Done);
 			done[0] = true;
 		});
@@ -443,6 +452,29 @@ public class ShareChoiceTest {
 		}
 		again.share(file, projects.libraryKey());
 		assertEquals(3, rows(choice()).size());
+	}
+
+	// Whoever shares hands on somebody's music.
+	@Test
+	public void aSongIsNamedWhereItGoesAlongAlsoAfterATurn() {
+		write(ProjectPath.of("Night drive.mp3"), "\0" + "x".repeat(1 << 20));
+		write(TIDE, "#pragma se sound \"Night drive.mp3\"\n" + TEXT);
+		boolean[] read = {false};
+		file.getProject().refresh(files -> read[0] = true);
+		until("the shader read again", () -> read[0]);
+		films = true;
+		filmSays = "from 1:12, with Night drive";
+		share.share(file, projects.libraryKey());
+		List<String> rows = List.of(
+				"ZIP file\nwith Night drive.mp3 · 1.1 MB", "Picture",
+				"Film\nfrom 1:12, with Night drive");
+		assertEquals(rows, rows(choice()));
+		Bundle state = new Bundle();
+		share.save(state);
+		share.close();
+		filmSays = null;
+		screen().restore(state, true);
+		assertEquals(rows, rows(choice()));
 	}
 
 	@Test

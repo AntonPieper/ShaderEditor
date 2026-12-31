@@ -74,6 +74,8 @@ public final class BarFrame implements Frame {
 	private final View statusbar;
 	private final BarLine line;
 	private Actions actions;
+	private Runnable songChanged = () -> {
+	};
 	private Runnable toggleAdjust = () -> {
 	};
 	@NonNull
@@ -180,6 +182,7 @@ public final class BarFrame implements Frame {
 			public void setThere(boolean there) {
 				sheet.atRest(() -> inSheet.setVisibility(
 						there ? View.VISIBLE : View.GONE));
+				songChanged.run();
 			}
 
 			@NonNull
@@ -193,6 +196,7 @@ public final class BarFrame implements Frame {
 				foot.update();
 			}
 		});
+		fullScreen.filming().setBefore(sound::toChosen);
 		extraKeysManager.setName(sheet.bar().findViewById(R.id.bar_names));
 		codeSwitch.setOnClickListener(v -> tapCode());
 		keysSwitch = activity.findViewById(R.id.tool_code_switch);
@@ -520,6 +524,22 @@ public final class BarFrame implements Frame {
 	@Override
 	public void setOnAdjust(@NonNull Runnable adjusts) {
 		toggleAdjust = adjusts;
+	}
+
+	@Override
+	public void setOnSong(@NonNull Runnable changed) {
+		songChanged = changed;
+	}
+
+	@Override
+	public void playSongFrom(double micros) {
+		sound.playFrom(micros);
+	}
+
+	@Nullable
+	@Override
+	public String filmSays() {
+		return sound.filmSays();
 	}
 
 	@Override

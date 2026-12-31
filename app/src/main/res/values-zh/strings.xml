@@ -846,6 +846,9 @@
 	<string name="song_long_why">它长 %1$s，着色器最多容纳 %2$s 分钟。</string>
 	<string name="song_no_sound">此手机无法播放 %1$s</string>
 	<string name="song_choose_another">另选一首</string>
+	<string name="song_remove">从 %1$s 中移除</string>
+	<string name="song_removed">已移除 %1$s</string>
+	<string name="song_place">%1$s 中的位置</string>
 	<string name="song_unheard">%1$s 听的是麦克风，而不是 %2$s</string>
 	<string name="sound_new_single">打开 %1$s 所在的文件夹，才能为它添加声音</string>
 	<string name="microphone_notes">音符</string>
@@ -1063,6 +1066,9 @@
 	<string name="share_as_zip">ZIP 文件</string>
 	<string name="share_as_picture">图片</string>
 	<string name="share_as_film">视频</string>
+	<string name="share_with_song">含 %1$s · %2$s MB</string>
+	<string name="share_film_from">从 %1$s 开始，配 %2$s</string>
+	<string name="share_film_silent">无声：声音已关闭</string>
 	<string name="share_named">分享 %1$s</string>
 	<string name="share_needed">%1$s 需要的文件</string>
 	<string name="share_not_there">缺失或无法发送</string>

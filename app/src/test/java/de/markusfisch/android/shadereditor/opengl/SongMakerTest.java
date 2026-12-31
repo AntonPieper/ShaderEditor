@@ -466,6 +466,21 @@ public class SongMakerTest {
 		assertSong(parts().get(2), 0);
 	}
 
+	// Also one told before the song was first looked at, as after a turn.
+	@Test
+	public void itGoesOnFromThePlaceItIsGiven() {
+		sound.setAudible(true);
+		show("");
+		sound.playSongFrom(40 * BLOCK * 1e6 / OUT);
+		playUntil(() -> !parts().isEmpty() && parts().get(0).size() > 20);
+		assertSong(parts().get(0), 40 * BLOCK);
+		var song = sound.song();
+		assertEquals(path("Night drive.mp3"), song.file());
+		assertEquals(PAIRS * 1e6 / host.songRate, song.micros(), 1000);
+		assertTrue("" + song.at(), song.at() >= 40 * BLOCK * 1e6 / OUT);
+		assertTrue(song.filmed());
+	}
+
 	@Test
 	public void aSlowDecoderLeavesSilenceAndTheSongGoesOn() {
 		hear("");

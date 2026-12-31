@@ -20,6 +20,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
+import de.markusfisch.android.shadereditor.editor.NewSound;
+
 /**
  * What is shared of a project: entry and every file it reads, with the
  * bytes it had when asked, the libraries it uses whole, and nothing else
@@ -335,6 +337,21 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 					file.getValue()));
 		}
 		return new Sharing(entry, written, missing, naming);
+	}
+
+	/** A song that goes along, its file's name and size. */
+	public record Song(String name, int bytes) {
+	}
+
+	/** The one entry names as its sound, or null. */
+	public Song song() {
+		byte[] shader = files.get(entry.toString());
+		String text = shader != null ? SourceText.decode(shader) : null;
+		HostDirective line = text != null ? NewSound.in(text, entry) : null;
+		byte[] song = NewSound.isSong(line)
+				? files.get(line.paths().get(0).toString()) : null;
+		return song == null ? null
+				: new Song(line.paths().get(0).getFileName(), song.length);
 	}
 
 	/** Return the text of the only file, or null. */
