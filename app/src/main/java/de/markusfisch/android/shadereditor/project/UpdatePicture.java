@@ -97,6 +97,13 @@ public final class UpdatePicture {
 			}
 
 			@Override
+			public byte[] head(ProjectPath path, int count) {
+				return texts.containsKey(path) || written.containsKey(path)
+						? ProjectFiles.super.head(path, count)
+						: files.head(path, count);
+			}
+
+			@Override
 			public boolean exists(ProjectPath path) {
 				return written.containsKey(path) ? written.get(path) != null
 						: files.exists(path);

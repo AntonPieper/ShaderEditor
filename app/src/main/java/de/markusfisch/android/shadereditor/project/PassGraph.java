@@ -151,6 +151,8 @@ final class PassGraph {
 	int step;
 	/** What makes its sound, which is no pass of the picture, or null. */
 	Node sound;
+	/** The file that is its sound, or null: a shader makes it, or none. */
+	ProjectPath song;
 
 	private final Map<ProjectPath, Node> byPath = new HashMap<>();
 	// The files inputs name that are pictures, by their bytes.
@@ -910,7 +912,7 @@ final class PassGraph {
 		}
 	}
 
-	// The shader se sound names in the file that runs: its inputs are
+	// The file se sound names in the one that runs. Of a shader, the inputs are
 	// pictures, texts, its own block before and passes of the picture, which
 	// are drawn for it where nothing else reads them. A pass that another reads
 	// keeps its own line for when it runs itself.
@@ -924,11 +926,14 @@ final class PassGraph {
 		}
 		ProjectPath file = from.path();
 		Node node = new Node(file);
-		ProjectFiles.Read read = files.read(file);
+		ProjectFiles.Read read = files.readSound(file);
 		Said problem = null;
 		if (!(read instanceof ProjectFiles.Content content)) {
 			problem = CapturedFiles.said(file, read);
-		} else if (FileKind.of(content.bytes()) != FileKind.TEXT) {
+		} else if (FileKind.isSound(content.bytes())) {
+			song = file;
+			return;
+		} else if (FileKind.picture(content.bytes()) != null) {
 			problem = Said.of(Said.Kind.NOT_SOUND_SHADER, file.toString());
 		} else {
 			problem = node.language.refusal(file);

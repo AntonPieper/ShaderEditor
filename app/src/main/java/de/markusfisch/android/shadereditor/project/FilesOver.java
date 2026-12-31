@@ -34,6 +34,13 @@ final class FilesOver implements ProjectFiles {
 	}
 
 	@Override
+	public byte[] head(ProjectPath path, int count) {
+		return paths.contains(path)
+				? ProjectFiles.super.head(path, count)
+				: below.head(path, count);
+	}
+
+	@Override
 	public String noProject() {
 		return below.noProject();
 	}

@@ -17,6 +17,7 @@ final class CapturedFiles implements ProjectFiles {
 	private final Map<ProjectPath, Content> contents = new LinkedHashMap<>();
 	private final List<SourceAssembly.Dependency> dependencies =
 			new ArrayList<>();
+	private final ProjectFiles stored;
 	private final ProjectFiles files;
 	private final int limit;
 	private int reads;
@@ -25,6 +26,7 @@ final class CapturedFiles implements ProjectFiles {
 	static final String NOT_FOUND = "File not found: ";
 
 	CapturedFiles(ProjectFiles files, ProjectLimits limits) {
+		stored = files;
 		this.files = files.walk();
 		this.limit = limits.filesRead();
 	}
@@ -57,6 +59,24 @@ final class CapturedFiles implements ProjectFiles {
 		} else {
 			read = new Failed(Said.of(Said.Kind.READ_LIMIT, limit));
 		}
+		return capture(path, read);
+	}
+
+	// As read, but of a sound file only the first bytes: every build would
+	// read some MB else, and only who plays it needs them.
+	Read readSound(ProjectPath path) {
+		byte[] head = captured.containsKey(path) || reads >= limit ? null
+				: files.head(path, FileKind.SOUND_HEAD);
+		if (head == null || !FileKind.isSound(head)) {
+			return read(path);
+		}
+		++reads;
+		return capture(path, new Content(head, ProjectFiles.revision(head),
+				null, head.length < FileKind.SOUND_HEAD ? null
+				: () -> stored.read(path)));
+	}
+
+	private Read capture(ProjectPath path, Read read) {
 		String revision = null;
 		if (read instanceof Content content) {
 			contents.put(path, content);

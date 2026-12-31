@@ -143,6 +143,7 @@ public enum ShaderLanguage {
 		String lower = name.toLowerCase(Locale.ROOT);
 		return lower.equals("license") || lower.endsWith(".wav") ||
 				lower.endsWith(".mp3") || lower.endsWith(".ogg") ||
+				lower.endsWith(".m4a") || lower.endsWith(".flac") ||
 				FileKind.hint(name, null) == FileKind.PICTURE;
 	}
 

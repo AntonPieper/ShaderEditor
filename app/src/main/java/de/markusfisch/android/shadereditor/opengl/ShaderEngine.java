@@ -204,7 +204,7 @@ public final class ShaderEngine {
 				return 0;
 			}
 			long bytes = lineBytes(plan);
-			if (plan.sound() != null) {
+			if (plan.sound() != null && plan.sound().plan() != null) {
 				bytes += lineBytes(plan.sound().plan());
 			}
 			return bytes;

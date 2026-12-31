@@ -1793,6 +1793,10 @@
 	<string name="said_sound_needs_half">er braucht OpenGL ES 3.0 und ein Gerät, das in Half-Float-Texturen zeichnet</string>
 	<string name="said_no_sound">Kein Ton: %1$s</string>
 	<string name="said_sound_stopped">Der Ton wurde angehalten: %1$s</string>
+	<string name="said_song_large">%1$s ist größer als %2$s MB, mehr darf eine Tondatei nicht haben</string>
+	<string name="said_song_long">%1$s ist länger als %2$s Minuten, länger darf eine Tondatei nicht sein</string>
+	<string name="said_song_no_sound">Dieses Handy findet keinen Ton in %1$s; nenne eine MP3-, M4A-, OGG-, WAV- oder FLAC-Datei</string>
+	<string name="said_song_no_codec">Dieses Handy kann %1$s nicht abspielen (%2$s); speichere es als MP3 oder M4A</string>
 	<string name="said_decode_no_memory">%1$s kann nicht dekodiert werden, es passt nicht in den Speicher</string>
 	<string name="said_decode_failed_says">%1$s kann nicht dekodiert werden: %2$s</string>
 	<string name="said_not_an_image">%1$s kann nicht dekodiert werden, es ist kein PNG- oder JPEG-Bild</string>

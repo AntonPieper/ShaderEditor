@@ -1,0 +1,123 @@
+package de.markusfisch.android.shadereditor.project;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.List;
+
+// A file as the sound of a shader, for a build and for what leaves.
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class SongFileTest {
+	private static final ProjectPath MAIN = ProjectPath.of("main.frag");
+	private static final ProjectPath SONG = ProjectPath.of("Night drive.mp3");
+
+	@Rule
+	public final TemporaryFolder temp = new TemporaryFolder();
+
+	private final byte[] song = new byte[200000];
+	private final MemoryProjectFiles files = new MemoryProjectFiles();
+
+	public SongFileTest() {
+		Arrays.fill(song, (byte) 0xfb);
+		files.put("main.frag", "#pragma se sound \"Night drive.mp3\"\n" +
+				"uniform sampler2D rawSound;\nvoid main() {}\n")
+				.put("Night drive.mp3", song);
+	}
+
+	private Preparation prepare() {
+		return Preparation.prepare(files, MAIN, ProjectLimits.DEFAULT,
+				BuiltinNames.ALL);
+	}
+
+	@Test
+	public void aBuildReadsOnlyItsHead() {
+		Preparation prepared = prepare();
+		assertEquals(List.of(), prepared.diagnostics());
+		assertFalse(files.readPaths.contains(SONG));
+		assertEquals(SONG, prepared.plan().sound().song());
+		assertNull(prepared.plan().sound().plan());
+		assertEquals(1, prepared.plan().sound().line());
+		assertEquals(FileRole.Kind.SONG,
+				prepared.roles().get(SONG).kind());
+		ProjectFiles.Content read = prepared.files().get(SONG);
+		assertEquals(FileKind.SOUND_HEAD, read.bytes().length);
+		assertArrayEquals(song,
+				((ProjectFiles.Content) read.all()).bytes());
+		// Also where it is built once more of what it read.
+		Preparation again = Preparation.prepare(prepared.reading(
+				prepared.files()), MAIN, ProjectLimits.DEFAULT,
+				BuiltinNames.ALL);
+		assertArrayEquals(song, ((ProjectFiles.Content) again.files()
+				.get(SONG).all()).bytes());
+	}
+
+	@Test
+	public void aFileThatIsNotThereIsSaidAtTheLine() {
+		files.put("main.frag", "\n#pragma se sound \"Day.mp3\"\n" +
+				"void main() {}\n");
+		ProjectDiagnostic problem = prepare().diagnostics().get(0);
+		assertEquals(Said.Kind.FILE_NOT_FOUND, problem.said().kind());
+		assertEquals(2, problem.line());
+	}
+
+	@Test
+	public void aPictureIsNoSoundAndALongTextIsAShader() {
+		files.put("Night drive.mp3", Pictures.png());
+		assertEquals(Said.Kind.NOT_SOUND_SHADER,
+				prepare().diagnostics().get(0).said().kind());
+		// Cut within a character, wherever that is.
+		for (int i = 0; i < 4; ++i) {
+			files.put("Night drive.mp3", "//" + "x".repeat(i) +
+					"\ud83d\ude00".repeat(20000) + "\nvoid main() {}\n");
+			assertEquals(List.of(), prepare().diagnostics());
+			assertNull(prepare().plan().sound().song());
+		}
+	}
+
+	@Test
+	public void itIsSharedWhole() throws Exception {
+		Sharing sharing = Sharing.of(files, MAIN, MAIN, BuiltinNames.ALL);
+		assertEquals(List.of(), sharing.missing());
+		assertArrayEquals(song, sharing.files().get(SONG.toString()));
+	}
+
+	@Test
+	public void aWallpaperHoldsItWhole() throws Exception {
+		WallpaperSnapshots snapshots = WallpaperSnapshots.of(
+				temp.newFolder());
+		assertNull(snapshots.install(prepare(), MAIN, 1f, 0, MAIN, null,
+				OwnNumbers.NONE));
+		WallpaperSnapshots.Snapshot snapshot = snapshots.current();
+		assertArrayEquals(song, Files.readAllBytes(snapshot.folder().toPath()
+				.resolve(SONG.toString())));
+		assertEquals(SONG, Preparation.prepare(snapshot.files(),
+				snapshot.entry(), ProjectLimits.DEFAULT, BuiltinNames.ALL)
+				.plan().sound().song());
+	}
+
+	@Test
+	public void theHeadOfEveryStoreThatStandsOverAnotherIsTheFiles() {
+		ProjectFiles over = new FilesOver(java.util.Set.of(MAIN),
+				java.util.Set.of(), path -> new ProjectFiles.Content(
+				"text".getBytes(StandardCharsets.UTF_8), "r"), files);
+		assertEquals(8, over.head(SONG, 8).length);
+		assertTrue(files.readPaths.isEmpty());
+		assertEquals(4, over.head(MAIN, 8).length);
+	}
+}

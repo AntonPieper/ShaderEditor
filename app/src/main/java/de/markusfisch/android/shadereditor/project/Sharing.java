@@ -142,7 +142,9 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 					("/" + path).contains("/.")) {
 				missing.add(path.toString());
 			} else {
-				taken.put(path.toString(), content.bytes());
+				// A sound file was not read whole.
+				taken.put(path.toString(), content.whole() == null
+						? content.bytes() : null);
 			}
 		}
 		ProjectStore walk = files.walk();

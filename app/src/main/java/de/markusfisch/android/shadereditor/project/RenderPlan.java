@@ -80,7 +80,7 @@ public record RenderPlan(
 
 	/** The programs of the picture and of its sound, each file once. */
 	public List<Program> allPrograms() {
-		if (sound == null) {
+		if (sound == null || sound.plan == null) {
 			return programs;
 		}
 		Program heard = sound.plan.programs.get(0);
@@ -96,11 +96,15 @@ public record RenderPlan(
 
 	/**
 	 * A sound: a plan of one pass, SOUND_BLOCK x 1 half floats, and the
-	 * line of file that names it.
+	 * line of file that names it; or a song, a sound file, and no plan.
 	 */
-	public record Sound(RenderPlan plan, ProjectPath file, int line) {
+	public record Sound(RenderPlan plan, ProjectPath song, ProjectPath file,
+			int line) {
 		/** What it reads of the picture, each output once. */
 		public List<Drawn> reads() {
+			if (plan == null) {
+				return List.of();
+			}
 			Map<Integer, Drawn> reads = new LinkedHashMap<>();
 			for (Input input : plan.passes.get(0).inputs()) {
 				Source source = input.source();

@@ -668,6 +668,14 @@ public record Said(Kind kind, List<Object> values) {
 				"half-float textures"),
 		NO_SOUND("No sound: %1$s"),
 		SOUND_STOPPED("The sound stopped: %1$s"),
+		SONG_LARGE("%1$s is larger than %2$s MB, which is the most a sound " +
+				"file may have"),
+		SONG_LONG("%1$s is longer than %2$s minutes, which is the most a " +
+				"sound file may last"),
+		SONG_NO_SOUND("This phone finds no sound in %1$s; name an MP3, M4A, " +
+				"OGG, WAV or FLAC file"),
+		SONG_NO_CODEC("This phone cannot play %1$s (%2$s); save it as MP3 " +
+				"or M4A"),
 		DECODE_NO_MEMORY("Cannot decode %1$s, it does not fit into memory"),
 		DECODE_FAILED_SAYS("Cannot decode %1$s: %2$s"),
 		NOT_AN_IMAGE("Cannot decode %1$s, it is not a PNG or JPEG image"),
