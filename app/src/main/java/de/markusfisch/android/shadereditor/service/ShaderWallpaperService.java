@@ -451,7 +451,7 @@ public class ShaderWallpaperService extends WallpaperService {
 					if (holder.getSurface().isValid()) {
 						var frame = holder.getSurfaceFrame();
 						view.surfaceCreated(holder);
-						view.surfaceChanged(holder, PixelFormat.UNKNOWN,
+						view.surfaceChanged(holder, PixelFormat.RGBA_8888,
 								frame.width(), frame.height());
 					}
 				}
