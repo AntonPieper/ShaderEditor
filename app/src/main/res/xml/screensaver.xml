@@ -1,0 +1,3 @@
+<dream
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:settingsActivity="de.markusfisch.android.shadereditor.activity.ScreensaverSettingsActivity"/>

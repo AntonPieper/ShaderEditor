@@ -1,24 +1,38 @@
 package de.markusfisch.android.shadereditor.hardware;
 
+import android.content.Context;
+import android.content.res.AssetFileDescriptor;
 import android.media.AudioFormat;
 import android.media.MediaCodec;
 import android.media.MediaDataSource;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
+import android.net.Uri;
 import android.os.Build;
+import android.os.CancellationSignal;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 // A song decoded by Android, out of the bytes of its file.
 public final class SongDecoder implements Song {
+	// Its bytes from the beginning, beside what the extractor reads.
+	private interface Opened {
+		@NonNull
+		InputStream open() throws IOException;
+	}
+
 	private static final long WAIT_MICROS = 10000;
 	// Since Android 7 in MediaFormat, and since Android 12 in AudioFormat.
 	private static final String PCM_ENCODING = "pcm-encoding";
@@ -36,6 +50,10 @@ public final class SongDecoder implements Song {
 	private MediaCodec codec;
 	private MediaFormat track;
 	private long micros;
+	private Opened file;
+	// The times of the first sample the codec got, and of the last.
+	private long first = Long.MAX_VALUE;
+	private long last;
 	private int rate;
 	private int channels;
 	private int encoding;
@@ -55,10 +73,44 @@ public final class SongDecoder implements Song {
 
 	@NonNull
 	public static Song open(@NonNull byte[] file) throws Unplayable {
+		var song = open(file, null);
+		song.file = () -> new ByteArrayInputStream(file);
+		return song;
+	}
+
+	/**
+	 * Of any size, as it is read where it lies. Throws as
+	 * {@link Song.Opener} does, and another IOException where the file cannot
+	 * be read, or only from its beginning on.
+	 */
+	@NonNull
+	public static SongDecoder open(@NonNull Context context, @NonNull Uri uri,
+			@NonNull CancellationSignal signal) throws IOException {
+		try (var file = context.getContentResolver()
+				.openAssetFileDescriptor(uri, "r", signal)) {
+			if (file == null || file.getLength() < 0) {
+				throw new IOException("no file");
+			}
+			var song = open(null, file);
+			song.file = () -> {
+				var in = context.getContentResolver().openInputStream(uri);
+				if (in == null) {
+					throw new FileNotFoundException();
+				}
+				return in;
+			};
+			return song;
+		}
+	}
+
+	// Of one of the two.
+	@NonNull
+	private static SongDecoder open(@Nullable byte[] bytes,
+			@Nullable AssetFileDescriptor file) throws Unplayable {
 		var song = new SongDecoder();
 		boolean opened = false;
 		try {
-			song.begin(file);
+			song.begin(bytes, file);
 			opened = true;
 			return song;
 		} finally {
@@ -68,19 +120,24 @@ public final class SongDecoder implements Song {
 		}
 	}
 
-	private void begin(@NonNull byte[] file) throws Unplayable {
+	private void begin(@Nullable byte[] bytes,
+			@Nullable AssetFileDescriptor file) throws Unplayable {
 		// Android 6 takes the length of a MediaDataSource for an error from
 		// the second time on it asks (JMediaDataSource::getSize, cured in 7),
 		// and cannot seek in a FLAC or OGG without it. Of a descriptor alone
 		// it takes no length either.
-		var copy = Build.VERSION.SDK_INT < Build.VERSION_CODES.N
-				? copy(file) : null;
+		var copy = bytes != null &&
+				Build.VERSION.SDK_INT < Build.VERSION_CODES.N
+				? copy(bytes) : null;
 		String type;
 		try {
-			if (copy != null) {
-				extractor.setDataSource(copy.getFD(), 0, file.length);
+			if (file != null) {
+				extractor.setDataSource(file.getFileDescriptor(),
+						file.getStartOffset(), file.getLength());
+			} else if (copy != null) {
+				extractor.setDataSource(copy.getFD(), 0, bytes.length);
 			} else {
-				extractor.setDataSource(new Bytes(file));
+				extractor.setDataSource(new Bytes(bytes));
 			}
 			type = select();
 		} catch (IOException | IllegalArgumentException |
@@ -185,7 +242,56 @@ public final class SongDecoder implements Song {
 
 	@Override
 	public long micros() {
+		try {
+			return known(new CancellationSignal());
+		} catch (IOException e) {
+			throw new IllegalStateException(e.getMessage(), e);
+		}
+	}
+
+	/**
+	 * As micros(), until signal: where the storage is slow, this takes long.
+	 * What does not say its length is counted through by Android here, a call
+	 * for each frame. Decodes nothing.
+	 */
+	public long count(@NonNull CancellationSignal signal) throws IOException {
+		signal.throwIfCanceled();
+		long known = known(signal);
+		long before = 0;
+		long at;
+		long last = 0;
+		while (known == 0 && (at = extractor.getSampleTime()) >= 0) {
+			signal.throwIfCanceled();
+			before = last;
+			last = at;
+			extractor.advance();
+		}
+		// The last frame is as long as the one before it.
+		return known + 2 * last - before;
+	}
+
+	private long known(@NonNull CancellationSignal signal)
+			throws IOException {
+		// Among other tracks, as in a video, its frames do not lie together.
+		if (extractor.getTrackCount() == 1 &&
+				MediaFormat.MIMETYPE_AUDIO_MPEG.equals(
+						track.getString(MediaFormat.KEY_MIME))) {
+			try (var in = new BufferedInputStream(file.open(), 1 << 16)) {
+				long counted = Mp3Frames.micros(in, signal);
+				if (counted > 0) {
+					return counted;
+				}
+			}
+		}
 		return micros;
+	}
+
+	/**
+	 * How far into the file it was read, as its times are: they may begin
+	 * late, or before 0 with what the decoder leaves out.
+	 */
+	public long reached() {
+		return last - Math.min(0, first);
 	}
 
 	@Override
@@ -234,8 +340,12 @@ public final class SongDecoder implements Song {
 			int size = extractor.readSampleData(codec.getInputBuffer(index), 0);
 			begun = true;
 			fed = size < 0;
+			if (!fed) {
+				last = extractor.getSampleTime();
+				first = Math.min(first, last);
+			}
 			codec.queueInputBuffer(index, 0, Math.max(0, size),
-					fed ? 0 : extractor.getSampleTime(),
+					fed ? 0 : last,
 					fed ? MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
 			extractor.advance();
 		}

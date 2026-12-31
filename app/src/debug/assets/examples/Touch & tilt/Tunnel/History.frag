@@ -9,11 +9,11 @@ precision highp float;
 #pragma se pass size=512x540
 #pragma se input self frame=previous
 uniform sampler2D before;
-#pragma se input "lib/spectrum/notes.frag"
-uniform highp sampler2D notes;
-#pragma se input "lib/spectrum/beat.frag"
-uniform highp sampler2D beat;
-#include <spectrum/tones.glsl>
+// What the phone plays. Another source is another file and other names:
+// <spectrum/spectrum.glsl> with noteAt() and beatNow() is the microphone,
+// <spectrum/sound.glsl> with soundNoteAt() and soundBeatNow() what the shader
+// itself plays.
+#include <spectrum/playback.glsl>
 
 #pragma se control min=20.0 max=90.0
 const float RANGE = 55.0; // decibels from black to the brightest
@@ -28,8 +28,8 @@ void main() {
 	float head = floor(time * 60.0);
 	float last = floor((time - timeDelta) * 60.0 - 0.05);
 	if (mod(head - float(at.x), 512.0) < head - last) {
-		float loud = texelFetch(notes, ivec2(at.y, 0), 0).r;
-		vec4 b = texelFetch(beat, ivec2(0), 0);
+		float loud = playbackNoteAt(gl_FragCoord.y / 540.0).r;
+		vec4 b = playbackBeatNow();
 		// Half of it is the newest column so far: what holds stays bright,
 		// what flickers for one frame, as noise does, is dimmed.
 		vec4 was = texelFetch(before, ivec2(int(mod(last, 512.0)), at.y), 0);

@@ -262,6 +262,8 @@ public record Said(Kind kind, List<Object> values) {
 				"shader"),
 		COPY_LACKS("%1$s is not there; lib/%2$s stayed as it is; rename " +
 				"lib/%2$s, then add the library again"),
+		COPY_OLDER("%1$s is not there: lib/%2$s is version %3$s; tap Look " +
+				"for an update in the folder lib/%2$s, then add it again"),
 		INCLUDE_CANNOT_SAY("an include cannot say \"%1$s\"; rename it"),
 		NEEDS_ADDED("%1$s needs %2$s. Open %1$s, add %2$s to it, then add " +
 				"%1$s"),
@@ -676,6 +678,13 @@ public record Said(Kind kind, List<Object> values) {
 				"OGG, WAV or FLAC file"),
 		SONG_NO_CODEC("This phone cannot play %1$s (%2$s); save it as MP3 " +
 				"or M4A"),
+		SONG_NO_ENCODER("This phone cannot make a song smaller; save it as " +
+				"MP3 or M4A on another device"),
+		// The song, how much of it was read, and how long it is.
+		SONG_BREAKS_OFF("Only %2$s of the %3$s of %1$s can be read; the file " +
+				"is cut off, or its storage is gone"),
+		SONG_NOT_SMALLER("The song could not be made smaller; close other " +
+				"apps that play or record, and try again"),
 		DECODE_NO_MEMORY("Cannot decode %1$s, it does not fit into memory"),
 		DECODE_FAILED_SAYS("Cannot decode %1$s: %2$s"),
 		NOT_AN_IMAGE("Cannot decode %1$s, it is not a PNG or JPEG image"),

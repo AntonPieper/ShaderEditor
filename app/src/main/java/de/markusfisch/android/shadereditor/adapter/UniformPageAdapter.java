@@ -20,7 +20,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
 
 public class UniformPageAdapter extends FragmentStateAdapter implements TabConfigurationStrategy {
 	// The page Libraries, after those that stand at their position.
-	private static final int LIBRARIES = 6;
+	private static final int LIBRARIES = 7;
 
 	private final boolean shaders;
 	private final boolean attaching;
@@ -71,7 +71,8 @@ public class UniformPageAdapter extends FragmentStateAdapter implements TabConfi
 			case 3 -> new UniformShaderPageFragment();
 			case 4 -> UniformMicrophonePageFragment.of(
 					HostDirective.MICROPHONE);
-			case 5 -> UniformMicrophonePageFragment.of(HostDirective.SOUND);
+			case 5 -> UniformMicrophonePageFragment.of(HostDirective.PLAYBACK);
+			case 6 -> UniformMicrophonePageFragment.of(HostDirective.SOUND);
 			case LIBRARIES -> new UniformLibraryPageFragment();
 		};
 	}
@@ -79,7 +80,7 @@ public class UniformPageAdapter extends FragmentStateAdapter implements TabConfi
 	@Override
 	public int getItemCount() {
 		return attaching ? cubes ? 3 : 2
-				: (shaders ? 6 : 3) + (libraries ? 1 : 0);
+				: (shaders ? 7 : 3) + (libraries ? 1 : 0);
 	}
 
 	@Override
@@ -90,7 +91,8 @@ public class UniformPageAdapter extends FragmentStateAdapter implements TabConfi
 			case 2 -> R.string.sampler_cube;
 			case 3 -> R.string.shaders;
 			case 4 -> R.string.passes_microphone;
-			case 5 -> R.string.passes_sound;
+			case 5 -> R.string.passes_playback;
+			case 6 -> R.string.passes_sound;
 			case LIBRARIES -> R.string.libraries;
 		});
 	}

@@ -46,6 +46,14 @@
 	<string name="wallpaper">Wallpaper</string>
 	<string name="save_battery">Save battery</string>
 	<string name="save_battery_summary">Stop on low battery or Battery Saver</string>
+	<string name="screensaver">Screensaver</string>
+	<string name="same_as_wallpaper">Same as wallpaper</string>
+	<string name="same_as_wallpaper_named">Same as wallpaper: %s</string>
+	<string name="turn_on_in_android">Turn on in Android</string>
+	<string name="screensaver_on">On</string>
+	<string name="screensaver_off">Off</string>
+	<string name="screensaver_changed_since">%s, changed since</string>
+	<string name="cannot_set_screensaver">Cannot set the screensaver: %s</string>
 	<string name="sort_by_last_modification">Sort by last modification</string>
 	<string name="no_shader_selected">No shader selected</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
@@ -876,7 +884,7 @@
 	<string name="passes_reads">Reads</string>
 	<string name="passes_microphone">Microphone</string>
 	<string name="passes_playback">Playback</string>
-	<string name="playback_why">This shader shows what your phone plays. Android asks for the microphone for that; the microphone is not used and nothing is recorded.</string>
+	<string name="playback_why">This shader reads what your phone plays. Android asks for the microphone for that, as it has one permission for both; reading what the phone plays uses no microphone, and nothing is recorded.</string>
 	<string name="passes_sound">Sound</string>
 	<string name="sound_new">New sound</string>
 	<string name="sound_open">Open the sound</string>
@@ -887,6 +895,8 @@
 	<string name="microphone_notes_rationale">How loud each note is, low to high, from the library spectrum</string>
 	<string name="microphone_samples">Samples</string>
 	<string name="microphone_samples_rationale">The newest 2048 samples of the sound, as they are</string>
+	<string name="playback_notes_rationale">How loud each note is of what the phone plays, from any app, low to high, from the library spectrum</string>
+	<string name="playback_samples_rationale">The newest 2048 samples of what the phone plays, from any app, as they are</string>
 	<string name="passes_read_by">Read by</string>
 	<string name="passes_itself_last">itself, last frame</string>
 	<string name="passes_last_chip">%1$s, last frame</string>
@@ -1252,6 +1262,7 @@
 	<string name="library_versions">by %1$s · version %2$d → version %3$d</string>
 	<string name="library_base_unknown">What you changed since version %1$d cannot be told: it is not carried over</string>
 	<string name="library_news_drag">drag now brings its own pass: the include and dragged() are enough. Your own input line still works. A pass of your own includes drag/read.glsl.</string>
+	<string name="library_news_spectrum">spectrum has a name for each source now, and no \"Listen to\" in Adjust: noteAt(), beatNow(), notes.frag and beat.frag hear the microphone. If this shader heard what the phone plays, include spectrum/playback.glsl and write playbackNoteAt() and playbackBeatNow(), or read notes-playback.frag and beat-playback.frag. A LISTEN_TO of your own in fft.frag does nothing any more, also if you keep it.</string>
 	<string name="library_look_update">Look for an update</string>
 	<string name="library_update">Update %1$s</string>
 	<string name="library_update_now">Update</string>
@@ -1345,6 +1356,8 @@
 	<string name="film_hint">Tap the red dot to finish, 30 seconds at most</string>
 	<string name="film_no_space">The storage is too full for a film</string>
 	<string name="film_silent">No sound in this film: the microphone could be heard in it</string>
+	<string name="film_silent_playback">No sound in this film: what other apps play could be heard in it</string>
+	<string name="film_silent_both">No sound in this film: the microphone or what other apps play could be heard in it</string>
 	<string name="film_too_short">The film was too short: under a second</string>
 	<string name="full_screen_foot_hint">Touch to play. Back brings this bar back.</string>
 	<plurals name="bar_warnings">
@@ -1574,6 +1587,7 @@
 	<string name="said_add_to_shader">add %1$s to the shader that uses this file</string>
 	<string name="said_library_own_file">%1$s is that library\'s own file; add it to another shader</string>
 	<string name="said_copy_lacks">%1$s is not there; lib/%2$s stayed as it is; rename lib/%2$s, then add the library again</string>
+	<string name="said_copy_older">%1$s is not there: lib/%2$s is version %3$s; tap Look for an update in the folder lib/%2$s, then add it again</string>
 	<string name="said_include_cannot_say">an include cannot say \"%1$s\"; rename it</string>
 	<string name="said_needs_added">%1$s needs %2$s. Open %1$s, add %2$s to it, then add %1$s</string>
 	<string name="said_needs_first">%1$s needs %2$s. Open %3$s and add %2$s to it first</string>
@@ -1798,6 +1812,9 @@
 	<string name="said_song_long">%1$s is longer than %2$s minutes, which is the most a sound file may last</string>
 	<string name="said_song_no_sound">This phone finds no sound in %1$s; name an MP3, M4A, OGG, WAV or FLAC file</string>
 	<string name="said_song_no_codec">This phone cannot play %1$s (%2$s); save it as MP3 or M4A</string>
+	<string name="said_song_no_encoder">This phone cannot make a song smaller; save it as MP3 or M4A on another device</string>
+	<string name="said_song_breaks_off">Only %2$s of the %3$s of %1$s can be read; the file is cut off, or its storage is gone</string>
+	<string name="said_song_not_smaller">The song could not be made smaller; close other apps that play or record, and try again</string>
 	<string name="said_decode_no_memory">Cannot decode %1$s, it does not fit into memory</string>
 	<string name="said_decode_failed_says">Cannot decode %1$s: %2$s</string>
 	<string name="said_not_an_image">Cannot decode %1$s, it is not a PNG or JPEG image</string>

@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -24,7 +25,8 @@ import java.util.TreeMap;
  *               what is not needed of them; each hidden one further down
  *               has a line of its own and is not of its folder's
  * @param plain  needed as it was read
- * @param source of the numbers chosen, which depend on what goes along
+ * @param source of the numbers chosen, which depend on what goes along;
+ *               those of the shared shaders as first read
  * @param chosen the shaders that are shared, which win in what they read
  */
 public record ShareList(ProjectStore files, String folder, Sharing needed,
@@ -93,6 +95,7 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 		Sharing plain;
 		Sharing needed;
 		Set<ProjectPath> chosen = new HashSet<>();
+		numbers = once(numbers, chosen);
 		if (entry != null && walk.exists(entry)) {
 			chosen.add(entry);
 			plain = Sharing.of(files, null, entry, builtins);
@@ -139,6 +142,7 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 		Map<String, byte[]> more = new TreeMap<>();
 		ProjectStore walk = files.walk();
 		Set<ProjectPath> chosen = new HashSet<>();
+		numbers = once(numbers, chosen);
 		for (ProjectPath path : paths) {
 			if (walk.list(path) instanceof ProjectStore.Entries) {
 				Sharing.add(walk, path, more, needed.missing(), MOST_FILES,
@@ -174,6 +178,23 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 				files, chosen, going, builtins, () -> true)), List.of(),
 				List.of(new Line("", new ArrayList<>(more.keySet()), true,
 						ProjectStore.UNKNOWN, null)), needed, numbers, chosen);
+	}
+
+	// The numbers of a shared shader belong to the texts read with them:
+	// what writes later must not read them again.
+	private static OwnNumbers.Source once(OwnNumbers.Source source,
+			Set<ProjectPath> shared) {
+		Map<ProjectPath, OwnNumbers> read = new HashMap<>();
+		return (files, entry) -> {
+			OwnNumbers numbers = read.get(entry);
+			if (numbers == null) {
+				numbers = source.of(files, entry);
+				if (shared.contains(entry)) {
+					read.put(entry, numbers);
+				}
+			}
+			return numbers;
+		};
 	}
 
 	// The shader of the project in, null where it is none or names none.

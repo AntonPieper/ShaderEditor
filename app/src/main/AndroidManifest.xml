@@ -34,6 +34,10 @@
 			<action android:name="android.intent.action.PROCESS_TEXT"/>
 			<data android:mimeType="text/plain"/>
 		</intent>
+		<!-- Whether there is a page for the screensaver -->
+		<intent>
+			<action android:name="android.settings.DREAM_SETTINGS"/>
+		</intent>
 	</queries>
 	<!-- largeHeap: a shader of 16 MiB takes some 200 MB while it is built,
 		and Android gives an app 48 to 256 without it. Nothing else takes
@@ -74,6 +78,9 @@
 				<action android:name="android.service.dreams.DreamService"/>
 				<category android:name="android.intent.category.DEFAULT"/>
 			</intent-filter>
+			<meta-data
+				android:name="android.service.dream"
+				android:resource="@xml/screensaver"/>
 		</service>
 		<service android:name="de.markusfisch.android.shadereditor.service.NotificationService"
 			android:exported="false"
@@ -275,6 +282,12 @@
 			android:exported="false"/>
 		<activity
 			android:name=".activity.PreferencesActivity"
+			android:label="@string/settings"
+			android:exported="true"/>
+		<!-- What Android opens as the screensaver's settings
+			(xml/screensaver). -->
+		<activity
+			android:name=".activity.ScreensaverSettingsActivity"
 			android:label="@string/settings"
 			android:exported="true"/>
 		<!-- What Android opens as the wallpaper's settings (xml/wallpaper).
