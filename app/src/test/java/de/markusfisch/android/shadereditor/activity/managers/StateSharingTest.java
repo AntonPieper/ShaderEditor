@@ -52,6 +52,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.Leftovers;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -724,6 +725,9 @@ public class StateSharingTest {
 	private void assertNothingUnpacked() {
 		File folder = new File(world.activity().getCacheDir(), "unzip");
 		world.until(() -> {
+			// It goes on a thread that tells nobody.
+			Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
+					"OPENING"));
 			File[] left = folder.listFiles();
 			return left == null || left.length == 0;
 		});

@@ -24,6 +24,8 @@ final class ThumbnailRequests<C> {
 	private boolean closed;
 	// GL thread only. The revision of the last complete frame, or 0.
 	private int framed;
+	// GL thread only. The complete frames since those before were lost.
+	private int frames;
 
 	// Any thread, with the number of the revision requested last. False
 	// when the requests are closed, so the caller answers it with nothing.
@@ -44,12 +46,19 @@ final class ThumbnailRequests<C> {
 	// GL thread, after a frame of this revision was drawn completely.
 	void onFrame(int revision) {
 		framed = revision;
+		++frames;
+	}
+
+	// GL thread.
+	int frames() {
+		return frames;
 	}
 
 	// GL thread, when the frames drawn so far are gone: another shader
 	// or render size, or a lost context.
 	void onFramesLost() {
 		framed = 0;
+		frames = 0;
 	}
 
 	// GL thread. The requests the last complete frame answers. Called twice
