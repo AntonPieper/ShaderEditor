@@ -487,7 +487,10 @@ public class SongMakerTest {
 		sound.setAudible(true);
 		show("");
 		sound.playSongFrom(40 * BLOCK * 1e6 / OUT);
-		playUntil(() -> !parts().isEmpty() && parts().get(0).size() > 20);
+		until(() -> !host.opened.isEmpty());
+		// Each block taken once it is decoded: a gap would cut the part.
+		play(22);
+		assertTrue(parts().get(0).size() > 20);
 		assertSong(parts().get(0), 40 * BLOCK);
 		var song = sound.song();
 		assertEquals(path("Night drive.mp3"), song.file());
