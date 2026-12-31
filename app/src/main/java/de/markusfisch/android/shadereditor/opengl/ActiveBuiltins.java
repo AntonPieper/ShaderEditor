@@ -235,7 +235,12 @@ final class ActiveBuiltins {
 	// Whether a pass reads the microphone or what other apps play, by what
 	// GL says is used, also where the source gives nothing.
 	boolean hearsRoom() {
-		return microphone() != null || playback() != null;
+		return heard() != 0;
+	}
+
+	int heard() {
+		return (microphone() != null ? ShaderEngine.HEARS_MICROPHONE : 0) |
+				(playback() != null ? ShaderEngine.HEARS_PLAYBACK : 0);
 	}
 
 	@NonNull

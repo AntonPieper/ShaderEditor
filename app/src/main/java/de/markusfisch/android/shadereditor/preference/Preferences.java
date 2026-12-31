@@ -22,6 +22,7 @@ import de.markusfisch.android.shadereditor.receiver.LowPower;
 
 public class Preferences {
 	public static final String WALLPAPER_SHADER = "shader";
+	public static final String SCREENSAVER_SHADER = "screensaver_shader";
 	public static final String SAVE_BATTERY = "save_battery";
 	public static final String SORT_BY_LAST_MODIFICATION = "sort_by_last_modification";
 	static final String EXPLORE_ORDER = "explore_order";
@@ -551,6 +552,15 @@ public class Preferences {
 	public void setWallpaperShader(long id) {
 		wallpaperShaderId = id;
 		putString(WALLPAPER_SHADER, String.valueOf(wallpaperShaderId));
+	}
+
+	// 0 for the wallpaper's. Where the shaders are files, a snapshot says it.
+	public long getScreensaverShader() {
+		return parseLong(preferences.getString(SCREENSAVER_SHADER, null), 0);
+	}
+
+	public void setScreensaverShader(long id) {
+		putString(SCREENSAVER_SHADER, String.valueOf(Math.max(0, id)));
 	}
 
 	public long getDefaultNewShader() {

@@ -1,8 +1,7 @@
 // What the passes of the library spectrum reckon with, and what helps to draw
-// their notes. spectrum.glsl brings it and the passes along. Include this one
-// where you read a pass by a line of your own, as notes-sound.frag, for the
-// sound the shader itself plays:
-//     #pragma se input "lib/spectrum/notes-sound.frag" filter=linear
+// their notes. spectrum.glsl, playback.glsl and sound.glsl bring it and their
+// passes along. Include this one where you read a pass by a line of your own:
+//     #pragma se input "lib/spectrum/notes.frag" filter=linear
 //     uniform highp sampler2D notes;
 //
 // The transform itself is the library fft, which takes anything; only the fft
@@ -15,6 +14,12 @@
 #define LIB_SPECTRUM_TONES_GLSL
 
 const float OCTAVES = 9.0; // of notes.frag, from the lowest A of a piano
+
+#if __VERSION__ >= 300
+#define SPECTRUM_READ texture
+#else
+#define SPECTRUM_READ texture2D
+#endif
 
 // ---- For your picture ----
 

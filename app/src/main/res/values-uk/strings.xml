@@ -46,6 +46,14 @@
 	<string name="wallpaper">Шпалери</string>
 	<string name="save_battery">Економія батареї</string>
 	<string name="save_battery_summary">Зупинити при низькому заряді або економії батареї</string>
+	<string name="screensaver">Заставка</string>
+	<string name="same_as_wallpaper">Як на шпалерах</string>
+	<string name="same_as_wallpaper_named">Як на шпалерах: %s</string>
+	<string name="turn_on_in_android">Увімкнути в Android</string>
+	<string name="screensaver_on">Увімкнена</string>
+	<string name="screensaver_off">Вимкнена</string>
+	<string name="screensaver_changed_since">%s, відтоді змінено</string>
+	<string name="cannot_set_screensaver">Не вдалося задати заставку: %s</string>
 	<string name="sort_by_last_modification">Сортувати за датою останньої зміни</string>
 	<string name="no_shader_selected">Шейдер не вибрано</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
@@ -918,7 +926,7 @@
 	<string name="passes_reads">Читає</string>
 	<string name="passes_microphone">Мікрофон</string>
 	<string name="passes_playback">Відтворення</string>
-	<string name="playback_why">Цей шейдер показує те, що відтворює телефон. Для цього Android питає дозвіл на мікрофон; мікрофон не використовується і нічого не записується.</string>
+	<string name="playback_why">Цей шейдер читає те, що відтворює телефон. Для цього Android питає дозвіл на мікрофон: він один на обидва джерела; щоб читати те, що грає телефон, мікрофон не потрібен, і нічого не записується.</string>
 	<string name="passes_sound">Звук</string>
 	<string name="sound_new">Новий звук</string>
 	<string name="sound_open">Відкрити звук</string>
@@ -929,6 +937,8 @@
 	<string name="microphone_notes_rationale">Гучність кожної ноти, від низьких до високих, з бібліотеки spectrum</string>
 	<string name="microphone_samples">Відліки</string>
 	<string name="microphone_samples_rationale">Останні 2048 відліків звуку, як вони є</string>
+	<string name="playback_notes_rationale">Гучність кожної ноти того, що грає телефон, з будь-якого застосунку, від низьких до високих, з бібліотеки spectrum</string>
+	<string name="playback_samples_rationale">Останні 2048 відліків того, що грає телефон, з будь-якого застосунку, як вони є</string>
 	<string name="passes_read_by">Хто читає</string>
 	<string name="passes_itself_last">себе, попередній кадр</string>
 	<string name="passes_last_chip">%1$s, попередній кадр</string>
@@ -1315,6 +1325,7 @@
 	<string name="library_versions">автор: %1$s · версія %2$d → версія %3$d</string>
 	<string name="library_base_unknown">Не можна визначити, що ви змінили після версії %1$d: це не буде перенесено</string>
 	<string name="library_news_drag">drag тепер приносить власний прохід: досить include і dragged(). Ваш рядок input і далі працює. Власний прохід підключає drag/read.glsl.</string>
+	<string name="library_news_spectrum">У spectrum тепер кожне джерело має своє ім\'я, а «Listen to» в «Налаштувати» більше немає: noteAt(), beatNow(), notes.frag і beat.frag слухають мікрофон. Якщо цей шейдер слухав те, що грає телефон, підключіть spectrum/playback.glsl і пишіть playbackNoteAt() та playbackBeatNow() або читайте notes-playback.frag і beat-playback.frag. Ваш LISTEN_TO у fft.frag більше ні на що не впливає, навіть якщо його залишити.</string>
 	<string name="library_look_update">Перевірити оновлення</string>
 	<string name="library_update">Оновити %1$s</string>
 	<string name="library_update_now">Оновити</string>
@@ -1427,6 +1438,8 @@
 	<string name="film_hint">Щоб закінчити, торкніться червоної крапки; щонайбільше 30 секунд</string>
 	<string name="film_no_space">У пам’яті замало місця для відео</string>
 	<string name="film_silent">Відео без звуку: у ньому міг би бути чутний мікрофон</string>
+	<string name="film_silent_playback">Відео без звуку: у ньому могло б бути чутно те, що грають інші застосунки</string>
+	<string name="film_silent_both">Відео без звуку: у ньому могли б бути чутні мікрофон або те, що грають інші застосунки</string>
 	<string name="film_too_short">Відео закоротке: менше секунди</string>
 	<string name="full_screen_foot_hint">Торкайтеся картинки. «Назад» поверне цю панель.</string>
 	<plurals name="bar_warnings">
@@ -1658,6 +1671,7 @@
 	<string name="said_add_to_shader">додайте %1$s до шейдера, який використовує цей файл</string>
 	<string name="said_library_own_file">%1$s — файл самої цієї бібліотеки; додайте її до іншого шейдера</string>
 	<string name="said_copy_lacks">%1$s немає; lib/%2$s залишилася як є; перейменуйте lib/%2$s і додайте бібліотеку знову</string>
+	<string name="said_copy_older">%1$s немає: lib/%2$s версії %3$s; натисніть «Перевірити оновлення» в папці lib/%2$s і додайте знову</string>
 	<string name="said_include_cannot_say">include не може назвати «%1$s»; перейменуйте</string>
 	<string name="said_needs_added">%1$s потребує %2$s. Відкрийте %1$s, додайте туди %2$s, потім додайте %1$s</string>
 	<string name="said_needs_first">%1$s потребує %2$s. Відкрийте %3$s і спочатку додайте туди %2$s</string>

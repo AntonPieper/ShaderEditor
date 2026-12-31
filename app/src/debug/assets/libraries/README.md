@@ -10,7 +10,7 @@
 - [pack](pack/) Keep a number in two channels of a picture, far finer than in one.
 - [sdf](sdf/) Draw circles, boxes and other shapes, and join them.
 - [sense](sense/) How the phone lies, attitude(), and where up is, senseGravity().
-- [spectrum](spectrum/) How loud each tone of a sound is, and when it beats (microphone).
+- [spectrum](spectrum/) How loud each tone of a sound is, and when it beats (microphone, what the phone plays, the shader's own sound).
 - [text](text/) Write words from a text file on the picture.
 - [touch](touch/) Up to ten fingers, with their speed, taps and swipes.
 - [was](was/) touch, mouse and pointers as the app once had them, for old shaders.

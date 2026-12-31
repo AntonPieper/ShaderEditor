@@ -1,15 +1,18 @@
 package de.markusfisch.android.shadereditor.service;
 
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.service.dreams.DreamService;
 import android.util.Log;
 import android.view.View;
+import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.List;
 
@@ -20,13 +23,15 @@ import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 /**
- * The screensaver: the shader set as the wallpaper, or the first steps
- * where none is or it cannot be drawn. It only reads: what is set, a kept
- * state and a runtime stay the wallpaper's. Any touch ends it.
+ * The screensaver: the shader chosen for it in the settings, else the one
+ * set as the wallpaper, or the first steps where none is or it cannot be
+ * drawn. It only reads: what is set, a kept state and a runtime stay as
+ * they are. Any touch ends it.
  */
 public class ShaderDreamService extends DreamService
 		implements ShaderView.AsScreensaver, WallpaperSnapshotLoader.Host,
@@ -35,6 +40,13 @@ public class ShaderDreamService extends DreamService
 	static final int MOST_FRAMES = 30;
 
 	private static final String TAG = "ShaderDream";
+	// A picture that stands still would burn in: it goes round by a few
+	// pixels, a step a minute. The view is that much larger than the window,
+	// so that moving it asks for no new frame.
+	static final int SHIFT = 8;
+	static final long STEP = 60_000L;
+	private static final int[][] ROUND = {{-1, -1}, {0, -1}, {1, -1},
+			{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}};
 
 	// Main thread. Android shows one at a time.
 	@Nullable
@@ -53,6 +65,8 @@ public class ShaderDreamService extends DreamService
 	// The request shown when another shader was asked for: that takes the
 	// place of one refused after it.
 	private int replaced;
+	private int step;
+	private final Runnable shift = this::shift;
 
 	public static void updateRenderMode() {
 		if (shown != null && shown.view != null) {
@@ -92,7 +106,18 @@ public class ShaderDreamService extends DreamService
 				mainHandler.post(() -> settled(request, drew));
 			}
 		});
-		setContentView(view);
+		var larger = new FrameLayout(this);
+		larger.addView(view, placed(0, 0));
+		// A turn of the phone: what covers the picture is looked at anew.
+		larger.addOnLayoutChangeListener((window, left, top, right, bottom,
+				wasLeft, wasTop, wasRight, wasBottom) -> {
+			if (view != null && (right - left != wasRight - wasLeft ||
+					bottom - top != wasBottom - wasTop)) {
+				view.holdCover(false);
+			}
+		});
+		setContentView(larger);
+		mainHandler.postDelayed(shift, STEP);
 		shown = this;
 		ShaderEditorApp.preferences.getSharedPreferences()
 				.registerOnSharedPreferenceChangeListener(this);
@@ -101,6 +126,7 @@ public class ShaderDreamService extends DreamService
 
 	@Override
 	public void onDreamingStopped() {
+		mainHandler.removeCallbacks(shift);
 		if (view != null) {
 			view.onPause();
 		}
@@ -123,10 +149,29 @@ public class ShaderDreamService extends DreamService
 	private void end() {
 		ShaderEditorApp.preferences.getSharedPreferences()
 				.unregisterOnSharedPreferenceChangeListener(this);
+		mainHandler.removeCallbacks(shift);
 		view = null;
 		if (shown == this) {
 			shown = null;
 		}
+	}
+
+	private void shift() {
+		if (view != null) {
+			int[] to = ROUND[step++ % ROUND.length];
+			// Moved, not covered otherwise: a still picture stays still.
+			view.holdCover(true);
+			view.setLayoutParams(placed(to[0] * SHIFT, to[1] * SHIFT));
+			mainHandler.postDelayed(shift, STEP);
+		}
+	}
+
+	private static FrameLayout.LayoutParams placed(int x, int y) {
+		var params = new FrameLayout.LayoutParams(
+				FrameLayout.LayoutParams.MATCH_PARENT,
+				FrameLayout.LayoutParams.MATCH_PARENT);
+		params.setMargins(x - SHIFT, y - SHIFT, -x - SHIFT, -y - SHIFT);
+		return params;
 	}
 
 	@Override
@@ -185,17 +230,32 @@ public class ShaderDreamService extends DreamService
 		return view;
 	}
 
+	@Override
+	public WallpaperSnapshots snapshots(@NonNull File filesDir) {
+		var own = WallpaperSnapshots.screensaver(filesDir);
+		return own.current() != null ? own : WallpaperSnapshots.of(filesDir);
+	}
+
+	/**
+	 * Whether a wallpaper of this app was set. One picked in Android's own
+	 * list stores no choice and shows the shader of the id there is without
+	 * one.
+	 */
+	public static boolean wallpaperIsSet(@NonNull Context context) {
+		return ShaderEditorApp.preferences.getSharedPreferences().contains(
+				Preferences.WALLPAPER_SHADER) ||
+				ShaderWallpaperService.isActive(context);
+	}
+
+	// The shader of the database that is to be shown; the settings name it.
 	@Nullable
 	@Override
 	public DataRecords.Shader getWallpaperShader() {
 		var preferences = ShaderEditorApp.preferences;
-		// A wallpaper picked in Android's own list stores no choice and
-		// shows the shader of the id there is without one.
-		var shader = preferences.getSharedPreferences().contains(
-				Preferences.WALLPAPER_SHADER) ||
-				ShaderWallpaperService.isActive(this)
-				? Database.getInstance(this).getDataSource().shader
-						.getShader(preferences.getWallpaperShader())
+		long own = preferences.getScreensaverShader();
+		var shader = own > 0 || wallpaperIsSet(this)
+				? Database.getInstance(this).getDataSource().shader.getShader(
+						own > 0 ? own : preferences.getWallpaperShader())
 				: null;
 		return shader != null ? shader : firstSteps();
 	}

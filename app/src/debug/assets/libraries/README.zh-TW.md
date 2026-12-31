@@ -10,7 +10,7 @@
 - [pack](pack/) 用畫面的兩個通道存一個數，比一個通道精細得多。
 - [sdf](sdf/) 繪製圓、方框等形狀，並把它們組合起來。
 - [sense](sense/) 手機的姿態 attitude()，以及哪邊朝上 senseGravity()。
-- [spectrum](spectrum/) 聲音中每個音的響度，以及節拍何時響起（麥克風）。
+- [spectrum](spectrum/) 聲音中每個音的響度，以及節拍何時響起（麥克風、手機播放的聲音、著色器自己的聲音）。
 - [text](text/) 把文字檔裡的文字寫到畫面上。
 - [touch](touch/) 最多十根手指，含速度、點按和滑動。
 - [was](was/) 應用程式以前的 touch、mouse 和 pointers，供舊著色器使用。

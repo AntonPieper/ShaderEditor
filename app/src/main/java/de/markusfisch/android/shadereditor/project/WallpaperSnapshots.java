@@ -110,6 +110,11 @@ public final class WallpaperSnapshots {
 		return new WallpaperSnapshots(new File(filesDir, "wallpaper"));
 	}
 
+	// What the screensaver shows where it is not the wallpaper's.
+	public static WallpaperSnapshots screensaver(File filesDir) {
+		return new WallpaperSnapshots(new File(filesDir, "screensaver"));
+	}
+
 	public Snapshot current() {
 		File current = new File(root, CURRENT);
 		byte[] bytes = current.isFile()

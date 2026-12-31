@@ -244,11 +244,32 @@ public class LibraryUpdateCutTest {
 	@Test
 	public void aFileDeletedFromANeededLibraryStaysDeleted()
 			throws Exception {
-		open("spectrum", 4);
+		open("spectrum", 5);
 		Applying.take(files(), compared(), false);
 		assertTrue(compare(texts()).same());
 		assertTrue(new File(root, "Sunset/lib/fft/LICENSE").delete());
 		assertTrue(compare(texts()).same());
+	}
+
+	// Where the text chose the phone, the update asks before it goes; else
+	// it comes whole, and the sheet says what the names hear now.
+	@Test
+	public void theSourceChosenInSpectrumIsNotLostUnasked() throws Exception {
+		open("spectrum", 4);
+		assertEquals(List.of(), compared().take().clashes());
+		edit("fft.frag", "LISTEN_TO = 0", "LISTEN_TO = 1");
+		List<HalfUpdate.Clash> clashes = compared().take().clashes();
+		assertEquals(1, clashes.size());
+		assertEquals("fft.frag", clashes.get(0).file());
+		assertTrue(clashes.get(0).open() > 0);
+		// Only the control is asked about: kept, it chooses nothing, which
+		// the sheet says (library_news_spectrum).
+		String yours = new String(clashes.get(0).merged(),
+				StandardCharsets.UTF_8).replaceAll("(?m)^<<<<<<<.*\n", "")
+				.replaceAll("(?ms)^(\\|{7}|={7}).*?^>>>>>>>.*?\n", "");
+		assertTrue(yours, yours.contains("LISTEN_TO = 1"));
+		assertTrue(yours, yours.contains("windowed(rawMicrophone"));
+		assertFalse(yours, yours.contains("rawPlayback"));
 	}
 
 	private static String now(String file) throws IOException {
