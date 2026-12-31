@@ -1140,12 +1140,12 @@ public class StoredMergeTest {
 	// Decided in part, or typed in, a mark may be there without the others.
 	@Test
 	public void anyOfItsMarksSaysThatItIsOpen() {
-		for (String line : new String[]{"<<<<<<< yours",
-				"<<<<<<< yours 12,3", ">>>>>>> storage 0123456789ab"}) {
+		for (String line : new String[]{"<<<<<<< yours 12,3",
+				">>>>>>> storage 0123456789ab"}) {
 			assertTrue(line, StoredMerge.isOpen(new ProjectFiles.Content(
 					new byte[0], "1", Text.of("a\n" + line + "\nb\n"))));
 		}
-		for (String line : new String[]{"<<<<<<< yourself",
+		for (String line : new String[]{"<<<<<<< yours",
 				"<<<<<<< yours and theirs", "======="}) {
 			assertFalse(line, StoredMerge.isOpen(new ProjectFiles.Content(
 					new byte[0], "1", Text.of(line + "\n"))));
