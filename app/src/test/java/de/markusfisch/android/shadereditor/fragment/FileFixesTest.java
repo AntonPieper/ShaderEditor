@@ -34,6 +34,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
 /** What the error row offers for a file that is not there. */
@@ -81,6 +82,59 @@ public class FileFixesTest {
 						return document;
 					}
 				}, null).applyToWarning("iChannel0 is not connected", 0);
+	}
+
+	@Test
+	public void quotesTheWholeNameOfASound() {
+		assertEquals("#pragma se sound \"w3sound  sound.frag\" ",
+				quoted("#pragma se sound w3sound  sound.frag "));
+	}
+
+	@Test
+	public void quotesNoCommentIntoTheName() {
+		assertEquals("#pragma se sound \"a b.frag\" // the tune",
+				quoted("#pragma se sound a b.frag // the tune"));
+		assertEquals("#pragma se sound \"a b.frag\" /* the tune */",
+				quoted("#pragma se sound a b.frag /* the tune */"));
+	}
+
+	// The line after the fix that the row offers for it.
+	private static String quoted(String line) {
+		Document document = new Document(Text.of(line + "\nvoid main() {}"));
+		Said said = Said.of(Said.Kind.SOUND_QUOTE_NAME, "a b.frag");
+		FileFixes fixes = new FileFixes(RuntimeEnvironment.getApplication(),
+				new FileFixes.Host() {
+					@Override
+					public FileLinks links() {
+						return null;
+					}
+
+					@Override
+					public Said said(String message) {
+						return said;
+					}
+
+					@Override
+					public Document document() {
+						return document;
+					}
+				}, new CodeView.RowFix() {
+					@Override
+					public List<CodeView.Fix> fixes(int at,
+							List<String> messages) {
+						return List.of();
+					}
+
+					@Override
+					public void apply(int at, List<String> messages,
+							int index) {
+					}
+				});
+		List<String> messages = List.of(said.english());
+		assertEquals("Use \"a b.frag\"",
+				fixes.fixes(0, messages).get(0).spoken());
+		fixes.apply(0, messages, 0);
+		return document.text().line(0);
 	}
 
 	@Test

@@ -637,6 +637,7 @@
 	<string name="nothing_runs_here">тут нічого не запускається</string>
 	<string name="wallpaper_shader_has_errors">у шейдері є помилки</string>
 	<string name="saved_wallpaper_unchanged">Збережено. Шпалери не змінилися.</string>
+	<string name="wallpaper_unchanged">Шпалери не змінилися.</string>
 	<string name="set_file_as_wallpaper">Встановити %s як шпалери</string>
 	<string name="update_wallpaper_from">Оновити шпалери з %s</string>
 	<string name="delete_is_wallpaper">Це ваші шпалери. Головний екран і далі їх показує.</string>
@@ -1923,6 +1924,7 @@
 	<string name="said_loop_twice">%1$s названо двічі, але ходить по черзі один раз; щоб виконувати його 2 рази за коло, напишіть там #pragma se pass steps=2</string>
 	<string name="said_sound_needs">#pragma se sound потрібен шейдер, що створює звук, наприклад #pragma se sound \"Song.frag\"</string>
 	<string name="said_sound_only_path">#pragma se sound приймає лише шлях, приберіть %1$s</string>
+	<string name="said_sound_quote_name">Візьміть усю назву файлу в лапки, \"%1$s\"</string>
 	<string name="said_draw_later_key">%1$s= з’явиться в пізнішій версії, ця малює vertices=N</string>
 	<string name="said_draw_needs_mode">#pragma se draw потрібно спершу вказати, що малювати: одне з %1$s, наприклад #pragma se draw points vertices=1000 blend=add</string>
 	<string name="said_draw_needs_vertices">#pragma se draw потрібна кількість вершин, наприклад #pragma se draw %1$s vertices=1000 blend=add</string>

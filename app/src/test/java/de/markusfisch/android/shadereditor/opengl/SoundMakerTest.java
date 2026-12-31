@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntPredicate;
 
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
@@ -57,6 +58,11 @@ public class SoundMakerTest {
 				new ArrayList<>());
 		final Semaphore began = new Semaphore(0);
 		final Semaphore take = new Semaphore(0);
+		// A permit for each write, which needs one of take: of every write, as
+		// the last of a sound before may take what was let go for another.
+		final Semaphore stands = new Semaphore(0);
+		// One for each of those and for each draw: a test looks again.
+		final Semaphore moved = new Semaphore(0);
 		final Semaphore closed = new Semaphore(0);
 		final AtomicInteger opened = new AtomicInteger();
 		final AtomicInteger microphones = new AtomicInteger();
@@ -124,6 +130,8 @@ public class SoundMakerTest {
 		public boolean write(@NonNull short[] pairs) {
 			written.add(pairs.clone());
 			began.release();
+			stands.release();
+			moved.release();
 			take.acquireUninterruptibly();
 			return true;
 		}
@@ -198,7 +206,7 @@ public class SoundMakerTest {
 	}
 
 	// Every draw is told, so a test waits for the block it is about.
-	private static final class Device extends FakeGlDevice {
+	private final class Device extends FakeGlDevice {
 		final List<Draw> blocks = Collections.synchronizedList(
 				new ArrayList<>());
 		final Semaphore read = new Semaphore(0);
@@ -216,6 +224,9 @@ public class SoundMakerTest {
 		}
 
 		volatile boolean breaks;
+		// What the last block read as heat. Noted as it is drawn: the next
+		// build deletes the program, and nobody can ask it any more.
+		volatile int heat = EMPTY;
 
 		@Nullable
 		@Override
@@ -232,8 +243,11 @@ public class SoundMakerTest {
 				lost.add(sample);
 			}
 			holds.put(draw.target(), sample);
+			int unit = programs.get(draw.program()).getTextureUnit("heat");
+			heat = unit > -1 ? draw.units().get(unit) : EMPTY;
 			blocks.add(draw);
 			read.release();
+			host.moved.release();
 			return breaks ? "GL error" : message;
 		}
 
@@ -280,9 +294,14 @@ public class SoundMakerTest {
 		silenced.release();
 	});
 
-	// That it opened is told apart from what is wrong.
+	// One for each time either is told.
+	private final Semaphore news = new Semaphore(0);
+
+	// That it opened is told apart from what is wrong. Not beside an engine
+	// that draws: it asks takeKnown() too, and only one of them is told.
 	private void tell() {
 		(sound.takeKnown() ? opened : told).release();
+		news.release();
 	}
 
 	public SoundMakerTest() {
@@ -311,23 +330,33 @@ public class SoundMakerTest {
 		sound.show(shader(song), true, null);
 	}
 
-	// The blocks up to this one are drawn, a loudspeaker block for each.
-	// Returns how many the loudspeaker was let take.
-	private int until(int blocks) {
-		int taken = 0;
-		for (; device.blocks.size() < blocks; ++taken) {
-			host.take.release();
-			device.read.acquireUninterruptibly();
+	// The blocks up to this one are drawn. Until then the loudspeaker takes
+	// what it is given, however much that is: not each write makes room for
+	// a block. A gap, a jump and the end of a sound before are written too,
+	// and one made ahead is made on only when half of it is written.
+	private void until(int blocks) {
+		while (device.blocks.size() < blocks) {
+			if (host.stands.tryAcquire()) {
+				host.take.release();
+			} else {
+				host.moved.acquireUninterruptibly();
+			}
 		}
-		return taken;
 	}
 
-	// Two blocks are made before they are due, and no more. Counted once
-	// the writer stands in the write after those it was let finish: before
-	// that it may hold a block that it has not written yet.
-	private void assertTwoAhead(int taken) {
-		host.began.acquireUninterruptibly(taken + 1);
+	// Lets the loudspeaker take the block it stands at.
+	private void takeOne() {
+		host.stands.acquireUninterruptibly();
+		host.take.release();
+	}
+
+	// Two blocks are made before they are due, and no more. Counted while
+	// the writer stands in a write: else it may hold a block that it has
+	// not written yet.
+	private void assertTwoAhead() {
+		host.stands.acquireUninterruptibly();
 		assertTrue(device.blocks.size() <= host.written.size() + 2);
+		host.stands.release();
 	}
 
 	// On or off, a film has a track for it.
@@ -338,7 +367,8 @@ public class SoundMakerTest {
 		show();
 		assertEquals(48000, sound.tapRate());
 		sound.setAudible(true);
-		untilTapped(true);
+		untilTapped(() -> {
+		});
 		assertEquals(48000, sound.tapRate());
 	}
 
@@ -380,7 +410,7 @@ public class SoundMakerTest {
 		show("uniform float time, timeDelta; uniform vec2 resolution;",
 				"uniform vec2 touch;");
 		sound.setAudible(true);
-		int taken = until(3);
+		until(3);
 		for (int i = 0; i < 3; ++i) {
 			var uniforms = device.blocks.get(i).uniforms();
 			assertEquals(i * BLOCK, device.sample(i));
@@ -388,7 +418,7 @@ public class SoundMakerTest {
 			assertEquals(1f, uniforms.get("resolution")[1], 0);
 		}
 		// It reads a touch.
-		assertTwoAhead(taken);
+		assertTwoAhead();
 	}
 
 	@Test
@@ -425,7 +455,8 @@ public class SoundMakerTest {
 	public void theBlockBeforeIsReadAndNotMadeAhead() {
 		show("uniform sampler2D backbuffer;");
 		sound.setAudible(true);
-		assertTwoAhead(until(4));
+		until(4);
+		assertTwoAhead();
 		int unit = device.programs.get(device.blocks.get(0).program())
 				.getTextureUnit("backbuffer");
 		for (int i = 1; i < 4; ++i) {
@@ -591,26 +622,22 @@ public class SoundMakerTest {
 		String name = hear("uniform float time;");
 		device.read.acquireUninterruptibly(48000 / BLOCK);
 		turn.accept(.25);
-		int first = drawnWith(name, .25f, 0, () -> {
-		});
+		int first = drawnWith(name, .25f, 0);
 		int block = device.sample(first) / BLOCK;
 		// The one after it, too.
-		drawnWith(name, .25f, first + 1, () -> {
-		});
+		drawnWith(name, .25f, first + 1);
 		turn.accept(0.);
-		drawnWith(name, 0f, first + 2, () -> {
-		});
+		drawnWith(name, 0f, first + 2);
 		host.take.release(block + 10);
 		assertNoStepUpTo(block + 2);
 	}
 
-	// The first draw from the one at on that has value; waits runs before
-	// each wait for another draw. How many there are is asked once a turn:
-	// one that arrives between two askings would be passed over unseen.
-	private int drawnWith(String name, float value, int at, Runnable waits) {
+	// The first draw from the one at on that has value. How many there are
+	// is asked once a turn: one that arrives between two askings would be
+	// passed over unseen.
+	private int drawnWith(String name, float value, int at) {
 		while (true) {
 			if (at >= device.blocks.size()) {
-				waits.run();
 				device.read.acquireUninterruptibly();
 			} else if (device.blocks.get(at).uniforms().get(name)[0] == value) {
 				return at;
@@ -625,10 +652,13 @@ public class SoundMakerTest {
 	private int turned(String... reads) {
 		String name = hear(reads);
 		until(10);
-		int made = device.blocks.size();
+		int at = device.blocks.size();
 		turn.accept(.25);
-		host.take.release();
-		return drawnWith(name, .25f, made, host.take::release);
+		until(at + 1);
+		while (device.blocks.get(at).uniforms().get(name)[0] != .25f) {
+			until(++at + 1);
+		}
+		return at;
 	}
 
 	// Lets a sound out that reads what reads declares and is as loud as its
@@ -779,7 +809,6 @@ public class SoundMakerTest {
 						"uniform vec2 touch;", MAIN)), 1f, "fix"), true, null);
 		int at = 5;
 		while (device.blocks.get(device.blocks.size() - 1).program() == old) {
-			host.take.release();
 			until(++at);
 		}
 		int first = device.blocks.size() - 1;
@@ -1193,12 +1222,6 @@ public class SoundMakerTest {
 		return engine;
 	}
 
-	private int lastHeat() {
-		var block = device.blocks.get(device.blocks.size() - 1);
-		return block.units().get(device.programs.get(block.program())
-				.getTextureUnit("heat"));
-	}
-
 	// Black while the picture has drawn nothing, or takes long over it; and
 	// never made ahead, as what comes is not known.
 	@Test
@@ -1207,15 +1230,16 @@ public class SoundMakerTest {
 		picture.fencesPass = false;
 		sound.setAudible(true);
 		until(3);
-		assertEquals(FakeGlDevice.EMPTY, lastHeat());
+		assertEquals(FakeGlDevice.EMPTY, device.heat);
 		engine.draw(0);
 		engine.draw(1);
 		until(device.blocks.size() + 4);
-		assertEquals(FakeGlDevice.EMPTY, lastHeat());
+		assertEquals(FakeGlDevice.EMPTY, device.heat);
 		picture.fencesPass = true;
 		engine.draw(2);
-		assertTwoAhead(until(device.blocks.size() + 4));
-		assertNotEquals(FakeGlDevice.EMPTY, lastHeat());
+		until(device.blocks.size() + 4);
+		assertTwoAhead();
+		assertNotEquals(FakeGlDevice.EMPTY, device.heat);
 	}
 
 	@Test
@@ -1312,7 +1336,7 @@ public class SoundMakerTest {
 		for (int i = 0; i < 1000; ++i) {
 			engine.drawFrame();
 			until(device.blocks.size() + 1);
-			int heat = lastHeat();
+			int heat = device.heat;
 			var texels = device.texels.get(heat);
 			if (pixels == 0 ? heat == FakeGlDevice.EMPTY
 					: heat != FakeGlDevice.EMPTY && texels != null &&
@@ -1433,7 +1457,7 @@ public class SoundMakerTest {
 		for (int i = 0; i < 100; ++i) {
 			engine.drawFrame();
 			until(device.blocks.size() + 1);
-			if (lastHeat() != FakeGlDevice.EMPTY) {
+			if (device.heat != FakeGlDevice.EMPTY) {
 				return;
 			}
 		}
@@ -1460,7 +1484,9 @@ public class SoundMakerTest {
 		var engine = runs(300);
 		sound.setAudible(true);
 		engine.drawFrame();
-		opened.acquireUninterruptibly();
+		while (sound.runs() == null) {
+			news.acquireUninterruptibly();
+		}
 		assertEquals(ProjectDiagnostic.Severity.ERROR,
 				sound.problems().get(0).severity());
 		assertEquals(false, sound.runs());
@@ -1507,7 +1533,7 @@ public class SoundMakerTest {
 		int before = picture.reads;
 		frames(engine, 10);
 		assertTrue(picture.reads > before);
-		assertNotEquals(FakeGlDevice.EMPTY, lastHeat());
+		assertNotEquals(FakeGlDevice.EMPTY, device.heat);
 	}
 
 	// A new sound waits for its first picture, and the view grows too large.
@@ -1538,45 +1564,81 @@ public class SoundMakerTest {
 		contextClosed.acquireUninterruptibly();
 	}
 
-	// What the tap gets: of each block whether it is more than silence.
+	// A permit for each block that the tap gets and is more than silence.
 	private final Semaphore loud = new Semaphore(0);
-	private final Semaphore silent = new Semaphore(0);
+	// The same for each that has something of the room, which sounds at the
+	// right only, all else at the left only; and how many were drawn.
+	private final AtomicInteger leaked = new AtomicInteger();
+	private final AtomicInteger ofTheRoom = new AtomicInteger();
+	private volatile IntPredicate readsRoom = texture -> false;
+	// Whether it may be in the past of the sound that draws. Each has a
+	// thread of its own, and one that ends may draw beside the next.
+	private final ThreadLocal<Boolean> past =
+			ThreadLocal.withInitial(() -> false);
 
 	private void tap() {
 		// A block that read no picture yet is silence and has no room in it.
+		// Else the other way round in each block: the guard takes away what
+		// stays the same, and after some blocks nothing would be loud.
 		device.floats = draw -> {
 			int unit = device.programs.get(draw.program())
 					.getTextureUnit("heat");
-			float loud = unit > -1 && Integer.valueOf(FakeGlDevice.EMPTY)
-					.equals(draw.units().get(unit)) ? 0 : .5f;
-			return new float[]{loud, loud, 0, 0};
+			boolean black = unit > -1 && Integer.valueOf(FakeGlDevice.EMPTY)
+					.equals(draw.units().get(unit));
+			long sample = (long) draw.uniforms().get("soundSample")[0];
+			boolean room = past.get() && sample != 0 || unit > -1 && !black &&
+					readsRoom.test(draw.units().get(unit));
+			past.set(room);
+			if (room) {
+				ofTheRoom.incrementAndGet();
+			}
+			float x = black && !room ? 0 : .5f * sign(sample);
+			return new float[]{room ? 0 : x, room ? x : 0, 0, 0};
 		};
 		sound.setTap((place, pairs) -> {
 			boolean sounds = false;
-			for (short sample : pairs) {
-				sounds |= sample != 0;
+			boolean leaks = false;
+			for (int i = 0; i < pairs.length; i += 2) {
+				sounds |= pairs[i] != 0;
+				leaks |= pairs[i + 1] != 0;
 			}
-			(sounds ? loud : silent).release();
+			if (sounds) {
+				loud.release();
+			}
+			if (leaks) {
+				leaked.incrementAndGet();
+			}
 		});
 	}
 
-	// Until it got a block of that kind.
-	private void untilTapped(boolean sounds) {
-		host.take.release();
-		while (!(sounds ? loud : silent).tryAcquire()) {
-			until(device.blocks.size() + 1);
+	// What a sound reads from now on is made of it: it gets textures of its
+	// own for another picture, though the program stays.
+	private void letRoomIn(ShaderEngine engine, Preparation plan,
+			String name) {
+		int before = device.heat;
+		readsRoom = texture -> texture != before;
+		engine.setPlan(plan, 1f, name, null);
+	}
+
+	// Until it got one. The picture goes on: a sound that did not get its
+	// last frame yet reads black until the next.
+	private void untilTapped(Runnable picture) {
+		while (!loud.tryAcquire()) {
+			picture.run();
+			takeOne();
 		}
 	}
 
-	// From now on not one that is more than silence, though blocks come.
+	// Of all blocks that have the room in them not one, though they come.
 	private void assertTapHearsNothing(ShaderEngine engine) {
-		assertEquals(0, sound.tapRate());
-		silent.drainPermits();
-		loud.drainPermits();
-		int written = host.written.size();
+		int before = ofTheRoom.get();
 		frames(engine, 40);
-		assertTrue(host.written.size() > written + 10);
-		assertEquals(0, loud.availablePermits());
+		// Frames bring draws, and one made ahead is drawn before it is heard.
+		for (int i = 0; i < 10; ++i) {
+			takeOne();
+		}
+		assertTrue(ofTheRoom.get() > before + 10);
+		assertEquals(0, leaked.get());
 		assertEquals(0, sound.tapRate());
 	}
 
@@ -1599,7 +1661,7 @@ public class SoundMakerTest {
 		var engine = runs(50);
 		sound.setAudible(true);
 		untilHeat(engine);
-		untilTapped(true);
+		untilTapped(engine::drawFrame);
 		for (String room : List.of(MICROPHONE,
 				"uniform sampler2D rawPlayback;",
 				lines("#pragma se input rawMicrophone filter=nearest",
@@ -1609,15 +1671,16 @@ public class SoundMakerTest {
 				"uniform float micAmp\\\nlitude;",
 				lines("#pragma se input \"far.frag\"",
 						"uniform sampler2D far;"))) {
-			engine.setPlan(hears("", room), 1f, room, null);
+			letRoomIn(engine, hears("", room), room);
 			untilHeat(engine);
 			assertTapHearsNothing(engine);
+			readsRoom = texture -> false;
 			engine.setPlan(hears("", "uniform float time;"), 1f, "clean",
 					null);
 			frames(engine, 5);
 			assertEquals(room, 48000, sound.tapRate());
 			loud.drainPermits();
-			untilTapped(true);
+			untilTapped(engine::drawFrame);
 		}
 	}
 
@@ -1634,7 +1697,7 @@ public class SoundMakerTest {
 		sound.setAudible(true);
 		frames(engine, 5);
 		assertEquals(48000, sound.tapRate());
-		untilTapped(true);
+		untilTapped(engine::drawFrame);
 	}
 
 	// A plan changed while a film is made: what was made of the room
@@ -1646,9 +1709,8 @@ public class SoundMakerTest {
 		var engine = runs(50);
 		sound.setAudible(true);
 		untilHeat(engine);
-		untilTapped(true);
-		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
-		frames(engine, 40);
+		untilTapped(engine::drawFrame);
+		letRoomIn(engine, hears("", MICROPHONE), "main.frag");
 		assertTapHearsNothing(engine);
 	}
 
@@ -1658,7 +1720,7 @@ public class SoundMakerTest {
 			throws ReflectiveOperationException {
 		tap();
 		var engine = runs(50);
-		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		letRoomIn(engine, hears("", MICROPHONE), "main.frag");
 		sound.setAudible(true);
 		untilHeat(engine);
 		assertTapHearsNothing(engine);
@@ -1681,7 +1743,7 @@ public class SoundMakerTest {
 			throws ReflectiveOperationException {
 		tap();
 		var engine = runs(50);
-		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		letRoomIn(engine, hears("", MICROPHONE), "main.frag");
 		sound.setAudible(true);
 		untilHeat(engine);
 		assertTapHearsNothing(engine);
@@ -1689,7 +1751,6 @@ public class SoundMakerTest {
 				lines("#pragma se sound \"Song.frag\"", MAIN),
 				"Song.frag", lines("uniform int soundSample;", MAIN)),
 				1f, "main.frag", null);
-		frames(engine, 40);
 		assertTapHearsNothing(engine);
 	}
 
@@ -1699,7 +1760,7 @@ public class SoundMakerTest {
 			throws ReflectiveOperationException {
 		tap();
 		var engine = runs(50);
-		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		letRoomIn(engine, hears("", MICROPHONE), "main.frag");
 		sound.setAudible(true);
 		untilHeat(engine);
 		device.fail("createProgram", 1);
@@ -1716,7 +1777,7 @@ public class SoundMakerTest {
 			throws ReflectiveOperationException {
 		tap();
 		var engine = runs(50);
-		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		letRoomIn(engine, hears("", MICROPHONE), "main.frag");
 		for (int i = 0; i < 5; ++i) {
 			engine.drawFrame();
 		}
@@ -1737,7 +1798,7 @@ public class SoundMakerTest {
 	public void theRoomStaysOverATurn() throws ReflectiveOperationException {
 		tap();
 		var engine = runs(50);
-		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		letRoomIn(engine, hears("", MICROPHONE), "main.frag");
 		sound.setAudible(true);
 		untilHeat(engine);
 		// Which sets a text without it.

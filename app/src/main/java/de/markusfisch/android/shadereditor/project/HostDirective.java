@@ -823,6 +823,14 @@ public record HostDirective(
 				error(Said.Kind.SOUND_NEEDS);
 				return;
 			}
+			// A name with spaces, without its quotes: not half of it is
+			// said to be a path, and half to be too much.
+			String whole = String.join(" ", tokens.subList(2, tokens.size()));
+			if (tokens.size() > 3 && whole.indexOf('"') < 0 &&
+					whole.endsWith(".frag")) {
+				error(Said.Kind.SOUND_QUOTE_NAME, whole);
+				return;
+			}
 			name(path(tokens.get(2)));
 			if (tokens.size() > 3) {
 				error(Said.Kind.SOUND_ONLY_PATH,

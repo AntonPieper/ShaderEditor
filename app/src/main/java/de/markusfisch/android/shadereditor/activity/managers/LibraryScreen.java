@@ -202,6 +202,13 @@ public final class LibraryScreen implements ShaderScreen {
 	// The very first start waits for its shader to draw, to show it in Full
 	// screen; whatever the user does first is not interrupted.
 	private boolean firstPicture;
+	// Since the shader was opened: typed into, and told that
+	// the wallpaper is behind.
+	private boolean typed;
+	private boolean saidWallpaper;
+	// The shader both are of, which its tabs share.
+	@Nullable
+	private String typedFor;
 	// What the bar's picture is of, once read, and how often one was asked
 	// for.
 	@Nullable
@@ -718,6 +725,13 @@ public final class LibraryScreen implements ShaderScreen {
 									keptStates.ran();
 									// A sheet that came back opened before they were set.
 									passesViewChanged();
+									// Another shader, not another file of this one.
+									String runs = key + "/" + running;
+									if (!runs.equals(typedFor)) {
+										typedFor = runs;
+										typed = false;
+										saidWallpaper = false;
+									}
 									looks.ran(key, running, project, built);
 									given.run();
 								});
@@ -1677,6 +1691,7 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onTextModified() {
 		firstPicture = false;
+		typed = true;
 		changedSinceRun = true;
 		showWaits();
 		if (!ShaderEditorApp.preferences.doesRunOnChange()) {
@@ -2085,6 +2100,7 @@ public final class LibraryScreen implements ShaderScreen {
 		frame.drawn();
 		frame.fullScreen().onDrawn();
 		keptStates.drawn();
+		sayWallpaperBehind();
 		// The picture is there: now what the engine does not tell.
 		files.readWarnings(shaderViewListener::onLateWarnings);
 	}
@@ -2945,19 +2961,8 @@ public final class LibraryScreen implements ShaderScreen {
 						: null;
 				looks.wallpaperReads(files.key(), running, written, touched -> {
 					if (touched.reads()) {
-						Snackbar bar = Message.make(activity,
-								activity.getString(
-										R.string.saved_wallpaper_unchanged),
-								Snackbar.LENGTH_LONG);
-						// The action updates from what runs: offered only when that is
-						// the file the wallpaper was made of.
-						if (touched.ofRunning()) {
-							Message.hold(bar.setAction(
-									R.string.update_wallpaper,
-									v -> updateRunningWallpaper(running)));
-						} else {
-							bar.show();
-						}
+						sayWallpaperUnchanged(R.string.saved_wallpaper_unchanged,
+								touched.ofRunning(), running);
 						return;
 					}
 					frame.showNotice(count > 1
@@ -3146,6 +3151,42 @@ public final class LibraryScreen implements ShaderScreen {
 		frame.showTapped(tapped);
 	}
 
+	// The files save themselves, so no save says it: said once for each
+	// time a shader is opened, when what was typed is what draws.
+	private void sayWallpaperBehind() {
+		if (!typed || saidWallpaper || files.isTuning() ||
+				!(open instanceof ProjectFile file) ||
+				ProjectDiagnostic.errorCount(
+						file.getProject().diagnostics()) > 0) {
+			return;
+		}
+		ProjectPath running = file.getProject().running();
+		looks.wallpaperBehind(files.key(), file.getProject(), touched -> {
+			// An earlier frame's answer may have said it.
+			// What comes by itself does not take the place of an Undo.
+			if (open == file && !saidWallpaper &&
+					!Message.holdsAnother(null)) {
+				saidWallpaper = true;
+				sayWallpaperUnchanged(R.string.wallpaper_unchanged,
+						touched.ofRunning(), running);
+			}
+		});
+	}
+
+	// The action updates from what runs: offered only when that is the
+	// file the wallpaper was made of.
+	private void sayWallpaperUnchanged(int message, boolean ofRunning,
+			@Nullable ProjectPath running) {
+		Snackbar bar = Message.make(activity, activity.getString(message),
+				Snackbar.LENGTH_LONG);
+		if (ofRunning) {
+			Message.hold(bar.setAction(R.string.update_wallpaper,
+					v -> updateRunningWallpaper(running)));
+		} else {
+			bar.show();
+		}
+	}
+
 	// The snackbar's action, some time after it was offered: what runs may
 	// be another file by now, which must not become the wallpaper.
 	private void updateRunningWallpaper(@NonNull ProjectPath offered) {
@@ -3194,6 +3235,10 @@ public final class LibraryScreen implements ShaderScreen {
 									R.string.cannot_install_wallpaper,
 									problem));
 						} else {
+							typed = false;
+							// Where ours is shown already, Android's preview does
+							// not come, and nothing else asks the sheet again.
+							frame.changed();
 							host.showWallpaper();
 						}
 					}));

@@ -607,6 +607,7 @@
 	<string name="nothing_runs_here">hier läuft nichts</string>
 	<string name="wallpaper_shader_has_errors">der Shader hat Fehler</string>
 	<string name="saved_wallpaper_unchanged">Gespeichert. Das Hintergrundbild ist unverändert.</string>
+	<string name="wallpaper_unchanged">Das Hintergrundbild ist unverändert.</string>
 	<string name="set_file_as_wallpaper">%s als Hintergrundbild festlegen</string>
 	<string name="update_wallpaper_from">Hintergrund aus %s ändern</string>
 	<string name="delete_is_wallpaper">Das ist dein Hintergrundbild. Der Startbildschirm zeigt es weiter.</string>
@@ -1845,6 +1846,7 @@
 	<string name="said_loop_twice">%1$s ist zweimal genannt, hat aber je Runde nur einen Zug; soll sie in jeder 2-mal laufen, schreib dort #pragma se pass steps=2</string>
 	<string name="said_sound_needs">#pragma se sound braucht den Shader, der den Ton macht, zum Beispiel #pragma se sound \"Song.frag\"</string>
 	<string name="said_sound_only_path">#pragma se sound nimmt nur einen Pfad, entferne %1$s</string>
+	<string name="said_sound_quote_name">Setze den ganzen Dateinamen in Anführungszeichen, \"%1$s\"</string>
 	<string name="said_draw_later_key">%1$s= kommt in einer späteren Version, diese zeichnet vertices=N</string>
 	<string name="said_draw_needs_mode">#pragma se draw braucht zuerst, was es zeichnet, eines von %1$s, zum Beispiel #pragma se draw points vertices=1000 blend=add</string>
 	<string name="said_draw_needs_vertices">#pragma se draw braucht die Anzahl der Vertices, zum Beispiel #pragma se draw %1$s vertices=1000 blend=add</string>

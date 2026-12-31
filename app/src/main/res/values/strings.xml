@@ -611,6 +611,7 @@
 	<string name="nothing_runs_here">nothing runs here</string>
 	<string name="wallpaper_shader_has_errors">the shader has errors</string>
 	<string name="saved_wallpaper_unchanged">Saved. The wallpaper has not changed.</string>
+	<string name="wallpaper_unchanged">The wallpaper has not changed.</string>
 	<string name="set_file_as_wallpaper">Set %s as wallpaper</string>
 	<string name="update_wallpaper_from">Update wallpaper from %s</string>
 	<string name="delete_is_wallpaper">It is your wallpaper. The home screen keeps showing it.</string>
@@ -1842,6 +1843,7 @@
 	<string name="said_loop_twice">%1$s is named twice, but has one turn after the other; to run it 2 times in each write #pragma se pass steps=2 there</string>
 	<string name="said_sound_needs">#pragma se sound needs the shader that makes the sound, for example #pragma se sound \"Song.frag\"</string>
 	<string name="said_sound_only_path">#pragma se sound takes only a path, remove %1$s</string>
+	<string name="said_sound_quote_name">Write the whole file name in quotes, \"%1$s\"</string>
 	<string name="said_draw_later_key">%1$s= comes in a later version, this one draws vertices=N</string>
 	<string name="said_draw_needs_mode">#pragma se draw needs what it draws first, one of %1$s, for example #pragma se draw points vertices=1000 blend=add</string>
 	<string name="said_draw_needs_vertices">#pragma se draw needs how many vertices it draws, for example #pragma se draw %1$s vertices=1000 blend=add</string>
