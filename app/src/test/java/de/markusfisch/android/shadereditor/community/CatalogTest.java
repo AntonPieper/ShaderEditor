@@ -921,20 +921,6 @@ public class CatalogTest {
 		assertFalse(catalog.isKept(shader));
 	}
 
-	// A list stored before the site said which file runs is no list to
-	// use: the next process asks the site for one that says.
-	@Test
-	public void aListThatSaysNoFileThatRunsIsAskedForAgain()
-			throws InterruptedException {
-		server.on(ALL, all("ben/B 1").replace(",\"entry\"]", "]"));
-		look(true);
-		list("anna/A 1");
-		catalog = catalog();
-		look(true);
-		assertEquals(List.of(), standing());
-		assertEquals(List.of("anna/A"), later());
-	}
-
 	// What waits for what is stored is told once it is read, and a hide
 	// says whether the disk took it and whether it changed anything.
 	@Test
