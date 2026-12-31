@@ -59,10 +59,15 @@ public class BatteryLevelReceiver extends BroadcastReceiver {
 		updateRenderMode();
 	}
 
-	public static void updateRenderMode() {
-		ShaderWallpaperService.setRenderMode(ShaderEditorApp.preferences.isLowPowerMode()
+	/** How a wallpaper and the screensaver draw now. */
+	public static int renderMode() {
+		return ShaderEditorApp.preferences.isLowPowerMode()
 				? GLSurfaceView.RENDERMODE_WHEN_DIRTY
-				: GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+				: GLSurfaceView.RENDERMODE_CONTINUOUSLY;
+	}
+
+	public static void updateRenderMode() {
+		ShaderWallpaperService.setRenderMode(renderMode());
 		ShaderDreamService.updateRenderMode();
 	}
 }

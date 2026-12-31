@@ -5,7 +5,6 @@ import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.SharedPreferences;
-import android.opengl.GLSurfaceView;
 import android.os.Handler;
 import android.os.Looper;
 import android.service.wallpaper.WallpaperService;
@@ -34,6 +33,7 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 public class ShaderWallpaperService extends WallpaperService {
@@ -312,9 +312,7 @@ public class ShaderWallpaperService extends WallpaperService {
 		private class ShaderWallpaperView extends ShaderView {
 			public ShaderWallpaperView() {
 				super(new WallpaperContext(),
-						ShaderEditorApp.preferences.isLowPowerMode()
-								? GLSurfaceView.RENDERMODE_WHEN_DIRTY
-								: GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+						BatteryLevelReceiver.renderMode());
 			}
 
 			@Override

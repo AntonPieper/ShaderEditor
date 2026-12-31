@@ -1,11 +1,11 @@
 package de.markusfisch.android.shadereditor.service;
 
 import android.content.SharedPreferences;
-import android.opengl.GLSurfaceView;
 import android.os.Handler;
 import android.os.Looper;
 import android.service.dreams.DreamService;
 import android.util.Log;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -20,6 +20,7 @@ import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 /**
@@ -46,16 +47,13 @@ public class ShaderDreamService extends DreamService
 	private ShaderView view;
 	// Whether anything drew: a shader that fails after that leaves it.
 	private boolean drew;
-
-	static int renderMode() {
-		return ShaderEditorApp.preferences.isLowPowerMode()
-				? GLSurfaceView.RENDERMODE_WHEN_DIRTY
-				: GLSurfaceView.RENDERMODE_CONTINUOUSLY;
-	}
+	// The request shown when another shader was asked for: that takes the
+	// place of one refused after it.
+	private int replaced;
 
 	public static void updateRenderMode() {
 		if (shown != null && shown.view != null) {
-			shown.view.setRenderMode(renderMode());
+			shown.view.setRenderMode(BatteryLevelReceiver.renderMode());
 		}
 	}
 
@@ -65,7 +63,11 @@ public class ShaderDreamService extends DreamService
 		setInteractive(false);
 		setFullscreen(true);
 		setScreenBright(false);
-		view = new ShaderView(this, renderMode());
+		view = new ShaderView(this, BatteryLevelReceiver.renderMode());
+		// Android 6 keeps the navigation bar else, and without STICKY takes
+		// the first touch to bring it back instead of ending the dream.
+		view.setSystemUiVisibility(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+				View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
 		view.setMostFrames(MOST_FRAMES);
 		view.getEngine().setListener(new ShaderEngine.Listener() {
 			@Override
@@ -133,6 +135,7 @@ public class ShaderDreamService extends DreamService
 	}
 
 	private void load() {
+		replaced = view.getEngine().requested();
 		if (!snapshots.load()) {
 			showOfDatabase(false);
 		}
@@ -153,7 +156,7 @@ public class ShaderDreamService extends DreamService
 		}
 		if (drew) {
 			this.drew = true;
-		} else {
+		} else if (request != replaced) {
 			showInstead();
 		}
 	}
@@ -178,9 +181,11 @@ public class ShaderDreamService extends DreamService
 	@Override
 	public DataRecords.Shader getWallpaperShader() {
 		var preferences = ShaderEditorApp.preferences;
-		// Without a choice its id is that of the first shader there is.
+		// A wallpaper picked in Android's own list stores no choice and
+		// shows the shader of the id there is without one.
 		var shader = preferences.getSharedPreferences().contains(
-				Preferences.WALLPAPER_SHADER)
+				Preferences.WALLPAPER_SHADER) ||
+				ShaderWallpaperService.isActive(this)
 				? Database.getInstance(this).getDataSource().shader
 						.getShader(preferences.getWallpaperShader())
 				: null;
@@ -201,7 +206,6 @@ public class ShaderDreamService extends DreamService
 	@Override
 	public void setDatabaseShader(@Nullable DataRecords.Shader shader) {
 		if (view != null && shader != null) {
-			snapshots.onDatabaseShader();
 			view.setFrameRateLimit(0);
 			view.getEngine().setSpeed(1f);
 			view.setShader(shader.fragmentShader(), shader.quality(),

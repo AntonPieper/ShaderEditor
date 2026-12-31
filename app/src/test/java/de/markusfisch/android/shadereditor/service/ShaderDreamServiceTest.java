@@ -9,12 +9,15 @@ import static org.robolectric.Shadows.shadowOf;
 import android.Manifest;
 import android.app.Activity;
 import android.app.Application;
+import android.app.WallpaperManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.opengl.GLSurfaceView;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.service.dreams.DreamService;
+import android.view.View;
 
 import org.junit.After;
 import org.junit.Before;
@@ -116,6 +119,45 @@ public class ShaderDreamServiceTest {
 				.contains(Preferences.WALLPAPER_SHADER));
 	}
 
+	// Picked in Android's own list: the app stored no choice.
+	@Test
+	public void aWallpaperPickedInAndroidIsShown() {
+		// As in a new process: what another test chose is not known.
+		ReflectionHelpers.setField(ShaderEditorApp.preferences,
+				"wallpaperShaderId", 1L);
+		Database.getInstance(app).getDataSource().shader.updateShader(1,
+				BLUE, null, 1f);
+		shadowOf(app).grantPermissions(
+				"android.permission.SET_WALLPAPER_COMPONENT");
+		ReflectionHelpers.callInstanceMethod(
+				WallpaperManager.getInstance(app), "setWallpaperComponent",
+				ReflectionHelpers.ClassParameter.from(ComponentName.class,
+						new ComponentName(app,
+								ShaderWallpaperService.class)));
+		dream();
+		shows(BLUE);
+		assertFalse(ShaderEditorApp.preferences.getSharedPreferences()
+				.contains(Preferences.WALLPAPER_SHADER));
+	}
+
+	// The refusal of the old one arrives while the new one is read.
+	@Test
+	public void aLateRefusalDoesNotReplaceTheNewWallpaper()
+			throws IOException {
+		install(RED);
+		dream();
+		shows(RED);
+		install(BLUE);
+		ShaderEditorApp.preferences.setWallpaperShader(-1);
+		assertEquals(RED, given());
+		settle(false);
+		loaded();
+		assertEquals(BLUE, given());
+		// Its own refusal counts.
+		settle(false);
+		shows(FirstSteps.text(app));
+	}
+
 	@Test
 	public void aDeletedShaderStaysTheOneSet() throws IOException {
 		ShaderEditorApp.preferences.setWallpaperShader(4711);
@@ -171,6 +213,9 @@ public class ShaderDreamServiceTest {
 		assertFalse(dream.isInteractive());
 		assertFalse(dream.isScreenBright());
 		assertTrue(dream.isFullscreen());
+		assertEquals(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+				View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY,
+				dream.view().getSystemUiVisibility());
 		EngineHost host = ReflectionHelpers.getField(dream.view(), "host");
 		assertTrue(host.isWallpaper());
 		assertFalse(host.hasMicrophone());
