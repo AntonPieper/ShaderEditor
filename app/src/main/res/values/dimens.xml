@@ -126,4 +126,6 @@
 	<dimen name="bar_name_gap">6dp</dimen>
 	<dimen name="bar_picture">44dp</dimen>
 	<dimen name="bar_picture_gap">6dp</dimen>
+	<!-- The most a photo takes of its sheet -->
+	<dimen name="photo_height">226dp</dimen>
 </resources>

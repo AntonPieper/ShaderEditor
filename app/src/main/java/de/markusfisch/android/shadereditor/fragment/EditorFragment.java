@@ -1143,13 +1143,17 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
-	/** As {@link #insertTexture}, to a sampler declared already. */
-	public void attachInput(@NonNull String statement,
+	/**
+	 * As {@link #insertTexture}, to a sampler declared already; returns the
+	 * line of its declaration, from 1, or 0.
+	 */
+	public int attachInput(@NonNull String statement,
 			@NonNull String sampler) {
 		int line = shownEditor().attachInput(statement, sampler);
 		if (line > 0) {
 			navigateToLine(line);
 		}
+		return line;
 	}
 
 	public boolean isCodeVisible() {

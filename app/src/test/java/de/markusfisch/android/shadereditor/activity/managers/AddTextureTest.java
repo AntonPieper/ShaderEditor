@@ -150,31 +150,6 @@ public class AddTextureTest extends DrawerOnScreen {
 		return rows.toString();
 	}
 
-	// The photo goes through the chooser and the crop screen, whose
-	// properties page answers with the statement of the texture it saved.
-	@Test
-	public void anOwnPhoto() throws Exception {
-		open("Meins.frag", SHADER);
-		Database.getInstance(RuntimeEnvironment.getApplication())
-				.getDataSource().texture.insertTexture("photo",
-						Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888));
-		ActivityController<AddUniformActivity> page = page(request(), 2);
-		page.get().findViewById(R.id.add_texture).performClick();
-		ShadowActivity shadow = Shadows.shadowOf(page.get());
-		shadow.receiveResult(shadow.getNextStartedActivityForResult().intent,
-				Activity.RESULT_OK,
-				new Intent().setData(Uri.parse("content://photos/1")));
-		ShadowActivity.IntentForResult crop =
-				shadow.getNextStartedActivityForResult();
-		shadow.receiveResult(crop.intent, Activity.RESULT_OK,
-				new Intent().putExtra(AddUniformActivity.STATEMENT,
-						"uniform sampler2D photo;"));
-		answer(page);
-		work();
-		assertReads("textures/photo.png");
-		assertTrue(new File(library, "textures/photo.png").isFile());
-	}
-
 	// The button of "Nothing supplies tex": the declaration stays.
 	@Test
 	public void theMessagesButtonSuppliesTheDeclaredSampler()

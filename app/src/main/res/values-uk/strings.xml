@@ -2273,4 +2273,24 @@
 		<item quantity="many">%d конфліктів</item>
 		<item quantity="other">%d конфлікту</item>
 	</plurals>
+	<string name="from_phone">З телефону</string>
+	<string name="photo_add">Додати зображення</string>
+	<string name="photo_loading">Зображення завантажується…</string>
+	<string name="photo_adding">Зображення додається…</string>
+	<string name="photo_name">Назва в шейдері</string>
+	<string name="photo_name_taken">Назва %1$s уже використовується в шейдері</string>
+	<string name="photo_size">Розмір</string>
+	<string name="photo_full_size">Повний розмір</string>
+	<string name="photo_faces">Кубічна карта, 6 × %1$d × %1$d</string>
+	<string name="photo_becomes_png">%1$s, стане PNG</string>
+	<string name="photo_too_large">%1$s — більше, ніж приймає цей телефон. Зображення буде зменшено.</string>
+	<string name="photo_shrink">Зменшити й додати</string>
+	<string name="photo_flat">Пласке зображення</string>
+	<string name="photo_around">Довкола</string>
+	<string name="photo_no_panorama">Не повна панорама</string>
+	<string name="photo_no_panorama_says">Для «Довкола» потрібне зображення, ширина якого вдвічі більша за висоту. Це має %1$s.</string>
+	<string name="photo_one_panorama">Одна панорама</string>
+	<string name="photo_six_pictures">Шість зображень</string>
+	<string name="photo_seen">Зображення, яким його буде додано</string>
+	<string name="photo_added">Додано в рядку %1$d: %2$s %3$s</string>
 </resources>

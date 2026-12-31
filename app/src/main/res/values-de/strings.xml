@@ -2189,4 +2189,24 @@
 		<item quantity="one">%d Konflikt</item>
 		<item quantity="other">%d Konflikte</item>
 	</plurals>
+	<string name="from_phone">Vom Handy</string>
+	<string name="photo_add">Bild hinzufügen</string>
+	<string name="photo_loading">Bild wird geladen…</string>
+	<string name="photo_adding">Bild wird hinzugefügt…</string>
+	<string name="photo_name">Name im Shader</string>
+	<string name="photo_name_taken">%1$s wird im Shader schon verwendet</string>
+	<string name="photo_size">Größe</string>
+	<string name="photo_full_size">Volle Größe</string>
+	<string name="photo_faces">Cubemap, 6 × %1$d × %1$d</string>
+	<string name="photo_becomes_png">%1$s, wird PNG</string>
+	<string name="photo_too_large">%1$s ist mehr, als dieses Handy nimmt. Das Bild wird kleiner eingefügt.</string>
+	<string name="photo_shrink">Verkleinern und hinzufügen</string>
+	<string name="photo_flat">Flaches Bild</string>
+	<string name="photo_around">Rundum</string>
+	<string name="photo_no_panorama">Kein ganzes Panorama</string>
+	<string name="photo_no_panorama_says">Rundum braucht ein Bild, das doppelt so breit wie hoch ist. Dieses hat %1$s.</string>
+	<string name="photo_one_panorama">Ein Panorama</string>
+	<string name="photo_six_pictures">Sechs Bilder</string>
+	<string name="photo_seen">Das Bild, wie es eingefügt wird</string>
+	<string name="photo_added">In Zeile %1$d hinzugefügt: %2$s %3$s</string>
 </resources>

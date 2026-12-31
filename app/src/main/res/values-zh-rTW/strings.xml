@@ -2128,4 +2128,24 @@
 	<plurals name="merge_conflicts">
 		<item quantity="other">%d 處衝突</item>
 	</plurals>
+	<string name="from_phone">從手機選擇</string>
+	<string name="photo_add">加入圖片</string>
+	<string name="photo_loading">正在載入圖片…</string>
+	<string name="photo_adding">正在加入圖片…</string>
+	<string name="photo_name">在著色器中的名稱</string>
+	<string name="photo_name_taken">著色器已使用 %1$s</string>
+	<string name="photo_size">尺寸</string>
+	<string name="photo_full_size">完整尺寸</string>
+	<string name="photo_faces">立方體貼圖，6 × %1$d × %1$d</string>
+	<string name="photo_becomes_png">%1$s，將轉為 PNG</string>
+	<string name="photo_too_large">%1$s 超出了這支手機的上限，圖片會縮小後加入。</string>
+	<string name="photo_shrink">縮小並加入</string>
+	<string name="photo_flat">平面圖片</string>
+	<string name="photo_around">環繞</string>
+	<string name="photo_no_panorama">不是完整的全景圖</string>
+	<string name="photo_no_panorama_says">環繞需要寬度為高度兩倍的圖片。這張是 %1$s。</string>
+	<string name="photo_one_panorama">一張全景圖</string>
+	<string name="photo_six_pictures">六張圖片</string>
+	<string name="photo_seen">將要加入的圖片</string>
+	<string name="photo_added">已加入第 %1$d 行：%2$s %3$s</string>
 </resources>

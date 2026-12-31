@@ -106,9 +106,27 @@ public final class AttachInput {
 	 * input line stands above it.
 	 */
 	public static String annotated(String text, int line) {
-		Matcher old = annotation(text, m -> text.substring(0, m.start())
-				.split("\n", -1).length - 1 == line);
+		Matcher old = annotation(text, m -> line(text, m.start()) == line);
 		return old != null ? old.group(4) : null;
+	}
+
+	/** An input line, from 0, and the sampler it is for. */
+	public record At(int line, String sampler) {
+	}
+
+	/**
+	 * The input line of the declaration at line, from 0, one Replace can
+	 * change; null where there is none.
+	 */
+	public static At above(String text, int line) {
+		Matcher old = annotation(text, m -> line(text, m.start(4)) == line);
+		return old != null
+				? new At(line(text, old.start(2)), old.group(4))
+				: null;
+	}
+
+	private static int line(String text, int offset) {
+		return text.substring(0, offset).split("\n", -1).length - 1;
 	}
 
 	/**
