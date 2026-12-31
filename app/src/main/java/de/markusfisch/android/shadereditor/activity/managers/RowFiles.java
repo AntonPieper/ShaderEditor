@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.navigation.ProjectRow;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -173,9 +174,17 @@ final class RowFiles {
 			Can can = cans.get(one);
 			entries.add(new FileRow.Entry(one, names.get(i), selected,
 					unsaved.contains(one),
-					can != null && (can.write() || can.own() || selected)));
+					can != null && (can.write() || can.own() || selected ||
+							runs(project, one))));
 		}
 		return entries;
+	}
+
+	/** Whether a menu offers Run this file for the file at path. */
+	static boolean runs(@NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		return FileKind.hint(path.getFileName(), null) != FileKind.PICTURE &&
+				project.offersRun(path);
 	}
 
 	// While a file of a copy waits to be merged, the text that waits stands

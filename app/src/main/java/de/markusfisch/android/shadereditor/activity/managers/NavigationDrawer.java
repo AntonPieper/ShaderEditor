@@ -1038,6 +1038,10 @@ public class NavigationDrawer implements ShaderList {
 			file.add(Act.goOn(activity, can.copy() != null,
 					() -> host.onCompareLibrary(key, waits.toString())));
 		}
+		if (RowFiles.runs(project, path)) {
+			file.add(Act.runThisFile(activity,
+					() -> project.runThisFile(path)));
+		}
 		if (!can.write()) {
 			// Nothing can be written beside it: the shader it is part of
 			// goes to the own shaders, the file with it.
@@ -1052,11 +1056,6 @@ public class NavigationDrawer implements ShaderList {
 		}
 		String key = project.id();
 		String name = path.getFileName();
-		if (FileKind.hint(name, null) != FileKind.PICTURE &&
-				project.offersRun(path)) {
-			file.add(Act.runThisFile(activity,
-					() -> project.runThisFile(path)));
-		}
 		file.add(Act.rename(activity,
 				() -> renameRead(key, project, path)));
 		if (alone) {

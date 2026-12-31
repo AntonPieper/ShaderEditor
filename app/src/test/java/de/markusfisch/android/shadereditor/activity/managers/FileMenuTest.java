@@ -37,11 +37,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -228,6 +230,54 @@ public class FileMenuTest extends DrawerOnScreen {
 		assertNotNull(((MaterialButton) tab("wide.frag")).getIcon());
 	}
 
+	// Nothing of an example can be changed, but its shaders run.
+	@Test
+	public void aFileOfAReadOnlyShaderCanBeRun() {
+		start();
+		ProjectPath example = severalShaders();
+		String key = ReflectionHelpers.getField(drawer, "examplesKey");
+		drawer.openFile(key, example, null);
+		RowFiles files = ReflectionHelpers.getField(drawer, "rowFiles");
+		Screens.until("its row", () -> files.project() != null &&
+				files.project().id().equals(key) &&
+				example.equals(files.project().running()) &&
+				!files.acts(other(example), false).isEmpty());
+		List<String> titles = new ArrayList<>();
+		for (List<Act> group : files.acts(other(example), false)) {
+			for (Act act : group) {
+				titles.add(act.title().toString());
+			}
+		}
+		assertEquals(List.of("Run this file", "Save a copy"), titles);
+		assertTrue(fileRow() != null && tab(other(example).getFileName()).performLongClick());
+		assertEquals(List.of("Run this file", "Save a copy"), entries());
+		pick(R.drawable.ic_play_arrow);
+		assertEquals(other(example), files.project().running());
+	}
+
+	// An example's main shader with another .frag beside it.
+	private static ProjectPath severalShaders() {
+		for (ProjectPath path : ExamplesTest.shaders()) {
+			if (path.getFileName().equals("main.frag") &&
+					other(path) != null) {
+				return path;
+			}
+		}
+		throw new AssertionError("no example of several shaders");
+	}
+
+	private static ProjectPath other(ProjectPath main) {
+		String[] all = new File(ExamplesTest.folder(), main.getFolder())
+				.list();
+		Arrays.sort(all);
+		for (String name : all) {
+			if (name.endsWith(".frag") && !name.equals("main.frag")) {
+				return ProjectPath.of(main.getFolder() + "/" + name);
+			}
+		}
+		return null;
+	}
+
 	@Test
 	public void theMenuGoesWithItsFile() throws IOException {
 		pond();
@@ -272,7 +322,7 @@ public class FileMenuTest extends DrawerOnScreen {
 	}
 
 	@Test
-	public void whereNothingCanBeChangedThereIsOnlyTheCopy()
+	public void whereNothingCanBeChangedThereAreRunAndTheCopy()
 			throws IOException {
 		start();
 		file("Water/Fixed/main.frag", TEXT, 1);
@@ -284,7 +334,7 @@ public class FileMenuTest extends DrawerOnScreen {
 			shown("Fixed").performClick();
 			work();
 			tab("waves.frag").performLongClick();
-			assertEquals(List.of("Save a copy"), entries());
+			assertEquals(List.of("Run this file", "Save a copy"), entries());
 			int before = filesIn(library);
 			pick(R.drawable.ic_content_copy);
 			assertTrue("no copy made", filesIn(library) > before);
@@ -402,7 +452,7 @@ public class FileMenuTest extends DrawerOnScreen {
 			work();
 			int before = filesIn(library);
 			tab("glow.glsl").performLongClick();
-			assertEquals(List.of("Save a copy"), entries());
+			assertEquals(List.of("Run this file", "Save a copy"), entries());
 			pick(R.drawable.ic_content_copy);
 			// What runs and the held file.
 			assertTrue("the copy lacks files: " + filesIn(library),
