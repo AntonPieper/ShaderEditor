@@ -1003,7 +1003,7 @@ public class TuningBar extends LinearLayout {
 				final int part = i;
 				slider.addOnChangeListener((s, v, fromUser) -> {
 					if (fromUser && !showing) {
-						setColour(part, v);
+						setColour(part, v / s.getValueTo());
 						// A key's change is whole; a drag rests on release.
 						if (!sliding) {
 							rest();
@@ -1031,7 +1031,7 @@ public class TuningBar extends LinearLayout {
 			BigDecimal value = partValue(i);
 			float clamped = Math.max(0f, Math.min(1f, value.floatValue()));
 			SpokenSlider slider = sliders.get(i);
-			slider.setValue(clamped);
+			slider.setValue(clamped * slider.getValueTo());
 			String letter = RGBA[Math.min(i, 3)];
 			slider.say(letter + ", " + partText(i), letter);
 			TextView text = sliderValues.get(i);

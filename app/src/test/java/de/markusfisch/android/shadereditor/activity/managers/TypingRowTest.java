@@ -741,9 +741,12 @@ public class TypingRowTest {
 					android.view.accessibility.AccessibilityEvent
 							.TYPE_WINDOW_STATE_CHANGED);
 		}
-		// The swipe did change the part it was on.
-		assertEquals(1f, ((com.google.android.material.slider.Slider) red)
-				.getValue(), 0f);
+		// The swipe did change the part it was on, a step as in Adjust.
+		var slider = (com.google.android.material.slider.Slider) red;
+		assertEquals(.25f, slider.getValue() / slider.getValueTo(), 1e-6f);
+		assertEquals("0.25", ((android.widget.TextView) ((ViewGroup) view(
+				R.id.tuning_colours)).getChildAt(0).findViewById(R.id.value))
+				.getText().toString());
 	}
 
 	// The focus stays on Undo, and the value is that of the pane's title.

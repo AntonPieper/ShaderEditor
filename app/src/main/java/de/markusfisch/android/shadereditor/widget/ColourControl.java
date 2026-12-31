@@ -39,6 +39,9 @@ public final class ColourControl extends LinearLayout {
 	private static final int[] PARTS = {R.string.controls_hue,
 			R.string.controls_strength, R.string.controls_brightness};
 
+	// Strength and Brightness run over this, not over 1.
+	private static final float HUNDRED = 100;
+
 	private final MaterialButton swatch;
 	private final LinearLayout parts;
 	private final Slider[] sliders = new Slider[PARTS.length];
@@ -68,7 +71,9 @@ public final class ColourControl extends LinearLayout {
 			label.setPadding(0, Math.round(8 * density), 0, 0);
 			parts.addView(label);
 			SpokenSlider slider = new SpokenSlider(context);
-			slider.setValueTo(i == 0 ? 360 : 1);
+			// Without steps a screen reader's swipe goes a twentieth of the
+			// way, but of a way of 1 or less all of it.
+			slider.setValueTo(i == 0 ? 360 : HUNDRED);
 			slider.setLabelBehavior(LabelFormatter.LABEL_GONE);
 			slider.setTrackStopIndicatorSize(0);
 			float max = slider.getValueTo();
@@ -139,14 +144,15 @@ public final class ColourControl extends LinearLayout {
 		float[] hsv = new float[3];
 		Color.colorToHSV(colour, hsv);
 		for (int i = 0; i < hsv.length; ++i) {
-			sliders[i].setValue(hsv[i]);
+			sliders[i].setValue(i == 0 ? hsv[i] : hsv[i] * HUNDRED);
 		}
 	}
 
 	// What the sliders give.
 	private int colour() {
 		return Color.HSVToColor(new float[]{sliders[0].getValue(),
-				sliders[1].getValue(), sliders[2].getValue()});
+				sliders[1].getValue() / HUNDRED,
+				sliders[2].getValue() / HUNDRED});
 	}
 
 	private double[] rgb() {
