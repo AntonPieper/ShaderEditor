@@ -24,8 +24,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.graphics.BitmapEditor;
@@ -427,104 +425,49 @@ public final class Photo implements Closeable {
 		}
 
 		// Sets the pixels of to whose middle is stored in the rows top to
-		// bottom, each the mean of n by n places in it: a line at a time,
-		// taken by one of the phone's cores.
+		// bottom, each the mean of n by n places in it.
 		void fill(Bitmap to, Pixels pixels, int top, int bottom, int n,
 				CancellationSignal cancel) {
-			Faces faces = plan.around() ? new Faces(plan.height(), n) : null;
-			// All of a line of a flat result is in the same stored row.
-			int lines = swap && faces == null ? plan.width() : plan.height();
-			AtomicInteger next = new AtomicInteger();
-			AtomicReference<Throwable> failed = new AtomicReference<>();
-			Runnable work = () -> {
-				try {
-					Mapping own = new Mapping(plan);
-					Pixels read = new Pixels(pixels);
-					for (int i; (i = next.getAndIncrement()) < lines; ) {
-						cancel.throwIfCanceled();
-						own.line(i, to, read, faces, top, bottom, n);
-					}
-				} catch (RuntimeException | Error e) {
-					failed.compareAndSet(null, e);
-					next.set(lines);
-				}
-			};
-			Thread[] others = new Thread[Math.max(0, Math.min(lines,
-					Runtime.getRuntime().availableProcessors()) - 1)];
-			for (int i = 0; i < others.length; ++i) {
-				others[i] = new Thread(work, "photo");
-				others[i].start();
-			}
-			work.run();
-			// None may be left writing into to.
-			boolean interrupted = false;
-			for (int i = 0; i < others.length; ) {
-				try {
-					others[i].join();
-					++i;
-				} catch (InterruptedException e) {
-					interrupted = true;
-				}
-			}
-			if (interrupted) {
-				Thread.currentThread().interrupt();
-			}
-			Throwable thrown = failed.get();
-			if (thrown instanceof Error error) {
-				throw error;
-			} else if (thrown != null) {
-				throw (RuntimeException) thrown;
-			}
-		}
-
-		private void line(int i, Bitmap to, Pixels pixels,
-				@Nullable Faces faces, int top, int bottom, int n) {
-			boolean around = faces != null;
-			boolean columns = swap && !around;
-			flat(i + .5, i + .5);
-			if (!around && (y < top || y >= bottom)) {
-				return;
-			}
+			boolean around = plan.around();
 			// What of an unturned panorama is surely not in these rows.
 			boolean turned = orientation != ImageOrientation.NORMAL;
-			double low = !around || turned ? -1e9 : slope(bottom + 1);
-			double high = !around || turned ? 1e9 : slope(top - 1);
+			double low = turned ? -1e9 : slope(bottom + 1);
+			double high = turned ? 1e9 : slope(top - 1);
+			// All of a line of a flat result is in the same stored row.
+			boolean columns = swap && !around;
+			int lines = columns ? plan.width() : plan.height();
 			int[] line = new int[columns ? plan.height() : plan.width()];
-			int left = columns ? i : 0;
-			int first = columns ? 0 : i;
 			int across = columns ? 1 : line.length;
 			int down = columns ? line.length : 1;
-			synchronized (to) {
-				to.getPixels(line, 0, across, left, first, across, down);
-			}
-			for (int j = 0; j < line.length; ++j) {
-				int column = columns ? i : j;
-				int row = columns ? j : i;
-				if (around && (!around(column + .5, row + .5, low, high) ||
-						y < top || y >= bottom)) {
+			for (int i = 0; i < lines; ++i) {
+				cancel.throwIfCanceled();
+				flat(i + .5, i + .5);
+				if (!around && (y < top || y >= bottom)) {
 					continue;
 				}
-				// Above and below, a column is at another place in every row.
-				int face = around ? column / plan.height() : 0;
-				boolean upright = around && face != 2 && face != 3;
-				pixels.clear();
-				for (int k = 0; k < n * n; ++k) {
-					double u = column + (k % n + .5) / n;
-					double v = row + (k / n + .5) / n;
-					if (upright) {
-						int at = column * n + k % n;
-						found(faces.turn[at], (1 - 2 * v / plan.height()) /
-								faces.far[at]);
-					} else if (around) {
-						around(u, v, -1e9, 1e9);
-					} else {
-						flat(u, v);
+				int left = columns ? i : 0;
+				int first = columns ? 0 : i;
+				to.getPixels(line, 0, across, left, first, across, down);
+				for (int j = 0; j < line.length; ++j) {
+					int column = columns ? i : j;
+					int row = columns ? j : i;
+					if (around && (!around(column + .5, row + .5, low, high) ||
+							y < top || y >= bottom)) {
+						continue;
 					}
-					pixels.add(x, y);
+					pixels.clear();
+					for (int k = 0; k < n * n; ++k) {
+						double u = column + (k % n + .5) / n;
+						double v = row + (k / n + .5) / n;
+						if (around) {
+							around(u, v, -1e9, 1e9);
+						} else {
+							flat(u, v);
+						}
+						pixels.add(x, y);
+					}
+					line[j] = pixels.mean(n * n);
 				}
-				line[j] = pixels.mean(n * n);
-			}
-			synchronized (to) {
 				to.setPixels(line, 0, across, left, first, across, down);
 			}
 		}
@@ -553,57 +496,15 @@ public final class Photo implements Closeable {
 			double dy = face == 2 ? 1 : face == 3 ? -1 : b;
 			double dz = face == 0 ? -a : face == 1 ? a : face == 2 ? -b
 					: face == 3 ? b : face == 4 ? 1 : -1;
-			double slope = dy / far(dx, dz);
+			double slope = dy / Math.sqrt(dx * dx + dz * dz + 1e-12);
 			if (slope < low || slope > high) {
 				return false;
 			}
-			found(longitude(dx, dz), slope);
-			return true;
-		}
-
-		private void found(double turn, double slope) {
+			// Never quite the far edge, which is in no row or column.
+			double u = .5 + Math.atan2(dx, -dz) / (2 * Math.PI) * (1 - 1e-9);
 			double v = .5 - Math.atan(slope) / Math.PI;
-			store(cut.left + turn * cut.width(), cut.top + v * cut.height());
-		}
-	}
-
-	// How far from the upright axis the way (dx, ?, dz) goes.
-	private static double far(double dx, double dz) {
-		return Math.sqrt(dx * dx + dz * dz + 1e-12);
-	}
-
-	// Where in the panorama it is, 0 to 1 across.
-	private static double longitude(double dx, double dz) {
-		// Never quite the far edge, which is in no row or column.
-		return .5 + Math.atan2(dx, -dz) / (2 * Math.PI) * (1 - 1e-9);
-	}
-
-	/**
-	 * Of the four faces round the horizon, what a place across the strip
-	 * has in every row, worked out once. The places of above and below are
-	 * left empty.
-	 */
-	private static final class Faces {
-		private final double[] turn;
-		private final double[] far;
-
-		Faces(int side, int n) {
-			turn = new double[side * FACES * n];
-			far = new double[turn.length];
-			for (int at = 0; at < turn.length; ++at) {
-				int column = at / n;
-				int face = column / side;
-				if (face == 2 || face == 3) {
-					continue;
-				}
-				double a = 2 * (column + (at % n + .5) / n - face * side) /
-						side - 1;
-				double dx = face == 0 ? 1 : face == 1 ? -1 : face == 5 ? -a : a;
-				double dz = face == 0 ? -a : face == 1 ? a
-						: face == 4 ? 1 : -1;
-				turn[at] = longitude(dx, dz);
-				far[at] = far(dx, dz);
-			}
+			store(cut.left + u * cut.width(), cut.top + v * cut.height());
+			return true;
 		}
 	}
 
@@ -618,10 +519,6 @@ public final class Photo implements Closeable {
 		private double r;
 		private double g;
 		private double b;
-
-		Pixels(Pixels other) {
-			this(other.stored, other.width, other.height, other.region);
-		}
 
 		Pixels(int[] stored, int width, int height, Rect region) {
 			this.stored = stored;
