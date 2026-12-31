@@ -11,9 +11,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
@@ -112,31 +111,32 @@ public final class SongDecoder implements Song {
 	// In a file that has no name any more, and goes with the last who has it
 	// open.
 	@NonNull
-	private static FileInputStream copy(@NonNull byte[] file) {
-		File name = null;
+	private static RandomAccessFile copy(@NonNull byte[] file) {
+		RandomAccessFile copy = null;
 		try {
-			name = File.createTempFile("song", null);
-			try (var out = new FileOutputStream(name)) {
-				out.write(file);
-			}
-			return new FileInputStream(name);
-		} catch (IOException e) {
-			// No room: no fault of the song.
-			throw new IllegalStateException(e.getMessage(), e);
-		} finally {
-			if (name != null) {
+			var name = File.createTempFile("song", null);
+			try {
+				copy = new RandomAccessFile(name, "rw");
+			} finally {
+				// Before it is written: an app that dies leaves nothing.
 				name.delete();
 			}
+			copy.write(file);
+			return copy;
+		} catch (IOException e) {
+			close(copy);
+			// No room: no fault of the song.
+			throw new IllegalStateException(e.getMessage(), e);
 		}
 	}
 
-	private static void close(@Nullable FileInputStream copy) {
+	private static void close(@Nullable RandomAccessFile copy) {
 		try {
 			if (copy != null) {
 				copy.close();
 			}
 		} catch (IOException e) {
-			// It was only read.
+			// Nobody reads it any more.
 		}
 	}
 

@@ -140,6 +140,14 @@ public class ShaderManager implements OpenItem {
 		this.libraries = libraries;
 	}
 
+	/** Takes a song beside a shader, or "" where none can be. */
+	private Libraries songs = (shader, name) -> {
+	};
+
+	public void setSongs(@NonNull Libraries songs) {
+		this.songs = songs;
+	}
+
 	/** What New sound does, once its file is shown. */
 	public void setSounding(@NonNull Runnable sounding) {
 		this.sounding = sounding;
@@ -399,6 +407,11 @@ public class ShaderManager implements OpenItem {
 				AddUniformActivity.INPUT_FOR);
 		String library = data.getStringExtra(
 				AddUniformActivity.LIBRARY);
+		String song = data.getStringExtra(AddUniformActivity.SONG);
+		if (song != null) {
+			songs.add(data.getStringExtra(AddUniformActivity.SONG_OF), song);
+			return;
+		}
 		if (data.getBooleanExtra(AddUniformActivity.SOUND, false)) {
 			placing.place(at, sounding);
 			return;

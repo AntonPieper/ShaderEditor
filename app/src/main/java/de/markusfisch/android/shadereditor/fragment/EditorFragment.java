@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.ErrorAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.NewSound;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -1139,6 +1140,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 					++line;
 				}
 			}
+			navigateToLine(line);
+		}
+	}
+
+	/** Make edit, one step to undo, and put the caret in its line. */
+	public void edit(@NonNull NewSound.Edit edit) {
+		int line = shownEditor().edit(edit);
+		if (isCodeVisible()) {
 			navigateToLine(line);
 		}
 	}

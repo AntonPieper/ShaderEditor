@@ -14,8 +14,10 @@ import androidx.core.view.MenuProvider;
 import androidx.fragment.app.Fragment;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.managers.ChoosingSong;
 import de.markusfisch.android.shadereditor.fragment.TextureViewFragment;
 import de.markusfisch.android.shadereditor.fragment.UniformPagesFragment;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.SearchMenu;
 
 public class AddUniformActivity extends AbstractContentActivity {
@@ -40,6 +42,10 @@ public class AddUniformActivity extends AbstractContentActivity {
 	public static final String LIBRARY = "library";
 	// The answer that asks for a sound for the shader that runs.
 	public static final String SOUND = "sound";
+	// The answer that is a song beside the shader SONG_OF, "" where its folder
+	// cannot be written.
+	public static final String SONG = "song";
+	public static final String SONG_OF = "song_of";
 
 	private static final String SEARCH_QUERY = "search_query";
 
@@ -56,6 +62,7 @@ public class AddUniformActivity extends AbstractContentActivity {
 	private ActivityResultLauncher<Intent> pickImageLauncher;
 	private ActivityResultLauncher<Intent> cropImageLauncher;
 	private ActivityResultLauncher<Intent> pickTextureLauncher;
+	private ChoosingSong choosingSong;
 
 	public static void setAddUniformResult(@NonNull Activity activity, String name) {
 		Bundle bundle = new Bundle();
@@ -160,6 +167,12 @@ public class AddUniformActivity extends AbstractContentActivity {
 					}
 				});
 
+		choosingSong = new ChoosingSong(this, (shader, name) -> {
+			answer(new Intent().putExtra(SONG, name)
+					.putExtra(SONG_OF, shader.toString()));
+			finish();
+		});
+
 		// Handle any intents passed to this activity
 		startActivityForIntent(getIntent());
 	}
@@ -200,6 +213,17 @@ public class AddUniformActivity extends AbstractContentActivity {
 		pickImageIntent.setType("image/*");
 		pickImageLauncher.launch(Intent.createChooser(pickImageIntent,
 				getString(R.string.choose_image)));
+	}
+
+	/** For shader, in the folder this page was opened from. */
+	public void startPickSong(@NonNull ProjectPath shader) {
+		if (getIntent().getBooleanExtra(COPIES, false)) {
+			choosingSong.choose(getIntent().getStringExtra(PROJECT), shader);
+		} else {
+			answer(new Intent().putExtra(SONG, "")
+					.putExtra(SONG_OF, shader.toString()));
+			finish();
+		}
 	}
 
 	public void startPickTexture(long id, @NonNull String samplerType) {

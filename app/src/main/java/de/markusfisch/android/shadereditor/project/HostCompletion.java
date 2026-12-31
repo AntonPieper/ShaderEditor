@@ -602,7 +602,8 @@ public final class HostCompletion {
 				kind == Kind.WINDOW)) {
 			return -1;
 		}
-		return Naming.namesShader(name) ? 0 : picture ? 1
+		return Naming.namesShader(name) ? 0 : picture ||
+				kind == Kind.SOUND && ShaderLanguage.isSoundName(name) ? 1
 				: kind == Kind.INPUT && ShaderLanguage.textByDefault(name)
 				? 2 : -1;
 	}

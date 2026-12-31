@@ -55,6 +55,8 @@ public final class Filming {
 	private final Runnable hideHint = this::hideHint;
 	private Consumer<File> onFilm = film -> {
 	};
+	private Runnable before = () -> {
+	};
 	// Of the film that is being made; one that ended may take a while still.
 	@Nullable
 	private Film.Listener current;
@@ -85,6 +87,11 @@ public final class Filming {
 		this.onFilm = onFilm;
 	}
 
+	/** Take what is done before each film. */
+	void setBefore(@NonNull Runnable before) {
+		this.before = before;
+	}
+
 	/** As {@link ShaderView#canFilm()}. */
 	@NonNull
 	public Supplier<Boolean> isPossible() {
@@ -93,6 +100,7 @@ public final class Filming {
 
 	/** Begin, in a file called name; false where it cannot, which it says. */
 	boolean start(@NonNull String name) {
+		before.run();
 		// Not of this screen, which a turn may end before the film.
 		var ended = state.ended;
 		var listener = new Film.Listener() {

@@ -100,6 +100,14 @@ public interface Frame extends PassesSheet.Line {
 	default void setOnAdjust(@NonNull Runnable adjusts) {
 	}
 
+	/** Take what is run when what runs may have a song, or none now. */
+	default void setOnSong(@NonNull Runnable changed) {
+	}
+
+	/** Let that song go on from there, in microseconds. */
+	default void playSongFrom(double micros) {
+	}
+
 	/**
 	 * Take whether what runs has controls, whether their panel is open,
 	 * and whether a value differs from the author's.
