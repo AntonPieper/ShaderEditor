@@ -735,8 +735,9 @@ public class TuningBar extends LinearLayout {
 
 	/**
 	 * Tune another number, or the same with another value, with the step
-	 * chosen for it or its first step; the mode stays. announce says the
-	 * number to a screen reader, where nothing else does.
+	 * chosen for it or its first step; colour mode stays where the number
+	 * can be a colour. announce says the number to a screen reader, where
+	 * nothing else does.
 	 */
 	public void retarget(@Nullable TuningSession.Tuned number,
 			boolean announce) {
@@ -890,9 +891,6 @@ public class TuningBar extends LinearLayout {
 			fading.setAlpha(0f);
 			fading.animate().alpha(1f).setDuration(200).start();
 		}
-		showNumbers(!colourMode);
-		coloursView.setVisibility(colourMode ? VISIBLE : GONE);
-		partsView.setVisibility(colourMode ? GONE : VISIBLE);
 		showParts();
 	}
 
@@ -914,16 +912,18 @@ public class TuningBar extends LinearLayout {
 	}
 
 	// The parts of the vector: a segment each, the one tuned checked;
-	// in colour mode a slider each from 0 to 1.
+	// in colour mode a slider each from 0 to 1. The mode ends at a number
+	// that can be no colour.
 	private void showParts() {
 		Tuned now = tuned;
 		TunedPlace.Vector vector = now != null ? now.place().vector() : null;
+		colourMode &= colourable();
+		showNumbers(!colourMode);
+		coloursView.setVisibility(colourMode ? VISIBLE : GONE);
+		partsView.setVisibility(colourMode ? GONE : VISIBLE);
 		View row = findViewById(R.id.tuning_parts_row);
 		if (vector == null) {
 			row.setVisibility(GONE);
-			coloursView.setVisibility(GONE);
-			showNumbers(true);
-			colourMode = false;
 			return;
 		}
 		row.setVisibility(VISIBLE);
