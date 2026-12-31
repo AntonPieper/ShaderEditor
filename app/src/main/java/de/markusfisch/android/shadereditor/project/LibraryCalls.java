@@ -82,8 +82,11 @@ public final class LibraryCalls {
 	private static final Pattern EMPTY = Pattern.compile("\\(\\s*\\)");
 	private static final Pattern GIVES = Pattern.compile("\\b(in)?out\\b");
 	private static final Pattern SIZE = Pattern.compile("\\[([^\\]]*)\\]");
+	// Types of the language: no library can make them others.
 	private static final Pattern PLAIN = Pattern.compile(
-			"float|u?int|bool|[biu]?vec[234]|mat[234](x[234])?");
+			"float|u?int|bool|[biu]?vec[234]|mat[234](x[234])?|" +
+					"[iu]?sampler(2D|3D|Cube|2DArray)|" +
+					"sampler(2D|Cube|2DArray)Shadow|samplerExternalOES");
 	private static final Pattern TOKEN = Pattern.compile("\\w+|[;{}()\\[]|" +
 			"#[^\n]*+(?:(?<=\\\\)\n[^\n]*+)*+");
 
@@ -880,7 +883,7 @@ public final class LibraryCalls {
 				? Fate.FITS : Fate.UNKNOWN;
 	}
 
-	// Whether they are numbers, vectors and matrices, and no array.
+	// Whether they are numbers, vectors, matrices and samplers, and no array.
 	private static boolean plain(List<Knowledge.Symbol> symbols) {
 		for (Knowledge.Symbol one : symbols) {
 			if (one.type() == null || !PLAIN.matcher(one.type()).matches()) {
