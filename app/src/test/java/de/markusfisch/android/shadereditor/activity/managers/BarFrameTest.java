@@ -201,6 +201,21 @@ public class BarFrameTest {
 		assertFalse(view(R.id.shader_bar).isShown());
 	}
 
+	// NAVIGATION 6.3.1: beside the original, with what was typed.
+	@Test
+	public void anOwnShaderIsCopiedFromTheSheet() throws IOException {
+		switchTo("other.frag");
+		editor().findableCode().getDocument()
+				.replace(0, 0, Text.of("// typed\n"));
+		openSheet();
+		view(R.id.sheet_more).performClick();
+		act(R.string.duplicate_shader).performClick();
+		File copy = new File(libraryFolder(), "other copy.frag");
+		Screens.until("the copy", copy::exists);
+		assertTrue(new String(Files.readAllBytes(copy.toPath()),
+				StandardCharsets.UTF_8).startsWith("// typed\n"));
+	}
+
 	// Made again with every key, they were most of what a key cost.
 	@Test
 	public void theRowsOfTheListStayWhileOneTypes() {
