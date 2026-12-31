@@ -4,9 +4,11 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Notification;
 import android.content.ComponentName;
+import android.os.Looper;
 import android.os.Process;
 import android.provider.Settings;
 import android.service.notification.StatusBarNotification;
@@ -154,6 +156,40 @@ public class NotificationEventsTest extends StateFixture {
 		NotificationList.sync(List.of(B));
 		frame();
 		assertRows(0, 1, 1);
+	}
+
+	// Android 16 disconnects the service while the setting still names it:
+	// only the setting's change tells.
+	@Test
+	public void accessThatTheSettingLosesLaterCountsMinusOne() {
+		NotificationList.sync(List.of(A));
+		show(shader(), 1);
+		NotificationList.sync(List.of());
+		frame();
+		access(false);
+		settingChanged();
+		frame();
+		assertEquals(-1, count());
+	}
+
+	@Test
+	public void theSettingIsWatchedOnlyWhileAShaderReadsIt() {
+		var fake = new FakeEngine(new FakeGlDevice(), shader(),
+				TargetFormats.of(3, ""), List.of(), host());
+		var told = new ArrayList<Change>();
+		fake.sources.setOnChange(told::add);
+		settingChanged();
+		assertEquals(List.of(Change.TOLD), told);
+		fake.sources.stop();
+		settingChanged();
+		assertEquals(List.of(Change.TOLD), told);
+	}
+
+	// As Android's settings do; Robolectric's tell nobody.
+	private void settingChanged() {
+		context.getContentResolver().notifyChange(Settings.Secure.getUriFor(
+				NotificationService.ACCESS), null);
+		shadowOf(Looper.getMainLooper()).idle();
 	}
 
 	@Test

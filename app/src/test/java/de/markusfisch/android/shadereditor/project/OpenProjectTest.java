@@ -1463,6 +1463,20 @@ public class OpenProjectTest {
 						path("other.frag"), path("other.frag"), done)));
 	}
 
+	// A file copied by itself takes nothing of the shader that runs beside it.
+	@Test
+	public void aCopyOfAnotherFileTakesNothingOfWhatRuns() throws IOException {
+		write("main.frag", "#include \"lib/a.glsl\"\n" + SHADER);
+		write("lib/a.glsl", "float a;\n");
+		write("other.frag", SHADER);
+		OpenProject project = open();
+		prepare(project);
+
+		assertEquals(List.of(path("other.frag")), this.<List<ProjectPath>>await(
+				done -> project.moment().reads(BuiltinNames.ALL,
+						path("other.frag"), path("other.frag"), done)));
+	}
+
 	// What is typed while a copy is made is not in it, nor is what that
 	// reads, and it stays in the editor; the rest leaves it.
 	@Test
@@ -4150,39 +4164,6 @@ public class OpenProjectTest {
 		assertFalse(document.isModified());
 		document.undo();
 		assertEquals("mine", document.text().toString());
-	}
-
-	@Test
-	public void aJournalOfBeforeThatHeldReplacedTextBecomesUndo()
-			throws IOException {
-		ProjectPath a = path("a.glsl");
-		write("a.glsl", "stored");
-		Journal before = new ProjectSessions(sessionsDir).journal(id).own();
-		assertTrue(before.snapshot(new Journal.Header(a, "sha256:0", false,
-				null, true), 3, Text.of("mine")));
-
-		OpenProject project = open();
-
-		// The file is as stored, which the reload asked for, and the
-		// text is one undo away.
-		assertTrue(project.unsaved().isEmpty());
-		Document document = document(project, "a.glsl");
-		assertEquals("stored", document.text().toString());
-		document.undo();
-		assertEquals("mine", document.text().toString());
-		assertTrue(document.isModified());
-		document.redo();
-
-		// Without a stored file to show, it stays unsaved text.
-		project.close();
-		settle();
-		ProjectPath b = path("b.glsl");
-		before = new ProjectSessions(sessionsDir).journal(id).own();
-		assertTrue(before.snapshot(new Journal.Header(b, "sha256:0", false,
-				null, true), 3, Text.of("theirs gone")));
-		OpenProject next = open();
-		assertEquals(Set.of(b), next.unsaved());
-		assertEquals("theirs gone", text(next, "b.glsl"));
 	}
 
 	@Test

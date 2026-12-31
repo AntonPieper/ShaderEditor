@@ -714,7 +714,7 @@
 	<string name="docs_microphone">Die neuesten 2048 Samples des Mikrofons in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Aufgenommen wird nur, wenn ein Pass es liest.</string>
 	<string name="docs_playback">Die neuesten 2048 Samples dessen, was das Handy spielt, von allen Apps, in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Android fragt nach der Mikrofon-Berechtigung; das Mikrofon wird nicht benutzt und nichts wird aufgenommen.</string>
 	<string name="docs_touches">Die Berührungen, seit diese Datei zuletzt gezeichnet wurde, die älteste zuerst: x und y in Pixeln, z 4 × Finger + was (0 weggenommen, 1 kommt, 2 ist da, 3 geht), w Sekunden seit der Zeile davor. Die Zeile nach der letzten hat w = -1. touchEventCount sagt, wie viele Zeilen es sind.</string>
-	<string name="docs_list">Alle Messwerte des Sensors, seit diese Datei zuletzt gezeichnet wurde, der älteste zuerst: x, y, z und in w die Sekunden seit der Zeile davor. Die Zeile nach der letzten hat w = -1. Die Anzahl, der Name mit Count, ist -1, wenn das Gerät den Sensor nicht hat.</string>
+	<string name="docs_list">Alle Messwerte des Sensors, seit diese Datei zuletzt gezeichnet wurde, der älteste zuerst: x, y, z und in w die Sekunden seit der Zeile davor. Die Zeile nach der letzten hat w = -1. Die Anzahl ist -1, wenn das Gerät den Sensor nicht hat.</string>
 	<string name="docs_list_uncalibrated">Alle Messwerte des Sensors, seit diese Datei zuletzt gezeichnet wurde, ohne Androids Korrektur der Drift des Gyroskops und des Eisens um den Magnetsensor, der älteste zuerst: x, y, z (rad/s oder µT) und in w die Sekunden seit der Zeile davor. Die Zeile nach der letzten hat w = -1. Die Anzahl, ReadingCount statt Readings, ist -1, wenn das Gerät den Sensor nicht hat.</string>
 	<string name="docs_notification_events">Die Benachrichtigungen, die seit dem letzten Zeichnen dieser Datei kamen und gingen, die älteste zuerst: x Farbe als 0xRRGGBB (0 keine), y 1 wenn fortlaufend, z 4 × Nummer + was (0 diese Nummer hat keine, 1 kommt, 2 ist da, 3 geht), w Sekunden seit der Zeile davor. Die Zeile nach der letzten hat w = -1. notificationEventCount sagt, wie viele Zeilen es sind, -1 ohne Zugriff auf die Benachrichtigungen. Nie Text, Titel oder App-Name; Farbe und Zeit können trotzdem auf die App hindeuten.</string>
 	<string name="docs_sound_kind">Ton eines Shaders</string>
@@ -780,12 +780,6 @@
 	<string name="fix_insert_semicolon">\';\' einfügen</string>
 	<string name="fix_convert_shadertoy">Aus Shadertoy umwandeln</string>
 	<string name="fix_add_precision">Precision ergänzen</string>
-	<string name="fix_update">Ändern</string>
-	<string name="fix_update_files">Alle Dateien ändern</string>
-	<string name="lines_not_updated">Nicht geändert: %1$s</string>
-	<string name="update_changed">%1$s wurde inzwischen geändert, tippe erneut auf Ändern</string>
-	<string name="wallpaper_old">Ändere den Shader und lege das Hintergrundbild neu fest: %1$s</string>
-	<string name="update_not_undone">Nicht rückgängig: %1$s wurde seither geändert</string>
 	<string name="file_not_in_folder">Nicht in diesem Ordner</string>
 	<string name="rename_also">Auch %1$s ändern</string>
 	<string name="rename_undone">Heißt wieder %1$s</string>
@@ -1858,8 +1852,8 @@
 	<string name="said_reads_silence">%1$s liest Stille, weil %2$s keinen Ton hat; nenne dort einen mit se sound \"Song.frag\"</string>
 	<string name="said_spelling">Die Schreibweise se%1$s wird nicht unterstützt, schreib #pragma se %2$s</string>
 	<string name="said_before_se">Zwischen #pragma und se %1$s darf nichts stehen, schreib die Host-Direktive direkt hinter #pragma</string>
-	<string name="said_no_command">#pragma se braucht einen Befehl: schreib #pragma se input, pass, output, loop, control, draw, sound oder ask</string>
-	<string name="said_unknown_command">Unbekannter Befehl se %1$s, es gibt nur #pragma se input, pass, output, loop, control, draw, sound und ask</string>
+	<string name="said_no_command">#pragma se braucht einen Befehl: schreib #pragma se input, pass, output, loop, control, draw oder sound</string>
+	<string name="said_unknown_command">Unbekannter Befehl se %1$s, es gibt nur #pragma se input, pass, output, loop, control, draw und sound</string>
 	<string name="said_path_unclosed">Beim Pfad fehlt das schließende Anführungszeichen</string>
 	<string name="said_unknown_source">Unbekannte Quelle %1$s in #pragma se input, die Wörter sind %2$s, %3$s, %4$s, %5$s und %6$s; eine Datei steht in Anführungszeichen, \"%1$s\"</string>
 	<string name="said_axes">axes=%1$s: Schreibe zwei von %2$s</string>
@@ -1884,9 +1878,6 @@
 	<string name="said_where_or_levels">where= zeichnet Teile eines Bildes und levels= mehrere Bilder, schreib nur eines</string>
 	<string name="said_world_and_window">world= und window= gehören zusammen: world= ist die Größe des Ganzen, window= nennt den Pass, der sagt, welcher Teil zu sehen ist</string>
 	<string name="said_world_levels">levels= geht nicht neben world= und auch nicht in einem Pass dieser Größe, dessen voriges Bild gelesen wird</string>
-	<string name="said_target_gone">#pragma se target gibt es nicht mehr, schreib %1$s</string>
-	<string name="said_target_gone_output">#pragma se target gibt es nicht mehr, schreib #pragma se output%1$s über die Ausgabe</string>
-	<string name="said_target_gone_both">#pragma se target gibt es nicht mehr, schreib #pragma se pass%1$s und über die Ausgabe #pragma se output%2$s</string>
 	<string name="said_output_needs">#pragma se output braucht ein Format oder den Anfangsinhalt, zum Beispiel #pragma se output format=rgba16f</string>
 	<string name="said_loop_needs">#pragma se loop braucht eine Anzahl Runden und die Dateien, die sich mit dieser abwechseln, zum Beispiel #pragma se loop 8 \"magnetic.frag\"</string>
 	<string name="said_loop_turns">Eine Schleife hat mindestens %3$s und höchstens %1$s Runden, nicht %2$s</string>
@@ -1924,7 +1915,6 @@
 	<string name="said_repeated_key">Der Schlüssel %1$s steht doppelt, schreib ihn einmal</string>
 	<string name="said_bad_choice">Ungültig: %1$s=%2$s; nimm %1$s=%3$s</string>
 	<string name="said_bad_keep">Ungültig: keep=%1$s, nimm keep=yes oder keep=shared</string>
-	<string name="said_ask_gone">se ask entfällt: Zeile löschen. Was keep=yes markiert, bleibt</string>
 	<string name="said_bad_wrap">Ungültig: wrap=%1$s; nimm wrap=MODE oder wrap=MODE,MODE, MODE ist %2$s</string>
 	<string name="said_write_path">Ungültiger Pfad %1$s, schreib ihn in doppelten Anführungszeichen, etwa \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se lässt sich nicht mit \\ fortsetzen, schreib die Host-Direktive in eine Zeile</string>

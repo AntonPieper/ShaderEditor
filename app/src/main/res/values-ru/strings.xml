@@ -746,7 +746,7 @@
 	<string name="docs_microphone">Последние 2048 отсчётов микрофона в одной строке, самый новый справа, от -1 до 1, одинаково в красном и зелёном. Запись идёт, только если её читает проход.</string>
 	<string name="docs_playback">Последние 2048 отсчётов того, что воспроизводит телефон, из всех приложений, в одном ряду, новейшие справа, от -1 до 1, одинаково в красном и зелёном. Android спрашивает разрешение на микрофон; микрофон не используется и ничего не записывается.</string>
 	<string name="docs_touches">Касания с прошлой отрисовки этого файла, сначала старые: x и y в пикселях, z 4 × палец + действие (0 отменено, 1 появился, 2 на экране, 3 убран), w секунды после предыдущей строки. Строка после последней имеет w = -1. touchEventCount сообщает число строк.</string>
-	<string name="docs_list">Все показания датчика с прошлой отрисовки этого файла, сначала старые: x, y, z и в w секунды после предыдущей строки. Строка после последней имеет w = -1. Счётчик, имя с Count, равен -1, если на устройстве нет такого датчика.</string>
+	<string name="docs_list">Все показания датчика с прошлой отрисовки этого файла, сначала старые: x, y, z и в w секунды после предыдущей строки. Строка после последней имеет w = -1. Счётчик равен -1, если на устройстве нет такого датчика.</string>
 	<string name="docs_list_uncalibrated">Все показания датчика с прошлой отрисовки этого файла без поправки Android на дрейф гироскопа и на железо вокруг магнитометра, сначала старые: x, y, z (рад/с или мкТл) и в w секунды после предыдущей строки. Строка после последней имеет w = -1. Счётчик, ReadingCount вместо Readings, равен -1, если на устройстве нет такого датчика.</string>
 	<string name="docs_notification_events">Уведомления, появившиеся и исчезнувшие с прошлой отрисовки этого файла, сначала старые: x — цвет как 0xRRGGBB (0 — нет), y — 1 для постоянного, z — 4 × номер + что (0 — под этим номером ничего нет, 1 появляется, 2 есть, 3 исчезает), w — секунды после предыдущей строки. Строка после последней имеет w = -1. notificationEventCount — число строк, -1 без доступа к уведомлениям. Текст, заголовок и имя приложения не передаются никогда; цвет и время всё же могут указывать на приложение.</string>
 	<string name="docs_sound_kind">Звук шейдера</string>
@@ -816,12 +816,6 @@
 	<string name="fix_insert_semicolon">Вставить \';\'</string>
 	<string name="fix_convert_shadertoy">Преобразовать из Shadertoy</string>
 	<string name="fix_add_precision">Добавить precision</string>
-	<string name="fix_update">Обновить</string>
-	<string name="fix_update_files">Обновить все файлы</string>
-	<string name="lines_not_updated">Не обновлено: %1$s</string>
-	<string name="update_changed">%1$s тем временем изменён, нажмите «Обновить» ещё раз</string>
-	<string name="wallpaper_old">Измените шейдер и снова установите обои: %1$s</string>
-	<string name="update_not_undone">Не отменено: %1$s с тех пор изменён</string>
 	<string name="file_not_in_folder">Не в этой папке</string>
 	<string name="rename_also">Изменить также: %1$s</string>
 	<string name="rename_undone">Прежнее имя возвращено: %1$s</string>
@@ -1936,8 +1930,8 @@
 	<string name="said_reads_silence">%1$s читает тишину, потому что у %2$s нет звука; назовите его там через se sound \"Song.frag\"</string>
 	<string name="said_spelling">Написание se%1$s не поддерживается, напишите #pragma se %2$s</string>
 	<string name="said_before_se">Между #pragma и se %1$s не может быть ничего, пишите директиву сразу после #pragma</string>
-	<string name="said_no_command">#pragma se нужна команда: напишите #pragma se input, pass, output, loop, control, draw, sound или ask</string>
-	<string name="said_unknown_command">Неизвестная команда se %1$s, есть только #pragma se input, pass, output, loop, control, draw, sound и ask</string>
+	<string name="said_no_command">#pragma se нужна команда: напишите #pragma se input, pass, output, loop, control, draw или sound</string>
+	<string name="said_unknown_command">Неизвестная команда se %1$s, есть только #pragma se input, pass, output, loop, control, draw и sound</string>
 	<string name="said_path_unclosed">У пути нет закрывающей кавычки</string>
 	<string name="said_unknown_source">Неизвестный источник %1$s в #pragma se input, слова: %2$s, %3$s, %4$s, %5$s и %6$s; файл пишется в кавычках, \"%1$s\"</string>
 	<string name="said_axes">axes=%1$s: напишите два из %2$s</string>
@@ -1962,9 +1956,6 @@
 	<string name="said_where_or_levels">where= рисует части одной картинки, а levels= несколько картинок, напишите что-то одно</string>
 	<string name="said_world_and_window">world= и window= пишутся вместе: world= это размер целого, а window= называет проход, который говорит, какая часть видна</string>
 	<string name="said_world_levels">levels= нельзя писать рядом с world=, а также в проходе этого размера, прошлый кадр которого читают</string>
-	<string name="said_target_gone">#pragma se target больше нет, напишите %1$s</string>
-	<string name="said_target_gone_output">#pragma se target больше нет, напишите #pragma se output%1$s над выходом</string>
-	<string name="said_target_gone_both">#pragma se target больше нет, напишите #pragma se pass%1$s и над выходом #pragma se output%2$s</string>
 	<string name="said_output_needs">#pragma se output нужен формат или начальное содержимое, например #pragma se output format=rgba16f</string>
 	<string name="said_loop_needs">#pragma se loop нужно число кругов и файлы, чередующиеся с этим, например #pragma se loop 8 \"magnetic.frag\"</string>
 	<string name="said_loop_turns">В цикле не меньше %3$s и не больше %1$s кругов, а не %2$s</string>
@@ -2002,7 +1993,6 @@
 	<string name="said_repeated_key">Ключ %1$s повторяется, напишите его один раз</string>
 	<string name="said_bad_choice">Недопустимое %1$s=%2$s, используйте %1$s=%3$s</string>
 	<string name="said_bad_keep">Недопустимо: keep=%1$s, используйте keep=yes или keep=shared</string>
-	<string name="said_ask_gone">se ask убрано: удалите строку. Отмеченное keep=yes сохраняется само</string>
 	<string name="said_bad_wrap">Недопустимое wrap=%1$s, используйте wrap=MODE или wrap=MODE,MODE, где MODE: %2$s</string>
 	<string name="said_write_path">Недопустимый путь %1$s, напишите в двойных кавычках, например \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se нельзя переносить через \\, напишите директиву в одну строку</string>

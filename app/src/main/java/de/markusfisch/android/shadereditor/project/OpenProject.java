@@ -1814,7 +1814,7 @@ public final class OpenProject {
 		if (record.document() != null) {
 			flush(record);
 		} else {
-			texts.header(new Journal.Header(path, seen, true, seen, false,
+			texts.header(new Journal.Header(path, seen, true, seen,
 					record.lineage()), kept -> {
 						record.headerKept(kept);
 						changed();
@@ -1993,6 +1993,8 @@ public final class OpenProject {
 		private final Map<ProjectPath, Text> texts = new HashMap<>();
 		private final Set<ProjectPath> journaled;
 		private final Set<ProjectPath> built = new LinkedHashSet<>();
+		// What built is of: a copy of another file takes none of it.
+		private final ProjectPath builtFor = usedFor;
 
 		private Moment() {
 			beforeReading();
@@ -2002,11 +2004,8 @@ public final class OpenProject {
 				}
 			}
 			journaled = journaled();
-			// A build of what ran before says nothing of what runs now.
-			if (running != null && running.equals(usedFor)) {
-				for (Used use : used) {
-					built.add(use.path());
-				}
+			for (Used use : used) {
+				built.add(use.path());
 			}
 		}
 
@@ -2044,7 +2043,10 @@ public final class OpenProject {
 
 		private List<ProjectPath> reads(Builtins builtins, ProjectPath entry,
 				ProjectPath shown, Map<ProjectPath, byte[]> made) {
-			Set<ProjectPath> paths = new LinkedHashSet<>(built);
+			Set<ProjectPath> paths = new LinkedHashSet<>();
+			if (entry.equals(builtFor)) {
+				paths.addAll(built);
+			}
 			paths.add(entry);
 			paths.add(shown);
 			ProjectStore current = new Edited(texts, journaled);

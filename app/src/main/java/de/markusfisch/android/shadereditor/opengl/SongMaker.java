@@ -113,8 +113,11 @@ final class SongMaker extends BlockMaker {
 	// changed.
 	@Override
 	void take(@Nullable Offer offer) {
+		// Cleared only where it was seen: a start asked in between stays.
 		boolean anew = restarted;
-		restarted = false;
+		if (anew) {
+			restarted = false;
+		}
 		if (offer != null || anew && problem != null) {
 			var at = asked.picture().sound().song();
 			var file = asked.shader().preparation().files().get(at);

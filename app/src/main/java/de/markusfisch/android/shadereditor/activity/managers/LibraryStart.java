@@ -18,7 +18,6 @@ import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
-import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.DatabaseBackup;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
@@ -126,13 +125,6 @@ public final class LibraryStart {
 			}
 		});
 		FirstSteps.install(activity, projects, database);
-		Context app = activity.getApplicationContext();
-		projects.onLibrary(library -> {
-			library.settlePictures(png ->
-					OldPlaceholder.real(app, png) == null);
-			return null;
-		}, problem -> null, done -> {
-		});
 		moveLibrary(projects, database, UniformTable.builtins().names(),
 				activity.getString(R.string.nav_untitled), chosen(), found,
 				result -> {
