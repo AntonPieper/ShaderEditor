@@ -80,6 +80,7 @@ public class SongMakerTest {
 		final int rate;
 		volatile long micros;
 		volatile boolean stalls;
+		volatile boolean stalled;
 		volatile boolean breaks;
 		volatile boolean closed;
 		// Where it was sent other than from its end to its beginning.
@@ -123,6 +124,7 @@ public class SongMakerTest {
 			given = next;
 			moved.release();
 			if (stalls) {
+				stalled = true;
 				Thread.yield();
 				return null;
 			}
@@ -320,9 +322,11 @@ public class SongMakerTest {
 		}
 	}
 
+	// On before it is built: a song nobody wants yet has its decoder freed,
+	// and is opened once more.
 	private void hear(String code) {
-		show(code);
 		sound.setAudible(true);
+		show(code);
 		until(() -> !host.opened.isEmpty());
 	}
 
@@ -401,16 +405,17 @@ public class SongMakerTest {
 	public void aJumpLandsWithinABlock() {
 		hear("");
 		play(10);
-		assertJump(20000, 3);
+		assertJump(1000, 3);
 		// Not decoded through yet: the file says how long it is.
 		assertJump(100000, BLOCK);
 		taken = 0;
 		play(3 * PAIRS / BLOCK);
-		assertJump(100000, 3);
+		assertJump(400000, 3);
 		assertEquals(1, host.opened.size());
 	}
 
-	// At most so many pairs off, from its first block on.
+	// At most so many pairs off, from its first block on. Not to a block that
+	// may be the next to be made: the decoder is not sent anywhere for it.
 	private void assertJump(int to, int most) {
 		int jumps = host.song().jumps.get();
 		sound.goOnAt(to);
@@ -455,6 +460,7 @@ public class SongMakerTest {
 		hear("");
 		play(20);
 		host.song().stalls = true;
+		playUntil(() -> host.song().stalled);
 		// All that was made is heard, and then nothing.
 		playUntil(() -> host.written.size() > 30 &&
 				host.written.get(host.written.size() - 2)[2 * BLOCK - 1] == 0 &&
@@ -514,7 +520,11 @@ public class SongMakerTest {
 		sound.setHidden(true);
 		until(() -> host.song().closed);
 		sound.setHidden(false);
-		until(() -> host.opened.size() == 3 && host.song().given > 10000);
+		// What was made before is shown first.
+		while (host.opened.size() < 3) {
+			sound.heard(Playback.Draw.FRAME, .1f);
+			Thread.yield();
+		}
 		assertEquals(1, files.songsRead.get());
 
 		sound.end();
