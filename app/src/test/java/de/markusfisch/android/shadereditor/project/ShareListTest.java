@@ -74,7 +74,8 @@ public class ShareListTest {
 
 	private File zip(ShareList list, List<String> more) throws IOException {
 		return list.write(more, new File(temp.getRoot(), "shared"), "Ink",
-				null, null, 1f, "1", 1794751402000L, () -> true, BuiltinNames.ALL);
+				null, null, 1f, "1", 1794751402000L, () -> true,
+				BuiltinNames.ALL);
 	}
 
 	private static Set<String> entries(File file) throws IOException {

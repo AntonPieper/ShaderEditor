@@ -19,6 +19,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -262,6 +264,11 @@ public class ZipValuesTest {
 				: files.read(path);
 
 		assertEquals(SIZE, numbered(full, () -> true));
+		// Nor with a file that cannot be read.
+		assertEquals(SIZE, numbered(path ->
+				path.toString().equals("Ink/z.frag")
+						? new ProjectFiles.Failed("lost")
+						: files.read(path), () -> true));
 		assertEquals(with("0.75", SIZE), numbered(path ->
 				path.toString().equals("Ink/z.frag") ? null
 						: files.read(path), () -> true));
@@ -300,6 +307,131 @@ public class ZipValuesTest {
 				.get("Ink/main.frag"));
 	}
 
+	@Test
+	public void aSharedShaderKeepsItsNumberWhateverItsFileIsCalled()
+			throws IOException {
+		write("Ink/shader-project.json", "{\"entry\":\"ink.glsl\"}");
+		write("Ink/ink.glsl", OWN);
+		write("Ink/x.txt", "x");
+		choose("Ink/ink.glsl", "Ink/ink.glsl", 0.5);
+
+		assertEquals(with("0.5", OWN),
+				send("Ink", "Ink/x.txt").get("Ink/ink.glsl"));
+	}
+
+	// Nothing about another shader takes the shared one's number.
+	@Test
+	public void noMemoryForAnothersPictureDropsOnlyTheOthers()
+			throws IOException {
+		write("Ink/main.frag", OWN);
+		write("Ink/t.frag", OWN);
+		write("Ink/z.frag", "#pragma se input \"p.png\"\n" +
+				"uniform sampler2D a;\n" + OWN);
+		write("Ink/p.png", "not read");
+		choose("Ink/main.frag", "Ink/main.frag", 0.5);
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		ProjectStore full = (ProjectStore) Proxy.newProxyInstance(
+				ProjectStore.class.getClassLoader(),
+				new Class<?>[]{ProjectStore.class}, (proxy, method, args) -> {
+			if (method.getName().equals("walk")) {
+				return proxy;
+			} else if (method.getName().equals("read") &&
+					args[0].toString().endsWith(".png")) {
+				return new ProjectFiles.Failed(ProjectFiles.NO_MEMORY);
+			}
+			try {
+				return method.invoke(files, args);
+			} catch (InvocationTargetException e) {
+				throw e.getCause();
+			}
+		});
+		for (int tuned = 0; tuned < 3; ++tuned) {
+			if (tuned == 1) {
+				choose("Ink/t.frag", "Ink/t.frag", 0.75);
+			} else if (tuned == 2) {
+				choose("Ink/z.frag", "Ink/z.frag", 0.75);
+			}
+			ShareList list = ShareList.of(full, ProjectPath.of("Ink"),
+					null, null, Set.of(), numbers(), BuiltinNames.ALL);
+			Map<String, String> sent = entries(list.write(
+					List.of("Ink/t.frag", "Ink/z.frag"),
+					temp.newFolder(), "Ink", null, null, 1f, "1",
+					1794751402000L, () -> true, BuiltinNames.ALL));
+
+			assertEquals(with("0.5", OWN), sent.get("Ink/main.frag"));
+			assertEquals(OWN, sent.get("Ink/t.frag"));
+		}
+	}
+
+	@Test
+	public void aPassWithOnlyASpeedOfItsOwnIsUntuned() throws IOException {
+		String pass = "#pragma se control min=0 max=2\nuniform float time;\n" +
+				OWN.replace("vec4(SIZE)", "vec4(SIZE * time)");
+		write("Ink/main.frag", "void main() {}\n");
+		write("Ink/a.frag", draws("blur.frag"));
+		write("Ink/blur.frag", pass);
+		choose("Ink/a.frag", "Ink/blur.frag", 0.5);
+		List<Control> controls = PassGraph.discover(new CapturedFiles(
+				new DirectoryProjectFiles(root), ProjectLimits.DEFAULT),
+				ProjectPath.of("Ink/blur.frag"), ProjectLimits.DEFAULT,
+				BuiltinNames.ALL).controls;
+		Control time = controls.stream().filter(one -> one.constant()
+				.equals(Control.TIME)).findFirst().get();
+		assertNull(ChosenValues.keep(store, ProjectPath.of("Ink/blur.frag"),
+				List.of(time), Map.of(time.key(), new double[]{2})));
+
+		assertEquals(with("0.5", pass), send("Ink", "Ink/a.frag",
+				"Ink/blur.frag").get("Ink/blur.frag"));
+	}
+
+	@Test
+	public void aPassMarkedWithTheShaderThatDrawsItDoesNotCount()
+			throws IOException {
+		write("Ink/main.frag", draws("blur.frag"));
+		write("Ink/blur.frag", OWN);
+		choose("Ink/main.frag", "Ink/blur.frag", 0.5);
+
+		for (File zip : new File[]{all("Ink/main.frag"),
+				all("Ink/blur.frag", "Ink/main.frag"),
+				all("Ink/main.frag", "Ink/blur.frag")}) {
+			assertEquals(with("0.5", OWN),
+					entries(zip).get("Ink/blur.frag"));
+		}
+	}
+
+	// b has a tile of its own, and no text can hold both.
+	@Test
+	public void anUntunedPassFollowsItsOneUser() throws IOException {
+		write("Ink/main.frag", "void main() {}\n");
+		write("Ink/a.frag", draws("b.frag"));
+		write("Ink/b.frag", OWN);
+		write("Ink/c.frag", draws("b.frag"));
+		choose("Ink/a.frag", "Ink/b.frag", 0.5);
+
+		assertEquals(with("0.5", OWN),
+				send("Ink", "Ink/a.frag", "Ink/b.frag").get("Ink/b.frag"));
+		assertEquals(OWN, send("Ink", "Ink/a.frag", "Ink/b.frag",
+				"Ink/c.frag").get("Ink/b.frag"));
+	}
+
+	// Two that draw each other are left as they are: neither counts.
+	@Test
+	public void oneOfACircleAloneCounts() throws IOException {
+		write("Ink/main.frag", "void main() {}\n");
+		write("Ink/size.glsl", SIZE);
+		write("Ink/x.frag", "#pragma se input \"y.frag\"\n" +
+				"uniform sampler2D y;\n" + READS);
+		write("Ink/y.frag", "#pragma se input \"x.frag\" frame=previous\n" +
+				"uniform sampler2D x;\n" + READS);
+		write("Ink/z.frag", READS);
+		choose("Ink/z.frag", "Ink/size.glsl", 0.5);
+		// Without y going, x is a shader of its own.
+		Files.delete(new File(root, "Ink/y.frag").toPath());
+
+		assertEquals(SIZE, send("Ink", "Ink/z.frag", "Ink/x.frag",
+				"Ink/size.glsl").get("Ink/size.glsl"));
+	}
+
 	// Ink/size.glsl as among Ink/a.frag and Ink/z.frag.
 	private String numbered(ProjectFiles files, ShareList.Wanted wanted) {
 		return new String(OwnNumbers.among(numbers(), files, Set.of(),
@@ -320,12 +452,28 @@ public class ZipValuesTest {
 		ShareList list = ShareList.of(new DirectoryProjectFiles(root),
 				ProjectPath.of(folder), null, null, Set.of(), numbers(),
 				BuiltinNames.ALL);
-		if (more.length == 0) {
-			return entries(list.needed().write(temp.newFolder(), "Ink", null,
-					null, 1f, "1", 1794751402000L));
+		Map<String, String> sent = more.length == 0
+				? entries(list.needed().write(temp.newFolder(), "Ink", null,
+						null, 1f, "1", 1794751402000L))
+				: entries(list.write(List.of(more), temp.newFolder(), "Ink",
+						null, null, 1f, "1", 1794751402000L, () -> true,
+						BuiltinNames.ALL));
+		asItsOwn(new DirectoryProjectFiles(root), list.needed().entry(), sent);
+		return sent;
+	}
+
+	// The one shared shader has in the ZIP what it has alone: in every file
+	// it reads, the numbers that are its own, whatever else goes along.
+	private void asItsOwn(ProjectStore files, ProjectPath entry,
+			Map<String, String> sent) throws IOException {
+		Sharing alone = Sharing.of(files, null, entry, BuiltinNames.ALL);
+		alone = alone.with(numbers().of(files, alone.entry()));
+		for (Map.Entry<String, byte[]> file : alone.files().entrySet()) {
+			if (!Sharing.isManifest(file.getKey())) {
+				assertEquals(file.getKey(), new String(file.getValue(),
+						StandardCharsets.UTF_8), sent.get(file.getKey()));
+			}
 		}
-		return entries(list.write(List.of(more), temp.newFolder(), "Ink", null,
-				null, 1f, "1", 1794751402000L, () -> true, BuiltinNames.ALL));
 	}
 
 	private File all(String... paths) throws IOException {
@@ -335,9 +483,14 @@ public class ZipValuesTest {
 		}
 		ShareList list = ShareList.ofAll(new DirectoryProjectFiles(root),
 				marked, numbers(), BuiltinNames.ALL);
-		return list.write(list.others().get(0).files(), temp.newFolder(),
+		File zip = list.write(list.others().get(0).files(), temp.newFolder(),
 				"All", null, null, 1f, "1", 1794751402000L, () -> true,
 				BuiltinNames.ALL);
+		if (paths.length == 1 && Naming.namesShader(paths[0])) {
+			asItsOwn(new DirectoryProjectFiles(root), marked.get(0),
+					entries(zip));
+		}
+		return zip;
 	}
 
 	private OwnNumbers.Source numbers() {
@@ -351,7 +504,8 @@ public class ZipValuesTest {
 				ProjectPath.of(shader), ProjectLimits.DEFAULT,
 				BuiltinNames.ALL).controls;
 		Control control = controls.stream().filter(one -> one.file().equals(
-				ProjectPath.of(file))).findFirst().get();
+				ProjectPath.of(file)) && !one.constant().equals(Control.TIME))
+				.findFirst().get();
 		Map<Control.Key, double[]> values = new HashMap<>();
 		values.put(control.key(), new double[]{value});
 		assertNull(ChosenValues.keep(store, ProjectPath.of(shader),
