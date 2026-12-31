@@ -438,6 +438,22 @@ public class BarFrameTest {
 		assertEquals(View.GONE, view(R.id.bar_state).getVisibility());
 	}
 
+	// As at a start whose file is gone: another is shown than what runs.
+	@Test
+	public void aLineOfAnotherFileIsSaidWithItsName() {
+		switchTo("other.frag");
+		listener().onInfoLog(List.of(new ProjectDiagnostic(Severity.ERROR,
+				"Wrong", ProjectPath.of("plain.frag"), 41)));
+		settle();
+		// Narrow, the sign stands for the words.
+		assertEquals("plain.frag:41: Wrong", String.valueOf(
+				view(R.id.bar_state).getContentDescription()));
+		view(R.id.bar_state).performClick();
+		until("the file that fails", () -> "plain.frag".equals(
+				BarFrameTest.<ProjectFileManager>field(field(screen.get(),
+						"screen"), "files").file().getPath().toString()));
+	}
+
 	@Test
 	public void anErrorWhileTheSheetIsOpenIsSaidThereAndInTheBar() {
 		openSheet();

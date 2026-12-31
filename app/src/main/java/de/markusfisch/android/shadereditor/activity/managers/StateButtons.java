@@ -299,8 +299,10 @@ final class StateButtons {
 
 	@NonNull
 	private CharSequence wrong(int counted) {
+		// A line alone is taken as one of the file shown.
 		return state.goesToLine()
-				? context.getString(R.string.go_to_line_row,
+				? state.elsewhere() ? state.first().location()
+				: context.getString(R.string.go_to_line_row,
 						state.first().line())
 				: context.getResources().getQuantityString(counted,
 						state.count(), state.count());

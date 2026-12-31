@@ -395,6 +395,9 @@ public final class BarFrame implements Frame {
 		// Beside the name of a shader tapped, nothing of the one still open.
 		state = tapped != null ? BarState.NONE
 				: BarState.of(page, waits, paused, problems);
+		if (state.first() != null) {
+			state = state.of(editorFragment.isOfAnotherFile(state.first()));
+		}
 		foot.showState(state, !line.hasRate() &&
 				(state.kind() == BarState.Kind.FAILS ||
 						state.kind() == BarState.Kind.WAITS));
