@@ -28,6 +28,11 @@ public class NewSoundLineTest {
 	public void aBrokenPathIsALineAndASampleCountMakesASound() {
 		assertTrue(NewSound.in("#pragma se sound a.frag\n", MAIN)
 				.paths().isEmpty());
+		var unclosed = NewSound.in("\n#pragma se sound \"a.frag\n", MAIN);
+		assertTrue(unclosed.paths().isEmpty());
+		// New sound goes there.
+		assertEquals(2, unclosed.diagnostics().get(0).line());
+		assertNull(NewSound.in("#pragma se soundless \"a.frag\"\n", MAIN));
 		assertTrue(NewSound.isSound("uniform highp int soundSample;\n"));
 		assertFalse(NewSound.isSound("// uniform int soundSample;\n" +
 				"uniform int soundRate;\n"));
@@ -50,6 +55,8 @@ public class NewSoundLineTest {
 				named("// é\n#pragma se sound \"a.frag\" // x\nvoid"));
 		assertEquals("#pragma se sound \"b.mp3\"",
 				named("#pragma se sound a.frag"));
+		assertEquals("#version 300 es\n#pragma se sound \"b.mp3\"\nvoid",
+				named("#version 300 es\n#pragma se sound \"a.mp3\nvoid"));
 		assertEquals("// \"c\"\n#pragma se sound \"b.mp3\"\n",
 				named("// \"c\"\n#pragma se sound\n"));
 		assertTrue(named("void main() {}\n").contains(
