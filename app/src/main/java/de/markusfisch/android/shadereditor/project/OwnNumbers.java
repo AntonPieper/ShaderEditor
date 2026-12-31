@@ -3,12 +3,15 @@ package de.markusfisch.android.shadereditor.project;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Room;
+import de.markusfisch.android.shadereditor.editor.Text;
 
 /**
  * What somebody chose for the controls of a shader, as its own numbers in
@@ -70,6 +73,95 @@ public final class OwnNumbers {
 			texts.put(control.file(), read.contents().get(control.file()));
 		}
 		return new OwnNumbers(controls, values, texts);
+	}
+
+	/**
+	 * The numbers of what leaves with the files going (SPEC 3.3 rule 7):
+	 * those of entry, null for none, and those of any other shader among
+	 * them in a file whose readers among them all have the same. A shader's
+	 * readers are what its build reads, so nothing more is walked, and
+	 * nothing at all where no other shader has a value.
+	 */
+	static OwnNumbers among(Source source, ProjectFiles files,
+			ProjectPath entry, Collection<String> going, Builtins builtins) {
+		OwnNumbers own = entry != null ? source.of(files, entry) : NONE;
+		Map<ProjectPath, OwnNumbers> others = new LinkedHashMap<>();
+		List<ProjectPath> shaders = new ArrayList<>();
+		for (String name : going) {
+			if (!Naming.namesShader(name) ||
+					!ProjectPath.parse(name).isSuccess()) {
+				continue;
+			}
+			ProjectPath path = ProjectPath.of(name);
+			shaders.add(path);
+			OwnNumbers numbers = path.equals(entry) ? NONE
+					: source.of(files, path);
+			if (!numbers.values.isEmpty()) {
+				others.put(path, numbers);
+			}
+		}
+		if (others.isEmpty()) {
+			return own;
+		}
+		// Each file is read once, however many shaders read it.
+		ProjectLimits all = ProjectLimits.DEFAULT;
+		CapturedFiles read = new CapturedFiles(files, new ProjectLimits(
+				all.includeDepth(), all.sourceBytes(), all.includeExpansions(),
+				Integer.MAX_VALUE, all.imagePixels()));
+		Map<ProjectPath, List<OwnNumbers>> readers = new HashMap<>();
+		for (ProjectPath shader : shaders) {
+			if (!(read.read(shader) instanceof ProjectFiles.Content content)) {
+				continue;
+			}
+			String text = SourceText.decode(content.bytes());
+			if (text == null || !EditorLanguage.runnable(
+					ShaderLanguage.of(shader.toString()), Text.of(text))) {
+				continue;
+			}
+			OwnNumbers numbers = shader.equals(entry) ? own
+					: others.containsKey(shader)
+					? others.get(shader) : NONE;
+			for (SourceAssembly.Dependency used :
+					Sharing.read(read, shader, builtins).dependencies()) {
+				if (!used.marks()) {
+					List<OwnNumbers> of = readers.get(used.path());
+					if (of == null) {
+						readers.put(used.path(), of = new ArrayList<>());
+					}
+					of.add(numbers);
+				}
+			}
+		}
+		List<Control> controls = new ArrayList<>(own.controls);
+		Map<Control.Key, double[]> values = new HashMap<>(own.values);
+		Map<ProjectPath, ProjectFiles.Content> texts = new HashMap<>(own.read);
+		for (OwnNumbers other : others.values()) {
+			for (Control control : other.controls) {
+				double[] value = other.values.get(control.key());
+				if (value != null && !values.containsKey(control.key()) &&
+						agree(readers.get(control.file()), control, value)) {
+					controls.add(control);
+					values.put(control.key(), value);
+					texts.put(control.file(), other.read.get(control.file()));
+				}
+			}
+		}
+		return new OwnNumbers(controls, values, texts);
+	}
+
+	// Whether every reader shows value: one without has the author's.
+	private static boolean agree(List<OwnNumbers> readers, Control control,
+			double[] value) {
+		if (readers == null) {
+			return false;
+		}
+		for (OwnNumbers reader : readers) {
+			if (!Arrays.equals(control.safe(reader.values.get(control.key())),
+					control.safe(value))) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** What was chosen, for a copy to keep where no text says it. */

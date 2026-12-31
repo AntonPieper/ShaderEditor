@@ -319,13 +319,14 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				own.substring(edit.end())).getBytes(StandardCharsets.UTF_8);
 	}
 
-	// What leaves, with numbers in it.
+	// What leaves, with numbers in it; this one stays as it was read.
 	Sharing with(OwnNumbers numbers) {
-		for (Map.Entry<String, byte[]> file : files.entrySet()) {
+		Map<String, byte[]> written = new TreeMap<>(files);
+		for (Map.Entry<String, byte[]> file : written.entrySet()) {
 			file.setValue(numbers.into(ProjectPath.of(file.getKey()),
 					file.getValue()));
 		}
-		return this;
+		return new Sharing(entry, written, missing, naming);
 	}
 
 	/** Return the text of the only file, or null. */
@@ -348,8 +349,8 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 	public File write(File shared, String name, String project,
 			LibrarySettings library, float quality, String app, long time)
 			throws IOException {
-		return write(null, List.of(), () -> true, shared, name, project,
-				library, quality, app, time, null);
+		return write(null, List.of(), OwnNumbers.NONE, () -> true, shared,
+				name, project, library, quality, app, time, null);
 	}
 
 	/**
@@ -360,22 +361,23 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			LibrarySettings library, float quality, String app, long time,
 			SharedState.Outgoing state, ShareList.Wanted wanted)
 			throws IOException {
-		return write(null, List.of(), wanted, shared, name, project,
-				library, quality, app, time, state);
+		return write(null, List.of(), OwnNumbers.NONE, wanted, shared, name,
+				project, library, quality, app, time, state);
 	}
 
 	// With the files at the paths of more, hidden ones too, each read from
-	// store when it is written, so that memory holds one of them.
+	// store when it is written, so that memory holds one of them, and with
+	// numbers in it.
 	File write(ProjectStore store, Collection<String> more,
-			ShareList.Wanted wanted, File shared, String name, String project,
+			OwnNumbers numbers, ShareList.Wanted wanted, File shared, String name, String project,
 			LibrarySettings library, float quality, String app, long time)
 			throws IOException {
-		return write(store, more, wanted, shared, name, project, library,
-				quality, app, time, null);
+		return write(store, more, numbers, wanted, shared, name, project,
+				library, quality, app, time, null);
 	}
 
 	private File write(ProjectStore store, Collection<String> more,
-			ShareList.Wanted wanted, File shared, String name, String project,
+			OwnNumbers numbers, ShareList.Wanted wanted, File shared, String name, String project,
 			LibrarySettings library, float quality, String app, long time,
 			SharedState.Outgoing state) throws IOException {
 		sweep(shared, time);
@@ -447,7 +449,8 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 									? picture(state, pictures.get(path))
 									: zipped.get(path);
 							return new ByteArrayInputStream(bytes != null ? bytes
-									: read(store, path.substring(in.length()))) {
+									: read(store, numbers,
+											path.substring(in.length()))) {
 								@Override
 								public int read(byte[] buffer, int at, int most) {
 									return wanted.still()
@@ -537,12 +540,13 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		return bytes;
 	}
 
-	private static byte[] read(ProjectStore store, String path)
-			throws LibraryArchive.Refused {
+	private static byte[] read(ProjectStore store, OwnNumbers numbers,
+			String path) throws LibraryArchive.Refused {
 		ProjectPath file = ProjectPath.of(path);
 		ProjectFiles.Read read = store.read(file, ShareList.MOST_BYTES);
 		if (read instanceof ProjectFiles.Content content) {
-			return isManifest(path) ? sent(content.bytes()) : content.bytes();
+			return isManifest(path) ? sent(content.bytes())
+					: numbers.into(file, content.bytes());
 		}
 		throw new LibraryArchive.Refused(CapturedFiles.said(file, read));
 	}

@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,9 +23,12 @@ import java.util.TreeMap;
  * @param others the files and folders right in the folder, by name, with
  *               what is not needed of them; each hidden one further down
  *               has a line of its own and is not of its folder's
+ * @param plain  needed as it was read
+ * @param source of the numbers chosen, which depend on what goes along
  */
 public record ShareList(ProjectStore files, String folder, Sharing needed,
-		List<Line> needs, List<Line> others) {
+		List<Line> needs, List<Line> others, Sharing plain,
+		OwnNumbers.Source source) {
 	/** The most bytes that are sent with chosen files: a mail takes less. */
 	public static final long MOST_BYTES = 100_000_000;
 	/** The most files; the archive keeps its own beside them. */
@@ -85,12 +89,14 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 				running.toString().startsWith(in)) {
 			entry = running;
 		}
+		Sharing plain;
 		Sharing needed;
 		if (entry != null && walk.exists(entry)) {
-			needed = Sharing.of(files, null, entry, builtins);
-			needed = needed.with(numbers.of(files, entry));
+			plain = Sharing.of(files, null, entry, builtins);
+			needed = plain.with(OwnNumbers.among(numbers, files, entry,
+					plain.files().keySet(), builtins));
 		} else {
-			needed = new Sharing(entry, new TreeMap<>(), entry != null
+			plain = needed = new Sharing(entry, new TreeMap<>(), entry != null
 					? List.of(entry.toString()) : List.of());
 		}
 		ProjectStore.Listing listing = walk.list(folder);
@@ -115,7 +121,7 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 		}
 		return new ShareList(files, folder != null ? folder.toString() : "",
 				needed, needs(needed, in),
-				List.copyOf(others.values()));
+				List.copyOf(others.values()), plain, numbers);
 	}
 
 	/**
@@ -136,7 +142,6 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 			} else if (Naming.namesShader(path.getFileName()) &&
 					walk.exists(path)) {
 				Sharing one = Sharing.of(files, null, path, builtins);
-				one = one.with(numbers.of(files, path));
 				needed.files().putAll(one.files());
 				needed.missing().addAll(one.missing());
 			} else {
@@ -145,7 +150,7 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 		}
 		more.keySet().removeAll(needed.files().keySet());
 		ShareList list = new ShareList(files, "", needed, List.of(),
-				List.of());
+				List.of(), needed, numbers);
 		// What the shaders in the folders read elsewhere.
 		for (String path : list.lacks(more.keySet(), builtins, () -> true)) {
 			if (walk.exists(ProjectPath.of(path))) {
@@ -158,9 +163,12 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 			throw new StoreProblem(ProjectStore.Refusal.FAILED,
 					Said.Kind.TOO_MANY_TO_SEND, String.valueOf(MOST_FILES));
 		}
-		return new ShareList(files, "", needed, List.of(), List.of(
+		Set<String> going = new LinkedHashSet<>(needed.files().keySet());
+		going.addAll(more.keySet());
+		return new ShareList(files, "", needed.with(OwnNumbers.among(numbers,
+				files, null, going, builtins)), List.of(), List.of(
 				new Line("", new ArrayList<>(more.keySet()), true,
-						ProjectStore.UNKNOWN, null)));
+						ProjectStore.UNKNOWN, null)), needed, numbers);
 	}
 
 	// The shader of the project in, null where it is none or names none.
@@ -323,11 +331,19 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 		boolean still();
 	}
 
-	/** As {@link Sharing#write}, with more of the files of others. */
+	/**
+	 * As {@link Sharing#write}, with more of the files of others, all with
+	 * the numbers that what goes then has.
+	 */
 	public File write(Collection<String> more, File shared, String name,
 			String project, LibrarySettings library, float quality,
-			String app, long time, Wanted wanted) throws IOException {
-		return needed.write(files.walk(), more, wanted, shared, name, project,
-				library, quality, app, time);
+			String app, long time, Wanted wanted, Builtins builtins)
+			throws IOException {
+		Set<String> going = new LinkedHashSet<>(plain.files().keySet());
+		going.addAll(more);
+		OwnNumbers numbers = OwnNumbers.among(source, files, plain.entry(),
+				going, builtins);
+		return plain.with(numbers).write(files.walk(), more, numbers, wanted,
+				shared, name, project, library, quality, app, time);
 	}
 }
