@@ -117,7 +117,7 @@ public class SoundPlayerTest {
 	private final SoundPlayer player = new SoundPlayer(speaker, loss -> {
 		why = loss;
 		silenced.release();
-	});
+	}, true);
 
 	private static float[] sine(long first) {
 		var pairs = new float[2 * BLOCK];

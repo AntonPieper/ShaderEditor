@@ -82,7 +82,7 @@ final class SoundMaker extends BlockMaker {
 	SoundMaker(@NonNull EngineHost host, @NonNull EngineInputs inputs,
 			@NonNull SoundContext context, @NonNull Runnable told,
 			@NonNull Consumer<SoundPlayer.Loss> silenced) {
-		super(new SoundPlayer(host.speaker(), silenced), told);
+		super(new SoundPlayer(host.speaker(), silenced, true), told);
 		this.host = host;
 		this.inputs = inputs;
 		this.context = context;

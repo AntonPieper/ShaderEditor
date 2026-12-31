@@ -16,8 +16,8 @@ import de.markusfisch.android.shadereditor.project.Said;
 // heard, read, wrong and known of a sound is the same for each.
 abstract class BlockMaker {
 	// shader draws the sound of picture, which reads copies of its passes;
-	// null for a song.
-	record Offer(@Nullable PlanShader shader, @NonNull RenderPlan picture,
+	// of a song it is the picture's, whose files have it.
+	record Offer(@NonNull PlanShader shader, @NonNull RenderPlan picture,
 			@Nullable PassCopies copies, boolean restarts) {
 	}
 
@@ -96,6 +96,11 @@ abstract class BlockMaker {
 		if (offered != null) {
 			leave(offered);
 		}
+	}
+
+	// Any thread. It begins at sample 0.
+	void restart() {
+		player.restart();
 	}
 
 	// Any thread. Only a sound that was built opens the loudspeaker.

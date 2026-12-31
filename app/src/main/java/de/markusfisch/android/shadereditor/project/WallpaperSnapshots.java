@@ -369,6 +369,14 @@ public final class WallpaperSnapshots {
 		Map<ProjectPath, ProjectFiles.Content> read = preparation.files();
 		for (SourceAssembly.Dependency used : preparation.uses()) {
 			ProjectFiles.Content content = read.get(used.path());
+			if (content != null && content.whole() != null) {
+				ProjectFiles.Read all = content.all();
+				if (!(all instanceof ProjectFiles.Content whole)) {
+					discard(folder);
+					return FileKind.unreadSound(used.path(), all);
+				}
+				content = whole;
+			}
 			ProjectPath path = used.marks()
 					? ProjectManifest.beside(used.path()) : used.path();
 			byte[] bytes = used.marks() ? ProjectManifest.standIn(path, entry)
