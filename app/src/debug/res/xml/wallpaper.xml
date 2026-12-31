@@ -1,0 +1,7 @@
+<!-- As in the release, but for the settings: with project_mode the
+	wallpaper's controls, or the app's settings where it has none. -->
+<wallpaper
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:description="@string/wallpaper_description"
+	android:thumbnail="@drawable/wallpaper_thumbnail"
+	android:settingsActivity="de.markusfisch.android.shadereditor.activity.WallpaperControlsActivity"/>

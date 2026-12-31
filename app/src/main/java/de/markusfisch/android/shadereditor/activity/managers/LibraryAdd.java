@@ -383,6 +383,28 @@ public final class LibraryAdd {
 				picture, linked, this::made);
 	}
 
+	/** As {@link #add}, of one Save a copy is asked for: said as such. */
+	void addCopy(@Nullable String title, @NonNull String text,
+			float quality) {
+		++asking;
+		addShader(database, UniformTable.builtins().names(), title,
+				context.getString(R.string.nav_untitled), text, quality,
+				null, false, this::madeCopy);
+	}
+
+	private void madeCopy(@NonNull Library.Created made) {
+		--asking;
+		if (made.path() == null) {
+			failed(made.problem());
+			return;
+		}
+		tellCopies(1, made.path().getFileName(), made.problem() != null
+				? context.getString(R.string.library_not_kept,
+						SaidWords.of(context, made.problem()))
+				: null);
+		added(made.path());
+	}
+
 	private void made(@NonNull Library.Created made) {
 		--asking;
 		if (made.path() == null) {
