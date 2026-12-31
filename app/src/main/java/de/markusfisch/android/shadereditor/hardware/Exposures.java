@@ -4,6 +4,7 @@ import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.CaptureResult;
 import android.hardware.camera2.TotalCaptureResult;
+import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -34,8 +35,11 @@ final class Exposures extends CameraCaptureSession.CaptureCallback {
 		if (stamp != null) {
 			tell(stamp, result.get(CaptureResult.SENSOR_EXPOSURE_TIME),
 					result.get(CaptureResult.SENSOR_SENSITIVITY),
-					result.get(CaptureResult
-							.CONTROL_POST_RAW_SENSITIVITY_BOOST));
+					// Android 6 knows of no boost.
+					Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+							? result.get(CaptureResult
+									.CONTROL_POST_RAW_SENSITIVITY_BOOST)
+							: null);
 		}
 	}
 
