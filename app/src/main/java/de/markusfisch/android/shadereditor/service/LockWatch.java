@@ -21,7 +21,7 @@ final class LockWatch extends BroadcastReceiver {
 	@NonNull
 	private final Runnable changed;
 	private boolean locked;
-	// Unlocked, whatever the keyguard still says, until it can come back.
+	// Unlocked, while the keyguard still says locked.
 	private boolean opened;
 
 	LockWatch(@NonNull Context context, @NonNull Runnable changed) {
@@ -57,7 +57,11 @@ final class LockWatch extends BroadcastReceiver {
 	}
 
 	void look() {
-		boolean now = !opened && isKeyguardLocked();
+		boolean keyguard = isKeyguardLocked();
+		// Gone: from here on the keyguard is right again. Before Android 15
+		// one that comes with the screen on is told by nothing else.
+		opened &= keyguard;
+		boolean now = keyguard && !opened;
 		if (locked != now) {
 			locked = now;
 			changed.run();

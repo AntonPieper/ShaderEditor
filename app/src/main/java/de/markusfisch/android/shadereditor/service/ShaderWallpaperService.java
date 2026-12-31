@@ -129,6 +129,8 @@ public class ShaderWallpaperService extends WallpaperService {
 		// The one of the two on the surface; the other is paused.
 		private ShaderWallpaperView front;
 		private boolean visible;
+		private float offsetX;
+		private float offsetY;
 		private Insets covered = Insets.NONE;
 		private long runtimeShaderId;
 		// Null before Android 8.1, which asks a wallpaper for no colours.
@@ -156,8 +158,8 @@ public class ShaderWallpaperService extends WallpaperService {
 			view = new ShaderWallpaperView();
 			view.begin(snapshots);
 			front = view;
-			setShader();
 			lock.load();
+			setShader();
 		}
 
 		@Override
@@ -301,6 +303,8 @@ public class ShaderWallpaperService extends WallpaperService {
 				float yStep,
 				int xPixels,
 				int yPixels) {
+			offsetX = xOffset;
+			offsetY = yOffset;
 			each(view -> view.getEngine().offset(xOffset, yOffset));
 		}
 
@@ -444,6 +448,7 @@ public class ShaderWallpaperService extends WallpaperService {
 				if (view == null && ShaderWallpaperEngine.this.view != null) {
 					view = new ShaderWallpaperView();
 					view.begin(loader);
+					view.getEngine().offset(offsetX, offsetY);
 					watch = new LockWatch(ShaderWallpaperService.this,
 							ShaderWallpaperEngine.this::choose);
 					// A surface that is there already is told to nobody new.
@@ -468,7 +473,10 @@ public class ShaderWallpaperService extends WallpaperService {
 			@Override
 			public boolean refuse(@NonNull File filesDir,
 					@NonNull WallpaperSnapshots.Snapshot snapshot) {
-				return snapshots(filesDir).uninstall(snapshot);
+				var copies = snapshots(filesDir);
+				copies.uninstall(snapshot);
+				var now = copies.current();
+				return now == null || !now.folder().equals(snapshot.folder());
 			}
 
 			@Override

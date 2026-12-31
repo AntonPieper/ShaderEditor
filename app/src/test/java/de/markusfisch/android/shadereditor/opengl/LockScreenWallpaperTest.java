@@ -287,6 +287,69 @@ public class LockScreenWallpaperTest {
 		assertSame(home(), front());
 	}
 
+	// The process started again behind the keyguard: the home screen's shader
+	// and its sensors stay out of it.
+	@Test
+	public void startedLockedHomeNeverHasAShaderInFront() throws IOException {
+		both();
+		keyguard(true);
+		created();
+		wallpaper.onVisibilityChanged(true);
+		read();
+		var main = shadowOf(Looper.getMainLooper());
+		while (!main.isIdle()) {
+			main.runOneTask();
+			assertFalse(front() == home() && ReflectionHelpers.getField(
+					home(), "runtimeOwner") != null);
+		}
+		assertRuns(lock(), home());
+	}
+
+	// Android tells it only when it changes.
+	@Test
+	public void theLockCopyKnowsTheOffsetToldBeforeItCame()
+			throws IOException {
+		both();
+		created();
+		wallpaper.onOffsetsChanged(.5f, .25f, 0, 0, 0, 0);
+		loaded();
+		assertEquals("0.5 0.25", offset(home()));
+		assertEquals("0.5 0.25", offset(lock()));
+	}
+
+	// Set apart there are two engines with a copy each.
+	@Test
+	public void refusedInOneEngineTheOtherLetsGoToo() throws IOException {
+		both();
+		wallpaper();
+		wallpaper.onVisibilityChanged(true);
+		assertTrue(projects.lockScreen().uninstall(
+				projects.lockScreen().current()));
+		screenOffAndOn();
+		assertRuns(lock(), home());
+		refusedByGpu(lock());
+		until("home", () -> lock() == null);
+		assertRuns(home(), null);
+	}
+
+	// Lockdown in the power menu, before Android 15 tells of it.
+	@Test
+	@Config(sdk = 23)
+	public void aKeyguardThatComesWithTheScreenOnIsSeen()
+			throws IOException {
+		both();
+		keyguard(true);
+		wallpaper();
+		wallpaper.onVisibilityChanged(true);
+		keyguard(false);
+		tell(Intent.ACTION_USER_PRESENT);
+		assertRuns(home(), lock());
+		wallpaper.onVisibilityChanged(false);
+		keyguard(true);
+		wallpaper.onVisibilityChanged(true);
+		assertRuns(lock(), home());
+	}
+
 	// Not the copy before either, and no other try.
 	@Test
 	public void whatTheGpuRefusesLeavesTheHomeScreensForGood()
@@ -404,10 +467,21 @@ public class LockScreenWallpaperTest {
 	}
 
 	private void wallpaper() {
+		created();
+		loaded();
+	}
+
+	private void created() {
 		wallpaper = Robolectric.buildService(ShaderWallpaperService.class)
 				.create().get().onCreateEngine();
 		wallpaper.onCreate(wallpaper.getSurfaceHolder());
-		loaded();
+	}
+
+	private static String offset(ShaderView view) {
+		Object inputs = ReflectionHelpers.getField(view.getEngine(),
+				"inputs");
+		return ReflectionHelpers.getField(inputs, "offsetX") + " " +
+				ReflectionHelpers.getField(inputs, "offsetY");
 	}
 
 	private ShaderView home() {
@@ -491,6 +565,11 @@ public class LockScreenWallpaperTest {
 
 	// What was asked for before was read and handed over.
 	private static void loaded() {
+		read();
+		shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	private static void read() {
 		try {
 			ExecutorService loader = ReflectionHelpers.getStaticField(
 					Class.forName("de.markusfisch.android.shadereditor." +
@@ -500,7 +579,6 @@ public class LockScreenWallpaperTest {
 		} catch (Exception e) {
 			throw new AssertionError(e);
 		}
-		shadowOf(Looper.getMainLooper()).idle();
 	}
 
 	private void install(WallpaperSnapshots to, String text, int limit)
