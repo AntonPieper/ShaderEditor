@@ -1295,6 +1295,8 @@
 	<string name="film_hint">点按红点即可结束，最长 30 秒</string>
 	<string name="film_no_space">存储空间不足，无法录制视频</string>
 	<string name="film_silent">此视频没有声音：其中可能会听到麦克风的声音</string>
+	<string name="film_silent_playback">此视频没有声音：其中可能会听到其他应用播放的声音</string>
+	<string name="film_silent_both">此视频没有声音：其中可能会听到麦克风或其他应用播放的声音</string>
 	<string name="film_too_short">视频太短：不到一秒</string>
 	<string name="full_screen_foot_hint">触摸画面即可互动。按返回键可重新显示此栏。</string>
 	<plurals name="bar_warnings">

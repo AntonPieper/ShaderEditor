@@ -33,6 +33,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -44,6 +45,7 @@ import de.markusfisch.android.shadereditor.opengl.ThumbnailCut;
 import de.markusfisch.android.shadereditor.service.NotificationService;
 
 final class ContextEngineHost implements EngineHost {
+	private static final String PLAYBACK = "playback";
 	// Main thread only. Asked once a run, so a denial does not bring the
 	// dialog back each time a shader starts; the next run asks again if
 	// the platform still lets it show the dialog.
@@ -65,9 +67,15 @@ final class ContextEngineHost implements EngineHost {
 	private volatile Context context;
 	@NonNull
 	private volatile PictureCover cover;
-	// Main thread only. What was asked and not granted, by permission: the
-	// next screen asks it again, as its answer would come to the one before.
-	private final HashMap<String, Runnable> asked = new HashMap<>();
+	// Main thread only. What was asked and not granted, by who asks, as the
+	// microphone and the playback need one permission: its answer goes to
+	// all of them, and the next screen asks again, as the answer would come
+	// to the one before.
+	private final LinkedHashMap<String, Asker> asked = new LinkedHashMap<>();
+
+	private record Asker(String permission, Runnable granted, Runnable denied,
+			Runnable again) {
+	}
 
 	ContextEngineHost(@NonNull Context context, @NonNull PictureCover cover) {
 		this.context = context;
@@ -87,7 +95,7 @@ final class ContextEngineHost implements EngineHost {
 		var again = new ArrayList<>(asked.values());
 		asked.clear();
 		for (var ask : again) {
-			ask.run();
+			ask.again().run();
 		}
 	}
 
@@ -140,15 +148,15 @@ final class ContextEngineHost implements EngineHost {
 			if (isGranted(permission)) {
 				granted.run();
 			} else {
-				onPermissionNeeded(permission, granted, denied);
+				needs(PLAYBACK, permission, granted, denied);
 			}
 		};
 		mainHandler.post(() -> {
 			if (activity.isFinishing()) {
 				return;
 			}
-			asked.put(permission, () ->
-					onPlaybackPermissionNeeded(granted, denied));
+			asked.put(PLAYBACK, new Asker(permission, granted, denied, () ->
+					onPlaybackPermissionNeeded(granted, denied)));
 			if (requested.contains(permission)) {
 				ask.run();
 			} else if (!explained) {
@@ -184,6 +192,11 @@ final class ContextEngineHost implements EngineHost {
 	@Override
 	public boolean onPermissionNeeded(@NonNull String permission,
 			@NonNull Runnable granted, @NonNull Runnable denied) {
+		return needs(permission, permission, granted, denied);
+	}
+
+	private boolean needs(@NonNull String who, @NonNull String permission,
+			@NonNull Runnable granted, @NonNull Runnable denied) {
 		if (isGranted(permission)) {
 			return true;
 		}
@@ -198,12 +211,12 @@ final class ContextEngineHost implements EngineHost {
 				granted.run();
 				return;
 			}
-			asked.put(permission, () ->
-					onPermissionNeeded(permission, granted, denied));
+			asked.put(who, new Asker(permission, granted, denied, () ->
+					needs(who, permission, granted, denied)));
 			if (asking.contains(permission)) {
 				// Asked by the activity before this one, as before a
 				// rotation: its answer comes here.
-				listen(activity, permission, granted, denied);
+				listen(activity, permission);
 				return;
 			}
 			if (!requested.add(permission)) {
@@ -211,16 +224,15 @@ final class ContextEngineHost implements EngineHost {
 				return;
 			}
 			asking.add(permission);
-			listen(activity, permission, granted, denied).launch(permission);
+			listen(activity, permission).launch(permission);
 		});
 		return true;
 	}
 
 	// Main thread only.
 	@NonNull
-	private static ActivityResultLauncher<String> listen(
-			@NonNull ComponentActivity activity, @NonNull String permission,
-			@NonNull Runnable granted, @NonNull Runnable denied) {
+	private ActivityResultLauncher<String> listen(
+			@NonNull ComponentActivity activity, @NonNull String permission) {
 		var launcher = new AtomicReference<ActivityResultLauncher<String>>();
 		Handler main = new Handler(Looper.getMainLooper());
 		launcher.set(activity.getActivityResultRegistry().register(
@@ -231,10 +243,16 @@ final class ContextEngineHost implements EngineHost {
 					// within register, before launcher is set.
 					main.post(() -> launcher.get().unregister());
 					asking.remove(permission);
-					if (allowed) {
-						granted.run();
-					} else {
-						refused(activity, permission, granted, denied);
+					for (var ask : new ArrayList<>(asked.values())) {
+						if (!permission.equals(ask.permission())) {
+							continue;
+						}
+						if (allowed) {
+							ask.granted().run();
+						} else {
+							refused(activity, permission, ask.granted(),
+									ask.denied());
+						}
 					}
 				}));
 		return launcher.get();

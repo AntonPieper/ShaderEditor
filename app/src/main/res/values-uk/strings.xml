@@ -1428,6 +1428,8 @@
 	<string name="film_hint">Щоб закінчити, торкніться червоної крапки; щонайбільше 30 секунд</string>
 	<string name="film_no_space">У пам’яті замало місця для відео</string>
 	<string name="film_silent">Відео без звуку: у ньому міг би бути чутний мікрофон</string>
+	<string name="film_silent_playback">Відео без звуку: у ньому могло б бути чутно те, що грають інші застосунки</string>
+	<string name="film_silent_both">Відео без звуку: у ньому могли б бути чутні мікрофон або те, що грають інші застосунки</string>
 	<string name="film_too_short">Відео закоротке: менше секунди</string>
 	<string name="full_screen_foot_hint">Торкайтеся картинки. «Назад» поверне цю панель.</string>
 	<plurals name="bar_warnings">

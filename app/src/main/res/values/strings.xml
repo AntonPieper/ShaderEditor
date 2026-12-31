@@ -1346,6 +1346,8 @@
 	<string name="film_hint">Tap the red dot to finish, 30 seconds at most</string>
 	<string name="film_no_space">The storage is too full for a film</string>
 	<string name="film_silent">No sound in this film: the microphone could be heard in it</string>
+	<string name="film_silent_playback">No sound in this film: what other apps play could be heard in it</string>
+	<string name="film_silent_both">No sound in this film: the microphone or what other apps play could be heard in it</string>
 	<string name="film_too_short">The film was too short: under a second</string>
 	<string name="full_screen_foot_hint">Touch to play. Back brings this bar back.</string>
 	<plurals name="bar_warnings">

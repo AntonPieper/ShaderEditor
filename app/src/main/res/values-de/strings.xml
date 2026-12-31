@@ -1352,6 +1352,8 @@
 	<string name="film_hint">Zum Beenden auf den roten Punkt tippen, höchstens 30 Sekunden</string>
 	<string name="film_no_space">Der Speicher ist zu voll für einen Film</string>
 	<string name="film_silent">Dieser Film bleibt stumm: Das Mikrofon könnte darin zu hören sein</string>
+	<string name="film_silent_playback">Dieser Film bleibt stumm: Was andere Apps abspielen, könnte darin zu hören sein</string>
+	<string name="film_silent_both">Dieser Film bleibt stumm: Das Mikrofon oder was andere Apps abspielen, könnte darin zu hören sein</string>
 	<string name="film_too_short">Der Film war zu kurz: unter einer Sekunde</string>
 	<string name="full_screen_foot_hint">Berühren zum Spielen. Zurück holt diese Leiste wieder.</string>
 	<plurals name="bar_warnings">
