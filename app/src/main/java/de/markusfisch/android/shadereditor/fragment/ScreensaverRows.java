@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.fragment;
 
-import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
@@ -32,18 +31,9 @@ final class ScreensaverRows {
 		row.setVisible(page.resolveActivity(
 				fragment.requireContext().getPackageManager()) != null);
 		row.setOnPreferenceClickListener(preference -> {
-			try {
-				fragment.startActivity(page);
-			} catch (ActivityNotFoundException e) {
-				preference.setVisible(false);
-			}
+			fragment.startActivity(page);
 			return true;
 		});
-	}
-
-	// The section's heading goes to the top, its rows under it.
-	static void scrollTo(@NonNull PreferenceFragmentCompat fragment) {
-		fragment.scrollToPreference("screensaver");
 	}
 
 	// Whether ours is the screensaver and is on; null where Android does

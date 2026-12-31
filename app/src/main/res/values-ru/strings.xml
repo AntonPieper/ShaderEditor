@@ -52,6 +52,7 @@
 	<string name="turn_on_in_android">Включить в Android</string>
 	<string name="screensaver_on">Включена</string>
 	<string name="screensaver_off">Выключена</string>
+	<string name="screensaver_changed_since">%s, с тех пор изменён</string>
 	<string name="cannot_set_screensaver">Не удалось задать заставку: %s</string>
 	<string name="sort_by_last_modification">Сортировать по недавним изменениям</string>
 	<string name="no_shader_selected">Шейдер не выбран</string>

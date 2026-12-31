@@ -221,7 +221,7 @@ public class PreferencesFragment
 		ScreensaverRows.wire(this);
 		if (state == null &&
 				getActivity() instanceof ScreensaverSettingsActivity) {
-			ScreensaverRows.scrollTo(this);
+			scrollToPreference("screensaver");
 		}
 		if (getResources().getBoolean(R.bool.project_mode)) {
 			GitFeature.addSettings(getPreferenceScreen());
@@ -283,6 +283,12 @@ public class PreferencesFragment
 			requireActivity().recreate();
 		}
 
+		// The screensaver's row names the wallpaper's shader.
+		if (Preferences.WALLPAPER_SHADER.equals(key)) {
+			setSummary(Objects.requireNonNull(
+					findPreference(Preferences.SCREENSAVER_SHADER)));
+		}
+
 		if (Preferences.SAVE_BATTERY.equals(key)) {
 			BatteryLevelReceiver.updateRenderMode();
 		}
@@ -329,37 +335,35 @@ public class PreferencesFragment
 		if (preference instanceof ShaderListPreference &&
 				getResources().getBoolean(R.bool.project_mode)) {
 			LibraryChoice.summarize(this, preference);
-		} else if (Preferences.SCREENSAVER_SHADER.equals(preference.getKey())) {
-			long own = ShaderEditorApp.preferences.getScreensaverShader();
-			long wallpaper = ShaderEditorApp.preferences.getWallpaperShader();
-			Context app = requireContext().getApplicationContext();
-			databaseExecutor.execute(() -> {
-				String title = getShaderTitle(own > 0 ? own
-						: ShaderDreamService.wallpaperIsSet(app)
-						? wallpaper : 0);
-				String name = title != null ? title
-						: FirstSteps.title(app) + ".frag";
-				handler.post(() -> {
-					if (isAdded()) {
-						preference.setSummary(own > 0 ? name : getString(
-								R.string.same_as_wallpaper_named, name));
-					}
-				});
-			});
 		} else if (ScreensaverRows.TURN_ON.equals(preference.getKey())) {
 			preference.setSummary(ScreensaverRows.state(requireContext()));
 		} else if (preference instanceof ShaderListPreference) {
-			long id = Preferences.WALLPAPER_SHADER.equals(preference.getKey())
-					? ShaderEditorApp.preferences.getWallpaperShader()
-					: ShaderEditorApp.preferences.getDefaultNewShader();
+			boolean wallpaper = Preferences.WALLPAPER_SHADER.equals(
+					preference.getKey());
+			boolean screensaver = Preferences.SCREENSAVER_SHADER.equals(
+					preference.getKey());
+			long own = screensaver
+					? ShaderEditorApp.preferences.getScreensaverShader() : 0;
+			long shown = ShaderEditorApp.preferences.getWallpaperShader();
+			long template = ShaderEditorApp.preferences.getDefaultNewShader();
+			Context app = requireContext().getApplicationContext();
 			databaseExecutor.execute(() -> {
+				long id = wallpaper ? shown
+						: !screensaver ? template
+						: own > 0 ? own
+						: ShaderDreamService.wallpaperIsSet(app) ? shown : 0;
 				String title = getShaderTitle(id);
+				// The screensaver shows the first steps where there is none.
+				String name = title != null || !screensaver ? title
+						: FirstSteps.title(app) + ".frag";
 				handler.post(() -> {
-					if (isAdded()) {
-						preference.setSummary(title != null
-								? title
-								: getString(R.string.no_shader_selected));
+					if (!isAdded()) {
+						return;
 					}
+					preference.setSummary(screensaver && own <= 0
+							? getString(R.string.same_as_wallpaper_named, name)
+							: name != null ? name
+							: getString(R.string.no_shader_selected));
 				});
 			});
 		} else if (APP_ICON.equals(preference.getKey())) {

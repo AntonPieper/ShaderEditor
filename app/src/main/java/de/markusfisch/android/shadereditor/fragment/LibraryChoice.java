@@ -13,8 +13,9 @@ import androidx.preference.Preference;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -34,6 +35,7 @@ import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.SourceAssembly;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.service.ShaderDreamService;
@@ -66,12 +68,14 @@ final class LibraryChoice {
 		String key = preference.getKey();
 		long id = ShaderEditorApp.preferences.getWallpaperShader();
 		READING.execute(() -> {
-			String said = summary(context, projects(context), key, id);
-			MAIN.post(() -> {
-				if (fragment.isAdded()) {
-					preference.setSummary(said);
-				}
-			});
+			Projects projects = projects(context);
+			// What a copy differs in is told on the queue of the projects.
+			projects.onLibrary(library -> summary(context, projects, key, id),
+					problem -> null, said -> {
+						if (fragment.isAdded()) {
+							preference.setSummary(said);
+						}
+					});
 		});
 	}
 
@@ -79,54 +83,72 @@ final class LibraryChoice {
 	@NonNull
 	private static String summary(@NonNull Context context,
 			@NonNull Projects projects, @NonNull String key, long id) {
-		if (Preferences.SCREENSAVER_SHADER.equals(key)) {
-			WallpaperSnapshots.Snapshot own = projects.screensaver().current();
-			if (own != null) {
-				ProjectPath file = projects.library().wallpaperFile(own, 0);
-				return file != null ? file.toString() : from(context, own);
-			}
-			String name = wallpaperName(context, projects, id);
-			// Set, and still a shader of the database.
-			DataRecords.Shader row = name == null &&
-					ShaderDreamService.wallpaperIsSet(context)
-					? Database.getInstance(context).getDataSource().shader
-							.getShader(id)
-					: null;
-			return context.getString(R.string.same_as_wallpaper_named,
-					name != null ? name
-							: row != null ? row.getTitle()
-							: FirstSteps.title(context) + ".frag");
+		String name = name(context, projects, key, id);
+		boolean screensaver = isScreensaver(key);
+		if (name != null) {
+			return screensaver && isBehind(projects)
+					? context.getString(R.string.screensaver_changed_since,
+							name)
+					: name;
+		} else if (!screensaver) {
+			return context.getString(R.string.no_shader_selected);
 		}
-		String name = isWallpaper(key)
-				? wallpaperName(context, projects, id)
-				: Objects.toString(chosen(context, projects, key, id), null);
-		return name != null ? name
-				: context.getString(R.string.no_shader_selected);
+		String wallpaper = name(context, projects,
+				Preferences.WALLPAPER_SHADER, id);
+		// Set, and still a shader of the database.
+		DataRecords.Shader row = wallpaper == null &&
+				ShaderDreamService.wallpaperIsSet(context)
+				? Database.getInstance(context).getDataSource().shader
+						.getShader(id)
+				: null;
+		return context.getString(R.string.same_as_wallpaper_named,
+				wallpaper != null ? wallpaper
+						: row != null ? row.getTitle()
+						: FirstSteps.title(context) + ".frag");
 	}
 
-	// Null where none is set.
+	// Of what key has chosen; null where nothing is.
 	@Nullable
-	private static String wallpaperName(@NonNull Context context,
-			@NonNull Projects projects, long id) {
-		ProjectPath chosen = chosen(context, projects,
-				Preferences.WALLPAPER_SHADER, id);
+	private static String name(@NonNull Context context,
+			@NonNull Projects projects, @NonNull String key, long id) {
+		ProjectPath chosen = chosen(context, projects, key, id);
 		if (chosen != null) {
 			return chosen.toString();
 		}
-		WallpaperSnapshots.Snapshot installed = projects.wallpaper().current();
-		return installed != null ? from(context, installed) : null;
-	}
-
-	// A file of another folder is not one of the library: named with that
-	// folder.
-	@NonNull
-	private static String from(@NonNull Context context,
-			@NonNull WallpaperSnapshots.Snapshot installed) {
-		// No source and no file of the library: its file is gone.
+		WallpaperSnapshots snapshots = snapshots(projects, key);
+		WallpaperSnapshots.Snapshot installed = snapshots != null
+				? snapshots.current()
+				: null;
+		if (installed == null) {
+			return null;
+		}
+		// A file of another folder is named with that folder. No source and
+		// no file of the library: its file is gone.
 		return installed.source() != null
 				? context.getString(R.string.file_in_folder,
 						installed.entry().getFileName(), installed.source())
 				: context.getString(R.string.wallpaper_of_deleted_file);
+	}
+
+	// Whether the screensaver's file is no longer what was copied of it.
+	private static boolean isBehind(@NonNull Projects projects) {
+		Library library = projects.library();
+		WallpaperSnapshots.Snapshot copy = projects.screensaver().current();
+		ProjectPath file = copy != null
+				? library.wallpaperFile(copy, 0)
+				: null;
+		if (file == null) {
+			return false;
+		}
+		Preparation saved = library.prepareSaved(file,
+				UniformTable.builtins());
+		Set<ProjectPath> paths = new HashSet<>();
+		paths.add(file);
+		for (SourceAssembly.Dependency used : saved.uses()) {
+			paths.add(used.path());
+		}
+		return projects.screensaver().differs(saved, paths, file,
+				projects.savedNumbers(UniformTable.builtins())).reads();
 	}
 
 	/** Let the user choose for the preference of key. */
@@ -160,28 +182,25 @@ final class LibraryChoice {
 		new MaterialAlertDialogBuilder(context)
 				.setTitle(isWallpaper(key)
 						? R.string.wallpaper
-						: Preferences.SCREENSAVER_SHADER.equals(key)
+						: isScreensaver(key)
 						? R.string.screensaver
 						: R.string.default_new_shader)
 				.setSingleChoiceItems(adapter, choice.chosen(),
 						(dialog, which) -> {
 							dialog.dismiss();
 							ProjectPath path = choice.paths().get(which);
-							if (isWallpaper(key)) {
-								install(fragment, projects, key, path, changed);
-							} else if (!Preferences.SCREENSAVER_SHADER
-									.equals(key)) {
+							if (!isWallpaper(key) && !isScreensaver(key)) {
 								projects.setTemplate(path, problem ->
 										told(fragment, problem,
 												R.string.library_not_kept,
 												changed));
-							} else if (path != null) {
-								install(fragment, projects, key, path, changed);
-							} else {
+							} else if (path == null) {
 								projects.clearScreensaver(problem ->
 										told(fragment, problem,
 												R.string.cannot_set_screensaver,
 												changed));
+							} else {
+								install(fragment, projects, key, path, changed);
 							}
 						})
 				.setNegativeButton(android.R.string.cancel, null)
@@ -192,34 +211,26 @@ final class LibraryChoice {
 	// screensaver, show it.
 	private static void install(@NonNull Fragment fragment,
 			@NonNull Projects projects, @NonNull String key,
-			@Nullable ProjectPath path, @NonNull Runnable changed) {
-		if (path == null) {
-			return;
-		}
+			@NonNull ProjectPath path, @NonNull Runnable changed) {
 		Library library = projects.library();
+		boolean wallpaper = isWallpaper(key);
 		READING.execute(() -> {
+			WallpaperSnapshots to = snapshots(projects, key);
 			Preparation preparation = library.prepareSaved(path,
 					UniformTable.builtins());
 			float quality = library.settings().quality(path);
 			int limit = library.settings().frameRateLimit(path);
 			OwnNumbers.Source numbers =
 					projects.savedNumbers(UniformTable.builtins());
-			MAIN.post(() -> {
-				if (!isWallpaper(key)) {
-					projects.setScreensaver(preparation, path, quality, limit,
-							numbers, problem -> told(fragment, problem,
-									R.string.cannot_set_screensaver, changed));
-					return;
-				}
-				projects.setWallpaper(preparation, path, quality, limit, path,
-						null, numbers, null, problem -> {
-							if (problem == null) {
-								LibraryLooks.showsInstalled();
-							}
-							told(fragment, problem,
-									R.string.cannot_install_wallpaper, changed);
-						});
-			});
+			MAIN.post(() -> projects.setCopy(to, preparation, path, quality,
+					limit, numbers, problem -> {
+						if (wallpaper && problem == null) {
+							LibraryLooks.showsInstalled();
+						}
+						told(fragment, problem, wallpaper
+								? R.string.cannot_install_wallpaper
+								: R.string.cannot_set_screensaver, changed);
+					}));
 		});
 	}
 
@@ -251,22 +262,34 @@ final class LibraryChoice {
 		return Preferences.WALLPAPER_SHADER.equals(key);
 	}
 
+	private static boolean isScreensaver(@Nullable String key) {
+		return Preferences.SCREENSAVER_SHADER.equals(key);
+	}
+
+	// Where what key chooses is installed; null for the template of new
+	// shaders.
+	@Nullable
+	private static WallpaperSnapshots snapshots(@NonNull Projects projects,
+			@NonNull String key) {
+		return isWallpaper(key) ? projects.wallpaper()
+				: isScreensaver(key) ? projects.screensaver() : null;
+	}
+
 	// Off the main thread.
 	@Nullable
 	private static ProjectPath chosen(@NonNull Context context,
 			@NonNull Projects projects, @NonNull String key, long id) {
 		Library library = projects.library();
-		if (isWallpaper(key)) {
-			WallpaperSnapshots.Snapshot installed =
-					projects.wallpaper().current();
-			return installed != null || ShaderDreamService.wallpaperIsSet(context)
-					? library.wallpaperFile(installed, id)
-					: null;
-		} else if (Preferences.SCREENSAVER_SHADER.equals(key)) {
-			WallpaperSnapshots.Snapshot own = projects.screensaver().current();
-			return own != null ? library.wallpaperFile(own, 0) : null;
+		WallpaperSnapshots snapshots = snapshots(projects, key);
+		if (snapshots == null) {
+			return library.settings().template();
 		}
-		return library.settings().template();
+		WallpaperSnapshots.Snapshot installed = snapshots.current();
+		// The id of the database says a file only for a wallpaper.
+		return installed != null || isWallpaper(key) &&
+				ShaderDreamService.wallpaperIsSet(context)
+				? library.wallpaperFile(installed, id)
+				: null;
 	}
 
 	// The files of the root; for the wallpaper and the screensaver the
@@ -278,7 +301,7 @@ final class LibraryChoice {
 			@NonNull Projects projects, @NonNull String key, long id) {
 		Library library = projects.library();
 		ProjectPath chosen = chosen(context, projects, key, id);
-		boolean screensaver = Preferences.SCREENSAVER_SHADER.equals(key);
+		boolean screensaver = isScreensaver(key);
 		boolean runnable = screensaver || isWallpaper(key);
 		List<ProjectPath> paths = new ArrayList<>();
 		List<DataRecords.ShaderInfo> rows = new ArrayList<>();

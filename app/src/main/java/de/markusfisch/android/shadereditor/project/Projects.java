@@ -1497,12 +1497,13 @@ public final class Projects {
 		return WallpaperSnapshots.screensaver(context.getFilesDir());
 	}
 
-	// The screensaver's own file of the library, in place of the wallpaper's.
-	public void setScreensaver(Preparation preparation, ProjectPath entry,
-			float quality, int frameRateLimit, OwnNumbers.Source numbers,
-			Callback<Said> done) {
-		changeWallpaper(() -> install(screensaver(), preparation, entry,
-				quality, frameRateLimit, entry, null, numbers, null), done);
+	// A file of the library into to, the wallpaper's folder or the
+	// screensaver's.
+	public void setCopy(WallpaperSnapshots to, Preparation preparation,
+			ProjectPath entry, float quality, int frameRateLimit,
+			OwnNumbers.Source numbers, Callback<Said> done) {
+		changeWallpaper(() -> install(to, preparation, entry, quality,
+				frameRateLimit, entry, null, numbers, null), done);
 	}
 
 	// The screensaver shows the wallpaper's shader again.

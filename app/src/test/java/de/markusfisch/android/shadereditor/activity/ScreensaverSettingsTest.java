@@ -130,6 +130,49 @@ public class ScreensaverSettingsTest {
 		assertTrue(new File(kept.folder(), "Sunrise.frag").isFile());
 	}
 
+	// Choose another wallpaper and look at the row under it.
+	@Test
+	public void theRowFollowsAWallpaperChosenOnTheSameScreen()
+			throws IOException {
+		write("Sunrise.frag");
+		wallpaper("Silk.frag");
+		open();
+		summary("screensaver_shader", same("Silk.frag"));
+		chooseWallpaper("Sunrise.frag");
+		summary("screensaver_shader", same("Sunrise.frag"));
+	}
+
+	@Test
+	public void theRowFollowsAWallpaperChosenInTheRelease() {
+		WallpaperControlsActivityTest.Gate.open = false;
+		Database.getInstance(app).getDataSource().shader
+				.insertShader(SHADER, "Own", null, 1f);
+		open();
+		summary("screensaver_shader", same("First steps.frag"));
+		chooseWallpaper("Own");
+		summary("screensaver_shader", same("Own"));
+	}
+
+	@Test
+	public void theRowSaysThatTheChosenFileChangedSince() throws IOException {
+		write("Sunrise.frag");
+		open();
+		choices(0);
+		choose(1);
+		summary("screensaver_shader", "Sunrise.frag");
+
+		Files.write(library("Sunrise.frag").toPath(), SHADER.replace(
+				"vec4(1.0)", "vec4(0.5)").getBytes(StandardCharsets.UTF_8));
+		again();
+		summary("screensaver_shader", app.getString(
+				R.string.screensaver_changed_since, "Sunrise.frag"));
+
+		// Chosen again, it has the file as it is.
+		choices(1);
+		choose(1);
+		summary("screensaver_shader", "Sunrise.frag");
+	}
+
 	@Test
 	public void theReleaseChoosesAShaderOfTheDatabase() {
 		WallpaperControlsActivityTest.Gate.open = false;
@@ -248,6 +291,20 @@ public class ScreensaverSettingsTest {
 					.getTitle());
 		}
 		return names;
+	}
+
+	private void chooseWallpaper(String name) {
+		ShadowDialog.reset();
+		row("shader").performClick();
+		Screens.until("the list", () -> ShadowDialog.getLatestDialog() != null);
+		ListView list = list();
+		int at = 0;
+		while (!((DataRecords.ShaderInfo) list.getAdapter().getItem(at))
+				.getTitle().equals(name)) {
+			++at;
+		}
+		choose(at);
+		summary("shader", name);
 	}
 
 	private void choose(int at) {

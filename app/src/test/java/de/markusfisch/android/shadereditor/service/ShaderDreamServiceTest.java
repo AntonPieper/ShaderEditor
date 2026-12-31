@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.service;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -378,6 +379,30 @@ public class ShaderDreamServiceTest {
 		assertSame(left, dream.view().getLayoutParams());
 	}
 
+	// A still picture that reads covered is not drawn anew for a step.
+	@Test
+	public void aStepLeavesCoveredAsItWas() {
+		dream();
+		Object cover = ReflectionHelpers.getField(dream.view(), "cover");
+		ReflectionHelpers.callInstanceMethod(cover, "watch",
+				ReflectionHelpers.ClassParameter.from(Runnable.class,
+						(Runnable) () -> {
+						}));
+		int[] before = looked(cover);
+		for (int minute = 0; minute < 3; ++minute) {
+			shadowOf(Looper.getMainLooper()).idleFor(
+					Duration.ofMillis(ShaderDreamService.STEP));
+			assertArrayEquals(before, looked(cover));
+		}
+	}
+
+	// What covers the picture, looked at as before a drawing.
+	private static int[] looked(Object cover) {
+		shadowOf(Looper.getMainLooper()).idle();
+		ReflectionHelpers.callInstanceMethod(cover, "onPreDraw");
+		return ReflectionHelpers.callInstanceMethod(cover, "covered");
+	}
+
 	// As Android does once the window is there.
 	private void dream() {
 		dream = Robolectric.buildService(ShaderDreamService.class)
@@ -448,7 +473,8 @@ public class ShaderDreamServiceTest {
 
 	private void own(String text) throws IOException {
 		var preparation = prepared(text);
-		done(done -> projects.setScreensaver(preparation, MAIN, 1f, 0,
+		done(done -> projects.setCopy(projects.screensaver(), preparation,
+				MAIN, 1f, 0,
 				(read, entry) -> OwnNumbers.NONE, done));
 	}
 

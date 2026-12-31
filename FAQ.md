@@ -202,7 +202,7 @@ In the app, open **Settings** and, under **Screensaver**, tap **Turn on in
 Android**: switch the screen saver on there and choose **Shader Editor**. It
 shows the shader of your wallpaper. To show another one, choose it under
 **Screensaver → Shader**. It keeps a copy, so choose it again after you change
-it. Android starts it while the phone charges or sits in a dock; a touch ends
+it; the row then says "changed since". Android starts it while the phone charges or sits in a dock; a touch ends
 it.
 
 ## How can wallpaper animations continue after a pause?

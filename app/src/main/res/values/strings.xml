@@ -52,6 +52,7 @@
 	<string name="turn_on_in_android">Turn on in Android</string>
 	<string name="screensaver_on">On</string>
 	<string name="screensaver_off">Off</string>
+	<string name="screensaver_changed_since">%s, changed since</string>
 	<string name="cannot_set_screensaver">Cannot set the screensaver: %s</string>
 	<string name="sort_by_last_modification">Sort by last modification</string>
 	<string name="no_shader_selected">No shader selected</string>

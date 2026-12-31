@@ -108,6 +108,14 @@ public class ShaderDreamService extends DreamService
 		});
 		var larger = new FrameLayout(this);
 		larger.addView(view, placed(0, 0));
+		// A turn of the phone: what covers the picture is looked at anew.
+		larger.addOnLayoutChangeListener((window, left, top, right, bottom,
+				wasLeft, wasTop, wasRight, wasBottom) -> {
+			if (view != null && (right - left != wasRight - wasLeft ||
+					bottom - top != wasBottom - wasTop)) {
+				view.holdCover(false);
+			}
+		});
 		setContentView(larger);
 		mainHandler.postDelayed(shift, STEP);
 		shown = this;
@@ -151,6 +159,8 @@ public class ShaderDreamService extends DreamService
 	private void shift() {
 		if (view != null) {
 			int[] to = ROUND[step++ % ROUND.length];
+			// Moved, not covered otherwise: a still picture stays still.
+			view.holdCover(true);
 			view.setLayoutParams(placed(to[0] * SHIFT, to[1] * SHIFT));
 			mainHandler.postDelayed(shift, STEP);
 		}

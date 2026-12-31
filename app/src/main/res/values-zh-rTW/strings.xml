@@ -49,6 +49,7 @@
 	<string name="turn_on_in_android">在 Android 中開啟</string>
 	<string name="screensaver_on">已開啟</string>
 	<string name="screensaver_off">已關閉</string>
+	<string name="screensaver_changed_since">%s，之後已變更</string>
 	<string name="cannot_set_screensaver">無法設定螢幕保護程式：%s</string>
 	<string name="sort_by_last_modification">按最後修改時間排序</string>
 	<string name="no_shader_selected">未選取著色器</string>
