@@ -386,6 +386,11 @@ public class NavigationDrawer implements ShaderList {
 					}
 
 					@Override
+					public void comes(@NonNull ProjectPath path) {
+						browser.comes(path.toString());
+					}
+
+					@Override
 					public void show(@NonNull String key,
 							@NonNull ProjectPath path) {
 						host.onShowFile(key, path);
@@ -1057,7 +1062,7 @@ public class NavigationDrawer implements ShaderList {
 					folder.isEmpty() ? null : ProjectPath.of(folder))));
 		}
 		file.add(Act.saveCopy(activity, () -> folderActions.saveCopyOf(key,
-				project, path, alone)));
+				project, path)));
 		if (can.movable()) {
 			file.add(Act.move(activity, null,
 					() -> move(key, project, path)));

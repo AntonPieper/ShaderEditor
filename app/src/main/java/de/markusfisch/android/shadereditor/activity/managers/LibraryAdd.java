@@ -13,6 +13,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.DatabaseProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
@@ -202,6 +203,9 @@ public final class LibraryAdd {
 			}
 			show(made.shown(), new Place(moment, made.copied(), made.runs(),
 					selection, state), true);
+			if (made.problem() == null) {
+				saved(made.runs());
+			}
 			if (!made.kept().isEmpty()) {
 				kept(made.kept());
 			}
@@ -232,8 +236,17 @@ public final class LibraryAdd {
 							SaidWords.of(context, made.problem())));
 				}
 				show(made.path(), null, true);
+				if (made.problem() == null) {
+					saved(made.path());
+				}
 			}
 		});
+	}
+
+	private void saved(@NonNull ProjectPath copy) {
+		tell(context.getString(R.string.copy_saved_named,
+				Kept.of(projects.libraryKey()).called(copy.toString(),
+						null)));
 	}
 
 	/**

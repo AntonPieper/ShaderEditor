@@ -553,7 +553,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 					if (wholes.isEmpty()) {
 						last.run();
 					} else if (one == null) {
-						copy(wholes, 0, 0, null, last);
+						copy(wholes, 0, 0, null, null, last);
 					} else {
 						host.whole(OpenItem.Action.SAVE_COPY, wholes.get(0));
 					}
@@ -834,15 +834,19 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	}
 
 	private void copy(@NonNull List<Projects.Whole> wholes, int i, int copies,
-			@Nullable String failed, @NonNull Runnable done) {
+			@Nullable String name, @Nullable String failed,
+			@NonNull Runnable done) {
 		if (i == wholes.size()) {
-			actions.copied(copies, failed);
+			actions.copied(copies, name, failed);
 			done.run();
 			return;
 		}
 		projects.copy(wholes.get(i), UniformTable.builtins(), made -> {
 			boolean there = made.path() != null;
-			copy(wholes, i + 1, copies + (there ? 1 : 0), failed != null ||
+			copy(wholes, i + 1, copies + (there ? 1 : 0), there
+					? Kept.of(projects.libraryKey()).called(
+							made.path().toString(), null)
+					: name, failed != null ||
 					made.problem() == null ? failed : activity.getString(
 							there ? R.string.library_not_kept
 									: R.string.copy_not_saved,

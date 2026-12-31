@@ -631,6 +631,7 @@
 	<string name="file_read_only_add">%s ist schreibgeschützt. Speichere eine Kopie, um das hinzuzufügen.</string>
 	<string name="copy_not_saved">Die Kopie wurde nicht gespeichert: %s</string>
 	<string name="copy_saved">Kopie gespeichert</string>
+	<string name="copy_saved_named">Kopie gespeichert: %s</string>
 	<string name="copy_name">%s Kopie</string>
 	<string name="copy_kept">Diese Dateien gab es schon in deiner Bibliothek, sie bleiben unverändert. Die Kopie nutzt sie, nicht die des Beispiels:%s</string>
 	<string name="shadertoy_untitled">ShaderToy</string>
