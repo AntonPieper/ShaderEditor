@@ -286,12 +286,12 @@ inactive -
 off 0 0 0
 on 47 0
 end
-case examples/Touch_&_tilt/Harp/main.frag#1 81b540afc408564a
+case examples/Touch_&_tilt/Harp/main.frag#1 aa625065e3428c68
 clean
-active 1-43,46-60,62-132
+active 1-43,46-60,62-131,133-136
 inactive -
 off 0 0 0
-on 129 0
+on 132 0
 end
 case examples/Touch_&_tilt/Harp/main.frag#2 c9865b17de58b236
 clean
