@@ -1001,6 +1001,9 @@ public class TuningBar extends LinearLayout {
 				TextView value = line.findViewById(R.id.value);
 				value.setTypeface(ShaderEditorApp.preferences.getFont());
 				final int part = i;
+				// The number beside it, not the slider's hundredths, in the
+				// bubble and to a screen reader.
+				slider.setLabelFormatter(v -> value.getText().toString());
 				slider.addOnChangeListener((s, v, fromUser) -> {
 					if (fromUser && !showing) {
 						setColour(part, v / s.getValueTo());

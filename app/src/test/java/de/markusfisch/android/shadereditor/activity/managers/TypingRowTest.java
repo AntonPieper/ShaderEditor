@@ -684,7 +684,7 @@ public class TypingRowTest {
 	public void theSlidersOfAColourAreSaidByTheirLetters() throws Exception {
 		start();
 		signsOff();
-		type("vec3 tint = vec3(0.2, 0.4, 0.6);");
+		type("vec3 tint = vec3(0.29, 0.4, 0.6);");
 		caret(code().getDocument().text().toString().indexOf("0.4") + 1);
 		settle();
 		until(() -> shows(R.id.tune) && !words());
@@ -704,6 +704,26 @@ public class TypingRowTest {
 					: node.getContentDescription();
 			assertTrue(String.valueOf(said), String.valueOf(said)
 					.startsWith("rgb".charAt(i) + ","));
+			// The number as beside it, not the slider's hundredths: the
+			// bubble of a dragging finger, and before Android 11 the value
+			// that is read.
+			String beside = ((android.widget.TextView) colours.getChildAt(i)
+					.findViewById(R.id.value)).getText().toString();
+			assertEquals(new String[]{"0.29", "0.4", "0.6"}[i], beside);
+			var drawn = (com.google.android.material.slider.Slider) slider;
+			assertEquals(beside, org.robolectric.util.ReflectionHelpers
+					.callInstanceMethod(com.google.android.material.slider
+							.Slider.class.getSuperclass(), drawn,
+							"formatValue", org.robolectric.util
+									.ReflectionHelpers.ClassParameter.from(
+											float.class, drawn.getValue())));
+			if (android.os.Build.VERSION.SDK_INT < 30) {
+				var read = slider.getAccessibilityNodeProvider()
+						.createAccessibilityNodeInfo(0)
+						.getContentDescription();
+				assertTrue(String.valueOf(read),
+						String.valueOf(read).endsWith(beside));
+			}
 		}
 	}
 
