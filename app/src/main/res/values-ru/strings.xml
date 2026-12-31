@@ -1347,6 +1347,7 @@
 	<string name="library_older">%1$s остаётся в версии %2$d. Есть версия %3$d</string>
 	<string name="library_offline">%1$s: ничего не изменено, сообщество недоступно. Повторите, когда будет соединение</string>
 	<string name="library_gone">%1$s больше нет в сообществе. Копия в вашем шейдере остаётся и работает</string>
+	<string name="library_lacks_file">В %1$s нет %2$s</string>
 	<string name="library_renamed">%1$s в сообществе теперь называется %2$s. Ничего не изменено. Чтобы взять новую, добавьте %2$s</string>
 	<string name="library_half_gone">%1$s обновлена лишь частично и больше не находится в сообществе. Верните старые файлы в lib/%1$s или удалите её</string>
 	<string name="library_half_renamed">%1$s обновлена лишь частично и теперь называется в сообществе %2$s. Сохраните свои изменения из lib/%1$s, удалите эту папку, добавьте %2$s и измените строки include</string>

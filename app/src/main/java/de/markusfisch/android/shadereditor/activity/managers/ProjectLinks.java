@@ -33,6 +33,7 @@ import de.markusfisch.android.shadereditor.editor.NewText;
 import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
+import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.fragment.WordDocs;
 import de.markusfisch.android.shadereditor.graphics.PictureSize;
 import de.markusfisch.android.shadereditor.navigation.Face;
@@ -111,7 +112,8 @@ final class ProjectLinks implements FileLinks {
 		void failed(@NonNull String message);
 
 		/** Add the library folder of lib/, of which the manifest says value. */
-		void bringLibrary(@NonNull String folder, @NonNull String value);
+		// missing: the path below lib/ of the file that is not there.
+		void bringLibrary(@NonNull String missing, @NonNull String value);
 
 		// Files of folder, a published library, are missing: what is there is
 		// compared before anything takes its place.
@@ -155,6 +157,9 @@ final class ProjectLinks implements FileLinks {
 	private final List<OpenProject.Renamed> renames = new ArrayList<>();
 	@NonNull
 	private final Context context;
+	// The libraries the app brings.
+	@NonNull
+	private final AssetProjectFiles bundled;
 	@NonNull
 	private final ProjectHolds holds;
 	@NonNull
@@ -219,6 +224,8 @@ final class ProjectLinks implements FileLinks {
 	ProjectLinks(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull Host host) {
 		this.context = context.getApplicationContext();
+		bundled = AssetProjectFiles.of(context.getAssets(),
+				LibraryAdding.BUNDLED);
 		this.holds = holds;
 		this.host = host;
 		size = Math.round(64 * context.getResources()
@@ -332,8 +339,27 @@ final class ProjectLinks implements FileLinks {
 	@Override
 	public String missingLibrary(@NonNull ProjectPath path) {
 		ProjectPath folder = libraryOf(path);
-		return folder != null && source(folder) != null
+		return folder != null && source(folder) != null &&
+				lackingLibrary(path) == null ? folder.getFileName() : null;
+	}
+
+	// Known only of one the app brings; a published one is looked at when it
+	// is here.
+	@Nullable
+	@Override
+	public String lackingLibrary(@NonNull ProjectPath path) {
+		ProjectPath folder = libraryOf(path);
+		String value = folder != null ? source(folder) : null;
+		return value != null && LibraryAdding.isBundled(value) &&
+				!bundled.exists(ProjectPath.of(belowLib(folder, path)))
 				? folder.getFileName() : null;
+	}
+
+	@NonNull
+	private static String belowLib(@NonNull ProjectPath folder,
+			@NonNull ProjectPath path) {
+		return folder.getFileName() +
+				path.toString().substring(folder.toString().length());
 	}
 
 	@Override
@@ -345,7 +371,7 @@ final class ProjectLinks implements FileLinks {
 		}
 		// What is there may be the user's: the sheet of an update names it.
 		if (list(folder).isEmpty()) {
-			host.bringLibrary(folder.getFileName(), source);
+			host.bringLibrary(belowLib(folder, path), source);
 		} else {
 			host.compareLibrary(folder);
 		}

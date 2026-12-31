@@ -1,6 +1,10 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.graphics.Rect;
+import android.view.View;
 
 import android.widget.TextView;
 
@@ -14,8 +18,12 @@ import java.io.File;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 
 // What the app says of a shader it only reads names that shader.
 @RunWith(RobolectricTestRunner.class)
@@ -42,6 +50,49 @@ public class ReadOnlyNameTest extends DrawerOnScreen {
 				((TextView) screen.findViewById(
 						com.google.android.material.R.id.snackbar_text))
 						.getText().toString());
+	}
+
+	// With the caret on the last line in sight, as when typing low on the
+	// screen, the message leaves that line to be seen.
+	@Test
+	public void theMessageLeavesTheLineTypedInToBeSeen() {
+		start();
+		ProjectPath example = example();
+		String key = ReflectionHelpers.getField(drawer, "examplesKey");
+		drawer.openFile(key, example, null);
+		Screens.until(example + " open", () -> open() != null &&
+				open().getPath().equals(example) &&
+				example.equals(open().getProject().running()));
+		work();
+		Object library = ReflectionHelpers.getField(screen, "screen");
+		CodeView code = ((EditorFragment) ReflectionHelpers.getField(library,
+				"editorFragment")).findableCode();
+		// Long enough to reach below the screen.
+		Document document = code.getDocument();
+		document.replace(0, 0, Text.of(new String(new char[200])
+				.replace('\0', '\n')));
+		work();
+		int line = code.scroll()[1] / code.getLineHeight() +
+				code.getHeight() / code.getLineHeight() - 1;
+		int at = document.text().lineStart(line);
+		document.select(at, at);
+		work();
+		ReflectionHelpers.callInstanceMethod(library, "tellReadOnly",
+				ReflectionHelpers.ClassParameter.from(ProjectFile.class,
+						open()));
+		work();
+		View message = (View) screen.findViewById(
+				com.google.android.material.R.id.snackbar_text).getParent()
+				.getParent();
+		Rect caret = new Rect();
+		ReflectionHelpers.callInstanceMethod(code, "selectionRect",
+				ReflectionHelpers.ClassParameter.from(Rect.class, caret));
+		int[] of = new int[2];
+		code.getLocationInWindow(of);
+		int[] bar = new int[2];
+		message.getLocationInWindow(bar);
+		assertTrue("caret " + (of[1] + caret.bottom) + ", message " + bar[1],
+				of[1] + caret.bottom <= bar[1]);
 	}
 
 	private ProjectFile open() {

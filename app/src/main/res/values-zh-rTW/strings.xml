@@ -1226,6 +1226,7 @@
 	<string name="library_older">%1$s 維持版本 %2$d，已有版本 %3$d</string>
 	<string name="library_offline">%1$s 未變更：無法連線到社群。連線後請再試一次</string>
 	<string name="library_gone">%1$s 已不在社群中。著色器中的副本會保留並可繼續使用</string>
+	<string name="library_lacks_file">%1$s 中沒有 %2$s</string>
 	<string name="library_renamed">%1$s 在社群中現名為 %2$s。未做任何變更。要使用新的函式庫，請加入 %2$s</string>
 	<string name="library_half_gone">%1$s 只更新了一部分，且已不在社群中。請把舊檔案放回 lib/%1$s，或將其刪除</string>
 	<string name="library_half_renamed">%1$s 只更新了一部分，現在在社群中名為 %2$s。請儲存你在 lib/%1$s 中的變更，刪除該資料夾，新增 %2$s 並修改 include 行</string>
