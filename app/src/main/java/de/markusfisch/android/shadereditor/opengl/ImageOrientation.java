@@ -51,6 +51,18 @@ public final class ImageOrientation {
 		return orientation >= 5 && orientation <= 8;
 	}
 
+	// Whether the stored columns run the other way, after the swap.
+	public static boolean mirrorsX(int orientation) {
+		return orientation == 2 || orientation == 3 ||
+				orientation == 7 || orientation == 8;
+	}
+
+	// And the stored rows.
+	public static boolean mirrorsY(int orientation) {
+		return orientation == 3 || orientation == 4 ||
+				orientation == 6 || orientation == 7;
+	}
+
 	// Writes the stored pixels, rows from the top, into out as they are
 	// meant to be seen, rows from the bottom. Pixels are copied whole.
 	static void turn(
@@ -60,10 +72,8 @@ public final class ImageOrientation {
 			int orientation,
 			@NonNull IntBuffer out) {
 		boolean swap = swapsAxes(orientation);
-		boolean mirrorX = orientation == 2 || orientation == 3 ||
-				orientation == 7 || orientation == 8;
-		boolean mirrorY = orientation == 3 || orientation == 4 ||
-				orientation == 6 || orientation == 7;
+		boolean mirrorX = mirrorsX(orientation);
+		boolean mirrorY = mirrorsY(orientation);
 		int shownWidth = swap ? height : width;
 		int shownHeight = swap ? width : height;
 		int i = 0;

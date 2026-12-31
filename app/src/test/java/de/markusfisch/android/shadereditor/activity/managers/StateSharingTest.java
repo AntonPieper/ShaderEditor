@@ -665,6 +665,8 @@ public class StateSharingTest {
 			assertTrue(each.mkdirs());
 			Files.write(new File(each, "x").toPath(), new byte[9]);
 		}
+		File photo = new File(cache, "photo/x-photo");
+		assertTrue(photo.getParentFile().mkdirs() && photo.createNewFile());
 		assertTrue(half.mkdirs() && new File(half, "1.part").createNewFile());
 		assertTrue(made.mkdirs() && new File(made, Process.myPid() + ".part")
 				.createNewFile());
@@ -672,7 +674,7 @@ public class StateSharingTest {
 		ReflectionHelpers.setStaticField(Leftovers.class, "swept", false);
 		world.start("Pond/main.frag");
 		world.until(() -> !old.exists() && !unzip.exists() &&
-				!half.exists());
+				!half.exists() && !photo.exists());
 		assertTrue(fresh.exists() && made.exists());
 	}
 
