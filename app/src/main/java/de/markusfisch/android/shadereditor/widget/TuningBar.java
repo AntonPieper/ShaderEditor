@@ -735,8 +735,9 @@ public class TuningBar extends LinearLayout {
 
 	/**
 	 * Tune another number, or the same with another value, with the step
-	 * chosen for it or its first step; the mode stays. announce says the
-	 * number to a screen reader, where nothing else does.
+	 * chosen for it or its first step; colour mode stays where the number
+	 * can be a colour. announce says the number to a screen reader, where
+	 * nothing else does.
 	 */
 	public void retarget(@Nullable TuningSession.Tuned number,
 			boolean announce) {
@@ -873,13 +874,19 @@ public class TuningBar extends LinearLayout {
 		}
 	}
 
-	// Whether the vector of what is tuned can be a colour: a vec3 or
-	// vec4 of floats.
-	private boolean colourable() {
+	// Whether what is tuned is in a vector that is a colour: a vec3 or
+	// vec4.
+	private boolean inColour() {
 		Tuned now = tuned;
 		TunedPlace.Vector vector = now != null ? now.place().vector() : null;
-		return vector != null && !now.integer() &&
+		return vector != null &&
 				("vec3".equals(vector.type()) || "vec4".equals(vector.type()));
+	}
+
+	// Whether colour mode is offered: not at a part written as an int,
+	// though it stays where a slider selects one.
+	private boolean colourable() {
+		return inColour() && !tuned.integer();
 	}
 
 	private void setColourMode(boolean colour) {
@@ -890,9 +897,6 @@ public class TuningBar extends LinearLayout {
 			fading.setAlpha(0f);
 			fading.animate().alpha(1f).setDuration(200).start();
 		}
-		showNumbers(!colourMode);
-		coloursView.setVisibility(colourMode ? VISIBLE : GONE);
-		partsView.setVisibility(colourMode ? GONE : VISIBLE);
 		showParts();
 	}
 
@@ -914,20 +918,22 @@ public class TuningBar extends LinearLayout {
 	}
 
 	// The parts of the vector: a segment each, the one tuned checked;
-	// in colour mode a slider each from 0 to 1.
+	// in colour mode a slider each from 0 to 1. The mode ends at a number
+	// that is in no colour.
 	private void showParts() {
 		Tuned now = tuned;
 		TunedPlace.Vector vector = now != null ? now.place().vector() : null;
+		colourMode &= inColour();
+		showNumbers(!colourMode);
+		coloursView.setVisibility(colourMode ? VISIBLE : GONE);
+		partsView.setVisibility(colourMode ? GONE : VISIBLE);
 		View row = findViewById(R.id.tuning_parts_row);
 		if (vector == null) {
 			row.setVisibility(GONE);
-			coloursView.setVisibility(GONE);
-			showNumbers(true);
-			colourMode = false;
 			return;
 		}
 		row.setVisibility(VISIBLE);
-		colourView.setVisibility(colourable() ? VISIBLE : GONE);
+		colourView.setVisibility(colourMode || colourable() ? VISIBLE : GONE);
 		colourView.setText(colourMode
 				? R.string.tuning_as_numbers
 				: R.string.tuning_colour);
@@ -1069,7 +1075,7 @@ public class TuningBar extends LinearLayout {
 	// The colour the parts would be, as a 16 dp swatch.
 	@Nullable
 	private android.graphics.drawable.Drawable swatch() {
-		if (!colourable()) {
+		if (!colourMode && !colourable()) {
 			return null;
 		}
 		float dp = getResources().getDisplayMetrics().density;

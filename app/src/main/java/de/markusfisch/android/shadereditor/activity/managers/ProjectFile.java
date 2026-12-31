@@ -185,6 +185,14 @@ public final class ProjectFile implements OpenItem {
 				library.is());
 	}
 
+	@Nullable
+	@Override
+	public String getRunsElsewhere() {
+		ProjectPath running = running();
+		return running == null || running.toString().equals(
+				HalfUpdate.place(path).toString()) ? null : running.toString();
+	}
+
 	@NonNull
 	@Override
 	public List<String> getShorterSubtitles() {
