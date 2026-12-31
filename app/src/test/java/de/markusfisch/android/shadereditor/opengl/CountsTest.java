@@ -5,6 +5,8 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 
@@ -74,12 +76,12 @@ public class CountsTest {
 	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
 	private Camera camera;
 	private boolean refused;
+	private int asked;
 	private long nanos = 1;
 
 	@Before
 	public void start() {
-		engine.setRenderRequester(() -> {
-		});
+		engine.setRenderRequester(() -> ++asked);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
 	}
@@ -158,6 +160,49 @@ public class CountsTest {
 		assertExposures(1, .5f, 100, 0, 0);
 		frame(16);
 		assertExposures(0, 0, 0, 0, -1);
+	}
+
+	// Its word comes after the picture, which is not drawn before.
+	@Test
+	public void begunUnderAPauseThePictureHasItsRow() {
+		begunUnderAPause(EXPOSURES);
+		for (int i = 0; i < 3; ++i) {
+			int before = asked;
+			frame(16);
+			assertTrue(asked > before);
+			assertFalse(camera.resting);
+		}
+		camera.waiting = 0;
+		camera.rows = new float[][]{{1, .5f, 100}};
+		frame(16);
+		assertExposures(1, .5f, 100, 0, 0);
+		assertTrue(camera.resting);
+	}
+
+	@Test
+	public void aCameraThatNeverTellsShowsItsPictureUnderAPause() {
+		begunUnderAPause(EXPOSURES);
+		for (int i = 0; i < CameraSource.PATIENCE; ++i) {
+			assertFalse(camera.resting);
+			frame(16);
+		}
+		assertTrue(camera.resting);
+		assertExposures(0, 0, 0, 0, -1);
+	}
+
+	@Test
+	public void withoutAListAPausedPictureWaitsForNoRow() {
+		begunUnderAPause(CAMERA);
+		frame(16);
+		assertTrue(camera.resting);
+		assertCounts(1, -1);
+	}
+
+	private void begunUnderAPause(String text) {
+		engine.setPaused(true);
+		run("main.frag", text);
+		camera.arrive();
+		camera.waiting = 1;
 	}
 
 	@Test
@@ -297,6 +342,7 @@ public class CountsTest {
 		// Seconds of the stamp, exposure, ISO.
 		private float[][] rows = {};
 		private int waiting;
+		private boolean resting;
 
 		Camera() {
 			super(1, CameraSelector.LENS_FACING_BACK, 8, 4, 0,
@@ -353,6 +399,7 @@ public class CountsTest {
 
 		@Override
 		public void setResting(boolean rest) {
+			resting = rest;
 		}
 
 		@Override

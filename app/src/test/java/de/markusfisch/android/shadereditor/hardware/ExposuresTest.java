@@ -71,6 +71,17 @@ public class ExposuresTest {
 		assertEquals(List.of("10 -1.0 -1.0"), rows);
 	}
 
+	// Ten seconds from one frame to the next.
+	@Test
+	public void aSlowShaderGetsTheRowOfItsPicture() {
+		exposures.picture(1);
+		assertRows(1);
+		for (int i = 1; i <= 300; ++i) {
+			tell(i, 100);
+		}
+		assertRows(0, "1 0.01 100.0");
+	}
+
 	@Test
 	public void whatIsToldLongAgoGoes() {
 		for (int i = 1; i <= Exposures.MOST_TOLD + 1; ++i) {

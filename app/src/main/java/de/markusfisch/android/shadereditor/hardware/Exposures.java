@@ -16,8 +16,9 @@ import java.util.ArrayDeque;
 // in both. The camera tells on a thread of its own, before or after the
 // picture is there.
 final class Exposures extends CameraCaptureSession.CaptureCallback {
-	// What was told and has no picture: a slow shader skips many.
-	static final int MOST_TOLD = 64;
+	// What was told and has no picture: a slow shader skips many, at 30 a
+	// second those of 17 seconds.
+	static final int MOST_TOLD = 512;
 	// Pictures nothing was told of. After so many it will not come.
 	static final int MOST_WAITING = 8;
 

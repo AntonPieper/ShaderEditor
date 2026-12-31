@@ -342,6 +342,30 @@ public class CameraRestTest {
 		assertTrue(listener.update());
 	}
 
+	// Rested and woken, CameraX asks for a new one, whose stamp is 0 until
+	// its first frame.
+	@Test
+	public void aStreamWithoutAFrameYetIsNoPicture() {
+		var stamps = new ArrayList<Long>();
+		var first = new Stream();
+		listener.follow(first, new Size(8, 4));
+		first.stamp = 1000;
+		first.announce();
+		assertTrue(listener.update());
+		assertTrue(listener.takeFresh());
+		var second = new Stream();
+		listener.follow(second, new Size(8, 4));
+		assertTrue(listener.update());
+		assertFalse(listener.takeFresh());
+		second.stamp = 5000;
+		second.announce();
+		assertTrue(listener.update());
+		assertTrue(listener.takeFresh());
+		listener.takeExposures(true, (stamp, seconds, iso) ->
+				stamps.add(stamp));
+		assertEquals(List.of(1000L, 5000L), stamps);
+	}
+
 	// CameraX that is still starting.
 	private static final class NoAnswer
 			extends FutureTask<ProcessCameraProvider>
@@ -358,6 +382,7 @@ public class CameraRestTest {
 
 	private static final class Stream extends SurfaceTexture {
 		int updates;
+		long stamp;
 		private OnFrameAvailableListener listener;
 
 		Stream() {
@@ -377,6 +402,11 @@ public class CameraRestTest {
 		@Override
 		public void updateTexImage() {
 			++updates;
+		}
+
+		@Override
+		public long getTimestamp() {
+			return stamp;
 		}
 	}
 

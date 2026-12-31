@@ -29,6 +29,7 @@ final class CameraExposures implements ListSource {
 	@Override
 	public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 		camera = sources.start(CameraSource.KEY);
+		camera.listed = true;
 	}
 
 	@Override

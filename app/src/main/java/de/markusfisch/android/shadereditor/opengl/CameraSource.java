@@ -37,6 +37,11 @@ final class CameraSource implements Counted {
 	private boolean failed;
 	// Paused, it runs until it gave a picture.
 	private boolean wanted;
+	// So many frames more it runs then for what it tells of that picture,
+	// where a file lists it.
+	static final int PATIENCE = 30;
+	private int patience;
+	boolean listed;
 	// Pictures that came into the texture.
 	private long pictures;
 	// A row for each of them, but for the last ones, that wait for theirs.
@@ -79,17 +84,21 @@ final class CameraSource implements Counted {
 			reopen();
 		}
 		if (listener != null) {
-			if (listener.update()) {
+			boolean came = listener.update();
+			if (listener.takeFresh()) {
+				++pictures;
+			}
+			takeExposures(false);
+			if (came && wanted && listed && waiting > 0 && --patience > 0) {
+				// The next frame looks again.
+				sources.onPicture.run();
+			} else if (came) {
 				pictured = true;
 				wanted = false;
 				if (sources.stands || sources.paused) {
 					listener.setResting(true);
 				}
 			}
-			if (listener.takeFresh()) {
-				++pictures;
-			}
-			takeExposures(false);
 			// Stays: a camera that rests gave the numbers of its picture.
 			open |= listener.getOrientation(orientation, addent);
 			seen |= open;
@@ -145,6 +154,8 @@ final class CameraSource implements Counted {
 	// Under a pause: opens it for one picture, where it has none yet.
 	void awaitPicture() {
 		if (coming()) {
+			// Asked in each frame until it is there.
+			patience = wanted ? patience : PATIENCE;
 			wanted = true;
 			rest();
 		}

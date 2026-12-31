@@ -104,7 +104,8 @@ camera's sampler has a row for each picture: `x` is the exposure time in
 seconds, `y` the ISO, each -1 where the phone does not tell, `z` how many
 pictures came since (0: it is the one shown now), `w` the seconds since the
 row before. A picture's light divided by `x * y` stays the same while the
-camera brightens or darkens by itself.
+camera brightens or darkens by itself. The colour you read has the camera's
+curve on it, so undo that first, roughly with `pow(color, vec3(2.2))`.
 
 ## How does a sound follow what the picture works out?
 

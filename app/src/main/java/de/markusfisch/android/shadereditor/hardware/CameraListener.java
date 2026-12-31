@@ -441,7 +441,8 @@ public class CameraListener {
 				surfaceTexture.updateTexImage();
 				pictured |= arrived;
 				long at = surfaceTexture.getTimestamp();
-				if (pictured && at != latched) {
+				// 0 before the first frame of a new stream.
+				if (pictured && at != 0 && at != latched) {
 					latched = at;
 					fresh = true;
 					exposures.picture(at);
