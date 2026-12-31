@@ -11,7 +11,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.ListWords;
 
-// A released shader's own uniform of a raw name: warned about and never
+// A released shader's own uniform of such a name: warned about and never
 // written, as with every builtin's name (SPEC 3.2).
 public class UnmetNamesTest {
 	private void assertUnmet(String declared, String name, String right) {

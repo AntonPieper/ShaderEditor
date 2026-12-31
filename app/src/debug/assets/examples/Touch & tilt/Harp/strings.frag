@@ -14,7 +14,7 @@ uniform highp sampler2D before;
 #include <noise/noise.glsl>
 #include "harp.glsl"
 
-uniform int soundSample; // the number of the first sample here
+uniform int soundPosition; // the number of the first sample here
 uniform int soundRate; // samples a second
 uniform vec2 resolution; // 256, 1
 uniform int pointerCount; // fingers on the screen, 0..10
@@ -56,8 +56,8 @@ float pluck(int i) {
 		hard = 0.6;
 	}
 	// With no hand near, the wind plays: a note now and then.
-	int beat = soundSample / (soundRate / 3);
-	if (pointerCount == 0 && beat != (soundSample - 256) / (soundRate / 3)) {
+	int beat = soundPosition / (soundRate / 3);
+	if (pointerCount == 0 && beat != (soundPosition - 256) / (soundRate / 3)) {
 		float wind = hash21(vec2(float(beat % 4096), 5.0));
 		hard = max(hard, 0.35 * step(abs(20.0 * wind - float(i)), 0.5));
 	}
@@ -72,7 +72,7 @@ void main() {
 		// numbers, which run over without losing a digit: a float would
 		// hiss after a minute.
 		uint speed = uint(pitch(i) / float(soundRate) * 4294967296.0);
-		uint turns = uint(soundSample + pixel) * speed;
+		uint turns = uint(soundPosition + pixel) * speed;
 		vec4 swung = 6.2831853 / 4294967296.0 * vec4(turns, turns * 2u, turns * 3u, turns * 4u);
 
 		// A string swings as a whole, in halves, in thirds and in

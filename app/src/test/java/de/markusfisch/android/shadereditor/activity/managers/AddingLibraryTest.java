@@ -520,7 +520,7 @@ public class AddingLibraryTest {
 		assertTrue(new File(root, "lib/fft/fft.glsl").isFile());
 		assertFalse(new File(root, "lib/spectrum/main.frag").exists());
 		assertTrue(document(manifest).text().toString()
-				.contains("shadereditor/fft@2"));
+				.contains("shadereditor/fft@3"));
 		builds(main);
 		undo.run();
 		run();
@@ -565,19 +565,19 @@ public class AddingLibraryTest {
 				.delete());
 		Document names = document(manifest);
 		names.replace(0, names.text().length(), Text.of(names.text().toString()
-				.replace("spectrum@5", "spectrum@4")));
+				.replace("spectrum@6", "spectrum@5")));
 		String before = document(main).text().toString();
 		notes(main, "notes-playback.frag");
 		run();
 		assertTrue(why, why.contains("Look for an update"));
-		assertTrue(why, why.contains("version 4"));
+		assertTrue(why, why.contains("version 5"));
 		assertFalse(why, why.contains("rename"));
 		assertEquals(before, document(main).text().toString());
 		// To a changed copy of the newest, an update brings nothing.
 		Files.write(new File(root, "lib/spectrum/notes.frag").toPath(),
 				"float mine;\n".getBytes(StandardCharsets.UTF_8));
 		names.replace(0, names.text().length(), Text.of(names.text().toString()
-				.replace("spectrum@4", "spectrum@5")));
+				.replace("spectrum@5", "spectrum@6")));
 		notes(main, "notes-playback.frag");
 		run();
 		assertTrue(why, why.contains("rename"));
@@ -590,8 +590,8 @@ public class AddingLibraryTest {
 		Document document = document(main);
 		document.replace(0, document.text().length(), Text.of(
 				"#pragma se sound \"Song.frag\"\nvoid main() {}\n"));
-		String[][] sources = {{"rawMicrophone", "notes"},
-				{"rawPlayback", "notes-playback"}, {"rawSound", "notes-sound"}};
+		String[][] sources = {{"microphoneSamples", "notes"},
+				{"playbackSamples", "notes-playback"}, {"soundSamples", "notes-sound"}};
 		for (String[] source : sources) {
 			String pass = source[1] + ".frag";
 			assertEquals(LibraryAdding.pass("spectrum", pass),
@@ -611,7 +611,7 @@ public class AddingLibraryTest {
 	public void theNotesOfBeforeStayBesideTheNewOnes() throws IOException {
 		put("MicrophoneNotes.frag", "precision highp float;\n" +
 				"#pragma se pass size=512x1\n" +
-				"#pragma se input rawMicrophone filter=nearest\n" +
+				"#pragma se input microphoneSamples filter=nearest\n" +
 				"uniform highp sampler2D samples;\n" +
 				"#include \"lib/spectrum.glsl\"\n" +
 				"void main() {\ngl_FragColor = old(samples);\n}\n");

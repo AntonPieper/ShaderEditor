@@ -116,8 +116,8 @@ public class TagsTest {
 						"  #  pragma se input self frame=previous\n" +
 						"#include <noise/noise.glsl>\n" +
 						"#include <sdf/sdf.glsl> // #include <color/c.glsl>\n" +
-						"#pragma se input rawMicrophone filter=nearest\n" +
-						"uniform highp sampler2D rawMicrophone;\n"));
+						"#pragma se input microphoneSamples filter=nearest\n" +
+						"uniform highp sampler2D microphoneSamples;\n"));
 		assertEquals(List.of("feedback"),
 				of("#pragma se input \"a.frag\" frame=previous\n"));
 		// A name that is not a uniform says nothing, nor does a comment.

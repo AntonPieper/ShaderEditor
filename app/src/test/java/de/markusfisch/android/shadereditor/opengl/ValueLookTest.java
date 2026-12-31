@@ -91,7 +91,7 @@ public class ValueLookTest extends StateFixture {
 
 	@Test
 	public void theListsOfThePassAreThoseItWasDrawnWith() {
-		String lists = lines("#pragma se input rawTouches axes=x,y",
+		String lists = lines("#pragma se input touchEvents axes=x,y",
 				"uniform vec4 fingers[8];", "uniform int fingersCount;")
 				.trim();
 		var facts = ask("", lists, "fingers[0].x + float(fingersCount)");
@@ -121,7 +121,7 @@ public class ValueLookTest extends StateFixture {
 
 	@Test
 	public void aListThatOnlyTheProbeReadsGivesNoValue() {
-		String list = lines("#pragma se input rawTouches axes=x,y",
+		String list = lines("#pragma se input touchEvents axes=x,y",
 				"uniform vec4 fingers[8];").trim();
 		assertEquals(ValueFacts.Status.NONE,
 				ask("fingers", list, "fingers[0].x").status());
@@ -129,8 +129,8 @@ public class ValueLookTest extends StateFixture {
 
 	@Test
 	public void aCountThatOnlyTheProbeReadsGivesNoValue() {
-		assertEquals(ValueFacts.Status.NONE, ask("cameraBackCount",
-				"uniform int cameraBackCount;", "float(cameraBackCount)")
+		assertEquals(ValueFacts.Status.NONE, ask("cameraBackFrameCount",
+				"uniform int cameraBackFrameCount;", "float(cameraBackFrameCount)")
 				.status());
 	}
 }

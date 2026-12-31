@@ -31,10 +31,10 @@ final class SoundMaker extends BlockMaker {
 	private static final List<String> NOT_IN_A_SOUND = List.of(
 			"micAmplitude", "cameraBack", "cameraFront", "cameraOrientation",
 			"cameraAddent");
-	private static final Set<String> AHEAD = Set.of("soundSample",
+	private static final Set<String> AHEAD = Set.of("soundPosition",
 			"soundRate", "time", "runtime", "second", "subsecond", "ftime",
 			"frame", "timeDelta", "frameRate", "resolution", "startRandom",
-			"wallpaper");
+			"wallpaperMode");
 	private static final int BLOCK = SoundPlayer.BLOCK;
 
 	private final EngineHost host;
@@ -291,7 +291,7 @@ final class SoundMaker extends BlockMaker {
 			}
 		}
 		inputs.copyTo(frame);
-		frame.soundSample = (int) (first & Integer.MAX_VALUE);
+		frame.soundPosition = (int) (first & Integer.MAX_VALUE);
 		frame.frame = (int) (first / BLOCK);
 		frame.time = frame.runtime = (float) (first / (double) rate);
 		frame.timeDelta = BLOCK / (float) rate;

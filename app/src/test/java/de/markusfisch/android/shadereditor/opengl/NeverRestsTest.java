@@ -84,8 +84,8 @@ public class NeverRestsTest {
 	// tile. That a uniform is one its name alone may say.
 	@Test
 	public void tilesThatReadAListOrACountAreDrawn() {
-		for (var word : List.of("vec4 rawTouches[4]", "int rawTouchesCount",
-				"int cameraBackCount")) {
+		for (var word : List.of("vec4 touchEvents[4]", "int touchEventCount",
+				"int cameraBackFrameCount")) {
 			show("main.frag", main("tiles.frag", ""), "mask.frag", MASK,
 					"tiles.frag", tiled("uniform highp " + word + ";", BODY));
 			drawn("tiles.frag", FRAMES, false);

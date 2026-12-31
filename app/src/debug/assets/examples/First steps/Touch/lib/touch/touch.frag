@@ -14,10 +14,10 @@ precision mediump float;
 #pragma se input self frame=previous
 uniform sampler2D before;
 uniform vec2 resolution;
-uniform vec2 screen; // the size of the whole picture
+uniform vec2 pictureResolution; // the size of the whole picture
 // What came since this file was drawn last, the oldest first: x, y, 4 * finger + what
 // (0 taken away, 1 comes, 2 is there or moves, 3 goes), seconds since the one before; -1 ends the list.
-uniform vec4 rawTouches[32];
+uniform vec4 touchEvents[32];
 
 const float ONE = 131072.0; // steps of a place or a time; what is counted has steps of 1
 const float NONE = 8388608.0; // kept for 0, so that a speed may be below
@@ -40,9 +40,9 @@ void main() {
 	float came = number(10.0), taps = number(11.0), swipes = number(12.0), quiet = number(13.0) + 1.0;
 	float stands = max(floor(old(0.0).a * 255.0 + 0.5) - 1.0, 0.0); // 1 comes, 2 is down, 3 goes
 	if (stands == 1.0) { stands = 2.0; } else if (stands > 2.5) { stands = 0.0; }
-	vec2 wide = screen / min(screen.x, screen.y); // 1 is the short side
+	vec2 wide = pictureResolution / min(pictureResolution.x, pictureResolution.y); // 1 is the short side
 	for (int i = 0; i < 32; ++i) {
-		vec4 t = rawTouches[i];
+		vec4 t = touchEvents[i];
 		if (t.w < 0.0) { break; }
 		float finger = floor(t.z / 4.0), what = t.z - 4.0 * finger;
 		since += t.w;

@@ -5,10 +5,10 @@ precision highp float;
 /// pixel for each string. The sound is laid against a wave of that pitch;
 /// what fits adds up, what does not cancels out, though a string of nearly the
 /// same pitch hears a little of it. For your own voice instead,
-/// write rawMicrophone for rawSound here.
+/// write microphoneSamples for soundSamples here.
 
 #pragma se pass size=12x1
-uniform highp sampler2D rawSound; // the last 2048 samples, the newest at the right
+uniform highp sampler2D soundSamples; // the last 2048 samples, the newest at the right
 
 #include "harp.glsl"
 
@@ -19,7 +19,7 @@ void main() {
 	float turn = 6.2831853 * pitch(int(gl_FragCoord.x)) * 4.0 / float(soundRate);
 	vec2 sum = vec2(0.0);
 	for (int i = 0; i < 512; ++i) { // for twelve pixels only
-		vec2 ears = texelFetch(rawSound, ivec2(4 * i, 0), 0).rg;
+		vec2 ears = texelFetch(soundSamples, ivec2(4 * i, 0), 0).rg;
 		float window = 0.5 - 0.5 * cos(6.2831853 * float(i) / 512.0);
 		sum += window * (ears.r + ears.g) * vec2(cos(turn * float(i)), sin(turn * float(i)));
 	}

@@ -37,9 +37,9 @@ public record HostDirective(
 		Ask ask,
 		List<ProjectPath> paths,
 		List<ProjectDiagnostic> diagnostics) {
-	public static final String MICROPHONE = "rawMicrophone";
-	public static final String SOUND = "rawSound";
-	public static final String PLAYBACK = "rawPlayback";
+	public static final String MICROPHONE = "microphoneSamples";
+	public static final String SOUND = "soundSamples";
+	public static final String PLAYBACK = "playbackSamples";
 	static final String WHERE_KEY = "where";
 	static final String WINDOW_KEY = "window";
 	static final String TURNS_KEY = "turns";
@@ -350,12 +350,6 @@ public record HostDirective(
 			"\\bse(\\s+|\\.|::|_)(input|pass|output|loop|control|draw|sound)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
-	// What lines named before these words.
-	private static final Map<String, String> OLD_WORDS = Map.of(
-			"touches", ListWords.TOUCHES, "microphone", MICROPHONE,
-			"playback", PLAYBACK, "sound", SOUND);
-	// How sensors were named before, by the type Android gives them.
-	private static final String ANDROID_SENSOR = "android.sensor.";
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
 	private static final Pattern NAME = Pattern.compile("[A-Za-z_]\\w*");
 	private static final Pattern SIZE = Pattern.compile(
@@ -528,14 +522,7 @@ public record HostDirective(
 			ProjectPath source = null;
 			String word = null;
 			String written = tokens.size() > 2 ? tokens.get(2) : "";
-			String now = OLD_WORDS.get(written);
-			if (now != null) {
-				error(Said.Kind.OLD_WORD, written, now, now.equals(
-						ListWords.TOUCHES) ? "uniform vec4 " + now + "[32]"
-						: "uniform highp sampler2D " + now);
-				return;
-			} else if (ListWords.SENSORS.contains(written) ||
-					written.startsWith(ANDROID_SENSOR)) {
+			if (ListWords.SENSORS.contains(written)) {
 				error(Said.Kind.SENSOR_LINE, written,
 						String.join(", ", ListWords.SENSORS));
 				return;

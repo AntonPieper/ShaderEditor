@@ -343,7 +343,7 @@ final class ActiveBuiltins {
 			}
 		}
 		for (var input : other.pass.inputs()) {
-			String count = input.uniform() + "Count";
+			String count = ListWords.countOf(input.uniform());
 			if (input.source().kind() == RenderPlan.Source.Kind.WORD &&
 					!names.contains(count) &&
 					other.uniforms.containsKey(count)) {

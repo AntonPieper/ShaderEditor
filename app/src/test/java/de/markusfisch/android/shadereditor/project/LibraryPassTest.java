@@ -191,14 +191,14 @@ public class LibraryPassTest {
 				.put("main.frag", "#pragma se sound \"tone.frag\"\n" + MAIN)
 				.put("tone.frag", "// a tone\n// of mine\n\n" +
 						"#include <ear/ear.glsl>\n" + MAIN)
-				.put("lib/ear/ear.glsl", "#pragma se input rawMicrophone " +
+				.put("lib/ear/ear.glsl", "#pragma se input microphoneSamples " +
 						"filter=nearest\n" +
 						"uniform sampler2D heard;"));
 		assertEquals(1, graph.diagnostics.size());
 		ProjectDiagnostic problem = graph.diagnostics.get(0);
 		assertAt(problem, "tone.frag", 4);
 		assertTrue(problem.message(), problem.message().contains(
-				"cannot read the rawMicrophone"));
+				"cannot read the microphoneSamples"));
 	}
 
 	@Test
@@ -217,7 +217,7 @@ public class LibraryPassTest {
 				.put("main.frag", "#include \"pen.glsl\"\n" +
 						"#include \"pen.glsl\"\n" + MAIN)
 				.put("pen.glsl", "#ifndef PEN\n#define PEN\n" +
-						"#pragma se input rawTouches axes=x,y\n" +
+						"#pragma se input touchEvents axes=x,y\n" +
 						"uniform vec4 pen[8];\n#endif"));
 		assertEquals(List.of(), graph.diagnostics);
 		assertEquals(1, graph.entry.source.asks().size());

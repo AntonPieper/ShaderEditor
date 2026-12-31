@@ -49,7 +49,7 @@ public class ListNamesTest {
 	public void everyNameAsksWithoutALine() {
 		for (String name : ListWords.LISTS) {
 			var one = prepare("main.frag", shader("uniform vec4 " + name +
-					"[8];", "uniform int " + name + "Count;"));
+					"[8];", "uniform int " + ListWords.countOf(name) + ";"));
 			assertEquals(List.of(), said(one));
 			assertEquals(List.of(name + "[8]"), asked(one));
 		}
@@ -99,11 +99,11 @@ public class ListNamesTest {
 
 	@Test
 	public void onlyAUniformAsks() {
-		var own = prepare("main.frag", shader("// uniform vec4 rawLight[2];",
-				"struct S { vec4 rawLight[2]; };",
-				"uniform S s;", "vec4 rawTouches[2];",
-				"float f(vec4 rawGyroscope[2]) { return 1.0; }",
-				"uniform vec4 myrawLight[2], rawLights[2];"));
+		var own = prepare("main.frag", shader("// uniform vec4 lightReadings[2];",
+				"struct S { vec4 lightReadings[2]; };",
+				"uniform S s;", "vec4 touchEvents[2];",
+				"float f(vec4 gyroscopeReadings[2]) { return 1.0; }",
+				"uniform vec4 myLightReadings[2], lightReadingsNow[2];"));
 		assertEquals(List.of(), said(own));
 		assertEquals(List.of(), asked(own));
 	}
@@ -111,31 +111,31 @@ public class ListNamesTest {
 	@Test
 	public void everyWayToDeclareAsks() {
 		var many = prepare("main.frag", shader("#define N 8",
-				"uniform highp vec4 a, rawTouches[1], rawLight [ N ],",
-				"	rawPressure[33];",
-				"uniform vec4[5] rawMagnetic;",
-				"uniform highp sampler2D b, rawMicrophone;"));
-		assertEquals(List.of("rawTouches[1]", "rawLight[-1]",
-				"rawPressure[33]", "rawMagnetic[5]"), asked(many));
-		assertEquals(List.of("rawMicrophone rawMicrophone"), read(many));
+				"uniform highp vec4 a, touchEvents[1], lightReadings [ N ],",
+				"	pressureReadings[33];",
+				"uniform vec4[5] magneticReadings;",
+				"uniform highp sampler2D b, microphoneSamples;"));
+		assertEquals(List.of("touchEvents[1]", "lightReadings[-1]",
+				"pressureReadings[33]", "magneticReadings[5]"), asked(many));
+		assertEquals(List.of("microphoneSamples microphoneSamples"), read(many));
 		assertEquals(3, many.plan().programs().get(0).asks().get(2).line());
 	}
 
 	@Test
 	public void twoSizesOfOneListAreSaidAtTheSecond() {
-		for (String first : new String[]{"uniform vec4 rawTouches[32];\n",
-				"uniform vec4\nrawTouches[32];\n"}) {
+		for (String first : new String[]{"uniform vec4 touchEvents[32];\n",
+				"uniform vec4\ntouchEvents[32];\n"}) {
 			var two = prepare("main.frag", shader("#include \"a.glsl\"",
-					"uniform vec4 rawTouches[16];"), "a.glsl", first);
+					"uniform vec4 touchEvents[16];"), "a.glsl", first);
 			int line = first.split("\n").length;
-			assertEquals(List.of("main.frag:2 rawTouches[16] here and " +
-					"rawTouches[32] at a.glsl:" + line + ": one shader has " +
-					"one rawTouches, remove one of them"), said(two));
+			assertEquals(List.of("main.frag:2 touchEvents[16] here and " +
+					"touchEvents[32] at a.glsl:" + line + ": one shader has " +
+					"one touchEvents, remove one of them"), said(two));
 		}
 		// A macro may be the same number: the driver knows.
 		assertEquals(List.of(), said(prepare("main.frag", shader(
-				"#define N 16", "uniform vec4 rawTouches[16];",
-				"uniform vec4 rawTouches[N];"))));
+				"#define N 16", "uniform vec4 touchEvents[16];",
+				"uniform vec4 touchEvents[N];"))));
 	}
 
 	@Test
@@ -147,38 +147,29 @@ public class ListNamesTest {
 	}
 
 	@Test
-	public void anOldLineGetsOneErrorWithTheNewForm() {
-		for (String[] old : new String[][]{
-				{"touches", "vec4 v[8]", "touches is rawTouches now: write " +
-						"uniform vec4 rawTouches[32]; a line is only for an " +
-						"option, #pragma se input rawTouches"},
-				{"microphone", "sampler2D s", "microphone is rawMicrophone " +
-						"now: write uniform highp sampler2D rawMicrophone; a " +
-						"line is only for an option, #pragma se input " +
-						"rawMicrophone"},
-				{"rawTouches", "vec4 v[8]", "The touches need no line"},
-				{"rawSound", "sampler2D s", "rawSound needs no line"},
-				{"android.sensor.gyroscope", "vec4 v[8]",
-						"a sensor needs no line"},
-				{"rawLight", "vec4 v[8]", "a sensor needs no line"}}) {
-			var one = prepare("main.frag", shader("#pragma se input " + old[0],
-					"uniform " + old[1] + ";"));
+	public void aLineThatIsNotNeededGetsOneError() {
+		for (String[] line : new String[][]{
+				{"touchEvents", "vec4 v[8]", "The touches need no line"},
+				{"soundSamples", "sampler2D s", "soundSamples needs no line"},
+				{"lightReadings", "vec4 v[8]", "a sensor needs no line"}}) {
+			var one = prepare("main.frag", shader("#pragma se input " + line[0],
+					"uniform " + line[1] + ";"));
 			assertEquals(said(one).toString(), 1, said(one).size());
-			assertTrue(said(one).get(0), said(one).get(0).contains(old[2]));
+			assertTrue(said(one).get(0), said(one).get(0).contains(line[2]));
 		}
 	}
 
 	@Test
 	public void aLineWithAnOptionStaysUnderAnyName() {
 		var pen = prepare("main.frag", shader(
-				"#pragma se input rawTouches axes=pressure,tilt",
-				"uniform vec4 pen[8];", "uniform vec4 rawTouches[8];"));
+				"#pragma se input touchEvents axes=pressure,tilt",
+				"uniform vec4 pen[8];", "uniform vec4 touchEvents[8];"));
 		assertEquals(List.of(), said(pen));
-		assertEquals(List.of("rawTouches[8]", "rawTouches[8]"), asked(pen));
+		assertEquals(List.of("touchEvents[8]", "touchEvents[8]"), asked(pen));
 		var smooth = prepare("main.frag", shader(
-				"#pragma se input rawMicrophone filter=linear",
-				"uniform sampler2D rawMicrophone;"));
+				"#pragma se input microphoneSamples filter=linear",
+				"uniform sampler2D microphoneSamples;"));
 		assertEquals(List.of(), said(smooth));
-		assertEquals(List.of("rawMicrophone rawMicrophone"), read(smooth));
+		assertEquals(List.of("microphoneSamples microphoneSamples"), read(smooth));
 	}
 }

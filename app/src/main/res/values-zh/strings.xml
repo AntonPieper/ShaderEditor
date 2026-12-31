@@ -678,11 +678,11 @@
 	<string name="docs_microphone_kind">输入的来源</string>
 	<string name="docs_microphone">麦克风最新的 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。只有通道读取时才会录音。</string>
 	<string name="docs_playback">手机正在播放的声音（来自所有应用）的最新 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。Android 会请求麦克风权限；麦克风不会被使用，也不会录音。</string>
-	<string name="docs_touches">自上次绘制本文件以来的触摸，最早的在前：x、y 为像素，z 为 4 × 手指 + 动作（0 取消，1 按下，2 停留，3 抬起），w 为距上一行的秒数。最后一行之后那一行的 w = -1。rawTouchesCount 表示行数。</string>
-	<string name="docs_list">自上次绘制本文件以来传感器的全部读数，最早的在前：x、y、z，w 为距上一行的秒数。最后一行之后那一行的 w = -1。计数（名称加 Count）在设备没有该传感器时为 -1。</string>
+	<string name="docs_touches">自上次绘制本文件以来的触摸，最早的在前：x、y 为像素，z 为 4 × 手指 + 动作（0 取消，1 按下，2 停留，3 抬起），w 为距上一行的秒数。最后一行之后那一行的 w = -1。touchEventCount 表示行数。</string>
+	<string name="docs_list">自上次绘制本文件以来传感器的全部读数，最早的在前：x、y、z，w 为距上一行的秒数。最后一行之后那一行的 w = -1。计数在设备没有该传感器时为 -1。</string>
 	<string name="docs_notification_events">自上次绘制本文件以来出现和消失的通知，最早的在前：x 为 0xRRGGBB 颜色（0 表示无），y 在常驻通知时为 1，z 为 4 × 编号 + 事件（0 该编号没有通知，1 出现，2 仍在，3 消失），w 为距上一行的秒数。最后一行之后那一行的 w = -1。notificationEventCount 为行数，没有通知访问权限时为 -1。绝不包含文字、标题或应用名称；但颜色和时间仍可能暗示是哪个应用。</string>
 	<string name="docs_sound_kind">着色器的声音</string>
-	<string name="docs_sound">为此着色器发声的着色器。它的每个像素是一个采样，范围 -1 到 1，红色为左声道，绿色为右声道：int n = soundSample + int(gl_FragCoord.x)。在你打开之前保持静音。作为输入时：最近听到的 2048 个采样，最新的在最右边，静音时也有。</string>
+	<string name="docs_sound">为此着色器发声的着色器。它的每个像素是一个采样，范围 -1 到 1，红色为左声道，绿色为右声道：int n = soundPosition + int(gl_FragCoord.x)。在你打开之前保持静音。作为输入时：最近听到的 2048 个采样，最新的在最右边，静音时也有。</string>
 	<string name="docs_previous_kind">输入读取哪一幅画面</string>
 	<string name="docs_previous">之前的画面，以读取方和所指文件共有的最小重复为准：对自身文件是上一次运行，对同一循环中的文件是上一轮，对其他文件是上一帧。</string>
 	<string name="a11y_rename_name">重命名 %1$s</string>
@@ -1803,10 +1803,9 @@
 	<string name="said_builtin_name">%1$s 是内置 uniform 的名称，请给它换个名字</string>
 	<string name="said_no_sensor">这里没有传感器 %1$s：%2$s 为 -1</string>
 	<string name="said_list_sizes">此处是 %1$s[%2$s]，%4$s:%5$s 处是 %1$s[%3$s]：一个着色器只有一个 %1$s，请删掉其中一个</string>
-	<string name="said_old_word">%1$s 现在叫 %2$s：请写 %3$s; 只有带选项时才需要一行 #pragma se input %2$s</string>
 	<string name="said_samples_line">%1$s 不需要这一行：写 uniform highp sampler2D %1$s; 即可；带 filter= 或 wrap= 的行保留</string>
-	<string name="said_sensor_line">#pragma se input %1$s 已取消，传感器不需要这一行：写 uniform vec4 rawGyroscope[32]; 名称为 %2$s 之一</string>
-	<string name="said_touches_line">触摸不需要这一行：写 uniform vec4 rawTouches[32]; 即可；带 axes= 的行保留</string>
+	<string name="said_sensor_line">#pragma se input %1$s 已取消，传感器不需要这一行：写 uniform vec4 gyroscopeReadings[32]; 名称为 %2$s 之一</string>
+	<string name="said_touches_line">触摸不需要这一行：写 uniform vec4 touchEvents[32]; 即可；带 axes= 的行保留</string>
 	<string name="said_one_row">%1$s= 不适用于 %2$s，它的采样在本帧只有一行；请移除</string>
 	<string name="said_filter_both">filter 同时设置 min 和 mag，请写 filter=... 或 min=... mag=... 其中之一</string>
 	<string name="said_input_needs">#pragma se input 需要路径或选项，例如 #pragma se input \"assets/noise.png\"</string>
@@ -1932,7 +1931,7 @@
 	<string name="said_world_whole">窗口每次移动 %1$s 像素，使沿用其尺寸的较小通道按整像素移动：size= 与 world= 须为 %1$s 的倍数</string>
 	<string name="said_world_named">另一通道沿用其尺寸的 %1$s 必须是整数像素：size= 须为 %2$s 的倍数</string>
 	<string name="said_window_pass">window= 需要另一个单像素通道，即 size=1x1 且只有一个输出 out highp uvec2（左下角）。%1$s 不是</string>
-	<string name="said_world_start">在世界中，输出须以与其尺寸相同的着色器开始，由它按 origin 绘制新区域，而 %1$s 不是：它需要 size=\"%2$s\"</string>
+	<string name="said_world_start">在世界中，输出须以与其尺寸相同的着色器开始，由它按 windowOrigin 绘制新区域，而 %1$s 不是：它需要 size=\"%2$s\"</string>
 	<string name="said_world_full">世界在内存中保留 %1$s MB：最早离开的部分会被遗忘</string>
 	<string name="said_world_no_room">这部手机的可用空间不足 1 GB，因此窗口不再进入新的区域；已知的部分会保留</string>
 	<string name="said_world_not_read">世界的一部分现在无法读取，因此窗口会等待；这部分保持上次写入时的样子</string>

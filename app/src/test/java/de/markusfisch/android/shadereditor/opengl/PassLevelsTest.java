@@ -29,7 +29,7 @@ public class PassLevelsTest {
 			"#pragma se input self frame=previous",
 			"uniform sampler2D old;");
 	private static final String CLOCK = lines(
-			"uniform int level;",
+			"uniform int mipLevel;",
 			"uniform highp int frame;",
 			"uniform vec2 resolution;");
 
@@ -40,7 +40,7 @@ public class PassLevelsTest {
 				levels(draws.subList(4, 8)));
 		for (int i = 0; i < 8; ++i) {
 			var uniforms = draws.get(i).uniforms();
-			assertEquals(i % 4, uniforms.get("level")[0], 0f);
+			assertEquals(i % 4, uniforms.get("mipLevel")[0], 0f);
 			// All levels of a frame are one draw of the pass.
 			assertEquals(i / 4, uniforms.get("frame")[0], 0f);
 		}
@@ -294,7 +294,7 @@ public class PassLevelsTest {
 	public void aSamplerNamedAsAValueIsReadAsTheInputItIs() {
 		var engine = new FakeEngine(prepare(
 				"main.frag", lines("#pragma se input \"a.frag\"",
-						"uniform sampler2D level;",
+						"uniform sampler2D mipLevel;",
 						"#pragma se input \"b.frag\"",
 						"uniform sampler2D time;", MAIN),
 				"a.frag", MAIN, "b.frag", MAIN), 3);
@@ -302,10 +302,10 @@ public class PassLevelsTest {
 		engine.draw(0);
 		assertEquals(List.of(), engine.diagnostics);
 		var main = engine.draws("main.frag").get(0);
-		assertFalse(main.uniforms().containsKey("level"));
+		assertFalse(main.uniforms().containsKey("mipLevel"));
 		assertFalse(main.uniforms().containsKey("time"));
 		assertEquals(engine.draws("a.frag").get(0).target(), (int) main
-				.units().get(engine.unit("main.frag", "level")));
+				.units().get(engine.unit("main.frag", "mipLevel")));
 		assertEquals(engine.draws("b.frag").get(0).target(), (int) main
 				.units().get(engine.unit("main.frag", "time")));
 	}

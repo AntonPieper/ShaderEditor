@@ -1425,7 +1425,7 @@ public final class ShaderEngine {
 			return;
 		}
 		var frame = inputs.capture(draw, now, fTimeMax);
-		frame.soundSample = sound.heard(draw, soundSeconds(frame));
+		frame.soundPosition = sound.heard(draw, soundSeconds(frame));
 		// Once for every program the frame draws.
 		sources.update(now);
 		// Not where something was asked for until here, which this frame may
@@ -1790,7 +1790,7 @@ public final class ShaderEngine {
 		// The state may remember fingers: the files that ask begin again.
 		skipLists();
 		var frame = inputs.capture(Playback.Draw.AGAIN, now, fTimeMax);
-		frame.soundSample = state.sample;
+		frame.soundPosition = state.sample;
 		sources.update(now);
 		if (!build.resume(renderPipeline, builtins, frame, state, all)) {
 			drop();

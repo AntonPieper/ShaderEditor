@@ -27,7 +27,7 @@ final class SensorList implements ListSource {
 	@NonNull
 	static Change change(@NonNull String word) {
 		return switch (word) {
-			case "rawLight", "rawProximity", "rawPressure" -> Change.SENSED;
+			case "lightReadings", "proximityReadings", "pressureReadings" -> Change.SENSED;
 			default -> Change.TOLD;
 		};
 	}

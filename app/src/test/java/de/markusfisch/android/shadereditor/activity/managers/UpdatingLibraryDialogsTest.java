@@ -207,7 +207,7 @@ public class UpdatingLibraryDialogsTest {
 			LibraryUpdateSheet.show(activity, new LibraryUpdate.Compared(COPY,
 					ProjectPath.of("spectrum"), compared.manifest(),
 					compared.take(), compared.put(),
-					"shadereditor/spectrum@" + had, "shadereditor/spectrum@5",
+					"shadereditor/spectrum@" + had, "shadereditor/spectrum@6",
 					Set.of(), null, false, null, false), "Sunset",
 					new OnApply() {
 				@Override

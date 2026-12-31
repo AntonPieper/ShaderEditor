@@ -498,7 +498,6 @@ public final class SaidWords {
 			case SENSOR_LINE -> R.string.said_sensor_line;
 			case SAMPLES_LINE -> R.string.said_samples_line;
 			case LIST_SIZES -> R.string.said_list_sizes;
-			case OLD_WORD -> R.string.said_old_word;
 			case ONE_ROW -> R.string.said_one_row;
 			case FILTER_BOTH -> R.string.said_filter_both;
 			case INPUT_NEEDS -> R.string.said_input_needs;

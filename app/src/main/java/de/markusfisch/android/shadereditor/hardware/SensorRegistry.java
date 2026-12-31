@@ -117,13 +117,13 @@ public interface SensorRegistry {
 			// Android's name for the sensor of a word.
 			private static String type(String word) {
 				return switch (word) {
-					case "rawAccelerometer" ->
+					case "accelerometerReadings" ->
 							Sensor.STRING_TYPE_ACCELEROMETER;
-					case "rawGyroscope" -> Sensor.STRING_TYPE_GYROSCOPE;
-					case "rawMagnetic" -> Sensor.STRING_TYPE_MAGNETIC_FIELD;
-					case "rawLight" -> Sensor.STRING_TYPE_LIGHT;
-					case "rawPressure" -> Sensor.STRING_TYPE_PRESSURE;
-					case "rawProximity" -> Sensor.STRING_TYPE_PROXIMITY;
+					case "gyroscopeReadings" -> Sensor.STRING_TYPE_GYROSCOPE;
+					case "magneticReadings" -> Sensor.STRING_TYPE_MAGNETIC_FIELD;
+					case "lightReadings" -> Sensor.STRING_TYPE_LIGHT;
+					case "pressureReadings" -> Sensor.STRING_TYPE_PRESSURE;
+					case "proximityReadings" -> Sensor.STRING_TYPE_PROXIMITY;
 					default -> null;
 				};
 			}

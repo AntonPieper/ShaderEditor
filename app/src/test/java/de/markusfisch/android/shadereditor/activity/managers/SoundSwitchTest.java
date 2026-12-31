@@ -803,7 +803,7 @@ public class SoundSwitchTest {
 	public void aShaderThatOnlyListensShowsNothingOfASound()
 			throws IOException {
 		add("Listens/main.frag", """
-				#pragma se input rawMicrophone
+				#pragma se input microphoneSamples
 				uniform sampler2D mic;
 				uniform float micAmplitude;
 				void main() {
@@ -811,7 +811,7 @@ public class SoundSwitchTest {
 				}
 				""");
 		add("Plays/main.frag", """
-				#pragma se input rawPlayback
+				#pragma se input playbackSamples
 				uniform sampler2D played;
 				void main() {
 					gl_FragColor = texture2D(played, vec2(0.0));

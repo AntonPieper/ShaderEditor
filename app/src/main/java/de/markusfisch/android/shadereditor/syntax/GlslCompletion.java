@@ -36,7 +36,7 @@ public final class GlslCompletion {
 			"if", "vec4", "abs", "const", "int", "max", "sin", "step", "highp",
 			"mediump", "gl_FragColor", "time", "length", "fract", "floor",
 			"texture2D", "dot", "exp", "sampler2D", "cos", "for", "distance",
-			"clamp", "level", "pointerCount", "frame", "mod", "pointers",
+			"clamp", "pointerCount", "frame", "mod", "pointers",
 			"touch", "break", "pow", "backbuffer", "log", "sqrt", "atan",
 			"mat2");
 

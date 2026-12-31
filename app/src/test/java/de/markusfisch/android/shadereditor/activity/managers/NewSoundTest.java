@@ -150,7 +150,7 @@ public class NewSoundTest extends DrawerOnScreen {
 	@Test
 	public void unsavedTextStaysAndAMicrophoneIsNoHindrance()
 			throws Exception {
-		open("Meins.frag", "uniform sampler2D rawMicrophone;\n" + SHADER);
+		open("Meins.frag", "uniform sampler2D microphoneSamples;\n" + SHADER);
 		open().getProject().document(open().getPath())
 				.replace(0, 0, Text.of("// new\n"));
 		tapRow("New sound");

@@ -35,15 +35,16 @@ public class PresetUniformAdapterTest {
 		}
 		assertEquals(expected, names);
 		assertEquals(List.of(
+				"accelerometerReadings[32]",
 				"backbuffer",
 				"battery",
 				"cameraAddent",
 				"cameraBack",
-				"cameraBackCount",
+				"cameraBackFrameCount",
 				"cameraFront",
-				"cameraFrontCount",
+				"cameraFrontFrameCount",
 				"cameraOrientation",
-				"covered",
+				"coveredEdges",
 				"date",
 				"daytime",
 				"frame",
@@ -51,56 +52,78 @@ public class PresetUniformAdapterTest {
 				"ftime",
 				"gravity",
 				"gyroscope",
+				"gyroscopeReadings[32]",
 				"inclination",
 				"inclinationMatrix",
 				"lastNotificationTime",
-				"level",
 				"light",
+				"lightReadings[32]",
 				"linear",
-				"locked",
 				"magnetic",
+				"magneticReadings[32]",
 				"mediaVolume",
 				"micAmplitude",
+				"microphoneSamples",
+				"mipLevel",
 				"mouse",
-				"moved",
 				"nightMode",
 				"notificationCount",
 				"notificationEvents[32]",
 				"offset",
 				"orientation",
-				"origin",
+				"pictureResolution",
+				"playbackSamples",
 				"pointerCount",
 				"pointers[10]",
 				"powerConnected",
 				"pressure",
+				"pressureReadings[32]",
 				"proximity",
-				"rawAccelerometer[32]",
-				"rawGyroscope[32]",
-				"rawLight[32]",
-				"rawMagnetic[32]",
-				"rawMicrophone",
-				"rawPlayback",
-				"rawPressure[32]",
-				"rawProximity[32]",
-				"rawSound",
-				"rawTouches[32]",
+				"proximityReadings[32]",
 				"resolution",
 				"rotationMatrix",
 				"rotationVector",
 				"runtime",
-				"screen",
+				"screenLocked",
 				"screenTurn",
 				"second",
+				"soundPosition",
 				"soundRate",
-				"soundSample",
+				"soundSamples",
 				"startRandom",
 				"subsecond",
 				"time",
 				"timeDelta",
 				"touch",
+				"touchEvents[32]",
 				"touchStart",
 				"utcOffset",
-				"wallpaper"), names);
+				"wallpaperMode",
+				"windowMoved",
+				"windowOrigin"), names);
+	}
+
+	@Test
+	public void eachListAndRowOfSamplesHasItsCount() {
+		var counted = new ArrayList<>(ListWords.LISTS);
+		counted.addAll(ListWords.SAMPLES);
+		var counts = new ArrayList<String>();
+		for (var name : counted) {
+			counts.add(ListWords.countOf(name));
+		}
+		assertEquals(List.of(
+				"touchEventCount",
+				"accelerometerReadingCount",
+				"gyroscopeReadingCount",
+				"magneticReadingCount",
+				"lightReadingCount",
+				"pressureReadingCount",
+				"proximityReadingCount",
+				"notificationEventCount",
+				"microphoneSampleCount",
+				"playbackSampleCount",
+				"soundSampleCount"),
+				counts);
 	}
 
 	@Test
@@ -108,7 +131,7 @@ public class PresetUniformAdapterTest {
 		assertUniform("backbuffer", "sampler2D", R.string.previous_frame);
 		assertUniform("cameraBack", "samplerExternalOES", R.string.camera_back);
 		assertUniform("mouse", "vec2", R.string.normalized_touch_position);
-		assertUniform("origin", "highp ivec2", R.string.world_origin);
+		assertUniform("windowOrigin", "highp ivec2", R.string.world_origin);
 		assertUniform("pointers[10]", "vec3", R.string.positions_of_touches);
 		assertUniform("rotationMatrix", "mat3", R.string.device_rotation_matrix);
 		assertUniform("time", "float", R.string.time_in_seconds_since_load);
