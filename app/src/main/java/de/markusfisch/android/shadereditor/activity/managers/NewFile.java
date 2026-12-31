@@ -217,8 +217,8 @@ final class NewFile {
 					ShaderLanguage.PASS);
 			made[0] = ProjectPath.of(folder != null
 					? folder + "/" + name : name);
-			return files.write(made[0], template.getBytes(
-					StandardCharsets.UTF_8), null);
+			return files.write(made[0], NewVertex.or(made[0], files,
+					template).getBytes(StandardCharsets.UTF_8), null);
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
 				cannotHere(untitled, refused.said());
@@ -330,7 +330,8 @@ final class NewFile {
 				? new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 						context.getString(R.string.nav_cannot_open_file))
 				: files.write(path, NewPass.of(path.toString(), pass.toString(),
-						text).getBytes(StandardCharsets.UTF_8), null);
+						text, NewVertex.versionBeside(path, files))
+						.getBytes(StandardCharsets.UTF_8), null);
 	}
 
 	// A shader in the library's root is copied from the one chosen as

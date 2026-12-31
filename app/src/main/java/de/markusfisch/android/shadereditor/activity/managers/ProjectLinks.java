@@ -19,7 +19,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -30,7 +29,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
-import de.markusfisch.android.shadereditor.editor.NewVertex;
+import de.markusfisch.android.shadereditor.editor.NewText;
 import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
@@ -638,18 +637,17 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	@Override
-	public void create(@NonNull ProjectPath path, boolean include) {
+	public void create(@NonNull HostCompletion.Missing missing) {
 		OpenProject open = project;
 		if (open == null) {
 			return;
 		}
+		ProjectPath path = missing.path();
 		holds.projects().change(open.id(), files -> {
 			byte[] bytes;
 			try {
-				bytes = NewVertex.or(path, files, include
-						? guard(path.getFileName())
-						: Resources.loadRawResource(context,
-						R.raw.new_shader))
+				bytes = NewText.of(missing, files,
+						Resources.loadRawResource(context, R.raw.new_shader))
 						.getBytes(StandardCharsets.UTF_8);
 			} catch (IOException e) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
@@ -665,19 +663,6 @@ final class ProjectLinks implements FileLinks {
 				open.refresh(read -> host.made());
 			}
 		});
-	}
-
-	// Read once however often it is included.
-	@NonNull
-	static String guard(@NonNull String name) {
-		StringBuilder macro = new StringBuilder();
-		for (char c : name.toUpperCase(Locale.ROOT).toCharArray()) {
-			macro.append(c < 128 && Character.isLetterOrDigit(c) ? c : '_');
-		}
-		if (Character.isDigit(macro.charAt(0))) {
-			macro.insert(0, '_');
-		}
-		return "#ifndef " + macro + "\n#define " + macro + "\n\n#endif\n";
 	}
 
 	@Override

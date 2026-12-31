@@ -617,8 +617,6 @@ public record Said(Kind kind, List<Object> values) {
 		SOUND_MIC("A sound cannot read micAmplitude: the microphone would " +
 				"hear it; read it in a pass of the picture"),
 		SOUND_CAMERA("A sound cannot read the camera, remove %1$s"),
-		INPUT_UNUSED("%1$s has an input but the shader does not use it, so " +
-				"nothing is bound to it"),
 		NOT_A_STRIP("%1$s is %2$s, but a samplerCube reads a strip of six " +
 				"square faces, six times as wide as high"),
 		IMAGE_TOO_LARGE("%1$s is %2$s, larger than %3$s, the largest texture " +
@@ -1033,9 +1031,7 @@ public record Said(Kind kind, List<Object> values) {
 				"shader of %2$s"),
 		SAYS_NO_DRAW("%1$s does not say what it draws: add %2$s points " +
 				"vertices=1000 blend=add"),
-		NEEDS_BLEND("Without blend= a later version draws what is nearer " +
-				"over what is behind; this one needs blend=add or " +
-				"blend=mix"),
+		NEEDS_BLEND("Write blend=add or blend=mix in this line"),
 		BLEND_WHOLE("blend=%1$s into whole numbers is not possible"),
 		BLEND_FLOAT("blend=%1$s into a 32-bit float target is not possible; " +
 				"write format=%2$s in %3$s"),

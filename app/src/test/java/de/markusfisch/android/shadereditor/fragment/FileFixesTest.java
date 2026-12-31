@@ -172,7 +172,9 @@ public class FileFixesTest {
 									false)) : List.of();
 					case "missingLibrary" -> library[0];
 					case "bringLibrary", "create" -> {
-						asked.add(method.getName() + " " + args[0]);
+						asked.add(method.getName() + " " + (args[0]
+								instanceof HostCompletion.Missing missing
+								? missing.path() : args[0]));
 						yield null;
 					}
 					default -> null;

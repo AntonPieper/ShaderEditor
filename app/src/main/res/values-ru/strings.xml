@@ -1846,7 +1846,6 @@
 	<string name="said_tiles_too_many">Пикселей в %1$s: %2$s, и здесь каждый из них плитка: не больше %3$s, уменьшите через size= или scale=</string>
 	<string name="said_sound_mic">Звук не может читать micAmplitude: микрофон услышал бы его; читайте в проходе картинки</string>
 	<string name="said_sound_camera">Звук не может читать камеру, уберите %1$s</string>
-	<string name="said_input_unused">У %1$s есть вход, но шейдер его не использует, поэтому к нему ничего не привязано</string>
 	<string name="said_not_a_strip">%1$s имеет размер %2$s, а samplerCube читает полосу из шести квадратных граней, в шесть раз шире высоты</string>
 	<string name="said_image_too_large">%1$s имеет размер %2$s, больше %3$s, наибольшей текстуры этого устройства</string>
 	<string name="said_faces_too_large">У %1$s грани %2$s, больше %3$s, наибольшей грани кубической карты этого устройства</string>
@@ -2035,7 +2034,7 @@
 	<string name="said_loop_in_fragment">Цикл прохода задаётся в его фрагментном шейдере, перенесите эту строку в %1$s</string>
 	<string name="said_not_vertex">не определяет %1$s и не может быть вершинным шейдером %2$s</string>
 	<string name="said_says_no_draw">%1$s не говорит, что рисует: добавьте %2$s points vertices=1000 blend=add</string>
-	<string name="said_needs_blend">Без blend= одна из следующих версий будет рисовать ближнее поверх дальнего; этой нужно blend=add или blend=mix</string>
+	<string name="said_needs_blend">Напишите в этой строке blend=add или blend=mix</string>
 	<string name="said_blend_whole">blend=%1$s в целые числа невозможен</string>
 	<string name="said_blend_float">blend=%1$s в цель 32-bit float невозможен; напишите format=%2$s в %3$s</string>
 	<string name="said_not_sound_shader">%1$s не шейдер; назовите тот, что пишет отсчёт в каждый пиксель</string>
