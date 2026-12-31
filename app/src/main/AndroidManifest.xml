@@ -267,6 +267,13 @@
 			android:name=".activity.PreferencesActivity"
 			android:label="@string/settings"
 			android:exported="true"/>
+		<!-- What Android opens as the wallpaper's settings (xml/wallpaper).
+			-->
+		<activity
+			android:name=".activity.WallpaperControlsActivity"
+			android:enabled="@bool/project_mode"
+			android:label="@string/wallpaper"
+			android:exported="true"/>
 		<activity
 			android:name=".activity.AddUniformActivity"
 			android:label="@string/add_uniform"

@@ -21,6 +21,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -84,6 +85,8 @@ public final class ControlPanel extends LinearLayout {
 	private Drawable background;
 	// Values set here, not by a person.
 	private boolean showing;
+	@StringRes
+	private int authorSaid = R.string.controls_author;
 	private boolean dragging;
 	// The row whose colour opened or closed, to be in sight once laid out.
 	@Nullable
@@ -125,6 +128,14 @@ public final class ControlPanel extends LinearLayout {
 					bars.bottom);
 			return insets;
 		});
+	}
+
+	/**
+	 * How TalkBack says the value a row goes back to, where that is not
+	 * the author's.
+	 */
+	public void setAuthorSaid(@StringRes int text) {
+		authorSaid = text;
 	}
 
 	/** Never above the top of view, as the toolbar above it. */
@@ -469,7 +480,7 @@ public final class ControlPanel extends LinearLayout {
 			} else if (slider != null) {
 				slider.setValue(position(control, value[0]));
 				String authors = getContext().getString(
-						R.string.controls_author, said(control, position(
+						authorSaid, said(control, position(
 								control, control.author().get(0))));
 				slider.say(spoken(control, value[0], changed, authors),
 						control.name() + (changed ? ", " + authors : ""));

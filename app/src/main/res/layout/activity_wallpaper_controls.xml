@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The wallpaper, and over it the controls of its shader. -->
+<FrameLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent">
+
+	<de.markusfisch.android.shadereditor.widget.ShaderView
+		android:id="@+id/preview"
+		android:layout_width="match_parent"
+		android:layout_height="match_parent" />
+
+	<LinearLayout
+		android:id="@+id/main_layout"
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:orientation="vertical">
+
+		<androidx.appcompat.widget.Toolbar
+			android:id="@+id/toolbar"
+			style="@style/Widget.ShaderEditor.Toolbar"
+			android:tag="covers"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:background="@color/se_level_bar"
+			android:theme="@style/ThemeOverlay.Material3.ActionBar" />
+
+		<FrameLayout
+			android:id="@+id/content_frame"
+			android:layout_width="match_parent"
+			android:layout_height="0dp"
+			android:layout_weight="1" />
+	</LinearLayout>
+
+	<!-- The panel measures itself by the parent of its frame. -->
+	<FrameLayout
+		android:layout_width="match_parent"
+		android:layout_height="match_parent">
+
+		<include layout="@layout/control_panel" />
+	</FrameLayout>
+</FrameLayout>
