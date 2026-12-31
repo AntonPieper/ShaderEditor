@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.hardware;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
@@ -29,6 +30,16 @@ public class LoudspeakerTest {
 					AudioManager.class));
 	private final Loudspeaker loudspeaker = new Loudspeaker(
 			RuntimeEnvironment.getApplication());
+
+	// Android 6 fills all of it, later ones only what gaps ask for.
+	@Test
+	@Config(sdk = 23)
+	public void aPatientOneHoldsFourTimesAsMuch() {
+		var speaker = loudspeaker.open(lost::add);
+		var patient = loudspeaker.patient().open(lost::add);
+		assertNotEquals(0, speaker.buffer());
+		assertEquals(4 * speaker.buffer(), patient.buffer());
+	}
 
 	// A call has it, or an app that shares it with none.
 	@Test
