@@ -3,11 +3,13 @@ package de.markusfisch.android.shadereditor.widget;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.SurfaceTexture;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
+import android.util.Log;
 import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
@@ -33,6 +35,7 @@ import javax.microedition.khronos.egl.EGL10;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.egl.EGLContext;
 import javax.microedition.khronos.egl.EGLDisplay;
+import javax.microedition.khronos.egl.EGLSurface;
 import javax.microedition.khronos.opengles.GL10;
 
 import de.markusfisch.android.shadereditor.database.Database;
@@ -124,6 +127,8 @@ public class ShaderView extends GLSurfaceView {
 	private boolean held;
 	// While one frame is drawn out of sight.
 	private boolean still;
+	// During warmUp(). Written while the GL thread is paused.
+	private volatile boolean warming;
 	// What moves over it gets the time its frames take.
 	private boolean yields;
 	// Frames a second, 0 for as fast as the screen: what the user chose,
@@ -253,8 +258,28 @@ public class ShaderView extends GLSurfaceView {
 		}
 	}
 
+	/**
+	 * While paused, make what was set last ready to draw, on a surface nobody
+	 * sees, and pause again; see ShaderEngine.warmUp().
+	 */
+	public void warmUp() {
+		if (!warming && !resumed && engine.isCold()) {
+			warming = true;
+			super.onResume();
+		}
+	}
+
+	/** Leave it where it is; warmUp() or onResume() goes on. */
+	public void endWarmUp() {
+		if (warming) {
+			super.onPause();
+			warming = false;
+		}
+	}
+
 	@Override
 	public void onPause() {
+		endWarmUp();
 		endFilm();
 		// Queued events run before the GL thread pauses, while the last
 		// frame is still there.
@@ -388,6 +413,7 @@ public class ShaderView extends GLSurfaceView {
 
 	@Override
 	public void onResume() {
+		endWarmUp();
 		endStill();
 		super.onResume();
 		resumed = true;
@@ -818,8 +844,8 @@ public class ShaderView extends GLSurfaceView {
 
 	private void applyRenderMode() {
 		int limit = limit();
-		super.setRenderMode(renderMode(stopped(), limit, requestedRenderMode,
-				rests));
+		super.setRenderMode(renderMode(stopped() || !resumed, limit,
+				requestedRenderMode, rests));
 		if (rests && isPlaying()) {
 			return;
 		}
@@ -974,10 +1000,14 @@ public class ShaderView extends GLSurfaceView {
 		// Nothing on the screen is hidden behind anything: no depth buffer.
 		setEGLConfigChooser(false);
 		setEGLContextFactory(new ContextFactory());
+		setEGLWindowSurfaceFactory(new SurfaceFactory());
 		// Programs take seconds to compile: they stay while the view is
 		// paused, unless the system takes the context (onContextCreated).
 		setPreserveEGLContextOnPause(true);
 		setRenderer(new Renderer() {
+			private int warmWidth;
+			private int warmHeight;
+
 			@Override
 			public void onSurfaceCreated(GL10 gl, EGLConfig config) {
 				if (contextVersion > 0) {
@@ -987,12 +1017,26 @@ public class ShaderView extends GLSurfaceView {
 
 			@Override
 			public void onSurfaceChanged(GL10 gl, int width, int height) {
-				engine.onSurfaceChanged(width, height);
+				if (warming) {
+					warmWidth = width;
+					warmHeight = height;
+				} else {
+					engine.onSurfaceChanged(width, height);
+				}
 			}
 
 			@Override
 			public void onDrawFrame(GL10 gl) {
-				engine.drawFrame();
+				if (!warming) {
+					engine.drawFrame();
+				} else if (engine.warmUp(warmWidth, warmHeight)) {
+					// Unless something else is set until then.
+					main.post(() -> {
+						if (!engine.isCold()) {
+							endWarmUp();
+						}
+					});
+				}
 			}
 		});
 		setRenderMode(renderMode);
@@ -1012,6 +1056,42 @@ public class ShaderView extends GLSurfaceView {
 				main.post(() -> drawAt(at));
 			}
 		});
+	}
+
+	// GL thread. As GLSurfaceView's own, but during warmUp(), as the picture
+	// in front has the holder's surface.
+	private class SurfaceFactory implements
+			GLSurfaceView.EGLWindowSurfaceFactory {
+		@Nullable
+		private SurfaceTexture unseen;
+
+		@Override
+		public EGLSurface createWindowSurface(EGL10 egl, EGLDisplay display,
+				EGLConfig config, Object window) {
+			if (warming) {
+				unseen = new SurfaceTexture(0);
+				unseen.setDefaultBufferSize(1, 1);
+				window = unseen;
+			}
+			try {
+				return egl.eglCreateWindowSurface(display, config, window,
+						null);
+			} catch (IllegalArgumentException e) {
+				// It went and nobody was told yet; GLSurfaceView knows null.
+				Log.e("ShaderView", "eglCreateWindowSurface", e);
+				return null;
+			}
+		}
+
+		@Override
+		public void destroySurface(EGL10 egl, EGLDisplay display,
+				EGLSurface surface) {
+			egl.eglDestroySurface(display, surface);
+			if (unseen != null) {
+				unseen.release();
+				unseen = null;
+			}
+		}
 	}
 
 	private class ContextFactory implements GLSurfaceView.EGLContextFactory {

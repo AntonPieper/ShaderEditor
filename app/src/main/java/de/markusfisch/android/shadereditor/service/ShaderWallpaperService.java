@@ -203,6 +203,7 @@ public class ShaderWallpaperService extends WallpaperService {
 					colors != null && view != null) {
 				colors.take(view.getEngine(), shader);
 			}
+			lock.warmUp();
 		}
 
 		@Override
@@ -221,6 +222,7 @@ public class ShaderWallpaperService extends WallpaperService {
 			} else {
 				this.visible = false;
 				pauseFront();
+				each(ShaderView::endWarmUp);
 				lifecycle.setCurrentState(Lifecycle.State.CREATED);
 			}
 		}
@@ -322,6 +324,7 @@ public class ShaderWallpaperService extends WallpaperService {
 
 		private void setRenderMode(int renderMode) {
 			each(view -> view.setRenderMode(renderMode));
+			lock.warmUp();
 		}
 
 		@Nullable
@@ -425,12 +428,32 @@ public class ShaderWallpaperService extends WallpaperService {
 				if (view == null || watch == null) {
 					return false;
 				}
-				int screens = Build.VERSION.SDK_INT >=
-						Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-						? getWallpaperFlags() : 0;
+				int screens = screens();
 				return screens == WallpaperManager.FLAG_LOCK ||
 						screens != WallpaperManager.FLAG_SYSTEM &&
 								watch.isLocked();
+			}
+
+			private int screens() {
+				return Build.VERSION.SDK_INT >=
+						Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+						? getWallpaperFlags() : 0;
+			}
+
+			// Once the picture in front stands, the other is made ready beside
+			// it, so that the first change compiles nothing either. Not to
+			// save power, nor where this engine never changes.
+			void warmUp() {
+				int screens = screens();
+				if (view == null || !visible || front.getEngine().isCold() ||
+						screens == WallpaperManager.FLAG_LOCK ||
+						screens == WallpaperManager.FLAG_SYSTEM ||
+						BatteryLevelReceiver.renderMode() ==
+								ShaderView.RENDERMODE_WHEN_DIRTY) {
+					return;
+				}
+				(front == view ? ShaderWallpaperEngine.this.view : view)
+						.warmUp();
 			}
 
 			void drop() {
@@ -487,6 +510,7 @@ public class ShaderWallpaperService extends WallpaperService {
 			@Override
 			public void onShaderSet(@NonNull String shader) {
 				choose();
+				warmUp();
 			}
 
 			@Override
@@ -535,7 +559,10 @@ public class ShaderWallpaperService extends WallpaperService {
 					// GL thread.
 					@Override
 					public void onSettled(int request, boolean drew) {
-						mainHandler.post(() -> loader.settled(request, drew));
+						mainHandler.post(() -> {
+							loader.settled(request, drew);
+							lock.warmUp();
+						});
 					}
 				});
 				onPause();

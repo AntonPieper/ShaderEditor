@@ -321,6 +321,25 @@ public class PausedSourcesTest {
 		assertEquals(1, open());
 	}
 
+	// Also at another size, where a camera is opened anew.
+	@Test
+	public void madeReadyOutOfSightNothingOpens() throws InterruptedException {
+		run(CAMERA);
+		cameras.get(0).arrive();
+		engine.onHidden();
+		engine.setPlan(prepare("main.frag", BOTH), 1f, "other", null);
+		while (!engine.warmUp(4, 8)) {
+			Thread.yield();
+		}
+		assertEquals(0, open());
+		assertEquals(1, cameras.size());
+		assertEquals(0, microphone.opened);
+		engine.onSurfaceChanged(4, 8);
+		engine.drawFrame();
+		assertEquals(1, open());
+		microphone.awaitRead();
+	}
+
 	// The permissions are given in the settings, or for a wallpaper in the
 	// app: what was said of them goes, and the microphone is heard.
 	@Test

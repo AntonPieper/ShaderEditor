@@ -93,7 +93,7 @@ public class LastingEngineTest {
 	}
 
 	// The constructors of the SDK that tests compile with only throw.
-	private static <T> T made(Class<T> type) {
+	static <T> T made(Class<T> type) {
 		try {
 			Class<?> maker = Class.forName("sun.misc.Unsafe");
 			Field only = maker.getDeclaredField("theUnsafe");
