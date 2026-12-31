@@ -336,6 +336,13 @@ public final class InsertTexture {
 				"\nuniform sampler2D " + name + ";", name);
 	}
 
+	/** As above for an image that is the strip of a cubemap (SPEC 4). */
+	public static Lines ofCube(String text, String edited, String image) {
+		Lines flat = of(text, edited, image);
+		return new Lines(flat.statement().replace("\nuniform sampler2D ",
+				"\nuniform samplerCube "), flat.name());
+	}
+
 	/**
 	 * statement, directive lines then a declaration of a copy of the
 	 * app, with the sampler named as {@link #name} says for text, the
