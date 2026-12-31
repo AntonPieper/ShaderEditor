@@ -13,6 +13,9 @@ public final class ListWords {
 	public static final String TOUCHES = "touchEvents";
 	/** The notifications that come and go, and the count of those rows. */
 	public static final String NOTIFICATIONS = "notificationEvents";
+	/** What the cameras measured with each picture. */
+	public static final List<String> CAMERAS = List.of(
+			"cameraBackExposures", "cameraFrontExposures");
 	/** Which sensors there are; a host knows what each is to its device. */
 	public static final List<String> SENSORS = List.of("accelerometerReadings",
 			"gyroscopeReadings", "gyroscopeUncalibratedReadings", "magneticReadings",
@@ -30,6 +33,7 @@ public final class ListWords {
 		lists.add(TOUCHES);
 		lists.addAll(SENSORS);
 		lists.add(NOTIFICATIONS);
+		lists.addAll(CAMERAS);
 		LISTS = List.copyOf(lists);
 	}
 

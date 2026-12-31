@@ -217,7 +217,9 @@ final class ActiveBuiltins {
 				weather = null;
 			}
 			for (var ask : passes.get(i).asks) {
-				var sensor = ask.isTouches() || !build.draws(i) ? null
+				// Of a camera its own source says what is wrong.
+				var sensor = ask.isTouches() || !build.draws(i) ||
+						ListWords.CAMERAS.contains(ask.what()) ? null
 						: sources.get(ListSource.key(ask.what()));
 				if (ListWords.NOTIFICATIONS.equals(ask.what())) {
 					if (sensor != null && sensor.readings().isMissing()) {
