@@ -14,15 +14,25 @@ import android.os.CancellationSignal;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 // A song decoded by Android, out of the bytes of its file.
 public final class SongDecoder implements Song {
+	// Its bytes from the beginning, beside what the extractor reads.
+	private interface Opened {
+		@NonNull
+		InputStream open() throws IOException;
+	}
+
 	private static final long WAIT_MICROS = 10000;
 	// Since Android 7 in MediaFormat, and since Android 12 in AudioFormat.
 	private static final String PCM_ENCODING = "pcm-encoding";
@@ -40,6 +50,10 @@ public final class SongDecoder implements Song {
 	private MediaCodec codec;
 	private MediaFormat track;
 	private long micros;
+	private Opened file;
+	// The times of the first sample the codec got, and of the last.
+	private long first = Long.MAX_VALUE;
+	private long last;
 	private int rate;
 	private int channels;
 	private int encoding;
@@ -59,7 +73,9 @@ public final class SongDecoder implements Song {
 
 	@NonNull
 	public static Song open(@NonNull byte[] file) throws Unplayable {
-		return open(file, null);
+		var song = open(file, null);
+		song.file = () -> new ByteArrayInputStream(file);
+		return song;
 	}
 
 	/**
@@ -75,7 +91,15 @@ public final class SongDecoder implements Song {
 			if (file == null || file.getLength() < 0) {
 				throw new IOException("no file");
 			}
-			return open(null, file);
+			var song = open(null, file);
+			song.file = () -> {
+				var in = context.getContentResolver().openInputStream(uri);
+				if (in == null) {
+					throw new FileNotFoundException();
+				}
+				return in;
+			};
+			return song;
 		}
 	}
 
@@ -218,30 +242,54 @@ public final class SongDecoder implements Song {
 
 	@Override
 	public long micros() {
-		return count(new CancellationSignal());
+		try {
+			return known(new CancellationSignal());
+		} catch (IOException e) {
+			throw new IllegalStateException(e.getMessage(), e);
+		}
 	}
 
 	/**
 	 * As micros(), until signal: where the storage is slow, this takes long.
-	 * Decodes nothing.
+	 * What does not say its length is counted through by Android here, a call
+	 * for each frame. Decodes nothing.
 	 */
-	public long count(@NonNull CancellationSignal signal) {
+	public long count(@NonNull CancellationSignal signal) throws IOException {
 		signal.throwIfCanceled();
-		if (micros > 0 && !MediaFormat.MIMETYPE_AUDIO_MPEG.equals(
-				track.getString(MediaFormat.KEY_MIME))) {
-			return micros;
-		}
+		long known = known(signal);
 		long before = 0;
-		long last = 0;
 		long at;
-		while ((at = extractor.getSampleTime()) >= 0) {
+		long last = 0;
+		while (known == 0 && (at = extractor.getSampleTime()) >= 0) {
 			signal.throwIfCanceled();
 			before = last;
 			last = at;
 			extractor.advance();
 		}
 		// The last frame is as long as the one before it.
-		return last > 0 ? 2 * last - before : micros;
+		return known + 2 * last - before;
+	}
+
+	private long known(@NonNull CancellationSignal signal)
+			throws IOException {
+		if (MediaFormat.MIMETYPE_AUDIO_MPEG.equals(
+				track.getString(MediaFormat.KEY_MIME))) {
+			try (var in = new BufferedInputStream(file.open(), 1 << 16)) {
+				long counted = Mp3Frames.micros(in, signal);
+				if (counted > 0) {
+					return counted;
+				}
+			}
+		}
+		return micros;
+	}
+
+	/**
+	 * How far into the file it was read, as its times are: they may begin
+	 * late, or before 0 with what the decoder leaves out.
+	 */
+	public long reached() {
+		return last - Math.min(0, first);
 	}
 
 	@Override
@@ -290,8 +338,12 @@ public final class SongDecoder implements Song {
 			int size = extractor.readSampleData(codec.getInputBuffer(index), 0);
 			begun = true;
 			fed = size < 0;
+			if (!fed) {
+				last = extractor.getSampleTime();
+				first = Math.min(first, last);
+			}
 			codec.queueInputBuffer(index, 0, Math.max(0, size),
-					fed ? 0 : extractor.getSampleTime(),
+					fed ? 0 : last,
 					fed ? MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
 			extractor.advance();
 		}

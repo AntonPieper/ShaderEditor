@@ -87,6 +87,8 @@ public record SmallerSong(@NonNull Uri uri, @NonNull String name, long micros,
 			long micros = song.count(signal);
 			return new SmallerSong(uri, name, micros, FRAME_BYTES +
 					Math.min(micros, MOST_MICROS) * BYTES / 1000000);
+		} catch (IOException e) {
+			throw notRead(name, e);
 		} finally {
 			song.close();
 		}
@@ -104,12 +106,17 @@ public record SmallerSong(@NonNull Uri uri, @NonNull String name, long micros,
 					: Said.of(Said.Kind.SONG_NO_CODEC, name, e.codec), e);
 		} catch (IOException | SecurityException |
 				IllegalArgumentException e) {
-			throw new Failed(Said.of(Said.Kind.NOT_READ_SAYS, name,
-					Said.caught(e)), e);
+			throw notRead(name, e);
 		} catch (IllegalStateException e) {
 			// Others hold the decoder.
 			throw new Failed(Said.of(Said.Kind.SONG_NOT_SMALLER), e);
 		}
+	}
+
+	@NonNull
+	private static Failed notRead(@NonNull String name, @NonNull Exception e) {
+		return new Failed(Said.of(Said.Kind.NOT_READ_SAYS, name,
+				Said.caught(e)), e);
 	}
 
 	@NonNull
@@ -213,10 +220,12 @@ public record SmallerSong(@NonNull Uri uri, @NonNull String name, long micros,
 			}
 		}
 		// A storage that is gone, and a file that was cut off, end like a
-		// song that is over.
-		if (made.pairs < (whole - LOOSE_MICROS) / 1e6 * RATE) {
+		// song that is over. One whose times begin late, or whose beginning
+		// the decoder leaves out, gives less than it was read.
+		long read = Math.max(song.reached(), made.pairs * 1000000 / RATE);
+		if (made.pairs < MOST_PAIRS && read < whole - LOOSE_MICROS) {
 			throw new Failed(Said.of(Said.Kind.SONG_BREAKS_OFF, name,
-					time(made.pairs / RATE), time(micros / 1000000)), null);
+					time(read / 1000000), time(micros / 1000000)), null);
 		}
 		if (made.pairs == 0) {
 			throw new Failed(Said.of(Said.Kind.SONG_NO_SOUND, name), null);

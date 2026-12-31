@@ -42,6 +42,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.hardware.Mp3FramesTest;
 import de.markusfisch.android.shadereditor.hardware.SongDecoder;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -65,6 +66,8 @@ public class SmallerSongTest {
 	private static long said;
 	private static long frames;
 	private static long furthest;
+	// Where the time of the first frame is.
+	private static long shift;
 	private static int kept;
 	private static CancellationSignal cancels;
 
@@ -78,7 +81,7 @@ public class SmallerSongTest {
 		@Override
 		protected void setDataSource(FileDescriptor file, long offset,
 				long length) {
-			assertEquals(9, length);
+			assertTrue(length > 0);
 			if (cancels != null) {
 				cancels.cancel();
 			}
@@ -114,7 +117,7 @@ public class SmallerSongTest {
 
 		@Implementation
 		protected long getSampleTime() {
-			return at < frames ? at * SECOND / rate : -1;
+			return at < frames ? shift + at * SECOND / rate : -1;
 		}
 
 		@Implementation
@@ -171,6 +174,7 @@ public class SmallerSongTest {
 		Files.write(file.toPath(), new byte[9]);
 		uri = Uri.fromFile(file);
 		furthest = 0;
+		shift = 0;
 		kept = 1;
 		cancels = null;
 		song(44100, 2, AudioFormat.ENCODING_PCM_16BIT, 44100);
@@ -316,44 +320,96 @@ public class SmallerSongTest {
 		assertEquals(100, (int) told.get(told.size() - 1));
 	}
 
-	private static void mp3(double header, int seconds) {
+	// The guess of Android, and what the file has.
+	private void mp3(double header, int seconds) throws Exception {
 		song(8000, 1, 2, seconds * 8000L);
 		type = "audio/mpeg";
 		said = Math.round(header * SECOND);
+		Files.write(new File(uri.getPath()).toPath(),
+				Mp3FramesTest.frames(seconds * 1000 / 72));
 	}
 
 	// The engine asks for micros() (SongMaker.begin), the dialog here.
 	private void assertLasts(int seconds, boolean tooLong) throws Exception {
-		var song = SongDecoder.open(app, uri, signal);
-		assertEquals(seconds * SECOND, song.micros());
-		song.close();
 		assertEquals(seconds * SECOND, ask().micros());
 		assertEquals(tooLong, ask().isTooLong());
+		var song = SongDecoder.open(Files.readAllBytes(
+				new File(uri.getPath()).toPath()));
+		assertEquals(seconds * SECOND, song.micros());
+		song.close();
+		// Android takes a call for each frame, two seconds for 15 MB.
+		assertEquals(0, furthest);
 	}
 
 	// Android takes the first frame's bitrate for that of all.
 	@Test
 	public void anMp3IsAsLongAsItsFrames() throws Exception {
-		mp3(1200, 240);
-		assertLasts(240, false);
-		assertEquals(240 * 16250 + 5000, ask().bytes());
+		mp3(1200, 252);
+		assertLasts(252, false);
+		assertEquals(252 * 16250 + 5000, ask().bytes());
 		mp3(900.02, 900);
 		assertLasts(900, false);
 		mp3(600, 7200);
 		assertLasts(7200, true);
-		// As is what says nothing of its length.
-		mp3(0, 60);
-		type = "audio/raw";
-		assertLasts(60, false);
+	}
+
+	@Test
+	public void whatDoesNotSayItsLengthIsCounted() throws Exception {
+		song(8000, 1, 2, 60 * 8000);
+		said = 0;
+		assertEquals(60 * SECOND, ask().micros());
+	}
+
+	// An OGG cut out of a longer one: its header has the end, and its times
+	// are those of the longer one.
+	@Test
+	public void aSongWhoseTimesBeginLateIsWhole() throws Exception {
+		song(8000, 1, 2, 20 * 8000);
+		shift = 600 * SECOND;
+		said = 620 * SECOND;
+		assertEquals(20 * 48000 * 4, make().length(), 4096);
+		// Cut off.
+		said = 660 * SECOND;
+		assertBreaksOff("10:19", "11:00");
+	}
+
+	// An M4A with an edit list: its header has all there is, its times begin
+	// before 0, and the decoder leaves out what is before it.
+	@Test
+	public void aSongWhoseBeginningIsLeftOutIsWhole() throws Exception {
+		song(8000, 1, 2, 60 * 8000);
+		shift = -40 * SECOND;
+		leavesOut(40 * 8000);
+		assertEquals(20 * 48000 * 4, make().length(), 4096);
+		// Cut off.
+		frames = 50 * 8000;
+		leavesOut(40 * 8000);
+		assertBreaksOff("00:49", "01:00");
+	}
+
+	private static void leavesOut(int frames) {
+		int[] left = {2 * frames};
+		ShadowMediaCodec.addDecoder("audio/raw",
+				new ShadowMediaCodec.CodecConfig(16384, 16384, (in, out) -> {
+					int skip = Math.min(left[0], in.remaining());
+					left[0] -= skip;
+					in.position(in.position() + skip);
+					out.put(in);
+				}));
+	}
+
+	private void assertBreaksOff(String read, String whole) {
+		var said = assertThrows(SmallerSong.Failed.class,
+				() -> ask().make(app, told::add, signal)).said;
+		assertEquals(Said.of(Said.Kind.SONG_BREAKS_OFF, "Night drive.wav",
+				read, whole), said);
 	}
 
 	@Test
 	public void aSourceThatBreaksOffIsNotASuccess() throws Exception {
 		song(8000, 1, 2, 60 * 8000);
 		frames = 20 * 8000;
-		var said = assertThrows(SmallerSong.Failed.class, this::make).said;
-		assertEquals(Said.of(Said.Kind.SONG_BREAKS_OFF, "Night drive.wav",
-				"00:20", "01:00"), said);
+		assertBreaksOff("00:20", "01:00");
 		assertNothingStays();
 		// What a decoder leaves out is no break.
 		frames = 59 * 8000 + 4000;
