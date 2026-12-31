@@ -66,6 +66,8 @@ public class Preferences {
 	public static final String PENDING_CRASH_BUILD = "pending_crash_build";
 	public static final String HELD_FILE = "held_file";
 	public static final String OUT_OF_MEMORY_FILE = "out_of_memory_file";
+	public static final String WEATHER_SERVER = "weather_server";
+	public static final String OPEN_METEO = "https://api.open-meteo.com";
 	private static final String CONTROLS_KEPT = "controls_kept";
 	private static final String SOUND_KNOWN = "sound_known";
 	private static final String FULL_SCREEN_BAR_CALLED =
@@ -649,6 +651,12 @@ public class Preferences {
 		showExtraKeys = !showExtraKeys;
 		preferences.edit().putBoolean(SHOW_EXTRA_KEYS, this.showExtraKeys).apply();
 		return showExtraKeys;
+	}
+
+	// Any thread: asked for each forecast.
+	@NonNull
+	public String getWeatherServer() {
+		return preferences.getString(WEATHER_SERVER, OPEN_METEO);
 	}
 
 	private void putString(String key, String value) {

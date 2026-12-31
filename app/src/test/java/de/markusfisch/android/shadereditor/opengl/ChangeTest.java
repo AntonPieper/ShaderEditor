@@ -35,6 +35,10 @@ public class ChangeTest {
 			Change.PICTURE_SECOND, Set.of("second"),
 			Change.CLOCK_SECOND, Set.of("daytime", "mediaVolume",
 					"utcOffset"),
+			Change.CLOCK_MINUTE, Set.of("location", "weatherAge",
+					"weatherTemperature", "weatherRain", "weatherSnow",
+					"weatherCloudCover", "weatherWind", "weatherVisibility",
+					"weatherThunder"),
 			Change.TOUCH, Set.of("touch", "touchStart", "mouse",
 					"pointerCount", "pointers"),
 			Change.OFFSET, Set.of("offset"),
@@ -92,6 +96,14 @@ public class ChangeTest {
 		assertNext(NOW + 600 * MILLI, Change.CLOCK_SECOND,
 				Change.PICTURE_SECOND);
 		assertNext(NOW, Change.ALWAYS, Change.CLOCK_SECOND);
+	}
+
+	@Test
+	public void aMinuteEndsWithTheWalls() {
+		assertEquals(NOW + 1 * MILLI, Change.next(
+				Set.of(Change.CLOCK_MINUTE), NOW, 0, 1_800_000_059_999L, 1));
+		assertEquals(NOW + 60000 * MILLI, Change.next(
+				Set.of(Change.CLOCK_MINUTE), NOW, 0, 1_800_000_060_000L, 1));
 	}
 
 	// Just turned, the next second is a whole one away, and it is never due

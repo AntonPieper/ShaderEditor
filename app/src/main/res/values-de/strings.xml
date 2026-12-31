@@ -195,6 +195,15 @@
 	<string name="is_wallpaper">Ob der Shader als Live-Hintergrund läuft: 1 oder 0</string>
 	<string name="utc_offset">Sekunden, die die Ortszeit vor UTC liegt, Sommerzeit eingerechnet</string>
 	<string name="lock_screen">1, solange der Sperrbildschirm angezeigt wird, sonst 0</string>
+	<string name="weather_age">Sekunden, seit das Wetter hier abgefragt wurde; -1, solange es keins gibt</string>
+	<string name="weather_temperature">Lufttemperatur in °C; 15 ohne Wetter</string>
+	<string name="weather_rain">Regen in mm pro Stunde; über 10 ist stark</string>
+	<string name="weather_snow">Schnee in mm Wasser pro Stunde; 1 mm sind 0,7 cm Schnee</string>
+	<string name="weather_cloud_cover">Wolken, von 0 klar bis 1 bedeckt</string>
+	<string name="weather_wind">Wind in m/s, wohin er weht: x Osten, y Norden</string>
+	<string name="weather_visibility">Sichtweite in Metern; unter 1000 ist Nebel</string>
+	<string name="weather_thunder">1 bei Gewitter, sonst 0</string>
+	<string name="location">Der Ort des Wetters: x Breite, y Länge in Grad, auf ein Zehntel; z 1, wenn einer gesetzt ist, sonst 0. Ein Screenshot kann ihn zeigen</string>
 	<string name="covered">Pixel des Bildes, über denen etwas liegt: links, unten, rechts, oben</string>
 	<string name="media_volume_level">Medienlautstärke von 0.0 bis 1.0</string>
 	<string name="microphone_amplitude">Pegel am Mikrofon von 0.0 bis 1.0</string>

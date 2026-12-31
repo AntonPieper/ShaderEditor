@@ -265,6 +265,8 @@ public final class Site {
 	private static final long ZIP_LIMIT = 16L << 20;
 	// Android's default would name the phone's model; nothing else is sent.
 	static final String USER_AGENT = "ShaderEditor";
+	// What every browser begins with.
+	private static final String ANYBODY = "Mozilla/5.0";
 	// A library with all it needs: far more than any does.
 	private static final int LIBRARIES = 50;
 
@@ -348,6 +350,19 @@ public final class Site {
 	public Request get(URI url, Kind kind, Done done) {
 		return share(url.toString(), f -> fetch(url, kind, f),
 				(got, failure) -> done.done((Got) got, failure));
+	}
+
+	/**
+	 * What an address below the root answers now, at most limit bytes, on
+	 * the caller's thread. Nothing is kept, and the app is not named.
+	 */
+	public byte[] answer(URI url, int limit) throws Failure {
+		Download d = download(url, limit, null, new Flight(""), ANYBODY);
+		if (d.status != 200) {
+			throw new Failure(Failure.Why.STATUS, d.status,
+					"the server answered " + d.status, null, false);
+		}
+		return d.bytes;
 	}
 
 	/**
@@ -862,6 +877,11 @@ public final class Site {
 	// are failures here.
 	private Download download(URI url, int limit, String etag, Flight abort)
 			throws Failure {
+		return download(url, limit, etag, abort, USER_AGENT);
+	}
+
+	private Download download(URI url, int limit, String etag, Flight abort,
+			String agent) throws Failure {
 		URI current = url;
 		for (int hops = 0; hops <= REDIRECTS; ++hops) {
 			if (abort.aborted) {
@@ -878,7 +898,7 @@ public final class Site {
 				c.setInstanceFollowRedirects(false);
 				c.setConnectTimeout(TIMEOUT_MS);
 				c.setReadTimeout(TIMEOUT_MS);
-				c.setRequestProperty("User-Agent", USER_AGENT);
+				c.setRequestProperty("User-Agent", agent);
 				if (etag != null && !etag.isEmpty()) {
 					c.setRequestProperty("If-None-Match", etag);
 				}

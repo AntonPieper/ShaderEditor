@@ -14,7 +14,7 @@ interface UniformSource {
 		}
 	}
 
-	// A source of a builtin with Change.TOLD or SENSED calls
+	// A source of a builtin with Change.TOLD, SENSED or CLOCK_MINUTE calls
 	// sources.changed() for every new value it has for update().
 	void start(@NonNull EngineHost host, @NonNull UniformSources sources);
 

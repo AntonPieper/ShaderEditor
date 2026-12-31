@@ -59,6 +59,7 @@ public class PresetUniformAdapterTest {
 				"light",
 				"lightReadings[32]",
 				"linear",
+				"location",
 				"magnetic",
 				"magneticReadings[32]",
 				"mediaVolume",
@@ -99,6 +100,14 @@ public class PresetUniformAdapterTest {
 				"touchStart",
 				"utcOffset",
 				"wallpaperMode",
+				"weatherAge",
+				"weatherCloudCover",
+				"weatherRain",
+				"weatherSnow",
+				"weatherTemperature",
+				"weatherThunder",
+				"weatherVisibility",
+				"weatherWind",
 				"windowMoved",
 				"windowOrigin"), names);
 	}

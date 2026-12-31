@@ -196,6 +196,15 @@
 	<string name="is_wallpaper">Чи працює шейдер як живі шпалери: 1 або 0</string>
 	<string name="utc_offset">На скільки секунд місцевий час випереджає UTC, з урахуванням літнього часу</string>
 	<string name="lock_screen">1, доки показано екран блокування, інакше 0</string>
+	<string name="weather_age">Секунди від відповіді про погоду; -1, доки її немає</string>
+	<string name="weather_temperature">Температура повітря в °C; 15 без погоди</string>
+	<string name="weather_rain">Дощ у мм за годину; понад 10 — сильний</string>
+	<string name="weather_snow">Сніг у мм води за годину; 1 мм — це 0,7 см снігу</string>
+	<string name="weather_cloud_cover">Хмарність, від 0 (ясно) до 1 (похмуро)</string>
+	<string name="weather_wind">Вітер у м/с, куди він дме: x на схід, y на північ</string>
+	<string name="weather_visibility">Видимість у метрах; менше 1000 — туман</string>
+	<string name="weather_thunder">1 під час грози, інакше 0</string>
+	<string name="location">Місце, для якого погода: x широта, y довгота в градусах, до десятої; z 1, якщо його задано, інакше 0. Його може видати знімок екрана</string>
 	<string name="covered">Пікселі зображення, поверх яких щось лежить: ліворуч, знизу, праворуч, зверху</string>
 	<string name="media_volume_level">Рівень гучності медіа від 0,0 до 1,0</string>
 	<string name="microphone_amplitude">Амплітуда вхідного сигналу мікрофона від 0,0 до 1,0</string>

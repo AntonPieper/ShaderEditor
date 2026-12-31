@@ -188,6 +188,15 @@
 	<string name="is_wallpaper">着色器是否作为动态壁纸运行：1 或 0</string>
 	<string name="utc_offset">本地时间比 UTC 快的秒数，包含夏令时</string>
 	<string name="lock_screen">锁屏界面显示时为 1，否则为 0</string>
+	<string name="weather_age">获得此处天气以来的秒数；没有天气时为 -1</string>
+	<string name="weather_temperature">气温，单位 °C；没有天气时为 15</string>
+	<string name="weather_rain">降雨，毫米/小时；超过 10 为大雨</string>
+	<string name="weather_snow">降雪，折合水的毫米/小时；1 毫米相当于 0.7 厘米雪</string>
+	<string name="weather_cloud_cover">云量，从 0 晴朗到 1 阴天</string>
+	<string name="weather_wind">风，单位 m/s，吹去的方向：x 向东，y 向北</string>
+	<string name="weather_visibility">能见度，单位米；低于 1000 为雾</string>
+	<string name="weather_thunder">雷暴时为 1，否则为 0</string>
+	<string name="location">天气所属的地点：x 纬度，y 经度，单位为度，精确到十分之一；已设置时 z 为 1，否则为 0。截图可能会显示它</string>
 	<string name="covered">画面中被遮挡的像素：左、下、右、上</string>
 	<string name="media_volume_level">媒体音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麦克风输入振幅 (0.0 到 1.0)</string>

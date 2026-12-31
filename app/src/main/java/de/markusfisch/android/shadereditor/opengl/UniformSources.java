@@ -308,7 +308,7 @@ final class UniformSources {
 		changed(Change.TOLD);
 	}
 
-	// change: TOLD, or SENSED for what a hand moves in front of.
+	// change: TOLD, SENSED for what a hand moves in front of, or CLOCK_MINUTE.
 	void changed(@NonNull Change change) {
 		var told = onChange;
 		if (told != null) {

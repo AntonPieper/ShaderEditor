@@ -97,6 +97,18 @@ this number has none), `w` the seconds since the row before. `uniform int
 notificationEventCount;` says how many rows there are, -1 without
 notification access. No text, title or app name is ever given.
 
+## How does a shader know the weather?
+
+In debug builds, once a place is set. `uniform float weatherRain;` and
+`weatherSnow` are millimetres an hour, `weatherTemperature` is in degrees Celsius,
+`weatherCloudCover` goes from 0 to 1, `uniform vec2 weatherWind;` is in metres a
+second and points where it blows to, `uniform highp float weatherVisibility;` is in
+metres, `uniform int weatherThunder;` is 1 in a thunderstorm. Without weather
+they read a dry, calm day of 15 degrees, and `uniform highp float weatherAge;` is
+-1. `uniform vec3 location;` is the latitude and longitude, with `z` 1 if a place
+is set. The weather comes from [Open-Meteo.com](https://open-meteo.com/)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
 ## How does a sound follow what the picture works out?
 
 In the file `#pragma se sound` names, write `#pragma se input "hero.frag"` and
