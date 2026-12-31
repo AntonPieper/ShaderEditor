@@ -45,8 +45,13 @@ public final class SoundRing {
 
 	// Writer only, for a source whose samples are pairs of left and right.
 	void appendPairs(@NonNull short[] pairs) {
+		appendPairs(pairs, pairs.length / 2);
+	}
+
+	// Writer only. The first count pairs.
+	void appendPairs(@NonNull short[] pairs, int count) {
 		long at = written;
-		for (int i = 0; i < pairs.length; i += 2) {
+		for (int i = 0; i < count * 2; i += 2) {
 			ring.set((int) (at++ % size),
 					(pairs[i] & 0xffff) | (pairs[i + 1] << 16));
 		}
@@ -63,6 +68,18 @@ public final class SoundRing {
 			left[i] = (short) pair / 32768f;
 			right[i] = (pair >> 16) / 32768f;
 		}
+	}
+
+	// Any thread. As newest() of a source of pairs that appends at most a
+	// block at a time.
+	public long newestPairs(@NonNull float[] left, @NonNull float[] right) {
+		long end;
+		do {
+			end = written;
+			copy(0, end, left, right);
+			// The writer may have reached the oldest place copied.
+		} while (written - end >= size - left.length - MicInputListener.BLOCK);
+		return end;
 	}
 
 	// Any thread. The newest target.length samples, -1 to 1, the newest

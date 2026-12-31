@@ -1818,6 +1818,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		// Once for the frame, whatever passes read them, an initial shader
 		// too.
 		update(HostDirective.MICROPHONE, builtins.microphone());
+		update(HostDirective.UNPROCESSED, builtins.unprocessed());
 		update(HostDirective.PLAYBACK, builtins.playback());
 		update(HostDirective.SOUND, own);
 		if (reset) {
@@ -2394,6 +2395,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			boolean paused) {
 		var pasts = Objects.requireNonNull(state.pasts());
 		update(HostDirective.MICROPHONE, builtins.microphone());
+		update(HostDirective.UNPROCESSED, builtins.unprocessed());
 		update(HostDirective.PLAYBACK, builtins.playback());
 		update(HostDirective.SOUND, own);
 		if (window != null && !window.goOn(state.window)) {

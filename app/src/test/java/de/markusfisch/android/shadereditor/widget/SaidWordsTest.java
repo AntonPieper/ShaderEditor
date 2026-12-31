@@ -175,7 +175,7 @@ public class SaidWordsTest {
 
 	// As many as the kind with the most takes.
 	private static Object[] values() {
-		return new Object[]{"Q1x", "Q2x", "Q3x", "Q4x", "Q5x", "Q6x"};
+		return new Object[]{"Q1x", "Q2x", "Q3x", "Q4x", "Q5x", "Q6x", "Q7x"};
 	}
 
 	private static Context context() {

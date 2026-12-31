@@ -17,6 +17,7 @@ import de.markusfisch.android.shadereditor.hardware.Song;
 import de.markusfisch.android.shadereditor.hardware.SongDecoder;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
+import de.markusfisch.android.shadereditor.hardware.UnprocessedMicrophone;
 
 public interface EngineHost {
 	@NonNull
@@ -35,6 +36,12 @@ public interface EngineHost {
 	@NonNull
 	default MicInputListener.Opener microphone() {
 		return MicInputListener.device(context());
+	}
+
+	// The same without Android's processing, read where hasMicrophone().
+	@NonNull
+	default MicInputListener.Opener unprocessedMicrophone() {
+		return new UnprocessedMicrophone(context());
 	}
 
 	// What the phone plays, read where hasPlayback().

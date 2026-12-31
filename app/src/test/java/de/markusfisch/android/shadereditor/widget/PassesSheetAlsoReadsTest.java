@@ -10,6 +10,8 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.android.material.chip.Chip;
+
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -25,6 +27,7 @@ import java.util.Map;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
@@ -59,6 +62,10 @@ public class PassesSheetAlsoReadsTest {
 
 	// The open sheet of a shader that includes count files.
 	private ViewGroup open(int count) {
+		return open(PASSES, count);
+	}
+
+	private ViewGroup open(RunningPasses passes, int count) {
 		var controller = screens.build(AppCompatActivity.class);
 		activity = controller.get();
 		activity.setTheme(R.style.Theme_ShaderEditor);
@@ -73,7 +80,7 @@ public class PassesSheetAlsoReadsTest {
 					ProjectPath.of("part" + i + ".glsl"), false));
 		}
 		new PassesSheet(activity,
-				fake(PassesSheet.Engine.class, Map.of("passes", PASSES)),
+				fake(PassesSheet.Engine.class, Map.of("passes", passes)),
 				fake(PassesSheet.Code.class, Map.of()),
 				fake(PassesSheet.Line.class, Map.of()),
 				fake(PassesSheet.Host.class, Map.of("reads", reads))).toggle();
@@ -84,6 +91,36 @@ public class PassesSheetAlsoReadsTest {
 	private static String name(View row) {
 		return ((TextView) row.findViewById(R.id.navigation_name)).getText()
 				.toString();
+	}
+
+	@Test
+	public void theTwoMicrophonesHaveTwoNames() {
+		// The chips stand under the pass that is looked at.
+		open(new RunningPasses(List.of(new RunningPasses.Row(
+				ProjectPath.of("heard.frag"), RunningPasses.Kind.PASS, false,
+				true, List.of(), List.of(),
+				List.of(HostDirective.MICROPHONE, HostDirective.UNPROCESSED),
+				null, List.of(), new RunningPasses.SizeLine(
+						ProjectPath.of("heard.frag"), 1, false, 1, 0, 0),
+				0, 1, List.of(), null, 0, null, false),
+				PASSES.rows().get(0))), 0);
+		ViewGroup list = activity.findViewById(R.id.passes_list);
+		list.getChildAt(0).performClick();
+		ShadowLooper.idleMainLooper();
+		var names = new ArrayList<String>();
+		collect(list.getChildAt(0).findViewById(R.id.pass_reads), names);
+		assertEquals(List.of(activity.getString(R.string.passes_microphone),
+				activity.getString(R.string.passes_unprocessed)), names);
+	}
+
+	private static void collect(View view, List<String> names) {
+		if (view instanceof Chip chip) {
+			names.add(chip.getText().toString());
+		} else if (view instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				collect(group.getChildAt(i), names);
+			}
+		}
 	}
 
 	// A heading, six files, and the row that shows the others.

@@ -94,10 +94,13 @@ final class AskedUniforms {
 			boolean playback = HostDirective.PLAYBACK.equals(word);
 			String name = ListWords.countOf(input.uniform());
 			// A builtin of that name stays what it is.
-			if ((playback || HostDirective.MICROPHONE.equals(word)) &&
+			boolean unprocessed = HostDirective.UNPROCESSED.equals(word);
+			if ((playback || unprocessed ||
+					HostDirective.MICROPHONE.equals(word)) &&
 					reflected.containsKey(name) && !has(table, name)) {
 				table.add(counted(name, playback
 						? SystemSources.Microphone.PLAYBACK
+						: unprocessed ? SystemSources.Microphone.UNPROCESSED
 						: SystemSources.Microphone.KEY, SoundTexture.SIZE));
 			}
 		}

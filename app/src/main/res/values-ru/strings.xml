@@ -753,6 +753,7 @@
 	<string name="docs_name">Имя</string>
 	<string name="docs_microphone_kind">Источник входа</string>
 	<string name="docs_microphone">Последние 2048 отсчётов микрофона в одной строке, самый новый справа, от -1 до 1, одинаково в красном и зелёном. Запись идёт, только если её читает проход.</string>
+	<string name="docs_microphone_unprocessed">То же с микрофонов без обработки Android: левый в красном, правый в зелёном, одинаковы, если микрофон один. Счётчик равен -1, если на телефоне нет такого источника или он его не отдаёт.</string>
 	<string name="docs_playback">Последние 2048 отсчётов того, что воспроизводит телефон, из всех приложений, в одном ряду, новейшие справа, от -1 до 1, одинаково в красном и зелёном. Android спрашивает разрешение на микрофон; микрофон не используется и ничего не записывается.</string>
 	<string name="docs_touches">Касания с прошлой отрисовки этого файла, сначала старые: x и y в пикселях, z 4 × палец + действие (0 отменено, 1 появился, 2 на экране, 3 убран), w секунды после предыдущей строки. Строка после последней имеет w = -1. touchEventCount сообщает число строк.</string>
 	<string name="docs_list">Все показания датчика с прошлой отрисовки этого файла, сначала старые: x, y, z и в w секунды после предыдущей строки. Строка после последней имеет w = -1. Счётчик равен -1, если на устройстве нет такого датчика.</string>
@@ -931,6 +932,7 @@
 	<string name="passes_starts_from">Начинает с</string>
 	<string name="passes_reads">Читает</string>
 	<string name="passes_microphone">Микрофон</string>
+	<string name="passes_unprocessed">Микрофон без обработки</string>
 	<string name="passes_playback">Воспроизведение</string>
 	<string name="playback_why">Этот шейдер читает то, что воспроизводит телефон. Для этого Android спрашивает разрешение на микрофон: оно одно на оба источника; чтобы читать то, что играет телефон, микрофон не нужен, и ничего не записывается.</string>
 	<string name="passes_sound">Звук</string>
@@ -1943,7 +1945,7 @@
 	<string name="said_no_command">#pragma se нужна команда: напишите #pragma se input, pass, output, loop, control, draw или sound</string>
 	<string name="said_unknown_command">Неизвестная команда se %1$s, есть только #pragma se input, pass, output, loop, control, draw и sound</string>
 	<string name="said_path_unclosed">У пути нет закрывающей кавычки</string>
-	<string name="said_unknown_source">Неизвестный источник %1$s в #pragma se input, слова: %2$s, %3$s, %4$s, %5$s и %6$s; файл пишется в кавычках, \"%1$s\"</string>
+	<string name="said_unknown_source">Неизвестный источник %1$s в #pragma se input, слова: %2$s, %3$s, %4$s, %5$s, %6$s и %7$s; файл пишется в кавычках, \"%1$s\"</string>
 	<string name="said_axes">axes=%1$s: напишите два из %2$s</string>
 	<string name="said_write_as_vec4">напишите так: uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s требует в следующей строке uniform vec4, а не \'%2$s\'</string>

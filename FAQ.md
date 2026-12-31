@@ -79,6 +79,11 @@ Each says how much is new since the file was drawn last: pictures of the
 camera, samples of the sound. It is 0 where nothing is new and -1 where there is no camera or microphone, or no permission. So a
 motion detector compares pictures only when a new one came.
 
+`microphoneUnprocessedSamples` (count `microphoneUnprocessedSampleCount`) are
+the microphones without Android's processing, left in `.r` and right in `.g`,
+at a level Android defines. Phones below Android 7 and many others have no such
+source: the count is -1 then, so a shader can fall back to `microphoneSamples`.
+
 ## How does a shader read every touch or sensor reading?
 
 Declare a list by its name, no line needed: `uniform vec4 touchEvents[32];`, or

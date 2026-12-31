@@ -189,7 +189,7 @@ public class UniformTableTest {
 		volume.level = 0.5f;
 		assertWritten("mediaVolume", volume, "float", 0.5f);
 
-		var mic = new SystemSources.Microphone(false);
+		var mic = new SystemSources.Microphone(false, false);
 		mic.recording = true;
 		mic.amplitude = 0.25f;
 		assertWritten("micAmplitude", mic, "float", 0.25f);
@@ -231,7 +231,7 @@ public class UniformTableTest {
 
 	@Test
 	public void micAmplitudeIsNotWrittenWithoutRecording() {
-		var mic = new SystemSources.Microphone(false);
+		var mic = new SystemSources.Microphone(false, false);
 		mic.amplitude = 0.25f;
 		RecordingOutput out = new RecordingOutput();
 		UniformTable.get("micAmplitude").write(frame(), mic, out);

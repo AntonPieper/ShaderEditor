@@ -40,7 +40,8 @@ public final class Tags {
 				"rotationMatrix orientation inclinationMatrix inclination " +
 				"accelerometerReadings gyroscopeReadings magneticReadings " +
 				"gyroscopeUncalibratedReadings magneticUncalibratedReadings");
-		reads("microphone", "micAmplitude microphoneSamples");
+		reads("microphone", "micAmplitude microphoneSamples " +
+				"microphoneUnprocessedSamples");
 		reads("camera", "cameraBack cameraFront cameraOrientation " +
 				"cameraAddent cameraBackExposures cameraFrontExposures");
 		reads("clock", "date daytime");

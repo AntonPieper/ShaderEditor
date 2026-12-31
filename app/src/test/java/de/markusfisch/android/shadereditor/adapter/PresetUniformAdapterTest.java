@@ -69,6 +69,7 @@ public class PresetUniformAdapterTest {
 				"mediaVolume",
 				"micAmplitude",
 				"microphoneSamples",
+				"microphoneUnprocessedSamples",
 				"mipLevel",
 				"mouse",
 				"nightMode",
@@ -139,7 +140,8 @@ public class PresetUniformAdapterTest {
 				"cameraFrontExposureCount",
 				"microphoneSampleCount",
 				"playbackSampleCount",
-				"soundSampleCount"),
+				"soundSampleCount",
+				"microphoneUnprocessedSampleCount"),
 				counts);
 	}
 

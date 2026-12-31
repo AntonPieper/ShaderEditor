@@ -366,6 +366,7 @@ public final class LibraryLooks {
 			for (RenderPlan.Input input : pass.inputs()) {
 				String word = input.source().word();
 				if (HostDirective.MICROPHONE.equals(word) ||
+						HostDirective.UNPROCESSED.equals(word) ||
 						HostDirective.PLAYBACK.equals(word)) {
 					return true;
 				}

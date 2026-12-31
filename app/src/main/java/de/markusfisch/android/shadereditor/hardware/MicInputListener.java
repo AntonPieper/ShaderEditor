@@ -11,6 +11,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
+import java.util.concurrent.CountDownLatch;
+
 // The microphone: reads of BLOCK samples into a ring, while somebody
 // wants them. It opens and ends on a thread of its own, so a frame never
 // waits for it, and opens again whenever register() says it may work.
@@ -40,9 +42,22 @@ public class MicInputListener extends AbstractListener {
 
 		// How many of the newest samples micAmplitude is the mean of.
 		int window();
+
+		// False where the phone has no such source: nothing is asked then.
+		default boolean supported() {
+			return true;
+		}
+
+		// Whether read() gives count pairs of left and right.
+		default boolean pairs() {
+			return false;
+		}
 	}
 
 	private final Opener opener;
+	// The microphone that has the right of way, or null.
+	@Nullable
+	private final MicInputListener first;
 	private final SoundRing ring;
 	private final float[] amplitude = new float[1];
 	// Written under this; volatile so that isRecording() may read the one
@@ -59,9 +74,17 @@ public class MicInputListener extends AbstractListener {
 	}
 
 	public MicInputListener(@NonNull Opener opener) {
+		this(opener, null);
+	}
+
+	// Beside first, it opens only while first records: which of the two
+	// gets the microphone never depends on which thread was quicker.
+	public MicInputListener(@NonNull Opener opener,
+			@Nullable MicInputListener first) {
 		// It is no sensor: nothing registers with a registry.
 		super(null, 1);
 		this.opener = opener;
+		this.first = first;
 		ring = new SoundRing(RING, opener.window());
 	}
 
@@ -134,7 +157,22 @@ public class MicInputListener extends AbstractListener {
 		return current != null && current.recording;
 	}
 
+	// Whether it records, once its newest try to open has ended.
+	private boolean awaitRecording() throws InterruptedException {
+		Reading current;
+		synchronized (this) {
+			current = reading;
+		}
+		if (current == null) {
+			return false;
+		}
+		current.tried.await();
+		return current.recording;
+	}
+
 	private final class Reading extends Thread {
+		// Down once it opened or gave up.
+		final CountDownLatch tried = new CountDownLatch(1);
 		// Let go of once joined, or every rest would keep the thread
 		// before it, and that the one before.
 		private Thread before;
@@ -149,23 +187,19 @@ public class MicInputListener extends AbstractListener {
 
 		@Override
 		public void run() {
+			Recorder recorder;
 			try {
-				if (before != null) {
-					// One writer at a time.
-					before.join();
-					before = null;
-				}
-			} catch (InterruptedException e) {
-				return;
+				recorder = open();
+				recording = recorder != null && on;
+			} finally {
+				tried.countDown();
 			}
-			var recorder = on ? opener.open() : null;
-			failed = on && recorder == null;
 			if (recorder == null) {
 				on = false;
 				return;
 			}
-			var block = new short[BLOCK];
-			recording = on;
+			boolean pairs = opener.pairs();
+			var block = new short[pairs ? BLOCK * 2 : BLOCK];
 			while (on) {
 				int read = recorder.read(block, BLOCK);
 				if (read < 0) {
@@ -173,7 +207,11 @@ public class MicInputListener extends AbstractListener {
 					break;
 				}
 				if (read > 0 && on) {
-					amplitude[0] = ring.append(block, read);
+					if (pairs) {
+						ring.appendPairs(block, read);
+					} else {
+						amplitude[0] = ring.append(block, read);
+					}
 					publish(amplitude);
 				}
 			}
@@ -181,6 +219,43 @@ public class MicInputListener extends AbstractListener {
 			recording = false;
 			recorder.stop();
 		}
+
+		// Null where it rests meanwhile, or nothing opens; then it failed.
+		@Nullable
+		private Recorder open() {
+			try {
+				if (before != null) {
+					// One writer at a time.
+					before.join();
+					before = null;
+				}
+				if (first != null && !first.awaitRecording()) {
+					failed = on;
+					return null;
+				}
+			} catch (InterruptedException e) {
+				return null;
+			}
+			var recorder = on ? opener.open() : null;
+			failed = on && recorder == null;
+			return recorder;
+		}
+	}
+
+	// Whether it records now; where not, it is released.
+	static boolean start(@NonNull AudioRecord audio) {
+		if (audio.getState() == AudioRecord.STATE_INITIALIZED) {
+			try {
+				audio.startRecording();
+			} catch (IllegalStateException e) {
+				// Another app may record; the state below says so.
+			}
+		}
+		if (audio.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+			audio.release();
+			return false;
+		}
+		return true;
 	}
 
 	private static final class Device implements Opener {
@@ -219,15 +294,7 @@ public class MicInputListener extends AbstractListener {
 			var audio = new AudioRecord(MediaRecorder.AudioSource.MIC, rate,
 					AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
 					bufferSize);
-			if (audio.getState() == AudioRecord.STATE_INITIALIZED) {
-				try {
-					audio.startRecording();
-				} catch (IllegalStateException e) {
-					// Another app may record; the state below says so.
-				}
-			}
-			if (audio.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
-				audio.release();
+			if (!start(audio)) {
 				return null;
 			}
 			return new Recorder() {

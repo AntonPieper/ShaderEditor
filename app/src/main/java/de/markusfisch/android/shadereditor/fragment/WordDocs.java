@@ -231,6 +231,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	public boolean has(@NonNull String word) {
 		return UNIFORMS.containsKey(word) ||
 				HostDirective.MICROPHONE.equals(word) ||
+				HostDirective.UNPROCESSED.equals(word) ||
 				HostDirective.SOUND.equals(word) ||
 				HostDirective.PLAYBACK.equals(word) ||
 				ListWords.LISTS.contains(word) ||
@@ -273,6 +274,11 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				host.field(word) == null) {
 			showSource(word, R.string.docs_microphone_kind,
 					R.string.docs_microphone,
+					"uniform highp sampler2D " + word + ";");
+		} else if (HostDirective.UNPROCESSED.equals(word) &&
+				host.field(word) == null) {
+			showSource(word, R.string.docs_microphone_kind,
+					R.string.docs_microphone_unprocessed,
 					"uniform highp sampler2D " + word + ";");
 		} else if (HostDirective.PLAYBACK.equals(word) &&
 				host.field(word) == null) {

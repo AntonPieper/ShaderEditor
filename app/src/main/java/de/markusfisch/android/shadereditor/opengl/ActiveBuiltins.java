@@ -189,6 +189,10 @@ final class ActiveBuiltins {
 		// shader that also reads micAmplitude asks for the microphone as
 		// one that uses it, before it asks for what the phone plays.
 		keys.addAll(inputs);
+		// Its count may stand before: it yields to the processed one.
+		if (keys.remove(SystemSources.Microphone.UNPROCESSED)) {
+			keys.add(SystemSources.Microphone.UNPROCESSED);
+		}
 		// Runs what these shaders read and stops what they do not.
 		sources.run(keys);
 		slots = new Slot[active.size()][];
@@ -240,6 +244,12 @@ final class ActiveBuiltins {
 		return sources.get(SystemSources.Microphone.PLAYBACK);
 	}
 
+	// Null unless a pass reads the unprocessed microphone.
+	@Nullable
+	SystemSources.Microphone unprocessed() {
+		return sources.get(SystemSources.Microphone.UNPROCESSED);
+	}
+
 	// Whether a pass reads the microphone or what other apps play, by what
 	// GL says is used, also where the source gives nothing.
 	boolean hearsRoom() {
@@ -247,7 +257,9 @@ final class ActiveBuiltins {
 	}
 
 	int heard() {
-		return (microphone() != null ? ShaderEngine.HEARS_MICROPHONE : 0) |
+		var bare = unprocessed();
+		return (microphone() != null || bare != null && !bare.absent
+				? ShaderEngine.HEARS_MICROPHONE : 0) |
 				(playback() != null ? ShaderEngine.HEARS_PLAYBACK : 0);
 	}
 
@@ -257,6 +269,10 @@ final class ActiveBuiltins {
 		var keys = new ArrayList<UniformSource.Key<?>>();
 		if (reads(build, HostDirective.MICROPHONE)) {
 			keys.add(SystemSources.Microphone.KEY);
+		}
+		// After the processed one, which it yields to.
+		if (reads(build, HostDirective.UNPROCESSED)) {
+			keys.add(SystemSources.Microphone.UNPROCESSED);
 		}
 		if (reads(build, HostDirective.PLAYBACK)) {
 			keys.add(SystemSources.Microphone.PLAYBACK);

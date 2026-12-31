@@ -394,12 +394,20 @@ final class SystemSources {
 	}
 
 	static final class Microphone implements Counted, SoundTexture.Samples {
-		static final Key<Microphone> KEY = () -> new Microphone(false);
+		static final Key<Microphone> KEY = () -> new Microphone(false, false);
 		// What the phone plays, the same samples from elsewhere.
-		static final Key<Microphone> PLAYBACK = () -> new Microphone(true);
+		static final Key<Microphone> PLAYBACK =
+				() -> new Microphone(true, false);
+		// The microphones as they are, left and right. It yields to KEY,
+		// which has to be started first where a shader reads both.
+		static final Key<Microphone> UNPROCESSED =
+				() -> new Microphone(false, true);
 
 		private final boolean playback;
+		private final boolean unprocessed;
 		boolean recording;
+		// The phone has no such source: nothing of the room comes from it.
+		boolean absent;
 		float amplitude;
 		// Samples appended, those of the texture where one was made.
 		private long total;
@@ -417,8 +425,9 @@ final class SystemSources {
 		// Whether it was said that the volume is 0, once each time it is.
 		private boolean toldVolume;
 
-		Microphone(boolean playback) {
+		Microphone(boolean playback, boolean unprocessed) {
 			this.playback = playback;
+			this.unprocessed = unprocessed;
 		}
 
 		// Without the permission, or while another app records, it tries
@@ -433,11 +442,20 @@ final class SystemSources {
 			if (!(playback ? host.hasPlayback() : host.hasMicrophone())) {
 				return;
 			}
-			var listener = new MicInputListener(
-					playback ? host.playback() : host.microphone());
+			var opener = playback ? host.playback()
+					: unprocessed ? host.unprocessedMicrophone()
+					: host.microphone();
+			if (!opener.supported()) {
+				absent = true;
+				return;
+			}
+			var processed = unprocessed ? sources.get(KEY) : null;
+			var first = processed != null ? processed.listener : null;
+			var listener = new MicInputListener(opener, first);
 			this.listener = listener;
 			sources.listening(listener);
-			if (!listener.register() && !(playback
+			// The processed one asked already, for both.
+			if (!listener.register() && first == null && !(playback
 					? host.onPlaybackPermissionNeeded(sources::allowed,
 							() -> denied = true)
 					: host.onPermissionNeeded(
@@ -510,18 +528,22 @@ final class SystemSources {
 			}
 		}
 
-		// From -1 to 1, the same left and right; silence where there is no
-		// listener.
+		// From -1 to 1, the same left and right but of the unprocessed one;
+		// silence where there is no listener.
 		@Override
 		public long newest(@NonNull float[] left, @NonNull float[] right) {
 			long taken = 0;
 			if (listener == null) {
 				Arrays.fill(left, 0f);
+				Arrays.fill(right, 0f);
+			} else if (unprocessed) {
+				taken = listener.ring().newestPairs(left, right);
+				total = taken;
 			} else {
 				taken = listener.ring().newest(left);
 				total = taken;
+				System.arraycopy(left, 0, right, 0, left.length);
 			}
-			System.arraycopy(left, 0, right, 0, left.length);
 			return taken;
 		}
 

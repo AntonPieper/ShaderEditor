@@ -175,6 +175,12 @@ public class SoundMakerTest {
 			return microphone();
 		}
 
+		@NonNull
+		@Override
+		public MicInputListener.Opener unprocessedMicrophone() {
+			return microphone();
+		}
+
 		// Counts what would open it.
 		@NonNull
 		@Override
@@ -1668,6 +1674,7 @@ public class SoundMakerTest {
 				lines("#pragma se input microphoneSamples filter=nearest",
 						"uniform sampler2D heard;"),
 				"uniform float micAmplitude;",
+				"uniform sampler2D microphoneUnprocessedSamples;",
 				// GLSL joins the lines, the text of neither says it.
 				"uniform float micAmp\\\nlitude;",
 				lines("#pragma se input \"far.frag\"",

@@ -686,6 +686,7 @@
 	<string name="docs_name">名稱</string>
 	<string name="docs_microphone_kind">輸入的來源</string>
 	<string name="docs_microphone">麥克風最新的 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。只有通道讀取時才會錄音。</string>
+	<string name="docs_microphone_unprocessed">同樣來自麥克風，但不經過 Android 的處理：左聲道在紅色中，右聲道在綠色中，只有一個時兩者相同。手機沒有這種來源或不提供時，計數為 -1。</string>
 	<string name="docs_playback">手機正在播放的聲音（來自所有應用程式）的最新 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。Android 會要求麥克風權限；麥克風不會被使用，也不會錄音。</string>
 	<string name="docs_touches">自上次繪製本檔案以來的觸控，最早的在前：x、y 為像素，z 為 4 × 手指 + 動作（0 取消，1 按下，2 停留，3 放開），w 為距上一列的秒數。最後一列之後那一列的 w = -1。touchEventCount 表示列數。</string>
 	<string name="docs_list">自上次繪製本檔案以來感測器的全部讀數，最早的在前：x、y、z，w 為距上一列的秒數。最後一列之後那一列的 w = -1。計數在裝置沒有該感測器時為 -1。</string>
@@ -843,6 +844,7 @@
 	<string name="passes_starts_from">起始自</string>
 	<string name="passes_reads">讀取</string>
 	<string name="passes_microphone">麥克風</string>
+	<string name="passes_unprocessed">未處理的麥克風</string>
 	<string name="passes_playback">播放中的聲音</string>
 	<string name="playback_why">此著色器讀取手機正在播放的聲音。為此 Android 會要求麥克風權限，因為兩者共用一個權限；讀取手機播放的聲音不使用麥克風，也不會錄音。</string>
 	<string name="passes_sound">聲音</string>
@@ -1807,7 +1809,7 @@
 	<string name="said_no_command">#pragma se 需要指令：請寫 #pragma se input、pass、output、loop、control、draw 或 sound</string>
 	<string name="said_unknown_command">未知指令 se %1$s，只有 #pragma se input、pass、output、loop、control、draw 和 sound</string>
 	<string name="said_path_unclosed">路徑缺少右引號</string>
-	<string name="said_unknown_source">#pragma se input 中的來源 %1$s 未知，可用的字有 %2$s、%3$s、%4$s、%5$s 和 %6$s；檔案請用引號括起，\"%1$s\"</string>
+	<string name="said_unknown_source">#pragma se input 中的來源 %1$s 未知，可用的字有 %2$s、%3$s、%4$s、%5$s、%6$s 和 %7$s；檔案請用引號括起，\"%1$s\"</string>
 	<string name="said_axes">axes=%1$s：請從 %2$s 中寫兩個</string>
 	<string name="said_write_as_vec4">請寫成：uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s 的下一行需要 uniform vec4，而不是 \'%2$s\'</string>

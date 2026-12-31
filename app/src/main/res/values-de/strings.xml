@@ -721,6 +721,7 @@
 	<string name="docs_name">Name</string>
 	<string name="docs_microphone_kind">Quelle eines Eingangs</string>
 	<string name="docs_microphone">Die neuesten 2048 Samples des Mikrofons in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Aufgenommen wird nur, wenn ein Pass es liest.</string>
+	<string name="docs_microphone_unprocessed">Dasselbe von den Mikrofonen ohne Androids Bearbeitung, links in Rot und rechts in Grün, gleich, wo es nur eines gibt. Die Anzahl ist -1, wo das Telefon keine solche Quelle hat oder sie nicht hergibt.</string>
 	<string name="docs_playback">Die neuesten 2048 Samples dessen, was das Handy spielt, von allen Apps, in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Android fragt nach der Mikrofon-Berechtigung; das Mikrofon wird nicht benutzt und nichts wird aufgenommen.</string>
 	<string name="docs_touches">Die Berührungen, seit diese Datei zuletzt gezeichnet wurde, die älteste zuerst: x und y in Pixeln, z 4 × Finger + was (0 weggenommen, 1 kommt, 2 ist da, 3 geht), w Sekunden seit der Zeile davor. Die Zeile nach der letzten hat w = -1. touchEventCount sagt, wie viele Zeilen es sind.</string>
 	<string name="docs_list">Alle Messwerte des Sensors, seit diese Datei zuletzt gezeichnet wurde, der älteste zuerst: x, y, z und in w die Sekunden seit der Zeile davor. Die Zeile nach der letzten hat w = -1. Die Anzahl ist -1, wenn das Gerät den Sensor nicht hat.</string>
@@ -885,6 +886,7 @@
 	<string name="passes_starts_from">Startet mit</string>
 	<string name="passes_reads">Liest</string>
 	<string name="passes_microphone">Mikrofon</string>
+	<string name="passes_unprocessed">Mikrofon (roh)</string>
 	<string name="passes_playback">Wiedergabe</string>
 	<string name="playback_why">Dieser Shader liest, was dein Handy spielt. Android fragt dafür nach dem Mikrofon, weil es für beides nur eine Berechtigung hat; was das Handy spielt, wird ohne Mikrofon gelesen, und nichts wird aufgenommen.</string>
 	<string name="passes_sound">Ton</string>
@@ -1865,7 +1867,7 @@
 	<string name="said_no_command">#pragma se braucht einen Befehl: schreib #pragma se input, pass, output, loop, control, draw oder sound</string>
 	<string name="said_unknown_command">Unbekannter Befehl se %1$s, es gibt nur #pragma se input, pass, output, loop, control, draw und sound</string>
 	<string name="said_path_unclosed">Beim Pfad fehlt das schließende Anführungszeichen</string>
-	<string name="said_unknown_source">Unbekannte Quelle %1$s in #pragma se input, die Wörter sind %2$s, %3$s, %4$s, %5$s und %6$s; eine Datei steht in Anführungszeichen, \"%1$s\"</string>
+	<string name="said_unknown_source">Unbekannte Quelle %1$s in #pragma se input, die Wörter sind %2$s, %3$s, %4$s, %5$s, %6$s und %7$s; eine Datei steht in Anführungszeichen, \"%1$s\"</string>
 	<string name="said_axes">axes=%1$s: Schreibe zwei von %2$s</string>
 	<string name="said_write_as_vec4">schreibe es so: uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s braucht in der nächsten Zeile ein uniform vec4, nicht \'%2$s\'</string>

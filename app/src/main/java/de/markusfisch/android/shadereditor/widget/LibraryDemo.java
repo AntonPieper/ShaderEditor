@@ -172,6 +172,7 @@ public final class LibraryDemo extends FrameLayout
 			for (RenderPlan.Input input : pass.inputs()) {
 				RenderPlan.Source source = input.source();
 				if (HostDirective.MICROPHONE.equals(source.word()) ||
+						HostDirective.UNPROCESSED.equals(source.word()) ||
 						HostDirective.PLAYBACK.equals(source.word()) ||
 						source.kind() == RenderPlan.Source.Kind.ENGINE &&
 								input.uniform().startsWith("camera")) {

@@ -2255,7 +2255,10 @@ public final class PassesSheet {
 									? R.string.passes_sound
 									: HostDirective.PLAYBACK.equals(word)
 											? R.string.passes_playback
-											: R.string.passes_microphone), 0);
+											: HostDirective.UNPROCESSED.equals(word)
+													? R.string.passes_unprocessed
+													: R.string.passes_microphone),
+							0);
 					read.setChipStrokeWidth(0f);
 					reads.add(read);
 				}

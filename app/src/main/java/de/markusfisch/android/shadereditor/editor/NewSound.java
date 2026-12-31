@@ -162,7 +162,8 @@ public final class NewSound {
 						HostDirective.PLAYBACK.equals(word)) {
 					return false;
 				}
-				hears |= HostDirective.MICROPHONE.equals(word);
+				hears |= HostDirective.MICROPHONE.equals(word) ||
+						HostDirective.UNPROCESSED.equals(word);
 			}
 		}
 		for (RenderPlan.Program program : plan.programs()) {
