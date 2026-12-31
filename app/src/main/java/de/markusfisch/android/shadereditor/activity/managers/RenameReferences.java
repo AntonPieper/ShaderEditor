@@ -21,6 +21,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
@@ -97,7 +98,9 @@ final class RenameReferences {
 			entryManifest = ProjectManifest.ofEntry(from, to);
 			if (project.reads(from)) {
 				for (OpenProject.Used used : project.used()) {
-					if (!used.image() && !used.path().equals(from) &&
+					if (!used.image() && (used.role() == null ||
+							used.role().kind() != FileRole.Kind.SONG) &&
+							!used.path().equals(from) &&
 							Moves.within(used.path().toString(),
 									from.toString())) {
 						inside.add(used.path());

@@ -108,6 +108,7 @@ final class RowFiles {
 	private final Set<ProjectPath> asking = new HashSet<>();
 	@Nullable
 	private Runnable changed;
+	private boolean destroyed;
 	private int event;
 	// Whether the folder is being read, and is to be read again.
 	private boolean reading;
@@ -142,6 +143,11 @@ final class RowFiles {
 	@NonNull
 	List<FileRow.Entry> entries(@Nullable OpenProject project,
 			@Nullable ProjectPath path, @NonNull Runnable changed) {
+		if (destroyed) {
+			// A save tells its screen also after a turn. The project is the
+			// next screen's by then, whose row hears of no text dropped here.
+			return List.of();
+		}
 		this.changed = changed;
 		if (project == null || path == null) {
 			forget();
@@ -235,6 +241,7 @@ final class RowFiles {
 	}
 
 	void destroy() {
+		destroyed = true;
 		changed = null;
 		++asked;
 		++tapped;

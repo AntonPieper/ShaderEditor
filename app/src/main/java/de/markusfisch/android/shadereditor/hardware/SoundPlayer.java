@@ -130,6 +130,7 @@ public final class SoundPlayer {
 
 	private final Opener opener;
 	private final Consumer<Loss> silenced;
+	private final boolean guarded;
 	private final int rate;
 	// What was written, gaps too.
 	private final SoundRing ring = new SoundRing(MARKS * BLOCK, 0);
@@ -169,11 +170,12 @@ public final class SoundPlayer {
 	private long copiedShown = -1;
 
 	// silenced is told, on any thread, when it is not audible any more
-	// other than by setAudible() or end().
+	// other than by setAudible() or end(). guarded: by SoundGuard.
 	public SoundPlayer(@NonNull Opener opener,
-			@NonNull Consumer<Loss> silenced) {
+			@NonNull Consumer<Loss> silenced, boolean guarded) {
 		this.opener = opener;
 		this.silenced = silenced;
+		this.guarded = guarded;
 		rate = opener.rate();
 		second = rate / BLOCK * BLOCK;
 		queue = new float[2 * second];
@@ -480,7 +482,7 @@ public final class SoundPlayer {
 				}
 				notifyAll();
 			}
-			if (follows) {
+			if (follows && guarded) {
 				run.guard.run(block);
 			}
 			for (int i = 0; i < pairs.length; ++i) {

@@ -157,6 +157,13 @@ public final class ContentDocumentResolver implements DocumentResolver {
 			if (in == null) {
 				throw new FileNotFoundException(id);
 			}
+			// Without a length of the provider's own it is what the system
+			// says of the file.
+			if (file.getDeclaredLength() ==
+					AssetFileDescriptor.UNKNOWN_LENGTH &&
+					file.getLength() > limit) {
+				return null;
+			}
 			return DirectoryProjectFiles.readBytes(in, file.getLength(),
 					limit);
 		}

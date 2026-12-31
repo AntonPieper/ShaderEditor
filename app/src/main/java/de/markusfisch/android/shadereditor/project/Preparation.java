@@ -28,7 +28,8 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
  *                   check that the manifest's entry exists
  * @param files      the content of every file read, in reading order:
  *                   later stages use these bytes and never read a file
- *                   again
+ *                   again, but for a sound file, of which these are the
+ *                   first (Content.whole)
  * @param author     the same as its author has them: other than files where
  *                   what somebody chose for the controls is in their text
  * @param temporary  whether a text no document has went into it, as while
@@ -252,6 +253,7 @@ public record Preparation(
 						: start.image(), FileRole.Kind.FIRST_FRAME, node.file);
 			}
 		}
+		role(kinds, of, graph.song, FileRole.Kind.SONG, graph.entry.file);
 		Map<ProjectPath, FileRole> roles = new LinkedHashMap<>();
 		for (Map.Entry<ProjectPath, FileRole.Kind> kind : kinds.entrySet()) {
 			Set<ProjectPath> to = of.get(kind.getKey());
@@ -483,14 +485,18 @@ public record Preparation(
 			Map<PassGraph.Node, Integer> index,
 			List<ProjectDiagnostic> diagnostics) {
 		PassGraph.Node node = graph.sound;
-		if (node == null) {
+		if (node == null && graph.song == null) {
 			return null;
+		}
+		HostDirectives.Reference at = graph.entry.source.sound();
+		if (node == null) {
+			return new RenderPlan.Sound(null, graph.song, at.file(),
+					at.line());
 		}
 		RenderPlan.Target target = new RenderPlan.Target(1,
 				RenderPlan.SOUND_BLOCK, 1, HostDirective.Format.RGBA16F, 0,
 				HostDirective.Filter.NEAREST, 0, 1, 1,
 				HostDirective.Order.DOWN, node.file, 0);
-		HostDirectives.Reference at = graph.entry.source.sound();
 		// Its first output only is drawn: no sheet shows the others. The
 		// one at the highest location stays named, so that a device that
 		// cannot write it says so on its line.
@@ -501,7 +507,7 @@ public record Preparation(
 		return new RenderPlan.Sound(new RenderPlan(List.of(program),
 				List.of(new RenderPlan.Pass(0, inputs(node, index, true,
 						diagnostics), target, List.of(), node.history, true)), 0,
-				List.of()), at.file(), at.line());
+				List.of()), null, at.file(), at.line());
 	}
 
 	// Of one, the schedule draws location 0 alone, whatever it names.

@@ -38,18 +38,24 @@ import java.nio.Buffer;
 import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Consumer;
 
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.Database;
+import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
+import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.OwnNumbers;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
@@ -305,6 +311,51 @@ public class WallpaperColorsTest {
 		frames(1);
 		assertEquals(1, taken);
 		assertNotNull(primary());
+	}
+
+	// The first frames after Done still show what the old value painted.
+	@Test
+	public void aTurnedSimulationGivesItsColoursOnceTheNewValueHasRun()
+			throws IOException {
+		ProjectPath main = path("main.frag");
+		File folder = temp.newFolder();
+		Files.write(new File(folder, "main.frag").toPath(), lines(
+				"#pragma se input self frame=previous",
+				"uniform sampler2D self;",
+				"uniform float time;",
+				"#pragma se control min=0 max=1",
+				"const float SIZE = 0.5;",
+				"void main() { gl_FragColor = texture2D(self, vec2(0.0)) + " +
+						"vec4(time * SIZE); }")
+				.getBytes(StandardCharsets.UTF_8));
+		var projects = new Projects(context());
+		changed(done -> projects.setWallpaper(Preparation.prepare(
+				new DirectoryProjectFiles(folder), main,
+				ProjectLimits.DEFAULT, UniformTable.builtins()), main, 1f, 0,
+				null, null, (files, entry) -> OwnNumbers.NONE, null, done));
+		start(0);
+		frames(100);
+		assertEquals(1, taken);
+
+		changed(done -> projects.turnWallpaper(projects.wallpaper().current(),
+				Map.of(new Control.Key(main, "SIZE"), new double[]{.25}),
+				UniformTable.builtins(), done));
+		set(-1);
+		frames(30);
+		assertEquals(1, taken);
+		picture = GREEN;
+		frames(60);
+		assertEquals(2, taken);
+		assertTrue(primary().green() > primary().red());
+	}
+
+	private static void changed(Consumer<FileTexts.Callback<Said>> change) {
+		boolean[] done = {false};
+		change.accept(problem -> {
+			assertNull(problem);
+			done[0] = true;
+		});
+		until("the wallpaper changed", () -> done[0]);
 	}
 
 	// The probes of the review, turned round.

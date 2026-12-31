@@ -888,6 +888,8 @@ final class RenderedDocs implements Document.Folds {
 		if (looked && !waiting) {
 			readLater(0);
 		}
+		// Pages that stay may have one that was about to close.
+		closeLater();
 	}
 
 	void disconnect() {
