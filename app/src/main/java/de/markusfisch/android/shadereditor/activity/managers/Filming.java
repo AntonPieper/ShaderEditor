@@ -29,8 +29,9 @@ import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 /**
  * The film of what Full screen shows, and over it, not in it, the red dot
- * with its seconds, which ends it, and what is to be known of it. A turn and the way to the background end it too; what there
- * is by then is handed on once the screen is there again. Main thread only.
+ * with its seconds, which ends it, and what is to be known of it. A turn
+ * and the way to the background end it too; what there is by then is handed
+ * on once the screen is there again. Main thread only.
  */
 public final class Filming {
 	private record Ended(@Nullable File film, @Nullable Film.Problem problem) {

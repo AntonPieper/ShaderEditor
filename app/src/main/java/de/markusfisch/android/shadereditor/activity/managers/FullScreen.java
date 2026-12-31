@@ -404,10 +404,15 @@ public final class FullScreen {
 		beginFilm(false);
 	}
 
-	/** Once a build has drawn its first picture. */
+	/** Once a build has drawn its first picture, or an earlier one runs on. */
 	public void onDrawn() {
 		drawn = true;
 		beginFilm(false);
+	}
+
+	/** Once the app is left, which ends a film: none begins on return. */
+	public void onLeft() {
+		state.film = null;
 	}
 
 	/** Once a build failed. */

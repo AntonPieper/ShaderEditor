@@ -162,6 +162,89 @@ public class FilmingTest {
 		assertFalse(sheet.isOpen());
 	}
 
+	// The text has a mistake and the picture before it runs on, as the
+	// engine tells it.
+	private void lastPictureRunsOn() {
+		ShaderViewManager.Listener listener = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(controller.get(),
+						"shaderViewManager"), "listener");
+		listener.onLastPicture(true);
+		listener.onShaderSettled(false);
+	}
+
+	@Test
+	public void theLastPictureBeforeAMistakeIsFilmedAfterATurn() {
+		Screens.awaitFirstFile(controller);
+		turn(Configuration.ORIENTATION_LANDSCAPE);
+		lastPictureRunsOn();
+		frame.fullScreen().film("a");
+		assertEquals(1, films.size());
+	}
+
+	@Test
+	public void theLastPictureBeforeAMistakeIsFilmedWhereItTurns() {
+		Screens.awaitFirstFile(controller);
+		frame.fullScreen().setOrientation(
+				HostDirective.Orientation.LANDSCAPE);
+		frame.fullScreen().onDrawn();
+		frame.fullScreen().film("a");
+		turn(Configuration.ORIENTATION_LANDSCAPE);
+		assertEquals(0, films.size());
+		lastPictureRunsOn();
+		assertEquals(1, films.size());
+	}
+
+	private void leaveAndComeBack() {
+		controller.pause().stop();
+		ShadowLooper.idleMainLooper(10, TimeUnit.MINUTES);
+		controller.restart().start().resume();
+		ShadowLooper.idleMainLooper(5, TimeUnit.SECONDS);
+	}
+
+	@Test
+	public void homeWhileTheFilmWaitsForItsTurnMakesNone() {
+		Screens.awaitFirstFile(controller);
+		frame.fullScreen().setOrientation(
+				HostDirective.Orientation.LANDSCAPE);
+		frame.fullScreen().onDrawn();
+		frame.fullScreen().film("a");
+		leaveAndComeBack();
+		assertEquals(0, films.size());
+		turn(Configuration.ORIENTATION_LANDSCAPE);
+		frame.fullScreen().onDrawn();
+		assertEquals(0, films.size());
+	}
+
+	@Test
+	public void homeAfterTheTurnBeforeItsPictureMakesNone() {
+		Screens.awaitFirstFile(controller);
+		frame.fullScreen().setOrientation(
+				HostDirective.Orientation.LANDSCAPE);
+		frame.fullScreen().onDrawn();
+		frame.fullScreen().film("a");
+		turn(Configuration.ORIENTATION_LANDSCAPE);
+		leaveAndComeBack();
+		frame.fullScreen().onDrawn();
+		assertEquals(0, films.size());
+	}
+
+	// The first turn of two may be another than it asks for.
+	@Test
+	public void theScreenMadeAnewWhileItWaitsStillFilmsOnce() {
+		Screens.awaitFirstFile(controller);
+		frame.fullScreen().setOrientation(
+				HostDirective.Orientation.LANDSCAPE);
+		frame.fullScreen().onDrawn();
+		frame.fullScreen().film("a");
+		turn(Configuration.ORIENTATION_PORTRAIT);
+		frame.fullScreen().onDrawn();
+		assertEquals(0, films.size());
+		turn(Configuration.ORIENTATION_LANDSCAPE);
+		frame.fullScreen().onDrawn();
+		ShadowLooper.idleMainLooper(5, TimeUnit.SECONDS);
+		assertEquals(1, films.size());
+	}
+
 	// As in split screen, where Android turns nothing.
 	@Test
 	public void whereNoTurnComesTheFilmBeginsAllTheSame() {

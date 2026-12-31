@@ -1122,6 +1122,9 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onStop() {
+		if (!activity.isChangingConfigurations()) {
+			frame.fullScreen().onLeft();
+		}
 		leaveTuning();
 		closeAdjust();
 		describing.keep();
