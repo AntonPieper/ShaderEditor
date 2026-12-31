@@ -96,7 +96,15 @@ public final class NewSound {
 				name.toLowerCase(Locale.ROOT).endsWith(ending)) {
 			name = name.substring(0, dot);
 		}
-		return Naming.stem(name, "song") + ending;
+		name = Naming.stem(name, "song") + ending;
+		// Whatever it is: a store numbers a taken name before its ending.
+		return name.indexOf('.') > 0 ? name : name + ".audio";
+	}
+
+	/** The song in the file name, as a sentence calls it. */
+	public static String title(String name) {
+		int dot = name.lastIndexOf('.');
+		return dot > 0 ? name.substring(0, dot) : name;
 	}
 
 	/** What names the sound file name in text, the shader at running. */
@@ -112,14 +120,6 @@ public final class NewSound {
 		return !was.paths().isEmpty() && path.find()
 				? new Edit(path.start(), path.end(), "\"" + name + "\"")
 				: new Edit(at[0], at[1], line(name));
-	}
-
-	/** What takes the se sound line out of text; null where it has none. */
-	public static Edit remove(String text, ProjectPath running) {
-		int[] at = lineIn(text, running);
-		return at != null
-				? new Edit(at[0], Math.min(at[1] + 1, text.length()), "")
-				: null;
 	}
 
 	// Where the se sound line of text starts and ends, or null.

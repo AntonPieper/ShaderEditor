@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -7,20 +8,31 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.content.ContentProvider;
+import android.content.ContentValues;
 import android.content.Context;
-import android.content.pm.ConfigurationInfo;
+import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.ConfigurationInfo;
 import android.content.pm.ProviderInfo;
+import android.database.Cursor;
+import android.database.MatrixCursor;
+import android.net.Uri;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Adapter;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.viewpager2.widget.ViewPager2;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -31,12 +43,15 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowActivity;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 
@@ -46,12 +61,14 @@ import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.editor.NewText;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.hardware.Song;
+import de.markusfisch.android.shadereditor.hardware.SongDecoder;
 import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 
-// New sound, from the page Sound of Add to shader and back.
+// New sound and Song, from the page Sound of Add to shader and back.
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35}, qualifiers = "en-rUS-w360dp-h1000dp")
 public class NewSoundTest extends DrawerOnScreen {
@@ -272,6 +289,265 @@ public class NewSoundTest extends DrawerOnScreen {
 		assertNull(Shadows.shadowOf(page.get()).getResultIntent());
 	}
 
+	@Test
+	public void aSongIsCopiedAndNamedAndOneUndoTakesItsLineBack()
+			throws Exception {
+		open("Meins.frag", SHADER);
+		choose("Nächt \"drive\"\n🌊.mp3", new byte[]{0, 1, 2});
+		String name = "Nächt _drive_ 🌊.mp3";
+		lineSays("#pragma se sound \"" + name + "\"");
+		assertArrayEquals(new byte[]{0, 1, 2}, Files.readAllBytes(
+				new File(library, name).toPath()));
+		assertEquals(ProjectPath.of("Meins.frag"), open().getPath());
+		editor().undo();
+		work();
+		assertEquals(SHADER, text());
+		assertTrue(new File(library, name).isFile());
+	}
+
+	@Test
+	public void theSameSongIsCopiedOnceAndAnotherReplacesIt()
+			throws Exception {
+		open("Meins.frag", "#pragma se sound \"old.frag\" // mine\n" + SHADER);
+		choose("a.mp3", new byte[]{0, 1});
+		lineSays("#pragma se sound \"a.mp3\" // mine\n" + SHADER);
+		choose("a.mp3", new byte[]{0, 1});
+		work();
+		assertFalse(new File(library, "a 2.mp3").exists());
+		choose("a.mp3", new byte[]{0, 2});
+		lineSays("#pragma se sound \"a 2.mp3\" // mine\n" + SHADER);
+		assertArrayEquals(new byte[]{0, 1}, Files.readAllBytes(
+				new File(library, "a.mp3").toPath()));
+	}
+
+	@Test
+	public void whatDoesNotFitIsSaidBeforeAnythingIsCopied()
+			throws Exception {
+		open("Meins.frag", SHADER);
+		Songs.size = (15L << 20) + 1;
+		choose("large.wav", new byte[]{0});
+		assertEquals("large.wav is too large\nIt has 15.1 MB, at most 15 MB " +
+				"fit into a shader.\n", asked());
+		// It says less than it has, or nothing.
+		Songs.size = null;
+		choose("large.wav", new byte[(15 << 20) + 1]);
+		assertTrue(asked(), asked().contains("is larger than 15 MB"));
+		micros = 7084 * 1000000L;
+		choose("long.mp3", new byte[]{0});
+		assertEquals("long.mp3 is too long\nIt runs 1:58:04, at most 15 " +
+				"minutes fit into a shader.\n", asked());
+		((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
+				DialogInterface.BUTTON_POSITIVE).performClick();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertEquals(Intent.ACTION_OPEN_DOCUMENT, Shadows.shadowOf(page.get())
+				.getNextStartedActivityForResult().intent.getAction());
+		unplayable = true;
+		choose("odd.wma", new byte[]{0});
+		assertTrue(said(page.get().getWindow().getDecorView()).contains(
+				"This phone cannot play odd.wma\nChoose another"));
+		assertFalse(page.get().isFinishing());
+		assertEquals(SHADER, text());
+		assertEquals(0, library.listFiles((folder, name) ->
+				!name.endsWith(".frag") && !name.startsWith(".")).length);
+	}
+
+	@Test
+	public void aTurnWhileItIsReadLosesNothingAndCancelLeavesNothing()
+			throws Exception {
+		open("Meins.frag", SHADER);
+		Songs.waits = new CountDownLatch(1);
+		pick("a.mp3", new byte[]{0, 1});
+		page.recreate();
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+				Duration.ofSeconds(1));
+		assertTrue(ShadowDialog.getLatestDialog().isShowing());
+		Songs.waits.countDown();
+		answered();
+		lineSays("#pragma se sound \"a.mp3\"");
+
+		Songs.waits = new CountDownLatch(1);
+		pick("b.mp3", new byte[]{0, 2});
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+				Duration.ofSeconds(1));
+		ShadowDialog.getLatestDialog().cancel();
+		Songs.waits.countDown();
+		work();
+		assertFalse(ShadowDialog.getLatestDialog().isShowing());
+		assertFalse(page.get().isFinishing());
+		assertFalse(new File(library, "b.mp3").exists());
+	}
+
+	@Test
+	public void aSongAShaderDoesNotHearIsSaid() throws Exception {
+		open("Meins.frag", "uniform float micAmplitude;\n" + SHADER.replace(
+				"vec4(time)", "vec4(micAmplitude)"));
+		Screens.until("a build", () -> {
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			var build = ReflectionHelpers.<ProjectFileManager>getField(
+					library(), "files").build();
+			return build != null && build.preparation() != null &&
+					build.preparation().plan() != null;
+		});
+		choose("Night drive.mp3", new byte[]{0});
+		Screens.until("why", () -> {
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			return said().contains("Meins.frag listens to the microphone, " +
+					"not to Night drive");
+		});
+	}
+
+	// Of the songs that are opened, as no codec runs here.
+	private long micros = 1000000;
+	private boolean unplayable;
+
+	@Before
+	public void songs() {
+		ChoosingSong.opener = file -> {
+			if (unplayable) {
+				throw new Song.Unplayable("wma", null);
+			}
+			return new Song() {
+				@Override
+				public long micros() {
+					return micros;
+				}
+
+				@Override
+				public void seek(long micros) {
+				}
+
+				@Override
+				public Piece read() {
+					return Piece.END;
+				}
+
+				@Override
+				public void close() {
+				}
+			};
+		};
+		Songs.size = 0L;
+		Songs.waits = new CountDownLatch(0);
+		ProviderInfo provider = new ProviderInfo();
+		provider.authority = "de.markusfisch.test.songs";
+		Robolectric.buildContentProvider(Songs.class).create(provider);
+	}
+
+	@After
+	public void noSongs() {
+		Songs.waits.countDown();
+		ChoosingSong.opener = SongDecoder::open;
+	}
+
+	/** Another app's one song. */
+	public static final class Songs extends ContentProvider {
+		private static String name;
+		private static File file;
+		// As it says it, or null.
+		private static Long size;
+		private static volatile CountDownLatch waits;
+
+		@Override
+		public boolean onCreate() {
+			return true;
+		}
+
+		@Override
+		public Cursor query(Uri uri, String[] projection, String selection,
+				String[] arguments, String order) {
+			MatrixCursor cursor = new MatrixCursor(projection);
+			cursor.addRow(new Object[]{projection[0].equals(
+					OpenableColumns.SIZE) ? size : name});
+			return cursor;
+		}
+
+		@Override
+		public ParcelFileDescriptor openFile(Uri uri, String mode)
+				throws FileNotFoundException {
+			CountDownLatch waits = Songs.waits;
+			try {
+				waits.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+			return ParcelFileDescriptor.open(file,
+					ParcelFileDescriptor.MODE_READ_ONLY);
+		}
+
+		@Override
+		public String getType(Uri uri) {
+			return null;
+		}
+
+		@Override
+		public Uri insert(Uri uri, ContentValues values) {
+			return null;
+		}
+
+		@Override
+		public int delete(Uri uri, String selection, String[] arguments) {
+			return 0;
+		}
+
+		@Override
+		public int update(Uri uri, ContentValues values, String selection,
+				String[] arguments) {
+			return 0;
+		}
+	}
+
+	// A tap on the row, and the song called name chosen from Android's list.
+	private void pick(String name, byte[] bytes) throws IOException {
+		Songs.name = name;
+		Songs.file = File.createTempFile("song", null);
+		Songs.file.deleteOnExit();
+		Files.write(Songs.file.toPath(), bytes);
+		ListView list = soundPage();
+		int at = row(list, "ong…");
+		list.performItemClick(null, at, 0);
+		ShadowActivity.IntentForResult picker = Shadows.shadowOf(page.get())
+				.getNextStartedActivityForResult();
+		assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.intent.getAction());
+		Shadows.shadowOf(page.get()).receiveResult(picker.intent,
+				Activity.RESULT_OK, new Intent().setData(Uri.parse(
+						"content://de.markusfisch.test.songs/1")));
+	}
+
+	private void choose(String name, byte[] bytes) throws IOException {
+		pick(name, bytes);
+		answered();
+	}
+
+	// The page is over with a song, or says why not.
+	private void answered() {
+		Screens.until("an answer", () -> {
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			ChoosingSong.State state = new ViewModelProvider(page.get())
+					.get(ChoosingSong.State.class);
+			return state.isAnswered();
+		});
+		if (page.get().isFinishing()) {
+			ShadowActivity shadow = Shadows.shadowOf(page.get());
+			Shadows.shadowOf(screen).receiveResult(request.intent,
+					shadow.getResultCode(), shadow.getResultIntent());
+			work();
+		}
+	}
+
+	private String asked() {
+		AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+		TextView title = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
+		TextView why = dialog.findViewById(android.R.id.message);
+		return title.getText() + "\n" + why.getText() + "\n";
+	}
+
+	private void lineSays(String line) {
+		Screens.until(line, () -> {
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			return text().contains(line);
+		});
+	}
+
 	private String read(String path) throws IOException {
 		return new String(Files.readAllBytes(
 				new File(library, path).toPath()), StandardCharsets.UTF_8);
@@ -348,6 +624,16 @@ public class NewSoundTest extends DrawerOnScreen {
 	// The row of the page Sound that holds name, tapped.
 	private void tapRow(String name) {
 		ListView list = soundPage();
+		list.performItemClick(null, row(list, name), 0);
+		assertTrue(page.get().isFinishing());
+		ShadowActivity shadow = Shadows.shadowOf(page.get());
+		Shadows.shadowOf(screen).receiveResult(request.intent,
+				shadow.getResultCode(), shadow.getResultIntent());
+		meanwhile.run();
+		work();
+	}
+
+	private static int row(ListView list, String name) {
 		int[] at = {-1};
 		Screens.until("the row " + name, () -> {
 			Shadows.shadowOf(Looper.getMainLooper()).idle();
@@ -360,13 +646,7 @@ public class NewSoundTest extends DrawerOnScreen {
 			}
 			return false;
 		});
-		list.performItemClick(null, at[0], 0);
-		assertTrue(page.get().isFinishing());
-		ShadowActivity shadow = Shadows.shadowOf(page.get());
-		Shadows.shadowOf(screen).receiveResult(request.intent,
-				shadow.getResultCode(), shadow.getResultIntent());
-		meanwhile.run();
-		work();
+		return at[0];
 	}
 
 	private static ListView list(View view) {

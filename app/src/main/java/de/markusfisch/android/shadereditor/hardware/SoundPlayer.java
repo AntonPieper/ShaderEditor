@@ -317,11 +317,6 @@ public final class SoundPlayer {
 		return (long) run.heard;
 	}
 
-	// Any thread. The sample heard as of the last frame.
-	public synchronized long at() {
-		return (long) run.heard;
-	}
-
 	// Unheard, the sample due after a frame of frames samples, of written
 	// so far. Half a second behind, or a frame where frames are longer, it
 	// goes on from there.

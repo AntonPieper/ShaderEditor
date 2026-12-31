@@ -892,9 +892,6 @@
 	<string name="song_long_why">It runs %1$s, at most %2$s minutes fit into a shader.</string>
 	<string name="song_no_sound">This phone cannot play %1$s</string>
 	<string name="song_choose_another">Choose another</string>
-	<string name="song_remove">Remove from %1$s</string>
-	<string name="song_removed">%1$s removed</string>
-	<string name="song_place">Place in %1$s</string>
 	<string name="song_unheard">%1$s listens to the microphone, not to %2$s</string>
 	<string name="sound_new_single">Open the folder of %1$s to give it a sound</string>
 	<string name="microphone_notes">Notes</string>

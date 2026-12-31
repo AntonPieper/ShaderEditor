@@ -80,7 +80,6 @@ public final class ControlPanel extends LinearLayout {
 	private View footer;
 	private View soundRow;
 	private SoundChip sound;
-	private SongRow song;
 	private Button reset;
 	@Nullable
 	private Drawable background;
@@ -103,7 +102,6 @@ public final class ControlPanel extends LinearLayout {
 		list = findViewById(R.id.control_list);
 		soundRow = findViewById(R.id.control_sound_row);
 		sound = findViewById(R.id.control_sound);
-		song = new SongRow(this);
 		scroll = findViewById(R.id.control_rows);
 		footer = findViewById(R.id.control_footer);
 		reset = findViewById(R.id.control_reset);
@@ -161,11 +159,6 @@ public final class ControlPanel extends LinearLayout {
 		sound.setOnCheckedChangeListener(turn);
 	}
 
-	/** Take what has the song of the shader. */
-	public void setSong(@NonNull SongRow.Host host) {
-		song.setHost(host);
-	}
-
 	/**
 	 * Take whether the shader has a sound, and as {@link SoundChip#show}
 	 * whether it is heard. That is
@@ -175,7 +168,6 @@ public final class ControlPanel extends LinearLayout {
 		soundRow.setVisibility(!there ? GONE
 				: dragging ? INVISIBLE : VISIBLE);
 		sound.show(heard, atZero);
-		song.update();
 	}
 
 	/** done: Done was tapped; Back and Escape close it, too. */
@@ -188,7 +180,6 @@ public final class ControlPanel extends LinearLayout {
 			list.addView(row.view);
 		}
 		showValues();
-		song.setOpen(true);
 		setVisibility(VISIBLE);
 		scroll.scrollTo(0, 0);
 	}
@@ -199,7 +190,6 @@ public final class ControlPanel extends LinearLayout {
 		drag(null);
 		toShow = null;
 		reset.setMinHeight(dp(48));
-		song.setOpen(false);
 		setVisibility(GONE);
 		for (Row row : rows) {
 			list.removeView(row.view);
@@ -307,7 +297,6 @@ public final class ControlPanel extends LinearLayout {
 		if (soundRow.getVisibility() != GONE) {
 			soundRow.setVisibility(dragged == null ? VISIBLE : INVISIBLE);
 		}
-		song.setAside(dragging);
 		footer.setVisibility(dragged == null ? VISIBLE : INVISIBLE);
 		if (!dragging && adjusting != null) {
 			adjusting.rest();

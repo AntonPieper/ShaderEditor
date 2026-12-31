@@ -934,9 +934,6 @@
 	<string name="song_long_why">Триває %1$s, а в шейдер вміщується не більше ніж %2$s хвилин.</string>
 	<string name="song_no_sound">Цей телефон не може відтворити %1$s</string>
 	<string name="song_choose_another">Вибрати іншу</string>
-	<string name="song_remove">Прибрати з %1$s</string>
-	<string name="song_removed">%1$s: прибрано</string>
-	<string name="song_place">Місце в %1$s</string>
 	<string name="song_unheard">%1$s слухає мікрофон, а не %2$s</string>
 	<string name="sound_new_single">Відкрийте теку %1$s, щоб додати йому звук</string>
 	<string name="microphone_notes">Ноти</string>

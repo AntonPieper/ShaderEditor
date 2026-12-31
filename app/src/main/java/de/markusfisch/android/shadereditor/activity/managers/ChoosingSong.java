@@ -6,7 +6,7 @@ import android.net.Uri;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.OpenableColumns;
+import android.text.format.DateUtils;
 import android.webkit.MimeTypeMap;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -26,30 +26,25 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.NewSound;
-import de.markusfisch.android.shadereditor.editor.ShaderInputs;
 import de.markusfisch.android.shadereditor.hardware.Song;
 import de.markusfisch.android.shadereditor.hardware.SongDecoder;
+import de.markusfisch.android.shadereditor.project.AppTextures;
+import de.markusfisch.android.shadereditor.project.ContentDocumentResolver;
 import de.markusfisch.android.shadereditor.project.FileKind;
-import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
-import de.markusfisch.android.shadereditor.widget.SongRow;
 import de.markusfisch.android.shadereditor.widget.WaitDialog;
 
 /**
@@ -72,10 +67,6 @@ public final class ChoosingSong {
 	@VisibleForTesting
 	static Song.Opener opener = SongDecoder::open;
 
-	private enum Step {
-		READING, THERE, LARGE, LONG, NO_SOUND, UNREAD, REFUSED
-	}
-
 	/** What a turn keeps; whom a song is for, the end of the process too. */
 	public static final class State extends AndroidViewModel {
 		private static final String KEY = "song_key";
@@ -91,6 +82,11 @@ public final class ChoosingSong {
 			this.asked = asked;
 		}
 
+		@VisibleForTesting
+		boolean isAnswered() {
+			return job.getValue() == null || job.getValue().done;
+		}
+
 		@Override
 		protected void onCleared() {
 			if (job.getValue() != null) {
@@ -103,11 +99,17 @@ public final class ChoosingSong {
 		private final CancellationSignal cancel = new CancellationSignal();
 		private final String key;
 		private final ProjectPath shader;
-		private volatile String name = "";
-		private Step step = Step.READING;
-		// In bytes for LARGE, 0 where nobody said, and seconds for LONG.
+		private String name = "";
+		private boolean done;
+		// Why it did not fit, a dialog's title, or 0.
+		private int title;
+		// Then why, or what else went wrong, or 0; it may name the song and
+		// what storage said.
+		private int why;
+		private Said said;
+		// How large it is in bytes, 0 where nobody says, or how long in
+		// seconds.
 		private long size;
-		private Said why;
 
 		private Job(@NonNull String key, @NonNull ProjectPath shader) {
 			this.key = key;
@@ -161,158 +163,85 @@ public final class ChoosingSong {
 		var job = new Job(key, ProjectPath.of(shader));
 		state.job.setValue(job);
 		var state = this.state;
-		var projects = new Projects(state.getApplication());
 		READING.execute(() -> {
 			byte[] song = null;
 			try {
 				song = read(state.getApplication(), uri, job);
 			} catch (IOException | RuntimeException | OutOfMemoryError e) {
 				// What a provider throws is its own choice.
-				job.step = Step.UNREAD;
+				job.why = R.string.nav_cannot_open_file;
 			}
 			var bytes = song;
 			// Not of this screen, which a turn may end before.
 			new Handler(Looper.getMainLooper()).post(() -> {
-				if (job.cancel.isCanceled()) {
-					return;
-				} else if (bytes == null) {
-					state.job.setValue(job);
+				if (bytes != null) {
+					write(state, job, bytes);
 				} else {
-					write(state, projects, job, bytes);
+					answer(state, job);
 				}
 			});
 		});
 	}
 
-	// The song, or null for the reason in the step of job.
+	// The song, or null where job says why it is none.
 	@Nullable
 	private static byte[] read(@NonNull Application app, @NonNull Uri uri,
 			@NonNull Job job) throws IOException {
 		var resolver = app.getContentResolver();
-		String title = uri.getLastPathSegment();
-		long size = 0;
-		try (var row = resolver.query(uri, new String[]{
-				OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null,
-				null, null, job.cancel)) {
-			if (row != null && row.moveToFirst()) {
-				title = row.getString(0);
-				size = row.getLong(1);
-			}
-		}
 		String type = resolver.getType(uri);
 		String ending = type != null ? MimeTypeMap.getSingleton()
 				.getExtensionFromMimeType(type) : null;
-		job.name = NewSound.songName(title,
+		job.name = NewSound.songName(Projects.displayName(resolver, uri),
 				ending != null ? "." + ending : "");
-		if (size > FileKind.SOUND_MOST) {
-			job.size = size;
-			job.step = Step.LARGE;
+		job.size = Projects.size(resolver, uri);
+		byte[] bytes = job.size > FileKind.SOUND_MOST ? null
+				: ContentDocumentResolver.read(resolver, uri,
+						FileKind.SOUND_MOST, job.cancel);
+		if (bytes == null) {
+			job.title = R.string.song_large;
+			job.why = job.size > FileKind.SOUND_MOST
+					? R.string.song_large_why : R.string.said_song_large;
 			return null;
 		}
-		var out = new ByteArrayOutputStream((int) Math.max(1 << 16, size));
-		try (var file = resolver.openAssetFileDescriptor(uri, "r",
-				job.cancel)) {
-			if (file == null) {
-				throw new IOException();
-			}
-			try (var in = file.createInputStream()) {
-				var buffer = new byte[1 << 16];
-				for (int n; (n = in.read(buffer)) > -1; ) {
-					job.cancel.throwIfCanceled();
-					out.write(buffer, 0, n);
-					if (out.size() > FileKind.SOUND_MOST) {
-						job.step = Step.LARGE;
-						return null;
-					}
-				}
-			}
-		}
-		var bytes = out.toByteArray();
-		return plays(bytes, job) ? bytes : null;
-	}
-
-	private static boolean plays(@NonNull byte[] bytes, @NonNull Job job) {
 		try {
 			var song = opener.open(bytes);
-			job.size = song.micros() / 1000000;
-			boolean isLong = song.micros() > Song.MOST_MINUTES * 60000000L;
+			double micros = song.micros();
 			song.close();
-			if (isLong) {
-				job.step = Step.LONG;
+			if (micros > Song.MOST_MINUTES * 60e6) {
+				job.title = R.string.song_long;
+				job.why = R.string.song_long_why;
+				job.size = (long) Math.ceil(micros / 1e6);
+				return null;
 			}
-			return !isLong;
 		} catch (Song.Unplayable e) {
-			job.step = Step.NO_SOUND;
-			return false;
+			job.why = R.string.song_no_sound;
+			return null;
 		} catch (IllegalStateException e) {
 			// Others hold what it needs: it may play later.
-			return true;
 		}
+		return bytes;
 	}
 
-	private static void write(@NonNull State state,
-			@NonNull Projects projects, @NonNull Job job,
+	private static void write(@NonNull State state, @NonNull Job job,
 			@NonNull byte[] bytes) {
-		ProjectPath[] made = {null};
-		projects.change(job.key, store -> put(store, job, bytes, made),
-				change -> {
-			if (job.cancel.isCanceled()) {
-				if (made[0] != null &&
-						change instanceof ProjectStore.Done done) {
-					projects.change(job.key, store -> store.delete(made[0],
-							done.revision()), gone -> {
-					});
-				}
-				return;
+		new Projects(state.getApplication()).change(job.key, store -> {
+			var placed = AppTextures.place(store, job.shader.getFolder(),
+					job.name, bytes, job.cancel);
+			if (placed.path() == null) {
+				job.why = R.string.nav_cannot_create;
+				job.said = placed.problem();
+			} else {
+				job.name = placed.path().getFileName();
 			}
-			job.step = Step.THERE;
-			if (change instanceof ProjectStore.Refused refused) {
-				job.step = Step.REFUSED;
-				job.why = refused.said();
-			}
+			return new ProjectStore.Done(null);
+		}, change -> answer(state, job));
+	}
+
+	private static void answer(@NonNull State state, @NonNull Job job) {
+		job.done = true;
+		if (!job.cancel.isCanceled()) {
 			state.job.setValue(job);
-		});
-	}
-
-	// Under a free name, made then; the same file is there once.
-	@NonNull
-	private static ProjectStore.Change put(@NonNull ProjectStore store,
-			@NonNull Job job, @NonNull byte[] bytes,
-			@NonNull ProjectPath[] made) {
-		ProjectPath folder = ShaderInputs.folder(job.shader);
-		var listing = store.list(folder);
-		if (job.cancel.isCanceled() ||
-				!(listing instanceof ProjectStore.Entries listed)) {
-			return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-					listing instanceof ProjectStore.Unlisted unlisted
-							? unlisted.said()
-							: Said.of(Said.Kind.CANNOT_OPEN));
 		}
-		List<String> names = new ArrayList<>();
-		for (ProjectStore.Entry entry : listed.entries()) {
-			names.add(entry.name());
-			if (!entry.folder() && (entry.size() == bytes.length ||
-					entry.size() == ProjectStore.UNKNOWN &&
-							entry.name().equals(job.name)) &&
-					store.read(at(folder, entry.name()), bytes.length)
-							instanceof ProjectStore.Content there &&
-					Arrays.equals(there.bytes(), bytes)) {
-				job.name = entry.name();
-				return new ProjectStore.Done(null);
-			}
-		}
-		int dot = job.name.lastIndexOf('.');
-		job.name = new Naming(names).unused(dot > 0
-						? job.name.substring(0, dot) : job.name,
-				dot > 0 ? job.name.substring(dot) : "");
-		made[0] = at(folder, job.name);
-		return store.write(made[0], bytes, null);
-	}
-
-	@NonNull
-	private static ProjectPath at(@Nullable ProjectPath folder,
-			@NonNull String name) {
-		return ProjectPath.of(folder != null ? folder + "/" + name : name);
 	}
 
 	private void show(@Nullable Job job) {
@@ -320,29 +249,22 @@ public final class ChoosingSong {
 		if (job == null) {
 			return;
 		}
-		switch (job.step) {
-			case READING -> main.postDelayed(showWait,
-					WaitDialog.SHOW_AFTER_MILLIS);
-			case THERE -> {
-				state.job.setValue(null);
+		if (!job.done) {
+			main.postDelayed(showWait, WaitDialog.SHOW_AFTER_MILLIS);
+		} else if (job.title != 0) {
+			ask(job);
+		} else {
+			state.job.setValue(null);
+			if (job.why == 0) {
 				listener.onSong(job.shader, job.name);
+			} else {
+				Message.hold(Message.make(activity, activity.getString(
+						job.why, job.name, job.said != null
+								? SaidWords.of(activity, job.said) : ""),
+								Snackbar.LENGTH_LONG)
+						.setAction(R.string.song_choose_another,
+								v -> choose(job.key, job.shader)));
 			}
-			case LARGE -> ask(job, R.string.song_large, job.size > 0
-					? activity.getString(R.string.song_large_why,
-							megabytes(job.size),
-							megabytes(FileKind.SOUND_MOST))
-					: activity.getString(R.string.said_song_large, job.name,
-							megabytes(FileKind.SOUND_MOST)));
-			case LONG -> ask(job, R.string.song_long, activity.getString(
-					R.string.song_long_why, SongRow.time(job.size),
-					"" + Song.MOST_MINUTES));
-			case NO_SOUND -> say(job, activity.getString(
-					R.string.song_no_sound, job.name));
-			case UNREAD -> say(job, activity.getString(
-					R.string.nav_cannot_open_file));
-			case REFUSED -> say(job, activity.getString(
-					R.string.nav_cannot_create, job.name,
-					SaidWords.of(activity, job.why)));
 		}
 	}
 
@@ -359,10 +281,17 @@ public final class ChoosingSong {
 		}
 	}
 
-	private void ask(@NonNull Job job, int title, @NonNull String why) {
+	private void ask(@NonNull Job job) {
+		String what = job.title == R.string.song_long
+				? DateUtils.formatElapsedTime(job.size)
+				: job.why == R.string.song_large_why
+						? megabytes(job.size) : job.name;
+		String most = job.title == R.string.song_long
+				? "" + Song.MOST_MINUTES
+				: megabytes(FileKind.SOUND_MOST);
 		dialog = new MaterialAlertDialogBuilder(activity)
-				.setTitle(activity.getString(title, job.name))
-				.setMessage(why)
+				.setTitle(activity.getString(job.title, job.name))
+				.setMessage(activity.getString(job.why, what, most))
 				.setNegativeButton(android.R.string.cancel,
 						(d, which) -> d.cancel())
 				.setPositiveButton(R.string.song_choose_another,
@@ -372,13 +301,6 @@ public final class ChoosingSong {
 						})
 				.setOnCancelListener(d -> state.job.setValue(null))
 				.show();
-	}
-
-	private void say(@NonNull Job job, @NonNull String why) {
-		state.job.setValue(null);
-		Message.hold(Message.make(activity, why, Snackbar.LENGTH_LONG)
-				.setAction(R.string.song_choose_another,
-						v -> choose(job.key, job.shader)));
 	}
 
 	private void hide() {

@@ -122,6 +122,7 @@ public final class SongDecoder implements Song {
 				name.delete();
 			}
 			copy.write(file);
+			copy.seek(0);
 			return copy;
 		} catch (IOException e) {
 			close(copy);

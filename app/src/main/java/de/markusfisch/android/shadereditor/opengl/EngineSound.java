@@ -209,19 +209,6 @@ final class EngineSound implements SoundTexture.Samples {
 		}
 	}
 
-	// Null without a song, and for one that does not play here.
-	@Nullable
-	synchronized SongPlace song() {
-		return maker instanceof SongMaker song && sounds()
-				? new SongPlace(file, song.micros(), song.place()) : null;
-	}
-
-	synchronized void playSongFrom(double micros) {
-		if (maker instanceof SongMaker song) {
-			song.playFrom(micros);
-		}
-	}
-
 	synchronized void applyTuning() {
 		if (maker != null) {
 			maker.applyTuning();

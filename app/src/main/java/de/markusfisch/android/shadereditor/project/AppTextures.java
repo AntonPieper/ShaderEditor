@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
+import android.os.CancellationSignal;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -51,7 +53,7 @@ public final class AppTextures {
 		byte[] of(long id);
 	}
 
-	record Placed(ProjectPath path, Said problem) {
+	public record Placed(ProjectPath path, Said problem) {
 	}
 
 	private static final String BACKBUFFER = "uniform sampler2D backbuffer;";
@@ -200,6 +202,46 @@ public final class AppTextures {
 	// root, or why none.
 	static Placed place(ProjectStore target, String folder, String name,
 			byte[] bytes) {
+		return place(target, folder, name, bytes, path ->
+				target.write(path, bytes, null));
+	}
+
+	/**
+	 * As for a texture, for a file as large as a song: it appears whole or
+	 * not at all, also when the process ends or cancel is asked meanwhile.
+	 */
+	@NonNull
+	public static Placed place(@NonNull ProjectStore target,
+			@NonNull String folder, @NonNull String name,
+			@NonNull byte[] bytes, @NonNull CancellationSignal cancel) {
+		return place(target, folder, name, bytes, path -> {
+			ProjectPath unfinished = Asides.unfinished(path);
+			target.delete(unfinished);
+			ProjectStore.Change made = target.write(unfinished, bytes, null);
+			if (made instanceof Refused) {
+				return made;
+			}
+			made = cancel.isCanceled()
+					? new Refused(ProjectStore.Refusal.FAILED,
+							Said.of(Said.Kind.IO_ERROR))
+					: target.rename(unfinished, path);
+			if (made instanceof Refused refused) {
+				target.delete(unfinished);
+				if (refused.refusal() == ProjectStore.Refusal.UNSUPPORTED) {
+					// Not every provider can rename.
+					return target.write(path, bytes, null);
+				}
+			}
+			return made;
+		});
+	}
+
+	private interface Writer {
+		ProjectStore.Change write(ProjectPath path);
+	}
+
+	private static Placed place(ProjectStore target, String folder,
+			String name, byte[] bytes, Writer writer) {
 		ProjectPath in = folder.isEmpty()
 				? null
 				: ProjectPath.parse(folder).value();
@@ -231,7 +273,7 @@ public final class AppTextures {
 				// no other will do better.
 				return new Placed(null, failed.said());
 			} else if (read == null && free) {
-				ProjectStore.Change made = target.write(path, bytes, null);
+				ProjectStore.Change made = writer.write(path);
 				return made instanceof Refused refused
 						? new Placed(null, refused.said())
 						: new Placed(path, null);

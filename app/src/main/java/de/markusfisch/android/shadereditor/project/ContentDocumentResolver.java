@@ -7,6 +7,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.provider.DocumentsContract;
 
 import java.io.FileNotFoundException;
@@ -147,15 +148,21 @@ public final class ContentDocumentResolver implements DocumentResolver {
 
 	@Override
 	public byte[] read(String id, long limit) throws IOException {
+		return read(resolver, uri(id), limit, null);
+	}
+
+	/** The bytes of uri, null when they are more than limit. */
+	public static byte[] read(ContentResolver resolver, Uri uri, long limit,
+			CancellationSignal cancel) throws IOException {
 		// As openInputStream opens it, with the length the provider tells, so a
 		// file is read into one array of its size.
 		try (AssetFileDescriptor file = resolver.openAssetFileDescriptor(
-				uri(id), "r");
+				uri, "r", cancel);
 				InputStream in = file != null
 						? file.createInputStream()
 						: null) {
 			if (in == null) {
-				throw new FileNotFoundException(id);
+				throw new FileNotFoundException(uri.toString());
 			}
 			// Without a length of the provider's own it is what the system
 			// says of the file.

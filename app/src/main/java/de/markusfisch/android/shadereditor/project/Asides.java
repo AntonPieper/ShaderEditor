@@ -46,6 +46,12 @@ final class Asides {
 				PREFIX + UUID.randomUUID()));
 	}
 
+	// Where a file is written that shall only appear whole: what a process
+	// that ended left there, the next one writes over.
+	static ProjectPath unfinished(ProjectPath path) {
+		return beside(path, PREFIX + "unfinished");
+	}
+
 	private static ProjectPath beside(ProjectPath path, String name) {
 		String folder = path.getFolder();
 		return ProjectPath.of(folder.isEmpty() ? name : folder + "/" + name);

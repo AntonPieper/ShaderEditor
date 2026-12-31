@@ -37,7 +37,6 @@ import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
-import de.markusfisch.android.shadereditor.opengl.SongPlace;
 import de.markusfisch.android.shadereditor.opengl.ValueAsk;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -522,17 +521,6 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	/** See {@link ShaderEngine#setAudible}. */
 	public void setAudible(boolean audible) {
 		shaderView.getEngine().setAudible(audible);
-	}
-
-	/** See {@link ShaderEngine#song}. */
-	@Nullable
-	SongPlace song() {
-		return shaderView.getEngine().song();
-	}
-
-	/** See {@link ShaderEngine#playSongFrom}. */
-	void playSongFrom(double micros) {
-		shaderView.getEngine().playSongFrom(micros);
 	}
 
 	public void setSoundListener(@NonNull SoundListener listener) {
