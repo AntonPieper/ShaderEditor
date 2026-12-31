@@ -1989,8 +1989,9 @@ public final class ShaderEngine {
 	}
 
 	// Any thread. As requestThumbnail(), but only of the picture once it
-	// stands: leaving does not answer it with an earlier frame of a shader
-	// with a past, which is often black.
+	// stands: after PICTURE_FRAMES frames or at rest, and with the camera's
+	// first picture. Leaving does not answer it with an earlier frame, which
+	// is often black.
 	public void requestStandingThumbnail(@NonNull ThumbnailCallback callback) {
 		requestThumbnail(null, callback, true);
 	}
@@ -2045,9 +2046,14 @@ public final class ShaderEngine {
 
 	private void answerDueThumbnails() {
 		var build = shaders.current();
-		if (build == null || paused || rests() && still || !build.hasPast() ||
-				inputs.lastFrame() >= PICTURE_FRAMES) {
+		boolean stood = build == null || paused || rests() && still ||
+				inputs.lastFrame() >= PICTURE_FRAMES;
+		// A request that waits wants this of every shader, and a camera's
+		// first picture too.
+		if (stood && !sources.cameraComing()) {
 			encodeThumbnails(host.thumbnailEncoder());
+		} else if (stood || !build.hasPast()) {
+			encodeThumbnails(host.thumbnailEncoder(), true);
 		}
 	}
 
@@ -2070,8 +2076,9 @@ public final class ShaderEngine {
 		encodeThumbnails(encoder, false);
 	}
 
-	private void encodeThumbnails(@NonNull Executor encoder, boolean leaving) {
-		var requests = thumbnails.take(leaving);
+	private void encodeThumbnails(@NonNull Executor encoder,
+			boolean notWaiting) {
+		var requests = thumbnails.take(notWaiting);
 		if (requests.isEmpty()) {
 			return;
 		}

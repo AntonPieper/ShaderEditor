@@ -31,7 +31,7 @@ final class ThumbnailRequests<C> {
 		return add(revision, callback, false);
 	}
 
-	// One that waits is not taken as the picture is left.
+	// One that waits is only taken of the picture once it stands.
 	synchronized boolean add(int revision, @NonNull C callback,
 			boolean waits) {
 		if (closed) {
@@ -59,16 +59,16 @@ final class ThumbnailRequests<C> {
 		return take(false);
 	}
 
-	// As take(); leaving, those that wait stay.
+	// As take(); where the picture does not stand, those that wait stay.
 	@NonNull
-	synchronized List<C> take(boolean leaving) {
+	synchronized List<C> take(boolean notWaiting) {
 		if (framed == 0 || requests.isEmpty()) {
 			return Collections.emptyList();
 		}
 		var answered = new ArrayList<C>();
 		for (var it = requests.iterator(); it.hasNext(); ) {
 			var request = it.next();
-			if (request.revision() == framed && !(leaving && request.waits())) {
+			if (request.revision() == framed && !(notWaiting && request.waits())) {
 				answered.add(request.callback());
 				it.remove();
 			}

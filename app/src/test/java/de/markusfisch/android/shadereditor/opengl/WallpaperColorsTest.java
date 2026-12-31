@@ -4,6 +4,7 @@ import static de.markusfisch.android.shadereditor.Screens.until;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -95,6 +96,7 @@ public class WallpaperColorsTest {
 	private int picture = ORANGE;
 	// How often a picture was read for the colours.
 	private int taken;
+	private ShaderWallpaperService service;
 	private WallpaperService.Engine wallpaper;
 	private ShaderView view;
 	private ShaderEngine engine;
@@ -129,7 +131,7 @@ public class WallpaperColorsTest {
 	private void start(long shader) {
 		Unbound.told = 0;
 		ShaderEditorApp.preferences.setWallpaperShader(shader);
-		ShaderWallpaperService service = Robolectric
+		service = Robolectric
 				.buildService(ShaderWallpaperService.class).create().get();
 		wallpaper = service.onCreateEngine();
 		wallpaper.onCreate(wallpaper.getSurfaceHolder());
@@ -179,6 +181,17 @@ public class WallpaperColorsTest {
 		EngineHost host = ReflectionHelpers.getField(engine, "host");
 		finish(host.thumbnailEncoder());
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	// Waits for the picture being written.
+	private static void written() {
+		try {
+			finish(ReflectionHelpers.getStaticField(Class.forName(
+					"de.markusfisch.android.shadereditor.service.ShaderColors"),
+					"WRITER"));
+		} catch (ClassNotFoundException e) {
+			throw new AssertionError(e);
+		}
 	}
 
 	private Color primary() {
@@ -292,6 +305,85 @@ public class WallpaperColorsTest {
 		frames(1);
 		assertEquals(1, taken);
 		assertNotNull(primary());
+	}
+
+	// The probes of the review, turned round.
+	@Test
+	public void aShaderWithoutAPastIsTakenOnceItHasRunToo() {
+		picture = 0xff000000;
+		start(insert(lines("uniform float time;",
+				"void main() { gl_FragColor = vec4(min(time, 1.0)); }")));
+		frames(5);
+		assertEquals(0, taken);
+		picture = ORANGE;
+		frames(60);
+		assertEquals(1, taken);
+		assertTrue(primary().red() > .8f);
+	}
+
+	@Test
+	public void aCameraShaderWaitsAsLong() throws IOException {
+		picture = 0xff000000;
+		start(insert(new String(Files.readAllBytes(new File(
+				"src/main/res/raw/sample_mirror.glsl").toPath()),
+				StandardCharsets.UTF_8)));
+		frames(5);
+		assertEquals(0, taken);
+		picture = ORANGE;
+		frames(60);
+		assertEquals(1, taken);
+		assertTrue(primary().red() > .8f);
+	}
+
+	@Test
+	public void anotherEngineOfTheSameShaderHasItsColoursAtOnce() {
+		long shader = insert(PLAIN);
+		start(shader);
+		frames(1);
+		Color first = primary();
+		written();
+		wallpaper.onDestroy();
+
+		picture = GREEN;
+		start(shader);
+		assertEquals(first, primary());
+		// Nor is another moment's picture taken.
+		frames(100);
+		assertEquals(1, taken);
+		assertEquals(0, Unbound.told);
+	}
+
+	@Test
+	public void aChangedTextTakesANewPicture() {
+		long shader = insert(PLAIN);
+		start(shader);
+		frames(1);
+		Color first = primary();
+		written();
+		wallpaper.onDestroy();
+
+		Database.getInstance(context()).getDataSource().shader
+				.updateShader(shader, PLAIN + "\n", null, 1f);
+		picture = GREEN;
+		start(shader);
+		// The old ones until the new picture.
+		assertEquals(first, primary());
+		frames(1);
+		assertEquals(2, taken);
+		assertTrue(primary().green() > primary().red());
+	}
+
+	// Another wallpaper was chosen: the service ends, and ours is not set.
+	@Test
+	public void thePictureGoesWithTheWallpaper() {
+		start(insert(PLAIN));
+		frames(1);
+		written();
+		File kept = new File(context().getNoBackupFilesDir(),
+				"wallpaper-colors");
+		assertTrue(kept.isFile());
+		service.onDestroy();
+		assertFalse(kept.exists());
 	}
 
 	// Before Android 8.1 there are no colours to give and nothing is read.

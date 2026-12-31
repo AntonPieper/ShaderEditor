@@ -30,6 +30,7 @@ import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.LifecycleRegistry;
 
+import java.io.File;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -97,6 +98,14 @@ public class ShaderWallpaperService extends WallpaperService {
 		unregisterReceiver(powerSaveReceiver);
 		ShaderEditorApp.preferences.setBatterySaver(false);
 		engines.clear();
+		if (!isActive(this)) {
+			colorsFile(this).delete();
+		}
+	}
+
+	// The last picture the phone's colours were taken of, in no backup.
+	private static File colorsFile(Context context) {
+		return new File(context.getNoBackupFilesDir(), "wallpaper-colors");
 	}
 
 	@Override
@@ -121,7 +130,9 @@ public class ShaderWallpaperService extends WallpaperService {
 		@Nullable
 		private final ShaderColors colors =
 				Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1
-						? new ShaderColors(this::notifyColorsChanged)
+						? new ShaderColors(
+								colorsFile(ShaderWallpaperService.this),
+								this::notifyColorsChanged)
 						: null;
 		// GL thread only.
 		private String shownDiagnostics = "";
@@ -198,10 +209,10 @@ public class ShaderWallpaperService extends WallpaperService {
 		}
 
 		@Override
-		public void onShaderSet() {
+		public void onShaderSet(@NonNull String shader) {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 &&
 					colors != null && view != null) {
-				colors.take(view.getEngine());
+				colors.take(view.getEngine(), shader);
 			}
 		}
 
@@ -313,7 +324,10 @@ public class ShaderWallpaperService extends WallpaperService {
 						? 0
 						: ShaderEditorApp.preferences.getWallpaperRuntimeNanos(
 								runtimeShaderId));
-				onShaderSet();
+				onShaderSet("database " + runtimeShaderId + " " +
+						shader.quality() + " " +
+						shader.fragmentShader().length() + " " +
+						shader.fragmentShader().hashCode());
 			}
 		}
 

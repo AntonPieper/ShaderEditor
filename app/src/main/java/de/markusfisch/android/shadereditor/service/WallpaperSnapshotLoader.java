@@ -41,8 +41,9 @@ final class WallpaperSnapshotLoader {
 		// Before another shader is shown.
 		void saveRuntime();
 
-		// After the view was given a snapshot, or the database's shader.
-		void onShaderSet();
+		// After the view was given a snapshot, or the database's shader:
+		// what it is, so that the same is told apart from another.
+		void onShaderSet(@NonNull String shader);
 	}
 
 	private static final String TAG = "ShaderWallpaper";
@@ -167,7 +168,10 @@ final class WallpaperSnapshotLoader {
 					view.getEngine().setSpeed(snapshot.speed());
 					given = snapshot;
 					givenRequest = view.getEngine().requested();
-					host.onShaderSet();
+					// An install is a folder of its own, a turned value too.
+					host.onShaderSet("file " + snapshot.folder().getName() +
+							" " + snapshot.quality() + " " +
+							snapshot.speed());
 				}
 			});
 		});
