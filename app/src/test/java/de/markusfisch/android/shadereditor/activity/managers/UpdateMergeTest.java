@@ -30,6 +30,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
@@ -538,6 +539,40 @@ public class UpdateMergeTest {
 		assertKeys(keys);
 		keyboard.commitText(keys + "0", 1);
 		assertKeys(keys + "0");
+	}
+
+	// Else the keyboard begins anew, for code, and again for prose.
+	// Laid out for real, as a page to write in needs it.
+	@Test
+	@GraphicsMode(GraphicsMode.Mode.NATIVE)
+	@Config(sdk = 35)
+	public void aCommentStaysOneWhileTheLibrarysFileComes()
+			throws Exception {
+		update(true);
+		untilWritten();
+		InputConnection keyboard = keyboardBefore("smooth value");
+		int doc = inEditor().indexOf("/// ");
+		code().getDocument().select(doc + 6, doc + 6);
+		caret = doc + 6;
+		stepUntil("no page", this::isAskedForProse);
+		String keys = "";
+		long end = System.nanoTime() + 20_000_000_000L;
+		for (int task = 0, after = 0; after < 40; ++task) {
+			assertTrue("not shown", System.nanoTime() < end);
+			after += shown(FILE) ? 1 : 0;
+			if (after > 0 || task < 20 || task % 5 == 0) {
+				keys = key(keyboard, keys, true);
+			}
+			step();
+			assertTrue("of " + keys, isAskedForProse());
+		}
+	}
+
+	private boolean isAskedForProse() {
+		return ReflectionHelpers.<Boolean>getField(code(), "heardAsProse") &&
+				ReflectionHelpers.<Boolean>callInstanceMethod(
+						ReflectionHelpers.getField(code(), "docs"),
+						"isWriting");
 	}
 
 	@Test

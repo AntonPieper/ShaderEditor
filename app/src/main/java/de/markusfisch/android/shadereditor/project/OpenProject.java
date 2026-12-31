@@ -1142,6 +1142,8 @@ public final class OpenProject {
 				String of = typed.side().read();
 				Text known = typed.side().text();
 				Runnable keptTo = loaded(to) != null ? keep(to) : null;
+				Document file = document(to);
+				Document.Selection at = file != null ? file.selection() : null;
 				worker.execute(() -> {
 					Text base = known != null ? known : texts.base(text, of);
 					main.execute(() -> {
@@ -1150,8 +1152,10 @@ public final class OpenProject {
 							// Carried by another call meanwhile, it was
 							// typed on over what that carried.
 							Text since = typed.side().text();
+							// Nor from under who types there meanwhile.
 							carry(typed, loaded(to), since != null ? since
-									: base, waits);
+									: base, waits &&
+									file.selection().equals(at));
 							keptTo.run();
 						}
 						kept.run();

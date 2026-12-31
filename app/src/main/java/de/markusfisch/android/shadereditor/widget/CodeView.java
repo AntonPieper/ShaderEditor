@@ -885,7 +885,7 @@ public class CodeView extends View {
 		commands.setRows(styles.syntax().wraps() ? rows : null);
 		commands.setPages(writesDocs && !styles.syntax().wraps() ? pages
 				: null);
-		docs.setDocument(document, styles.syntax(), marks);
+		docs.setDocument(document, styles.syntax(), marks, goesOn);
 		row = Row.NONE;
 		said = null;
 		fixPressed = -1;

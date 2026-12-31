@@ -153,6 +153,48 @@ public class OpenProjectTest {
 		}
 	}
 
+	// Who types in the file before the caret comes goes on where that is.
+	@Test
+	public void aCaretThatComesLateDoesNotMoveOneThatTypes()
+			throws IOException {
+		OpenProject project = open();
+		Document text = waiting(project, "lib/noise", "one\n\n\ntwo\n");
+		text.select(7, 7);
+		text.type(7, 7, Text.of("a"));
+		project.forgetUpdate(path("lib/noise"));
+		project.left(path("lib/noise/.shadereditor-update/noise.glsl"));
+		ProjectPath path = path("lib/noise/noise.glsl");
+		while (project.document(path) == null) {
+			assertTrue(steps.worker.step() | steps.main.step());
+		}
+		Document file = project.document(path);
+		file.type(0, 0, Text.of("x"));
+		file.select(1, 1);
+		settle();
+		assertEquals("xone\n\n\ntawo\n", file.text().toString());
+		assertEquals(1, file.selection().head());
+	}
+
+	@Test
+	public void aCaretThatComesLateComesAlsoAfterAnotherCarry()
+			throws IOException {
+		OpenProject project = open();
+		Document text = waiting(project, "lib/noise", "one\ntwo\n");
+		text.select(5, 5);
+		text.type(5, 5, Text.of("a"));
+		project.forgetUpdate(path("lib/noise"));
+		project.left(path("lib/noise/.shadereditor-update/noise.glsl"));
+		ProjectPath path = path("lib/noise/noise.glsl");
+		while (project.document(path) == null) {
+			assertTrue(steps.worker.step() | steps.main.step());
+		}
+		project.forgetUpdate(path("lib/noise"));
+		settle();
+		Document file = project.document(path);
+		assertEquals("one\ntawo\n", file.text().toString());
+		assertEquals(6, file.selection().head());
+	}
+
 	// Its text is gone from storage and has nothing unsaved: showing another
 	// file lets go of it.
 	@Test
