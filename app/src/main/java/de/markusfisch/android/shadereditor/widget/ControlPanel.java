@@ -375,7 +375,7 @@ public final class ControlPanel extends LinearLayout {
 		@NonNull
 		final TextView name;
 		@Nullable
-		Slider slider;
+		SpokenSlider slider;
 		@Nullable
 		MaterialButtonToggleGroup choices;
 		@Nullable
@@ -468,12 +468,11 @@ public final class ControlPanel extends LinearLayout {
 				colour.setColour(value);
 			} else if (slider != null) {
 				slider.setValue(position(control, value[0]));
-				// The whole of it: TalkBack reads a state before a name.
-				ViewCompat.setStateDescription(slider, spoken(control,
-						value[0], changed, getContext().getString(
-								R.string.controls_author, said(control,
-										position(control,
-												control.author().get(0))))));
+				String authors = getContext().getString(
+						R.string.controls_author, said(control, position(
+								control, control.author().get(0))));
+				slider.say(spoken(control, value[0], changed, authors),
+						control.name() + (changed ? ", " + authors : ""));
 			}
 		}
 
@@ -530,7 +529,7 @@ public final class ControlPanel extends LinearLayout {
 			return group;
 		}
 
-		private Slider slider() {
+		private SpokenSlider slider() {
 			float author = position(control, control.author().get(0));
 			AuthorSlider slider = new AuthorSlider(getContext(), author);
 			slider.setValueTo(position(control, control.max()));
@@ -563,7 +562,7 @@ public final class ControlPanel extends LinearLayout {
 	}
 
 	/** A slider with a ring above where the author's value is. */
-	private static final class AuthorSlider extends Slider {
+	private static final class AuthorSlider extends SpokenSlider {
 		private final float author;
 		private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
 
