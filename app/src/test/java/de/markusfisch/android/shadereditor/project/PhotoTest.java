@@ -46,8 +46,10 @@ import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.List;
 import java.util.zip.CRC32;
+import java.util.zip.DeflaterOutputStream;
 
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.graphics.BitmapEditor;
 import de.markusfisch.android.shadereditor.opengl.ImageOrientation;
 
 @RunWith(RobolectricTestRunner.class)
@@ -626,20 +628,100 @@ public class PhotoTest {
 		assertEquals(ImageOrientation.NORMAL, Photo.turn(heic));
 	}
 
+	private static Bitmap colored(ColorSpace.Named space, int width,
+			int height) {
+		ColorSpace named = ColorSpace.get(space);
+		Bitmap wide = Bitmap.createBitmap(width, height,
+				Bitmap.Config.ARGB_8888, true, named);
+		wide.eraseColor(Color.pack(.2f, .8f, .2f, 1f, named));
+		return wide;
+	}
+
+	private static void assertGreen(int red, int green, int blue, int pixel) {
+		String was = Integer.toHexString(pixel);
+		assertEquals(was, red, Color.red(pixel), 3);
+		assertEquals(was, green, Color.green(pixel), 3);
+		assertEquals(was, blue, Color.blue(pixel), 3);
+	}
+
+	// As phones take them: P3 .2 .8 .2 is beyond the green of sRGB.
 	@Test
-	public void aShrunkPictureHasTheValuesTheEngineTakes() throws Exception {
-		ColorSpace p3 = ColorSpace.get(ColorSpace.Named.DISPLAY_P3);
-		Bitmap wide = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888, true,
-				p3);
-		wide.eraseColor(Color.pack(.2f, .8f, .2f, 1f, p3));
-		try (Photo photo = open("a.png",
-				file(wide, Bitmap.CompressFormat.PNG))) {
-			Photo.Plan plan = photo.plan(new Photo.Wish(null, false, 32), GPU);
-			assertEquals(0xff33cc33, photo.draw(plan, null, 1, true, cancel)
-					.getPixel(3, 3));
-			assertEquals(0xff33cc33, photo.preview(plan, cancel)
-					.getPixel(3, 3));
+	public void coloursOfAnotherSpaceBecomeThoseOfSrgb() throws Exception {
+		for (Bitmap.CompressFormat format : new Bitmap.CompressFormat[]{
+				Bitmap.CompressFormat.PNG, Bitmap.CompressFormat.JPEG}) {
+			byte[] file = file(colored(ColorSpace.Named.DISPLAY_P3, 128, 64),
+					format);
+			try (Photo photo = open("a", file)) {
+				for (Photo.Wish wish : new Photo.Wish[]{Photo.Wish.WHOLE,
+						new Photo.Wish(null, false, 32),
+						new Photo.Wish(90, null, false, 0),
+						new Photo.Wish(new RectF(0, 0, .5f, .5f), false, 0),
+						new Photo.Wish(null, true, 0)}) {
+					Photo.Plan plan = photo.plan(wish, GPU);
+					assertFalse(plan.copied());
+					assertGreen(0, 0xd0, 0, photo.preview(plan, cancel)
+							.getPixel(3, 3));
+					assertGreen(0, 0xd0, 0, photo.draw(plan, null, 1, true,
+							cancel).getPixel(3, 3));
+				}
+				assertWrittenGreen(photo);
+			}
 		}
+	}
+
+	// What stands in the file is what the engine takes, by its numbers.
+	private void assertWrittenGreen(Photo photo) throws IOException {
+		Photo.Plan whole = photo.plan(Photo.Wish.WHOLE, GPU);
+		Bitmap made = photo.draw(whole, null, 1, true, cancel);
+		assertTrue(made.getColorSpace().isSrgb());
+		BitmapFactory.Options how = new BitmapFactory.Options();
+		how.inPremultiplied = false;
+		byte[] png = file(made, Bitmap.CompressFormat.PNG);
+		int stored = BitmapEditor.storedPixels(BitmapFactory.decodeByteArray(
+				png, 0, png.length, how))[0];
+		assertGreen(0, 0xd0, 0, stored);
+	}
+
+	@Test
+	public void whatIsSrgbOrNoColourIsCopied() throws Exception {
+		byte[] srgb = file(colored(ColorSpace.Named.SRGB, 32, 32),
+				Bitmap.CompressFormat.PNG);
+		byte[] wide = file(colored(ColorSpace.Named.DISPLAY_P3, 32, 32),
+				Bitmap.CompressFormat.PNG);
+		// The heights of a landscape with the profile of a photo.
+		byte[] gray = png(8, 0, chunkOf(wide, "iCCP"));
+		byte[] deep = png(16, 2, chunkOf(wide, "iCCP"));
+		for (byte[] file : new byte[][]{srgb, gray, deep}) {
+			try (Photo photo = open("a.png", file)) {
+				Photo.Plan plan = photo.plan(Photo.Wish.WHOLE, GPU);
+				assertTrue(plan.copied());
+				assertArrayEquals(file, photo.make(plan, cancel));
+			}
+		}
+		try (Photo photo = open("a.png", png(8, 2, chunkOf(wide, "iCCP")))) {
+			assertFalse(photo.plan(Photo.Wish.WHOLE, GPU).copied());
+		}
+	}
+
+	private static byte[] chunkOf(byte[] png, String type) {
+		int at = latin(png).indexOf(type) - 4;
+		return Arrays.copyOfRange(png, at, at + 12 +
+				ByteBuffer.wrap(png).getInt(at));
+	}
+
+	// Two by two pixels of depth bits, kind 0 with one channel, 2 with three.
+	private static byte[] png(int depth, int kind, byte[] profile)
+			throws IOException {
+		int row = 1 + 2 * depth / 8 * (kind == 0 ? 1 : 3);
+		ByteArrayOutputStream packed = new ByteArrayOutputStream();
+		try (DeflaterOutputStream out = new DeflaterOutputStream(packed)) {
+			out.write(new byte[2 * row]);
+		}
+		return join(new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10},
+				chunk("IHDR", new byte[]{0, 0, 0, 2, 0, 0, 0, 2,
+						(byte) depth, (byte) kind, 0, 0, 0}), profile,
+				chunk("IDAT", packed.toByteArray()),
+				chunk("IEND", new byte[0]));
 	}
 
 	@Test

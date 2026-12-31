@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapRegionDecoder;
+import android.graphics.ColorSpace;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.media.ExifInterface;
@@ -38,7 +39,8 @@ import de.markusfisch.android.shadereditor.project.ProjectStore.Refusal;
  * it, as a shader's texture is turned by that; one that is damaged, and
  * any other, gets its pixels written anew, a JPEG's as a JPEG, since
  * it has lost what a PNG of several times its size would keep, any
- * other's as a PNG. Everything here reads files: use it off the main
+ * other's as a PNG. One in another colour space than sRGB, as phones take
+ * them, is written anew in sRGB, from Android 8. Everything here reads files: use it off the main
  * thread. What fails is an IOException that
  * {@link StoreProblem#said(IOException)} words.
  */
@@ -102,6 +104,8 @@ public final class Photo implements Closeable {
 	private final int orientation;
 	private final boolean jpeg;
 	private final boolean kept;
+	// Whether its colours become sRGB's.
+	private final boolean converted;
 
 	/** The size as it is seen. */
 	public final int width;
@@ -166,6 +170,9 @@ public final class Photo implements Closeable {
 				: turn(file);
 		CleanPicture clean = CleanPicture.of(bytes);
 		kept = clean != null;
+		// One channel is no colour, but a height or a mask.
+		converted = hasOtherColors(bounds) &&
+				(clean == null || !clean.gray);
 		if (kept) {
 			try (OutputStream out = new FileOutputStream(file)) {
 				clean.writeTo(out, orientation);
@@ -210,7 +217,7 @@ public final class Photo implements Closeable {
 		int toWidth = Math.max(1, (int) (w * scale + 1e-6));
 		int toHeight = Math.max(1, (int) (h * scale + 1e-6));
 		return new Plan(turned, cut, false, toWidth, toHeight, fits < 1,
-				kept && (long) toWidth * toHeight == (long) width * height);
+				kept && !converted && (long) toWidth * toHeight == (long) width * height);
 	}
 
 	/** The file plan says; takes seconds for a large photo. */
@@ -331,6 +338,9 @@ public final class Photo implements Closeable {
 		how.inPreferredConfig = Bitmap.Config.ARGB_8888;
 		how.inPremultiplied = false;
 		how.inSampleSize = sample;
+		if (converted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			how.inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB);
+		}
 		int margin = ((int) step / sample + 3) * sample;
 		int rows = parts == null ? storedHeight : (int) Math.max(1, Math.min(
 				from.height(), (long) PART * sample / from.width())) * sample;
@@ -571,6 +581,17 @@ public final class Photo implements Closeable {
 						Math.round(part.right * width))),
 				Math.max(top + 1, Math.min(height,
 						Math.round(part.bottom * height))));
+	}
+
+	// Whether its colours are of a space Android has a name for, other than
+	// sRGB: what it has no name for may be sRGB written otherwise. A PNG
+	// of 16 bits decodes to another config, and is numbers.
+	private static boolean hasOtherColors(BitmapFactory.Options bounds) {
+		return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+				bounds.outConfig == Bitmap.Config.ARGB_8888 &&
+				bounds.outColorSpace != null &&
+				bounds.outColorSpace.getId() != ColorSpace.MIN_ID &&
+				!bounds.outColorSpace.isSrgb();
 	}
 
 	private static boolean isPanorama(int width, int height) {
