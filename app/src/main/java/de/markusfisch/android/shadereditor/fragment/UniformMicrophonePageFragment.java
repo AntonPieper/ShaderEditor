@@ -31,8 +31,9 @@ import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
- * Add to shader, Microphone or Sound: on Sound first New sound, or Open
- * the sound, and Song, or Another song alone, for the shader that runs; Notes, a pass of the bundled library
+ * Add to shader, Microphone, Playback or Sound: on Sound first New sound,
+ * or Open the sound, and Song, or Another song alone, for the shader that
+ * runs; Notes, a pass of the bundled library
  * spectrum, which is added with it, and Samples, the samples as they are.
  * Listed where the file edited is a shader of a folder, else why not, as the
  * page Shaders says it.
@@ -106,13 +107,16 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 		folder.open(null, new FolderInputs.Listener() {
 			@Override
 			public void onFound(@NonNull List<ProjectPath> files) {
+				boolean played = HostDirective.PLAYBACK.equals(word);
 				rows.add(row(NOTES_ROW, getString(R.string.microphone_notes),
-						unable != null ? unable : getString(
-								R.string.microphone_notes_rationale),
+						unable != null ? unable : getString(played
+								? R.string.playback_notes_rationale
+								: R.string.microphone_notes_rationale),
 						unable != null));
 				rows.add(row(SAMPLES_ROW,
-						getString(R.string.microphone_samples), getString(
-								R.string.microphone_samples_rationale), false));
+						getString(R.string.microphone_samples), getString(played
+								? R.string.playback_samples_rationale
+								: R.string.microphone_samples_rationale), false));
 				none.setVisibility(View.GONE);
 				adapter.notifyDataSetChanged();
 			}
@@ -197,8 +201,11 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 	/** The pass of Notes for that word, as LibraryAdding names it. */
 	@NonNull
 	public static String notes(@NonNull String word) {
-		return LibraryAdding.pass("spectrum", HostDirective.SOUND.equals(word)
-				? "notes-sound.frag" : "notes.frag");
+		return LibraryAdding.pass("spectrum", switch (word) {
+			case HostDirective.PLAYBACK -> "notes-playback.frag";
+			case HostDirective.SOUND -> "notes-sound.frag";
+			default -> "notes.frag";
+		});
 	}
 
 	/** The line Samples adds for a word. */

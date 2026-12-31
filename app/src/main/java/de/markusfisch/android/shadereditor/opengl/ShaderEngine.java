@@ -33,6 +33,10 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 // from any thread; the GL thread calls the context, surface and frame
 // methods.
 public final class ShaderEngine {
+	/** What withheldSound() says could be heard. */
+	public static final int HEARS_MICROPHONE = 1;
+	public static final int HEARS_PLAYBACK = 2;
+
 	public interface Listener {
 		// Called on the GL thread; empty when the shader built.
 		void onDiagnostics(@NonNull List<ProjectDiagnostic> diagnostics);
@@ -472,6 +476,8 @@ public final class ShaderEngine {
 	// written. Until another picture draws, also over a turn or a build
 	// that failed.
 	boolean room;
+	// Which of them, as far as it is known; 0 once room is false.
+	private volatile int roomHeard;
 	@Nullable
 	private Object roomOf;
 	// GL thread. The camera was waited for, so a frame is to be drawn.
@@ -1166,9 +1172,14 @@ public final class ShaderEngine {
 		return sound.tapRate();
 	}
 
-	/** Any thread. Whether it is 0 for that last reason. */
-	public boolean withholdsSound() {
-		return sound.isWithheld();
+	/**
+	 * Any thread. Whether it is 0 for that last reason: what could be heard,
+	 * HEARS_MICROPHONE, HEARS_PLAYBACK or both, as where nobody knows; else 0.
+	 */
+	public int withheldSound() {
+		int from = roomHeard;
+		return !sound.isWithheld() ? 0 : from != 0 ? from
+				: HEARS_MICROPHONE | HEARS_PLAYBACK;
 	}
 
 	// Once a pass was looked at, or no longer is: whether that left the
@@ -2247,6 +2258,7 @@ public final class ShaderEngine {
 		var picture = shown.shader().picture();
 		room &= continues || picture.equals(roomOf);
 		roomOf = picture;
+		roomHeard = (room ? roomHeard : 0) | activeBuiltins.heard();
 		room |= activeBuiltins.hearsRoom() || next.keep() != null;
 		next.setRoom(room);
 		sound.setRoom(room);

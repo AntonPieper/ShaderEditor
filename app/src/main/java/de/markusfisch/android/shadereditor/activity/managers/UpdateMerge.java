@@ -65,6 +65,11 @@ final class UpdateMerge implements FileMerge {
 	private String key;
 	@Nullable
 	private HalfUpdate.Shown shown;
+	// What was read of the update of a text that comes into the editor.
+	private String comingKey;
+	private ProjectPath comingPath;
+	@Nullable
+	private HalfUpdate.Shown coming;
 
 	UpdateMerge(@NonNull Activity activity, @NonNull ProjectHolds holds,
 			@NonNull Host host) {
@@ -96,8 +101,38 @@ final class UpdateMerge implements FileMerge {
 		if (deciding.setShown(path, inPicture)) {
 			this.key = key;
 			shown = null;
+			// With its bands in the frame that first shows the text.
+			if (coming != null && comingPath.equals(path) &&
+					comingKey.equals(key)) {
+				shown = coming;
+				deciding.show(this);
+			}
+			coming = null;
 			look();
 		}
+	}
+
+	/** Read the update the file at path of key is of, if any; then run. */
+	void read(@NonNull String key, @NonNull ProjectPath path,
+			@NonNull Runnable then) {
+		if (HalfUpdate.copyOf(path) == null) {
+			then.run();
+			return;
+		}
+		HalfUpdate.Shown[] found = {null};
+		holds.projects().change(key, store -> {
+			try {
+				found[0] = HalfUpdate.shown(store, path);
+			} catch (LibraryAdding.Refused | OutOfMemoryError e) {
+				// Said once it shows, when it is looked at again.
+			}
+			return new ProjectStore.Done(null);
+		}, change -> {
+			comingKey = key;
+			comingPath = path;
+			coming = found[0];
+			then.run();
+		});
 	}
 
 	/** The file of key in the editor that is of an update, or null. */
