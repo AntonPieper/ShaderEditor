@@ -896,7 +896,11 @@
 	<string name="song_new_rationale">%1$s plays a file from this phone</string>
 	<string name="song_reading">Getting the song…</string>
 	<string name="song_large">%1$s is too large</string>
-	<string name="song_large_why">It has %1$s MB, at most %2$s MB fit into a shader.</string>
+	<string name="song_large_why">It has %1$s MB, at most %2$s MB fit into a shader. Made smaller it has %3$s MB and sounds nearly the same.</string>
+	<string name="song_large_unsaid_why">It has more than %2$s MB, which is the most that fits into a shader. Made smaller it has %3$s MB and sounds nearly the same.</string>
+	<string name="song_make_smaller">Make it smaller</string>
+	<string name="song_first_minutes">Use the first %1$s minutes</string>
+	<string name="song_making">Making it smaller… %1$d%%</string>
 	<string name="song_long">%1$s is too long</string>
 	<string name="song_long_why">It runs %1$s, at most %2$s minutes fit into a shader.</string>
 	<string name="song_no_sound">This phone cannot play %1$s</string>

@@ -938,7 +938,11 @@
 	<string name="song_new_rationale">%1$s грає файл із цього телефону</string>
 	<string name="song_reading">Завантаження пісні…</string>
 	<string name="song_large">%1$s: файл завеликий</string>
-	<string name="song_large_why">У ньому %1$s МБ, а в шейдер вміщується не більше ніж %2$s МБ.</string>
+	<string name="song_large_why">Розмір — %1$s МБ, а в шейдер вміщується не більше %2$s МБ. Після стиснення буде %3$s МБ, і звучить майже так само.</string>
+	<string name="song_large_unsaid_why">Розмір понад %2$s МБ, а це найбільше, що вміщується в шейдер. Після стиснення буде %3$s МБ, і звучить майже так само.</string>
+	<string name="song_make_smaller">Стиснути</string>
+	<string name="song_first_minutes">Узяти перші %1$s хвилин</string>
+	<string name="song_making">Стискається… %1$d %%</string>
 	<string name="song_long">%1$s: задовго</string>
 	<string name="song_long_why">Триває %1$s, а в шейдер вміщується не більше ніж %2$s хвилин.</string>
 	<string name="song_no_sound">Цей телефон не може відтворити %1$s</string>
