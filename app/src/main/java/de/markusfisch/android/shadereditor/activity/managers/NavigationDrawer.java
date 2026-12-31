@@ -190,7 +190,7 @@ public class NavigationDrawer implements ShaderList {
 		void onSettings();
 
 		/** Save a copy of the shader open, of what the editor shows. */
-		void onSaveCopyOfOpen();
+		void onSaveCopyOfOpen(int before, @Nullable String failed);
 
 		/**
 		 * Save a copy of the open shader, with the file at path, among
@@ -382,6 +382,16 @@ public class NavigationDrawer implements ShaderList {
 					@Override
 					public void changed(@NonNull String key) {
 						reread(key);
+					}
+
+					@Override
+					public void awaits() {
+						browser.awaits();
+					}
+
+					@Override
+					public void comes(@NonNull ProjectPath path) {
+						browser.comes(path.toString());
 					}
 
 					@Override
@@ -1064,7 +1074,7 @@ public class NavigationDrawer implements ShaderList {
 					folder.isEmpty() ? null : ProjectPath.of(folder))));
 		}
 		file.add(Act.saveCopy(activity, () -> folderActions.saveCopyOf(key,
-				project, path, alone)));
+				project, path)));
 		if (can.movable()) {
 			file.add(Act.move(activity, null,
 					() -> move(key, project, path)));
@@ -1390,8 +1400,8 @@ public class NavigationDrawer implements ShaderList {
 			}
 
 			@Override
-			public void copyOpen() {
-				host.onSaveCopyOfOpen();
+			public void copyOpen(int copies, @Nullable String failed) {
+				host.onSaveCopyOfOpen(copies, failed);
 			}
 
 			@Override

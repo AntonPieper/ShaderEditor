@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.FolderChoice;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.ProjectRow;
@@ -61,7 +62,7 @@ final class FolderActions {
 	static long answersMs = 500;
 
 	// The files a copy is being saved of, and whether to tell it.
-	private final Map<String, Boolean> copying = new HashMap<>();
+	private final Set<String> copying = new HashSet<>();
 	/** What the drawer does for the actions. */
 	interface Host {
 		/** The folder that holds path changed. */
@@ -69,6 +70,14 @@ final class FolderActions {
 
 		/** Several folders of the project of key changed. */
 		void changed(@NonNull String key);
+
+		/** A file to bring into sight is being made. */
+		default void awaits() {
+		}
+
+		/** Bring the file at path into sight once it is listed. */
+		default void comes(@NonNull ProjectPath path) {
+		}
 
 		/** Show the file at path of key again, as before it was deleted. */
 		void show(@NonNull String key, @NonNull ProjectPath path);
@@ -186,6 +195,7 @@ final class FolderActions {
 	 */
 	void saveCopies(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths) {
+		host.awaits();
 		holds.hold(project);
 		host.written(() -> saveCopy(key, project, paths, 0, new ArrayList<>(),
 				new ArrayList<>(), new HashMap<>()));
@@ -193,26 +203,27 @@ final class FolderActions {
 
 	/**
 	 * As {@link #saveCopies} for the file at path, one copy at a time.
-	 * Tell says that the copy is told also where it was saved: nothing on
-	 * the screen may show it.
 	 */
 	void saveCopyOf(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, boolean tell) {
-		String id = key + "/" + path;
-		if (!copying.containsKey(id)) {
-			copying.put(id, tell);
+			@NonNull ProjectPath path) {
+		if (copying.add(key + "/" + path)) {
 			saveCopies(key, project, List.of(path));
 		}
 	}
 
-	/** Tell how many copies were saved, and why one was not, or null. */
-	void copied(int copies, @Nullable String failed) {
+	/**
+	 * Tell which copy was saved, or how many where name is null, and why
+	 * one was not, or null.
+	 */
+	void copied(int copies, @Nullable String name,
+			@Nullable String failed) {
 		if (copies == 0 && failed == null) {
 			// The file went meanwhile: there is nothing to say.
 			return;
 		}
-		String said = copies > 0 ? activity.getString(
-				R.string.nav_copies_saved, copies) : "";
+		String said = copies == 0 ? "" : copies == 1 && name != null
+				? activity.getString(R.string.copy_saved_named, name)
+				: activity.getString(R.string.nav_copies_saved, copies);
 		host.tell(failed == null ? said : said.isEmpty() ? failed
 				: said + ". " + failed);
 	}
@@ -222,13 +233,14 @@ final class FolderActions {
 			@NonNull List<ProjectPath> copies, @NonNull List<String> failed,
 			@NonNull Map<String, Map<String, Boolean>> folders) {
 		if (i == paths.size()) {
-			changed(key, copies);
-			boolean tell = Boolean.TRUE.equals(
-					copying.remove(key + "/" + paths.get(0)));
-			if (tell || !failed.isEmpty() || paths.size() > 1) {
-				copied(copies.size(), failed.isEmpty() ? null
-						: failed.get(0));
+			if (!copies.isEmpty()) {
+				host.comes(copies.get(0));
 			}
+			changed(key, copies);
+			copying.remove(key + "/" + paths.get(0));
+			copied(copies.size(), copies.isEmpty() ? null
+					: Kept.of(key).called(copies.get(0).toString(), null),
+					failed.isEmpty() ? null : failed.get(0));
 			holds.release(project);
 			return;
 		}

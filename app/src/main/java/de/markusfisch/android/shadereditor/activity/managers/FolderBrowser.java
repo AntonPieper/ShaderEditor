@@ -162,6 +162,11 @@ final class FolderBrowser {
 	// it is listed again.
 	@Nullable
 	private Parcelable pendingScroll;
+	// The key of a row to bring into sight once it is listed.
+	@Nullable
+	private String coming;
+	// Whether the list was dragged since a row was last asked for.
+	private boolean dragged;
 	// Finds files below the level, or null where nothing is searched.
 	@Nullable
 	private final GoToFile search;
@@ -439,6 +444,28 @@ final class FolderBrowser {
 		((KeptFocusLayout) list.getLayoutManager()).stay(shows);
 	}
 
+	/** A row will be asked for: a drag from now on is not undone. */
+	void awaits() {
+		dragged = false;
+	}
+
+	/** The row with key comes into sight once it is listed here. */
+	void comes(@NonNull String key) {
+		if (!dragged) {
+			coming = key;
+		}
+	}
+
+	private void showComing() {
+		NavigationAdapter rows = adapter(list);
+		int at = coming != null ? rows.positionOf(coming) : -1;
+		if (at >= 0) {
+			((KeptFocusLayout) list.getLayoutManager())
+					.goTo(rows.getItemId(at));
+			coming = null;
+		}
+	}
+
 	/**
 	 * Scroll as far as needed to show the selected row, with its heading
 	 * when both fit, and not at all when the row is in view: pinned a third
@@ -473,6 +500,7 @@ final class FolderBrowser {
 
 	// Where a level begins, and which list shows it.
 	private void begin(boolean slides) {
+		coming = null;
 		if (page != null) {
 			page.show(list, isTop(), slides);
 		} else {
@@ -1020,6 +1048,7 @@ final class FolderBrowser {
 			((KeptFocusLayout) list.getLayoutManager()).follow(row);
 		}
 		showLeft();
+		showComing();
 		tapWhenOpen();
 		// Back where it was before a rotation, once there is something
 		// to scroll: not on the empty list of a folder still read.
@@ -1054,7 +1083,9 @@ final class FolderBrowser {
 					int state) {
 				// Who scrolls is not taken elsewhere afterwards.
 				if (state == RecyclerView.SCROLL_STATE_DRAGGING) {
+					dragged = true;
 					left = null;
+					coming = null;
 				}
 			}
 		});

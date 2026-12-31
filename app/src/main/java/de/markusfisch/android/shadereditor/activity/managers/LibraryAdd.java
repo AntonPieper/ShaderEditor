@@ -13,6 +13,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.DatabaseProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
@@ -69,6 +70,10 @@ public final class LibraryAdd {
 	private final Projects projects;
 	private final DataSource database;
 	private final Listener listener;
+	// Copies made before that of the open shader, told with it.
+	private int before;
+	@Nullable
+	private String beforeFailed;
 	private boolean destroyed;
 	// For a copy, what was copied, what runs and where the file in the
 	// editor was.
@@ -174,9 +179,38 @@ public final class LibraryAdd {
 				done));
 	}
 
+	/**
+	 * Tell of the next copy together with copies made just before it, and
+	 * why one of those was not made, or null.
+	 */
+	void alsoSaved(int copies, @Nullable String failed) {
+		before = copies;
+		beforeFailed = failed;
+	}
+
 	void notCopied(@NonNull Said problem) {
-		tell(context.getString(R.string.copy_not_saved,
+		tellCopies(0, null, context.getString(R.string.copy_not_saved,
 				SaidWords.of(context, problem)));
+	}
+
+	// Once: a second message would take the place of the first. name is
+	// that of the copy made now, problem what went wrong with it.
+	private void tellCopies(int made, @Nullable String name,
+			@Nullable String problem) {
+		int copies = before + made;
+		String said = copies == 0 ? "" : copies == 1 && name != null
+				? context.getString(R.string.copy_saved_named, name)
+				: context.getString(R.string.nav_copies_saved, copies);
+		for (String why : new String[]{beforeFailed, problem}) {
+			if (why != null) {
+				said = said.isEmpty() ? why : said + ". " + why;
+			}
+		}
+		before = 0;
+		beforeFailed = null;
+		if (!said.isEmpty()) {
+			tell(said);
+		}
 	}
 
 	// What becomes of it is told and shown on this screen only.
@@ -184,7 +218,7 @@ public final class LibraryAdd {
 			@NonNull Document.Selection selection, @Nullable int[] state,
 			@NonNull Copier start) {
 		if (copying) {
-			tell(context.getString(R.string.copy_busy));
+			tellCopies(0, null, context.getString(R.string.copy_busy));
 			return;
 		}
 		copying = true;
@@ -197,11 +231,15 @@ public final class LibraryAdd {
 				return;
 			} else if (made.problem() != null) {
 				// The copy is there; its quality or limit not.
-				tell(context.getString(R.string.library_not_kept,
+				tellCopies(before > 0 ? 1 : 0, null, context.getString(
+						R.string.library_not_kept,
 						SaidWords.of(context, made.problem())));
 			}
 			show(made.shown(), new Place(moment, made.copied(), made.runs(),
 					selection, state), true);
+			if (made.problem() == null) {
+				saved(made.runs());
+			}
 			if (!made.kept().isEmpty()) {
 				kept(made.kept());
 			}
@@ -232,8 +270,16 @@ public final class LibraryAdd {
 							SaidWords.of(context, made.problem())));
 				}
 				show(made.path(), null, true);
+				if (made.problem() == null) {
+					saved(made.path());
+				}
 			}
 		});
+	}
+
+	private void saved(@NonNull ProjectPath copy) {
+		tellCopies(1, Kept.of(projects.libraryKey()).called(copy.toString(),
+				null), null);
 	}
 
 	/**

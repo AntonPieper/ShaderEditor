@@ -75,7 +75,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		boolean isOpen(@NonNull Chosen.Entry entry);
 
 		/** Save a copy of what is open as it is in the editor now. */
-		void copyOpen();
+		void copyOpen(int copies, @Nullable String failed);
 
 		/** Tell message, with Undo where undo is not null. */
 		void tell(@NonNull String message, @Nullable Runnable undo);
@@ -546,14 +546,12 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 				boolean copiesOpen = open;
 				fetch(all, wholes -> {
 					end();
-					// Told last: the copy of the open one opens, or it says
-					// why there is none.
-					Runnable last = copiesOpen ? host::copyOpen : () -> {
-					};
+					// The open one is copied last: its copy opens, and it
+					// tells of all, or why there is none.
 					if (wholes.isEmpty()) {
-						last.run();
+						host.copyOpen(0, null);
 					} else if (one == null) {
-						copy(wholes, 0, 0, null, last);
+						copy(wholes, 0, 0, null, null, copiesOpen);
 					} else {
 						host.whole(OpenItem.Action.SAVE_COPY, wholes.get(0));
 					}
@@ -834,19 +832,26 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	}
 
 	private void copy(@NonNull List<Projects.Whole> wholes, int i, int copies,
-			@Nullable String failed, @NonNull Runnable done) {
+			@Nullable String name, @Nullable String failed,
+			boolean thenOpen) {
 		if (i == wholes.size()) {
-			actions.copied(copies, failed);
-			done.run();
+			if (thenOpen) {
+				host.copyOpen(copies, failed);
+			} else {
+				actions.copied(copies, name, failed);
+			}
 			return;
 		}
 		projects.copy(wholes.get(i), UniformTable.builtins(), made -> {
 			boolean there = made.path() != null;
-			copy(wholes, i + 1, copies + (there ? 1 : 0), failed != null ||
+			copy(wholes, i + 1, copies + (there ? 1 : 0), there
+					? Kept.of(projects.libraryKey()).called(
+							made.path().toString(), null)
+					: name, failed != null ||
 					made.problem() == null ? failed : activity.getString(
 							there ? R.string.library_not_kept
 									: R.string.copy_not_saved,
-							SaidWords.of(activity, made.problem())), done);
+							SaidWords.of(activity, made.problem())), thenOpen);
 		});
 	}
 

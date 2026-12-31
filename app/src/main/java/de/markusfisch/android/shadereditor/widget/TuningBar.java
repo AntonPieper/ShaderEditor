@@ -205,7 +205,7 @@ public class TuningBar extends LinearLayout {
 	private com.google.android.material.button.MaterialButtonToggleGroup partsView;
 	private MaterialButton colourView;
 	private LinearLayout coloursView;
-	private final java.util.List<com.google.android.material.slider.Slider> sliders =
+	private final java.util.List<SpokenSlider> sliders =
 			new java.util.ArrayList<>();
 	private final java.util.List<TextView> sliderValues = new java.util.ArrayList<>();
 	// Whether the bar sets the parts' views itself, not the user.
@@ -740,6 +740,12 @@ public class TuningBar extends LinearLayout {
 	 */
 	public void retarget(@Nullable TuningSession.Tuned number,
 			boolean announce) {
+		retarget(number, announce, true);
+	}
+
+	// Where rename is false, the pane keeps its title.
+	private void retarget(@Nullable TuningSession.Tuned number,
+			boolean announce, boolean rename) {
 		if (tuned == null || host == null || number == null) {
 			return;
 		}
@@ -764,9 +770,11 @@ public class TuningBar extends LinearLayout {
 		show();
 		// The title follows to another number, and Android says a title
 		// that changes: not said a second time here.
-		boolean said = number.id() != named &&
+		boolean said = rename && number.id() != named &&
 				namePane(shownValue(tuned));
-		named = number.id();
+		if (rename) {
+			named = number.id();
+		}
 		if (announce && !said) {
 			// The focus stays, and a pane title says only what is new: not
 			// the value Undo brings back.
@@ -854,10 +862,14 @@ public class TuningBar extends LinearLayout {
 	}
 
 	private void selectPart(int index) {
+		selectPart(index, true);
+	}
+
+	private void selectPart(int index, boolean rename) {
 		Tuned now = tuned;
 		TunedPlace.Vector vector = now != null ? now.place().vector() : null;
 		if (vector != null && index != vector.index() && session != null) {
-			retarget(session.selectPart(index), false);
+			retarget(session.selectPart(index), false, rename);
 		}
 	}
 
@@ -985,8 +997,7 @@ public class TuningBar extends LinearLayout {
 						null);
 				((TextView) line.findViewById(R.id.letter)).setText(
 						RGBA[Math.min(i, 3)]);
-				com.google.android.material.slider.Slider slider =
-						line.findViewById(R.id.slider);
+				SpokenSlider slider = line.findViewById(R.id.slider);
 				TextView value = line.findViewById(R.id.value);
 				value.setTypeface(ShaderEditorApp.preferences.getFont());
 				final int part = i;
@@ -1019,7 +1030,10 @@ public class TuningBar extends LinearLayout {
 		for (int i = 0; i < count; ++i) {
 			BigDecimal value = partValue(i);
 			float clamped = Math.max(0f, Math.min(1f, value.floatValue()));
-			sliders.get(i).setValue(clamped);
+			SpokenSlider slider = sliders.get(i);
+			slider.setValue(clamped);
+			String letter = RGBA[Math.min(i, 3)];
+			slider.say(letter + ", " + partText(i), letter);
 			TextView text = sliderValues.get(i);
 			text.setText(partText(i));
 			// Above 1 is kept, and shown in amber.
@@ -1036,7 +1050,9 @@ public class TuningBar extends LinearLayout {
 			return;
 		}
 		if (part != now.place().vector().index()) {
-			selectPart(part);
+			// A new pane title would be said after the slider's own words,
+			// with the value from before.
+			selectPart(part, false);
 			now = tuned;
 			if (now == null || now.place().vector().index() != part) {
 				return;

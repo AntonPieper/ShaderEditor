@@ -632,17 +632,19 @@ public class SoundMakerTest {
 		assertNoStepUpTo(block + 2);
 	}
 
-	// The first draw from the one at on that has value.
+	// The first draw from the one at on that has value. How many there are
+	// is asked once a turn: one that arrives between two askings would be
+	// passed over unseen.
 	private int drawnWith(String name, float value, int at) {
-		while (at >= device.blocks.size() || device.blocks.get(at).uniforms()
-				.get(name)[0] != value) {
-			if (at < device.blocks.size()) {
-				++at;
-			} else {
+		while (true) {
+			if (at >= device.blocks.size()) {
 				device.read.acquireUninterruptibly();
+			} else if (device.blocks.get(at).uniforms().get(name)[0] == value) {
+				return at;
+			} else {
+				++at;
 			}
 		}
-		return at;
 	}
 
 	// Turns a control of a heard sound that reads what reads declares;

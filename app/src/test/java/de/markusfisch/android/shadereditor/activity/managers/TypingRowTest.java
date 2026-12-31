@@ -679,6 +679,73 @@ public class TypingRowTest {
 				String.valueOf(title).startsWith("Tuning "));
 	}
 
+	// A screen reader tells the sliders of a colour apart.
+	@Test
+	public void theSlidersOfAColourAreSaidByTheirLetters() throws Exception {
+		start();
+		signsOff();
+		type("vec3 tint = vec3(0.2, 0.4, 0.6);");
+		caret(code().getDocument().text().toString().indexOf("0.4") + 1);
+		settle();
+		until(() -> shows(R.id.tune) && !words());
+		tapAt(middle(R.id.tune));
+		view(R.id.tuning_colour).performClick();
+		settle();
+		ViewGroup colours = (ViewGroup) view(R.id.tuning_colours);
+		assertEquals(3, colours.getChildCount());
+		for (int i = 0; i < 3; ++i) {
+			View slider = colours.getChildAt(i).findViewById(R.id.slider);
+			var node = slider.getAccessibilityNodeProvider()
+					.createAccessibilityNodeInfo(0);
+			CharSequence said = android.os.Build.VERSION.SDK_INT >= 30
+					? androidx.core.view.accessibility
+							.AccessibilityNodeInfoCompat.wrap(node)
+							.getStateDescription()
+					: node.getContentDescription();
+			assertTrue(String.valueOf(said), String.valueOf(said)
+					.startsWith("rgb".charAt(i) + ","));
+		}
+	}
+
+	// Said after the slider's own words, a new pane title with the value
+	// from before the swipe is what stays in the ear.
+	@Test
+	public void aSwipeOnAnotherColourPartNamesNoOldValue() throws Exception {
+		start();
+		signsOff();
+		type("vec3 tint = vec3(0.2, 0.4, 0.6);");
+		caret(code().getDocument().text().toString().indexOf("0.4") + 1);
+		settle();
+		until(() -> shows(R.id.tune) && !words());
+		tapAt(middle(R.id.tune));
+		view(R.id.tuning_colour).performClick();
+		settle();
+		var talkBack = (android.view.accessibility.AccessibilityManager)
+				screen.get().getSystemService(
+						android.content.Context.ACCESSIBILITY_SERVICE);
+		org.robolectric.Shadows.shadowOf(talkBack).setEnabled(true);
+		int before = org.robolectric.Shadows.shadowOf(talkBack)
+				.getSentAccessibilityEvents().size();
+
+		View red = ((ViewGroup) view(R.id.tuning_colours)).getChildAt(0)
+				.findViewById(R.id.slider);
+		assertTrue(red.getAccessibilityNodeProvider().performAction(0,
+				android.view.accessibility.AccessibilityNodeInfo
+						.ACTION_SCROLL_FORWARD, null));
+		settle();
+
+		var events = org.robolectric.Shadows.shadowOf(talkBack)
+				.getSentAccessibilityEvents();
+		for (var event : events.subList(before, events.size())) {
+			assertFalse(String.valueOf(event), event.getEventType() ==
+					android.view.accessibility.AccessibilityEvent
+							.TYPE_WINDOW_STATE_CHANGED);
+		}
+		// The swipe did change the part it was on.
+		assertEquals(1f, ((com.google.android.material.slider.Slider) red)
+				.getValue(), 0f);
+	}
+
 	// The focus stays on Undo, and the value is that of the pane's title.
 	@Test
 	public void undoWhileTuningSaysTheNumberItBringsBack() throws Exception {
