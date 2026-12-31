@@ -1,7 +1,9 @@
 package de.markusfisch.android.shadereditor.editor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -16,10 +18,19 @@ public class NewSoundLineTest {
 	@Test
 	public void theLineOfASoundIsFoundOnlyWhereItHolds() {
 		assertEquals(ProjectPath.of("Sun/a b.frag"), NewSound.in(
-				"  #  pragma se sound \"a b.frag\" // mine\n", MAIN));
+				"  #  pragma se sound \"a b.frag\" // mine\n", MAIN).paths().get(0));
 		assertNull(NewSound.in("// #pragma se sound \"a.frag\"\n" +
 				"/*\n#pragma se sound \"b.frag\"\n*/\n" +
 				"#pragma se input \"c.frag\"\n", MAIN));
+	}
+
+	@Test
+	public void aBrokenPathIsALineAndASampleCountMakesASound() {
+		assertTrue(NewSound.in("#pragma se sound a.frag\n", MAIN)
+				.paths().isEmpty());
+		assertTrue(NewSound.isSound("uniform highp int soundSample;\n"));
+		assertFalse(NewSound.isSound("// uniform int soundSample;\n" +
+				"uniform int soundRate;\n"));
 	}
 
 	@Test

@@ -122,9 +122,13 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 		// A shader is made to sound here, also from a file it includes.
 		if (HostDirective.SOUND.equals(word)) {
 			folder.running((project, running, text) -> {
-				rows.add(0, soundRow(project, running, text, unable));
-				none.setVisibility(View.GONE);
-				adapter.notifyDataSetChanged();
+				// A sound that runs by itself gets none.
+				if (NewSound.in(text, running) != null ||
+						!NewSound.isSound(text)) {
+					rows.add(0, soundRow(project, running, text, unable));
+					none.setVisibility(View.GONE);
+					adapter.notifyDataSetChanged();
+				}
 			});
 		}
 		return view;
@@ -134,14 +138,18 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 	private Map<String, String> soundRow(@NonNull OpenProject project,
 			@NonNull ProjectPath running, @NonNull String text,
 			@Nullable String unable) {
-		ProjectPath sound = NewSound.in(text, running);
+		HostDirective sound = NewSound.in(text, running);
 		String name = running.getFileName();
 		String rationale = unable != null ? unable
 				: project.isSingleFile()
 				? getString(R.string.sound_new_single, name)
-				: sound != null
-				? getString(R.string.sound_has, name, sound.getFileName())
-				: getString(R.string.sound_new_rationale, name);
+				: sound == null
+				? getString(R.string.sound_new_rationale, name)
+				: sound.paths().isEmpty()
+				// What is wrong with its line, where a tap goes.
+				? SaidWords.of(requireContext(), sound.diagnostics().get(0))
+				: getString(R.string.sound_has, name,
+						sound.paths().get(0).getFileName());
 		return row(SOUND_ROW, getString(sound != null
 						? R.string.sound_open : R.string.sound_new), rationale,
 				unable != null || project.isSingleFile());

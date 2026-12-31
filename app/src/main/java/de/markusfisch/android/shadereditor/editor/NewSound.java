@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.editor;
 
+import java.util.regex.Pattern;
+
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
@@ -13,30 +15,47 @@ public final class NewSound {
 	}
 
 	/**
-	 * The file the se sound line of text, the file at running, names, or
-	 * null where it has no such line.
+	 * The se sound line of text, the file at running, also one whose path is
+	 * broken and which so names none; null where there is no such line.
 	 */
-	public static ProjectPath in(String text, ProjectPath running) {
-		for (PreprocessorScan.Directive pragma : PreprocessorScan.scan(
-				SourceText.lines(text), running).directives()) {
+	public static HostDirective in(String text, ProjectPath running) {
+		PreprocessorScan.Directive pragma = find(PreprocessorScan.scan(
+				SourceText.lines(text), running), running);
+		return pragma != null ? parse(pragma, running) : null;
+	}
+
+	static PreprocessorScan.Directive find(PreprocessorScan scan,
+			ProjectPath file) {
+		for (PreprocessorScan.Directive pragma : scan.directives()) {
 			if (pragma.kind() == PreprocessorScan.Kind.PRAGMA &&
-					HostDirective.isHostPragma(pragma.argument())) {
-				HostDirective line = HostDirective.parse(pragma.argument(),
-						new SourceLocation(running, pragma.line(), null));
-				if (line.command() == HostDirective.Command.SOUND &&
-						!line.paths().isEmpty()) {
-					return line.paths().get(0);
-				}
+					HostDirective.isHostPragma(pragma.argument()) &&
+					parse(pragma, file).command() ==
+							HostDirective.Command.SOUND) {
+				return pragma;
 			}
 		}
 		return null;
 	}
 
+	private static HostDirective parse(PreprocessorScan.Directive pragma,
+			ProjectPath file) {
+		return HostDirective.parse(pragma.argument(),
+				new SourceLocation(file, pragma.line(), null));
+	}
+
+	// Only a sound, or a pass of a shader that has one, asks which sample
+	// it is at without naming a sound.
+	private static final Pattern SAMPLE = Pattern.compile(
+			"\\buniform\\s+(?:\\w+\\s+)?int\\s+soundSample\\b");
+
+	/** Whether text, which has no se sound line, is itself a sound. */
+	public static boolean isSound(String text) {
+		return SAMPLE.matcher(PreprocessorScan.code(text)).find();
+	}
+
 	/** A free name for the sound of the shader called called. */
 	public static String name(Naming folder, String called) {
-		String stem = called.replaceFirst("\\.(frag|glsl)$", "");
-		return folder.unused(Naming.stem(stem, "shader").replace('"', '_') +
-				" sound", ".frag");
+		return folder.unused(Naming.stem(called, "shader") + " sound", ".frag");
 	}
 
 	/** The line that names the sound beside the shader. */

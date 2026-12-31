@@ -2,13 +2,17 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.pm.ConfigurationInfo;
 import android.content.Intent;
+import android.content.pm.ProviderInfo;
 import android.os.Looper;
+import android.provider.DocumentsContract;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Adapter;
@@ -20,6 +24,7 @@ import androidx.viewpager2.widget.ViewPager2;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
@@ -32,6 +37,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -153,6 +160,118 @@ public class NewSoundTest extends DrawerOnScreen {
 		assertEquals(before, text());
 	}
 
+	@Test
+	public void theScreenMadeAgainWhileWritingStillGetsTheLine()
+			throws Exception {
+		open("Meins.frag", SHADER);
+		CountDownLatch writing = new CountDownLatch(1);
+		ReflectionHelpers.<Executor>getStaticField(Projects.class, "QUEUE")
+				.execute(() -> {
+					try {
+						writing.await();
+					} catch (InterruptedException e) {
+						throw new AssertionError(e);
+					}
+				});
+		// The page's answer as it gives it: it cannot list on a held queue.
+		((ShaderScreen) library()).addUniform();
+		ShadowActivity.IntentForResult asked = Shadows.shadowOf(screen)
+				.getNextStartedActivityForResult();
+		Shadows.shadowOf(screen).receiveResult(asked.intent,
+				Activity.RESULT_OK, new Intent()
+						.putExtra(AddUniformActivity.SOUND, true)
+						.putExtra(AddUniformActivity.PROJECT, asked.intent
+								.getStringExtra(AddUniformActivity.PROJECT))
+						.putExtra(AddUniformActivity.FILE, asked.intent
+								.getStringExtra(AddUniformActivity.FILE)));
+		controller.recreate();
+		writing.countDown();
+		on(controller);
+		Screens.until("the line", () -> open() != null &&
+				text().contains(LINE));
+		assertEquals(NewText.SOUND, read("Meins sound.frag"));
+	}
+
+	@Test
+	public void anotherFileOpenedWhileWritingStillGetsTheLine()
+			throws Exception {
+		start();
+		file("glow.glsl", "float glow() { return 1.0; }\n", 0);
+		show("Meins.frag", "#include \"glow.glsl\"\n" + SHADER);
+		openFile(ProjectPath.of("glow.glsl"));
+		openFile(ProjectPath.of("Meins.frag"));
+		meanwhile = () -> ReflectionHelpers.<ProjectFileManager>getField(
+				library(), "files").switchTo(ProjectPath.of("glow.glsl"));
+		tapRow("New sound");
+		openFile(ProjectPath.of("Meins.frag"));
+		Screens.until("the line", () -> text().contains(LINE));
+	}
+
+	@Test
+	public void aBrokenLineIsShownAndNoSecondOneAdded() throws Exception {
+		String broken = "#pragma se sound Song.frag\n";
+		open("Meins.frag", broken + SHADER);
+		tapRow("Open the sound");
+		assertEquals(broken + SHADER, text());
+		assertEquals(ProjectPath.of("Meins.frag"), open().getPath());
+		assertFalse(new File(library, "Meins sound.frag").exists());
+	}
+
+	@Test
+	public void aSoundThatRunsByItselfIsOfferedNone() throws Exception {
+		open("Song.frag", NewText.SOUND);
+		ListView list = soundPage();
+		Screens.until("the rows", () -> {
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			return list.getAdapter() != null &&
+					list.getAdapter().getCount() == 2;
+		});
+		work();
+		assertEquals(2, list.getAdapter().getCount());
+	}
+
+	// Opened alone, as the system's picker hands one over: no file can be
+	// made beside it.
+	@Test
+	public void aFileOpenedAloneSaysToOpenItsFolder() throws Exception {
+		start();
+		File folder = new File(library.getParentFile(), "picked");
+		assertTrue(folder.mkdirs());
+		Files.write(new File(folder, "Alone.frag").toPath(),
+				SHADER.getBytes(StandardCharsets.UTF_8));
+		ProviderInfo provider = new ProviderInfo();
+		provider.authority = "de.markusfisch.test.documents";
+		provider.exported = true;
+		provider.grantUriPermissions = true;
+		provider.readPermission =
+				android.Manifest.permission.MANAGE_DOCUMENTS;
+		provider.writePermission =
+				android.Manifest.permission.MANAGE_DOCUMENTS;
+		AddTextureTest.Folder.root = folder;
+		Robolectric.buildContentProvider(AddTextureTest.Folder.class)
+				.create(provider);
+		String[] key = {null};
+		new Projects(screen).openDocument(DocumentsContract.buildDocumentUri(
+						provider.authority, "/Alone.frag"),
+				Intent.FLAG_GRANT_READ_URI_PERMISSION |
+						Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+				opened -> key[0] = opened.id());
+		Screens.until("the file", () -> key[0] != null);
+		openFile(key[0], ProjectPath.of("Alone.frag"));
+		assertTrue(open().getProject().isSingleFile());
+		ListView list = soundPage();
+		Screens.until("why", () -> {
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			Adapter rows = list.getAdapter();
+			return rows != null && rows.getCount() > 0 && said(rows.getView(0,
+					null, list)).contains(
+					"Open the folder of Alone.frag to give it a sound");
+		});
+		list.performItemClick(null, 0, 0);
+		assertFalse(page.get().isFinishing());
+		assertNull(Shadows.shadowOf(page.get()).getResultIntent());
+	}
+
 	private String read(String path) throws IOException {
 		return new String(Files.readAllBytes(
 				new File(library, path).toPath()), StandardCharsets.UTF_8);
@@ -203,35 +322,50 @@ public class NewSoundTest extends DrawerOnScreen {
 		return editor().getText();
 	}
 
-	// The row of the page Sound, the last, that holds name, tapped.
-	private void tapRow(String name) {
+	// Done between the answer and what it starts.
+	private Runnable meanwhile = () -> {
+	};
+	private ShadowActivity.IntentForResult request;
+	private ActivityController<AddUniformActivity> page;
+
+	// The page Sound, the last, as Add to shader opens it.
+	private ListView soundPage() {
 		((ShaderScreen) library()).addUniform();
-		ShadowActivity.IntentForResult request = Shadows.shadowOf(screen)
-				.getNextStartedActivityForResult();
-		ActivityController<AddUniformActivity> page = screens.build(
-				AddUniformActivity.class, request.intent).setup();
+		request = Shadows.shadowOf(screen).getNextStartedActivityForResult();
+		page = screens.build(AddUniformActivity.class, request.intent).setup();
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		ViewPager2 pager = page.get().findViewById(R.id.pager);
 		pager.setCurrentItem(pager.getAdapter().getItemCount() - 1, false);
 		ListView[] list = {null};
+		Screens.until("the page Sound", () -> {
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			list[0] = list(page.get().findViewById(android.R.id.content));
+			return list[0] != null;
+		});
+		return list[0];
+	}
+
+	// The row of the page Sound that holds name, tapped.
+	private void tapRow(String name) {
+		ListView list = soundPage();
 		int[] at = {-1};
 		Screens.until("the row " + name, () -> {
 			Shadows.shadowOf(Looper.getMainLooper()).idle();
-			list[0] = list(page.get().findViewById(android.R.id.content));
-			Adapter adapter = list[0] != null ? list[0].getAdapter() : null;
+			Adapter adapter = list.getAdapter();
 			for (int i = 0; adapter != null && i < adapter.getCount(); ++i) {
-				if (said(adapter.getView(i, null, list[0])).contains(name)) {
+				if (said(adapter.getView(i, null, list)).contains(name)) {
 					at[0] = i;
 					return true;
 				}
 			}
 			return false;
 		});
-		list[0].performItemClick(null, at[0], 0);
+		list.performItemClick(null, at[0], 0);
 		assertTrue(page.get().isFinishing());
 		ShadowActivity shadow = Shadows.shadowOf(page.get());
 		Shadows.shadowOf(screen).receiveResult(request.intent,
 				shadow.getResultCode(), shadow.getResultIntent());
+		meanwhile.run();
 		work();
 	}
 
