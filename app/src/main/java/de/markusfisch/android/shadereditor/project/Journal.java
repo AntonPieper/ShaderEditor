@@ -58,7 +58,7 @@ final class Journal {
 	 * that held text a reload replaced in the journal's place. id, see
 	 * {@link #identity}: every write that continues the same unsaved text
 	 * keeps it, also after a rename, and unsaved text that starts anew gets
-	 * another. 0 is a journal written before there was one. merged: the
+	 * another; 0 is none. merged: the
 	 * stored revision the text was last merged with, whose marks it may
 	 * have, null for none. read: the stored revision whose text the unsaved
 	 * one was made of, see {@link Histories#base}, null where it is not known;
@@ -182,8 +182,7 @@ final class Journal {
 		// durable and read back, and the note says so. What became of that one
 		// since is its file's affair.
 		FOLLOWED,
-		// Never a file of the folder: an unfinished write, a note of a move, or
-		// a draft of the form before journals.
+		// Never a file of the folder: an unfinished write or a note of a move.
 		NO_TEXT
 	}
 
@@ -203,8 +202,6 @@ final class Journal {
 	static final String TEMP = ".tmp";
 	private static final String MOVE = "moving";
 	private static final String ASIDES = "asides";
-	// What the format before this one called a journal.
-	private static final String DRAFT = ".draft";
 	// Records are rewritten into a snapshot once they exceed the snapshot's
 	// size, but not before MIN_RECORDS and at the latest at MAX_RECORDS.
 	private static final long MIN_RECORDS = 16 * 1024;
@@ -746,8 +743,7 @@ final class Journal {
 		return false;
 	}
 
-	// Also null for one that cannot be read now. A note of the form before
-	// notes named their files is for every file at and under its path.
+	// Also null for one that cannot be read now.
 	Note note() {
 		File file = new File(dir, MOVE);
 		if (!disk.isFile(file) || disk.length(file) > MAX_HEAD) {
@@ -768,11 +764,6 @@ final class Journal {
 				return null;
 			}
 			Move move = new Move(from.value(), moved ? to.value() : null);
-			if (in.available() == 0) {
-				// Of the form before notes named their files: those at and under the
-				// path now. Null while they cannot be told.
-				return noted(move);
-			}
 			List<Noted> files = new ArrayList<>();
 			for (int i = in.readInt(); i-- > 0; ) {
 				files.add(new Noted(in.readUTF(), in.readLong(),
@@ -1121,10 +1112,9 @@ final class Journal {
 		return synced;
 	}
 
-	// What earlier versions and crashes left: the drafts of the format
-	// before and unfinished snapshots.
+	// What crashes left: unfinished snapshots.
 	void removeLeftovers() {
-		File[] files = !owns() ? null : list(name -> name.endsWith(DRAFT) ||
+		File[] files = !owns() ? null : list(name ->
 				name.startsWith(TEMP_PREFIX) && name.endsWith(TEMP));
 		for (File file : files != null ? files : new File[0]) {
 			delete(file, Gone.NO_TEXT, null);
@@ -1249,10 +1239,6 @@ final class Journal {
 		return bytes.toByteArray();
 	}
 
-	// One written before the mark of a reload was kept ends after the
-	// revision, one written before journals had an identity after the mark,
-	// one from before merges after the identity, and one written before the
-	// text last read was kept after the merge.
 	private static Header header(DataInputStream in) throws IOException {
 		ProjectParseResult<ProjectPath> path = ProjectPath.parse(
 				in.readUTF());
@@ -1263,12 +1249,9 @@ final class Journal {
 		boolean kept = in.readBoolean();
 		String keptOver = readRevision(in);
 		in.readInt();
-		boolean replaced = in.available() > 0 && in.readBoolean();
-		return new Header(path.value(), base, kept, keptOver, replaced,
-				in.available() >= 8 ? in.readLong() : 0,
-				in.available() > 0 ? readRevision(in) : null,
-				in.available() > 0 ? readRevision(in) : null,
-				in.available() > 0 && in.readBoolean());
+		return new Header(path.value(), base, kept, keptOver,
+				in.readBoolean(), in.readLong(), readRevision(in),
+				readRevision(in), in.readBoolean());
 	}
 
 	private static int revision(DataInputStream in) throws IOException {

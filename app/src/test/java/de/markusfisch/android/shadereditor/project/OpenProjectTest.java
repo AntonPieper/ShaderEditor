@@ -2867,19 +2867,16 @@ public class OpenProjectTest {
 	}
 
 	@Test
-	public void deletesDraftsOfTheFormatBeforeAndUnfinishedSnapshots()
+	public void deletesUnfinishedSnapshots()
 			throws IOException {
 		File drafts = new File(new File(sessionsDir, id), "drafts");
 		assertTrue(drafts.mkdirs());
-		File old = new File(drafts, "0123.draft");
 		File half = new File(drafts, ".journal-1.tmp");
-		Files.write(old.toPath(), new byte[]{1});
 		Files.write(half.toPath(), new byte[]{2});
 
 		OpenProject project = open();
 		settle();
 
-		assertFalse(old.exists());
 		assertFalse(half.exists());
 		assertTrue(project.unsaved().isEmpty());
 	}

@@ -336,12 +336,9 @@ final class Histories {
 		Selection selection = readSelection(in);
 		List<History.Step> undo = readSteps(in);
 		List<History.Step> redo = readSteps(in);
-		// One written before merges ends here.
-		String merged = in.available() > 0 ? Journal.readRevision(in) : null;
-		// One written before a merge could be undone ends here.
-		boolean more = in.available() > 0;
-		boolean behind = more && in.readBoolean();
-		int parts = more ? in.readInt() : -1;
+		String merged = Journal.readRevision(in);
+		boolean behind = in.readBoolean();
+		int parts = in.readInt();
 		if (parts > -1) {
 			List<History.Step> of = parts < undo.size() ? undo : redo;
 			int at = parts < undo.size() ? parts : parts - undo.size();
@@ -351,8 +348,7 @@ final class Histories {
 					step.stateBefore(), step.stateAfter(), step.grown(), true));
 		}
 		Kept kept = new Kept(new History(undo, redo, revision, state,
-				selection, behind), merged, more ? readSide(in) : null,
-				more ? readSide(in) : null);
+				selection, behind), merged, readSide(in), readSide(in));
 		return in.available() == 0 ? kept : null;
 	}
 
