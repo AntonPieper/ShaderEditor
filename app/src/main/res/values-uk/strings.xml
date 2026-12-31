@@ -1877,6 +1877,8 @@
 	<string name="said_song_long">%1$s довший за %2$s хвилин, а звуковий файл не може бути довшим</string>
 	<string name="said_song_no_sound">Цей телефон не знаходить звуку в %1$s; назвіть файл MP3, M4A, OGG, WAV або FLAC</string>
 	<string name="said_song_no_codec">Цей телефон не може відтворити %1$s (%2$s); збережіть його як MP3 або M4A</string>
+	<string name="said_song_no_encoder">Цей телефон не може зменшити пісню; збережіть її як MP3 або M4A на іншому пристрої</string>
+	<string name="said_song_not_smaller">Не вдалося зменшити пісню; закрийте інші програми, які відтворюють або записують звук, і повторіть спробу</string>
 	<string name="said_decode_no_memory">Не вдається декодувати %1$s: не вміщається в пам’ять</string>
 	<string name="said_decode_failed_says">Не вдається декодувати %1$s: %2$s</string>
 	<string name="said_not_an_image">Не вдається декодувати %1$s: це не PNG і не JPEG</string>

@@ -465,6 +465,8 @@ public final class SaidWords {
 			case SONG_LONG -> R.string.said_song_long;
 			case SONG_NO_SOUND -> R.string.said_song_no_sound;
 			case SONG_NO_CODEC -> R.string.said_song_no_codec;
+			case SONG_NO_ENCODER -> R.string.said_song_no_encoder;
+			case SONG_NOT_SMALLER -> R.string.said_song_not_smaller;
 			case DECODE_NO_MEMORY -> R.string.said_decode_no_memory;
 			case DECODE_FAILED_SAYS -> R.string.said_decode_failed_says;
 			case NOT_AN_IMAGE -> R.string.said_not_an_image;

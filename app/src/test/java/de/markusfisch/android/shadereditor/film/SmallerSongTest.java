@@ -1,0 +1,418 @@
+package de.markusfisch.android.shadereditor.film;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.content.Context;
+import android.media.AudioFormat;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaCrypto;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.net.Uri;
+import android.os.CancellationSignal;
+import android.os.OperationCanceledException;
+import android.view.Surface;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.shadows.MediaCodecInfoBuilder;
+import org.robolectric.shadows.ShadowMediaCodec;
+import org.robolectric.shadows.ShadowMediaCodecList;
+import org.robolectric.shadows.ShadowMediaExtractor;
+
+import java.io.File;
+import java.io.FileDescriptor;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.Sharing;
+
+// The decoder gives what the file holds; the encoder gives back its input,
+// two blocks late, as AAC does. So the file made is the samples, and what
+// is said of their places is exact; how AAC sounds only a phone shows.
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35, application = Application.class,
+		shadows = SmallerSongTest.Extractor.class)
+public class SmallerSongTest {
+	private static final int RATE = 48000;
+	private static final long SECOND = 1000000;
+
+	private static String type;
+	private static int rate;
+	private static int channels;
+	private static int encoding;
+	// What its header says, and how many frames there are.
+	private static long said;
+	private static long frames;
+	private static long furthest;
+	private static int kept;
+
+	// A tone of 100 Hz of any length, which takes no memory.
+	@Implements(MediaExtractor.class)
+	public static class Extractor extends ShadowMediaExtractor {
+		private static final int COUNT = 1000;
+		private long at;
+
+		@Implementation
+		@Override
+		protected void setDataSource(FileDescriptor file, long offset,
+				long length) {
+			assertEquals(9, length);
+		}
+
+		// What was made is looked at.
+		@Implementation
+		@Override
+		protected void setDataSource(String path) {
+		}
+
+		@Implementation
+		@Override
+		protected int getTrackCount() {
+			return kept;
+		}
+
+		@Implementation
+		@Override
+		protected MediaFormat getTrackFormat(int index) {
+			var format = MediaFormat.createAudioFormat(type, rate, channels);
+			format.setInteger("pcm-encoding", encoding);
+			if (said > 0) {
+				format.setLong(MediaFormat.KEY_DURATION, said);
+			}
+			return format;
+		}
+
+		@Implementation
+		@Override
+		protected void selectTrack(int index) {
+		}
+
+		@Implementation
+		protected long getSampleTime() {
+			return at < frames ? at * SECOND / rate : -1;
+		}
+
+		@Implementation
+		@Override
+		protected boolean advance() {
+			at += COUNT;
+			furthest = Math.max(furthest, at);
+			return at < frames;
+		}
+
+		@Implementation
+		@Override
+		protected int readSampleData(ByteBuffer to, int offset) {
+			int count = (int) Math.min(COUNT, frames - at);
+			if (count <= 0) {
+				return -1;
+			}
+			var out = to.duplicate().order(ByteOrder.nativeOrder());
+			out.position(offset);
+			for (long i = at; i < at + count; ++i) {
+				double value = tone(i / (double) rate);
+				for (int channel = 0; channel < channels; ++channel) {
+					// Those behind the front are not heard.
+					double here = channel < 2 ? value : 1;
+					switch (encoding) {
+						case AudioFormat.ENCODING_PCM_FLOAT ->
+								out.putFloat((float) here);
+						case 21 -> {
+							int whole = (int) Math.round(here * 8388607);
+							out.put((byte) whole).put((byte) (whole >> 8))
+									.put((byte) (whole >> 16));
+						}
+						default -> out.putShort((short) Math.round(
+								here * 32767));
+					}
+				}
+			}
+			return out.position() - offset;
+		}
+	}
+
+	private static double tone(double seconds) {
+		return .5 * Math.cos(2 * Math.PI * 100 * seconds);
+	}
+
+	private final Context app = RuntimeEnvironment.getApplication();
+	private final CancellationSignal signal = new CancellationSignal();
+	private final List<Integer> told = new ArrayList<>();
+	private Uri uri;
+
+	@Before
+	public void aFile() throws Exception {
+		var file = new File(app.getCacheDir(), "Night drive.wav");
+		Files.write(file.toPath(), new byte[9]);
+		uri = Uri.fromFile(file);
+		furthest = 0;
+		kept = 1;
+		song(44100, 2, AudioFormat.ENCODING_PCM_16BIT, 44100);
+		for (var decoded : new String[]{"audio/raw", "audio/mpeg"}) {
+			ShadowMediaCodec.addDecoder(decoded,
+					new ShadowMediaCodec.CodecConfig(16384, 16384,
+							(in, out) -> out.put(in)));
+		}
+		var takes = MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder()
+				.setMediaFormat(MediaFormat.createAudioFormat(
+						"audio/mp4a-latm", RATE, 2))
+				.setIsEncoder(true)
+				.setProfileLevels(new MediaCodecInfo.CodecProfileLevel[]{
+						level()})
+				.build();
+		ShadowMediaCodecList.addCodec(MediaCodecInfoBuilder.newBuilder()
+				.setName("aac").setIsEncoder(true).setCapabilities(takes)
+				.build());
+		encoder(false);
+	}
+
+	private static MediaCodecInfo.CodecProfileLevel level() {
+		var level = new MediaCodecInfo.CodecProfileLevel();
+		level.profile = MediaCodecInfo.CodecProfileLevel.AACObjectLC;
+		return level;
+	}
+
+	@After
+	public void forget() {
+		ShadowMediaCodec.clearCodecs();
+		ShadowMediaCodecList.reset();
+		ShadowMediaExtractor.reset();
+	}
+
+	private static void song(int rate, int channels, int encoding,
+			long frames) {
+		type = "audio/raw";
+		SmallerSongTest.rate = rate;
+		SmallerSongTest.channels = channels;
+		SmallerSongTest.encoding = encoding;
+		SmallerSongTest.frames = frames;
+		said = frames * SECOND / rate;
+	}
+
+	// small: frames as large as AAC's.
+	private static void encoder(boolean small) {
+		var late = new ArrayDeque<byte[]>(List.of(new byte[4096],
+				new byte[4096]));
+		ShadowMediaCodec.addEncoder("audio/mp4a-latm",
+				new ShadowMediaCodec.CodecConfig(4096, 4096, (in, out) -> {
+					if (!in.hasRemaining()) {
+						return;
+					}
+					var bytes = new byte[in.remaining()];
+					in.get(bytes);
+					late.add(bytes);
+					out.put(late.remove(), 0, small ? 342 : 4096);
+				}));
+	}
+
+	private SmallerSong ask() throws SmallerSong.Failed {
+		return SmallerSong.ask(app, uri, "Night drive.wav", signal);
+	}
+
+	private File make() throws SmallerSong.Failed {
+		return ask().make(app, told::add, signal);
+	}
+
+	private void assertFails(Said.Kind kind) {
+		assertEquals(kind, assertThrows(SmallerSong.Failed.class,
+				this::make).said.kind());
+		assertNothingStays();
+	}
+
+	private void assertNothingStays() {
+		var left = FilmFolder.films(app.getFilesDir()).list();
+		assertArrayEquals(new String[0], left == null ? new String[0] : left);
+	}
+
+	// Every sample is where it was, from the first to the last, and at most
+	// a block of silence comes after it.
+	private void assertIsTheSong() throws Exception {
+		var file = make();
+		assertEquals("song.m4a", file.getName());
+		assertEquals(1, file.getParentFile().list().length);
+		var pairs = ByteBuffer.wrap(Files.readAllBytes(file.toPath()))
+				.order(ByteOrder.nativeOrder()).asShortBuffer();
+		int count = (int) (frames * RATE / rate);
+		assertEquals((count + 1023) / 1024 * 1024, pairs.limit() / 2);
+		for (int i = 0; i < pairs.limit() / 2; ++i) {
+			double wanted = i < count ? tone(i / (double) RATE) : 0;
+			// What is before and after it is silence to the resampler.
+			double loose = rate == RATE || i > 80 && i < count - 80
+					? 2e-3 : i < count ? .5 : 0;
+			assertEquals(rate + " at " + i, wanted,
+					pairs.get(2 * i) / 32767., loose);
+			assertEquals(pairs.get(2 * i), pairs.get(2 * i + 1));
+		}
+		assertEquals(100, (int) told.get(told.size() - 1));
+		for (int i = 1; i < told.size(); ++i) {
+			assertTrue(told.get(i) > told.get(i - 1));
+		}
+	}
+
+	@Test
+	public void anySongKeepsItsPlaces() throws Exception {
+		int[][] kinds = {{8000, 1, 2}, {11025, 2, 2}, {44100, 2, 2},
+				{48000, 2, 2}, {48000, 6, 2}, {96000, 2, 21}, {88200, 2, 4}};
+		for (int[] kind : kinds) {
+			told.clear();
+			encoder(false);
+			song(kind[0], kind[1], kind[2], kind[0] * 3L / 2 + 7);
+			assertIsTheSong();
+			// Each in a folder of its own, by the time.
+			for (File folder : FilmFolder.films(app.getFilesDir())
+					.listFiles()) {
+				Sharing.discard(new File(folder, "song.m4a"));
+			}
+		}
+	}
+
+	@Test
+	public void oneOfAWholeNumberOfBlocksHasNoneMore() throws Exception {
+		song(48000, 2, 2, 10240);
+		assertIsTheSong();
+	}
+
+	@Test
+	public void ofTwoHoursOnlyTheFirstMinutesAreRead() throws Exception {
+		encoder(true);
+		song(8000, 1, 2, 7200 * 8000L);
+		var asked = ask();
+		assertEquals(7200 * SECOND, asked.micros());
+		assertTrue(asked.isTooLong());
+		assertEquals(0, furthest);
+		var file = asked.make(app, told::add, signal);
+		// The engine refuses what is a frame longer than 15 minutes.
+		assertEquals(900 * 48000 / 1024 * 342, file.length());
+		// What the decoder was given already comes on top.
+		assertTrue(furthest < 905 * 8000);
+		assertTrue(file.length() <= asked.bytes());
+		assertTrue(asked.bytes() < FileKind.SOUND_MOST);
+		assertEquals(100, (int) told.get(told.size() - 1));
+	}
+
+	// Android takes the first frame's bitrate for that of all.
+	@Test
+	public void theFramesOfAnMp3AreCounted() throws Exception {
+		song(8000, 1, 2, 300 * 8000);
+		type = "audio/mpeg";
+		said = 60 * SECOND;
+		var asked = ask();
+		assertEquals(300 * SECOND, asked.micros(), SECOND / 5);
+		assertEquals(300 * 16250 + 5000, asked.bytes(), 5000);
+		assertFalse(asked.isTooLong());
+		frames = 1000 * 8000;
+		furthest = 0;
+		assertTrue(ask().isTooLong());
+		assertTrue(furthest < 901 * 8000);
+		// Nor does a header that says nothing.
+		type = "audio/raw";
+		said = 0;
+		frames = 60 * 8000;
+		assertEquals(60 * SECOND, ask().micros(), SECOND / 5);
+	}
+
+	@Test
+	public void ofOneThatIsCancelledNothingStays() throws Exception {
+		song(8000, 1, 2, 300 * 8000);
+		var asked = ask();
+		assertThrows(OperationCanceledException.class, () -> asked.make(app,
+				percent -> {
+					told.add(percent);
+					if (percent == 10) {
+						signal.cancel();
+					}
+				}, signal));
+		assertEquals(10, (int) told.get(told.size() - 1));
+		assertNothingStays();
+	}
+
+	@Test
+	public void aFullStorageIsSaid() {
+		var large = new SmallerSong(uri, "Night drive.wav", SECOND, 1L << 60);
+		assertEquals(Said.Kind.NO_SPACE, assertThrows(
+				SmallerSong.Failed.class, () -> large.make(app, told::add,
+						signal)).said.kind());
+		assertNothingStays();
+	}
+
+	@Test
+	public void aFileThatDoesNotPlayDoesNotStay() throws Exception {
+		var asked = ask();
+		// The one it reads has a track, the one it made none.
+		assertThrows(SmallerSong.Failed.class, () -> asked.make(app,
+				percent -> kept = 0, signal));
+		assertNothingStays();
+	}
+
+	@Test
+	public void aPhoneWithoutAnEncoderSaysSoWhenItIsAsked() {
+		ShadowMediaCodecList.reset();
+		assertEquals(Said.Kind.SONG_NO_ENCODER, assertThrows(
+				SmallerSong.Failed.class, this::ask).said.kind());
+	}
+
+	@Test
+	public void anEncoderOthersHoldIsSaid() {
+		ShadowMediaCodec.addEncoder("audio/mp4a-latm",
+				new ShadowMediaCodec.CodecConfig(4096, 4096,
+						new ShadowMediaCodec.CodecConfig.Codec() {
+			@Override
+			public void process(ByteBuffer in, ByteBuffer out) {
+			}
+
+			@Override
+			public void onConfigured(MediaFormat format, Surface surface,
+					MediaCrypto crypto, int flags) {
+				throw new IllegalStateException("held");
+			}
+		}));
+		assertFails(Said.Kind.SONG_NOT_SMALLER);
+	}
+
+	@Test
+	public void anEncoderThatFailsOnTheWayIsSaid() {
+		int[] left = {20};
+		ShadowMediaCodec.addEncoder("audio/mp4a-latm",
+				new ShadowMediaCodec.CodecConfig(4096, 4096, (in, out) -> {
+					if (--left[0] == 0) {
+						throw new IllegalStateException("reclaimed");
+					}
+				}));
+		assertFails(Said.Kind.SONG_NOT_SMALLER);
+	}
+
+	@Test
+	public void aFileWithoutSoundIsSaid() {
+		kept = 0;
+		assertFails(Said.Kind.SONG_NO_SOUND);
+		kept = 1;
+		song(44100, 2, 2, 0);
+		assertFails(Said.Kind.SONG_NO_SOUND);
+	}
+
+	@Test
+	public void aFileThatIsGoneIsSaid() throws Exception {
+		Files.delete(new File(uri.getPath()).toPath());
+		assertFails(Said.Kind.NOT_READ_SAYS);
+	}
+}

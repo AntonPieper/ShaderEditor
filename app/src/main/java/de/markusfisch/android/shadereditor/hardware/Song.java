@@ -7,6 +7,9 @@ import java.io.IOException;
 
 // A sound file as it is decoded, a piece at a time. One thread.
 public interface Song {
+	/** The most minutes it may last. */
+	int MOST_MINUTES = 15;
+
 	interface Opener {
 		// Throws an IllegalStateException where it may play later: others
 		// hold what a decoder needs.

@@ -1,11 +1,15 @@
 package de.markusfisch.android.shadereditor.hardware;
 
+import android.content.Context;
+import android.content.res.AssetFileDescriptor;
 import android.media.AudioFormat;
 import android.media.MediaCodec;
 import android.media.MediaDataSource;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
+import android.net.Uri;
 import android.os.Build;
+import android.os.CancellationSignal;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -55,10 +59,34 @@ public final class SongDecoder implements Song {
 
 	@NonNull
 	public static Song open(@NonNull byte[] file) throws Unplayable {
+		return open(file, null);
+	}
+
+	/**
+	 * Of any size, as it is read where it lies. Throws as
+	 * {@link Song.Opener} does, and another IOException where the file cannot
+	 * be read, or only from its beginning on.
+	 */
+	@NonNull
+	public static SongDecoder open(@NonNull Context context, @NonNull Uri uri,
+			@NonNull CancellationSignal signal) throws IOException {
+		try (var file = context.getContentResolver()
+				.openAssetFileDescriptor(uri, "r", signal)) {
+			if (file == null || file.getLength() < 0) {
+				throw new IOException("no file");
+			}
+			return open(null, file);
+		}
+	}
+
+	// Of one of the two.
+	@NonNull
+	private static SongDecoder open(@Nullable byte[] bytes,
+			@Nullable AssetFileDescriptor file) throws Unplayable {
 		var song = new SongDecoder();
 		boolean opened = false;
 		try {
-			song.begin(file);
+			song.begin(bytes, file);
 			opened = true;
 			return song;
 		} finally {
@@ -68,19 +96,24 @@ public final class SongDecoder implements Song {
 		}
 	}
 
-	private void begin(@NonNull byte[] file) throws Unplayable {
+	private void begin(@Nullable byte[] bytes,
+			@Nullable AssetFileDescriptor file) throws Unplayable {
 		// Android 6 takes the length of a MediaDataSource for an error from
 		// the second time on it asks (JMediaDataSource::getSize, cured in 7),
 		// and cannot seek in a FLAC or OGG without it. Of a descriptor alone
 		// it takes no length either.
-		var copy = Build.VERSION.SDK_INT < Build.VERSION_CODES.N
-				? copy(file) : null;
+		var copy = bytes != null &&
+				Build.VERSION.SDK_INT < Build.VERSION_CODES.N
+				? copy(bytes) : null;
 		String type;
 		try {
-			if (copy != null) {
-				extractor.setDataSource(copy.getFD(), 0, file.length);
+			if (file != null) {
+				extractor.setDataSource(file.getFileDescriptor(),
+						file.getStartOffset(), file.getLength());
+			} else if (copy != null) {
+				extractor.setDataSource(copy.getFD(), 0, bytes.length);
 			} else {
-				extractor.setDataSource(new Bytes(file));
+				extractor.setDataSource(new Bytes(bytes));
 			}
 			type = select();
 		} catch (IOException | IllegalArgumentException |
@@ -186,6 +219,29 @@ public final class SongDecoder implements Song {
 	@Override
 	public long micros() {
 		return micros;
+	}
+
+	/**
+	 * How long it is, before anything else is asked of it; decodes nothing.
+	 * Of an MP3 Android may only guess that by its first frame, so its
+	 * frames are counted, as far as most micros.
+	 */
+	public long count(long most, @NonNull CancellationSignal signal) {
+		if (micros > 0 && !MediaFormat.MIMETYPE_AUDIO_MPEG.equals(
+				track.getString(MediaFormat.KEY_MIME))) {
+			return micros;
+		}
+		long last = 0;
+		long at;
+		while ((at = extractor.getSampleTime()) >= 0) {
+			signal.throwIfCanceled();
+			if (at > most) {
+				return Math.max(micros, at);
+			}
+			last = at;
+			extractor.advance();
+		}
+		return last;
 	}
 
 	@Override

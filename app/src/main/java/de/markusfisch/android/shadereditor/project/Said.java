@@ -676,6 +676,10 @@ public record Said(Kind kind, List<Object> values) {
 				"OGG, WAV or FLAC file"),
 		SONG_NO_CODEC("This phone cannot play %1$s (%2$s); save it as MP3 " +
 				"or M4A"),
+		SONG_NO_ENCODER("This phone cannot make a song smaller; save it as " +
+				"MP3 or M4A on another device"),
+		SONG_NOT_SMALLER("The song could not be made smaller; close other " +
+				"apps that play or record, and try again"),
 		DECODE_NO_MEMORY("Cannot decode %1$s, it does not fit into memory"),
 		DECODE_FAILED_SAYS("Cannot decode %1$s: %2$s"),
 		NOT_AN_IMAGE("Cannot decode %1$s, it is not a PNG or JPEG image"),
