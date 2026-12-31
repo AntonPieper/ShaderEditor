@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -36,8 +37,8 @@ import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
 
-// A screen reader reaches each slider of Adjust, hears name and value and
-// changes it, also on Android 6.
+// Each slider of Adjust is one stop for a screen reader, which says name
+// and value and can be changed, also on Android 6.
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp",
 		sdk = {23, 35})
@@ -50,7 +51,7 @@ public class SliderSpokenTest {
 	private final List<double[]> set = new ArrayList<>();
 
 	@Test
-	public void eachSliderIsReachedSaidAndChanged() {
+	public void eachSliderIsOneStopSaidAndChanged() {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
@@ -85,10 +86,14 @@ public class SliderSpokenTest {
 			slider.requestRectangleOnScreen(new Rect(0, 0,
 					slider.getWidth(), slider.getHeight()), true);
 			idle();
-			assertTrue("seen", slider.createAccessibilityNodeInfo()
-					.isVisibleToUser());
+			// One stop: the thumb. Were the slider itself visible, TalkBack
+			// would stop at it too, and a swipe there would change nothing.
+			assertFalse("a stop of its own", slider
+					.createAccessibilityNodeInfo().isVisibleToUser());
 			AccessibilityNodeProvider thumb = slider
 					.getAccessibilityNodeProvider();
+			assertEquals("thumbs", 1, thumb.createAccessibilityNodeInfo(
+					View.NO_ID).getChildCount());
 			String said = said(thumb.createAccessibilityNodeInfo(0));
 			assertTrue(said, said.contains(names[i]));
 			assertTrue(said, said.contains("%"));
@@ -104,27 +109,6 @@ public class SliderSpokenTest {
 		String said = said(width.getAccessibilityNodeProvider()
 				.createAccessibilityNodeInfo(0));
 		assertTrue(said, !said.contains("80%"));
-	}
-
-	// The sliders of the tuned colour and of "go back".
-	@Test
-	public void theSlidersOfTheLayoutsAreReached() {
-		var controller = screens.build(AppCompatActivity.class);
-		controller.get().setTheme(R.style.Theme_ShaderEditor);
-		AppCompatActivity activity = controller.setup().get();
-		for (int layout : new int[]{R.layout.tuning_colour_part,
-				R.layout.sheet_go_back}) {
-			View view = LayoutInflater.from(activity).inflate(layout, null);
-			activity.setContentView(view);
-			idle();
-			Slider slider = find(view, Slider.class).get(0);
-			slider.requestRectangleOnScreen(new Rect(0, 0,
-					slider.getWidth(), slider.getHeight()), true);
-			idle();
-			assertTrue("seen " + activity.getResources()
-					.getResourceEntryName(layout), slider
-					.createAccessibilityNodeInfo().isVisibleToUser());
-		}
 	}
 
 	// What is read of a node: before Android 11 its content description,

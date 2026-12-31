@@ -921,6 +921,27 @@ public class ChoosingTest extends DrawerOnScreen {
 				.findFirst().orElseThrow();
 	}
 
+	// The copy of the open one comes last: its message counts the others.
+	@Test
+	public void copiesWithTheOpenOneAreToldTogether() {
+		openExampleAndType();
+		List<Row> others = browser.rows().stream().filter(row ->
+				drawer.choosing().can(row) &&
+						!row.key().contains("GLES 3")).limit(2).toList();
+		drawer.choosing().toggle(example(true));
+		others.forEach(drawer.choosing()::toggle);
+		// As a finger on the button does.
+		Message.letGo();
+
+		press(R.id.choosing_copy);
+
+		String told = screen.getString(R.string.nav_copies_saved, 3);
+		Screens.until(told, () -> {
+			work();
+			return told.equals(said());
+		});
+	}
+
 	// The list has it as it was delivered, the editor as it is now.
 	@Test
 	public void theCopyOfTheOpenExampleHasWhatWasTyped()
@@ -946,7 +967,9 @@ public class ChoosingTest extends DrawerOnScreen {
 			Message.letGo();
 			press(R.id.choosing_copy);
 			List<String> told = new ArrayList<>();
-			String why = screen.getString(R.string.copy_busy);
+			// One message: the count, then why the open one is not.
+			String why = screen.getString(R.string.nav_copies_saved, 1) +
+					". " + screen.getString(R.string.copy_busy);
 			Screens.untilJust("the reason", () -> {
 				if (said() != null && !told.contains(said())) {
 					told.add(said());

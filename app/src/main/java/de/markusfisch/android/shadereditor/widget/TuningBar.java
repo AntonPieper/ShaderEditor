@@ -205,7 +205,7 @@ public class TuningBar extends LinearLayout {
 	private com.google.android.material.button.MaterialButtonToggleGroup partsView;
 	private MaterialButton colourView;
 	private LinearLayout coloursView;
-	private final java.util.List<com.google.android.material.slider.Slider> sliders =
+	private final java.util.List<SpokenSlider> sliders =
 			new java.util.ArrayList<>();
 	private final java.util.List<TextView> sliderValues = new java.util.ArrayList<>();
 	// Whether the bar sets the parts' views itself, not the user.
@@ -985,8 +985,7 @@ public class TuningBar extends LinearLayout {
 						null);
 				((TextView) line.findViewById(R.id.letter)).setText(
 						RGBA[Math.min(i, 3)]);
-				com.google.android.material.slider.Slider slider =
-						line.findViewById(R.id.slider);
+				SpokenSlider slider = line.findViewById(R.id.slider);
 				TextView value = line.findViewById(R.id.value);
 				value.setTypeface(ShaderEditorApp.preferences.getFont());
 				final int part = i;
@@ -1019,7 +1018,10 @@ public class TuningBar extends LinearLayout {
 		for (int i = 0; i < count; ++i) {
 			BigDecimal value = partValue(i);
 			float clamped = Math.max(0f, Math.min(1f, value.floatValue()));
-			sliders.get(i).setValue(clamped);
+			SpokenSlider slider = sliders.get(i);
+			slider.setValue(clamped);
+			String letter = RGBA[Math.min(i, 3)];
+			slider.say(letter + ", " + partText(i), letter);
 			TextView text = sliderValues.get(i);
 			text.setText(partText(i));
 			// Above 1 is kept, and shown in amber.

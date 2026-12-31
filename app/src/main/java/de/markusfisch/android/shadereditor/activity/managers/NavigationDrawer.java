@@ -191,7 +191,7 @@ public class NavigationDrawer implements ShaderList {
 		void onSettings();
 
 		/** Save a copy of the shader open, of what the editor shows. */
-		void onSaveCopyOfOpen();
+		void onSaveCopyOfOpen(int before, @Nullable String failed);
 
 		/**
 		 * Save a copy of the open shader, with the file at path, among
@@ -1396,8 +1396,8 @@ public class NavigationDrawer implements ShaderList {
 			}
 
 			@Override
-			public void copyOpen() {
-				host.onSaveCopyOfOpen();
+			public void copyOpen(int copies, @Nullable String failed) {
+				host.onSaveCopyOfOpen(copies, failed);
 			}
 
 			@Override

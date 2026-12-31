@@ -2581,8 +2581,10 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public void onSaveCopyOfOpen() {
+					public void onSaveCopyOfOpen(int before,
+							@Nullable String failed) {
 						if (open instanceof ProjectFile file) {
+							libraryAdd.alsoSaved(before, failed);
 							file.saveCopy();
 						}
 					}

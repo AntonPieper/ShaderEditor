@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
@@ -76,6 +77,32 @@ public class CopySaidTest extends DrawerOnScreen {
 			work();
 			return inSight("z copy.frag");
 		});
+	}
+
+	// Who drags the list after the copy is made stays where that leads.
+	@Test
+	public void aDraggedListStays() throws IOException {
+		start();
+		for (int i = 0; i < 30; ++i) {
+			file("Box/a" + i + ".frag", SHADER, 1);
+		}
+		enter("Box");
+		browser.comes("Box/z copy.frag");
+		file("Box/z copy.frag", SHADER, 0);
+		RecyclerView list = ReflectionHelpers.getField(browser, "list");
+		for (int state : new int[]{RecyclerView.SCROLL_STATE_DRAGGING,
+				RecyclerView.SCROLL_STATE_IDLE}) {
+			ReflectionHelpers.callInstanceMethod(RecyclerView.class, list,
+					"setScrollState", ReflectionHelpers.ClassParameter.from(
+							int.class, state));
+		}
+
+		drawer.reread(new Projects(screen).libraryKey(),
+				ProjectPath.of("Box/z copy.frag"));
+		work();
+
+		assertTrue(names().contains("z copy.frag"));
+		assertFalse(inSight("z copy.frag"));
 	}
 
 	private void open(String path) {

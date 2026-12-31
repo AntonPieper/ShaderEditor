@@ -1075,6 +1075,7 @@ final class FolderBrowser {
 				// Who scrolls is not taken elsewhere afterwards.
 				if (state == RecyclerView.SCROLL_STATE_DRAGGING) {
 					left = null;
+					coming = null;
 				}
 			}
 		});

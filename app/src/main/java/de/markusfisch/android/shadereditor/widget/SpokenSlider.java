@@ -1,10 +1,8 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
-import android.graphics.Rect;
 import android.os.Build;
 import android.util.AttributeSet;
-import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -12,7 +10,11 @@ import androidx.core.view.ViewCompat;
 
 import com.google.android.material.slider.Slider;
 
-/** A slider that a screen reader reaches, and hears name and value of. */
+/**
+ * A slider whose name and value a screen reader hears, also before Android
+ * 11. It is reached by its thumb; that Material calls the slider itself
+ * not visible keeps it from being a second stop.
+ */
 public class SpokenSlider extends Slider {
 	SpokenSlider(@NonNull Context context) {
 		super(context);
@@ -21,15 +23,6 @@ public class SpokenSlider extends Slider {
 	public SpokenSlider(@NonNull Context context,
 			@Nullable AttributeSet attributes) {
 		super(context, attributes);
-	}
-
-	// Material says of its slider that it cannot be seen, which leaves its
-	// thumb, a child of it, out of what Android 6 lists.
-	@Override
-	public void onInitializeAccessibilityNodeInfo(
-			AccessibilityNodeInfo info) {
-		super.onInitializeAccessibilityNodeInfo(info);
-		info.setVisibleToUser(isShown() && getGlobalVisibleRect(new Rect()));
 	}
 
 	/**

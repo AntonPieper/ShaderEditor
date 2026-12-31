@@ -679,6 +679,34 @@ public class TypingRowTest {
 				String.valueOf(title).startsWith("Tuning "));
 	}
 
+	// A screen reader tells the sliders of a colour apart.
+	@Test
+	public void theSlidersOfAColourAreSaidByTheirLetters() throws Exception {
+		start();
+		signsOff();
+		type("vec3 tint = vec3(0.2, 0.4, 0.6);");
+		caret(code().getDocument().text().toString().indexOf("0.4") + 1);
+		settle();
+		until(() -> shows(R.id.tune) && !words());
+		tapAt(middle(R.id.tune));
+		view(R.id.tuning_colour).performClick();
+		settle();
+		ViewGroup colours = (ViewGroup) view(R.id.tuning_colours);
+		assertEquals(3, colours.getChildCount());
+		for (int i = 0; i < 3; ++i) {
+			View slider = colours.getChildAt(i).findViewById(R.id.slider);
+			var node = slider.getAccessibilityNodeProvider()
+					.createAccessibilityNodeInfo(0);
+			CharSequence said = android.os.Build.VERSION.SDK_INT >= 30
+					? androidx.core.view.accessibility
+							.AccessibilityNodeInfoCompat.wrap(node)
+							.getStateDescription()
+					: node.getContentDescription();
+			assertTrue(String.valueOf(said), String.valueOf(said)
+					.startsWith("rgb".charAt(i) + ","));
+		}
+	}
+
 	// The focus stays on Undo, and the value is that of the pane's title.
 	@Test
 	public void undoWhileTuningSaysTheNumberItBringsBack() throws Exception {
