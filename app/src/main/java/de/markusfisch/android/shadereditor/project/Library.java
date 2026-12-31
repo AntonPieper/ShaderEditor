@@ -729,8 +729,7 @@ public final class Library {
 				String file = alone ? own : entry.getFileName();
 				// A file that is no shader, as a README, keeps its ending.
 				int dot = alone ? -1 : file.lastIndexOf('.');
-				boolean other = dot > 0 &&
-						ShaderLanguage.listed(file) != ShaderLanguage.GLSL;
+				boolean other = dot > 0 && !Naming.namesShader(file);
 				place = ProjectPath.parse(naming.unused(Naming.stem(
 						other ? file.substring(0, dot) : file, "Untitled"),
 						other ? file.substring(dot) : ShaderLanguage.PASS));

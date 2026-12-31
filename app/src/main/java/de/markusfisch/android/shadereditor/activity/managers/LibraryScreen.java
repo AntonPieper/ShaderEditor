@@ -3044,11 +3044,11 @@ public final class LibraryScreen implements ShaderScreen {
 				OpenProject project = file.getProject();
 				ProjectPath shown = file.getPath();
 				ProjectPath running = project.running();
-				// Of a file that is gone, the text shown is what is left.
-				ProjectFile.Outside outside = file.outside();
-				boolean gone = outside != null &&
-						outside.kind() == ProjectFile.Outside.Kind.GONE;
-				ProjectPath entry = running != null && !gone
+				// In the library, a file that is not in storage as shown is
+				// copied itself. Elsewhere what runs takes it along.
+				boolean itself = file.outside() != null &&
+						holds.projects().isLibrary(project.id());
+				ProjectPath entry = running != null && !itself
 						? running
 						: shown;
 				Document document = project.document(shown);

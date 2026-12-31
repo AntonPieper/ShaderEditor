@@ -241,6 +241,12 @@ public class BarFrameTest {
 		switchTo(name);
 		assertEquals(ProjectPath.of("plain.frag"), project().running());
 		assertTrue(gone.delete());
+		backAndCopy("Copy saved: " + name);
+		assertArrayEquals(text, Files.readAllBytes(gone.toPath()));
+	}
+
+	// Come back to the app, and Save a copy from the sheet.
+	private void backAndCopy(String said) {
 		screen.pause().stop();
 		screen.start().resume();
 		settle();
@@ -249,9 +255,58 @@ public class BarFrameTest {
 		act(R.string.duplicate_shader).performClick();
 		Screens.until("the copy said", () -> !messages().isEmpty());
 		settle();
-		assertEquals(List.of("Copy saved: " + name), messages());
-		assertArrayEquals(text, Files.readAllBytes(gone.toPath()));
+		assertEquals(List.of(said), messages());
 		assertFalse(new File(libraryFolder(), "plain 2.frag").exists());
+	}
+
+	// The typed text goes into the copy of the file it was typed in; the
+	// file keeps what the other app wrote.
+	@Test
+	public void aChangedShaderWithTypedTextIsCopiedItself()
+			throws IOException {
+		File file = new File(libraryFolder(), "other.frag");
+		switchTo("other.frag");
+		type("// typed\n");
+		write(file, "void main() { /*outside*/ }\n");
+		backAndCopy("Copy saved: other 2.frag");
+		assertEquals("// typed\nvoid main() {}\n",
+				read("other 2.frag"));
+		assertEquals("void main() { /*outside*/ }\n", read("other.frag"));
+	}
+
+	@Test
+	public void aDeletedShaderWithTypedTextIsCopiedItself()
+			throws IOException {
+		switchTo("other.frag");
+		type("// typed\n");
+		assertTrue(new File(libraryFolder(), "other.frag").delete());
+		backAndCopy("Copy saved: other.frag");
+		assertEquals("// typed\nvoid main() {}\n", read("other.frag"));
+	}
+
+	// It is no shader by itself: it keeps its name, and what used it runs.
+	@Test
+	public void aGoneIncludeIsCopiedAndItsShaderGoesOn() throws IOException {
+		write(new File(libraryFolder(), "inc.glsl"), "float a;\n");
+		write(new File(libraryFolder(), "uses.frag"),
+				"#include \"inc.glsl\"\nvoid main() {}\n");
+		open("uses.frag");
+		project().runThisFile(ProjectPath.of("uses.frag"));
+		settle();
+		switchTo("inc.glsl");
+		assertTrue(new File(libraryFolder(), "inc.glsl").delete());
+		backAndCopy("Copy saved: inc.glsl");
+		assertEquals("float a;\n", read("inc.glsl"));
+		assertEquals(ProjectPath.of("uses.frag"), project().running());
+	}
+
+	private void type(String text) {
+		editor().findableCode().getDocument().replace(0, 0, Text.of(text));
+	}
+
+	private static String read(String name) throws IOException {
+		return new String(Files.readAllBytes(new File(libraryFolder(), name)
+				.toPath()), StandardCharsets.UTF_8);
 	}
 
 	// Made again with every key, they were most of what a key cost.
