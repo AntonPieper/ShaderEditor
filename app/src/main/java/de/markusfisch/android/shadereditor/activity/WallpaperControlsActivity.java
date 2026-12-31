@@ -20,6 +20,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryLooks;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Control;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
@@ -376,7 +377,7 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 				UniformTable.builtins(), problem -> {
 			installing = false;
 			if (problem == null) {
-				LibraryLooks.showsInstalled();
+				LibraryLooks.showsInstalled(Copies.On.HOME);
 				finish();
 			} else if (!isDestroyed()) {
 				Message.show(this, getString(

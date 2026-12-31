@@ -23,6 +23,9 @@ import de.markusfisch.android.shadereditor.receiver.LowPower;
 public class Preferences {
 	public static final String WALLPAPER_SHADER = "shader";
 	public static final String SCREENSAVER_SHADER = "screensaver_shader";
+	// Rows of the settings only: a snapshot says it.
+	public static final String LOCK_SCREEN_SHADER = "lock_screen_shader";
+	public static final String LOCK_SCREEN_TURN_ON = "lock_screen_turn_on";
 	public static final String SAVE_BATTERY = "save_battery";
 	public static final String SORT_BY_LAST_MODIFICATION = "sort_by_last_modification";
 	static final String EXPLORE_ORDER = "explore_order";

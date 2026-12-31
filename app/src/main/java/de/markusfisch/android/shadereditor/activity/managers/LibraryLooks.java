@@ -23,7 +23,10 @@ import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.Copies;
+import de.markusfisch.android.shadereditor.project.Copies.On;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -36,6 +39,7 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceAssembly;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
@@ -66,9 +70,9 @@ public final class LibraryLooks {
 	private final Consumer<Said> told;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final ExecutorService reading = Executors.newSingleThreadExecutor();
-	// The file of the library the wallpaper shows, once read.
-	@Nullable
-	private ProjectPath wallpaper;
+	// The files of the library the wallpaper shows, once read.
+	@NonNull
+	private Copies copies = Copies.NONE;
 	private int runs;
 	private final LastRun lastRun = new LastRun();
 	// What the preview was given last, made of the texts of ranGeneration.
@@ -147,7 +151,8 @@ public final class LibraryLooks {
 
 	/** The library is known: files of other folders get none of this. */
 	public void onLibrary() {
-		findWallpaper();
+		readCopies(() -> {
+		});
 	}
 
 	/**
@@ -536,25 +541,55 @@ public final class LibraryLooks {
 	/** Return whether the wallpaper shows running of the folder key. */
 	public boolean isWallpaper(@Nullable String key,
 			@Nullable ProjectPath running) {
-		return inLibrary(key) && running != null && running.equals(wallpaper);
+		return inLibrary(key) && running != null &&
+				running.equals(copies.home());
+	}
+
+	/** What Android shows now of the copies read last. */
+	@NonNull
+	Shown shown() {
+		return LiveWallpaper.shown(context, copies);
+	}
+
+	/** What file of the folder key is to Shown: null for no file of it. */
+	@Nullable
+	ProjectPath known(@Nullable String key, @Nullable ProjectPath file) {
+		return inLibrary(key) ? file : null;
+	}
+
+	/** Read again what the settings may have changed, then run then. */
+	void lookAgain(@NonNull Runnable then) {
+		Copies before = copies;
+		readCopies(() -> {
+			if (!before.equals(copies)) {
+				kept.run();
+			}
+			then.run();
+		});
+	}
+
+	/** Take the copy set last off the lock screen; done as installed. */
+	void undoLockScreen(@NonNull FileTexts.Callback<String> done) {
+		projects.undoLockScreen(problem -> installed(On.LOCK, problem, done));
 	}
 
 	/**
 	 * Make what project of the folder key runs, with the text in its
-	 * editor, what the wallpaper shows; done gets why it does not, or
+	 * editor, what the wallpaper shows on on; done gets why it does not, or
 	 * null when it does.
 	 *
 	 * @param fallback the quality where the library keeps none
 	 */
-	public void setWallpaper(@Nullable String key,
+	public void setWallpaper(@NonNull On on, @Nullable String key,
 			@NonNull OpenProject project, float fallback,
 			@NonNull FileTexts.Callback<String> done) {
 		// A tap right after the app came back waits for the files.
-		project.whenRefreshed(() -> install(key, project, fallback, done));
+		project.whenRefreshed(() -> install(on, key, project, fallback,
+				done));
 	}
 
-	private void install(@Nullable String key, @NonNull OpenProject project,
-			float fallback, @NonNull FileTexts.Callback<String> done) {
+	private void install(@NonNull On on, @Nullable String key,
+			@NonNull OpenProject project, float fallback, @NonNull FileTexts.Callback<String> done) {
 		if (destroyed) {
 			return;
 		}
@@ -579,42 +614,52 @@ public final class LibraryLooks {
 			// A request of its own: a run asked for meanwhile must not
 			// replace it, nor it the run.
 			read(key, entry, fallback, (quality, limit) -> projects.setWallpaper(
-					preparation, entry, quality, limit,
+					first(on), preparation, entry, quality, limit,
 					ofLibrary ? entry : null,
 					ofLibrary ? null : project.name(), numbers, project.id(),
-					problem -> {
-						if (destroyed) {
-							return;
-						}
-						if (problem == null) {
-							wallpaper = ofLibrary ? entry : null;
-							showsInstalled();
-							kept.run();
-						}
-						done.done(words(problem));
-					}));
+					problem -> installed(on, problem, done)));
 		});
 	}
 
 	/**
 	 * Make whole, a shader of any folder or somebody else's, what the
-	 * wallpaper shows, as it is stored; done gets why it does not, or null.
+	 * wallpaper shows on on, as it is stored; done gets why it does not, or null.
 	 */
-	public void setWallpaper(@NonNull Projects.Whole whole,
+	public void setWallpaper(@NonNull On on, @NonNull Projects.Whole whole,
 			@NonNull FileTexts.Callback<String> done) {
 		String key = whole.zip() == null ? whole.key() : null;
 		read(key, whole.entry(), 1f, (quality, limit) -> projects.setWallpaper(
-				whole, quality, limit, UniformTable.builtins(), problem -> {
-			if (destroyed) {
-				return;
-			}
-			if (problem == null) {
-				wallpaper = inLibrary(key) ? whole.entry() : null;
-				showsInstalled();
-				kept.run();
-			}
+				first(on), whole, quality, limit, UniformTable.builtins(),
+				problem -> installed(on, problem, done)));
+	}
+
+	@NonNull
+	private On first(@NonNull On on) {
+		return first(context, on);
+	}
+
+	/** On on, but where Android shows ours nowhere for that as well. */
+	@NonNull
+	public static On first(@NonNull Context context, @NonNull On on) {
+		return on == On.LOCK && !ShaderWallpaperService.isActive(context)
+				? On.LOCK_FIRST : on;
+	}
+
+	// done runs once it is known what is shown now.
+	private void installed(@NonNull On on, @Nullable Said problem,
+			@NonNull FileTexts.Callback<String> done) {
+		if (destroyed) {
+			return;
+		}
+		if (problem != null) {
 			done.done(words(problem));
-		}));
+			return;
+		}
+		showsInstalled(first(on));
+		readCopies(() -> {
+			kept.run();
+			done.done(null);
+		});
 	}
 
 	/**
@@ -631,10 +676,13 @@ public final class LibraryLooks {
 			}
 			if (problem == null) {
 				set.run();
-				wallpaper = null;
-				kept.run();
+				readCopies(() -> {
+					kept.run();
+					done.done(null);
+				});
+			} else {
+				done.done(words(problem));
 			}
-			done.done(words(problem));
 		});
 	}
 
@@ -651,10 +699,16 @@ public final class LibraryLooks {
 	}
 
 	/**
-	 * Have the wallpaper service look again: it shows what was installed
-	 * last while no shader of the database is set.
+	 * Have the wallpaper service look again at what was installed on on: it
+	 * shows that while no shader of the database is set.
 	 */
-	public static void showsInstalled() {
+	public static void showsInstalled(@NonNull On on) {
+		if (on != On.HOME) {
+			ShaderWallpaperService.lockScreenChanged();
+		}
+		if (on == On.LOCK) {
+			return;
+		}
 		if (ShaderEditorApp.preferences.getWallpaperShader() == 0) {
 			// Only a change is heard.
 			ShaderEditorApp.preferences.setWallpaperShader(-1);
@@ -666,13 +720,17 @@ public final class LibraryLooks {
 		return projects.isLibrary(key);
 	}
 
-	private void findWallpaper() {
+	private void readCopies(@NonNull Runnable then) {
 		long id = ShaderEditorApp.preferences.getWallpaperShader();
 		// On the queue the projects work on: after what follows a rename,
 		// deletion or restore, and in the order asked.
-		projects.onLibrary(library -> library.wallpaperFile(
-				projects.wallpaper().current(), id), problem -> null,
-				path -> wallpaper = path);
+		projects.onLibrary(library -> projects.copies(id),
+				problem -> Copies.NONE, read -> {
+					if (!destroyed) {
+						copies = read;
+						then.run();
+					}
+				});
 	}
 
 	// The preview answers after its next complete frame, with the picture

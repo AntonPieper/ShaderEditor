@@ -11,6 +11,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
+import de.markusfisch.android.shadereditor.project.Copies;
 
 // Why a wallpaper was not set is said in the reader's language.
 @RunWith(RobolectricTestRunner.class)
@@ -28,7 +29,8 @@ public class WallpaperRefusalTest {
 				"looks");
 		ProjectFile file = ReflectionHelpers.getField(world.library(), "open");
 		String[] told = new String[1];
-		looks.setWallpaper((String) null, file.getProject(), 1f,
+		looks.setWallpaper(Copies.On.BOTH,
+				(String) null, file.getProject(), 1f,
 				problem -> told[0] = problem);
 		until("the answer", () -> told[0] != null);
 		assertEquals("der Shader hat Fehler; behebe sie zuerst", told[0]);

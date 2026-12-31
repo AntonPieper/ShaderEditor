@@ -46,6 +46,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Control;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
@@ -478,7 +479,8 @@ public class WallpaperControlsActivityTest {
 
 	private void install() {
 		boolean[] done = {false};
-		projects.setWallpaper(prepare(), MAIN, .5f, 30, MAIN, null,
+		projects.setWallpaper(Copies.On.BOTH,
+				prepare(), MAIN, .5f, 30, MAIN, null,
 				projects.savedNumbers(UniformTable.builtins()), null,
 				problem -> {
 			assertNull(problem);

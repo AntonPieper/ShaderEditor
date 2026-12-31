@@ -66,8 +66,9 @@ public final class SheetContent {
 		@Nullable
 		Act wallpaper();
 
-		/** Whether Wallpaper renews the one that is shown. */
-		boolean updatesWallpaper();
+		/** What the button of the wallpaper says. */
+		@NonNull
+		CharSequence wallpaperWord();
 
 		/**
 		 * What the wallpaper would show in place of the open file, said in
@@ -214,9 +215,7 @@ public final class SheetContent {
 		showAbout();
 		large(R.id.sheet_wallpaper, subject.wallpaper());
 		MaterialButton wallpaper = find(R.id.sheet_wallpaper);
-		CharSequence word = activity.getText(subject.updatesWallpaper()
-				? R.string.update_wallpaper
-				: R.string.wallpaper);
+		CharSequence word = subject.wallpaperWord();
 		if (!TextUtils.equals(word, wallpaper.getText())) {
 			wallpaper.setText(word);
 		}

@@ -35,7 +35,9 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.ProjectRow;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.Naming;
@@ -47,6 +49,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
@@ -655,7 +658,7 @@ final class FolderActions {
 		final boolean wallpapers =
 				ShaderWallpaperService.isActive(activity);
 		boolean wallpaperKnown;
-		ProjectPath wallpaper;
+		Shown wallpaper;
 		private Runnable then = () -> {
 		};
 
@@ -663,12 +666,11 @@ final class FolderActions {
 			// Before the reading, on the one queue.
 			if (wallpapers) {
 				holds.projects().onLibrary(library ->
-								library.wallpaperFile(holds.projects()
-												.wallpaper().current(),
+								holds.projects().copies(
 										ShaderEditorApp.preferences
 												.getWallpaperShader()),
-						problem -> null, file -> {
-							wallpaper = file;
+						problem -> Copies.NONE, copies -> {
+							wallpaper = LiveWallpaper.shown(activity, copies);
 							wallpaperKnown = true;
 							news();
 						});
@@ -894,7 +896,8 @@ final class FolderActions {
 							ProjectManifest.FILE.toString()) &&
 					readers(asked.told) == null &&
 					uses(project, path) == null &&
-					!isWallpaper(key, asked, paths)) {
+					!isIn(key, asked, true, paths) &&
+					!isIn(key, asked, false, paths)) {
 				Deleting.delete(activity, holds, project, paths, name, where,
 						false,
 						results -> deleted(key, project, results));
@@ -927,14 +930,19 @@ final class FolderActions {
 		}, answersMs);
 	}
 
-	// Whether what the wallpaper shows is at or under one of paths.
-	private boolean isWallpaper(@NonNull String key, @NonNull Reading asked,
-			@NonNull List<ProjectPath> paths) {
-		if (!holds.projects().isLibrary(key) || asked.wallpaper == null) {
+	// Whether what the wallpaper shows at home, or else what only the lock
+	// screen shows, is at or under one of paths.
+	private boolean isIn(@NonNull String key, @NonNull Reading asked,
+			boolean home, @NonNull List<ProjectPath> paths) {
+		Shown shown = asked.wallpaper;
+		ProjectPath file = shown == null ? null
+				: home ? shown.home()
+				: shown.onlyLocked(shown.lock()) ? shown.lock() : null;
+		if (!holds.projects().isLibrary(key) || file == null) {
 			return false;
 		}
 		for (ProjectPath path : paths) {
-			if (Moves.within(asked.wallpaper.toString(), path.toString())) {
+			if (Moves.within(file.toString(), path.toString())) {
 				return true;
 			}
 		}
@@ -1039,7 +1047,11 @@ final class FolderActions {
 			CharSequence told = used != null ? used
 					: say(count, R.string.nav_reading_by,
 							R.string.nav_reading_by_several) + "\n\n";
-			if (isWallpaper(key, asked, paths)) {
+			if (isIn(key, asked, false, paths)) {
+				told = join(say(count, R.string.delete_is_lock_screen,
+						R.string.delete_has_lock_screen), told);
+			}
+			if (isIn(key, asked, true, paths)) {
 				told = join(say(count, R.string.delete_is_wallpaper,
 						R.string.delete_has_wallpaper), told);
 			}

@@ -1098,18 +1098,18 @@ public final class Projects {
 
 	/**
 	 * Make whole what the wallpaper shows, at that quality and most frames
-	 * a second; done gets why not, or null.
+	 * a second, on on; done gets why not, or null.
 	 */
-	public void setWallpaper(Whole whole, float quality, int frameRateLimit,
+	public void setWallpaper(Copies.On on, Whole whole, float quality, int frameRateLimit,
 			Builtins builtins, Callback<Said> done) {
 		boolean own = whole.zip() == null && isLibrary(whole.key());
 		OwnNumbers.Source numbers = own ? savedNumbers(builtins)
 				: (files, entry) -> numbers(whole, builtins).of(files, entry);
-		changeWallpaper(() -> install(wallpaper(), Preparation.prepare(
+		changeWallpaper(() -> on(on, to -> install(to, Preparation.prepare(
 				store(whole), whole.entry(), ProjectLimits.DEFAULT, builtins),
 				whole.entry(), quality, frameRateLimit,
 				own ? whole.entry() : null, own ? null : whole.name(), numbers,
-				own ? null : sessionOf(whole)), done);
+				own ? null : sessionOf(whole))), done);
 	}
 
 	/** What is shared of whole: its entry and what it reads. */
@@ -1510,8 +1510,7 @@ public final class Projects {
 		return WallpaperSnapshots.lockScreen(context.getFilesDir());
 	}
 
-	// A file of the library into to, the wallpaper's folder, the
-	// screensaver's or the lock screen's (then lockScreenChanged()).
+	// A file of the library into to, the screensaver's folder.
 	public void setCopy(WallpaperSnapshots to, Preparation preparation,
 			ProjectPath entry, float quality, int frameRateLimit,
 			OwnNumbers.Source numbers, Callback<Said> done) {
@@ -1519,20 +1518,49 @@ public final class Projects {
 				frameRateLimit, entry, null, numbers, null), done);
 	}
 
-	// The screensaver shows the wallpaper's shader again.
-	public void clearScreensaver(Callback<Said> done) {
-		changeWallpaper(() -> screensaver().uninstall(), done);
+	// The screensaver's or the lock screen's shows the wallpaper's again.
+	public void removeCopy(WallpaperSnapshots of, Callback<Said> done) {
+		changeWallpaper(of::uninstall, done);
 	}
 
-	// See WallpaperSnapshots.install. The wallpaper service looks again
-	// when the preference of the wallpaper shader changes. keptBy: the id of
+	// The lock screen has again what it had before the copy it has.
+	public void undoLockScreen(Callback<Said> done) {
+		changeWallpaper(() -> {
+			WallpaperSnapshots lock = lockScreen();
+			WallpaperSnapshots.Snapshot now = lock.current();
+			return now == null || lock.reject(now) ? null : lock.uninstall();
+		}, done);
+	}
+
+	// Off the main thread. id: of the wallpaper's shader in the database.
+	public Copies copies(long id) {
+		ProjectPath home = library().wallpaperFile(wallpaper().current(), id);
+		WallpaperSnapshots.Snapshot lock = lockScreen().current();
+		return new Copies(home, lock == null ? home
+				: library().wallpaperFile(lock, id), lock != null);
+	}
+
+	private interface Install {
+		Said into(WallpaperSnapshots to);
+	}
+
+	// On the queue.
+	private Said on(Copies.On on, Install install) {
+		Said problem = on == Copies.On.LOCK ? null : install.into(wallpaper());
+		return problem != null || on == Copies.On.HOME ? problem
+				: on == Copies.On.BOTH ? lockScreen().uninstall()
+				: install.into(lockScreen());
+	}
+
+	// See WallpaperSnapshots.install and LibraryLooks.showsInstalled, which
+	// has the wallpaper service look again. keptBy: the id of
 	// the project outside the library that this is of, or null.
-	public void setWallpaper(Preparation preparation, ProjectPath entry,
+	public void setWallpaper(Copies.On on, Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
 			String source, OwnNumbers.Source numbers, String keptBy,
 			Callback<Said> done) {
-		changeWallpaper(() -> install(wallpaper(), preparation, entry, quality,
-				frameRateLimit, origin, source, numbers, keptBy), done);
+		changeWallpaper(() -> on(on, to -> install(to, preparation, entry,
+				quality, frameRateLimit, origin, source, numbers, keptBy)), done);
 	}
 
 	/**

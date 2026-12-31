@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Control;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.OwnNumbers;
@@ -288,7 +289,8 @@ public class WallpaperGoesOnTest {
 		file.getParentFile().mkdirs();
 		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
 		boolean[] done = {false};
-		projects.setWallpaper(Preparation.prepare(
+		projects.setWallpaper(Copies.On.BOTH,
+				Preparation.prepare(
 				new DirectoryProjectFiles(files), MAIN, ProjectLimits.DEFAULT,
 				UniformTable.builtins()), MAIN, 1f, 0, null, null,
 				(read, entry) -> OwnNumbers.NONE, null, problem -> {

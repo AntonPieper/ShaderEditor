@@ -48,6 +48,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.project.Control;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.OwnNumbers;
@@ -329,7 +330,8 @@ public class WallpaperColorsTest {
 						"vec4(time * SIZE); }")
 				.getBytes(StandardCharsets.UTF_8));
 		var projects = new Projects(context());
-		changed(done -> projects.setWallpaper(Preparation.prepare(
+		changed(done -> projects.setWallpaper(Copies.On.BOTH,
+				Preparation.prepare(
 				new DirectoryProjectFiles(folder), main,
 				ProjectLimits.DEFAULT, UniformTable.builtins()), main, 1f, 0,
 				null, null, (files, entry) -> OwnNumbers.NONE, null, done));

@@ -159,7 +159,19 @@
 		<de.markusfisch.android.shadereditor.preference.ShaderListPreference
 			app:iconSpaceReserved="false"
 			android:key="shader"
-			android:title="@string/shader"/>
+			android:title="@string/shader"
+			android:widgetLayout="@layout/preference_picture"/>
+		<de.markusfisch.android.shadereditor.preference.ShaderListPreference
+			app:iconSpaceReserved="false"
+			android:key="lock_screen_shader"
+			android:title="@string/the_lock_screen"
+			android:widgetLayout="@layout/preference_picture"
+			app:isPreferenceVisible="@bool/project_mode"/>
+		<Preference
+			app:iconSpaceReserved="false"
+			android:key="lock_screen_turn_on"
+			android:title="@string/turn_on_in_android"
+			app:isPreferenceVisible="false"/>
 		<androidx.preference.SwitchPreferenceCompat
 			app:iconSpaceReserved="false"
 			android:key="save_battery"

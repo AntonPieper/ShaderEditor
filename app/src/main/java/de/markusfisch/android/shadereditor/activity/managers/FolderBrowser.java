@@ -40,6 +40,7 @@ import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.navigation.WordLine;
 import de.markusfisch.android.shadereditor.navigation.TagWords;
 import de.markusfisch.android.shadereditor.navigation.Tap;
@@ -50,6 +51,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.Breadcrumbs;
 import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
@@ -1331,7 +1333,7 @@ final class FolderBrowser {
 
 	// What the rows of the folder opened before with key show besides
 	// names: the pictures of its shaders, and for the library, of
-	// library, the file the wallpaper shows. Read off the main thread.
+	// library, the files the wallpaper shows. Read off the main thread.
 	@NonNull
 	FolderSource.Looks looks(@NonNull String key) {
 		return looks(key, projects.isLibrary(key), null);
@@ -1362,13 +1364,12 @@ final class FolderBrowser {
 
 			@Nullable
 			@Override
-			public ProjectPath wallpaper() {
+			public Shown wallpaper() {
 				// Only while the system shows this app's wallpaper.
 				return library && ShaderWallpaperService.isActive(app)
-						? projects.library().wallpaperFile(
-								projects.wallpaper().current(),
+						? LiveWallpaper.shown(app, projects.copies(
 								ShaderEditorApp.preferences
-										.getWallpaperShader())
+										.getWallpaperShader()))
 						: null;
 			}
 		};

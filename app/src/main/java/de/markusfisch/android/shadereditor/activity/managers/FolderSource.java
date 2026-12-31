@@ -44,6 +44,7 @@ import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Rereads;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.navigation.WordLine;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
@@ -92,7 +93,7 @@ final class FolderSource {
 	/**
 	 * What a list shows of the files of a folder besides their names
 	 * and when each was changed: the pictures of its shaders that ran,
-	 * and in the library the file the wallpaper shows. Read off the
+	 * and in the library the files the wallpaper shows. Read off the
 	 * main thread.
 	 */
 	interface Looks {
@@ -106,9 +107,9 @@ final class FolderSource {
 			return this;
 		}
 
-		/** Return the file the wallpaper shows, or null. */
+		/** Return the files the wallpaper shows, or null. */
 		@Nullable
-		ProjectPath wallpaper();
+		Shown wallpaper();
 	}
 
 	/**
@@ -156,9 +157,9 @@ final class FolderSource {
 	private Looks looks;
 	@Nullable
 	private Decoration decoration;
-	// The pictures of the files read, by path, and the wallpaper's file.
+	// The pictures of the files read, by path, and the wallpaper's files.
 	private final Map<String, Shot> pictures = new HashMap<>();
-	private String wallpaper;
+	private Shown wallpaper;
 	// What the manifests of the folders say, by the folder's path.
 	private final Map<String, OpenProject.Manifest> manifests =
 			new HashMap<>();
@@ -1174,7 +1175,7 @@ final class FolderSource {
 				}
 				Map<String, Holdings.Held> held = held(known, listed, looks,
 						folders);
-				ProjectPath wallpaperFile = looks.wallpaper();
+				Shown wallpaperFiles = looks.wallpaper();
 				// The README, read again only when it was changed.
 				Map<String, OpenProject.Item> files = new HashMap<>();
 				Set<String> names = new HashSet<>();
@@ -1243,9 +1244,7 @@ final class FolderSource {
 					manifests.put(path, said);
 					holdings.putMain(path, main != null ? main.toString()
 							: null);
-					wallpaper = wallpaperFile != null
-							? wallpaperFile.toString()
-							: null;
+					wallpaper = wallpaperFiles;
 					if (folder == null) {
 						readOnly = fixed;
 					}

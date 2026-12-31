@@ -1,7 +1,5 @@
 package de.markusfisch.android.shadereditor.activity;
 
-import android.app.WallpaperManager;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.KeyEvent;
@@ -50,6 +48,7 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
@@ -1219,21 +1218,12 @@ public class MainActivity extends AppCompatActivity {
 
 	// Pick the live wallpaper if it is not, else say it is set.
 	private void showWallpaper() {
-		int messageId = R.string.wallpaper_set;
-		if (!WallpaperManager.getInstance(this).isWallpaperSupported()) {
-			messageId = R.string.cannot_set_wallpaper;
-		} else if (!ShaderWallpaperService.isAtHome(this)) {
-			Intent intent = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
-					.putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-							new ComponentName(this, ShaderWallpaperService.class));
-			try {
-				startActivity(intent);
-				return;
-			} catch (Exception e) {
-				messageId = R.string.pick_live_wallpaper_manually;
-			}
+		int messageId = ShaderWallpaperService.isAtHome(this)
+				? R.string.wallpaper_set
+				: LiveWallpaper.pick(this);
+		if (messageId != 0) {
+			Message.show(this, messageId);
 		}
-		Message.show(this, messageId);
 	}
 
 	// What a screen asks the activity for, whichever world it is.

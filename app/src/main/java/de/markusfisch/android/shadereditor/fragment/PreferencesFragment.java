@@ -219,6 +219,7 @@ public class PreferencesFragment
 		wireImportExport();
 		wireFirstSteps();
 		ScreensaverRows.wire(this);
+		LibraryChoice.wire(this);
 		if (state == null &&
 				getActivity() instanceof ScreensaverSettingsActivity) {
 			scrollToPreference("screensaver");
@@ -283,10 +284,12 @@ public class PreferencesFragment
 			requireActivity().recreate();
 		}
 
-		// The screensaver's row names the wallpaper's shader.
+		// These rows name the wallpaper's shader.
 		if (Preferences.WALLPAPER_SHADER.equals(key)) {
 			setSummary(Objects.requireNonNull(
 					findPreference(Preferences.SCREENSAVER_SHADER)));
+			setSummary(Objects.requireNonNull(
+					findPreference(Preferences.LOCK_SCREEN_SHADER)));
 		}
 
 		if (Preferences.SAVE_BATTERY.equals(key)) {
