@@ -150,9 +150,10 @@ public final class OutputStrip extends HorizontalScrollView {
 		return told(result);
 	}
 
-	// Two of one name have the path or the file in front.
+	// Two of one name have the path or the file in front: of a path no more
+	// than tells it from the others, as the end of a long one is cut off.
 	@NonNull
-	private static List<Output> told(@NonNull List<Output> outputs) {
+	static List<Output> told(@NonNull List<Output> outputs) {
 		Set<String> seen = new HashSet<>();
 		Set<String> twice = new HashSet<>();
 		for (var output : outputs) {
@@ -165,16 +166,46 @@ public final class OutputStrip extends HorizontalScrollView {
 		}
 		var told = new ArrayList<Output>();
 		for (var output : outputs) {
-			String path = withoutEnding(output.file().toString());
-			String file = path.substring(path.lastIndexOf('/') + 1);
 			told.add(!twice.contains(output.name()) ? output
 					: output.net() ? new Output(output.file(), 0, false,
 							output.file().toString(), true)
 					: new Output(output.file(), output.location(),
-							output.result(), output.name().equals(file) ? path
-							: file + " \u00b7 " + output.name()));
+							output.result(), isNamedByFile(output)
+							? shortest(output, outputs)
+							: fileName(output) + " \u00b7 " + output.name()));
 		}
 		return told;
+	}
+
+	private static boolean isNamedByFile(@NonNull Output output) {
+		return !output.net() && output.name().equals(fileName(output));
+	}
+
+	@NonNull
+	private static String fileName(@NonNull Output output) {
+		return withoutEnding(output.file().getFileName());
+	}
+
+	// The end of the path that no other file of this name ends in; the
+	// outputs that are not named by their file get that in front.
+	@NonNull
+	private static String shortest(@NonNull Output output,
+			@NonNull List<Output> outputs) {
+		String path = "/" + withoutEnding(output.file().toString());
+		int slash = path.length() - output.name().length() - 1;
+		for (; slash > 0; slash = path.lastIndexOf('/', slash - 1)) {
+			String end = path.substring(slash);
+			boolean alone = true;
+			for (var other : outputs) {
+				alone &= other == output || !isNamedByFile(other) ||
+						!("/" + withoutEnding(other.file().toString()))
+								.endsWith(end);
+			}
+			if (alone) {
+				break;
+			}
+		}
+		return path.substring(slash + 1);
 	}
 
 	@NonNull

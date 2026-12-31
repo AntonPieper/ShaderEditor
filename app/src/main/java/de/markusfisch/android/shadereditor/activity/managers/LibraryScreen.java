@@ -227,6 +227,9 @@ public final class LibraryScreen implements ShaderScreen {
 	// The file made to write in, until it is shown: its text shows.
 	@Nullable
 	private String writes;
+	// The file made last, which the next screen shows if this one did not.
+	@Nullable
+	private ProjectPath made;
 	// Text another app shared is being made a file.
 	private boolean shares;
 	// The file the person asked for, by key and path, until it is shown.
@@ -510,6 +513,7 @@ public final class LibraryScreen implements ShaderScreen {
 							opening = writes;
 						}
 						files.open(key, path, false);
+						made = path;
 						shaderListManager.loadShadersAsync();
 					}
 
@@ -526,6 +530,7 @@ public final class LibraryScreen implements ShaderScreen {
 							moment.reread(copied,
 									() -> holds.release(original));
 						});
+						made = path;
 						shaderListManager.loadShadersAsync();
 					}
 
@@ -1308,11 +1313,17 @@ public final class LibraryScreen implements ShaderScreen {
 		editorFragment.setFileLinks(null);
 		links.destroy();
 		handler.removeCallbacksAndMessages(null);
+		boolean owed = made != null && files.reads(made);
 		files.destroy();
 		if (libraryStart != null) {
 			libraryStart.destroy();
 		}
 		libraryAdd.destroy();
+		// A copy told of and not shown yet, with nothing asked for since:
+		// the next screen shows it.
+		if (owed) {
+			libraryAdd.added(made);
+		}
 		undo.destroy();
 		keptStates.destroy();
 		looks.destroy();

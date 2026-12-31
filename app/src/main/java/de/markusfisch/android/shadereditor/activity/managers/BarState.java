@@ -14,7 +14,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
  * first the one a tap goes to when it is the only one.
  */
 record BarState(@NonNull Kind kind, int count,
-		@Nullable ProjectDiagnostic first) {
+		@Nullable ProjectDiagnostic first, boolean elsewhere) {
 	enum Kind {
 		NONE,
 		/** The page shows, its text is a tap away. */
@@ -28,7 +28,7 @@ record BarState(@NonNull Kind kind, int count,
 		WARNS
 	}
 
-	static final BarState NONE = new BarState(Kind.NONE, 0, null);
+	static final BarState NONE = new BarState(Kind.NONE, 0, null, false);
 
 	/**
 	 * page is null for a file that has none, else whether it shows. A page
@@ -39,13 +39,13 @@ record BarState(@NonNull Kind kind, int count,
 	static BarState of(@Nullable Boolean page, boolean waits, boolean paused,
 			@NonNull List<ProjectDiagnostic> problems) {
 		if (page != null) {
-			return new BarState(page ? Kind.TEXT : Kind.PAGE, 0, null);
+			return new BarState(page ? Kind.TEXT : Kind.PAGE, 0, null, false);
 		} else if (waits) {
-			return new BarState(Kind.WAITS, 0, null);
+			return new BarState(Kind.WAITS, 0, null, false);
 		}
 		int errors = ProjectDiagnostic.errorCount(problems);
 		if (errors == 0 && paused) {
-			return new BarState(Kind.PAUSED, 0, null);
+			return new BarState(Kind.PAUSED, 0, null, false);
 		} else if (problems.isEmpty()) {
 			return NONE;
 		}
@@ -58,7 +58,14 @@ record BarState(@NonNull Kind kind, int count,
 			}
 		}
 		return new BarState(errors > 0 ? Kind.FAILS : Kind.WARNS,
-				errors > 0 ? errors : problems.size(), first);
+				errors > 0 ? errors : problems.size(), first,
+				false);
+	}
+
+	/** This, with whether first is of another file than the one shown. */
+	@NonNull
+	BarState of(boolean elsewhere) {
+		return new BarState(kind, count, first, elsewhere);
 	}
 
 	/** Whether a tap goes to the one line that is wrong. */

@@ -458,7 +458,7 @@ public final class LibraryAdd {
 	}
 
 	// The file was made: the screen in front shows it, or the next.
-	private void added(@NonNull ProjectPath path) {
+	void added(@NonNull ProjectPath path) {
 		LibraryAdd front = destroyed ? current : this;
 		if (front != null) {
 			front.show(path, null);

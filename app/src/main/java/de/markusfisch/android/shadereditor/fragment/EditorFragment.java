@@ -763,6 +763,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 				(errorsFile == null || errorsFile.equals(error.file()));
 	}
 
+	/** Whether error is of a file other than the one the editor shows. */
+	public boolean isOfAnotherFile(@NonNull ProjectDiagnostic error) {
+		return error.file() != null && !isOfTextShown(error);
+	}
+
 	/** See CodeViewSourceEditor.setBuilt. */
 	public void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
 			int language, @Nullable BuiltTrees.Located located) {

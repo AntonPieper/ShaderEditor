@@ -6,6 +6,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
@@ -70,6 +72,9 @@ final class UpdateMerge implements FileMerge {
 	private ProjectPath comingPath;
 	@Nullable
 	private HalfUpdate.Shown coming;
+	// What was last read of each text looked at: one still in memory comes
+	// with nothing read before it, see ProjectFileManager#switchTo.
+	private final Map<String, HalfUpdate.Shown> seen = new HashMap<>();
 
 	UpdateMerge(@NonNull Activity activity, @NonNull ProjectHolds holds,
 			@NonNull Host host) {
@@ -102,9 +107,12 @@ final class UpdateMerge implements FileMerge {
 			this.key = key;
 			shown = null;
 			// With its bands in the frame that first shows the text.
-			if (coming != null && comingPath.equals(path) &&
-					comingKey.equals(key)) {
-				shown = coming;
+			if (path != null) {
+				shown = coming != null && comingPath.equals(path) &&
+						comingKey.equals(key) ? coming
+						: seen.get(key + "/" + path);
+			}
+			if (shown != null) {
 				deciding.show(this);
 			}
 			coming = null;
@@ -234,6 +242,11 @@ final class UpdateMerge implements FileMerge {
 				return;
 			}
 			shown = found[0];
+			if (shown != null) {
+				seen.put(of + "/" + path, shown);
+			} else {
+				seen.remove(of + "/" + path);
+			}
 			deciding.show(shown != null ? this : null);
 			// Also where none waits any more, as another window ended it.
 			picture();
