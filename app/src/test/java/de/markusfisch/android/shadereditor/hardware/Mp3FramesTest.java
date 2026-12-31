@@ -52,9 +52,31 @@ public class Mp3FramesTest {
 	public void theFramesOfAnyBitrateCount() throws IOException {
 		assertEquals(720000, micros(frames(10)));
 		// Of 128, 320 and 32 kbit/s with 44100 Hz, one of them padded.
-		assertEquals(4 * 1152 * 1000000L / 44100, micros(
-				frame(0xfffb9000, 417), frame(0xfffb9200, 418),
-				frame(0xfffbe000, 1044), frame(0xfffb1000, 104)));
+		assertEquals(4 * 1152 * 1000000L / 44100, micros(changing()));
+	}
+
+	private static byte[] changing() throws IOException {
+		var all = new ByteArrayOutputStream();
+		all.write(frame(0xfffb9000, 417));
+		all.write(frame(0xfffb9200, 418));
+		all.write(frame(0xfffbe000, 1044));
+		all.write(frame(0xfffb1000, 104));
+		return all.toByteArray();
+	}
+
+	// Zeros behind a tag, a tag's footer, a file cut in a frame.
+	@Test
+	public void itNeedNotBeginWithAFrame() throws IOException {
+		long whole = 4 * 1152 * 1000000L / 44100;
+		assertEquals(whole, micros(new byte[1000], changing()));
+		assertEquals(whole, micros(new byte[]{'I', 'D', '3', 4, 0, 0x10, 0,
+				0, 0, 2, 1, 1, '3', 'D', 'I', 4, 0, 0x10, 0, 0, 0, 2},
+				changing()));
+		assertEquals(whole, micros(Arrays.copyOfRange(changing(), 200, 417),
+				changing()));
+		// What only looks like a header has no frames behind it.
+		assertEquals(whole, micros(frame(0xfffbe000, 7), changing()));
+		assertEquals(0, micros(new byte[200000], changing()));
 	}
 
 	@Test
@@ -75,11 +97,11 @@ public class Mp3FramesTest {
 		var first = frame(0xfffb9000, 417);
 		System.arraycopy(new byte[]{'X', 'i', 'n', 'g', 0, 0, 0, 1, 0, 0, 1,
 				0}, 0, first, 36, 12);
-		assertEquals(0, micros(first, frame(0xfffb9000, 417)));
+		assertEquals(0, micros(first, changing()));
 		// Without the number Android guesses too.
 		first[43] = 0;
-		assertEquals(2 * 1152 * 1000000L / 44100, micros(first,
-				frame(0xfffb9000, 417)));
+		assertEquals(5 * 1152 * 1000000L / 44100, micros(first,
+				changing()));
 	}
 
 	@Test

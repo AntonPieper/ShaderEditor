@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.film;
 import android.content.Context;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
-import android.media.MediaCodecList;
 import android.media.MediaFormat;
 import android.media.MediaMuxer;
 import android.net.Uri;
@@ -136,10 +135,6 @@ public record SmallerSong(@NonNull Uri uri, @NonNull String name, long micros,
 	@WorkerThread
 	public File make(@NonNull Context context, @NonNull Progress progress,
 			@NonNull CancellationSignal signal) throws Failed {
-		if (new MediaCodecList(MediaCodecList.REGULAR_CODECS)
-				.findEncoderForFormat(format()) == null) {
-			throw new Failed(Said.of(Said.Kind.SONG_NO_ENCODER), null);
-		}
 		var folder = FilmFolder.in(context.getFilesDir(), "song.m4a",
 				System.currentTimeMillis());
 		var parent = folder.making().getParentFile();
@@ -270,7 +265,7 @@ public record SmallerSong(@NonNull Uri uri, @NonNull String name, long micros,
 					MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
 			boolean started = false;
 			try {
-				codec = MediaCodec.createEncoderByType(AAC);
+				codec = encoder();
 				codec.configure(format(), null, null,
 						MediaCodec.CONFIGURE_FLAG_ENCODE);
 				codec.start();
@@ -279,6 +274,17 @@ public record SmallerSong(@NonNull Uri uri, @NonNull String name, long micros,
 				if (!started) {
 					close();
 				}
+			}
+		}
+
+		// Only the encoder itself says whether there is one: Android 6 does
+		// not find its own by a format with a profile, as it lists none.
+		@NonNull
+		private static MediaCodec encoder() throws IOException {
+			try {
+				return MediaCodec.createEncoderByType(AAC);
+			} catch (IllegalArgumentException e) {
+				throw new Failed(Said.of(Said.Kind.SONG_NO_ENCODER), e);
 			}
 		}
 

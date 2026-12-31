@@ -272,8 +272,10 @@ public final class SongDecoder implements Song {
 
 	private long known(@NonNull CancellationSignal signal)
 			throws IOException {
-		if (MediaFormat.MIMETYPE_AUDIO_MPEG.equals(
-				track.getString(MediaFormat.KEY_MIME))) {
+		// Among other tracks, as in a video, its frames do not lie together.
+		if (extractor.getTrackCount() == 1 &&
+				MediaFormat.MIMETYPE_AUDIO_MPEG.equals(
+						track.getString(MediaFormat.KEY_MIME))) {
 			try (var in = new BufferedInputStream(file.open(), 1 << 16)) {
 				long counted = Mp3Frames.micros(in, signal);
 				if (counted > 0) {

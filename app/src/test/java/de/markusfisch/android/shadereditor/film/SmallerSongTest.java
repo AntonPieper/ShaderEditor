@@ -35,6 +35,7 @@ import org.robolectric.shadows.ShadowMediaExtractor;
 
 import java.io.File;
 import java.io.FileDescriptor;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -183,23 +184,7 @@ public class SmallerSongTest {
 					new ShadowMediaCodec.CodecConfig(16384, 16384,
 							(in, out) -> out.put(in)));
 		}
-		var takes = MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder()
-				.setMediaFormat(MediaFormat.createAudioFormat(
-						"audio/mp4a-latm", RATE, 2))
-				.setIsEncoder(true)
-				.setProfileLevels(new MediaCodecInfo.CodecProfileLevel[]{
-						level()})
-				.build();
-		ShadowMediaCodecList.addCodec(MediaCodecInfoBuilder.newBuilder()
-				.setName("aac").setIsEncoder(true).setCapabilities(takes)
-				.build());
 		encoder(false);
-	}
-
-	private static MediaCodecInfo.CodecProfileLevel level() {
-		var level = new MediaCodecInfo.CodecProfileLevel();
-		level.profile = MediaCodecInfo.CodecProfileLevel.AACObjectLC;
-		return level;
 	}
 
 	@After
@@ -493,12 +478,45 @@ public class SmallerSongTest {
 		assertNothingStays();
 	}
 
+	// As Android 6 lists its own.
 	@Test
+	public void anEncoderThatListsNoProfilesIsUsed() throws Exception {
+		var takes = MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder()
+				.setMediaFormat(MediaFormat.createAudioFormat(
+						"audio/mp4a-latm", RATE, 2))
+				.setIsEncoder(true)
+				.setProfileLevels(new MediaCodecInfo.CodecProfileLevel[0])
+				.build();
+		ShadowMediaCodecList.addCodec(MediaCodecInfoBuilder.newBuilder()
+				.setName("OMX.google.aac.encoder").setIsEncoder(true)
+				.setCapabilities(takes).build());
+		assertIsTheSong();
+	}
+
+	@Test
+	@Config(shadows = NoEncoder.class)
 	public void aPhoneWithoutAnEncoderSaysSoOnceItIsNeeded()
 			throws Exception {
-		ShadowMediaCodecList.reset();
 		assertFalse(ask().isTooLong());
+		NoEncoder.why = new IllegalArgumentException("NAME_NOT_FOUND");
 		assertFails(Said.Kind.SONG_NO_ENCODER);
+		// Android believes it possible to try again.
+		NoEncoder.why = new IOException("no codec");
+		assertFails(Said.Kind.SONG_NOT_SMALLER);
+	}
+
+	// android_media_MediaCodec.cpp, of 6 and of 16.
+	@Implements(MediaCodec.class)
+	public static class NoEncoder extends ShadowMediaCodec {
+		static Exception why;
+
+		@Implementation
+		protected void native_setup(String name, boolean nameIsType,
+				boolean encoder, int pid, int uid) throws Exception {
+			if (encoder) {
+				throw why;
+			}
+		}
 	}
 
 	@Test

@@ -8,6 +8,7 @@ import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
 
 // Counts the frames of an MP3 by their headers alone: Android's extractor
 // takes a call for each, which is two seconds for 15 MB. What it skips is
@@ -25,11 +26,15 @@ final class Mp3Frames {
 	// Further from one frame, there is no next one.
 	private static final int MOST_BETWEEN = 128 * 1024;
 
+	// Four of the largest, which are 1441.
+	private static final int MOST_AHEAD = 6000;
+
 	private Mp3Frames() {
 	}
 
 	// How long they last, or 0 where a frame in front says it itself, as
-	// Android reads that, or the file does not begin as an MP3.
+	// Android reads that, or there is none in the first 128 KB. file can
+	// mark.
 	static long micros(@NonNull InputStream file,
 			@NonNull CancellationSignal signal) throws IOException {
 		var in = new DataInputStream(file);
@@ -43,15 +48,18 @@ final class Mp3Frames {
 				for (int i = 0; i < 4; ++i) {
 					size = size << 7 | in.readByte() & 0x7f;
 				}
-				skip(in, size);
+				in.skipBytes(size);
 				header = in.readInt();
 			}
-			kind = header;
-			int size = size(header);
-			if (size == 0) {
-				return 0;
+			for (int before = 0; !leads(in, header); ++before) {
+				if (before == MOST_BETWEEN) {
+					return 0;
+				}
+				signal.throwIfCanceled();
+				header = header << 8 | in.readUnsignedByte();
 			}
-			var first = new byte[size - 4];
+			kind = header;
+			var first = new byte[size(header) - 4];
 			in.readFully(first);
 			if (saysLength(header, first)) {
 				return 0;
@@ -59,12 +67,11 @@ final class Mp3Frames {
 			++frames;
 			header = in.readInt();
 			for (int between = 0; between < MOST_BETWEEN; ) {
-				size = (header & SAME) == (kind & SAME) ? size(header) : 0;
-				if (size > 0) {
+				if (follows(header, kind)) {
 					signal.throwIfCanceled();
 					++frames;
 					between = 0;
-					skip(in, size - 4);
+					in.skipBytes(size(header) - 4);
 					header = in.readInt();
 				} else {
 					++between;
@@ -77,15 +84,32 @@ final class Mp3Frames {
 		return frames == 0 ? 0 : frames * samples(kind) * 1000000 / rate(kind);
 	}
 
-	private static void skip(@NonNull InputStream in, int size)
+	// Whether header, just read, is that of a frame: three of its kind come
+	// after it. Then in is where it was.
+	private static boolean leads(@NonNull DataInputStream in, int header)
 			throws IOException {
-		while (size > 0) {
-			long skipped = in.skip(size);
-			if (skipped <= 0) {
-				throw new EOFException();
-			}
-			size -= (int) skipped;
+		if (size(header) == 0) {
+			return false;
 		}
+		in.mark(MOST_AHEAD);
+		int next = header;
+		int count = 0;
+		try {
+			while (count < 3 && follows(next, header)) {
+				in.skipBytes(size(next) - 4);
+				next = in.readInt();
+				++count;
+			}
+			return follows(next, header);
+		} catch (EOFException e) {
+			return false;
+		} finally {
+			in.reset();
+		}
+	}
+
+	private static boolean follows(int header, int kind) {
+		return (header & SAME) == (kind & SAME) && size(header) > 0;
 	}
 
 	// 3 is 1, 2 is 2 and 0 is 2.5.
@@ -120,14 +144,10 @@ final class Mp3Frames {
 		if (frame.length < at + 12) {
 			return false;
 		}
-		int name = number(frame, at);
+		var tag = ByteBuffer.wrap(frame, at, 12);
+		int name = tag.getInt();
 		// Xing or Info.
 		return (name == 0x58696e67 || name == 0x496e666f) &&
-				(number(frame, at + 4) & 1) != 0 && number(frame, at + 8) != 0;
-	}
-
-	private static int number(@NonNull byte[] bytes, int at) {
-		return bytes[at] << 24 | (bytes[at + 1] & 0xff) << 16 |
-				(bytes[at + 2] & 0xff) << 8 | bytes[at + 3] & 0xff;
+				(tag.getInt() & 1) != 0 && tag.getInt() != 0;
 	}
 }
