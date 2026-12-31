@@ -49,6 +49,12 @@ public class SoundInputTest {
 		boolean silent;
 		boolean music;
 		boolean wallpaper;
+		boolean silenced;
+
+		@Override
+		public boolean hasMicrophone() {
+			return !silenced;
+		}
 
 		@Override
 		public boolean isMediaSilent() {
@@ -282,6 +288,24 @@ public class SoundInputTest {
 	}
 
 	// An initial shader that nothing reads is never drawn.
+	// As in the screensaver, whose shader hears silence.
+	@Test
+	public void aHostWithoutAMicrophoneOpensNoneAndAsksForNothing() {
+		var mic = new Microphone();
+		mic.silenced = true;
+		var device = new FakeGlDevice();
+		var engine = engine(mic, device, HALF_FLOATS, shader(""));
+		engine.draw(0);
+		engine.draw(0.1f);
+		assertEquals(0, mic.opened);
+		assertTrue(mic.asked.isEmpty());
+		for (var upload : device.halves) {
+			for (short value : upload.values()) {
+				assertEquals(0, value);
+			}
+		}
+	}
+
 	@Test
 	public void noMicrophoneIsOpenedForAShaderThatIsNeverDrawn() {
 		var mic = new Microphone();
