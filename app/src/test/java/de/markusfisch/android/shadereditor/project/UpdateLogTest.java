@@ -194,7 +194,7 @@ public class UpdateLogTest {
 		assertEquals(TYPED, text(COPY + " old/a/glow.glsl"));
 	}
 
-	// An app of before left it there, and it is another by then.
+	// Another device left it there, and it is another by then.
 	@Test(timeout = 60_000)
 	public void theMarkInMyLibraryIsNotKept() throws Exception {
 		for (String by : new String[]{"", "Sunset/lib/glow"}) {
@@ -329,47 +329,6 @@ public class UpdateLogTest {
 		return LibraryUpdate.compare(files, new OpenProject.FolderTexts(
 				Map.of(), Map.of(), List.of(), null, files), COPY, null, 123,
 				"%s old");
-	}
-
-	private static String hash(String text) {
-		return LibraryThreeWay.hash("glow.glsl",
-				text.getBytes(StandardCharsets.UTF_8));
-	}
-
-	// What an app of before said of glow.glsl, which is of versions.
-	private LibraryUpdate.Published marked(String says, String versions,
-			String was, String now) throws Exception {
-		write(MANIFEST, "{\"libraries\": {\"glow\": \"" + says + "\"}}\n");
-		write(COPY + "/.updating", versions.split(" ")[1] + "\n" + versions +
-				"\n" + hash(now) + " 9 " + hash(was) + " glow.glsl\nend");
-		return assertThrows(LibraryUpdate.Published.class, this::sheet);
-	}
-
-	@Test
-	public void aMarkIsBelievedOnlyOfThisLibrary() throws Exception {
-		String is = text(MAIN);
-		assertFalse(marked("a/glow@1", "a/glow@1 a/glow@2", "x", is).cut);
-		for (String[] one : new String[][]{
-				{"a/glow@2", "a/glow@x a/glow@2", is, "x"},
-				{"a/glow@2", "b/other@1 a/glow@2", is, "x"},
-				{"a/glow@1", "a/glow@1 a/glow@x", "x", is},
-				{"a/glow@1", "a/glow@1 b/glow@99", "x", is},
-				{"a/glow@1", "a/glow@1 a/glow@", "x", is}}) {
-			LibraryUpdate.Published published =
-					marked(one[0], one[1], one[2], one[3]);
-			assertTrue(one[1], published.cut);
-			assertEquals(one[0], published.value);
-		}
-	}
-
-	@Test
-	public void theMarkOfAnotherUpdateIsNotBelieved() throws Exception {
-		marked("a/glow@2", "a/glow@1 a/glow@2", text(MAIN), "x");
-		updates.write(COPY, WaitingUpdates.MARK, Files.readAllBytes(
-				new File(root, COPY + "/.updating").toPath()));
-		write(COPY + "/.updating", "a/glow@3\na/glow@2 a/glow@3\n");
-		assertTrue(assertThrows(LibraryUpdate.Published.class,
-				this::sheet).cut);
 	}
 
 	@Test

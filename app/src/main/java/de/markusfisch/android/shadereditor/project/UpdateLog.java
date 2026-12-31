@@ -377,7 +377,6 @@ public final class UpdateLog {
 			} else if (!waited.isEmpty() && !updates.waits(copy)) {
 				updates.restore(copy, waited);
 			}
-			updates.forget(copy, WaitingUpdates.WRITING);
 			updates.forget(copy, WaitingUpdates.LOG);
 			return null;
 		});
@@ -752,7 +751,7 @@ public final class UpdateLog {
 		byte[] bytes = HalfUpdate.ask(files, copy, updates ->
 				updates.read(copy, WaitingUpdates.LOG));
 		if (bytes == null) {
-			return missing(files, copy);
+			return leftBeside(files, copy);
 		}
 		// Nothing of it is believed before all of it is what was written.
 		int end = Math.max(0, bytes.length - 32);
@@ -801,44 +800,17 @@ public final class UpdateLog {
 		}
 	}
 
-	// The copy says that it was cut off, and nothing here how. An app of
-	// before kept what it was writing: that is put back, and what was decided
-	// waits on, or it goes on where all was written. It also waits on where
-	// nothing was to be written, or each file is whole. Without that no text
-	// that was decided is known to be in the copy, which stays as it is.
-	private static UpdateLog missing(ProjectStore files, ProjectPath copy)
-			throws LibraryAdding.Refused {
-		HalfUpdate half = LibraryUpdate.isMarked(files, copy)
-				? HalfUpdate.read(files, copy) : null;
-		if (half == null || !HalfUpdate.waits(files, copy)) {
+	// The files are of versions nobody knows, as another device left them, and
+	// what waits is of one: that ends, with what was decided kept beside.
+	private static UpdateLog leftBeside(ProjectStore files,
+			ProjectPath copy) throws LibraryAdding.Refused {
+		// Damaged, it says so, and can be given up.
+		if (!LibraryUpdate.isMarked(files, copy) ||
+				HalfUpdate.read(files, copy) == null) {
 			return null;
-		}
-		Map<String, byte[][]> writing = HalfUpdate.ask(files, copy,
-				updates -> updates.writing(copy));
-		if ((writing != null ? writing.isEmpty()
-				: !LibraryUpdate.isCut(files, copy)) &&
-				half.was.equals(LibraryUpdate.was(files, copy))) {
-			return null;
-		} else if (writing == null) {
-			writing = Map.of();
-		}
-		boolean done = true;
-		for (Map.Entry<String, byte[][]> file : writing.entrySet()) {
-			done &= Arrays.equals(file.getValue()[1], bytes(files,
-					LibraryUpdate.below(copy, file.getKey())));
 		}
 		UpdateLog log = new UpdateLog(copy, copy, false, "%s old");
-		log.written = writing.isEmpty();
-		for (Map.Entry<String, byte[][]> file : writing.entrySet()) {
-			ProjectPath path = LibraryUpdate.below(copy, file.getKey());
-			log.files.add(new One(path, file.getValue()[0],
-					file.getValue()[1], null));
-			log.stood.add(path.getFolder());
-		}
-		if (!writing.isEmpty()) {
-			log.lines.put("", new Line(half.was, half.source.value()));
-			log.waited.putAll(HalfUpdate.all(files, copy));
-		}
-		return done ? log : log.turned();
+		log.written = true;
+		return log;
 	}
 }

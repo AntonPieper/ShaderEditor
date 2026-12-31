@@ -14,7 +14,6 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
@@ -918,244 +917,6 @@ public class HalfUpdateTest {
 						conflicts.get(0).base()));
 	}
 
-	// Its mark in the copy, and each file before, after and as it was there.
-	private int leftByAnAppOfBefore(int written, boolean part)
-			throws Exception {
-		Map<ProjectPath, byte[]> files = compare(2).take().written();
-		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-		DataOutputStream out = new DataOutputStream(bytes);
-		out.writeInt(files.size());
-		for (Map.Entry<ProjectPath, byte[]> file : files.entrySet()) {
-			out.writeUTF(file.getKey().toString().substring(
-					COPY.toString().length() + 1));
-			byte[] is = LibraryUpdate.bytes(files(), file.getKey());
-			for (byte[] one : new byte[][]{is, file.getValue(), is}) {
-				out.writeInt(one != null ? one.length : -1);
-				out.write(one != null ? one : new byte[0]);
-			}
-		}
-		new WaitingUpdates(updates, Disk.REAL).write(COPY,
-				WaitingUpdates.WRITING, bytes.toByteArray());
-		write(COPY + "/.updating", "mira/glow@2\nmira/glow@1 mira/glow@2\n");
-		int i = 0;
-		for (Map.Entry<ProjectPath, byte[]> file : files.entrySet()) {
-			String text = file.getValue() == null ? null
-					: new String(file.getValue(), StandardCharsets.UTF_8);
-			if (i++ < written || part && i == written + 1) {
-				if (text == null) {
-					assertTrue(new File(root, file.getKey().toString())
-							.delete());
-				} else {
-					write(file.getKey().toString(), i <= written ? text
-							: text.substring(0, text.length() / 2));
-				}
-			}
-		}
-		return files.size();
-	}
-
-	@Test
-	public void oneThatAnAppOfBeforeLeftIsPutBackOrDone() throws Exception {
-		for (boolean part : new boolean[]{false, true}) {
-			int files = 1;
-			for (int n = 0; n <= files; ++n) {
-				open();
-				Map<String, String> before = copy();
-				decide(2, new TreeSet<>());
-				Map<String, String> waits = waiting();
-				files = leftByAnAppOfBefore(n, part);
-				if (n < files) {
-					assertEquals("after " + n, Set.of(), open(compare(2)));
-					assertEquals("after " + n, before, copy());
-					assertEquals("after " + n, waits, waiting());
-					finish(2);
-				} else {
-					assertTrue(compare(2).same());
-				}
-				assertEquals("after " + n, END, copy());
-				assertFalse(waits());
-				assertEquals("mira/glow@2", published().value);
-				assertFalse(published().cut);
-			}
-		}
-	}
-
-	// As the app of before said what it was doing, in the copy and its storage.
-	private void mark(String says) throws Exception {
-		write(COPY + "/.updating", says);
-		new WaitingUpdates(updates, Disk.REAL).write(COPY,
-				WaitingUpdates.MARK, says.getBytes(StandardCharsets.UTF_8));
-	}
-
-	// The files are from an app of before that was killed.
-	@Test
-	public void whereItHadNothingToWriteWhatWasDecidedWaitsOn()
-			throws Exception {
-		for (int version = 1; version <= 2; ++version) {
-			open();
-			for (String name : List.of("glow", "more", "calm", "gone")) {
-				write(COPY + "/" + name + ".glsl", name + "\n");
-				write(site, "1/glow/" + name + ".glsl", name + "\n");
-				write(site, "2/glow/" + name + ".glsl", name + "\n");
-			}
-			write(site, "1/glow/pic.png", "\0pic1");
-			write(site, "2/glow/pic.png", "\0pic2");
-			write(COPY + "/pic.png", "\0pic mine");
-			decide(2, new TreeSet<>());
-			Map<String, String> before = copy();
-			mark("mira/glow@2\n" +
-					"mira/glow@1 mira/glow@2\n" +
-					"6ae0af2104cf7d24 5 6ae0af2104cf7d24 calm.glsl\n" +
-					"1f3cdc834b8edae3 5 1f3cdc834b8edae3 glow.glsl\n" +
-					"35ef77c891c8ab82 5 35ef77c891c8ab82 gone.glsl\n" +
-					"4e3bdfff42c40143 5 4e3bdfff42c40143 more.glsl\n" +
-					"e8132ed1c8ffc91c 9 e8132ed1c8ffc91c pic.png\n" + "end");
-			new WaitingUpdates(updates, Disk.REAL).write(COPY,
-					WaitingUpdates.WRITING, new byte[4]);
-			manifest(version);
-			LibraryUpdate.Compared compared = compare(2);
-			assertEquals(Set.of(), open(compared));
-			assertFalse(compared.cut() || compared.unknown());
-			// Its line was the last there was to write.
-			assertEquals(version == 1, waits());
-			if (version == 1) {
-				Applying.take(files(), compared, false);
-			}
-			assertEquals(before, copy());
-			assertFalse(waits());
-			assertEquals("mira/glow@2", published().value);
-			assertFalse(new File(root, COPY + "/.updating").exists());
-		}
-	}
-
-	@Test
-	public void oneWithoutConflictsIsMergedOnWhereverItWasCutOff()
-			throws Exception {
-		Map<String, String> after = new TreeMap<>(Map.of(
-				"calm.glsl", "calm of2\n",
-				"glow.glsl", "a of2\nsame\nsame\nb of2\nend\nsame mine\n",
-				"more.glsl", "more of2\n",
-				"new.glsl", "new\n",
-				"own.glsl", "own\n"));
-		for (int n = 0; n <= 7; ++n) {
-			open();
-			write(site, "2/glow/new.glsl", "new\n");
-			write(COPY + "/glow.glsl",
-					"a\nsame\nsame\nb\nend\nsame mine\n");
-			write(COPY + "/more.glsl", "more\n");
-			write(COPY + "/gone.glsl", "gone\n");
-			write(COPY + "/own.glsl", "own\n");
-			mark("mira/glow@2\n" +
-					"mira/glow@1 mira/glow@2\n" +
-					"978e509bf0929bba 9 6ae0af2104cf7d24 calm.glsl\n" +
-					"ed00e46452bfdd37 36 d4a89521bb8bd968 glow.glsl\n" +
-					"40e99703ffb6b75b 9 4e3bdfff42c40143 more.glsl\n" +
-					"dbb79d755c0d5783 4 - new.glsl\n" +
-					"79ec906cf323b1cd 4 79ec906cf323b1cd own.glsl\n" + "end");
-			int i = 0;
-			for (Map.Entry<String, String> file : after.entrySet()) {
-				if (i++ < n) {
-					write(COPY + "/" + file.getKey(), file.getValue());
-				}
-			}
-			if (n > 5) {
-				assertTrue(new File(root, COPY + "/gone.glsl").delete());
-			}
-			if (n > 6) {
-				manifest(2);
-			}
-			LibraryUpdate.Compared compared = compare(2);
-			assertEquals("after " + n, Set.of(), open(compared));
-			assertFalse("after " + n, compared.cut() || compared.unknown());
-			if (n < 6) {
-				Applying.take(files(), compared, false);
-			}
-			assertEquals("after " + n, after, copy());
-			assertFalse(new File(root, COPY + "/.updating").exists());
-		}
-		// A part of a file is of nobody knows what.
-		write(COPY + "/calm.glsl", "calm o");
-		mark("mira/glow@2\n" +
-				"mira/glow@1 mira/glow@2\n" +
-				"978e509bf0929bba 9 6ae0af2104cf7d24 calm.glsl\n" +
-				"ed00e46452bfdd37 36 d4a89521bb8bd968 glow.glsl\n" +
-				"40e99703ffb6b75b 9 4e3bdfff42c40143 more.glsl\n" +
-				"dbb79d755c0d5783 4 - new.glsl\n" +
-				"79ec906cf323b1cd 4 79ec906cf323b1cd own.glsl\n" + "end");
-		assertTrue(compare(2).unknown());
-	}
-
-	// Else what the version before brought counts as the user's.
-	@Test
-	public void whereAllWasWrittenItIsOfTheNewVersion() throws Exception {
-		for (boolean goes : new boolean[]{true, false}) {
-			open();
-			for (Map.Entry<String, String> file : read(
-					new File(site, "2/glow")).entrySet()) {
-				if (!file.getKey().startsWith("lib/")) {
-					write(COPY + "/" + file.getKey(), file.getValue());
-				}
-			}
-			assertTrue(!goes || new File(root, COPY + "/gone.glsl").delete());
-			StringBuilder says = new StringBuilder(
-					"mira/glow@2\nmira/glow@1 mira/glow@2\n");
-			for (String file : List.of("calm.glsl", "glow.glsl",
-					"more.glsl")) {
-				says.append(hash("2/glow/" + file)).append(" 1 ").append(
-						hash("1/glow/" + file)).append(" ").append(file)
-						.append("\n");
-			}
-			mark(says + "end");
-			assertEquals(goes ? "mira/glow@2" : "mira/glow@1",
-					published().value);
-			assertEquals(goes, published().unsaid);
-			if (goes) {
-				LibraryUpdate.Compared compared = compare(3);
-				assertEquals(Set.of(), open(compared));
-				assertEquals(Set.of(), compared.yours());
-				Applying.take(files(), compared, false);
-				assertEquals("calm of3\n", copy().get("calm.glsl"));
-				assertEquals("mira/glow@3", published().value);
-			}
-		}
-	}
-
-	// All of version 2 but the manifest, and version 3 is in conflict: what
-	// is decided waits, and is of version 2.
-	@Test
-	public void theNextConflictIsDecidedOnWhatWasWritten() throws Exception {
-		String mine = "a of2\nsame\nsame\nb mine\nend\n";
-		write(COPY + "/glow.glsl", mine);
-		write(COPY + "/more.glsl", "more of2\n");
-		write(COPY + "/calm.glsl", "calm of2\n");
-		assertTrue(new File(root, COPY + "/gone.glsl").delete());
-		StringBuilder says = new StringBuilder(
-				"mira/glow@2\nmira/glow@1 mira/glow@2\n");
-		for (String file : List.of("calm.glsl", "glow.glsl", "more.glsl")) {
-			says.append(file.equals("glow.glsl") ? LibraryThreeWay.hash(file,
-					mine.getBytes(StandardCharsets.UTF_8))
-					: hash("2/glow/" + file)).append(" 1 ").append(
-					hash("1/glow/" + file)).append(" ").append(file)
-					.append("\n");
-		}
-		mark(says + "end");
-		LibraryUpdate.Compared compared = compare(3);
-		assertEquals(Set.of("glow.glsl"), open(compared));
-		compared.half().write(files(), compared.take().clashes());
-		Applying.save(files(), compared.half().merged("glow.glsl"), "both\n");
-		for (int i = 0; i < 2; ++i) {
-			assertFalse(UpdateLog.lies(files(), COPY));
-			assertEquals("mira/glow@2", published().value);
-			assertFalse(published().stale);
-			compared = compare(3);
-			assertEquals(Set.of(), open(compared));
-		}
-		Applying.take(files(), compared, false);
-		assertEquals("both\n", copy().get("glow.glsl"));
-		assertEquals("mira/glow@3", published().value);
-		assertFalse(waits());
-	}
-
 	private String hash(String file) throws IOException {
 		return LibraryThreeWay.hash(file.substring(file.lastIndexOf('/') + 1),
 				Files.readAllBytes(new File(site, file).toPath()));
@@ -1282,5 +1043,37 @@ public class HalfUpdateTest {
 		String text = waiting().get("glow.glsl");
 		assertTrue(text, text.contains("b newer\n=======\na mine\nb of2\n"));
 		assertEquals(text, 3, text.split("a mine\n", -1).length);
+	}
+
+	// Nobody knows which file is of which version then, so nothing is merged:
+	// what was decided is kept beside, and the update is taken whole.
+	@Test
+	public void whatWaitsEndsWhereAnotherDeviceWasCutOffInAnUpdate()
+			throws Exception {
+		for (int version = 1; version <= 3; ++version) {
+			write(site, version + "/glow/late.glsl",
+					version < 3 ? "late\n" : "late of3\n");
+		}
+		write(COPY + "/late.glsl", "late\n");
+		decide(2, new TreeSet<>());
+		write(COPY + "/late.glsl", "late of3\n");
+		write(COPY + "/.updating", "");
+		assertTrue(UpdateLog.lies(files(), COPY));
+		Applying.goOn(files(), COPY);
+		assertFalse(waits());
+		assertEquals(END.get("glow.glsl"),
+				read("Sunset/lib/glow old").get("glow.glsl"));
+		LibraryUpdate.Published published = published();
+		assertNull(published.half);
+		LibraryUpdate.Compared compared = LibraryUpdate.comparePublished(
+				files(), texts(), COPY, published.value, site(2), null, null,
+				9_000_000_000_000L, "%s old");
+		assertTrue(compared.cut());
+		assertEquals(Set.of(), open(compared));
+		Applying.take(files(), compared, false);
+		Map<String, String> second = read(new File(site, "2/glow"));
+		second.keySet().removeIf(file -> file.startsWith("lib/"));
+		assertEquals(second, copy());
+		assertFalse(published().cut);
 	}
 }
