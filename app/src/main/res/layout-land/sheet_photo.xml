@@ -70,7 +70,8 @@
 						android:background="@drawable/image_sheet_box"
 						android:contentDescription="@string/photo_seen"
 						android:maxHeight="@dimen/photo_height"
-						android:scaleType="fitXY" />
+						android:scaleType="fitXY"
+						android:tag="fits" />
 				</LinearLayout>
 
 				<FrameLayout

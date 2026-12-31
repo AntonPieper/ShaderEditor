@@ -26,6 +26,7 @@ import android.view.ViewGroup;
 import android.widget.AutoCompleteTextView;
 import android.widget.TextView;
 
+import androidx.core.widget.NestedScrollView;
 import androidx.fragment.app.DialogFragment;
 import androidx.viewpager2.widget.ViewPager2;
 
@@ -265,6 +266,25 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		idle();
 		assertNull(sheet());
 		assertNothingCached();
+	}
+
+	@Test
+	@Config(qualifiers = "en-rUS-w640dp-h360dp-land-xhdpi")
+	public void lyingThePictureIsWholeAboveTheButtons() throws Exception {
+		open(SHADER, 4096);
+		pick(TEXTURES, "a.png", photo(400, 400, Bitmap.CompressFormat.PNG));
+		draw("lying");
+		View picture = find(R.id.photo_picture);
+		View scroll = picture;
+		while (!(scroll instanceof NestedScrollView)) {
+			scroll = (View) scroll.getParent();
+		}
+		Rect at = new Rect(0, 0, picture.getWidth(), picture.getHeight());
+		((ViewGroup) scroll).offsetDescendantRectToMyCoords(picture, at);
+		assertTrue(at + " of " + scroll.getHeight(),
+				at.bottom <= scroll.getHeight());
+		assertTrue(at.toString(), at.height() > 100);
+		assertEquals(at.width(), at.height(), 1);
 	}
 
 	// The part of a screen that lies stays that when the phone stands, in

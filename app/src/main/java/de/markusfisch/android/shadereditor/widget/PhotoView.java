@@ -19,6 +19,8 @@ import java.util.Objects;
  */
 public final class PhotoView extends AppCompatImageView {
 	private int maxHeight = Integer.MAX_VALUE;
+	// What its sheet has left for it.
+	private int room = Integer.MAX_VALUE;
 	private Bitmap photo;
 	private int turn;
 	private RectF cut;
@@ -62,17 +64,25 @@ public final class PhotoView extends AppCompatImageView {
 				Math.max(1, (int) (cut.bottom * photo.getHeight()) - top));
 	}
 
+	void setRoom(int room) {
+		if (room != this.room) {
+			this.room = room;
+			forceLayout();
+		}
+	}
+
 	@Override
 	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
 		int width = MeasureSpec.getSize(widthMeasureSpec);
+		int most = Math.min(maxHeight, room);
 		Drawable picture = getDrawable();
 		if (picture == null || picture.getIntrinsicHeight() < 1) {
-			setMeasuredDimension(width, maxHeight);
+			setMeasuredDimension(width, most);
 			return;
 		}
 		double ratio = (double) picture.getIntrinsicWidth() /
 				picture.getIntrinsicHeight();
-		width = (int) Math.max(1, Math.min(width, maxHeight * ratio));
+		width = (int) Math.max(1, Math.min(width, most * ratio));
 		setMeasuredDimension(width, (int) Math.max(1, width / ratio));
 	}
 }
