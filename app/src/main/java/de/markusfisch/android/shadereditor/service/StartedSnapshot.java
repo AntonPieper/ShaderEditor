@@ -17,8 +17,12 @@ import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 public final class StartedSnapshot implements Keep.Holder {
 	@NonNull
 	private final Keep keep;
+	// Read on the threads of Keep.
+	@NonNull
+	private volatile WallpaperSnapshots.Snapshot snapshot;
 
-	private StartedSnapshot(@NonNull WallpaperSnapshots.Snapshot snapshot) {
+	private StartedSnapshot(@NonNull WallpaperSnapshots.Snapshot first) {
+		snapshot = first;
 		keep = new Keep(KeptStorage.readOnly(new KeptStorage.Shader() {
 			@NonNull
 			@Override
@@ -45,6 +49,15 @@ public final class StartedSnapshot implements Keep.Holder {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * The picture goes on as turned, this snapshot with other values: that
+	 * has the same state beside it, and the folder of this one goes with a
+	 * later install.
+	 */
+	void goOn(@NonNull WallpaperSnapshots.Snapshot turned) {
+		snapshot = turned;
 	}
 
 	@NonNull
