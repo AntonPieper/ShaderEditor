@@ -39,6 +39,7 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
@@ -296,7 +297,7 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		water();
 		enter("Water");
 		ReflectionHelpers.setField(browser.folder(), "wallpaper",
-				"Water/Pond/wide.frag");
+				new Shown(ProjectPath.of("Water/Pond/wide.frag"), null, false));
 		browser.refresh();
 		for (Row row : rows()) {
 			assertEquals(row.name(), row.name().equals("Pond"),
