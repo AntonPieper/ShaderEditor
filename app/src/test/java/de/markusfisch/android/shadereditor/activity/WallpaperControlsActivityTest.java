@@ -382,7 +382,7 @@ public class WallpaperControlsActivityTest {
 				}
 			}
 		}
-		return in instanceof Slider ? in : null;
+		return in instanceof Slider && in.isShown() ? in : null;
 	}
 
 	// The new screen reads what is installed behind the one on its way.

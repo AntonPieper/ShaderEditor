@@ -32,11 +32,14 @@
 			android:paddingHorizontal="8dp"
 			android:paddingTop="8dp">
 
-			<!-- Whether the shader is heard, before its controls. -->
-			<FrameLayout
+			<!-- Whether the shader is heard, and the song that is its
+				sound, before its controls. -->
+			<LinearLayout
 				android:id="@+id/control_sound_row"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
+				android:gravity="center_vertical"
+				android:orientation="horizontal"
 				android:paddingHorizontal="8dp"
 				android:visibility="gone">
 
@@ -47,7 +50,61 @@
 					android:layout_height="wrap_content"
 					android:saveEnabled="false"
 					android:textSize="14sp" />
-			</FrameLayout>
+
+				<FrameLayout
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_marginStart="8dp"
+					android:layout_weight="1">
+
+					<Button
+						android:id="@+id/control_song"
+						style="@style/Widget.Material3.Button.TextButton"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_gravity="end"
+						android:ellipsize="end"
+						android:gravity="end|center_vertical"
+						android:maxLines="3"
+						android:minHeight="48dp"
+						android:paddingHorizontal="4dp"
+						android:saveEnabled="false"
+						android:visibility="gone"
+						app:icon="@drawable/ic_arrow_drop_down"
+						app:iconGravity="end" />
+				</FrameLayout>
+			</LinearLayout>
+
+			<LinearLayout
+				android:id="@+id/control_song_row"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:gravity="center_vertical"
+				android:orientation="horizontal"
+				android:paddingHorizontal="8dp"
+				android:visibility="gone">
+
+				<TextView
+					android:id="@+id/control_song_at"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:textAppearance="?attr/textAppearanceBodyMedium"
+					android:textColor="?attr/colorOnSurface" />
+
+				<de.markusfisch.android.shadereditor.widget.SpokenSlider
+					android:id="@+id/control_song_slider"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:saveEnabled="false" />
+
+				<TextView
+					android:id="@+id/control_song_length"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:textAppearance="?attr/textAppearanceBodyMedium"
+					android:textColor="?attr/colorOnSurfaceVariant" />
+			</LinearLayout>
 		</LinearLayout>
 	</view>
 

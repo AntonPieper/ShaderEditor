@@ -63,6 +63,18 @@ public class NewSoundLineTest {
 				"#pragma se sound \"b.mp3\"\n"));
 	}
 
+	@Test
+	public void itsLineIsTakenOutWithItsLineBreak() {
+		assertEquals("a\nb", removed("a\n#pragma se sound \"b.mp3\" // x\nb"));
+		assertEquals("a\n", removed("a\n#pragma se sound \"b.mp3\""));
+		assertNull(NewSound.remove("a\n", MAIN));
+	}
+
+	private static String removed(String text) {
+		NewSound.Edit edit = NewSound.remove(text, MAIN);
+		return text.substring(0, edit.start()) + text.substring(edit.end());
+	}
+
 	private static String named(String text) {
 		NewSound.Edit edit = NewSound.name(text, MAIN, "b.mp3");
 		return text.substring(0, edit.start()) + edit.text() +

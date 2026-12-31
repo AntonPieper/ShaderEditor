@@ -901,6 +901,9 @@
 	<string name="song_long_why">It runs %1$s, at most %2$s minutes fit into a shader.</string>
 	<string name="song_no_sound">This phone cannot play %1$s</string>
 	<string name="song_choose_another">Choose another</string>
+	<string name="song_remove">Remove from %1$s</string>
+	<string name="song_removed">%1$s removed</string>
+	<string name="song_place">Place in %1$s</string>
 	<string name="song_unheard">%1$s listens to the microphone, not to %2$s</string>
 	<string name="sound_new_single">Open the folder of %1$s to give it a sound</string>
 	<string name="microphone_notes">Notes</string>
@@ -1130,6 +1133,9 @@
 	<string name="share_as_zip">ZIP file</string>
 	<string name="share_as_picture">Picture</string>
 	<string name="share_as_film">Film</string>
+	<string name="share_with_song">with %1$s · %2$s MB</string>
+	<string name="share_film_from">from %1$s, with %2$s</string>
+	<string name="share_film_silent">silent: the sound is off</string>
 	<string name="share_named">Share %1$s</string>
 	<string name="share_needed">Needed by %1$s</string>
 	<string name="share_not_there">Missing, or cannot be sent</string>

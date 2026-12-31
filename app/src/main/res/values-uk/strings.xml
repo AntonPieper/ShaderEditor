@@ -943,6 +943,9 @@
 	<string name="song_long_why">Триває %1$s, а в шейдер вміщується не більше ніж %2$s хвилин.</string>
 	<string name="song_no_sound">Цей телефон не може відтворити %1$s</string>
 	<string name="song_choose_another">Вибрати іншу</string>
+	<string name="song_remove">Прибрати з %1$s</string>
+	<string name="song_removed">%1$s: прибрано</string>
+	<string name="song_place">Місце в %1$s</string>
 	<string name="song_unheard">%1$s слухає мікрофон, а не %2$s</string>
 	<string name="sound_new_single">Відкрийте теку %1$s, щоб додати йому звук</string>
 	<string name="microphone_notes">Ноти</string>
@@ -1189,6 +1192,9 @@
 	<string name="share_as_zip">ZIP-файл</string>
 	<string name="share_as_picture">Зображення</string>
 	<string name="share_as_film">Відео</string>
+	<string name="share_with_song">з %1$s · %2$s МБ</string>
+	<string name="share_film_from">з %1$s, з піснею %2$s</string>
+	<string name="share_film_silent">без звуку: звук вимкнено</string>
 	<string name="share_named">Поділитися: %1$s</string>
 	<string name="share_needed">Потрібно для %1$s</string>
 	<string name="share_not_there">Бракує або не можна надіслати</string>

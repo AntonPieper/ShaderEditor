@@ -31,6 +31,11 @@ final class NoPreview implements LibraryShare.Preview {
 	}
 
 	@Override
+	public String filmSays() {
+		return null;
+	}
+
+	@Override
 	public void film(@NonNull String name) {
 	}
 }

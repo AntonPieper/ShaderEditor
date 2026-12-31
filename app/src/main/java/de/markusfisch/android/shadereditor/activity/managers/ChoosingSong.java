@@ -313,7 +313,7 @@ public final class ChoosingSong {
 
 	// Rounded up: what is too large does not look as if it fits.
 	@NonNull
-	private static String megabytes(long bytes) {
+	static String megabytes(long bytes) {
 		var format = NumberFormat.getInstance();
 		format.setMaximumFractionDigits(1);
 		format.setRoundingMode(RoundingMode.CEILING);

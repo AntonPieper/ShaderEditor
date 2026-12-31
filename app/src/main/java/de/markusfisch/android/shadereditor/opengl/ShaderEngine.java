@@ -556,6 +556,17 @@ public final class ShaderEngine {
 		sound.setAudible(audible);
 	}
 
+	/** Any thread. The song that sounds, or would; null for none. */
+	@Nullable
+	public SongPlace song() {
+		return sound.song();
+	}
+
+	/** Any thread. Let that song go on from there. */
+	public void playSongFrom(double micros) {
+		sound.playSongFrom(micros);
+	}
+
 	// Any thread. Whether a movement is heard, so that it must not wait for
 	// the next picture.
 	public boolean hearsTouch() {
