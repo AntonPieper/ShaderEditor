@@ -102,6 +102,10 @@ public class SavedStatesAgent extends BackupAgent {
 	}
 
 	private static void add(File file, boolean transfer, List<File> kept) {
+		// Films lie there for a day, until somebody took them.
+		if (file.getPath().endsWith("/files/film")) {
+			return;
+		}
 		if (!transfer && (file.getPath().endsWith("/files/library/kept") ||
 				file.getName().equals(".git"))) {
 			return;

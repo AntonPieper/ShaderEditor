@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -103,6 +104,18 @@ public class TurnThenLeaveTest extends StateFixture {
 			}
 		}
 		return new float[4 * 2 * 4];
+	}
+
+	// Nobody knows whether the microphone was read when that was written: a
+	// tap of its sound gets silence (ShaderEngine.room).
+	@Test
+	public void whatIsKeptMayBeTheRoom() throws Exception {
+		engine.setPlan(sim(FIXED), 1f, "main.frag", null);
+		frame();
+		frame();
+		assertFalse(engine.room);
+		painted();
+		assertTrue(engine.room);
 	}
 
 	// Control: Home without a turn.

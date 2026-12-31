@@ -1049,6 +1049,7 @@
 	<string name="share_as_code">程式碼</string>
 	<string name="share_as_zip">ZIP 檔案</string>
 	<string name="share_as_picture">圖片</string>
+	<string name="share_as_film">影片</string>
 	<string name="share_named">分享 %1$s</string>
 	<string name="share_needed">%1$s 需要的檔案</string>
 	<string name="share_not_there">缺少或無法傳送</string>
@@ -1279,6 +1280,15 @@
 	<string name="a11y_resolution">解析度 %1$s</string>
 	<string name="sheet_files">檔案</string>
 	<string name="last_opened_all">全部</string>
+	<!-- The red dot over the picture while it is filmed, for a screen reader. -->
+	<plurals name="film_seconds">
+		<item quantity="other">已錄製 %d 秒；輕觸即可結束</item>
+	</plurals>
+	<string name="film_failed">無法錄製影片。請再試一次。</string>
+	<string name="film_hint">輕觸紅點即可結束，最長 30 秒</string>
+	<string name="film_no_space">儲存空間不足，無法錄製影片</string>
+	<string name="film_silent">這部影片沒有聲音：其中可能會聽到麥克風的聲音</string>
+	<string name="film_too_short">影片太短：不到一秒</string>
 	<string name="full_screen_foot_hint">觸碰畫面即可互動。按返回鍵可重新顯示此列。</string>
 	<plurals name="bar_warnings">
 		<item quantity="other">%d 個警告</item>

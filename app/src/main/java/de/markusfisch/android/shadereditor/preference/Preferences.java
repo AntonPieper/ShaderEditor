@@ -69,6 +69,7 @@ public class Preferences {
 	private static final String SOUND_KNOWN = "sound_known";
 	private static final String FULL_SCREEN_BAR_CALLED =
 			"full_screen_bar_called";
+	private static final String FILM_END_KNOWN = "film_end_known";
 
 	private static final String WALLPAPER_RUNTIME = "wallpaper_runtime_";
 
@@ -406,6 +407,15 @@ public class Preferences {
 
 	public void setFullScreenBarCalled() {
 		preferences.edit().putBoolean(FULL_SCREEN_BAR_CALLED, true).apply();
+	}
+
+	/** Whether it was ever said how a film ends. */
+	public boolean isFilmEndKnown() {
+		return preferences.getBoolean(FILM_END_KNOWN, false);
+	}
+
+	public void setFilmEndKnown() {
+		preferences.edit().putBoolean(FILM_END_KNOWN, true).apply();
 	}
 
 	private @NonNull Typeface loadFont(

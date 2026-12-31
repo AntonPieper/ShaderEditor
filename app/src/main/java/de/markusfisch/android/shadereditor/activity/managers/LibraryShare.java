@@ -44,7 +44,7 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Shares a file of a folder with what it reads: one file as text, more
- * as an archive; of the shader that runs also its picture. Of one screen: what is ready once it is not started any
+ * as an archive; of the shader that runs also its picture or a film. Of one screen: what is ready once it is not started any
  * more is let go. Call it on the main thread.
  */
 final class LibraryShare {
@@ -55,6 +55,7 @@ final class LibraryShare {
 	private static final String CHOICE = "share_choice";
 	private static final String AS_TEXT = "share_as_text";
 	private static final String SINGLE = "share_single";
+	private static final String FILMED = "share_filmed";
 	// An intent takes about 1 MB, and the text is in it twice.
 	private static final int LONGEST_TEXT = 100000;
 
@@ -75,6 +76,13 @@ final class LibraryShare {
 		/** As ShaderView.requestPicture(). */
 		void take(@NonNull Object picture,
 				@NonNull Consumer<ShaderEngine.Screenshot> taken);
+
+		/** Tells whether it can be filmed, not to be asked on the main thread. */
+		@NonNull
+		Supplier<Boolean> canFilm();
+
+		/** Film it in Full screen; shareFilm() gets the film. */
+		void film(@NonNull String name);
 	}
 
 	// Told on any thread, once; heard on the main thread.
@@ -105,11 +113,17 @@ final class LibraryShare {
 		}
 	}
 
-	// The choice between the picture, written at picture, and the shader at
-	// entry of the folder key, which goes out as text or in a ZIP; single:
-	// a file opened on its own.
+	// The choice between the picture, written at picture, a film called name
+	// where filmed says that can be, and the shader at entry of the folder
+	// key, which goes out as text or in a ZIP; single: a file opened on its
+	// own.
 	private record Choice(@NonNull String key, @NonNull String entry,
-			@NonNull String picture, boolean text, boolean single) {
+			@NonNull String picture, @NonNull String name, boolean text,
+			boolean single, boolean filmed) {
+	}
+
+	private record Shot(@NonNull ShaderEngine.Screenshot screenshot,
+			boolean filmed) {
 	}
 
 	// Writes and removes pictures, in the order asked, over every screen.
@@ -124,7 +138,7 @@ final class LibraryShare {
 	private final Preview preview;
 	// What stood on the screen at the tap on Share, until it is offered.
 	@Nullable
-	private Later<ShaderEngine.Screenshot> shot;
+	private Later<Shot> shot;
 	@Nullable
 	private Choice choice;
 	@Nullable
@@ -390,8 +404,11 @@ final class LibraryShare {
 			@NonNull ProjectPath entry) {
 		ProjectHolds.Picture drawn = preview.picture();
 		if (drawn != null && drawn.isOf(project, entry)) {
-			Later<ShaderEngine.Screenshot> taken = new Later<>();
-			preview.take(drawn, taken::tell);
+			Later<Shot> taken = new Later<>();
+			Supplier<Boolean> canFilm = preview.canFilm();
+			preview.take(drawn, screenshot -> BEHIND.execute(() ->
+					taken.tell(screenshot == null ? null
+							: new Shot(screenshot, canFilm.get()))));
 			shot = taken;
 		}
 	}
@@ -505,9 +522,10 @@ final class LibraryShare {
 	void save(@NonNull Bundle state) {
 		if (choice != null) {
 			state.putStringArray(CHOICE, new String[]{choice.key(),
-					choice.entry(), choice.picture()});
+					choice.entry(), choice.picture(), choice.name()});
 			state.putBoolean(AS_TEXT, choice.text());
 			state.putBoolean(SINGLE, choice.single());
+			state.putBoolean(FILMED, choice.filmed());
 		}
 		if (asked != null) {
 			state.putAll(asked.save(sheet != null ? sheet.ticked()
@@ -522,9 +540,10 @@ final class LibraryShare {
 	void restore(@NonNull Bundle state, boolean own) {
 		// Any app's intent could name a file of ours, so only our own.
 		String[] choice = own ? state.getStringArray(CHOICE) : null;
-		if (choice != null && choice.length == 3) {
+		if (choice != null && choice.length == 4) {
 			Choice kept = new Choice(choice[0], choice[1], choice[2],
-					state.getBoolean(AS_TEXT), state.getBoolean(SINGLE));
+					choice[3], state.getBoolean(AS_TEXT),
+					state.getBoolean(SINGLE), state.getBoolean(FILMED));
 			ProjectPath entry = ProjectPath.of(kept.entry());
 			// Behind what the screen before may still be writing.
 			Later<Written> picture = new Later<>();
@@ -553,6 +572,13 @@ final class LibraryShare {
 		}
 	}
 
+	/** Another shader opens: its picture and film are not what is asked. */
+	void closeChoice() {
+		if (choice != null && choosing != null) {
+			choosing.cancel();
+		}
+	}
+
 	/** The screen is gone: no window is left behind. */
 	void close() {
 		sending.destroy();
@@ -570,7 +596,7 @@ final class LibraryShare {
 			@Nullable Bundle more) {
 		// Offered only for what runs.
 		ProjectFile file = open.get();
-		Later<ShaderEngine.Screenshot> taken = shared != null && file != null &&
+		Later<Shot> taken = shared != null && file != null &&
 				shared.entry().equals(file.getProject().running())
 				? shot : null;
 		if (!answers()) {
@@ -594,20 +620,21 @@ final class LibraryShare {
 			return;
 		}
 		sharing = true;
-		taken.then(screenshot -> {
+		taken.then(shot -> {
 			if (!answers()) {
 				return;
-			} else if (screenshot == null) {
+			} else if (shot == null) {
 				code.run();
 				return;
 			}
 			long time = System.currentTimeMillis();
 			File picture = Sharing.pictureFile(new File(activity.getCacheDir(),
 					FOLDER), name, time);
-			Later<Written> written = write(screenshot, picture, time);
+			Later<Written> written = write(shot.screenshot(), picture, time);
 			choose(new Choice(key, shared.entry().toString(),
-					picture.getPath(), isText(shared),
-					file != null && file.isSingle()), written, code);
+					picture.getPath(), name, isText(shared),
+					file != null && file.isSingle(), shot.filmed()),
+					written, code);
 		});
 	}
 
@@ -649,16 +676,24 @@ final class LibraryShare {
 			choice = null;
 			BEHIND.execute(() -> Sharing.discard(file));
 		};
-		CharSequence[] rows = {activity.getString(of.text()
-				? R.string.share_as_code : R.string.share_as_zip),
-				activity.getString(R.string.share_as_picture)};
+		List<String> rows = new ArrayList<>(List.of(
+				activity.getString(of.text() ? R.string.share_as_code
+						: R.string.share_as_zip),
+				activity.getString(R.string.share_as_picture)));
+		if (of.filmed()) {
+			rows.add(activity.getString(R.string.share_as_film));
+		}
 		choice = of;
 		choosing = new MaterialAlertDialogBuilder(activity)
 				.setTitle(R.string.share_shader)
-				.setItems(rows, (d, which) -> {
-					if (which == 0) {
+				.setItems(rows.toArray(new String[0]), (d, which) -> {
+					if (which != 1) {
 						discard.run();
-						code.run();
+						if (which == 0) {
+							code.run();
+						} else {
+							preview.film(of.name());
+						}
 						return;
 					}
 					choice = null;
@@ -750,6 +785,11 @@ final class LibraryShare {
 	void share(@NonNull File zip, @Nullable String says,
 			@Nullable Bundle more) {
 		navigation.shareArchive(uri(zip), says, more);
+	}
+
+	/** Share film, of film/FilmFolder. */
+	void shareFilm(@NonNull File film) {
+		navigation.shareFilm(uri(film));
 	}
 
 	@NonNull

@@ -18,11 +18,13 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.film.Film;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
@@ -68,7 +70,15 @@ public final class FullScreen {
 		// Android's navigation is by gestures, as last seen. Before
 		// Android 11 bars that are away do not say.
 		boolean gestures;
+		// The name of the film to make once the picture stands as the
+		// shader wants it held.
+		@Nullable
+		String film;
 	}
+
+	// For the turn a shader asks for to come. Android does not say that it
+	// will not, as in split screen.
+	private static final int TURN_MILLIS = 2000;
 
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
@@ -79,6 +89,7 @@ public final class FullScreen {
 	private final WindowInsetsControllerCompat bars;
 	private final Runnable limitPicture;
 	private final Runnable toggleAdjust;
+	private final Filming filming;
 	private Runnable showError = () -> {
 	};
 	private Runnable onStart = () -> {
@@ -95,6 +106,8 @@ public final class FullScreen {
 	private int adjustAction;
 	private boolean adjusts;
 	private boolean offered;
+	// Whether this screen, new after a turn, has drawn a picture.
+	private boolean drawn;
 	@Nullable
 	private Runnable afterFirst;
 	@Nullable
@@ -111,6 +124,7 @@ public final class FullScreen {
 		this.limitPicture = limitPicture;
 		this.toggleAdjust = toggleAdjust;
 		picture = activity.findViewById(R.id.preview);
+		filming = new Filming(activity, picture);
 		barsGround = activity.findViewById(R.id.full_screen_bars_ground);
 		barsGround.setBelow(bar.needsGroundBelow());
 		bar.setActions(this::end, toggleAdjust, () -> {
@@ -379,6 +393,61 @@ public final class FullScreen {
 		afterFirst = afterwards;
 	}
 
+	/**
+	 * Film the picture alone, touched as one likes, in a file called name:
+	 * {@link Filming#setOnFilm}. Says so where it cannot. A turn ends a
+	 * film, so the one that a shader asks for comes first.
+	 */
+	public void film(@NonNull String name) {
+		start();
+		state.film = name;
+		beginFilm(false);
+	}
+
+	/** Once a build has drawn its first picture, or an earlier one runs on. */
+	public void onDrawn() {
+		drawn = true;
+		beginFilm(false);
+	}
+
+	/** Once the app is left, which ends a film: none begins on return. */
+	public void onLeft() {
+		state.film = null;
+	}
+
+	/** Once a build failed. */
+	public void onFailed() {
+		if (!drawn && state.film != null) {
+			// Nothing is there to film.
+			state.film = null;
+			filming.say(Film.Problem.FAILED);
+		}
+	}
+
+	private void beginFilm(boolean anyway) {
+		String name = state.film;
+		if (name == null || !drawn) {
+			return;
+		} else if (!anyway && !FullScreenRules.isHeld(state.orientation,
+				activity.getResources().getConfiguration().orientation)) {
+			picture.postDelayed(() -> {
+				// Else the screen after the turn has it.
+				if (activity.getLifecycle().getCurrentState().isAtLeast(
+						Lifecycle.State.STARTED)) {
+					beginFilm(true);
+				}
+			}, TURN_MILLIS);
+			return;
+		}
+		state.film = null;
+		filming.start(name);
+	}
+
+	@NonNull
+	public Filming filming() {
+		return filming;
+	}
+
 	/** Give back what was in sight. */
 	public void end() {
 		if (!state.active) {
@@ -387,6 +456,8 @@ public final class FullScreen {
 		if (state.bar.isAside()) {
 			toggleAdjust.run();
 		}
+		state.film = null;
+		filming.end();
 		state.active = false;
 		picture.holdAtSides(false);
 		holdOrientation();

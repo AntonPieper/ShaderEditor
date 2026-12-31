@@ -24,6 +24,11 @@ final class EngineSound implements SoundTexture.Samples {
 	private SoundMaker maker;
 	@Nullable
 	private ProjectPath file;
+	@Nullable
+	private SoundPlayer.Tap tap;
+	// Whether the picture may be made of the room, and the sound reads it.
+	private boolean room;
+	private boolean readsPicture;
 	private boolean audible;
 	private boolean paused;
 	private boolean read;
@@ -48,6 +53,45 @@ final class EngineSound implements SoundTexture.Samples {
 		if (maker != null) {
 			maker.setAudible(audible);
 		}
+	}
+
+	// What gets the samples the loudspeaker gets, and silence for those that
+	// may be made of the room (SoundMaker.room).
+	synchronized void setTap(@Nullable SoundPlayer.Tap tap) {
+		this.tap = tap;
+		if (maker != null) {
+			maker.player.setTap(tap);
+		}
+	}
+
+	// Whether the picture may be made of what the microphone or other apps
+	// say (ShaderEngine.room).
+	synchronized void setRoom(boolean room) {
+		this.room = room;
+	}
+
+	// Pairs a second of what a tap gets, heard now or once it is turned on;
+	// 0 where there is no sound or a tap would get silence of it.
+	synchronized int tapRate() {
+		return sounds() && !hearsRoom() ? host.speaker().rate() : 0;
+	}
+
+	// Whether there is a sound, of which a tap gets silence.
+	synchronized boolean isWithheld() {
+		return sounds() && hearsRoom();
+	}
+
+	private boolean sounds() {
+		return maker != null && !Boolean.FALSE.equals(maker.runs());
+	}
+
+	private boolean hearsRoom() {
+		return room && readsPicture || maker.hearsRoom();
+	}
+
+	// As SoundPlayer.place(); without a sound everything was heard.
+	synchronized long place() {
+		return maker == null ? Long.MAX_VALUE : maker.player.place();
 	}
 
 	// Whether a pass reads the samples, so that they are made unheard too.
@@ -110,6 +154,8 @@ final class EngineSound implements SoundTexture.Samples {
 			maker.setRead(read && !hidden);
 			maker.setRests(stands, sourcesPaused);
 		}
+		readsPicture = copies != null;
+		maker.player.setTap(tap);
 		if (copies != null) {
 			copies.setOnWanted(told);
 		}

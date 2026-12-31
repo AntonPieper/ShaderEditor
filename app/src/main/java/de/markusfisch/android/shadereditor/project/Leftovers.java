@@ -4,9 +4,11 @@ import android.os.Process;
 
 import java.io.File;
 
+import de.markusfisch.android.shadereditor.film.FilmFolder;
+
 /**
  * What a process that ended while a state was sent or taken in left: its
- * ZIP, what it unpacked and pages no state has. Swept once a process.
+ * ZIP, what it unpacked, half a film and pages no state has. Swept once a process.
  */
 public final class Leftovers {
 	private static boolean swept;
@@ -14,8 +16,11 @@ public final class Leftovers {
 	private Leftovers() {
 	}
 
-	/** Not on the main thread. cache: where the app shares and unpacks. */
-	public static void sweep(Projects projects, File cache) {
+	/**
+	 * Not on the main thread. cache: where the app shares and unpacks;
+	 * files: where it films.
+	 */
+	public static void sweep(Projects projects, File cache, File files) {
 		synchronized (Leftovers.class) {
 			if (swept) {
 				return;
@@ -23,6 +28,7 @@ public final class Leftovers {
 			swept = true;
 		}
 		Sharing.sweep(new File(cache, "share"), System.currentTimeMillis());
+		Sharing.sweep(FilmFolder.films(files), System.currentTimeMillis());
 		File[] unzipped = new File(cache, "unzip").listFiles();
 		for (File each : unzipped != null ? unzipped : new File[0]) {
 			// As Projects.unzip() names those of this one.

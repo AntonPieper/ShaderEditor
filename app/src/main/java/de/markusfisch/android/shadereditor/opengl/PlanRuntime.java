@@ -95,6 +95,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private PassCopies handedOn;
 	// That, and what the sounds before it read that may be heard still.
 	private final List<PassCopies> readers = new ArrayList<>();
+	private boolean room;
 	// Of a sound: what it reads of the picture, else null.
 	@Nullable
 	private PassCopies copies;
@@ -960,6 +961,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return sounds.containsKey(HostDirective.SOUND);
 	}
 
+	// GL thread. Whether what it draws may be made of the room.
+	void setRoom(boolean room) {
+		this.room = room;
+	}
+
 	void setOwnSound(@NonNull SoundTexture.Samples own) {
 		this.own = own;
 	}
@@ -1007,7 +1013,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 						takesTurns(pass) ? null
 						: swapped ? target.completed(output)
 						: target.drawn(output);
-			}, same && !swapped);
+			}, same && !swapped, room);
 		}
 		return all;
 	}
