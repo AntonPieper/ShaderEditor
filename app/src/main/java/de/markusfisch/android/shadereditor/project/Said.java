@@ -726,14 +726,12 @@ public record Said(Kind kind, List<Object> values) {
 				"another name"),
 		NO_SENSOR("No sensor %1$s here: %2$s is -1"),
 		TOUCHES_LINE("The touches need no line: write uniform vec4 " +
-				"rawTouches[32]; a line with axes= stays"),
+				"touchEvents[32]; a line with axes= stays"),
 		SENSOR_LINE("#pragma se input %1$s is gone, a sensor needs no line: " +
-				"write uniform vec4 rawGyroscope[32]; with the name of one " +
+				"write uniform vec4 gyroscopeReadings[32]; with the name of one " +
 				"of %2$s"),
 		SAMPLES_LINE("%1$s needs no line: write uniform highp sampler2D " +
 				"%1$s; a line with filter= or wrap= stays"),
-		OLD_WORD("%1$s is %2$s now: write %3$s; a line is only for an " +
-				"option, #pragma se input %2$s"),
 		LIST_SIZES("%1$s[%2$s] here and %1$s[%3$s] at %4$s:%5$s: one shader " +
 				"has one %1$s, remove one of them"),
 		ONE_ROW("%1$s= does not apply to the %2$s, whose samples are one " +
@@ -1010,7 +1008,7 @@ public record Said(Kind kind, List<Object> values) {
 				"with one output, out highp uvec2: the lower left corner. " +
 				"%1$s is none"),
 		WORLD_START("In a world an output starts as a shader of its " +
-				"size, which draws new land by origin, and %1$s is " +
+				"size, which draws new land by windowOrigin, and %1$s is " +
 				"none: that needs size=\"%2$s\""),
 		WORLD_FULL("The world keeps %1$s MB in memory: what was left " +
 				"longest ago is forgotten"),

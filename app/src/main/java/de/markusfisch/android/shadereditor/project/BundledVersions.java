@@ -30,7 +30,8 @@ public final class BundledVersions {
 					"3b4961f9cd04c616 168f5ace6ad49e94"}),
 			Map.entry("fft", new String[]{
 					MIT + "714e8c27e54b8efb",
-					MIT + "47a448895f67a0bc e62ff0c7010cc9b1"}),
+					MIT + "47a448895f67a0bc e62ff0c7010cc9b1",
+					MIT + "47a448895f67a0bc f54a449dcc2f0d34"}),
 			Map.entry("glow", new String[]{
 					MIT + "6b8bbc395053bfa5 2d77756e19f6c9ef " +
 					"d6c6335da1014db9"}),
@@ -60,6 +61,11 @@ public final class BundledVersions {
 					"937813bd5aa69b62 a2658e1d13265980 fc640061108b6830 " +
 					"3d79b0929aa6e1ba 6dc3ca107129d212 6dfd1030553c5fb5 " +
 					"3d2fedad53fab696 8bd736c47bb8ebc2 253c5faa169c5e54 " +
+					"f5ce4f829a7bb91f",
+					MIT + "28458c9855918612 7f0e9821d0afa19f 7e38f612ff0b6056 " +
+					"937813bd5aa69b62 dd86348eadc5fe7e 8d533a2636cb7f77 " +
+					"18f470726ad7c1aa 6dc3ca107129d212 6dfd1030553c5fb5 " +
+					"3d2fedad53fab696 8bd736c47bb8ebc2 253c5faa169c5e54 " +
 					"f5ce4f829a7bb91f"}),
 			// Its licence names the font's too.
 			Map.entry("text", new String[]{
@@ -71,13 +77,16 @@ public final class BundledVersions {
 					MIT + "1949e020ac20fa94 d58088f5d2d39aa3 " +
 					"7b797afad4287241",
 					MIT + "a3b469fe950e8196 e13a8d3676468123 " +
-					"c8bfbe5c403baf0f"}),
+					"c8bfbe5c403baf0f",
+					MIT + "b56f16b5f9dceaf8 e13a8d3676468123 c8bfbe5c403baf0f"}),
 			Map.entry("touch", new String[]{
 					MIT + "8bb6dafa6766d51e ddf0efa667888cc5",
-					MIT + "2f43ae1273965fd9 ddf0efa667888cc5"}),
+					MIT + "2f43ae1273965fd9 ddf0efa667888cc5",
+					MIT + "44e04d6295b2ca0c ddf0efa667888cc5"}),
 			Map.entry("was", new String[]{
 					MIT + "d36ae436c6840daf f8b310101524fb5f",
-					MIT + "0a6be33c26a6dc51 f8b310101524fb5f"}));
+					MIT + "0a6be33c26a6dc51 f8b310101524fb5f",
+					MIT + "f7f66a8ecd4710d2 f8b310101524fb5f"}));
 
 	private BundledVersions() {
 	}

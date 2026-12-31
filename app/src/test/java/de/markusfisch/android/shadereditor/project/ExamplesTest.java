@@ -175,11 +175,11 @@ public class ExamplesTest {
 		File spectrum = new File(folder().getParentFile(),
 				"libraries/spectrum");
 		for (String source : new String[]{"playback", "sound"}) {
-			String word = source.equals("sound") ? "rawSound" : "rawPlayback";
+			String word = source.equals("sound") ? "soundSamples" : "playbackSamples";
 			for (String pass : new String[]{"fft", "notes", "beat"}) {
 				assertEquals(uncommented(new File(spectrum, pass + ".frag"))
 								.replace(".frag\"", "-" + source + ".frag\"")
-								.replace("rawMicrophone", word),
+								.replace("microphoneSamples", word),
 						uncommented(new File(spectrum,
 								pass + "-" + source + ".frag")));
 			}
@@ -202,7 +202,7 @@ public class ExamplesTest {
 		Files.write(new File(project, "Song.frag").toPath(),
 				"void main() { gl_FragColor = vec4(0.0); }\n"
 						.getBytes(StandardCharsets.UTF_8));
-		String[] words = {"rawMicrophone", "rawPlayback", "rawSound"};
+		String[] words = {"microphoneSamples", "playbackSamples", "soundSamples"};
 		String[] files = {"spectrum", "playback", "sound"};
 		for (int some = 1; some < 8; ++some) {
 			for (boolean es3 : new boolean[]{false, true}) {
@@ -220,7 +220,7 @@ public class ExamplesTest {
 						wanted.add(words[i]);
 					}
 				}
-				if (wanted.contains("rawSound")) {
+				if (wanted.contains("soundSamples")) {
 					source.append("#pragma se sound \"Song.frag\"\n");
 				}
 				source.append("void main() { ").append(es3 ? "color"
@@ -320,7 +320,7 @@ public class ExamplesTest {
 	@Test
 	public void tunnelHearsThePhoneAndSpectrogramTheMicrophone() {
 		for (String[] example : new String[][]{
-				{"Tunnel", "rawPlayback"}, {"Spectrogram", "rawMicrophone"}}) {
+				{"Tunnel", "playbackSamples"}, {"Spectrogram", "microphoneSamples"}}) {
 			Preparation preparation = Preparation.prepare(
 					new DirectoryProjectFiles(folder()), ProjectPath.of(
 							"Touch & tilt/" + example[0] + "/main.frag"),

@@ -89,7 +89,7 @@ public class CoveredTest {
 		assertValue(cover, 50, 100, 5, 10, 2, 4);
 		// Not drawn on a surface.
 		var out = new UniformTableTest.RecordingOutput();
-		UniformTable.get("covered").write(new FrameInputs(), cover, out);
+		UniformTable.get("coveredEdges").write(new FrameInputs(), cover, out);
 		assertArrayEquals(new float[4], out.values.get(0), 0f);
 	}
 
@@ -101,7 +101,7 @@ public class CoveredTest {
 		in.width = width;
 		in.height = height;
 		var out = new UniformTableTest.RecordingOutput();
-		UniformTable.get("covered").write(in, cover, out);
+		UniformTable.get("coveredEdges").write(in, cover, out);
 		assertArrayEquals(new float[]{left, bottom, right, top},
 				out.values.get(0), 1e-4f);
 	}

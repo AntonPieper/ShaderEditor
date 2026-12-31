@@ -152,14 +152,14 @@ public class PreparationTest {
 	public void plansTheMicrophoneAsAWordWithItsOwnSampling() {
 		RenderPlan plan = prepare(new MemoryProjectFiles()
 				.put("main.frag", lines(
-						"#pragma se input rawMicrophone filter=nearest",
+						"#pragma se input microphoneSamples filter=nearest",
 						"uniform highp sampler2D heard;",
-						"#pragma se input rawMicrophone filter=linear wrap=repeat",
+						"#pragma se input microphoneSamples filter=linear wrap=repeat",
 						"uniform highp sampler2D room;",
 						MAIN))).plan();
 		assertNotNull(plan);
 		var inputs = plan.passes().get(0).inputs();
-		assertEquals(Source.word("rawMicrophone"), inputs.get(0).source());
+		assertEquals(Source.word("microphoneSamples"), inputs.get(0).source());
 		assertEquals(Sampling.PASS, inputs.get(0).sampling());
 		assertEquals(new Sampling(Filter.LINEAR, Filter.LINEAR, Mipmap.NONE,
 				Wrap.REPEAT, Wrap.REPEAT), inputs.get(1).sampling());
@@ -170,12 +170,12 @@ public class PreparationTest {
 	public void theMicrophoneInQuotesIsAFile() {
 		var quoted = prepare(new MemoryProjectFiles()
 				.put("main.frag", lines(
-						"#pragma se input \"rawMicrophone\"",
+						"#pragma se input \"microphoneSamples\"",
 						"uniform sampler2D heard;",
 						MAIN)));
 		assertNull(quoted.plan());
-		assertEquals(List.of("ERROR main.frag:1 File not found: rawMicrophone " +
-				"(the rawMicrophone is read without quotes)"), messages(quoted));
+		assertEquals(List.of("ERROR main.frag:1 File not found: microphoneSamples " +
+				"(the microphoneSamples is read without quotes)"), messages(quoted));
 	}
 
 	// An #include or a sound cannot be written without them.
@@ -1001,9 +1001,9 @@ public class PreparationTest {
 	@Test
 	public void aSoundRefusesWhatItCannotReadAndNamesTheFix() {
 		assertSoundError("Song.frag", 1, "read it in a pass of the picture",
-				"#pragma se input rawMicrophone filter=nearest", "uniform sampler2D heard;");
+				"#pragma se input microphoneSamples filter=nearest", "uniform sampler2D heard;");
 		assertSoundError("Song.frag", 1, "self frame=previous",
-				"#pragma se input rawSound filter=nearest", "uniform sampler2D heard;");
+				"#pragma se input soundSamples filter=nearest", "uniform sampler2D heard;");
 		assertSoundError("Song.frag", 1, "remove se pass",
 				"#pragma se pass scale=0.5");
 		// Not drawn per frame, it has no runs a frame either.
@@ -1110,7 +1110,7 @@ public class PreparationTest {
 
 	@Test
 	public void theSoundOfAShaderWithoutOneIsSilenceAndAWarning() {
-		String reads = lines("#pragma se input rawSound filter=nearest",
+		String reads = lines("#pragma se input soundSamples filter=nearest",
 				"uniform sampler2D heard;", MAIN);
 		Preparation preparation = prepare(new MemoryProjectFiles()
 				.put("main.frag", reads));

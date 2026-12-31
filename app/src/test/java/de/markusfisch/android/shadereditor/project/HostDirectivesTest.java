@@ -125,12 +125,12 @@ public class HostDirectivesTest {
 	@Test
 	public void theMicrophoneIsReadAsAnyNamedSampler2d() {
 		HostDirectives result = parse(
-				"#pragma se input rawMicrophone wrap=repeat",
+				"#pragma se input microphoneSamples wrap=repeat",
 				"uniform highp sampler2D whatIHear;");
 		assertTrue(result.diagnostics().isEmpty());
 		Input input = single(result.inputs());
 		assertEquals("whatIHear", input.uniform());
-		assertEquals("rawMicrophone", input.word());
+		assertEquals("microphoneSamples", input.word());
 		assertEquals(TextureKind.FLAT, input.texture());
 		assertNull(input.source());
 	}
@@ -138,20 +138,20 @@ public class HostDirectivesTest {
 	@Test
 	public void theMicrophoneIsNoCubeNoCameraAndNoBuiltinsName() {
 		assertError("read as sampler2D, not samplerCube",
-				"#pragma se input rawMicrophone filter=nearest",
+				"#pragma se input microphoneSamples filter=nearest",
 				"uniform samplerCube heard;");
 		assertError("read as sampler2D, not samplerExternalOES",
-				"#pragma se input rawMicrophone filter=nearest",
+				"#pragma se input microphoneSamples filter=nearest",
 				"uniform samplerExternalOES heard;");
 		assertError("is an engine sampler, rename the uniform",
-				"#pragma se input rawMicrophone filter=nearest",
+				"#pragma se input microphoneSamples filter=nearest",
 				"uniform sampler2D backbuffer;");
 	}
 
 	// A sampler is never the value of that name, which has another type.
 	@Test
 	public void anInputMayHaveTheNameOfABuiltinValue() {
-		for (String input : new String[]{"\"time.png\"", "rawMicrophone filter=nearest"}) {
+		for (String input : new String[]{"\"time.png\"", "microphoneSamples filter=nearest"}) {
 			HostDirectives result = parse("#pragma se input " + input,
 					"uniform sampler2D time;");
 			assertTrue(result.diagnostics().isEmpty());

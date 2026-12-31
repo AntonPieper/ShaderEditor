@@ -52,7 +52,7 @@ public final class NewSound {
 	// Only a sound, or a pass of a shader that has one, asks which sample
 	// it is at without naming a sound.
 	private static final Pattern SAMPLE = Pattern.compile(
-			"\\buniform\\s+(?:\\w+\\s+)?int\\s+soundSample\\b");
+			"\\buniform\\s+(?:\\w+\\s+)?int\\s+soundPosition\\b");
 
 	/** Whether text, which has no se sound line, is itself a sound. */
 	public static boolean isSound(String text) {

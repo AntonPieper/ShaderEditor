@@ -18,7 +18,7 @@ uniform sampler2D before;
 const float HANDLE = 0.05; // from the finger to the rake
 
 uniform vec2 resolution; // 3, 2
-uniform vec2 screen; // size of the whole picture in pixels
+uniform vec2 pictureResolution; // size of the whole picture in pixels
 uniform int pointerCount; // fingers on the screen, 0..10
 uniform vec3 pointers[10]; // where they are, in pixels of this pass
 out vec4 kept;
@@ -40,7 +40,7 @@ void main() {
 	}
 	vec2 rake = remembered(0) * GARDEN;
 	vec2 way = 2.0 * remembered(1) - 1.0;
-	vec2 finger = (pointers[0].xy / resolution - 0.5) * shown(screen) + 0.5 * GARDEN;
+	vec2 finger = (pointers[0].xy / resolution - 0.5) * shown(pictureResolution) + 0.5 * GARDEN;
 	int fingers = int(255.0 * texelFetch(before, ivec2(2, 0), 0).r + 0.5);
 	if (pointerCount == 0) {
 		rake = vec2(0.0);

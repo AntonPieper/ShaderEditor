@@ -20,9 +20,9 @@ public class ChangeTest {
 	private static final Map<Change, Set<String>> TABLE = Map.of(
 			Change.ALWAYS, Set.of("runtime",
 					"frame", "frameRate",
-					"cameraBack", "cameraFront", "cameraBackCount",
-					"cameraFrontCount", "cameraOrientation",
-					"cameraAddent", "micAmplitude", "soundSample", "gravity", "linear",
+					"cameraBack", "cameraFront", "cameraBackFrameCount",
+					"cameraFrontFrameCount", "cameraOrientation",
+					"cameraAddent", "micAmplitude", "soundPosition", "gravity", "linear",
 					"gyroscope", "magnetic", "rotationVector",
 					"rotationMatrix", "orientation", "inclinationMatrix",
 					"inclination",
@@ -40,10 +40,10 @@ public class ChangeTest {
 			Change.OFFSET, Set.of("offset"),
 			Change.SENSED, Set.of("light", "pressure", "proximity"),
 			Change.TOLD, Set.of("nightMode", "notificationCount", "screenTurn", "battery",
-					"powerConnected", "locked", "covered",
-					"origin", "moved"),
-			Change.BUILD, Set.of("resolution", "level", "soundRate",
-					"startRandom", "screen", "wallpaper",
+					"powerConnected", "screenLocked", "coveredEdges",
+					"windowOrigin", "windowMoved"),
+			Change.BUILD, Set.of("resolution", "mipLevel", "soundRate",
+					"startRandom", "pictureResolution", "wallpaperMode",
 					// Its binding says that it is a past.
 					"backbuffer"));
 
@@ -147,11 +147,11 @@ public class ChangeTest {
 	// Asked for as a list, a sensor counts as from a hand as its uniform.
 	@Test
 	public void anAskedSensorIsFromAHandAsItsUniformIs() {
-		for (String word : new String[]{"rawLight", "rawProximity",
-				"rawPressure"}) {
+		for (String word : new String[]{"lightReadings", "proximityReadings",
+				"pressureReadings"}) {
 			assertEquals(word, Change.SENSED, SensorList.change(word));
 		}
-		assertEquals(Change.TOLD, SensorList.change("rawGyroscope"));
+		assertEquals(Change.TOLD, SensorList.change("gyroscopeReadings"));
 		assertFalse(Change.TOLD.fromHand());
 		assertTrue(Change.SENSED.fromHand());
 		assertTrue(Change.TOUCH.fromHand());

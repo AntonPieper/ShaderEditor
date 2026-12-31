@@ -67,24 +67,24 @@ No app can use both front and back camera simultaneously.
 seconds it is ahead of UTC, summer time included (3600 in Berlin in winter),
 so `date.w - float(utcOffset)` counts from midnight UTC, for a sun or a moon.
 
-`uniform int locked;` is 1 while the lock screen shows, so a live wallpaper can
+`uniform int screenLocked;` is 1 while the lock screen shows, so a live wallpaper can
 draw another picture there. It needs no permission. Right after unlocking with
 a fingerprint the first frames may still say 1.
 
 ## How does a shader know whether the camera or the microphone brought something new?
 
-Declare `uniform int cameraBackCount;` (or `cameraFrontCount`), and beside
-`uniform highp sampler2D rawMicrophone;` a `uniform int rawMicrophoneCount;`.
+Declare `uniform int cameraBackFrameCount;` (or `cameraFrontFrameCount`), and beside
+`uniform highp sampler2D microphoneSamples;` a `uniform int microphoneSampleCount;`.
 Each says how much is new since the file was drawn last: pictures of the
 camera, samples of the sound. It is 0 where nothing is new and -1 where there is no camera or microphone, or no permission. So a
 motion detector compares pictures only when a new one came.
 
 ## How does a shader read every touch or sensor reading?
 
-Declare a list by its name, no line needed: `uniform vec4 rawTouches[32];`, or
-`rawAccelerometer`, `rawGyroscope`, `rawMagnetic`, `rawLight`, `rawPressure`,
-`rawProximity`. It holds what came since the file was drawn last, the oldest
-first, and the row after the last has `w = -1`. `uniform int rawTouchesCount;`
+Declare a list by its name, no line needed: `uniform vec4 touchEvents[32];`, or
+`accelerometerReadings`, `gyroscopeReadings`, `magneticReadings`, `lightReadings`, `pressureReadings`,
+`proximityReadings`. It holds what came since the file was drawn last, the oldest
+first, and the row after the last has `w = -1`. `uniform int touchEventCount;`
 says how many rows there are, -1 where the device has no such sensor. The
 plain `vec3 gyroscope` and the like stay the newest value.
 
@@ -109,11 +109,11 @@ reads black.
 
 ## How does a shader keep its text clear of the bars?
 
-`uniform vec4 covered;` holds how many pixels of the picture something lies
+`uniform vec4 coveredEdges;` holds how many pixels of the picture something lies
 over at the left, bottom, right and top: Android's bars while they show, a
 camera cutout, the keyboard and the app's own bars and sheets. Put what must
-be seen inside `covered.x` to `resolution.x - covered.z` and `covered.y` to
-`resolution.y - covered.w`. It is 0 where nothing is in the way.
+be seen inside `coveredEdges.x` to `resolution.x - coveredEdges.z` and `coveredEdges.y` to
+`resolution.y - coveredEdges.w`. It is 0 where nothing is in the way.
 
 ## `time` uniform loses accuracy / framerate drops over time
 

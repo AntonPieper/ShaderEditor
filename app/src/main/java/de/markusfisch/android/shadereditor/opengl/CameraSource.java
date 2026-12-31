@@ -114,7 +114,7 @@ final class CameraSource implements Counted {
 	@Override
 	public boolean lacks(@NonNull String name) {
 		var binding = sources.getCameraBinding();
-		String sampler = name.equals(UniformTable.CAMERA_FRONT_COUNT)
+		String sampler = name.equals(UniformTable.CAMERA_FRONT_FRAME_COUNT)
 				? UniformTable.CAMERA_FRONT
 				: UniformTable.CAMERA_BACK;
 		return host.cameraOwner() == null || failed || binding == null ||

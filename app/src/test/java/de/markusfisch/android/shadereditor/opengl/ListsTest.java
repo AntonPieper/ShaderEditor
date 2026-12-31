@@ -17,6 +17,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.SensorEvents;
+import de.markusfisch.android.shadereditor.project.ListWords;
 import de.markusfisch.android.shadereditor.project.Preparation;
 
 // Touches and sensors as lists (SPEC 3.2.1). The surface is 8x4, a frame is
@@ -33,7 +34,7 @@ public class ListsTest extends StateFixture {
 
 		@Override
 		public Found find(@NonNull String type) {
-			return type.equals("rawGyroscope")
+			return type.equals("gyroscopeReadings")
 					? new Found(Sensor.TYPE_GYROSCOPE, continuous ? MOTION
 					: SLOW, !continuous)
 					: null;
@@ -48,7 +49,7 @@ public class ListsTest extends StateFixture {
 	}
 
 	private static Preparation touches(String options) {
-		return prepare("main.frag", lines("#pragma se input rawTouches" +
+		return prepare("main.frag", lines("#pragma se input touchEvents" +
 						(options.isEmpty() ? " axes=x,y" : options),
 				"uniform vec4 fingers[4];", "uniform int fingersCount;",
 				"void main() { gl_FragColor = fingers[0] + " +
@@ -56,10 +57,11 @@ public class ListsTest extends StateFixture {
 	}
 
 	private static Preparation sensor(String name, String shape) {
+		String count = ListWords.countOf(name);
 		return prepare("main.frag", lines("uniform vec4 " + name + shape + ";",
-				"uniform int " + name + "Count;",
+				"uniform int " + count + ";",
 				"void main() { gl_FragColor = " + name + "[0] + float(" +
-						name + "Count); }"));
+						count + "); }"));
 	}
 
 	private float[] drawn(String name) {
@@ -211,40 +213,40 @@ public class ListsTest extends StateFixture {
 	public void aSensorListsWhatCameSince() {
 		phone = new Phone();
 		engine = engine();
-		show(sensor("rawGyroscope", "[4]"), 1);
-		assertEquals(0, drawn("rawGyroscopeCount")[0], 0);
+		show(sensor("gyroscopeReadings", "[4]"), 1);
+		assertEquals(0, drawn("gyroscopeReadingCount")[0], 0);
 		var gyroscope = (Phone) phone;
 		gyroscope.tell(1000 * MS, 1, 2, 3);
 		gyroscope.tell(1005 * MS, 4, 5);
 		frame();
-		assertEquals(2, drawn("rawGyroscopeCount")[0], 0);
+		assertEquals(2, drawn("gyroscopeReadingCount")[0], 0);
 		assertArrayEquals(new float[]{1, 2, 3, 0, 4, 5, 0, .005f},
-				java.util.Arrays.copyOf(drawn("rawGyroscope[0]"), 8), 1e-6f);
+				java.util.Arrays.copyOf(drawn("gyroscopeReadings[0]"), 8), 1e-6f);
 		gyroscope.tell(1010 * MS, 6, 6, 6);
 		frame();
 		assertArrayEquals(new float[]{6, 6, 6, .005f},
-				java.util.Arrays.copyOf(drawn("rawGyroscope[0]"), 4), 1e-6f);
+				java.util.Arrays.copyOf(drawn("gyroscopeReadings[0]"), 4), 1e-6f);
 	}
 
 	private static Preparation byName(String shape) {
-		return prepare("main.frag", lines("uniform vec4 rawTouches" + shape +
-						";", "uniform int rawTouchesCount;", "uniform vec3 gyroscope;",
-				"void main() { gl_FragColor = rawTouches[0] + " +
-						"float(rawTouchesCount) + vec4(gyroscope, 0.0); }"));
+		return prepare("main.frag", lines("uniform vec4 touchEvents" + shape +
+						";", "uniform int touchEventCount;", "uniform vec3 gyroscope;",
+				"void main() { gl_FragColor = touchEvents[0] + " +
+						"float(touchEventCount) + vec4(gyroscope, 0.0); }"));
 	}
 
 	private float[] listed(int rows) {
-		return java.util.Arrays.copyOf(drawn("rawTouches[0]"), rows * 4);
+		return java.util.Arrays.copyOf(drawn("touchEvents[0]"), rows * 4);
 	}
 
 	@Test
 	public void theRowAfterTheLastEndsTheList() {
 		show(byName("[4]"), 1);
-		assertEquals(0, drawn("rawTouchesCount")[0], 0);
+		assertEquals(0, drawn("touchEventCount")[0], 0);
 		assertEquals(-1, listed(1)[3], 0);
 		hear(Touch.DOWN, 0, Touch.COMES, 0, 2, 1);
 		frame();
-		assertEquals(1, drawn("rawTouchesCount")[0], 0);
+		assertEquals(1, drawn("touchEventCount")[0], 0);
 		assertArrayEquals(new float[]{2, 3, 1, 0, 0, 0, 0, -1}, listed(2),
 				1e-4f);
 		// None came since, though the rows before it are still there.
@@ -257,7 +259,7 @@ public class ListsTest extends StateFixture {
 		show(byName("[1]"), 1);
 		hear(Touch.DOWN, 0, Touch.COMES, 0, 2, 1);
 		frame();
-		assertEquals(1, drawn("rawTouchesCount")[0], 0);
+		assertEquals(1, drawn("touchEventCount")[0], 0);
 		assertEquals(0, listed(1)[3], 0);
 	}
 
@@ -265,14 +267,14 @@ public class ListsTest extends StateFixture {
 	public void aSensorTheDeviceLacksCountsMinusOne() {
 		phone = new Phone();
 		engine = engine();
-		show(sensor("rawLight", "[4]"), 1);
-		assertEquals(-1, drawn("rawLightCount")[0], 0);
-		assertEquals(-1, drawn("rawLight[0]")[3], 0);
+		show(sensor("lightReadings", "[4]"), 1);
+		assertEquals(-1, drawn("lightReadingCount")[0], 0);
+		assertEquals(-1, drawn("lightReadings[0]")[3], 0);
 		var fake = new FakeEngine(new FakeGlDevice(),
-				sensor("rawLight", "[4]"),
+				sensor("lightReadings", "[4]"),
 				TargetFormats.of(3, ""), List.of(), host());
 		assertEquals(List.of("main.frag:1 No sensor " +
-				"rawLight here: rawLightCount is -1"),
+				"lightReadings here: lightReadingCount is -1"),
 				fake.sources.withWarnings(List.of()).stream()
 						.map(d -> d.file() + ":" + d.line() + " " +
 								d.message()).toList());
@@ -281,14 +283,14 @@ public class ListsTest extends StateFixture {
 	// A file of its own that lists the touches, shown by main.
 	private static Preparation two(String options) {
 		return prepare("main.frag", lines("#pragma se input \"sim.frag\"",
-						"uniform sampler2D sim;", "#pragma se input rawTouches axes=x,y",
+						"uniform sampler2D sim;", "#pragma se input touchEvents axes=x,y",
 						"uniform vec4 fingers[32];",
 						"uniform int fingersCount;",
 						"void main() { gl_FragColor = fingers[0] + " +
 								"texture2D(sim, vec2(0.0)) " +
 								"+ float(fingersCount); }"),
 				"sim.frag", lines("#pragma se pass " + options,
-						"#pragma se input rawTouches axes=x,y", "uniform vec4 others[32];",
+						"#pragma se input touchEvents axes=x,y", "uniform vec4 others[32];",
 						"uniform int othersCount;",
 						"void main() { gl_FragColor = others[0] + " +
 								"float(othersCount); }"));
@@ -328,7 +330,7 @@ public class ListsTest extends StateFixture {
 						"uniform sampler2D sim;",
 						"void main() { gl_FragColor = texture2D(sim, vec2(0.0)); }"),
 				"sim.frag", lines("#pragma se input self frame=previous",
-						"uniform sampler2D self;", "#pragma se input rawTouches axes=x,y",
+						"uniform sampler2D self;", "#pragma se input touchEvents axes=x,y",
 						"uniform vec4 others[32];", "uniform int othersCount;",
 						"void main() { gl_FragColor = others[0] + " +
 								"texture2D(self, vec2(0.0)) + " +
@@ -359,7 +361,7 @@ public class ListsTest extends StateFixture {
 
 	// The numbers of the fingers and what they do, of the last draw.
 	private List<Integer> tags(String list) {
-		int count = (int) drawn(list + "Count")[0];
+		int count = (int) drawn(ListWords.countOf(list))[0];
 		var tags = new java.util.ArrayList<Integer>();
 		for (int i = 0; i < count; ++i) {
 			tags.add((int) drawn(list + "[0]")[i * 4 + 2]);
@@ -387,9 +389,9 @@ public class ListsTest extends StateFixture {
 
 	@Test
 	public void twoListsOfTheTouchesHaveTheSameRows() {
-		show(prepare("main.frag", lines("#pragma se input rawTouches axes=x,y",
+		show(prepare("main.frag", lines("#pragma se input touchEvents axes=x,y",
 				"uniform vec4 fingers[8];", "uniform int fingersCount;",
-				"#pragma se input rawTouches axes=pressure,tilt",
+				"#pragma se input touchEvents axes=pressure,tilt",
 				"uniform vec4 pen[8];", "uniform int penCount;",
 				"void main() { gl_FragColor = fingers[0] + pen[0] + " +
 						"float(fingersCount + penCount); }")), 1);
@@ -407,7 +409,7 @@ public class ListsTest extends StateFixture {
 
 	@Test
 	public void aCountAloneIsTheWholeCount() {
-		show(prepare("main.frag", lines("#pragma se input rawTouches axes=x,y",
+		show(prepare("main.frag", lines("#pragma se input touchEvents axes=x,y",
 				"uniform vec4 fingers[8];", "uniform int fingersCount;",
 				"void main() { gl_FragColor = vec4(float(fingersCount)); }")),
 				1);
@@ -420,7 +422,7 @@ public class ListsTest extends StateFixture {
 	@Test
 	public void aCountOfAnotherTypeIsSaid() {
 		var fake = new FakeEngine(new FakeGlDevice(), prepare("main.frag",
-				lines("#pragma se input rawTouches axes=x,y", "uniform vec4 fingers[8];",
+				lines("#pragma se input touchEvents axes=x,y", "uniform vec4 fingers[8];",
 						"uniform float fingersCount;",
 						"void main() { gl_FragColor = fingers[0] * " +
 								"fingersCount; }")),
@@ -462,7 +464,7 @@ public class ListsTest extends StateFixture {
 				"sim.frag", lines("#version 300 es", "#pragma se pass fps=1",
 						"#pragma se input self frame=previous",
 						"uniform highp sampler2D own;",
-						"#pragma se input rawTouches axes=x,y",
+						"#pragma se input touchEvents axes=x,y",
 						"uniform highp vec4 others[8];",
 						"uniform highp int othersCount;",
 						"out highp vec4 color;", "void main() {}")), 1);
@@ -489,7 +491,7 @@ public class ListsTest extends StateFixture {
 		phone = new Phone();
 		((Phone) phone).continuous = false;
 		engine = engine();
-		show(sensor("rawGyroscope", "[4]"), 1);
+		show(sensor("gyroscopeReadings", "[4]"), 1);
 		((Phone) phone).tell(MS, 1);
 		frame();
 		engine.setPaused(true);
@@ -498,16 +500,16 @@ public class ListsTest extends StateFixture {
 		((Phone) phone).tell(3 * MS, 3);
 		engine.setPaused(false);
 		frame();
-		assertEquals(1, drawn("rawGyroscopeCount")[0], 0);
+		assertEquals(1, drawn("gyroscopeReadingCount")[0], 0);
 		assertArrayEquals(new float[]{3, 0, 0, 0},
-				java.util.Arrays.copyOf(drawn("rawGyroscope[0]"), 4), 0);
+				java.util.Arrays.copyOf(drawn("gyroscopeReadings[0]"), 4), 0);
 	}
 
 	@Test
 	public void aSensorThatNeverStopsBeginsAfterAPause() {
 		phone = new Phone();
 		engine = engine();
-		show(sensor("rawGyroscope", "[4]"), 1);
+		show(sensor("gyroscopeReadings", "[4]"), 1);
 		var gyroscope = (Phone) phone;
 		gyroscope.tell(MS, 1);
 		frame();
@@ -516,12 +518,12 @@ public class ListsTest extends StateFixture {
 		gyroscope.tell(1000 * MS, 2);
 		engine.setPaused(false);
 		frame();
-		assertEquals(0, drawn("rawGyroscopeCount")[0], 0);
+		assertEquals(0, drawn("gyroscopeReadingCount")[0], 0);
 		gyroscope.tell(2000 * MS, 3);
 		gyroscope.tell(2005 * MS, 4);
 		frame();
 		assertArrayEquals(new float[]{3, 0, 0, 0, 4, 0, 0, .005f},
-				java.util.Arrays.copyOf(drawn("rawGyroscope[0]"), 8), 1e-6f);
+				java.util.Arrays.copyOf(drawn("gyroscopeReadings[0]"), 8), 1e-6f);
 	}
 
 	@Test

@@ -10,13 +10,13 @@ uniform highp sampler2D down;
 #pragma se input self filter=linear
 uniform highp sampler2D before;
 
-uniform int level;
+uniform int mipLevel;
 uniform vec2 resolution;
 #pragma se output format=rgba16f
 out vec4 fragColor;
 
 void main() {
-	fragColor = texelFetch(down, ivec2(gl_FragCoord.xy), level);
+	fragColor = texelFetch(down, ivec2(gl_FragCoord.xy), mipLevel);
 	// All but the last level, which is one pixel.
 	if (resolution != vec2(1.0)) {
 		fragColor += (1.0 - fragColor.a) *

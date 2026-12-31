@@ -40,8 +40,8 @@ public final class UniformTable {
 	public static final String BACKBUFFER = "backbuffer";
 	static final String CAMERA_BACK = "cameraBack";
 	static final String CAMERA_FRONT = "cameraFront";
-	static final String CAMERA_BACK_COUNT = "cameraBackCount";
-	static final String CAMERA_FRONT_COUNT = "cameraFrontCount";
+	static final String CAMERA_BACK_FRAME_COUNT = "cameraBackFrameCount";
+	static final String CAMERA_FRONT_FRAME_COUNT = "cameraFrontFrameCount";
 
 	public static final List<UniformDef> BUILTINS = List.of(
 			uniform("time", FLOAT, R.string.time_in_seconds_since_load,
@@ -68,23 +68,23 @@ public final class UniformTable {
 			uniform("resolution", VEC2, R.string.resolution_in_pixels,
 					(in, out) -> out.setVec2(in.width, in.height))
 					.on(Change.BUILD),
-			uniform("screen", VEC2, R.string.screen_in_pixels,
+			uniform("pictureResolution", VEC2, R.string.screen_in_pixels,
 					(in, out) -> out.setVec2(in.screenWidth, in.screenHeight))
 					.on(Change.BUILD),
 			uniform("screenTurn", INT, R.string.screen_turn, SystemSources.Screen.KEY,
 					(screen, out) -> out.setInt(screen.turn))
 					.on(Change.TOLD),
-			uniform("wallpaper", INT, R.string.is_wallpaper, SystemSources.Screen.KEY,
+			uniform("wallpaperMode", INT, R.string.is_wallpaper, SystemSources.Screen.KEY,
 					(screen, out) -> out.setInt(screen.wallpaper ? 1 : 0))
 					.on(Change.BUILD),
-			uniform("level", INT, R.string.level_drawn,
+			uniform("mipLevel", INT, R.string.level_drawn,
 					(in, out) -> out.setInt(in.level))
 					.on(Change.BUILD),
 			// While the window moves, frames come by themselves.
-			uniform("origin", IVEC2, R.string.world_origin,
+			uniform("windowOrigin", IVEC2, R.string.world_origin,
 					(in, out) -> out.setIvec2(in.originX, in.originY))
 					.on(Change.TOLD),
-			uniform("moved", IVEC2, R.string.world_moved,
+			uniform("windowMoved", IVEC2, R.string.world_moved,
 					(in, out) -> out.setIvec2(in.movedX, in.movedY))
 					.on(Change.TOLD),
 			uniform("touch", VEC2, R.string.touch_position_in_pixels,
@@ -192,7 +192,7 @@ public final class UniformTable {
 					(clock, out) -> out.setInt(clock.utcOffset))
 					.on(Change.CLOCK_SECOND),
 			// In the pixels of the pass that reads it, as touch.
-			UniformDef.scaled("covered", VEC4, R.string.covered,
+			UniformDef.scaled("coveredEdges", VEC4, R.string.covered,
 					SystemSources.Cover.KEY, (cover, in, out) -> {
 						int[] c = cover.covered;
 						float x = in.surfaceWidth > 0
@@ -201,7 +201,7 @@ public final class UniformTable {
 								? in.height / in.surfaceHeight : 0;
 						out.setVec4(c[0] * x, c[1] * y, c[2] * x, c[3] * y);
 					}).on(Change.TOLD),
-			uniform("locked", INT, R.string.lock_screen, LockScreen.KEY,
+			uniform("screenLocked", INT, R.string.lock_screen, LockScreen.KEY,
 					(lock, out) -> out.setInt(lock.locked ? 1 : 0))
 					.on(Change.TOLD),
 			uniform("mediaVolume", FLOAT, R.string.media_volume_level, MediaVolume.KEY,
@@ -213,8 +213,8 @@ public final class UniformTable {
 							out.setFloat(mic.amplitude);
 						}
 					}),
-			uniform("soundSample", INT, R.string.sound_sample,
-					(in, out) -> out.setInt(in.soundSample)),
+			uniform("soundPosition", INT, R.string.sound_sample,
+					(in, out) -> out.setInt(in.soundPosition)),
 			uniform("soundRate", INT, R.string.sound_rate, SoundRate.KEY,
 					(sound, out) -> out.setInt(sound.rate))
 					.on(Change.BUILD),
@@ -231,9 +231,9 @@ public final class UniformTable {
 						}
 					}),
 			// Each program that reads one gets its own, see AskedUniforms.
-			declaration(CAMERA_BACK_COUNT, INT,
+			declaration(CAMERA_BACK_FRAME_COUNT, INT,
 					R.string.camera_back_count, CameraSource.KEY),
-			declaration(CAMERA_FRONT_COUNT, INT,
+			declaration(CAMERA_FRONT_FRAME_COUNT, INT,
 					R.string.camera_front_count, CameraSource.KEY),
 			// What it shows is the pass's previous picture, which its
 			// binding answers for.

@@ -400,7 +400,7 @@ public class WorldTest {
 				case "land.frag" -> land(into, draw, cells);
 				case "sown.frag" -> land(into, draw, small);
 				case "busy.frag" -> {
-					var o = draw.uniforms().get("origin");
+					var o = draw.uniforms().get("windowOrigin");
 					paint(into, (x, y, c) -> c > 0 ? 0 : busy(x + (int) o[0],
 							y + (int) o[1], frame));
 				}
@@ -444,8 +444,8 @@ public class WorldTest {
 				}
 				case "main.frag" -> {
 					step(draw, cells);
-					var origin = draw.uniforms().get("origin");
-					var moved = draw.uniforms().get("moved");
+					var origin = draw.uniforms().get("windowOrigin");
+					var moved = draw.uniforms().get("windowMoved");
 					if (x >= 0) {
 						assertEquals(origin[0] - x, moved[0], 0);
 						assertEquals(origin[1] - y, moved[1], 0);
@@ -481,13 +481,13 @@ public class WorldTest {
 		// New land, by its place in the world alone.
 		private void land(@NonNull GlTexture2D into, @NonNull Draw draw,
 				@NonNull Large of) {
-			var origin = draw.uniforms().get("origin");
+			var origin = draw.uniforms().get("windowOrigin");
 			paint(into, (x, y, c) -> WorldTest.land(x + (int) origin[0],
 					y + (int) origin[1], c, of.seed, of.format));
 		}
 
 		private void step(@NonNull Draw draw, @NonNull Large of) {
-			var origin = draw.uniforms().get("origin");
+			var origin = draw.uniforms().get("windowOrigin");
 			move(of.cellX((int) origin[0]), of.cellY((int) origin[1]));
 		}
 
@@ -606,7 +606,7 @@ public class WorldTest {
 				"#pragma se pass " + options,
 				said.isEmpty() ? "" : "#pragma se output" + said,
 				"out highp " + type(format) + " color;",
-				"uniform highp ivec2 origin;",
+				"uniform highp ivec2 windowOrigin;",
 				TestProjects.lines(body),
 				"void main() { color = " + type(format) + "(0); }");
 	}
@@ -689,8 +689,8 @@ public class WorldTest {
 						input("self frame=previous", "before", two)),
 				"more.frag", pass("size=1x1", Format.R8, ""),
 				"main.frag", TestProjects.lines("#version 300 es",
-						"uniform highp ivec2 origin;",
-						"uniform highp ivec2 moved;",
+						"uniform highp ivec2 windowOrigin;",
+						"uniform highp ivec2 windowMoved;",
 						device.more ? input("\"more.frag\"", "more", Format.R8)
 								: "",
 						input("\"cells.frag\"", "cells", one),
@@ -1149,7 +1149,7 @@ public class WorldTest {
 	@Test
 	public void restsWithAnEyeOfFewerFrames() {
 		for (var fps : new String[]{"", " fps=30", " fps=7"}) {
-			var engine = touched(fps, "64x64", "uniform highp ivec2 origin;");
+			var engine = touched(fps, "64x64", "uniform highp ivec2 windowOrigin;");
 			drawAt(engine, 0);
 			int eye = engine.draws("eye.frag").get(0).target();
 			for (int i = 1; i < 200; ++i) {
@@ -1163,7 +1163,7 @@ public class WorldTest {
 				if (i % 100 > 50) {
 					assertFalse(fps + i, engine.runtime.holds());
 					assertEquals(fps + i, i / 100 * 8, engine.draws(
-							"main.frag").get(0).uniforms().get("origin")[0], 0);
+							"main.frag").get(0).uniforms().get("windowOrigin")[0], 0);
 				}
 			}
 		}
@@ -1180,7 +1180,7 @@ public class WorldTest {
 			var engine = touched("", "64x64", input("\"list.frag\"", "list",
 					Format.RGBA8), "list.frag", TestProjects.lines(
 					"#version 300 es", "#pragma se pass size=4x4" + options,
-					n % 2 > 0 ? past : "", "uniform highp ivec2 moved;", END));
+					n % 2 > 0 ? past : "", "uniform highp ivec2 windowMoved;", END));
 			drawAt(engine, 0);
 			int eye = engine.draws("eye.frag").get(0).target();
 			float sum = 0;
@@ -1191,7 +1191,7 @@ public class WorldTest {
 						Math.min(i, 40)), 0, 0, 0});
 				drawAt(engine, i);
 				for (var draw : engine.draws("list.frag")) {
-					sum += last = draw.uniforms().get("moved")[0];
+					sum += last = draw.uniforms().get("windowMoved")[0];
 				}
 			}
 			assertEquals(options, 40, sum, 0);
@@ -1203,7 +1203,7 @@ public class WorldTest {
 	// GLSL ES 3.00, 4.5.4: a whole number is mediump in a fragment shader.
 	@Test
 	public void aPlaceBeyond16BitsNeedsHighp() {
-		var both = "uniform ivec2 origin;\nuniform ivec2 moved;";
+		var both = "uniform ivec2 windowOrigin;\nuniform ivec2 windowMoved;";
 		var engine = touched("", "32768x64", both);
 		assertEquals(engine.diagnostics.toString(), 2,
 				engine.diagnostics.size());
@@ -1211,7 +1211,7 @@ public class WorldTest {
 		assertEquals("main.frag", said.file().toString());
 		assertEquals(4, said.line());
 		assertTrue(said.message(), said.message().contains(
-				"declare it uniform highp ivec2 origin;"));
+				"declare it uniform highp ivec2 windowOrigin;"));
 		// Of half its pixels, which small.frag has itself.
 		engine = touched("", "65534x64", input("\"small.frag\"", "small",
 				Format.RGBA8) + both, "small.frag", pass(

@@ -237,7 +237,7 @@ public class LibraryUpdateCutTest {
 		// Its line in the manifest, too.
 		open("spectrum", 3);
 		Applying.take(files(), compared(), false);
-		assertEquals("shadereditor/fft@2", line("fft"));
+		assertEquals("shadereditor/fft@3", line("fft"));
 	}
 
 	// Nothing was cut off: the user deleted it, and it stays so.
@@ -268,8 +268,8 @@ public class LibraryUpdateCutTest {
 				StandardCharsets.UTF_8).replaceAll("(?m)^<<<<<<<.*\n", "")
 				.replaceAll("(?ms)^(\\|{7}|={7}).*?^>>>>>>>.*?\n", "");
 		assertTrue(yours, yours.contains("LISTEN_TO = 1"));
-		assertTrue(yours, yours.contains("windowed(rawMicrophone"));
-		assertFalse(yours, yours.contains("rawPlayback"));
+		assertTrue(yours, yours.contains("windowed(microphoneSamples"));
+		assertFalse(yours, yours.contains("playbackSamples"));
 	}
 
 	private static String now(String file) throws IOException {
@@ -383,7 +383,7 @@ public class LibraryUpdateCutTest {
 			}
 			assertEquals("after " + n, now("fft/fft.glsl"),
 					all().get("fft/fft.glsl"));
-			assertEquals("after " + n, "shadereditor/fft@2", line("fft"));
+			assertEquals("after " + n, "shadereditor/fft@3", line("fft"));
 		}
 	}
 

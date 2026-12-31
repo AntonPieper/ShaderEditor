@@ -143,7 +143,7 @@ public class LibraryDemoTest {
 				"uniform int notificationCount;\n",
 				"#extension GL_OES_EGL_image_external : require\n" +
 						"uniform samplerExternalOES cameraBack;\n",
-				"#pragma se input rawMicrophone filter=nearest\nuniform sampler2D heard;\n"}) {
+				"#pragma se input microphoneSamples filter=nearest\nuniform sampler2D heard;\n"}) {
 			Preparation preparation = prepare(files(Map.of("main.frag",
 					HEAD + reads + "void main() { gl_FragColor = vec4(1.0); }\n")),
 					"main.frag");

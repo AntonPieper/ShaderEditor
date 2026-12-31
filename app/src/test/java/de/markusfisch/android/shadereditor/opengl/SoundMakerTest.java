@@ -234,7 +234,7 @@ public class SoundMakerTest {
 				@NonNull java.nio.Buffer buffer) {
 			var message = super.readFloats(width, height, buffer);
 			var draw = draws.get(draws.size() - 1);
-			int sample = (int) draw.uniforms().get("soundSample")[0];
+			int sample = (int) draw.uniforms().get("soundPosition")[0];
 			if (sample != 0 && programs.get(draw.program())
 					.getTextureUnit("backbuffer") > -1 &&
 					!Integer.valueOf(sample - BLOCK).equals(holds.get(
@@ -252,7 +252,7 @@ public class SoundMakerTest {
 		}
 
 		int sample(int block) {
-			return (int) blocks.get(block).uniforms().get("soundSample")[0];
+			return (int) blocks.get(block).uniforms().get("soundPosition")[0];
 		}
 	}
 
@@ -316,7 +316,7 @@ public class SoundMakerTest {
 	}
 
 	private static PlanShader shader(String... song) {
-		return shaderOf(lines("uniform int soundSample;",
+		return shaderOf(lines("uniform int soundPosition;",
 				String.join("\n", song), MAIN));
 	}
 
@@ -500,7 +500,7 @@ public class SoundMakerTest {
 
 	@Test
 	public void anUnusedOutputKeepsTheBlockBefore() {
-		String song = lines("#version 300 es", "uniform int soundSample;",
+		String song = lines("#version 300 es", "uniform int soundPosition;",
 				PAST, "layout(location = 0) out vec4 color;");
 		sound.show(shaderOf(song + MAIN), true, null);
 		sound.setAudible(true);
@@ -805,7 +805,7 @@ public class SoundMakerTest {
 		int old = device.blocks.get(0).program();
 		sound.show(new PlanShader(prepare("main.frag",
 				lines("#pragma se sound \"Other.frag\"", MAIN),
-				"Other.frag", lines("uniform int soundSample;",
+				"Other.frag", lines("uniform int soundPosition;",
 						"uniform vec2 touch;", MAIN)), 1f, "fix"), true, null);
 		int at = 5;
 		while (device.blocks.get(device.blocks.size() - 1).program() == old) {
@@ -1021,8 +1021,8 @@ public class SoundMakerTest {
 	@Test
 	public void aPictureThatOnlyListensHasNone() {
 		for (String reads : new String[]{"uniform float micAmplitude;",
-				"#pragma se input rawMicrophone filter=nearest\nuniform sampler2D heard;",
-				"#pragma se input rawPlayback filter=nearest\nuniform sampler2D heard;"}) {
+				"#pragma se input microphoneSamples filter=nearest\nuniform sampler2D heard;",
+				"#pragma se input playbackSamples filter=nearest\nuniform sampler2D heard;"}) {
 			sound.show(new PlanShader(prepare("main.frag",
 					lines(reads, MAIN)), 1f, "fix"), false, null);
 			assertEquals(false, sound.runs());
@@ -1153,7 +1153,7 @@ public class SoundMakerTest {
 	public void readByThePictureItIsMadeSilentlyByThePicturesTime() {
 		// The other way round in each block, which the guard lets through.
 		device.floats = draw -> {
-			float x = sign((long) draw.uniforms().get("soundSample")[0]) * .1f;
+			float x = sign((long) draw.uniforms().get("soundPosition")[0]) * .1f;
 			return new float[]{x, -x, 0, 0};
 		};
 		sound.setRead(true);
@@ -1199,7 +1199,7 @@ public class SoundMakerTest {
 
 	private static final String READS_HEAT = lines(
 			"#pragma se input \"heat.frag\"", "uniform sampler2D heat;",
-			"uniform int soundSample;");
+			"uniform int soundPosition;");
 	private final FakeGlDevice picture = new FakeGlDevice();
 
 	private Preparation shown;
@@ -1261,7 +1261,7 @@ public class SoundMakerTest {
 	// it fits, it is built.
 	@Test
 	public void moreThanASoundReadsIsAnErrorUntilItFits() {
-		show("uniform int soundSample;");
+		show("uniform int soundPosition;");
 		sound.setAudible(true);
 		until(4);
 		var engine = shows(READS_HEAT, 300);
@@ -1539,7 +1539,7 @@ public class SoundMakerTest {
 	// A new sound waits for its first picture, and the view grows too large.
 	@Test
 	public void aSoundThatWaitsIsNotHeardBlackOnceItNoLongerFits() {
-		show("uniform int soundSample;");
+		show("uniform int soundPosition;");
 		sound.setAudible(true);
 		until(4);
 		int plain = device.blocks.get(3).program();
@@ -1585,7 +1585,7 @@ public class SoundMakerTest {
 					.getTextureUnit("heat");
 			boolean black = unit > -1 && Integer.valueOf(FakeGlDevice.EMPTY)
 					.equals(draw.units().get(unit));
-			long sample = (long) draw.uniforms().get("soundSample")[0];
+			long sample = (long) draw.uniforms().get("soundPosition")[0];
 			boolean room = past.get() && sample != 0 || unit > -1 && !black &&
 					readsRoom.test(draw.units().get(unit));
 			past.set(room);
@@ -1651,7 +1651,7 @@ public class SoundMakerTest {
 	}
 
 	private static final String MICROPHONE =
-			"uniform sampler2D rawMicrophone;";
+			"uniform sampler2D microphoneSamples;";
 
 	// NEVER (NAVIGATION, "A film"), whichever way the room goes, and the
 	// next picture is free of it.
@@ -1663,9 +1663,9 @@ public class SoundMakerTest {
 		untilHeat(engine);
 		untilTapped(engine::drawFrame);
 		for (String room : List.of(MICROPHONE,
-				"uniform sampler2D rawPlayback;",
-				lines(MICROPHONE, "uniform sampler2D rawPlayback;"),
-				lines("#pragma se input rawMicrophone filter=nearest",
+				"uniform sampler2D playbackSamples;",
+				lines(MICROPHONE, "uniform sampler2D playbackSamples;"),
+				lines("#pragma se input microphoneSamples filter=nearest",
 						"uniform sampler2D heard;"),
 				"uniform float micAmplitude;",
 				// GLSL joins the lines, the text of neither says it.
@@ -1675,9 +1675,9 @@ public class SoundMakerTest {
 			letRoomIn(engine, hears("", room), room);
 			untilHeat(engine);
 			assertTapHearsNothing(engine);
-			assertEquals(room, (room.contains("rawPlayback")
+			assertEquals(room, (room.contains("playbackSamples")
 					? ShaderEngine.HEARS_PLAYBACK : 0) |
-					(room.equals("uniform sampler2D rawPlayback;")
+					(room.equals("uniform sampler2D playbackSamples;")
 							? 0 : ShaderEngine.HEARS_MICROPHONE),
 					engine.withheldSound());
 			readsRoom = texture -> false;
@@ -1699,7 +1699,7 @@ public class SoundMakerTest {
 		var engine = runs(50);
 		engine.setPlan(prepare("main.frag",
 				lines("#pragma se sound \"Song.frag\"", MICROPHONE, MAIN),
-				"Song.frag", lines("uniform int soundSample;", MAIN)),
+				"Song.frag", lines("uniform int soundPosition;", MAIN)),
 				1f, "main.frag", null);
 		sound.setAudible(true);
 		frames(engine, 5);
@@ -1756,7 +1756,7 @@ public class SoundMakerTest {
 		assertTapHearsNothing(engine);
 		engine.setPlan(prepare("main.frag",
 				lines("#pragma se sound \"Song.frag\"", MAIN),
-				"Song.frag", lines("uniform int soundSample;", MAIN)),
+				"Song.frag", lines("uniform int soundPosition;", MAIN)),
 				1f, "main.frag", null);
 		assertTapHearsNothing(engine);
 	}

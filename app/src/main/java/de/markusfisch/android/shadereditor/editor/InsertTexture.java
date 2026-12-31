@@ -247,7 +247,7 @@ public final class InsertTexture {
 						input.word()));
 			}
 		}
-		// A uniform of a raw name reads it without a line.
+		// A uniform of an engine's name reads it without a line.
 		for (int i = 0; i < scan.code().size(); ++i) {
 			Matcher named = NAMED.matcher(scan.code().get(i));
 			if (named.find()) {

@@ -102,9 +102,9 @@ public class HostDirectiveTest {
 	@Test
 	public void parsesTheMicrophoneWordAndItsSampling() {
 		// The name alone does this much.
-		assertError("needs no line", "se input rawMicrophone");
-		Input sampled = input("rawMicrophone filter=linear wrap=repeat");
-		assertEquals("rawMicrophone", sampled.word());
+		assertError("needs no line", "se input microphoneSamples");
+		Input sampled = input("microphoneSamples filter=linear wrap=repeat");
+		assertEquals("microphoneSamples", sampled.word());
 		assertEquals(Filter.LINEAR, sampled.min());
 		assertEquals(Wrap.REPEAT, sampled.wrapT());
 		Input file = input("\"microphone\"");
@@ -114,18 +114,18 @@ public class HostDirectiveTest {
 
 	@Test
 	public void theMicrophoneRefusesWhatHasNoMeaningForItAndNamesTheFix() {
-		assertError("frame= does not apply to the rawMicrophone",
-				"se input rawMicrophone frame=previous");
-		assertError("mipmap= does not apply to the rawMicrophone",
-				"se input rawMicrophone mipmap=linear");
+		assertError("frame= does not apply to the microphoneSamples",
+				"se input microphoneSamples frame=previous");
+		assertError("mipmap= does not apply to the microphoneSamples",
+				"se input microphoneSamples mipmap=linear");
 		// Whatever the value: not the error of any input.
-		assertError("frame= does not apply to the rawMicrophone",
-				"se input rawMicrophone frame=1");
-		assertError("mipmap= does not apply to the rawMicrophone",
-				"se input rawMicrophone mipmap=true");
-		assertEquals("rawSound", input("rawSound filter=linear").word());
-		assertError("frame= does not apply to the rawSound",
-				"se input rawSound frame=previous");
+		assertError("frame= does not apply to the microphoneSamples",
+				"se input microphoneSamples frame=1");
+		assertError("mipmap= does not apply to the microphoneSamples",
+				"se input microphoneSamples mipmap=true");
+		assertEquals("soundSamples", input("soundSamples filter=linear").word());
+		assertError("frame= does not apply to the soundSamples",
+				"se input soundSamples frame=previous");
 		assertError("Unknown source mic", "se input mic filter=linear");
 		assertError("write a file in quotes", "se input noise");
 	}

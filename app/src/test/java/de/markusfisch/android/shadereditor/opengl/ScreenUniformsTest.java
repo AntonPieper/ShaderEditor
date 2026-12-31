@@ -82,11 +82,11 @@ public class ScreenUniformsTest {
 						"void main() { gl_FragColor = texture2D(small, vec2(0.0)); }"),
 				"small.frag", lines("#pragma se pass size=2x2",
 						"uniform vec2 resolution;",
-						"uniform vec2 screen;",
+						"uniform vec2 pictureResolution;",
 						"uniform int screenTurn;",
-						"uniform int wallpaper;",
-						"void main() { gl_FragColor = vec4(screen / resolution, " +
-								"float(screenTurn), float(wallpaper)); }")),
+						"uniform int wallpaperMode;",
+						"void main() { gl_FragColor = vec4(pictureResolution / resolution, " +
+								"float(screenTurn), float(wallpaperMode)); }")),
 				TargetFormats.of(3, ""), List.of(), host);
 		engine.frame.width = engine.frame.screenWidth = 8;
 		engine.frame.height = engine.frame.screenHeight = 4;
@@ -95,9 +95,9 @@ public class ScreenUniformsTest {
 		engine.draw(0);
 		var uniforms = engine.draws("small.frag").get(0).uniforms();
 		assertArrayEquals(new float[]{2, 2}, uniforms.get("resolution"), 0f);
-		assertArrayEquals(new float[]{8, 4}, uniforms.get("screen"), 0f);
+		assertArrayEquals(new float[]{8, 4}, uniforms.get("pictureResolution"), 0f);
 		assertEquals(1f, uniforms.get("screenTurn")[0], 0f);
-		assertEquals(1f, uniforms.get("wallpaper")[0], 0f);
+		assertEquals(1f, uniforms.get("wallpaperMode")[0], 0f);
 	}
 
 	// No target has another size then, and the file draws the same as ever but
@@ -110,8 +110,8 @@ public class ScreenUniformsTest {
 						"uniform sampler2D small;",
 						"void main() { gl_FragColor = texture2D(small, vec2(0.0)); }"),
 				"small.frag", lines("#pragma se pass size=2x2",
-						"uniform vec2 screen;",
-						"void main() { gl_FragColor = vec4(screen, 0.0, 1.0); }")),
+						"uniform vec2 pictureResolution;",
+						"void main() { gl_FragColor = vec4(pictureResolution, 0.0, 1.0); }")),
 				3);
 		engine.resize(8, 4);
 		engine.frame.screenWidth = 8;
@@ -125,7 +125,7 @@ public class ScreenUniformsTest {
 		engine.draw(3);
 		var draws = engine.draws("small.frag");
 		assertEquals(2, draws.size());
-		assertEquals(16f, draws.get(1).uniforms().get("screen")[0], 0f);
+		assertEquals(16f, draws.get(1).uniforms().get("pictureResolution")[0], 0f);
 	}
 
 	// Half a turn changes no size, so only the source can ask for a frame.
