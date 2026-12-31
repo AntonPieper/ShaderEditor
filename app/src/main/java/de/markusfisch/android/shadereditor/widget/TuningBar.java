@@ -760,7 +760,8 @@ public class TuningBar extends LinearLayout {
 		BigDecimal first = TuningStep.first(
 				LiteralText.type(number.startStyle()) == place.type
 						? number.startStyle()
-						: place.style(), start.abs(), place.degrees);
+						: number.startStyle() + ".0", start.abs(),
+				place.degrees);
 		// A spelling its type cannot read is never a style.
 		String style = LiteralText.type(number.style()) == place.type
 				? number.style()

@@ -8,6 +8,7 @@ import androidx.appcompat.app.AlertDialog;
 import android.widget.ListView;
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
@@ -217,28 +218,40 @@ public class BarFrameTest {
 				StandardCharsets.UTF_8).startsWith("// typed\n"));
 	}
 
-	// Its text is on the screen: copied to the library, and said.
+	// Its text is on the screen: that is copied, not the shader that runs.
+	// The name is free again, so the copy has it.
 	@Test
 	public void aShaderGoneFromStorageIsCopiedFromTheSheet()
 			throws IOException {
-		switchTo("other.frag");
-		assertTrue(new File(libraryFolder(), "other.frag").delete());
+		copyGone("other.frag");
+		assertEquals(ProjectPath.of("other.frag"), project().running());
+	}
+
+	// A text copied takes no shader's place.
+	@Test
+	public void aTextGoneFromStorageIsCopiedAndTheShaderGoesOn()
+			throws IOException {
+		copyGone("words.txt");
+		assertEquals(ProjectPath.of("plain.frag"), project().running());
+	}
+
+	private void copyGone(String name) throws IOException {
+		File gone = new File(libraryFolder(), name);
+		byte[] text = Files.readAllBytes(gone.toPath());
+		switchTo(name);
+		assertEquals(ProjectPath.of("plain.frag"), project().running());
+		assertTrue(gone.delete());
 		screen.pause().stop();
 		screen.start().resume();
 		settle();
 		openSheet();
 		view(R.id.sheet_more).performClick();
 		act(R.string.duplicate_shader).performClick();
-		Screens.until("the copy said", () -> messages().stream()
-				.anyMatch(one -> one.startsWith("Copy saved")));
-		File[] copies = libraryFolder().listFiles((folder, name) ->
-				name.startsWith("other"));
-		assertEquals(1, copies.length);
-		File copy = copies[0].isDirectory()
-				? new File(copies[0], "main.frag")
-				: copies[0];
-		assertEquals("void main() {}\n", new String(Files.readAllBytes(
-				copy.toPath()), StandardCharsets.UTF_8));
+		Screens.until("the copy said", () -> !messages().isEmpty());
+		settle();
+		assertEquals(List.of("Copy saved: " + name), messages());
+		assertArrayEquals(text, Files.readAllBytes(gone.toPath()));
+		assertFalse(new File(libraryFolder(), "plain 2.frag").exists());
 	}
 
 	// Made again with every key, they were most of what a key cost.

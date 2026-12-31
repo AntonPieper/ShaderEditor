@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 // A turn keeps the tuning bar and its step field (EDITOR 16).
 @RunWith(RobolectricTestRunner.class)
@@ -293,6 +294,27 @@ public class TuningOverTurnTest {
 				ReflectionHelpers.ClassParameter.from(int.class, 1));
 		idle();
 		assertEquals("0.1", stepText());
+	}
+
+	// Its step menu is built round the step of its start, not of what the
+	// text says now.
+	@Test
+	public void aTunedWholePartReachedAgainKeepsItsFirstStep()
+			throws Exception {
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		tune(TEXT.replace("0.5, 0.0,", "0.5, 0,"));
+		for (int i : new int[]{1, -1, 0, 1}) {
+			if (i < 0) {
+				type("0.73");
+				continue;
+			}
+			ReflectionHelpers.callInstanceMethod(bar(), "selectPart",
+					ReflectionHelpers.ClassParameter.from(int.class, i));
+			idle();
+		}
+		assertEquals("0.73", value());
+		assertEquals(new BigDecimal("0.1"),
+				((TuningBar) bar()).tuned().firstStep());
 	}
 
 	private void colour(String vector) throws Exception {

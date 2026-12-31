@@ -1089,11 +1089,15 @@ public final class OpenProject {
 	/**
 	 * Run runs, the copy of what ran, and load shown, the copy of the file
 	 * in the editor, with the selection and the scroll that file had,
-	 * as a file opened again comes back where it was; done after.
+	 * as a file opened again comes back where it was; done after. A text copied
+	 * by itself runs nothing: what ran goes on.
 	 */
 	public void takeCopy(ProjectPath runs, ProjectPath shown,
 			Document.Selection selection, int[] scroll, Runnable done) {
-		runThisFile(runs);
+		if (!runs.equals(shown) || ShaderLanguage.tapRule(
+				runs.getFileName()) != ShaderLanguage.TapRule.OPENS) {
+			runThisFile(runs);
+		}
 		load(shown, ProjectStore.UNKNOWN, problem -> {
 			Document document = problem == null ? document(shown) : null;
 			if (document != null && selection.end() <=
