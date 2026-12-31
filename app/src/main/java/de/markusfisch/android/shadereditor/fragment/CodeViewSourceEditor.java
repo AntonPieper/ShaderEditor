@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AddUniform;
+import de.markusfisch.android.shadereditor.editor.NewSound;
 import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -791,6 +792,14 @@ final class CodeViewSourceEditor {
 			return 0;
 		}
 		return document.text().lineOf(edit.declaration()) + 1;
+	}
+
+	/** Make edit, and return the line it is in, from 1. */
+	public int edit(@NonNull NewSound.Edit edit) {
+		document.replace(edit.start(), edit.end(), Text.of(edit.text()));
+		// An added line begins or ends with a line break.
+		int at = edit.start() + (edit.text().startsWith("\n") ? 1 : 0);
+		return document.text().lineOf(at) + 1;
 	}
 
 	// Adds statements as Add uniform does, for a fix, as one undo step:

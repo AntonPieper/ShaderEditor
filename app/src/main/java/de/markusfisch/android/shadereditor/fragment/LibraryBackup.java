@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 import android.provider.DocumentsContract;
 import android.widget.Toast;
 
@@ -40,6 +41,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
+import de.markusfisch.android.shadereditor.project.Leftovers;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.MoveNote;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -330,7 +332,9 @@ public final class LibraryBackup {
 	private static void take(@NonNull Context context, @NonNull Uri uri) {
 		ContentResolver resolver = context.getContentResolver();
 		String title = context.getString(R.string.import_library);
-		begin(context, projects -> importLibrary(projects, context.getCacheDir(),
+		begin(context, projects -> importLibrary(projects,
+				new File(Leftovers.staging(context),
+						Process.myPid() + "-library"),
 				() -> resolver.openInputStream(uri), imported -> {
 					if (imported.problem() != null) {
 						end(context, title, context.getString(
@@ -552,13 +556,13 @@ public final class LibraryBackup {
 	 * elsewhere: {@link OpenProject#refresh}.
 	 */
 	private static void importLibrary(@NonNull Projects projects,
-			@NonNull File cache, @NonNull Input input,
+			@NonNull File staging, @NonNull Input input,
 			@NonNull Callback<Library.Imported> done) {
 		projects.onLibrary(library -> {
 			Library.Imported taken = null;
 			try (InputStream in = input.open()) {
 				taken = in != null
-						? library.take(in, new File(cache, "library-import"))
+						? library.take(in, staging)
 						: Library.Imported.refused(
 								Said.of(Said.Kind.NOT_OPENED_FILE));
 			} catch (IOException e) {

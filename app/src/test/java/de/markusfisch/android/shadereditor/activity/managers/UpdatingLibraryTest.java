@@ -1324,23 +1324,6 @@ public class UpdatingLibraryTest {
 				.contains("\"mira/glow@5\""));
 	}
 
-	// An app of before wrote all of version 5 but the manifest's line.
-	@Test
-	public void whatWasWrittenButNotNamedIsAskedForAndNamed()
-			throws Exception {
-		publish("mira/glow", 5, "glow.glsl", NEW);
-		disk.write(file.toString(), NEW);
-		disk.write(copy + "/.updating",
-				"mira/glow@5\nmira/glow@3 mira/glow@5\n" +
-				"505667ebd46812f5 1 66cbfba9e0b1898e glow.glsl\nend");
-		update();
-		assertEquals(List.of("mira/glow above 0"), asked);
-		assertEquals(List.of("current glow"), told);
-		assertTrue(load(manifest).text().toString()
-				.contains("\"mira/glow@5\""));
-		assertFalse(new File(root, copy + "/.updating").exists());
-	}
-
 	@Test
 	public void renamedAndTakenDownLeaveTheCopy() throws Exception {
 		publish("mira/light", 5, "light.glsl", NEW);

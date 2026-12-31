@@ -532,6 +532,14 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void aSongsNameIsOfferedAlsoInCapitals() {
+		assertEquals("Night drive.MP3", HostCompletion.nearest(
+				"night drive.mp3", HostCompletion.Kind.SOUND, List.of(
+						new Entry("Night drive.MP3", false),
+						new Entry("noise.png", false))));
+	}
+
+	@Test
 	public void saysNothingOfOtherMessagesOrPaths() {
 		assertNull(HostCompletion.missing("#pragma se input \"a.frag\"",
 				INK, "Unknown key", HostCompletionTest::list));
@@ -544,7 +552,7 @@ public class HostCompletionTest {
 		assertTrue(!picture.creatable());
 		// Neither can a sound file be written as text.
 		for (String name : List.of("a.mp3", "a.M4A", "a.ogg", "a.wav",
-				"a.flac")) {
+				"a.flac", "a.opus", "a.oga", "a.aac")) {
 			assertTrue(name, !new HostCompletion.Missing(path(name),
 					HostCompletion.Kind.INPUT, null, null, false).creatable());
 		}

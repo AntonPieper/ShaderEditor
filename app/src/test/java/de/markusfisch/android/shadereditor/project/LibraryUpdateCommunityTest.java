@@ -177,7 +177,7 @@ public class LibraryUpdateCommunityTest {
 
 	// Files of two versions, and nothing says which file is of which.
 	@Test
-	public void whatAnOlderAppLeftCutOffIsReplacedAsAWhole() throws Exception {
+	public void whatAnotherDeviceLeftCutOffIsReplacedAsAWhole() throws Exception {
 		open();
 		write(COPY + "/.updating", "mira/glow@2");
 		LibraryUpdate.Compared compared = compare(3, false);

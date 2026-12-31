@@ -65,6 +65,8 @@ public final class Adjusting {
 	// What Reset all took away, until another change.
 	@Nullable
 	private Map<Control.Key, double[]> beforeReset;
+	// Whether the panel has something besides controls: a song.
+	private boolean bare;
 	private boolean open;
 	private boolean changedWhileOpen;
 
@@ -101,10 +103,11 @@ public final class Adjusting {
 			@NonNull List<Control> controls,
 			@NonNull Map<Control.Key, double[]> values) {
 		boolean same = shader != null && shader.equals(this.shader);
-		boolean goesOn = open && same && !controls.isEmpty();
+		boolean goesOn = open && same && (bare || !controls.isEmpty());
 		Adjusting next = goesOn && controls.equals(this.controls)
 				? this
 				: new Adjusting(host, shader, controls, values);
+		next.bare = bare;
 		open = false;
 		if (!same) {
 			return next;
@@ -147,9 +150,14 @@ public final class Adjusting {
 		return open;
 	}
 
+	/** Take whether it opens without a control, too. */
+	public void setBare(boolean bare) {
+		this.bare = bare;
+	}
+
 	/** One build with every control a uniform. */
 	public void open() {
-		if (open || controls.isEmpty()) {
+		if (open || controls.isEmpty() && !bare) {
 			return;
 		}
 		open = true;

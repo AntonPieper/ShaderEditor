@@ -46,7 +46,7 @@ public final class NewPass {
 		if (!file.isSuccess()) {
 			return null;
 		}
-		PreprocessorScan.Directive pragma = NewSound.find(scan, file.value());
+		PreprocessorScan.Directive pragma = NewSound.find(scan);
 		return pragma != null ? lines.get(pragma.line() - 1).strip() : null;
 	}
 }

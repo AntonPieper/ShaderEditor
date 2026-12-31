@@ -44,7 +44,7 @@ final class SongMaker extends BlockMaker {
 	@Nullable
 	private Resampler resampler;
 	// As the file says, and once it was decoded through as it is.
-	private double micros;
+	private volatile double micros;
 	// The first sample of the next block, if nothing jumps, and how many
 	// pairs of it are made.
 	private long due;
@@ -68,6 +68,23 @@ final class SongMaker extends BlockMaker {
 		opener = host.songs();
 		rate = host.speaker().rate();
 		this.silenced = silenced;
+	}
+
+	// Any thread. As SongPlace has it.
+	double micros() {
+		return micros;
+	}
+
+	// Any thread. Where in the song it is.
+	double place() {
+		double place = player.at() * 1e6 / rate;
+		double micros = this.micros;
+		return micros > 0 ? place % micros : place;
+	}
+
+	// Any thread. It goes on from there.
+	void playFrom(double micros) {
+		player.startAt((long) (micros * rate / 1e6));
 	}
 
 	@Override
@@ -103,7 +120,9 @@ final class SongMaker extends BlockMaker {
 			var file = asked.shader().preparation().files().get(at);
 			boolean same = at.equals(path) &&
 					Arrays.equals(head, file.bytes());
-			if (offer != null && offer.restarts() || !same) {
+			// The first may have been told where to begin.
+			if (offer != null && offer.restarts() ||
+					!same && path != null) {
 				player.restart();
 			}
 			if (!same || problem != null && !lasts(problem)) {

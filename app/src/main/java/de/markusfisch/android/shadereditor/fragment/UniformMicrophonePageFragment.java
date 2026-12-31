@@ -31,8 +31,9 @@ import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
- * Add to shader, Microphone, Playback or Sound: on Sound first New sound, or Open
- * the sound, for the shader that runs; Notes, a pass of the bundled library
+ * Add to shader, Microphone, Playback or Sound: on Sound first New sound,
+ * or Open the sound, and Song, or Another song alone, for the shader that
+ * runs; Notes, a pass of the bundled library
  * spectrum, which is added with it, and Samples, the samples as they are.
  * Listed where the file edited is a shader of a folder, else why not, as the
  * page Shaders says it.
@@ -43,10 +44,13 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 	private static final String ROW = "row";
 	private static final String DEAD = "dead";
 	private static final String SOUND_ROW = "sound";
+	private static final String SONG_ROW = "song";
 	private static final String NOTES_ROW = "notes";
 	private static final String SAMPLES_ROW = "samples";
 
 	private FolderInputs folder;
+	// The shader that runs, once a row is for it.
+	private ProjectPath running;
 
 	// word is the source, one of HostDirective's.
 	@NonNull
@@ -83,7 +87,10 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 			}
 			AddUniformActivity activity =
 					(AddUniformActivity) requireActivity();
-			if (SOUND_ROW.equals(picked)) {
+			if (SONG_ROW.equals(picked)) {
+				activity.startPickSong(running);
+				return;
+			} else if (SOUND_ROW.equals(picked)) {
 				activity.answer(new Intent().putExtra(
 						AddUniformActivity.SOUND, true));
 			} else if (NOTES_ROW.equals(picked)) {
@@ -128,7 +135,13 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 				// A sound that runs by itself gets none.
 				if (NewSound.in(text, running) != null ||
 						!NewSound.isSound(text)) {
-					rows.add(0, soundRow(project, running, text, unable));
+					this.running = running;
+					HostDirective sound = NewSound.in(text, running);
+					rows.add(0, songRow(project, running, sound));
+					if (!NewSound.isSong(sound)) {
+						rows.add(0, soundRow(project, running, sound,
+								unable));
+					}
 					none.setVisibility(View.GONE);
 					adapter.notifyDataSetChanged();
 				}
@@ -139,9 +152,8 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 
 	@NonNull
 	private Map<String, String> soundRow(@NonNull OpenProject project,
-			@NonNull ProjectPath running, @NonNull String text,
+			@NonNull ProjectPath running, @Nullable HostDirective sound,
 			@Nullable String unable) {
-		HostDirective sound = NewSound.in(text, running);
 		String name = running.getFileName();
 		String rationale = unable != null ? unable
 				: project.isSingleFile()
@@ -156,6 +168,20 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 		return row(SOUND_ROW, getString(sound != null
 						? R.string.sound_open : R.string.sound_new), rationale,
 				unable != null || project.isSingleFile());
+	}
+
+	@NonNull
+	private Map<String, String> songRow(@NonNull OpenProject project,
+			@NonNull ProjectPath running, @Nullable HostDirective sound) {
+		String name = running.getFileName();
+		boolean another = NewSound.isSong(sound);
+		return row(SONG_ROW, getString(another ? R.string.song_another
+						: R.string.song_new), project.isSingleFile()
+						? getString(R.string.sound_new_single, name)
+						: another ? getString(R.string.sound_has, name,
+								sound.paths().get(0).getFileName())
+						: getString(R.string.song_new_rationale, name),
+				project.isSingleFile());
 	}
 
 	// A dead row says why and takes no tap.

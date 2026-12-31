@@ -256,6 +256,13 @@ public final class Projects {
 		return name != null && !name.trim().isEmpty() ? name : null;
 	}
 
+	/** As {@link #displayName}: its bytes, or 0 where nobody says. */
+	public static long size(ContentResolver resolver, Uri uri) {
+		String size = column(resolver, uri, OpenableColumns.SIZE);
+		return size != null && size.matches("[0-9]{1,18}")
+				? Long.parseLong(size) : 0;
+	}
+
 	// Each is asked alone: a provider may refuse a column it lacks.
 	@Nullable
 	private static String column(ContentResolver resolver, Uri uri,
@@ -279,7 +286,7 @@ public final class Projects {
 	public Unzip unzip(Uri uri, String name, String untitled,
 			Callback<String> named, Callback<Boolean> peeked,
 			Callback<Said> done) {
-		File folder = new File(context.getCacheDir(), "unzip");
+		File folder = Leftovers.staging(context);
 		String own = Process.myPid() + "-";
 		Unzip zip = new Unzip(new File(folder, own + unzips++));
 		OPENING.execute(() -> {
@@ -293,7 +300,8 @@ public final class Projects {
 				Said refusal = refusal(context.getContentResolver(), uri);
 				if (refusal == null && state) {
 					refusal = lacksRoom(context.getContentResolver(), uri,
-							context.getCacheDir().getUsableSpace(), zip);
+							context.getNoBackupFilesDir().getUsableSpace(),
+							zip);
 				}
 				if (refusal != null) {
 					return refusal;

@@ -5,15 +5,20 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.SpannableStringBuilder;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.TextAppearanceSpan;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 import androidx.lifecycle.Lifecycle;
 
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.File;
@@ -81,6 +86,10 @@ final class LibraryShare {
 		@NonNull
 		Supplier<Boolean> canFilm();
 
+		/** What the film would have of the shader's song, or null. */
+		@Nullable
+		String filmSays();
+
 		/** Film it in Full screen; shareFilm() gets the film. */
 		void film(@NonNull String name);
 	}
@@ -116,10 +125,11 @@ final class LibraryShare {
 	// The choice between the picture, written at picture, a film called name
 	// where filmed says that can be, and the shader at entry of the folder
 	// key, which goes out as text or in a ZIP; single: a file opened on its
-	// own.
+	// own. What is said of the shader's song below the two, or null.
 	private record Choice(@NonNull String key, @NonNull String entry,
 			@NonNull String picture, @NonNull String name, boolean text,
-			boolean single, boolean filmed) {
+			boolean single, boolean filmed, @Nullable String songInZip,
+			@Nullable String songInFilm) {
 	}
 
 	private record Shot(@NonNull ShaderEngine.Screenshot screenshot,
@@ -524,7 +534,8 @@ final class LibraryShare {
 	void save(@NonNull Bundle state) {
 		if (choice != null) {
 			state.putStringArray(CHOICE, new String[]{choice.key(),
-					choice.entry(), choice.picture(), choice.name()});
+					choice.entry(), choice.picture(), choice.name(),
+					choice.songInZip(), choice.songInFilm()});
 			state.putBoolean(AS_TEXT, choice.text());
 			state.putBoolean(SINGLE, choice.single());
 			state.putBoolean(FILMED, choice.filmed());
@@ -542,10 +553,11 @@ final class LibraryShare {
 	void restore(@NonNull Bundle state, boolean own) {
 		// Any app's intent could name a file of ours, so only our own.
 		String[] choice = own ? state.getStringArray(CHOICE) : null;
-		if (choice != null && choice.length == 4) {
+		if (choice != null && choice.length == 6) {
 			Choice kept = new Choice(choice[0], choice[1], choice[2],
 					choice[3], state.getBoolean(AS_TEXT),
-					state.getBoolean(SINGLE), state.getBoolean(FILMED));
+					state.getBoolean(SINGLE), state.getBoolean(FILMED),
+					choice[4], choice[5]);
 			ProjectPath entry = ProjectPath.of(kept.entry());
 			// Behind what the screen before may still be writing.
 			Later<Written> picture = new Later<>();
@@ -633,9 +645,14 @@ final class LibraryShare {
 			File picture = Sharing.pictureFile(new File(activity.getCacheDir(),
 					FOLDER), name, time);
 			Later<Written> written = write(shot.screenshot(), picture, time);
+			Sharing.Song song = shared.song();
 			choose(new Choice(key, shared.entry().toString(),
 					picture.getPath(), name, isText(shared),
-					file != null && file.isSingle(), shot.filmed()),
+					file != null && file.isSingle(), shot.filmed(),
+					song == null ? null : activity.getString(
+							R.string.share_with_song, song.name(),
+							ChoosingSong.megabytes(song.bytes())),
+					preview.filmSays()),
 					written, code);
 		});
 	}
@@ -678,17 +695,17 @@ final class LibraryShare {
 			choice = null;
 			BEHIND.execute(() -> Sharing.discard(file));
 		};
-		List<String> rows = new ArrayList<>(List.of(
-				activity.getString(of.text() ? R.string.share_as_code
-						: R.string.share_as_zip),
+		List<CharSequence> rows = new ArrayList<>(List.of(
+				row(of.text() ? R.string.share_as_code
+						: R.string.share_as_zip, of.songInZip()),
 				activity.getString(R.string.share_as_picture)));
 		if (of.filmed()) {
-			rows.add(activity.getString(R.string.share_as_film));
+			rows.add(row(R.string.share_as_film, of.songInFilm()));
 		}
 		choice = of;
 		choosing = new MaterialAlertDialogBuilder(activity)
 				.setTitle(R.string.share_shader)
-				.setItems(rows.toArray(new String[0]), (d, which) -> {
+				.setItems(rows.toArray(new CharSequence[0]), (d, which) -> {
 					if (which != 1) {
 						discard.run();
 						if (which == 0) {
@@ -714,6 +731,25 @@ final class LibraryShare {
 						(d, w) -> discard.run())
 				.setOnCancelListener(d -> discard.run())
 				.show();
+	}
+
+	// says stands below the name, smaller, or is null.
+	@NonNull
+	private CharSequence row(@StringRes int name, @Nullable String says) {
+		var row = new SpannableStringBuilder(activity.getString(name));
+		if (says != null) {
+			int from = row.append('\n').length();
+			row.append(says);
+			row.setSpan(new TextAppearanceSpan(activity,
+					com.google.android.material.R.style
+							.TextAppearance_Material3_BodyMedium),
+					from, row.length(), 0);
+			row.setSpan(new ForegroundColorSpan(MaterialColors.getColor(
+					activity, com.google.android.material.R.attr
+							.colorOnSurfaceVariant, 0)),
+					from, row.length(), 0);
+		}
+		return row;
 	}
 
 	// As the drawer calls it; root is the name of the project's folder of

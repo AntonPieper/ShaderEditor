@@ -13,20 +13,27 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 final class AddedInput {
 	enum Step {ADD, OPEN, HOLD, DROP}
 
+	// Of the folder of a shader that opens as by a tap; null is a file of
+	// the one shown.
+	@Nullable
+	final String key;
 	final ProjectPath path;
 	final Runnable add;
 	private boolean asked;
 
-	AddedInput(@NonNull ProjectPath path, @NonNull Runnable add) {
+	AddedInput(@Nullable String key, @NonNull ProjectPath path,
+			@NonNull Runnable add) {
+		this.key = key;
 		this.path = path;
 		this.add = add;
 	}
 
 	@NonNull
-	Step at(@Nullable ProjectPath shown) {
+	Step at(@Nullable String in, @Nullable ProjectPath shown) {
 		if (shown == null) {
 			return Step.HOLD;
-		} else if (path.equals(shown)) {
+		} else if (path.equals(shown) &&
+				(key == null || key.equals(in))) {
 			return Step.ADD;
 		} else if (asked) {
 			return Step.DROP;
