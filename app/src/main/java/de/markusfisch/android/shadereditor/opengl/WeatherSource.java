@@ -2,8 +2,8 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
 
-// The weather and its place, moved on once a minute, so that a picture that
-// rests is drawn no more often for them.
+// The weather and its place. While a place is set the weather moves on once a
+// minute, so that a picture that rests is drawn no more often for it.
 final class WeatherSource implements UniformSource {
 	static final Key<WeatherSource> KEY = () -> new WeatherSource(true);
 	// Of a shader that reads the place alone: that asks nobody for weather.
@@ -36,7 +36,7 @@ final class WeatherSource implements UniformSource {
 		weather = host.weather();
 		unwatch = weather.watch(() -> {
 			told = true;
-			sources.changed(Change.CLOCK_MINUTE);
+			sources.changed();
 		});
 	}
 
@@ -55,6 +55,8 @@ final class WeatherSource implements UniformSource {
 		// Before it is read, so that what is told meanwhile is read next.
 		told = false;
 		minute = millis / MINUTE_MS;
+		var place = weather.place();
+		placed = place != null;
 		if (asks) {
 			var known = weather.at(minute * MINUTE_MS);
 			now = known != null ? known : Weather.Now.UNKNOWN;
@@ -64,8 +66,6 @@ final class WeatherSource implements UniformSource {
 			}
 			return;
 		}
-		var place = weather.place();
-		placed = place != null;
 		latitude = placed ? place.latitude() : 0f;
 		if (placed) {
 			longitude = place.longitude();

@@ -171,8 +171,15 @@ public final class WeatherKeeper implements Weather {
 	private void ask(Town town) {
 		Kept answer = null;
 		try {
-			String text = service.forecast(town);
-			answer = new Kept(town, clock.now(), text, Forecast.of(text));
+			// Turned off or moved while this waited, the place stays here.
+			if (town.equals(town())) {
+				String text = service.forecast(town);
+				var forecast = Forecast.of(text);
+				if (!forecast.isWhole()) {
+					throw new IOException("less than a day");
+				}
+				answer = new Kept(town, clock.now(), text, forecast);
+			}
 		} catch (IOException e) {
 			// The last answer goes on.
 		} finally {

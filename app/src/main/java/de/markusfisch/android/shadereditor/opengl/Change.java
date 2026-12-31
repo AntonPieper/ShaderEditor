@@ -15,8 +15,6 @@ enum Change {
 	PICTURE_SECOND,
 	// When the clock on the wall does, or it is looked up then.
 	CLOCK_SECOND,
-	// When a minute of that clock does, or as TOLD.
-	CLOCK_MINUTE,
 	TOUCH,
 	OFFSET,
 	// When a sensor that a hand moves in front of says so, as TOLD.
@@ -60,9 +58,6 @@ enum Change {
 		}
 		if (read.contains(CLOCK_SECOND)) {
 			next = Math.min(next, now + (1000 - wall % 1000) * 1000000L);
-		}
-		if (read.contains(CLOCK_MINUTE)) {
-			next = Math.min(next, now + (60000 - wall % 60000) * 1000000L);
 		}
 		return next;
 	}

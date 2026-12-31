@@ -39,6 +39,9 @@ public class WeatherKeeperTest {
 	private String answer = new Answers(97).all("temperature_2m", "3")
 			.toString();
 	private int told;
+	// Runs while the service is asked.
+	private Runnable meanwhile = () -> {
+	};
 
 	@Before
 	public void open() throws IOException {
@@ -50,6 +53,7 @@ public class WeatherKeeperTest {
 	private WeatherKeeper keeper() {
 		var made = new WeatherKeeper(file, town -> {
 			asked.add(town);
+			meanwhile.run();
 			if (answer == null) {
 				throw new IOException("no net");
 			}
@@ -180,7 +184,8 @@ public class WeatherKeeperTest {
 	// The steps begin with the quarter of an hour the answer came in.
 	@Test
 	public void anAnswerIsReadFromTheStepItCameIn() {
-		answer = new Answers(97).with("temperature_2m", "0,15,30").toString();
+		answer = new Answers(97).with("temperature_2m",
+				"0,15,30" + ",30".repeat(94)).toString();
 		now += 5 * MINUTE;
 		keeper.setTown(TOKYO);
 		draw();
@@ -227,11 +232,12 @@ public class WeatherKeeperTest {
 	@Test
 	public void anotherPlaceSetWhileItAsksIsAskedForNext() {
 		keeper.watch(() -> keeper.wanted(now));
+		meanwhile = () -> {
+			meanwhile = () -> {
+			};
+			keeper.setTown(SUVA);
+		};
 		keeper.setTown(TOKYO);
-		var ask = new ArrayList<>(work);
-		work.clear();
-		keeper.setTown(SUVA);
-		work.addAll(ask);
 		run();
 		assertEquals(List.of(TOKYO, SUVA), asked);
 		assertEquals(SUVA, keeper.town());
@@ -242,12 +248,45 @@ public class WeatherKeeperTest {
 	@Test
 	public void turnedOffWhileItAsksNothingIsWritten() {
 		keeper.setTown(TOKYO);
+		meanwhile = () -> keeper.setTown(null);
+		draw();
+		assertEquals(List.of(TOKYO), asked);
+		assertNull(temperature());
+		assertFalse(file.exists());
+	}
+
+	@Test
+	public void turnedOffBeforeItIsSentNothingIsSent() {
+		keeper.setTown(TOKYO);
 		run();
 		keeper.wanted(now);
 		keeper.setTown(null);
 		run();
-		assertNull(temperature());
-		assertFalse(file.exists());
+		assertEquals(List.of(), asked);
+	}
+
+	// And at once, not a quarter of an hour later.
+	@Test
+	public void movedBeforeItIsSentOnlyTheNewPlaceIsSent() {
+		keeper.watch(() -> keeper.wanted(now));
+		keeper.setTown(TOKYO);
+		keeper.setTown(SUVA);
+		run();
+		assertEquals(List.of(SUVA), asked);
+		assertEquals(3f, temperature(), 0f);
+	}
+
+	@Test
+	public void anAnswerThatIsNoWholeDayIsAskedForAgain() {
+		keeper.setTown(TOKYO);
+		draw();
+		answer = new Answers(1).toString();
+		now += HOUR;
+		draw();
+		assertEquals("the last one goes on", 3f, temperature(), 0f);
+		now += 15 * MINUTE;
+		draw();
+		assertEquals(3, asked.size());
 	}
 
 	@Test

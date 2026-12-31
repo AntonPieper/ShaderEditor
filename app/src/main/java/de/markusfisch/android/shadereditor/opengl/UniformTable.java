@@ -206,33 +206,33 @@ public final class UniformTable {
 					.on(Change.TOLD),
 			uniform("weatherAge", FLOAT, R.string.weather_age, WeatherSource.KEY,
 					(weather, out) -> out.setFloat(weather.now.age()))
-					.on(Change.CLOCK_MINUTE),
+					.on(Change.TOLD),
 			uniform("weatherTemperature", FLOAT, R.string.weather_temperature, WeatherSource.KEY,
 					(weather, out) -> out.setFloat(weather.now.temperature()))
-					.on(Change.CLOCK_MINUTE),
+					.on(Change.TOLD),
 			uniform("weatherRain", FLOAT, R.string.weather_rain, WeatherSource.KEY,
 					(weather, out) -> out.setFloat(weather.now.rain()))
-					.on(Change.CLOCK_MINUTE),
+					.on(Change.TOLD),
 			uniform("weatherSnow", FLOAT, R.string.weather_snow, WeatherSource.KEY,
 					(weather, out) -> out.setFloat(weather.now.snow()))
-					.on(Change.CLOCK_MINUTE),
+					.on(Change.TOLD),
 			uniform("weatherCloudCover", FLOAT, R.string.weather_cloud_cover, WeatherSource.KEY,
 					(weather, out) -> out.setFloat(weather.now.cloudCover()))
-					.on(Change.CLOCK_MINUTE),
+					.on(Change.TOLD),
 			uniform("weatherWind", VEC2, R.string.weather_wind, WeatherSource.KEY,
 					(weather, out) -> out.setVec2(
 							weather.now.windEast(), weather.now.windNorth()))
-					.on(Change.CLOCK_MINUTE),
+					.on(Change.TOLD),
 			uniform("weatherVisibility", FLOAT, R.string.weather_visibility, WeatherSource.KEY,
 					(weather, out) -> out.setFloat(weather.now.visibility()))
-					.on(Change.CLOCK_MINUTE),
+					.on(Change.TOLD),
 			uniform("weatherThunder", INT, R.string.weather_thunder, WeatherSource.KEY,
 					(weather, out) -> out.setInt(weather.now.thunder() ? 1 : 0))
-					.on(Change.CLOCK_MINUTE),
+					.on(Change.TOLD),
 			uniform("location", VEC3, R.string.location, WeatherSource.PLACE,
 					(weather, out) -> out.setVec3(weather.latitude,
 							weather.longitude, weather.placed ? 1f : 0f))
-					.on(Change.CLOCK_MINUTE),
+					.on(Change.TOLD),
 			uniform("mediaVolume", FLOAT, R.string.media_volume_level, MediaVolume.KEY,
 					(volume, out) -> out.setFloat(volume.level))
 					.on(Change.CLOCK_SECOND),

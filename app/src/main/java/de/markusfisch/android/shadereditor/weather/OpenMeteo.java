@@ -24,8 +24,6 @@ final class OpenMeteo implements WeatherKeeper.Service {
 
 	// Of a day about 6 KB.
 	private static final int LIMIT = 256 << 10;
-	// A day, and the step it ends with.
-	private static final int STEPS = 97;
 
 	private final Server server;
 	private final Door door;
@@ -45,7 +43,7 @@ final class OpenMeteo implements WeatherKeeper.Service {
 				"v1/forecast?latitude=" + town.latitude() +
 				"&longitude=" + town.longitude() +
 				"&minutely_15=" + Forecast.FIELDS +
-				"&wind_speed_unit=ms&forecast_minutely_15=" + STEPS), LIMIT),
+				"&wind_speed_unit=ms&forecast_minutely_15=" + Forecast.STEPS), LIMIT),
 				StandardCharsets.UTF_8);
 	}
 }

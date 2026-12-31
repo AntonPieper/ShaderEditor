@@ -72,7 +72,9 @@ public class WeatherSourceTest {
 
 			@Override
 			public void onFrameDue(long at) {
-				due.add(at);
+				if (at != Change.NEVER) {
+					due.add(at);
+				}
 			}
 		});
 		engine.onContextCreated(3);
@@ -113,6 +115,7 @@ public class WeatherSourceTest {
 
 	@Test
 	public void aPictureThatRestsIsDrawnOnceAMinute() {
+		sky.place = new Weather.Place(1f, 2f);
 		sky.rain = 1f;
 		run("uniform highp float weatherRain;");
 		assertEquals(1f, uniforms().get("weatherRain")[0], 0f);
@@ -125,6 +128,34 @@ public class WeatherSourceTest {
 		frame(1);
 		assertEquals(2f, uniforms().get("weatherRain")[0], 0f);
 		assertEquals(2, sky.wanted.size());
+	}
+
+	@Test
+	public void withoutAPlaceItIsNotDrawnAgain() {
+		run("uniform highp float weatherRain;");
+		assertEquals(List.of(), due);
+	}
+
+	// The next try hangs on it.
+	@Test
+	public void aPlaceSetStartsTheMinutesAlsoWithoutAnAnswer() {
+		run("uniform highp float weatherRain;");
+		sky.place = new Weather.Place(1f, 2f);
+		sky.tell();
+		assertEquals(List.of(nanos), due);
+		frame(0);
+		assertEquals(List.of(nanos + 40_000_000_000L), due);
+		sky.place = null;
+		sky.tell();
+		frame(0);
+		assertEquals(List.of(), due);
+	}
+
+	@Test
+	public void aPlaceThatStandsIsNotDrawnAgain() {
+		sky.place = new Weather.Place(1f, 2f);
+		run("uniform highp vec3 location;");
+		assertEquals(List.of(), due);
 	}
 
 	@Test

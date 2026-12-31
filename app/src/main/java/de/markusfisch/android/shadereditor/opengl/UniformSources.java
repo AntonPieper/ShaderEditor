@@ -308,7 +308,7 @@ final class UniformSources {
 		changed(Change.TOLD);
 	}
 
-	// change: TOLD, SENSED for what a hand moves in front of, or CLOCK_MINUTE.
+	// change: TOLD, or SENSED for what a hand moves in front of.
 	void changed(@NonNull Change change) {
 		var told = onChange;
 		if (told != null) {
@@ -328,6 +328,14 @@ final class UniformSources {
 	<S extends UniformSource> S get(@NonNull UniformSource.Key<S> key) {
 		UniformSource source = byKey.get(key);
 		return source != null ? key.cast(source) : null;
+	}
+
+	// As Change.next(), of what moves on by itself while it is there.
+	long next(long now, long wall) {
+		var weather = get(WeatherSource.KEY);
+		return weather != null && weather.placed
+				? now + (60000 - wall % 60000) * 1000000L
+				: Change.NEVER;
 	}
 
 	int getDeviceRotation() {

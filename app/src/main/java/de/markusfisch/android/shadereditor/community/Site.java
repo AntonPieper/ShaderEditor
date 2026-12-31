@@ -35,8 +35,10 @@ import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 
 /**
- * Community's one door to the network: the only class that opens a
- * connection, and only when somebody asks for a file. Everything is
+ * The door to the network of Community and the weather: the only class
+ * that opens a connection for them. Community does when somebody asks for
+ * a file; the weather by itself, through {@link #answer}, while a shader
+ * shows it and a place is set. For Community everything is
  * https and stays inside the site; a file is asked again by its ETag
  * once the stored one is older than {@link Shelf#FRESH_MS}; when the
  * site cannot be reached the stored file is given, marked. Work runs on

@@ -15,6 +15,9 @@ final class Forecast {
 			"weather_code,cloud_cover,visibility,wind_speed_10m," +
 			"wind_direction_10m";
 
+	/** A day, and the step it ends with. */
+	static final int STEPS = 97;
+
 	// Rain and snow are the sums of a step, snow in cm, of which 0.7 are a
 	// millimetre of water.
 	private static final float STEPS_AN_HOUR = 4f;
@@ -68,6 +71,11 @@ final class Forecast {
 			throw new IOException(e);
 		}
 		throw new IOException("no forecast");
+	}
+
+	/** Whether it has all that was asked for, so that it holds a day. */
+	boolean isWhole() {
+		return temperature.length >= STEPS;
 	}
 
 	/** At ms after the first step, or null where it does not reach. */
