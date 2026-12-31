@@ -1,10 +1,13 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -44,18 +47,7 @@ public class ChannelRowTest extends DrawerOnScreen {
 	@Test
 	public void itsOwnLastPictureIsOneUndo() throws IOException {
 		String file = ShaderToyProject.tab(TOY, false, null).text();
-		start();
-		file("Meins.frag", file, 0);
-		drawer.openFile(new Projects(screen).libraryKey(),
-				ProjectPath.of("Meins.frag"), null);
-		Screens.until("open", () -> ReflectionHelpers.<Object>getField(
-				ReflectionHelpers.<Object>getField(screen, "screen"),
-				"open") instanceof ProjectFile);
-		work();
-		int line = file.substring(0,
-				file.indexOf("uniform sampler2D iChannel0"))
-				.split("\n", -1).length;
-		warn(line);
+		int line = channelLine(file);
 		CodeView view = view();
 		assertEquals(List.of(text(R.string.fix_own_picture),
 				text(R.string.fix_picture), text(R.string.fix_shader)),
@@ -82,6 +74,57 @@ public class ChannelRowTest extends DrawerOnScreen {
 		editor().undo();
 		work();
 		assertEquals(file, editor().getText());
+	}
+
+	// A service's node of the line does what the card offers, all of it.
+	@Test
+	public void aServiceHasAnActionForEveryFix() throws IOException {
+		int line = channelLine(ShaderToyProject.tab(TOY, false, null).text());
+		CodeView view = view();
+		int at = view.getDocument().text().lineStart(line - 1);
+		view.getDocument().select(at, at);
+		List<String> fixes = labels(view.fixesOf(line - 1));
+		assertEquals(3, fixes.size());
+		AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain();
+		view.onInitializeAccessibilityNodeInfo(node);
+		for (String fix : fixes) {
+			AccessibilityNodeInfo.AccessibilityAction action = null;
+			for (var offered : node.getActionList()) {
+				if (fix.contentEquals(String.valueOf(offered.getLabel()))) {
+					action = offered;
+				}
+			}
+			assertNotNull(fix, action);
+		}
+		// As many as a card may offer.
+		assertEquals(CodeView.MAX_FIXES, ReflectionHelpers.<int[]>getStaticField(
+				ReflectionHelpers.loadClass(getClass().getClassLoader(),
+						CodeView.class.getPackage().getName() +
+								".CodeAccessibility"), "FIXES").length);
+		for (var offered : node.getActionList()) {
+			if (fixes.get(2).contentEquals(
+					String.valueOf(offered.getLabel()))) {
+				assertTrue(view.performAccessibilityAction(offered.getId(),
+						null));
+			}
+		}
+	}
+
+	// Opens a file of text, with the row of the unwired channel on its line.
+	private int channelLine(String file) throws IOException {
+		start();
+		file("Meins.frag", file, 0);
+		drawer.openFile(new Projects(screen).libraryKey(),
+				ProjectPath.of("Meins.frag"), null);
+		Screens.until("open", () -> ReflectionHelpers.<Object>getField(
+				ReflectionHelpers.<Object>getField(screen, "screen"),
+				"open") instanceof ProjectFile);
+		work();
+		int line = file.substring(0,
+				file.indexOf("uniform sampler2D iChannel0"))
+				.split("\n", -1).length;
+		warn(line);
+				return line;
 	}
 
 	private void warn(int line) {

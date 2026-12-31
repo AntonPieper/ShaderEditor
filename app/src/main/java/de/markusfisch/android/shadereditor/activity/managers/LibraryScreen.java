@@ -575,7 +575,13 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void take(@NonNull Object picture,
 							@NonNull Consumer<ShaderEngine.Screenshot> taken) {
-						shaderViewManager.requestPicture(picture, taken);
+						// The GL thread answers behind a build, which may
+						// take seconds with nothing to see of Share.
+						if (shaderViewManager.hasShaderSettled()) {
+							shaderViewManager.requestPicture(picture, taken);
+						} else {
+							taken.accept(null);
+						}
 					}
 
 					@NonNull
@@ -651,7 +657,8 @@ public final class LibraryScreen implements ShaderScreen {
 				},
 				problem -> Message.show(activity, activity.getString(
 						R.string.library_not_kept,
-						SaidWords.of(activity, problem))));
+						SaidWords.of(activity, problem))),
+				model.tuned());
 		shaderViewManager.setDrawingListener(drawn ->
 				handler.post(() -> setDrawing(drawn)));
 		guard = new RunGuard(new RunGuard.Store() {

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -21,6 +22,10 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.IOException;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Explore;
+import de.markusfisch.android.shadereditor.navigation.Item;
+import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 // The mouse over the list of all shaders, which lies over the code.
@@ -55,6 +60,26 @@ public class MouseOnListTest extends DrawerOnScreen {
 		openDrawer();
 		assertEquals(icon(PointerIcon.TYPE_HAND),
 				link("Examples").getPointerIcon());
+	}
+
+	// The row of a place is used again for the heading over results, which
+	// the mouse does not tint.
+	@Test
+	@Config(sdk = {23, 35})
+	public void aPlaceUsedAsAHeadingIsNotHovered() throws IOException {
+		twoShaders();
+		openDrawer();
+		RecyclerView list = ReflectionHelpers.getField(browser, "list");
+		View place = link("Examples");
+		assertTrue(place.isContextClickable());
+		Object holder = list.getChildViewHolder(place);
+		Row heading = Explore.heading("x", "Examples", "found");
+		ReflectionHelpers.callInstanceMethod(holder, "bind",
+				ReflectionHelpers.ClassParameter.from(Item.class,
+						new Item(null, -1, false, heading, false, false,
+								heading.marks(), Tap.ENTER)));
+		assertFalse(place.isClickable());
+		assertFalse(place.isContextClickable());
 	}
 
 	@Test
