@@ -342,6 +342,11 @@
 	<style name="ThemeOverlay.ShaderEditor.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
 		<item name="android:backgroundDimAmount">@dimen/se_dialog_dim</item>
 	</style>
+	<!-- The main button of a sheet, filled; the sheet's theme has a dialog's
+	buttons, words on one line -->
+	<style name="ThemeOverlay.ShaderEditor.SheetButton" parent="">
+		<item name="materialButtonStyle">@style/Widget.ShaderEditor.Button</item>
+	</style>
 	<!-- A sheet that was there before the screen was made anew stands at
 	once and leaves as any does -->
 	<style name="Animation.ShaderEditor.SheetStands" parent="Animation.Material3.BottomSheetDialog">
