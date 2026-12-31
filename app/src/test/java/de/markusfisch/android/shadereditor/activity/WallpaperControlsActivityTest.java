@@ -7,7 +7,6 @@ import static org.junit.Assert.assertTrue;
 import static org.robolectric.util.ReflectionHelpers.ClassParameter.from;
 
 import android.app.Application;
-import android.content.Context;
 import android.content.Intent;
 import android.content.res.Resources;
 import android.view.View;
@@ -53,20 +52,8 @@ import de.markusfisch.android.shadereditor.tuning.Adjusting;
 
 // The panel Android opens as the wallpaper's settings.
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = {23, 35}, shadows = {
-		WallpaperControlsActivityTest.Shown.class,
-		WallpaperControlsActivityTest.Gate.class})
+@Config(sdk = {23, 35}, shadows = WallpaperControlsActivityTest.Gate.class)
 public class WallpaperControlsActivityTest {
-	@Implements(ShaderWallpaperService.class)
-	public static class Shown {
-		static boolean ours = true;
-
-		@Implementation
-		protected static boolean isActive(Context context) {
-			return ours;
-		}
-	}
-
 	@Implements(Resources.class)
 	public static class Gate extends ShadowResources {
 		static boolean open = true;
@@ -110,7 +97,6 @@ public class WallpaperControlsActivityTest {
 
 	@After
 	public void end() {
-		Shown.ours = true;
 		Gate.open = true;
 	}
 
@@ -236,18 +222,37 @@ public class WallpaperControlsActivityTest {
 		assertOpensSettings();
 	}
 
-	// None is installed then.
 	@Test
-	public void aShaderOfTheDatabaseOpensSettings() {
+	public void withNoCopySettingsOpen() {
 		assertOpensSettings();
 	}
 
+	// Set after a file: its copy goes first, or the service would show it.
 	@Test
-	public void anotherAppsWallpaperOpensSettings() throws IOException {
+	public void aShaderOfTheDatabaseOpensSettings() throws IOException {
 		wallpaper(TEXT);
 		install();
-		Shown.ours = false;
+		boolean[] done = {false};
+		projects.clearWallpaper(problem -> {
+			assertNull(problem);
+			ShaderEditorApp.preferences.setWallpaperShader(1);
+			done[0] = true;
+		});
+		Screens.until("cleared", () -> done[0]);
 		assertOpensSettings();
+	}
+
+	// Android's preview shows the copy before it is the wallpaper.
+	@Test
+	public void thePanelOpensWhileAnotherAppsWallpaperIsActive()
+			throws IOException {
+		wallpaper(TEXT);
+		install();
+		assertFalse(ShaderWallpaperService.isActive(app));
+		open();
+		move(1, 0.75);
+		done();
+		assertEquals(TEXT.replace("0.5;", "0.75;"), copy());
 	}
 
 	@Test

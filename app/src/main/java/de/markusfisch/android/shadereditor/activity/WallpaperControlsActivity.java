@@ -27,7 +27,6 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
-import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.service.StartedSnapshot;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.tuning.ControlValues;
@@ -41,8 +40,10 @@ import de.markusfisch.android.shadereditor.widget.ShaderView;
  * What Android opens as the settings of the wallpaper: the panel of its
  * shader's controls over a picture of the installed copy (SPEC 3.3 rule 7).
  * Done installs the copy with the values turned here, Back leaves it, and
- * the app's own values stay in both. Without controls, or where the
- * wallpaper is no copy of a file, the app's settings open in its place.
+ * the app's own values stay in both. Without controls, or without a copy,
+ * the app's settings open in its place. A copy that is there is what the
+ * service shows, whatever shader of the database is noted, also in
+ * Android's preview while another app's wallpaper is still the active one.
  */
 public class WallpaperControlsActivity extends AbstractSubsequentActivity
 		implements ShaderView.AsWallpaper {
@@ -111,8 +112,7 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 	@Override
 	protected void onCreate(Bundle state) {
 		super.onCreate(state);
-		if (!getResources().getBoolean(R.bool.project_mode) ||
-				!ShaderWallpaperService.isActive(this)) {
+		if (!getResources().getBoolean(R.bool.project_mode)) {
 			openSettings();
 			finish();
 			return;
