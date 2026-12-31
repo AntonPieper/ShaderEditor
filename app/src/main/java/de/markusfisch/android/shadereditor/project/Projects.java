@@ -479,8 +479,8 @@ public final class Projects {
 					}
 					QUEUE.execute(() -> {
 						Said lost = keepStates(key, from, to);
-						Said unchosen = keepChosen(key, copied, chosen,
-								builtins);
+						Said unchosen = keepChosen(store(key), files(key),
+								copied::moved, chosen, builtins);
 						if (lost == null) {
 							lost = unchosen;
 						}
@@ -501,28 +501,27 @@ public final class Projects {
 	// What the text of a copy does not say, as of a shader that does not
 	// run, is kept for the copy as it was for the one it is of. The speed
 	// stays the author's (SPEC 3.3 rule 7). Returns why not, or null.
-	private Said keepChosen(String id, Journal.Move copied,
+	private Said keepChosen(PictureStore store, ProjectFiles files,
+			KeptStore.Places at,
 			Map<ProjectPath, Map<Control.Key, double[]>> chosen,
 			Builtins builtins) {
 		Said problem = null;
 		for (Map.Entry<ProjectPath, Map<Control.Key, double[]>> shader :
 				chosen.entrySet()) {
-			if (shader.getValue().isEmpty() ||
-					!copied.touches(shader.getKey())) {
+			if (shader.getValue().isEmpty()) {
 				continue;
 			}
-			ProjectPath to = copied.moved(shader.getKey());
+			ProjectPath to = at.of(shader.getKey());
 			Map<Control.Key, double[]> values = new HashMap<>();
 			for (Map.Entry<Control.Key, double[]> value :
 					shader.getValue().entrySet()) {
 				if (!value.getKey().constant().equals(Control.TIME)) {
-					values.put(new Control.Key(copied.moved(
-							value.getKey().file()),
+					values.put(new Control.Key(at.of(value.getKey().file()),
 							value.getKey().constant()), value.getValue());
 				}
 			}
-			Said refused = guarded(() -> ChosenValues.keep(store(id), to,
-					PassGraph.discover(new CapturedFiles(files(id),
+			Said refused = guarded(() -> ChosenValues.keep(store, to,
+					PassGraph.discover(new CapturedFiles(files,
 							ProjectLimits.DEFAULT), to, ProjectLimits.DEFAULT,
 							builtins).controls, values),
 					Projects::said);
@@ -531,6 +530,28 @@ public final class Projects {
 			}
 		}
 		return problem;
+	}
+
+	// A copy of all of the folder of id, entry at runs in library, has only
+	// entry's numbers in its text: what every other shader chose is kept
+	// beside it. Returns why not, or null; the copy stands by then.
+	private Said keepOthers(String id, ProjectFiles files, ProjectPath entry,
+			Library library, ProjectPath runs, Builtins builtins) {
+		return guarded(() -> {
+			Map<ProjectPath, Map<Control.Key, double[]>> chosen =
+					new LinkedHashMap<>();
+			PictureStore store = store(id);
+			if (store != null) {
+				for (ProjectPath shader : ChosenValues.shaders(store, null)) {
+					if (!shader.equals(entry)) {
+						chosen.put(shader, OwnNumbers.of(store, files, shader,
+								false, Set.of(), builtins).values());
+					}
+				}
+			}
+			return keepChosen(library.store(), library.files(),
+					under(entry, runs), chosen, builtins);
+		}, problem -> Said.of(Said.Kind.CHOSEN_NOT_KEPT));
 	}
 
 	// On the queue: what the shaders at and under from keep, for their
@@ -915,10 +936,14 @@ public final class Projects {
 					if (runs == null || id == null) {
 						return copy;
 					}
-					return new Library.Created(runs, keepStates(id,
-							whole.entry(), library(), runs, whole.zip() == null
-									? beside(whole.entry(), runs)
-									: under(whole.entry(), runs)));
+					Said lost = keepStates(id, whole.entry(), library(), runs,
+							whole.zip() == null ? beside(whole.entry(), runs)
+									: under(whole.entry(), runs));
+					Said unchosen = whole.zip() == null ? null : keepOthers(
+							id, whole.zip(), whole.entry(), library(), runs,
+							builtins);
+					return new Library.Created(runs,
+							lost != null ? lost : unchosen);
 				} catch (IOException e) {
 					return new Library.Created(null, StoreProblem.said(e));
 				}
@@ -982,9 +1007,14 @@ public final class Projects {
 									problem -> new Library.Created(null,
 											problem));
 					ProjectPath runs = made.path();
-					Said lost = runs == null ? null : keepStates(
-							moment.project().id(), entry, library, runs,
-							under(entry, runs));
+					String id = moment.project().id();
+					Said lost = runs == null ? null : keepStates(id, entry,
+							library, runs, under(entry, runs));
+					Said unchosen = runs == null ? null : keepOthers(id,
+							files(id), entry, library, runs, builtins);
+					if (lost == null) {
+						lost = unchosen;
+					}
 					Said unlooked = runs == null ? made.problem() : guarded(
 							() -> library.keepLooks(runs, looks.quality(),
 									looks.frameRateLimit()),

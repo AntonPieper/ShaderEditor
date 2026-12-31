@@ -137,6 +137,7 @@ public class CopyBesideTest {
 		aFolderCopyHasTheValuesOfEveryShaderInIt();
 		theCopyHasTheStateOfWhatItIsACopyOf();
 		aStateThatCannotBeCopiedStopsNoOther();
+		aCopyOfACommunityShaderHasTheValuesOfEveryShaderInIt();
 	}
 
 	// Each shader of a folder has its own values, also one that is not the
@@ -202,6 +203,46 @@ public class CopyBesideTest {
 		});
 		taken("Rings/Dot.frag", "Rings/Dot copy.frag", false);
 		assertEquals(3, drawn("Rings/Dot copy.frag"), 1e-6);
+	}
+
+	// From the list and from the open one: what the running file chose is
+	// its text, what another chose is kept beside the copy.
+	private void aCopyOfACommunityShaderHasTheValuesOfEveryShaderInIt()
+			throws Exception {
+		byte[] bytes = new Zips().add("main.frag", SHADER)
+				.add("other.frag", SHADER).end();
+		String sum = ProjectFiles.revision(bytes).substring(7);
+		projects.shelf().putShader(sum, bytes);
+		String key = sum + "/main.frag";
+		String session = projects.sessions().open(new ProjectSessions.Locator(
+				ProjectSessions.Kind.COMMUNITY, key));
+		var zip = ZipProjectFiles.of(bytes);
+		var store = projects.getClass().getDeclaredMethod("store",
+				String.class);
+		store.setAccessible(true);
+		var pictures = (PictureStore) store.invoke(projects, session);
+		choose(zip, pictures, "main.frag", 0.75);
+		choose(zip, pictures, "other.frag", 0.5);
+
+		ProjectPath listed = copy(new Projects.Whole(key, zip,
+				ProjectPath.of("main.frag"), "Listed", ""));
+
+		Projects.Opened[] opened = {null};
+		projects.open(session, got -> opened[0] = got);
+		until("the session", () -> opened[0] != null);
+		Library.Copied[] made = {null};
+		projects.saveWhole(opened[0].project().moment(),
+				ProjectPath.of("main.frag"), ProjectPath.of("main.frag"), "",
+				"Shown", new Projects.Looks(1f, 0), UniformTable.builtins(),
+				copied -> made[0] = copied);
+		until("the second copy", () -> made[0] != null);
+		assertNull(made[0].problem());
+
+		for (ProjectPath runs : new ProjectPath[]{listed, made[0].runs()}) {
+			assertEquals(SHADER.replace("0.25", "0.75"),
+					read(runs.toString()));
+			assertEquals(0.5, drawn(runs.getFolder() + "/other.frag"), 1e-6);
+		}
 	}
 
 	// What the first control of shader shows.

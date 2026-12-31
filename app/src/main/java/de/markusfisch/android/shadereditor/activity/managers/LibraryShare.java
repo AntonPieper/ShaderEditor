@@ -302,7 +302,8 @@ final class LibraryShare {
 									Naming.stem(name, "Shader"), root,
 									library ? files.settings() : null, 1f,
 									BuildConfig.VERSION_NAME,
-									System.currentTimeMillis(), () -> true),
+									System.currentTimeMillis(), () -> true,
+									UniformTable.builtins()),
 									null);
 							// Once that is through the same queue.
 							holds.hold(project);
@@ -450,7 +451,8 @@ final class LibraryShare {
 												? files.settings() : null, quality,
 										BuildConfig.VERSION_NAME,
 										System.currentTimeMillis(),
-										from::isShowing));
+										from::isShowing,
+										UniformTable.builtins()));
 					}
 
 					@Override
