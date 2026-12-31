@@ -768,13 +768,6 @@ public record Said(Kind kind, List<Object> values) {
 				"says which part is seen"),
 		WORLD_LEVELS("levels= cannot stand beside world=, nor in a pass " +
 				"of its size whose previous frame is read"),
-		TARGET_GONE("#pragma se target is gone, write %1$s"),
-		TARGET_GONE_OUTPUT("#pragma se target is gone, write #pragma se " +
-				"output%1$s " +
-				"above the output"),
-		TARGET_GONE_BOTH("#pragma se target is gone, write #pragma se " +
-				"pass%1$s " +
-				"and #pragma se output%2$s above the output"),
 		OUTPUT_NEEDS("#pragma se output needs a format or what it starts as, " +
 				"for example #pragma se output format=rgba16f"),
 		LOOP_NEEDS("#pragma se loop needs a number of turns and the files " +
@@ -848,8 +841,6 @@ public record Said(Kind kind, List<Object> values) {
 		REPEATED_KEY("Repeated key %1$s, write it once"),
 		BAD_CHOICE("Invalid %1$s=%2$s, use %1$s=%3$s"),
 		BAD_KEEP("Invalid keep=%1$s, use keep=yes or keep=shared"),
-		ASK_GONE("se ask is gone: remove the line. The app keeps what " +
-				"keep=yes marks"),
 		BAD_WRAP("Invalid wrap=%1$s, use wrap=MODE or wrap=MODE,MODE with " +
 				"MODE %2$s"),
 		WRITE_PATH("Invalid path %1$s, write it in double quotes such as " +

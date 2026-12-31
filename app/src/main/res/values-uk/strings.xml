@@ -815,12 +815,6 @@
 	<string name="fix_insert_semicolon">Вставити \';\'</string>
 	<string name="fix_convert_shadertoy">Перетворити з Shadertoy</string>
 	<string name="fix_add_precision">Додати precision</string>
-	<string name="fix_update">Оновити</string>
-	<string name="fix_update_files">Оновити всі файли</string>
-	<string name="lines_not_updated">Не оновлено: %1$s</string>
-	<string name="update_changed">%1$s тим часом змінено, натисніть «Оновити» ще раз</string>
-	<string name="wallpaper_old">Змініть шейдер і знову встановіть шпалери: %1$s</string>
-	<string name="update_not_undone">Не скасовано: %1$s відтоді змінено</string>
 	<string name="file_not_in_folder">Не в цій папці</string>
 	<string name="rename_also">Змінити також: %1$s</string>
 	<string name="rename_undone">Повернуто назву %1$s</string>
@@ -1957,9 +1951,6 @@
 	<string name="said_where_or_levels">where= малює частини однієї картинки, а levels= кілька картинок, напишіть щось одне</string>
 	<string name="said_world_and_window">world= і window= пишуться разом: world= це розмір цілого, а window= називає прохід, який каже, яку частину видно</string>
 	<string name="said_world_levels">levels= не можна писати поруч із world=, а також у проході цього розміру, попередній кадр якого читають</string>
-	<string name="said_target_gone">#pragma se target більше немає, напишіть %1$s</string>
-	<string name="said_target_gone_output">#pragma se target більше немає, напишіть #pragma se output%1$s над виходом</string>
-	<string name="said_target_gone_both">#pragma se target більше немає, напишіть #pragma se pass%1$s і над виходом #pragma se output%2$s</string>
 	<string name="said_output_needs">#pragma se output потрібен формат або початковий вміст, наприклад #pragma se output format=rgba16f</string>
 	<string name="said_loop_needs">#pragma se loop потрібно число кіл і файли, що чергуються з цим, наприклад #pragma se loop 8 \"magnetic.frag\"</string>
 	<string name="said_loop_turns">Кількість кіл у циклі — від %3$s до %1$s, а не %2$s</string>
@@ -1997,7 +1988,6 @@
 	<string name="said_repeated_key">Ключ %1$s повторюється, напишіть його один раз</string>
 	<string name="said_bad_choice">Неприпустиме %1$s=%2$s, використовуйте %1$s=%3$s</string>
 	<string name="said_bad_keep">Неприпустимо: keep=%1$s, використовуйте keep=yes або keep=shared</string>
-	<string name="said_ask_gone">se ask прибрано: приберіть рядок. Позначене keep=yes зберігається саме</string>
 	<string name="said_bad_wrap">Неприпустиме wrap=%1$s, використовуйте wrap=MODE або wrap=MODE,MODE, де MODE: %2$s</string>
 	<string name="said_write_path">Неприпустимий шлях %1$s, напишіть у подвійних лапках, наприклад \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se не можна переносити через \\, напишіть директиву в один рядок</string>

@@ -512,9 +512,6 @@ public final class SaidWords {
 			case WHERE_OR_LEVELS -> R.string.said_where_or_levels;
 			case WORLD_AND_WINDOW -> R.string.said_world_and_window;
 			case WORLD_LEVELS -> R.string.said_world_levels;
-			case TARGET_GONE -> R.string.said_target_gone;
-			case TARGET_GONE_OUTPUT -> R.string.said_target_gone_output;
-			case TARGET_GONE_BOTH -> R.string.said_target_gone_both;
 			case OUTPUT_NEEDS -> R.string.said_output_needs;
 			case LOOP_NEEDS -> R.string.said_loop_needs;
 			case LOOP_TURNS -> R.string.said_loop_turns;
@@ -552,7 +549,6 @@ public final class SaidWords {
 			case REPEATED_KEY -> R.string.said_repeated_key;
 			case BAD_CHOICE -> R.string.said_bad_choice;
 			case BAD_KEEP -> R.string.said_bad_keep;
-			case ASK_GONE -> R.string.said_ask_gone;
 			case BAD_WRAP -> R.string.said_bad_wrap;
 			case WRITE_PATH -> R.string.said_write_path;
 			case NO_CONTINUATION -> R.string.said_no_continuation;

@@ -123,7 +123,7 @@ public class PassSizeTest {
 		for (String line : new String[]{"#pragma se pass size=0x3",
 				"#pragma se pass size=8x8 present=wrong",
 				"#pragma se pass size=8x8 /* w */ fps=3",
-				"#pragma se pas size=8x8", "#pragma se target size=8x8",
+				"#pragma se pas size=8x8",
 				"#ifdef A\n#pragma se pass size=8x8\n#endif",
 				"#pragma se pass size=8x8\n#pragma se pass fps=3"}) {
 			var errors = errors("main.frag",
