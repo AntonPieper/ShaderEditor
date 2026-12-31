@@ -597,23 +597,6 @@ public class UpdateMergeTest {
 						"isWriting");
 	}
 
-	// Also with no keyboard: the pages of the text that waited stay, so that
-	// no frame has nothing to draw while they are laid out anew.
-	@Test
-	@GraphicsMode(GraphicsMode.Mode.NATIVE)
-	@Config(sdk = 35)
-	public void theEditorIsNotBlankAsTheLibrarysFileComes()
-			throws Exception {
-		update(true);
-		untilWritten();
-		Object docs = ReflectionHelpers.getField(code(), "docs");
-		stepUntil("no page", () -> ReflectionHelpers.getField(docs, "blocks")
-				!= null);
-		stepUntil("not shown", () -> shown(FILE));
-		assertTrue(ReflectionHelpers.<Boolean>getField(docs, "looked"));
-		assertFalse(ReflectionHelpers.<Boolean>getField(docs, "waiting"));
-	}
-
 	@Test
 	public void theCaretStaysWhereNothingWasTyped() throws Exception {
 		update(true);

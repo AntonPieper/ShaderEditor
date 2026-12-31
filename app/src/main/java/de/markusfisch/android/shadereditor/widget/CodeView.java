@@ -851,8 +851,7 @@ public class CodeView extends View {
 
 	private void take(@NonNull Document document, @NonNull LineStyles styles,
 			@Nullable LineMarks marks, boolean again) {
-		boolean same = !again && this.document != null && sameText(document);
-		boolean goesOn = same && goesOn(document);
+		boolean goesOn = !again && goesOn(document);
 		if (goesOn) {
 			for (CodeInputConnection connection : connections) {
 				connection.move(document);
@@ -886,9 +885,7 @@ public class CodeView extends View {
 		commands.setRows(styles.syntax().wraps() ? rows : null);
 		commands.setPages(writesDocs && !styles.syntax().wraps() ? pages
 				: null);
-		// Also with no keyboard: else nothing is drawn while its pages are
-		// laid out anew.
-		docs.setDocument(document, styles.syntax(), marks, same);
+		docs.setDocument(document, styles.syntax(), marks, goesOn);
 		row = Row.NONE;
 		said = null;
 		fixPressed = -1;
@@ -920,12 +917,8 @@ public class CodeView extends View {
 	// anew, it would lose the keys on their way to the connection before.
 	private boolean goesOn(Document next) {
 		return !connections.isEmpty() && !dropped &&
-				!document.isReadOnly() && !next.isReadOnly();
-	}
-
-	// With the same selection: nothing one looks at is elsewhere.
-	private boolean sameText(Document next) {
-		return next.selection().equals(document.selection()) &&
+				!document.isReadOnly() && !next.isReadOnly() &&
+				next.selection().equals(document.selection()) &&
 				next.text().length() == document.text().length() &&
 				next.text().toString().equals(document.text().toString());
 	}

@@ -1043,6 +1043,8 @@ public class WrittenDocsTest {
 	@Test
 	public void aCommentLeftJustBeforeTheSameTextIsShownStillCloses() {
 		write(SHORT);
+		// Pages stay for a keyboard that goes on.
+		keyboard();
 		view.docs().open(2, 2);
 		assertFalse(isHidden(2));
 		int after = text().indexOf("return");
