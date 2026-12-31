@@ -76,17 +76,11 @@ public final class CommunityShaders {
 		Locator at = new Locator(Kind.COMMUNITY, sum + "/" + shader.id());
 		String id = sessions.find(at);
 		boolean there = id != null;
-		// Under an id it had, or as builds before kept it: under the
-		// checksum and the file that runs, which the same ZIP of somebody
-		// else has too, so whose it was decides.
-		List<String> earlier = new ArrayList<>(shader.was());
-		earlier.add(entry.toString());
-		for (String key : earlier) {
+		// Under an id it had.
+		for (String was : shader.was()) {
 			String before = id == null ? sessions.find(new Locator(
-					Kind.COMMUNITY, sum + "/" + key)) : null;
-			Recent recent = before != null ? sessions.recent(before) : null;
-			if (recent != null && (recent.location().equals(shader.id()) ||
-					shader.was().contains(recent.location())) &&
+					Kind.COMMUNITY, sum + "/" + was)) : null;
+			if (before != null && sessions.recent(before) != null &&
 					sessions.relocate(before, at)) {
 				id = before;
 				there = true;

@@ -226,7 +226,7 @@ public class LibraryRemoveTest {
 		File snapshots = new File(activity.getFilesDir(), "wallpaper");
 		assertTrue(new File(snapshots, "1").mkdirs());
 		Files.write(new File(snapshots, "current").toPath(),
-				"1\n1\nmain.frag\nSun/lib/noise/try.frag\n\n0\n1\n"
+				"1\n1\nmain.frag\nSun/lib/noise/try.frag\n\n0\n1\n1\n"
 						.getBytes(StandardCharsets.UTF_8));
 		Shadows.shadowOf((Application) activity.getApplicationContext())
 				.grantPermissions("android.permission.SET_WALLPAPER_COMPONENT");

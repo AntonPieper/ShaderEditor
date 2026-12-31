@@ -90,7 +90,7 @@ public class RenameKeepsMarkTest {
 			File snapshots = new File(activity.getFilesDir(), "wallpaper");
 			assertTrue(new File(snapshots, "1").mkdirs());
 			Files.write(new File(snapshots, "current").toPath(),
-					"1\n1\nmain.frag\nfx/Glow.frag\n\n0\n1\n"
+					"1\n1\nmain.frag\nfx/Glow.frag\n\n0\n1\n1\n"
 							.getBytes(StandardCharsets.UTF_8));
 		}
 		Shadows.shadowOf((Application) activity.getApplicationContext())

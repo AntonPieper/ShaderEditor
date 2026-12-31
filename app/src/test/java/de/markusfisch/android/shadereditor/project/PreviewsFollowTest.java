@@ -9,9 +9,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import java.io.DataOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.lang.reflect.Method;
@@ -116,27 +114,6 @@ public class PreviewsFollowTest {
 		}
 		assertTrue(previews.put(path("b.frag"), "r", PNG));
 		assertArrayEquals(PNG, previews.get(path("b.frag")).png());
-	}
-
-	// Kept by a version that wrote no length.
-	@Test
-	public void aPictureOfAnEarlierVersionIsShownAndFollows()
-			throws IOException {
-		Previews previews = previews();
-		previews.put(path("a.frag"), "r", PNG);
-		File file = new File(temp.getRoot(), "previews").listFiles()[0];
-		try (DataOutputStream out = new DataOutputStream(
-				new FileOutputStream(file))) {
-			out.writeInt(0x53455032);
-			out.writeUTF("a.frag");
-			out.writeUTF("r");
-			out.write(Pictures.png(4));
-		}
-		assertArrayEquals(Pictures.png(4),
-				previews.get(path("a.frag")).png());
-		assertTrue(previews.follow(move("a.frag", "b.frag")));
-		assertArrayEquals(Pictures.png(4),
-				previews.get(path("b.frag")).png());
 	}
 
 	// A file that went without the app knowing left its picture, and a

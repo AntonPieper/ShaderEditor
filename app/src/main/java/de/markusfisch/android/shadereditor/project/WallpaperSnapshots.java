@@ -123,7 +123,7 @@ public final class WallpaperSnapshots {
 		String[] lines = bytes != null
 				? new String(bytes, StandardCharsets.UTF_8).split("\n", -1)
 				: new String[0];
-		if (lines.length < 4) {
+		if (lines.length < 9) {
 			return null;
 		}
 		File folder = new File(root, lines[0]);
@@ -142,15 +142,8 @@ public final class WallpaperSnapshots {
 						origin != null && origin.isSuccess()
 								? origin.value()
 								: null,
-						// Written since a file of another folder could be set; a snapshot from
-						// before has none.
-						lines.length > 5 && !lines[4].isEmpty()
-								? lines[4]
-								: null,
-						// Since the most frames a second are kept; none before.
-						lines.length > 6 ? limit(lines[5]) : 0,
-						lines.length > 7 ? speed(lines[6]) : 1f,
-						lines.length > 8 ? lines[7] : lines[0])
+						lines[4].isEmpty() ? null : lines[4],
+						limit(lines[5]), speed(lines[6]), lines[7])
 				: null;
 	}
 

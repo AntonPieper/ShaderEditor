@@ -337,7 +337,7 @@ public class DeleteAsksTest {
 		File snapshots = new File(app.getFilesDir(), "wallpaper");
 		new File(snapshots, "1").mkdirs();
 		java.nio.file.Files.write(new File(snapshots, "current").toPath(),
-				"1\n1\nmain.frag\nSun/wall.frag\n\n0\n1\n"
+				"1\n1\nmain.frag\nSun/wall.frag\n\n0\n1\n1\n"
 						.getBytes(StandardCharsets.UTF_8));
 		Shadows.shadowOf(app).grantPermissions(
 				"android.permission.SET_WALLPAPER_COMPONENT");

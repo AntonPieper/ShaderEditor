@@ -75,8 +75,7 @@ public final class Explore {
 
 	/**
 	 * Level as it is shown: a level of the examples' files, as they are
-	 * named in places and in levels kept by an older version, lies in
-	 * their place.
+	 * named in places, lies in their place.
 	 */
 	public static Level shown(Level level, String examples) {
 		String path = level.path();
@@ -87,24 +86,15 @@ public final class Explore {
 	}
 
 	/**
-	 * Where a shader of somebody else comes back to, kept as back. An
-	 * older version kept the subject among the examples, which do not list
-	 * it: it lies in that subject of Community. Else back where it lists
-	 * it, or null.
+	 * Where a shader of somebody else comes back to, kept as back, or null:
+	 * the examples do not list it.
 	 */
 	public static Level listsOthers(Level back, String examples) {
 		if (back == null || examples == null ||
 				!examples.equals(back.key())) {
 			return back;
 		}
-		String path = shown(back, examples).path();
-		if (COMMUNITY.equals(place(path))) {
-			return back;
-		}
-		String subject = below(path);
-		return SUBJECTS.contains(subject)
-				? Level.folder(examples, COMMUNITY + "/" + subject)
-				: null;
+		return COMMUNITY.equals(place(back.path())) ? back : null;
 	}
 
 	/**

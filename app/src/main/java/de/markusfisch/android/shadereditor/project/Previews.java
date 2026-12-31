@@ -80,9 +80,6 @@ public final class Previews implements PictureStore.Follower {
 	public static final String NOT_CAPTURED = "bundled";
 
 	private static final int MAGIC = 0x53455033;
-	// As earlier versions wrote them, forced to disk and without the
-	// length of the picture.
-	private static final int UNSIZED = 0x53455032;
 	private static final String SUFFIX = ".preview";
 	// In the folder once no picture in it is a blank one.
 	private static final String SETTLED = "settled";
@@ -206,18 +203,15 @@ public final class Previews implements PictureStore.Follower {
 		try (DataInputStream in = new DataInputStream(
 				new FileInputStream(file))) {
 			// A file named alike that is of another path is not shown.
-			int magic = in.readInt();
-			if (magic != MAGIC && magic != UNSIZED ||
+			if (in.readInt() != MAGIC ||
 					!in.readUTF().equals(path.toString())) {
 				return null;
 			}
 			String revision = in.readUTF();
-			int length = magic == MAGIC ? in.readInt() : -1;
+			int length = in.readInt();
 			byte[] png = StateFile.read(in, file.length());
 			// One cut short is none, and so made again.
-			return length < 0 || length == png.length
-					? new Picture(png, revision)
-					: null;
+			return length == png.length ? new Picture(png, revision) : null;
 		} catch (IOException e) {
 			return null;
 		}
@@ -346,8 +340,7 @@ public final class Previews implements PictureStore.Follower {
 	private static ProjectPath path(File file) {
 		try (DataInputStream in = new DataInputStream(
 				new BufferedInputStream(new FileInputStream(file), 256))) {
-			int magic = in.readInt();
-			if (magic != MAGIC && magic != UNSIZED) {
+			if (in.readInt() != MAGIC) {
 				return null;
 			}
 			ProjectParseResult<ProjectPath> path =

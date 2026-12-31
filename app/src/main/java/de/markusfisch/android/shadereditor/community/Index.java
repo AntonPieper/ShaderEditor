@@ -157,8 +157,7 @@ public final class Index {
 
 	/**
 	 * all.json: the shaders are rows whose columns its "fields" name; the
-	 * three of a ZIP stand in the row itself. One of before there were
-	 * libraries has none.
+	 * three of a ZIP stand in the row itself.
 	 */
 	public static Listed all(String text, URI site)
 			throws Unreadable {
@@ -277,20 +276,6 @@ public final class Index {
 			return Json.parse(new String(bytes, StandardCharsets.UTF_8))
 					instanceof Map<?, ?> file &&
 					(!table || file.containsKey("fields"));
-		} catch (Json.Malformed e) {
-			return false;
-		}
-	}
-
-	/**
-	 * Whether a table says which file of each shader runs: one of before
-	 * the site said it is one to ask for again.
-	 */
-	static boolean saysEntry(byte[] bytes) {
-		try {
-			return Json.parse(new String(bytes, StandardCharsets.UTF_8))
-					instanceof Map<?, ?> file &&
-					list(file.get("fields")).contains("entry");
 		} catch (Json.Malformed e) {
 			return false;
 		}
@@ -486,8 +471,7 @@ public final class Index {
 				clean(text(e.get("entry")), ENTRY), tags(e));
 	}
 
-	// Each a word, which starts with a letter or digit; a list of before
-	// the site had them has none.
+	// Each a word, which starts with a letter or digit.
 	private static List<String> tags(Map<?, ?> e) {
 		Set<String> tags = new LinkedHashSet<>();
 		for (Object t : list(e.get("tags"))) {
