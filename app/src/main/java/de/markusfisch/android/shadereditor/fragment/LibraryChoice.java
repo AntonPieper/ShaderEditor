@@ -69,13 +69,24 @@ final class LibraryChoice {
 		long id = ShaderEditorApp.preferences.getWallpaperShader();
 		READING.execute(() -> {
 			Projects projects = projects(context);
-			// What a copy differs in is told on the queue of the projects.
-			projects.onLibrary(library -> summary(context, projects, key, id),
-					problem -> null, said -> {
-						if (fragment.isAdded()) {
-							preference.setSummary(said);
-						}
-					});
+			String said = summary(context, projects, key, id);
+			MAIN.post(() -> {
+				if (fragment.isAdded()) {
+					preference.setSummary(said);
+				}
+			});
+			// Only a copy of its own can be behind. That is told on the queue
+			// of the projects, which no row waits for.
+			if (isScreensaver(key) && projects.screensaver().current() != null) {
+				projects.onLibrary(library -> isBehind(projects),
+						problem -> false, behind -> {
+							if (behind && fragment.isAdded()) {
+								preference.setSummary(context.getString(
+										R.string.screensaver_changed_since,
+										said));
+							}
+						});
+			}
 		});
 	}
 
@@ -84,13 +95,9 @@ final class LibraryChoice {
 	private static String summary(@NonNull Context context,
 			@NonNull Projects projects, @NonNull String key, long id) {
 		String name = name(context, projects, key, id);
-		boolean screensaver = isScreensaver(key);
 		if (name != null) {
-			return screensaver && isBehind(projects)
-					? context.getString(R.string.screensaver_changed_since,
-							name)
-					: name;
-		} else if (!screensaver) {
+			return name;
+		} else if (!isScreensaver(key)) {
 			return context.getString(R.string.no_shader_selected);
 		}
 		String wallpaper = name(context, projects,

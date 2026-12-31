@@ -40,6 +40,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -171,6 +172,29 @@ public class ScreensaverSettingsTest {
 		choices(1);
 		choose(1);
 		summary("screensaver_shader", "Sunrise.frag");
+	}
+
+	// The queue does something long, as an import or a backup.
+	@Test
+	public void noRowWaitsForTheQueue() throws IOException {
+		wallpaper("Silk.frag");
+		var gate = new CountDownLatch(1);
+		projects().onLibrary(library -> {
+			try {
+				gate.await();
+			} catch (InterruptedException e) {
+				// Goes on.
+			}
+			return null;
+		}, problem -> null, done -> {
+		});
+		try {
+			open();
+			summary("shader", "Silk.frag");
+			summary("screensaver_shader", same("Silk.frag"));
+		} finally {
+			gate.countDown();
+		}
 	}
 
 	@Test
