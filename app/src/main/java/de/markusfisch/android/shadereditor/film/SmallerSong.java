@@ -14,6 +14,7 @@ import androidx.annotation.WorkerThread;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
@@ -152,6 +153,9 @@ public record SmallerSong(@NonNull Uri uri, @NonNull String name, long micros,
 				song.close();
 			}
 			signal.throwIfCanceled();
+			try (var file = new RandomAccessFile(folder.making(), "rw")) {
+				forgetTimes(file, file.length());
+			}
 			kept = folder.keep();
 			if (!kept) {
 				throw new IOException("not renamed");
@@ -169,6 +173,37 @@ public record SmallerSong(@NonNull Uri uri, @NonNull String name, long micros,
 			if (!kept) {
 				folder.remove();
 			}
+		}
+	}
+
+	// The muxer writes the second of the making into the file's boxes;
+	// without it the same song is the same file, and is not copied twice.
+	private static void forgetTimes(@NonNull RandomAccessFile file, long end)
+			throws IOException {
+		long at;
+		while ((at = file.getFilePointer()) + 8 <= end) {
+			long size = file.readInt() & 0xffffffffL;
+			int name = file.readInt();
+			if (size == 1) {
+				size = file.readLong();
+			}
+			if (size < 8 || size > end - at) {
+				return;
+			}
+			switch (name) {
+				// moov, trak, mdia
+				case 0x6d6f6f76, 0x7472616b, 0x6d646961 ->
+						forgetTimes(file, at + size);
+				// mvhd, tkhd, mdhd: made and changed after version and flags
+				case 0x6d766864, 0x746b6864, 0x6d646864 -> {
+					int version = file.read();
+					file.seek(at + 12);
+					file.write(new byte[version == 1 ? 16 : 8]);
+				}
+				default -> {
+				}
+			}
+			file.seek(at + size);
 		}
 	}
 

@@ -892,7 +892,12 @@
 	<string name="song_new_rationale">%1$s spielt eine Datei von diesem Handy</string>
 	<string name="song_reading">Das Lied wird geholt…</string>
 	<string name="song_large">%1$s ist zu groß</string>
-	<string name="song_large_why">Es hat %1$s MB, höchstens %2$s MB passen in einen Shader.</string>
+	<string name="song_large_why">Es hat %1$s MB, höchstens %2$s MB passen in einen Shader. Verkleinert hat es %3$s MB und klingt fast gleich.</string>
+	<string name="song_large_unsaid_why">Es hat mehr als %2$s MB, mehr passt nicht in einen Shader. Verkleinert hat es %3$s MB und klingt fast gleich.</string>
+	<string name="song_make_smaller">Verkleinern</string>
+	<string name="song_first_minutes">Die ersten %1$s Minuten nehmen</string>
+	<string name="song_making">Wird verkleinert…</string>
+	<string name="song_taking">Die ersten %1$s Minuten werden genommen…</string>
 	<string name="song_long">%1$s ist zu lang</string>
 	<string name="song_long_why">Es dauert %1$s, höchstens %2$s Minuten passen in einen Shader.</string>
 	<string name="song_no_sound">Dieses Handy kann %1$s nicht abspielen</string>
