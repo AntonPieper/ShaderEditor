@@ -56,7 +56,7 @@
 			android:orientation="vertical"
 			android:paddingHorizontal="@dimen/se_margin_sheet">
 
-			<com.google.android.material.slider.Slider
+			<de.markusfisch.android.shadereditor.widget.SpokenSlider
 				android:id="@+id/go_back_knob"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"

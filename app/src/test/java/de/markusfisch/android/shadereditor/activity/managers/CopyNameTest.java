@@ -33,7 +33,7 @@ public class CopyNameTest {
 				"drawer"), "folderActions");
 		((FolderActions) folders).saveCopyOf(world.file().getProject().id(),
 				world.file().getProject(),
-				ProjectPath.of("Grey/main.frag"), false);
+				ProjectPath.of("Grey/main.frag"));
 		world.work();
 		File copy = new File(world.library, "Grey/main Kopie.frag");
 		Screens.until("the copy", copy::exists);
@@ -51,7 +51,7 @@ public class CopyNameTest {
 		FolderActions folders = (FolderActions) StateWorld.field(
 				StateWorld.field(world.library(), "drawer"), "folderActions");
 		folders.saveCopyOf(world.file().getProject().id(),
-				world.file().getProject(), ProjectPath.of("glow"), false);
+				world.file().getProject(), ProjectPath.of("glow"));
 		File copy = new File(world.library, "glow copy");
 		File main = new File(copy, "main.frag");
 		// The changed line is saved after a pause.
@@ -127,7 +127,7 @@ public class CopyNameTest {
 		FolderActions folders = (FolderActions) StateWorld.field(
 				StateWorld.field(world.library(), "drawer"), "folderActions");
 		folders.saveCopyOf(world.file().getProject().id(),
-				world.file().getProject(), ProjectPath.of(folder), false);
+				world.file().getProject(), ProjectPath.of(folder));
 	}
 
 	private static String read(File file) {

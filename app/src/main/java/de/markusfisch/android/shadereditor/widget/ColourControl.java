@@ -67,7 +67,7 @@ public final class ColourControl extends LinearLayout {
 			label.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
 			label.setPadding(0, Math.round(8 * density), 0, 0);
 			parts.addView(label);
-			Slider slider = new Slider(context);
+			SpokenSlider slider = new SpokenSlider(context);
 			slider.setValueTo(i == 0 ? 360 : 1);
 			slider.setLabelBehavior(LabelFormatter.LABEL_GONE);
 			slider.setTrackStopIndicatorSize(0);
@@ -76,7 +76,7 @@ public final class ColourControl extends LinearLayout {
 					.format(v / max));
 			say(slider, name + ", " + part, max);
 			slider.addOnChangeListener((s, v, fromUser) -> {
-				say(s, name + ", " + part, max);
+				say(slider, name + ", " + part, max);
 				if (fromUser) {
 					listener.onColour(rgb(), !dragging);
 				}
@@ -105,12 +105,10 @@ public final class ColourControl extends LinearLayout {
 		});
 	}
 
-	// The whole of it, as a state: TalkBack reads that before a name.
-	private static void say(@NonNull Slider slider, @NonNull String name,
-			float max) {
-		ViewCompat.setStateDescription(slider, name + ", " +
-				NumberFormat.getPercentInstance().format(
-						slider.getValue() / max));
+	private static void say(@NonNull SpokenSlider slider,
+			@NonNull String name, float max) {
+		slider.say(name + ", " + NumberFormat.getPercentInstance().format(
+				slider.getValue() / max), name);
 	}
 
 	// Colour, Strength and Brightness show, and the swatch says so.

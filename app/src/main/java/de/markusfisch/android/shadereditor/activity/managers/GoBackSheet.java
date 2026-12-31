@@ -17,7 +17,6 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.view.ViewCompat;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
@@ -41,6 +40,7 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.Keep;
+import de.markusfisch.android.shadereditor.widget.SpokenSlider;
 
 /**
  * The sheet "go back": a knob over the last seconds, under it the earlier
@@ -89,7 +89,7 @@ final class GoBackSheet {
 	private final Executor worker;
 	private final BottomSheetDialog dialog;
 	private final TextView shownWhen;
-	private final Slider knob;
+	private final SpokenSlider knob;
 	private final View confirm;
 	private final ColorStateList knobColour;
 	private final ColorStateList trackColour;
@@ -364,8 +364,10 @@ final class GoBackSheet {
 		String said = ofKnob ? placeSaid(chosen) : times.get(~chosen);
 		shownWhen.setText(said);
 		// The one that is chosen has the accent, the others none.
-		ViewCompat.setStateDescription(knob, ofKnob ? said
-				: context.getString(R.string.go_back_knob_rests));
+		String name = context.getString(R.string.go_back_knob);
+		String rests = context.getString(R.string.go_back_knob_rests);
+		knob.say(ofKnob ? said : rests,
+				ofKnob ? name : name + ", " + rests);
 		knob.setThumbTintList(ofKnob ? knobColour : ColorStateList.valueOf(
 				MaterialColors.getColor(knob,
 						com.google.android.material.R.attr.colorOutline)));

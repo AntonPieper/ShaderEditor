@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -12,6 +13,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.slider.Slider;
@@ -87,6 +89,34 @@ public class GoBackSheetTest {
 		assertEquals(List.of("seconds 3"), went);
 		assertFalse(sheet.isShowing());
 		assertFalse(ended);
+	}
+
+	// Before Android 11 a state description is not read, so the thumb says
+	// name and time otherwise.
+	@Test
+	@Config(sdk = {23, 35})
+	public void theKnobSaysItsNameAndTime() {
+		var sheet = show(way(120, List.of(earlier(1, 60_000, 0, false))));
+		Slider knob = sheet.findViewById(R.id.go_back_knob);
+		String name = sheet.getContext().getString(R.string.go_back_knob);
+		knob.setValue(40);
+		String said = said(knob);
+		assertTrue(said, said.contains("min"));
+		// From Android 11 on the state is the time alone, as before.
+		assertEquals(said, Build.VERSION.SDK_INT < Build.VERSION_CODES.R,
+				said.contains(name));
+		ViewGroup row = sheet.findViewById(R.id.go_back_pictures);
+		row.getChildAt(0).performClick();
+		said = said(knob);
+		assertTrue(said, said.contains("not chosen"));
+	}
+
+	private static String said(Slider slider) {
+		var node = slider.getAccessibilityNodeProvider()
+				.createAccessibilityNodeInfo(0);
+		return String.valueOf(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+				? AccessibilityNodeInfoCompat.wrap(node).getStateDescription()
+				: node.getContentDescription());
 	}
 
 	// Seconds and neighbours are told apart up to ten minutes, and the header
