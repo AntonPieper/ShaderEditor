@@ -1451,9 +1451,9 @@ public final class LibraryScreen implements ShaderScreen {
 		// A shader that was not moved is copied into the library.
 		if (open == shaderManager &&
 				open.can(OpenItem.Action.SAVE_COPY)) {
-			libraryAdd.add(shaderManager.getTitle(),
+			libraryAdd.addCopy(shaderManager.getTitle(),
 					editorFragment.getText(),
-					shaderManager.getQuality(), null);
+					shaderManager.getQuality());
 			return;
 		}
 		open.saveCopy();
