@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -31,10 +32,14 @@ import org.robolectric.shadows.ShadowContentResolver;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.zip.CRC32;
 
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.opengl.ImageOrientation;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
@@ -109,7 +114,7 @@ public class PhotoTest {
 	}
 
 	@Test
-	public void whatFitsIsCopiedByteForByteAndOnce() throws Exception {
+	public void whatFitsAndSaysNothingPrivateIsCopiedAsItIsAndOnce() throws Exception {
 		byte[] jpeg = turned(file(blocks(), Bitmap.CompressFormat.JPEG), 6);
 		try (Photo photo = open("Beach.JPG", jpeg)) {
 			Photo.Plan plan = photo.plan(Photo.Wish.WHOLE, GPU);
@@ -121,6 +126,121 @@ public class PhotoTest {
 					.read(path)).bytes());
 			assertEquals(1, new java.io.File(folder.getRoot(), "textures")
 					.list().length);
+		}
+	}
+
+	private static byte[] join(byte[]... parts) {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		for (byte[] part : parts) {
+			out.write(part, 0, part.length);
+		}
+		return out.toByteArray();
+	}
+
+	private static byte[] segment(int marker, String data) {
+		byte[] bytes = data.getBytes(StandardCharsets.ISO_8859_1);
+		return join(new byte[]{(byte) 0xff, (byte) marker,
+				(byte) (bytes.length + 2 >> 8), (byte) (bytes.length + 2)},
+				bytes);
+	}
+
+	private static byte[] chunk(String type, byte[] data) {
+		byte[] body = join(type.getBytes(StandardCharsets.ISO_8859_1), data);
+		CRC32 crc = new CRC32();
+		crc.update(body);
+		return join(ByteBuffer.allocate(4).putInt(data.length).array(), body,
+				ByteBuffer.allocate(4).putInt((int) crc.getValue()).array());
+	}
+
+	// What add writes for bytes, as Latin 1.
+	private String added(String name, byte[] bytes, boolean copied)
+			throws IOException {
+		try (Photo photo = open(name, bytes)) {
+			Photo.Plan plan = photo.plan(Photo.Wish.WHOLE, GPU);
+			assertEquals(copied, plan.copied());
+			ProjectPath path = photo.add(plan, store(), cancel);
+			assertEquals(path, photo.add(plan, store(), cancel));
+			return latin(((ProjectFiles.Content) store().read(path)).bytes());
+		}
+	}
+
+	private static String latin(byte[] bytes) {
+		return new String(bytes, StandardCharsets.ISO_8859_1);
+	}
+
+	private static void assertSamePixels(byte[] expected, String actual) {
+		byte[] bytes = actual.getBytes(StandardCharsets.ISO_8859_1);
+		assertTrue(BitmapFactory.decodeByteArray(expected, 0,
+				expected.length).sameAs(BitmapFactory.decodeByteArray(bytes, 0,
+				bytes.length)));
+	}
+
+	@Test
+	public void aCopiedJpegLosesItsPrivateData() throws Exception {
+		byte[] plain = file(blocks(), Bitmap.CompressFormat.JPEG);
+		byte[] rest = Arrays.copyOfRange(plain, 2, plain.length);
+		byte[] start = {(byte) 0xff, (byte) 0xd8};
+		// The turn, then a place and a thumbnail in the same segment.
+		String turn = latin(turned(plain, 6)).substring(6, 38);
+		byte[] exif = segment(0xe1, turn + "GPS 52.5 13.4" +
+				latin(plain));
+		byte[] profile = segment(0xe2, "ICC_PROFILE\0\1\1secret of colour");
+		byte[] shot = join(start, exif,
+				segment(0xe1, "http://ns.adobe.com/xap/1.0/\0XMP"),
+				profile, segment(0xe2, "MPF\0index"),
+				segment(0xed, "Photoshop 3.0\0IPTC"),
+				segment(0xfe, "a comment"), rest,
+				"ftypmp42 the film".getBytes(StandardCharsets.ISO_8859_1));
+		String made = added("Beach.jpg", shot, true);
+		// Nothing but the turn and the profile are left beside it.
+		assertEquals(latin(join(start, segment(0xe1, turn), profile, rest)),
+				made);
+		assertEquals(6, ImageOrientation.of(made.getBytes(
+				StandardCharsets.ISO_8859_1)));
+		assertSamePixels(plain, made);
+	}
+
+	@Test
+	public void aJpegOfSeveralScansIsKeptToItsEnd() throws Exception {
+		// Pixels with a stuffed 0xff and a restart in them, then a table
+		// and another scan.
+		String scan = "\377\332\0\2ab\377\0c\377\320d";
+		String whole = "\377\330" + scan + "\377\304\0\3x" + scan +
+				"\377\331";
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		CleanPicture.of((whole + "film").getBytes(
+				StandardCharsets.ISO_8859_1)).writeTo(out);
+		assertEquals(whole, latin(out.toByteArray()));
+	}
+
+	@Test
+	public void aCopiedPngLosesItsPrivateData() throws Exception {
+		byte[] plain = file(blocks(), Bitmap.CompressFormat.PNG);
+		byte[] head = Arrays.copyOf(plain, 33);
+		byte[] rest = Arrays.copyOfRange(plain, 33, plain.length);
+		byte[] text = "Place 52.5 13.4".getBytes(StandardCharsets.ISO_8859_1);
+		byte[] turn = turned(file(blocks(), Bitmap.CompressFormat.JPEG), 6);
+		byte[] tiff = Arrays.copyOfRange(turn, 12, 38);
+		byte[] gamma = chunk("gAMA", new byte[]{0, 0, (byte) 0xb1, (byte) 0x8f});
+		String made = added("Beach.png", join(head,
+				chunk("eXIf", join(tiff, text)), chunk("tEXt", text),
+				chunk("iTXt", text), chunk("zTXt", text),
+				chunk("tIME", new byte[7]), gamma, rest, text), true);
+		assertEquals(latin(join(head, chunk("eXIf", tiff), gamma, rest)),
+				made);
+	}
+
+	@Test
+	public void aDamagedPictureIsWrittenAnew() throws Exception {
+		byte[] jpeg = turned(file(blocks(), Bitmap.CompressFormat.JPEG), 6);
+		byte[] cut = Arrays.copyOf(jpeg, jpeg.length - 6);
+		assertFalse(added("Beach.jpg", join(Arrays.copyOf(cut, 2),
+				segment(0xe1, "GPS 52.5"), Arrays.copyOfRange(cut, 2,
+				cut.length)), false).contains("GPS"));
+		byte[] png = file(blocks(), Bitmap.CompressFormat.PNG);
+		assertNull(CleanPicture.of(Arrays.copyOf(png, png.length - 1)));
+		for (int length = 0; length < jpeg.length; ++length) {
+			assertNull(CleanPicture.of(Arrays.copyOf(jpeg, length)));
 		}
 	}
 

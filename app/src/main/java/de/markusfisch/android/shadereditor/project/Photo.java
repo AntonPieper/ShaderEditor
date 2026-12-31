@@ -30,8 +30,9 @@ import de.markusfisch.android.shadereditor.project.ProjectStore.Refusal;
  * becomes is told by {@link #plan} before any of it is decoded, and
  * {@link #add} writes it. It is read from its app once, into the cache,
  * where it stays until {@link #close}. A JPEG or PNG that fits is copied
- * byte for byte, its Exif turn with it, as a shader's texture is turned
- * by that; else its pixels are written anew, a JPEG's as a JPEG, since
+ * without its private data ({@link CleanPicture}), its Exif turn with
+ * it, as a shader's texture is turned by that; one that is damaged, and
+ * any other, gets its pixels written anew, a JPEG's as a JPEG, since
  * it has lost what a PNG of several times its size would keep, any
  * other's as a PNG. Everything here reads files: use it off the main
  * thread. What fails is an IOException that
@@ -57,7 +58,7 @@ public final class Photo implements Closeable {
 	 * @param width   of the file written
 	 * @param height  of the file written
 	 * @param shrinks the limits allow no more than a smaller one
-	 * @param copied  the file is the picture's own, byte for byte
+	 * @param copied  the pixels are the picture's own bytes
 	 */
 	public record Plan(@NonNull Rect cut, boolean around, int width,
 			int height, boolean shrinks, boolean copied) {
@@ -139,9 +140,15 @@ public final class Photo implements Closeable {
 		}
 		byte[] bytes = bytes(file);
 		String format = FileKind.picture(bytes);
-		kept = format != null;
 		jpeg = "JPEG".equals(format);
 		orientation = ImageOrientation.of(bytes);
+		CleanPicture clean = CleanPicture.of(bytes);
+		kept = clean != null;
+		if (kept) {
+			try (OutputStream out = new FileOutputStream(file)) {
+				clean.writeTo(out);
+			}
+		}
 		boolean swap = ImageOrientation.swapsAxes(orientation);
 		width = swap ? storedHeight : storedWidth;
 		height = swap ? storedWidth : storedHeight;
