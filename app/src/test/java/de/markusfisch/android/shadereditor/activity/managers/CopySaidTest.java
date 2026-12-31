@@ -8,6 +8,7 @@ import android.widget.TextView;
 
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -16,14 +17,17 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -34,6 +38,9 @@ import de.markusfisch.android.shadereditor.widget.Message;
 @Config(sdk = 35, qualifiers = "w411dp-h891dp-xhdpi")
 public class CopySaidTest extends DrawerOnScreen {
 	private static final String SHADER = "void main() {}\n";
+
+	// Holds the projects' queue while closed.
+	private CountDownLatch gate = new CountDownLatch(0);
 
 	@Test
 	public void theOpenShadersCopyIsSaid() throws IOException {
@@ -47,34 +54,104 @@ public class CopySaidTest extends DrawerOnScreen {
 
 	// The screen made again while the copy is written says it.
 	@Test
-	public void aCopyWrittenAcrossATurnIsSaid() throws Exception {
+	public void aCopyWrittenAcrossATurnIsSaid() throws IOException {
 		start();
 		ProjectPath example = openExample();
-		Object world = ReflectionHelpers.getField(screen, "screen");
-		Object add = ReflectionHelpers.getField(world, "libraryAdd");
-		CountDownLatch gate = new CountDownLatch(1);
-		((ShaderScreen) world).saveCopy();
-		Screens.until("the copy under way", () -> {
-			if (!ReflectionHelpers.<Boolean>getField(add, "copying")) {
-				return false;
+		Object add = libraryAdd();
+
+		ReflectionHelpers.<ShaderScreen>getField(screen, "screen").saveCopy();
+		untilHeld("the copy asked for", () -> copying(add));
+		turn();
+		gate.countDown();
+
+		awaitSaid("Copy saved: " + nameOf(example));
+		awaitCopyOpen();
+	}
+
+	// Nor is it lost when the screen is made again once it is written, before
+	// it is shown.
+	@Test
+	public void aTurnBeforeTheCopyIsShownStillOpensIt() throws IOException {
+		start();
+		ProjectPath example = openExample();
+		Object add = libraryAdd();
+
+		ReflectionHelpers.<ShaderScreen>getField(screen, "screen").saveCopy();
+		untilHeld("the copy asked for", () -> copying(add));
+		untilHeld("the copy written", () -> !copying(add));
+		turn();
+		gate.countDown();
+
+		// What was said, the screen before this one said.
+		awaitCopyOpen();
+	}
+
+	// Nor when the screen is made again while the copy's file is loaded.
+	@Test
+	public void aTurnWhileTheCopyIsLoadedStillOpensIt() throws IOException {
+		start();
+		ProjectPath example = openExample();
+		String key = new Projects(screen).libraryKey();
+
+		ReflectionHelpers.<ShaderScreen>getField(screen, "screen").saveCopy();
+		// The library's project takes the copy as what runs, then loads it.
+		ProjectPath copy = ProjectPath.of(nameOf(example) + "/main.frag");
+		untilHeld("the copy to run", () -> {
+			OpenProject library = ReflectionHelpers.<Map<String, OpenProject>>
+					getField(ReflectionHelpers.<Object>getStaticField(
+							Projects.class, "live"), "live").get(key);
+			return library != null && copy.equals(library.running());
+		});
+		turn();
+		gate.countDown();
+
+		awaitCopyOpen();
+	}
+
+	// Run one message at a time until done, with the projects' queue held
+	// behind what it has before each: what the last message asks of that
+	// queue, as to write the copy or to show it, waits for the gate.
+	private void untilHeld(String what, BooleanSupplier done) {
+		Screens.untilJust(what, () -> {
+			if (done.getAsBoolean()) {
+				return true;
 			}
-			// Its last step queues behind this.
+			gate.countDown();
+			CountDownLatch next = new CountDownLatch(1);
 			ReflectionHelpers.<Executor>getStaticField(Projects.class, "QUEUE")
 					.execute(() -> {
 						try {
-							gate.await();
+							next.await();
 						} catch (InterruptedException e) {
 							throw new AssertionError(e);
 						}
 					});
-			return true;
+			gate = next;
+			return false;
 		});
+	}
 
+	// Also for a test that failed: its end waits for the queue.
+	@After
+	public void openGate() {
+		gate.countDown();
+	}
+
+	private Object libraryAdd() {
+		return ReflectionHelpers.getField(ReflectionHelpers
+				.<Object>getField(screen, "screen"), "libraryAdd");
+	}
+
+	private static boolean copying(Object add) {
+		return ReflectionHelpers.getField(add, "copying");
+	}
+
+	private void turn() {
 		controller.recreate();
 		screen = controller.get();
-		gate.countDown();
+	}
 
-		awaitSaid("Copy saved: " + nameOf(example));
+	private void awaitCopyOpen() {
 		Screens.until("the copy open", () -> {
 			work();
 			return ReflectionHelpers.getField(ReflectionHelpers
