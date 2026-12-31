@@ -29,6 +29,8 @@ final class CleanPicture {
 	private final byte[] bytes;
 	// From and to, in their order.
 	private final List<int[]> kept = new ArrayList<>();
+	/** Whether it has one channel, apart from alpha. */
+	boolean gray;
 
 	private CleanPicture(byte[] bytes) {
 		this.bytes = bytes;
@@ -43,8 +45,8 @@ final class CleanPicture {
 				"PNG".equals(format) && picture.png() ? picture : null;
 	}
 
-	void writeTo(@NonNull OutputStream out) throws IOException {
-		int turn = ImageOrientation.of(bytes);
+	/** turn: the Exif orientation it says. */
+	void writeTo(@NonNull OutputStream out, int turn) throws IOException {
 		for (int i = 0; i < kept.size(); ++i) {
 			int[] part = kept.get(i);
 			out.write(bytes, part[0], part[1] - part[0]);
@@ -85,6 +87,10 @@ final class CleanPicture {
 					++end;
 				}
 			}
+			if (marker < 0xd0 && marker != 0xc4 && marker != 0xc8 &&
+					marker != 0xcc && end > at + 9) {
+				gray = bytes[at + 9] == 1;
+			}
 			if (marker < 0xe0 ||
 					// Without a thumbnail in it.
 					marker == 0xe0 && has(at + 4, "JFIF\0") && end == at + 18 ||
@@ -99,6 +105,7 @@ final class CleanPicture {
 	}
 
 	private boolean png() {
+		gray = bytes.length > 25 && (bytes[25] & 2) == 0;
 		for (int at = 8; at + 12 <= bytes.length; ) {
 			int length = ByteBuffer.wrap(bytes).getInt(at);
 			if (length < 0 || length > bytes.length - at - 12 ||

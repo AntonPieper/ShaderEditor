@@ -42,4 +42,10 @@
 		android:id="@+id/add_texture"
 		android:contentDescription="@string/add_texture"
 		app:srcCompat="@drawable/ic_texture_add"/>
+	<com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+		style="@style/FABWords"
+		android:id="@+id/from_phone"
+		android:text="@string/from_phone"
+		android:visibility="gone"
+		app:icon="@drawable/ic_texture_add"/>
 </RelativeLayout>

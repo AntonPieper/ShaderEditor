@@ -2290,4 +2290,52 @@
 		<item quantity="many">%d конфликтов</item>
 		<item quantity="other">%d конфликта</item>
 	</plurals>
+	<string name="from_phone">С телефона</string>
+	<string name="photo_add">Добавить картинку</string>
+	<string name="photo_loading">Картинка загружается…</string>
+	<string name="photo_adding">Картинка добавляется…</string>
+	<string name="photo_crop">Обрезать</string>
+	<string name="photo_whole">Вся картинка</string>
+	<string name="photo_original">Оригинал</string>
+	<string name="photo_square">Квадрат</string>
+	<string name="photo_screen">Экран</string>
+	<string name="photo_sampling">Фильтр и края</string>
+	<string name="photo_name">Имя в шейдере</string>
+	<string name="photo_name_taken">Имя %1$s уже используется в шейдере</string>
+	<string name="photo_size">Размер</string>
+	<string name="photo_full_size">Полный размер</string>
+	<string name="photo_faces">Кубическая карта, 6 × %1$d × %1$d</string>
+	<string name="photo_becomes_png">%1$s, станет PNG</string>
+	<string name="photo_too_large">%1$s — больше, чем принимает этот телефон. Картинка будет уменьшена.</string>
+	<string name="photo_shrink">Уменьшить и добавить</string>
+	<string name="photo_flat">Плоская картинка</string>
+	<string name="photo_around">Вокруг</string>
+	<string name="photo_no_panorama">Не полная панорама</string>
+	<string name="photo_no_panorama_says">Для «Вокруг» нужна картинка, ширина которой вдвое больше высоты. У этой %1$s.</string>
+	<string name="photo_crop_panorama">Обрезать до 2 : 1</string>
+	<string name="photo_one_panorama">Одна панорама</string>
+	<string name="photo_six_pictures">Шесть картинок</string>
+	<string name="photo_seen">Картинка, как она будет добавлена</string>
+	<string name="photo_added">Добавлено в строке %1$d: %2$s %3$s</string>
+	<string name="photo_min">Меньше картинки</string>
+	<string name="photo_mag">Больше картинки</string>
+	<string name="photo_edge_across">За левым и правым краем</string>
+	<string name="photo_edge_down">За верхним и нижним краем</string>
+	<string-array name="photo_min_names">
+		<item>Плавно</item>
+		<item>Чёткие пиксели</item>
+		<item>Плавно, смешанные mipmap</item>
+		<item>Плавно, ближайший mipmap</item>
+		<item>Чёткие пиксели, смешанные mipmap</item>
+		<item>Чёткие пиксели, ближайший mipmap</item>
+	</string-array>
+	<string-array name="photo_mag_names">
+		<item>Плавно</item>
+		<item>Чёткие пиксели</item>
+	</string-array>
+	<string-array name="photo_edge_names">
+		<item>Остаётся на краю</item>
+		<item>Повторяется</item>
+		<item>Отражается</item>
+	</string-array>
 </resources>

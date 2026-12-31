@@ -42,11 +42,14 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.List;
 import java.util.zip.CRC32;
+import java.util.zip.DeflaterOutputStream;
 
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.graphics.BitmapEditor;
 import de.markusfisch.android.shadereditor.opengl.ImageOrientation;
 
 @RunWith(RobolectricTestRunner.class)
@@ -75,6 +78,10 @@ public class PhotoTest {
 		told.setResults(new Object[][]{{name}});
 		resolver.setCursor(uri, told);
 		return Photo.open(app, uri, cancel);
+	}
+
+	private ProjectPath add(Photo photo, Photo.Plan plan) throws IOException {
+		return photo.place(photo.make(plan, cancel), store(), cancel);
 	}
 
 	private ProjectStore store() {
@@ -128,10 +135,10 @@ public class PhotoTest {
 		byte[] jpeg = turned(file(blocks(), Bitmap.CompressFormat.JPEG), 6);
 		try (Photo photo = open("Beach.JPG", jpeg)) {
 			Photo.Plan plan = photo.plan(Photo.Wish.WHOLE, GPU);
-			assertEquals(new Photo.Plan(new Rect(0, 0, 32, 48), false, 32, 48,
-					false, true), plan);
-			ProjectPath path = photo.add(plan, store(), cancel);
-			assertEquals(path, photo.add(plan, store(), cancel));
+			assertEquals(new Photo.Plan(6, new Rect(0, 0, 32, 48), false, 32,
+					48, false, true), plan);
+			ProjectPath path = add(photo, plan);
+			assertEquals(path, add(photo, plan));
 			assertArrayEquals(jpeg, ((ProjectFiles.Content) store()
 					.read(path)).bytes());
 			assertEquals(1, new File(folder.getRoot(), "textures")
@@ -168,8 +175,8 @@ public class PhotoTest {
 		try (Photo photo = open(name, bytes)) {
 			Photo.Plan plan = photo.plan(Photo.Wish.WHOLE, GPU);
 			assertEquals(copied, plan.copied());
-			ProjectPath path = photo.add(plan, store(), cancel);
-			assertEquals(path, photo.add(plan, store(), cancel));
+			ProjectPath path = add(photo, plan);
+			assertEquals(path, add(photo, plan));
 			return latin(((ProjectFiles.Content) store().read(path)).bytes());
 		}
 	}
@@ -221,7 +228,8 @@ public class PhotoTest {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		CleanPicture.of((start + latin(segment(0xf5, "unknown")) +
 				whole.substring(2) + "film").getBytes(
-				StandardCharsets.ISO_8859_1)).writeTo(out);
+				StandardCharsets.ISO_8859_1)).writeTo(out,
+				ImageOrientation.NORMAL);
 		assertEquals(whole, latin(out.toByteArray()));
 	}
 
@@ -279,6 +287,78 @@ public class PhotoTest {
 		}
 	}
 
+	// On top of each turn and mirroring of its Exif, of all and of a part.
+	@Test
+	public void itIsTurnedClockwiseFromWhatIsSeen() throws Exception {
+		Bitmap stored = blocks();
+		byte[] jpeg = file(stored, Bitmap.CompressFormat.JPEG);
+		for (int exif = 1; exif <= 8; ++exif) {
+			try (Photo photo = open("a.jpg", turned(jpeg, exif))) {
+				Bitmap seen = drawn(photo, stored, 0, null);
+				for (int turn = 90; turn < 360; turn += 90) {
+					seen = quarter(seen);
+					String at = "exif " + exif + ", turn " + turn;
+					assertSame(at, seen, 0, 0,
+							drawn(photo, stored, turn, null));
+					float width = seen.getWidth();
+					float height = seen.getHeight();
+					Bitmap part = drawn(photo, stored, turn, new RectF(
+							8 / width, 4 / height, 28 / width, 30 / height));
+					assertEquals(at, 20, part.getWidth());
+					assertEquals(at, 26, part.getHeight());
+					assertSame(at, seen, 8, 4, part);
+				}
+			}
+		}
+	}
+
+	private Bitmap drawn(Photo photo, Bitmap stored, int turn, RectF cut)
+			throws IOException {
+		return photo.draw(photo.plan(new Photo.Wish(turn, cut, false, 0),
+				GPU), cutFrom(stored), 1, true, cancel);
+	}
+
+	private static Bitmap quarter(Bitmap from) {
+		Bitmap to = Bitmap.createBitmap(from.getHeight(), from.getWidth(),
+				Bitmap.Config.ARGB_8888);
+		for (int y = 0; y < to.getHeight(); ++y) {
+			for (int x = 0; x < to.getWidth(); ++x) {
+				to.setPixel(x, y, from.getPixel(y, from.getHeight() - 1 - x));
+			}
+		}
+		return to;
+	}
+
+	private static void assertSame(String at, Bitmap all, int left, int top,
+			Bitmap part) {
+		for (int y = 0; y < part.getHeight(); ++y) {
+			for (int x = 0; x < part.getWidth(); ++x) {
+				assertEquals(at + " at " + x + ", " + y,
+						all.getPixel(left + x, top + y), part.getPixel(x, y));
+			}
+		}
+	}
+
+	// Whole, its bytes stay and its Exif says the turn, or goes.
+	@Test
+	public void aTurnedPhotoIsCopiedWithAnotherExif() throws Exception {
+		byte[] jpeg = file(blocks(), Bitmap.CompressFormat.JPEG);
+		int[][] turns = {{1, 90, 6}, {6, 90, 3}, {5, 270, 4}, {8, 90, 1}};
+		for (int[] turn : turns) {
+			try (Photo photo = open("a.jpg", turned(jpeg, turn[0]))) {
+				Photo.Plan plan = photo.plan(new Photo.Wish(turn[1], null,
+						false, 0), GPU);
+				assertTrue(plan.copied());
+				byte[] made = ((ProjectFiles.Content) store().read(
+						add(photo, plan))).bytes();
+				assertArrayEquals("exif " + turn[0], turn[2] == 1 ? jpeg
+						: turned(jpeg, turn[2]), made);
+				assertFalse(photo.plan(new Photo.Wish(turn[1], null, false,
+						20), GPU).copied());
+			}
+		}
+	}
+
 	@Test
 	public void aHugePhotoIsDecodedInSmallPartsOnly() throws Exception {
 		Bitmap wide = Bitmap.createBitmap(12000, 900, Bitmap.Config.RGB_565);
@@ -318,7 +398,6 @@ public class PhotoTest {
 		}
 		try (Photo photo = open("sky.png",
 				file(sky, Bitmap.CompressFormat.PNG))) {
-			assertTrue(photo.isPanorama());
 			Photo.Plan plan = photo.plan(new Photo.Wish(null, true, 0), GPU);
 			assertEquals(6 * 64, plan.width());
 			assertEquals(64, plan.height());
@@ -360,7 +439,7 @@ public class PhotoTest {
 			Photo.Plan plan = photo.plan(Photo.Wish.WHOLE, GPU);
 			// A shader reads no WebP (SPEC 4).
 			assertFalse(plan.copied());
-			ProjectPath path = photo.add(plan, store(), cancel);
+			ProjectPath path = add(photo, plan);
 			assertEquals("textures/a.png", path.toString());
 		}
 	}
@@ -407,9 +486,9 @@ public class PhotoTest {
 				file(blocks(), Bitmap.CompressFormat.PNG))) {
 			cancel.cancel();
 			for (int longest : new int[]{0, 8}) {
-				assertThrows(OperationCanceledException.class, () -> photo.add(
-						photo.plan(new Photo.Wish(null, false, longest), GPU),
-						store(), cancel));
+				assertThrows(OperationCanceledException.class, () -> add(photo,
+						photo.plan(new Photo.Wish(null, false, longest),
+								GPU)));
 			}
 		}
 		assertEquals(0, folder.getRoot().list().length);
@@ -438,9 +517,35 @@ public class PhotoTest {
 		for (String[] names : new String[][]{{"1000023456", "photo2.png"},
 				{"beach.png", "beach 2.png"}}) {
 			try (Photo photo = open(names[0], png)) {
-				assertEquals("textures/" + names[1], photo.add(photo.plan(
-						Photo.Wish.WHOLE, GPU), store(), cancel).toString());
+				assertEquals("textures/" + names[1], add(photo, photo.plan(
+						Photo.Wish.WHOLE, GPU)).toString());
 			}
+		}
+	}
+
+	// As a slow provider takes them; what was there already stays.
+	@Test
+	public void cancelledWhileTheFolderTakesTheBytesItLeavesNone()
+			throws Exception {
+		byte[] png = file(blocks(), Bitmap.CompressFormat.PNG);
+		CancellationSignal late = new CancellationSignal();
+		ProjectStore slow = (ProjectStore) Proxy.newProxyInstance(
+				ProjectStore.class.getClassLoader(),
+				new Class<?>[]{ProjectStore.class},
+				(proxy, method, arguments) -> {
+					if (method.getName().equals("write")) {
+						late.cancel();
+					}
+					return method.invoke(store(), arguments);
+				});
+		try (Photo photo = open("a.png", png)) {
+			byte[] made = photo.make(photo.plan(Photo.Wish.WHOLE, GPU),
+					cancel);
+			assertThrows(OperationCanceledException.class,
+					() -> photo.place(made, slow, late));
+			assertTrue(late.isCanceled());
+			assertEquals(0, new File(folder.getRoot(), "textures")
+					.list().length);
 		}
 	}
 
@@ -492,7 +597,7 @@ public class PhotoTest {
 	public void aPreviewWithoutMemorySaysSo() throws Exception {
 		try (Photo photo = open("a.png",
 				file(blocks(), Bitmap.CompressFormat.PNG))) {
-			Photo.Plan huge = new Photo.Plan(new Rect(0, 0, 48, 32), false,
+			Photo.Plan huge = new Photo.Plan(1, new Rect(0, 0, 48, 32), false,
 					40000, 40000, false, false);
 			IOException e = assertThrows(IOException.class,
 					() -> photo.preview(huge, cancel));
@@ -523,20 +628,132 @@ public class PhotoTest {
 		assertEquals(ImageOrientation.NORMAL, Photo.turn(heic));
 	}
 
+	private static Bitmap colored(ColorSpace.Named space, int width,
+			int height) {
+		ColorSpace named = ColorSpace.get(space);
+		Bitmap wide = Bitmap.createBitmap(width, height,
+				Bitmap.Config.ARGB_8888, true, named);
+		wide.eraseColor(Color.pack(.2f, .8f, .2f, 1f, named));
+		return wide;
+	}
+
+	private static void assertGreen(int red, int green, int blue, int pixel) {
+		String was = Integer.toHexString(pixel);
+		assertEquals(was, red, Color.red(pixel), 3);
+		assertEquals(was, green, Color.green(pixel), 3);
+		assertEquals(was, blue, Color.blue(pixel), 3);
+	}
+
+	// As phones take them: P3 .2 .8 .2 is beyond the green of sRGB.
 	@Test
-	public void aShrunkPictureHasTheValuesTheEngineTakes() throws Exception {
-		ColorSpace p3 = ColorSpace.get(ColorSpace.Named.DISPLAY_P3);
-		Bitmap wide = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888, true,
-				p3);
-		wide.eraseColor(Color.pack(.2f, .8f, .2f, 1f, p3));
-		try (Photo photo = open("a.png",
-				file(wide, Bitmap.CompressFormat.PNG))) {
-			Photo.Plan plan = photo.plan(new Photo.Wish(null, false, 32), GPU);
-			assertEquals(0xff33cc33, photo.draw(plan, null, 1, true, cancel)
-					.getPixel(3, 3));
-			assertEquals(0xff33cc33, photo.preview(plan, cancel)
+	public void coloursOfAnotherSpaceBecomeThoseOfSrgb() throws Exception {
+		for (Bitmap.CompressFormat format : new Bitmap.CompressFormat[]{
+				Bitmap.CompressFormat.PNG, Bitmap.CompressFormat.JPEG}) {
+			byte[] file = file(colored(ColorSpace.Named.DISPLAY_P3, 128, 64),
+					format);
+			try (Photo photo = open("a", file)) {
+				for (Photo.Wish wish : new Photo.Wish[]{Photo.Wish.WHOLE,
+						new Photo.Wish(null, false, 32),
+						new Photo.Wish(90, null, false, 0),
+						new Photo.Wish(new RectF(0, 0, .5f, .5f), false, 0),
+						new Photo.Wish(null, true, 0)}) {
+					Photo.Plan plan = photo.plan(wish, GPU);
+					assertFalse(plan.copied());
+					assertGreen(0, 0xd0, 0, photo.preview(plan, cancel)
+							.getPixel(3, 3));
+					assertGreen(0, 0xd0, 0, photo.draw(plan, null, 1, true,
+							cancel).getPixel(3, 3));
+				}
+				assertWrittenGreen(photo);
+			}
+		}
+	}
+
+	// What stands in the file is what the engine takes, by its numbers.
+	private void assertWrittenGreen(Photo photo) throws IOException {
+		Photo.Plan whole = photo.plan(Photo.Wish.WHOLE, GPU);
+		Bitmap made = photo.draw(whole, null, 1, true, cancel);
+		assertTrue(made.getColorSpace().isSrgb());
+		BitmapFactory.Options how = new BitmapFactory.Options();
+		how.inPremultiplied = false;
+		byte[] png = file(made, Bitmap.CompressFormat.PNG);
+		int stored = BitmapEditor.storedPixels(BitmapFactory.decodeByteArray(
+				png, 0, png.length, how))[0];
+		assertGreen(0, 0xd0, 0, stored);
+	}
+
+	@Test
+	public void whatIsSrgbOrNoColourIsCopied() throws Exception {
+		byte[] srgb = file(colored(ColorSpace.Named.SRGB, 32, 32),
+				Bitmap.CompressFormat.PNG);
+		byte[] wide = file(colored(ColorSpace.Named.DISPLAY_P3, 32, 32),
+				Bitmap.CompressFormat.PNG);
+		// The heights of a landscape with the profile of a photo.
+		byte[] gray = png(8, 0, chunkOf(wide, "iCCP"));
+		byte[] deep = png(16, 2, chunkOf(wide, "iCCP"));
+		for (byte[] file : new byte[][]{srgb, gray, deep}) {
+			try (Photo photo = open("a.png", file)) {
+				Photo.Plan plan = photo.plan(Photo.Wish.WHOLE, GPU);
+				assertTrue(plan.copied());
+				assertArrayEquals(file, photo.make(plan, cancel));
+			}
+		}
+		try (Photo photo = open("a.png", png(8, 2, chunkOf(wide, "iCCP")))) {
+			assertFalse(photo.plan(Photo.Wish.WHOLE, GPU).copied());
+		}
+	}
+
+	// gAMA, and cHRM with the primaries of sRGB, as tools tag their maps.
+	@Test
+	public void aPngWithAGammaKeepsItsNumbers() throws Exception {
+		byte[] primaries = chunk("cHRM", ints(31270, 32900, 64000, 33000,
+				30000, 60000, 15000, 6000));
+		for (int gamma : new int[]{45455, 100000}) {
+			byte[] tag = chunk("gAMA", ints(gamma));
+			for (byte[] tags : new byte[][]{tag, join(tag, primaries)}) {
+				byte[] file = png(8, 2, tags);
+				try (Photo photo = open("a.png", file)) {
+					Photo.Plan plan = photo.plan(Photo.Wish.WHOLE, GPU);
+					assertTrue("gamma " + gamma, plan.copied());
+					assertArrayEquals(file, photo.make(plan, cancel));
+				}
+			}
+		}
+		try (Photo photo = open("a.png", file(colored(
+				ColorSpace.Named.LINEAR_SRGB, 32, 32),
+				Bitmap.CompressFormat.PNG))) {
+			assertTrue(photo.plan(Photo.Wish.WHOLE, GPU).copied());
+			assertGreen(0x33, 0xcc, 0x33, photo.draw(photo.plan(new Photo.Wish(
+					null, false, 16), GPU), null, 1, true, cancel)
 					.getPixel(3, 3));
 		}
+	}
+
+	private static byte[] ints(int... values) {
+		ByteBuffer bytes = ByteBuffer.allocate(values.length * 4);
+		bytes.asIntBuffer().put(values);
+		return bytes.array();
+	}
+
+	private static byte[] chunkOf(byte[] png, String type) {
+		int at = latin(png).indexOf(type) - 4;
+		return Arrays.copyOfRange(png, at, at + 12 +
+				ByteBuffer.wrap(png).getInt(at));
+	}
+
+	// Two by two pixels of depth bits, kind 0 with one channel, 2 with three.
+	private static byte[] png(int depth, int kind, byte[] profile)
+			throws IOException {
+		int row = 1 + 2 * depth / 8 * (kind == 0 ? 1 : 3);
+		ByteArrayOutputStream packed = new ByteArrayOutputStream();
+		try (DeflaterOutputStream out = new DeflaterOutputStream(packed)) {
+			out.write(new byte[2 * row]);
+		}
+		return join(new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10},
+				chunk("IHDR", new byte[]{0, 0, 0, 2, 0, 0, 0, 2,
+						(byte) depth, (byte) kind, 0, 0, 0}), profile,
+				chunk("IDAT", packed.toByteArray()),
+				chunk("IEND", new byte[0]));
 	}
 
 	@Test

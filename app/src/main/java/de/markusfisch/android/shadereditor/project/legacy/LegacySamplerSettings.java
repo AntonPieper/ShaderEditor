@@ -33,6 +33,11 @@ public record LegacySamplerSettings(
 			new LegacySamplerSettings(Filter.NEAREST, Mipmap.NONE,
 					Filter.NEAREST, Wrap.CLAMP, Wrap.CLAMP, null);
 
+	public static LegacySamplerSettings of(Sampling sampling) {
+		return new LegacySamplerSettings(sampling.min(), sampling.mipmap(),
+				sampling.mag(), sampling.wrapS(), sampling.wrapT(), null);
+	}
+
 	private static final String HEADER = "///";
 	private static final String PRESET = "p";
 

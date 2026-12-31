@@ -2206,4 +2206,70 @@
 		<item quantity="one">%d conflict</item>
 		<item quantity="other">%d conflicts</item>
 	</plurals>
+	<string name="from_phone">From the phone</string>
+	<string name="photo_add">Add picture</string>
+	<string name="photo_loading">Loading the picture…</string>
+	<string name="photo_adding">Adding the picture…</string>
+	<string name="photo_crop">Crop</string>
+	<string name="photo_whole">Whole picture</string>
+	<string name="photo_original">Original</string>
+	<string name="photo_square">Square</string>
+	<string name="photo_screen">Screen</string>
+	<string name="photo_sampling">Filter and edges</string>
+	<string name="photo_name">Name in the shader</string>
+	<string name="photo_name_taken">The shader uses %1$s already</string>
+	<string name="photo_size">Size</string>
+	<string name="photo_full_size">Full size</string>
+	<string name="photo_faces">Cube map, 6 × %1$d × %1$d</string>
+	<string name="photo_becomes_png">%1$s, becomes PNG</string>
+	<string name="photo_too_large">%1$s is more than this phone takes. It goes in smaller.</string>
+	<string name="photo_shrink">Shrink and add</string>
+	<string name="photo_flat">Flat picture</string>
+	<string name="photo_around">All around</string>
+	<string name="photo_no_panorama">Not a full panorama</string>
+	<string name="photo_no_panorama_says">All around needs a picture twice as wide as it is high. This one is %1$s.</string>
+	<string name="photo_crop_panorama">Crop to 2 : 1</string>
+	<string name="photo_one_panorama">One panorama</string>
+	<string name="photo_six_pictures">Six pictures</string>
+	<string name="photo_seen">The picture as it goes in</string>
+	<string name="photo_added">Added in line %1$d: %2$s %3$s</string>
+	<string name="photo_min">Smaller than the picture</string>
+	<string name="photo_mag">Larger than the picture</string>
+	<string name="photo_edge_across">Past the left and right edge</string>
+	<string name="photo_edge_down">Past the top and bottom edge</string>
+	<string name="photo_two_to_one" translatable="false">2 : 1</string>
+	<string-array name="photo_min_values" translatable="false">
+		<item>l</item>
+		<item>n</item>
+		<item>ll</item>
+		<item>ln</item>
+		<item>nl</item>
+		<item>nn</item>
+	</string-array>
+	<string-array name="photo_mag_values" translatable="false">
+		<item>l</item>
+		<item>n</item>
+	</string-array>
+	<string-array name="photo_edge_values" translatable="false">
+		<item>c</item>
+		<item>r</item>
+		<item>m</item>
+	</string-array>
+	<string-array name="photo_min_names">
+		<item>Smooth</item>
+		<item>Hard pixels</item>
+		<item>Smooth, blended mipmaps</item>
+		<item>Smooth, nearest mipmap</item>
+		<item>Hard pixels, blended mipmaps</item>
+		<item>Hard pixels, nearest mipmap</item>
+	</string-array>
+	<string-array name="photo_mag_names">
+		<item>Smooth</item>
+		<item>Hard pixels</item>
+	</string-array>
+	<string-array name="photo_edge_names">
+		<item>Stays at the edge</item>
+		<item>Repeats</item>
+		<item>Mirrors</item>
+	</string-array>
 </resources>

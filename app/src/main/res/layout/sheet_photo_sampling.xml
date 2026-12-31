@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How a photo is read by the shader it goes into. -->
+<androidx.core.widget.NestedScrollView
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content">
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical">
+
+		<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content" />
+
+		<TextView
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:accessibilityHeading="true"
+			android:text="@string/photo_sampling"
+			android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+		<com.google.android.material.textfield.TextInputLayout
+			android:id="@+id/sampling_min_layout"
+			style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginTop="12dp"
+			android:hint="@string/photo_min">
+
+			<com.google.android.material.textfield.MaterialAutoCompleteTextView
+				android:id="@+id/sampling_min"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:inputType="none"
+				android:saveEnabled="false" />
+		</com.google.android.material.textfield.TextInputLayout>
+
+		<com.google.android.material.textfield.TextInputLayout
+			android:id="@+id/sampling_mag_layout"
+			style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginTop="12dp"
+			android:hint="@string/photo_mag">
+
+			<com.google.android.material.textfield.MaterialAutoCompleteTextView
+				android:id="@+id/sampling_mag"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:inputType="none"
+				android:saveEnabled="false" />
+		</com.google.android.material.textfield.TextInputLayout>
+
+		<com.google.android.material.textfield.TextInputLayout
+			android:id="@+id/sampling_across_layout"
+			style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginTop="12dp"
+			android:hint="@string/photo_edge_across">
+
+			<com.google.android.material.textfield.MaterialAutoCompleteTextView
+				android:id="@+id/sampling_across"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:inputType="none"
+				android:saveEnabled="false" />
+		</com.google.android.material.textfield.TextInputLayout>
+
+		<com.google.android.material.textfield.TextInputLayout
+			android:id="@+id/sampling_down_layout"
+			style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginTop="12dp"
+			android:hint="@string/photo_edge_down">
+
+			<com.google.android.material.textfield.MaterialAutoCompleteTextView
+				android:id="@+id/sampling_down"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:inputType="none"
+				android:saveEnabled="false" />
+		</com.google.android.material.textfield.TextInputLayout>
+
+		<de.markusfisch.android.shadereditor.widget.ButtonRow
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="8dp"
+			android:paddingHorizontal="16dp"
+			android:paddingBottom="8dp">
+
+			<Button
+				android:id="@+id/sampling_cancel"
+				style="?attr/borderlessButtonStyle"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:text="@android:string/cancel" />
+
+			<Button
+				android:id="@+id/sampling_done"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginStart="8dp"
+				android:text="@string/tuning_done"
+				android:theme="@style/ThemeOverlay.ShaderEditor.SheetButton" />
+		</de.markusfisch.android.shadereditor.widget.ButtonRow>
+	</LinearLayout>
+</androidx.core.widget.NestedScrollView>

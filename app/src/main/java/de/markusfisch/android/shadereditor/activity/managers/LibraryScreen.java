@@ -929,6 +929,7 @@ public final class LibraryScreen implements ShaderScreen {
 		frame.setOnSong(this::songChanged);
 		// Without it a texture of the app is declared and never supplied.
 		shaderManager.setBringing(this::bring);
+		shaderManager.setOnPhoto(key -> drawer.reread(key));
 		shaderManager.setUnplaced(model.unplaced());
 		addingLibrary = new AddingLibrary(new LibraryHost());
 		CommunityLibraries.Fetcher community =

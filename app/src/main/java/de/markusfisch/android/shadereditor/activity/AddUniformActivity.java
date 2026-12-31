@@ -15,6 +15,7 @@ import androidx.fragment.app.Fragment;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.ChoosingSong;
+import de.markusfisch.android.shadereditor.fragment.PhotoSheet;
 import de.markusfisch.android.shadereditor.fragment.TextureViewFragment;
 import de.markusfisch.android.shadereditor.fragment.UniformPagesFragment;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -47,7 +48,12 @@ public class AddUniformActivity extends AbstractContentActivity {
 	public static final String SONG = "song";
 	public static final String SONG_OF = "song_of";
 
+	// The path from the root of the photo STATEMENT reads, which was just
+	// written there.
+	public static final String PHOTO = "photo";
+
 	private static final String SEARCH_QUERY = "search_query";
+	private static final String AROUND = "around";
 
 	private SearchMenu.OnSearchListener onSearchListener;
 
@@ -59,6 +65,9 @@ public class AddUniformActivity extends AbstractContentActivity {
 		return currentSearchQuery;
 	}
 
+	// Whether the photo being picked is to be a cubemap.
+	private boolean around;
+	private ActivityResultLauncher<Intent> pickPhotoLauncher;
 	private ActivityResultLauncher<Intent> pickImageLauncher;
 	private ActivityResultLauncher<Intent> cropImageLauncher;
 	private ActivityResultLauncher<Intent> pickTextureLauncher;
@@ -93,6 +102,7 @@ public class AddUniformActivity extends AbstractContentActivity {
 	protected void onSaveInstanceState(@NonNull Bundle outState) {
 		super.onSaveInstanceState(outState);
 		outState.putString(SEARCH_QUERY, currentSearchQuery);
+		outState.putBoolean(AROUND, around);
 	}
 
 	public void setSearchListener(SearchMenu.OnSearchListener onSearchListener) {
@@ -106,6 +116,7 @@ public class AddUniformActivity extends AbstractContentActivity {
 		// every page filters by it as it resumes.
 		if (savedInstanceState != null) {
 			currentSearchQuery = savedInstanceState.getString(SEARCH_QUERY);
+			around = savedInstanceState.getBoolean(AROUND);
 		}
 
 		addMenuProvider(new MenuProvider() {
@@ -136,6 +147,18 @@ public class AddUniformActivity extends AbstractContentActivity {
 				this::invalidateMenu);
 
 		// Register the ActivityResultLaunchers
+		pickPhotoLauncher = registerForActivityResult(
+				new ActivityResultContracts.StartActivityForResult(),
+				result -> {
+					Uri uri = result.getData() != null
+							? result.getData().getData()
+							: null;
+					if (result.getResultCode() == RESULT_OK && uri != null) {
+						PhotoSheet.of(uri, around).show(
+								getSupportFragmentManager(), PhotoSheet.TAG);
+					}
+				});
+
 		pickImageLauncher = registerForActivityResult(
 				new ActivityResultContracts.StartActivityForResult(),
 				result -> {
@@ -208,10 +231,20 @@ public class AddUniformActivity extends AbstractContentActivity {
 		cropImageLauncher.launch(cropIntent);
 	}
 
+	/** For the file of a folder; around to make it a cubemap. */
+	public void startPickPhoto(boolean around) {
+		this.around = around;
+		pickImage(pickPhotoLauncher);
+	}
+
 	public void startPickImage() {
+		pickImage(pickImageLauncher);
+	}
+
+	private void pickImage(ActivityResultLauncher<Intent> launcher) {
 		Intent pickImageIntent = new Intent(Intent.ACTION_GET_CONTENT);
 		pickImageIntent.setType("image/*");
-		pickImageLauncher.launch(Intent.createChooser(pickImageIntent,
+		launcher.launch(Intent.createChooser(pickImageIntent,
 				getString(R.string.choose_image)));
 	}
 

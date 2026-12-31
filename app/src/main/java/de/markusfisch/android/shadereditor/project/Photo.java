@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapRegionDecoder;
+import android.graphics.ColorSpace;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.media.ExifInterface;
@@ -38,34 +39,43 @@ import de.markusfisch.android.shadereditor.project.ProjectStore.Refusal;
  * it, as a shader's texture is turned by that; one that is damaged, and
  * any other, gets its pixels written anew, a JPEG's as a JPEG, since
  * it has lost what a PNG of several times its size would keep, any
- * other's as a PNG. Everything here reads files: use it off the main
- * thread. What fails is an IOException that
+ * other's as a PNG. One in another colour space than sRGB, as phones take
+ * them, is written anew in sRGB, from Android 8. Everything here reads
+ * files: use it off the main thread. What fails is an IOException that
  * {@link StoreProblem#said(IOException)} words.
  */
 public final class Photo implements Closeable {
 	/**
-	 * @param cut     the part to take, 0 to 1 of the picture as it is seen,
+	 * @param turn    clockwise, 0, 90, 180 or 270 degrees more than the
+	 *                picture is turned by itself
+	 * @param cut     the part to take, 0 to 1 of the picture so turned,
 	 *                null for all of it
 	 * @param around  a panorama twice as wide as high becomes the strip of a
 	 *                cubemap (SPEC 4)
 	 * @param longest the most pixels of the longer side, or of a face's
 	 *                side; 0 for as many as fit
 	 */
-	public record Wish(@Nullable RectF cut, boolean around, int longest) {
+	public record Wish(int turn, @Nullable RectF cut, boolean around,
+			int longest) {
 		public static final Wish WHOLE = new Wish(null, false, 0);
+
+		public Wish(@Nullable RectF cut, boolean around, int longest) {
+			this(0, cut, around, longest);
+		}
 	}
 
 	/**
 	 * What a wish comes to.
 	 *
-	 * @param cut     the pixels taken, of the picture as it is seen
+	 * @param orientation how the stored picture is turned, as Exif says it
+	 * @param cut     the pixels taken, of the picture so turned
 	 * @param width   of the file written
 	 * @param height  of the file written
 	 * @param shrinks the limits allow no more than a smaller one
 	 * @param copied  the pixels are the picture's own bytes
 	 */
-	public record Plan(@NonNull Rect cut, boolean around, int width,
-			int height, boolean shrinks, boolean copied) {
+	public record Plan(int orientation, @NonNull Rect cut, boolean around,
+			int width, int height, boolean shrinks, boolean copied) {
 	}
 
 	/** Decodes a part of the stored picture, null when it cannot. */
@@ -94,11 +104,16 @@ public final class Photo implements Closeable {
 	private final int orientation;
 	private final boolean jpeg;
 	private final boolean kept;
-	private final String stem;
+	// Whether its colours become sRGB's.
+	private final boolean converted;
 
 	/** The size as it is seen. */
 	public final int width;
 	public final int height;
+	/** What the file is called without its ending. */
+	public final String stem;
+	/** As Android names what it reads, like image/heic. */
+	public final String mime;
 
 	/** Reads the picture at uri. */
 	@NonNull
@@ -143,6 +158,7 @@ public final class Photo implements Closeable {
 		BitmapFactory.decodeFile(file.getPath(), bounds);
 		storedWidth = bounds.outWidth;
 		storedHeight = bounds.outHeight;
+		mime = bounds.outMimeType;
 		if (storedWidth < 1 || storedHeight < 1) {
 			throw failed(Said.of(Said.Kind.NOT_AN_IMAGE,
 					name != null ? name : stem));
@@ -154,19 +170,17 @@ public final class Photo implements Closeable {
 				: turn(file);
 		CleanPicture clean = CleanPicture.of(bytes);
 		kept = clean != null;
+		// One channel is no colour, but a height or a mask.
+		converted = hasOtherColors(bounds) &&
+				(clean == null || !clean.gray);
 		if (kept) {
 			try (OutputStream out = new FileOutputStream(file)) {
-				clean.writeTo(out);
+				clean.writeTo(out, orientation);
 			}
 		}
 		boolean swap = ImageOrientation.swapsAxes(orientation);
 		width = swap ? storedHeight : storedWidth;
 		height = swap ? storedWidth : storedHeight;
-	}
-
-	/** Whether it can be asked for as {@link Wish#around}. */
-	public boolean isPanorama() {
-		return isPanorama(width, height);
 	}
 
 	/**
@@ -176,7 +190,10 @@ public final class Photo implements Closeable {
 	 */
 	@NonNull
 	public Plan plan(@NonNull Wish wish, int maxTexture) {
-		Rect cut = cut(wish.cut());
+		int turned = ImageOrientation.turned(orientation, wish.turn());
+		boolean across = wish.turn() % 180 != 0;
+		Rect cut = cut(wish.cut(), across ? height : width,
+				across ? width : height);
 		int w = cut.width();
 		int h = cut.height();
 		int longest = wish.longest() > 0 ? wish.longest() : Integer.MAX_VALUE;
@@ -190,8 +207,8 @@ public final class Photo implements Closeable {
 			int side = Math.max(1, Math.min(w / 4, Math.min(most, longest)));
 			// A JPEG's blocks of 16 must not reach into the next face.
 			side = jpeg && side > 16 ? side & ~15 : side;
-			return new Plan(cut, true, side * FACES, side, w / 4 > most,
-					false);
+			return new Plan(turned, cut, true, side * FACES, side,
+					w / 4 > most, false);
 		}
 		double fits = Math.min(Math.sqrt(pixels / w / h),
 				(double) maxTexture / Math.max(w, h));
@@ -199,23 +216,27 @@ public final class Photo implements Closeable {
 				(double) longest / Math.max(w, h)));
 		int toWidth = Math.max(1, (int) (w * scale + 1e-6));
 		int toHeight = Math.max(1, (int) (h * scale + 1e-6));
-		return new Plan(cut, false, toWidth, toHeight, fits < 1,
-				kept && toWidth == width && toHeight == height);
+		return new Plan(turned, cut, false, toWidth, toHeight, fits < 1,
+				kept && !converted &&
+						(long) toWidth * toHeight == (long) width * height);
 	}
 
-	/**
-	 * Write what plan says into textures/ of target, as the picture is
-	 * called there, or numbered; where the same bytes are there already
-	 * they are used (UX 4). Cancelled or failed, it leaves no file.
-	 */
+	/** The file plan says; takes seconds for a large photo. */
 	@NonNull
-	public ProjectPath add(@NonNull Plan plan, @NonNull ProjectStore target,
-			@NonNull CancellationSignal cancel) throws IOException {
-		File made = plan.copied()
+	public byte[] make(@NonNull Plan plan, @NonNull CancellationSignal cancel)
+			throws IOException {
+		// Turned, its bytes stay and only its Exif is another.
+		boolean asIs = plan.copied() && plan.orientation() == orientation;
+		File made = asIs
 				? file
 				: temporary(file.getParentFile());
 		try {
-			if (made != file) {
+			if (plan.copied() && !asIs) {
+				try (OutputStream out = new FileOutputStream(made)) {
+					CleanPicture.of(bytes(file)).writeTo(out,
+							plan.orientation());
+				}
+			} else if (!asIs) {
 				Bitmap bitmap = draw(plan, false, cancel);
 				try (OutputStream out = new FileOutputStream(made)) {
 					if (!bitmap.compress(jpeg ? Bitmap.CompressFormat.JPEG
@@ -226,23 +247,39 @@ public final class Photo implements Closeable {
 					bitmap.recycle();
 				}
 			}
-			byte[] bytes = bytes(made);
-			cancel.throwIfCanceled();
-			AppTextures.Placed placed = AppTextures.place(target,
-					AppTextures.FOLDER.toString(),
-					stem + (jpeg ? ".jpg" : ".png"),
-					stem.equals("photo") ? "" : " ", bytes);
-			if (placed.path() == null) {
-				throw failed(placed.problem());
-			}
-			return placed.path();
+			return bytes(made);
 		} catch (OutOfMemoryError e) {
 			throw failed(Said.of(Said.Kind.DECODE_NO_MEMORY, stem));
 		} finally {
-			if (made != file) {
+			if (!asIs) {
 				made.delete();
 			}
 		}
+	}
+
+	/**
+	 * Write what {@link #make} made into textures/ of target, as the picture
+	 * is called there, or numbered; where the same bytes are there already
+	 * they are used (UX 4). Cancelled or failed, it leaves no file. Works
+	 * also once it is closed.
+	 */
+	@NonNull
+	public ProjectPath place(@NonNull byte[] made,
+			@NonNull ProjectStore target, @NonNull CancellationSignal cancel)
+			throws IOException {
+		cancel.throwIfCanceled();
+		AppTextures.Placed placed = AppTextures.place(target,
+				AppTextures.FOLDER.toString(),
+				stem + (jpeg ? ".jpg" : ".png"),
+				stem.equals("photo") ? "" : " ", made);
+		if (placed.path() == null) {
+			throw failed(placed.problem());
+		}
+		if (cancel.isCanceled() && placed.revision() != null) {
+			target.delete(placed.path(), placed.revision());
+		}
+		cancel.throwIfCanceled();
+		return placed.path();
 	}
 
 	/**
@@ -302,6 +339,9 @@ public final class Photo implements Closeable {
 		how.inPreferredConfig = Bitmap.Config.ARGB_8888;
 		how.inPremultiplied = false;
 		how.inSampleSize = sample;
+		if (converted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			how.inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB);
+		}
 		int margin = ((int) step / sample + 3) * sample;
 		int rows = parts == null ? storedHeight : (int) Math.max(1, Math.min(
 				from.height(), (long) PART * sample / from.width())) * sample;
@@ -351,7 +391,8 @@ public final class Photo implements Closeable {
 	private final class Mapping {
 		private final Plan plan;
 		private final Rect cut;
-		private final boolean swap = ImageOrientation.swapsAxes(orientation);
+		private final int orientation;
+		private final boolean swap;
 		// The stored place last asked for.
 		private double x;
 		private double y;
@@ -359,6 +400,8 @@ public final class Photo implements Closeable {
 		Mapping(Plan plan) {
 			this.plan = plan;
 			cut = plan.cut();
+			orientation = plan.orientation();
+			swap = ImageOrientation.swapsAxes(orientation);
 		}
 
 		// The part that is cut out, as it is stored.
@@ -526,7 +569,7 @@ public final class Photo implements Closeable {
 		file.delete();
 	}
 
-	private Rect cut(@Nullable RectF part) {
+	private static Rect cut(@Nullable RectF part, int width, int height) {
 		if (part == null) {
 			return new Rect(0, 0, width, height);
 		}
@@ -539,6 +582,20 @@ public final class Photo implements Closeable {
 						Math.round(part.right * width))),
 				Math.max(top + 1, Math.min(height,
 						Math.round(part.bottom * height))));
+	}
+
+	// Whether its colours are of a space Android has a name for, other than
+	// sRGB: what it has no name for may be sRGB written otherwise. A PNG
+	// of 16 bits decodes to another config, and is numbers, as is one said
+	// to be linear: a map of normals or heights.
+	private static boolean hasOtherColors(BitmapFactory.Options bounds) {
+		return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+				bounds.outConfig == Bitmap.Config.ARGB_8888 &&
+				bounds.outColorSpace != null &&
+				bounds.outColorSpace.getId() != ColorSpace.MIN_ID &&
+				bounds.outColorSpace.getId() !=
+						ColorSpace.Named.LINEAR_SRGB.ordinal() &&
+				!bounds.outColorSpace.isSrgb();
 	}
 
 	private static boolean isPanorama(int width, int height) {

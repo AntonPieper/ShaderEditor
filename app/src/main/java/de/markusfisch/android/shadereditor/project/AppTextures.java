@@ -53,7 +53,9 @@ public final class AppTextures {
 		byte[] of(long id);
 	}
 
-	public record Placed(ProjectPath path, Said problem) {
+	// revision: of what was written, null where the bytes were there, and for
+	// a song.
+	public record Placed(ProjectPath path, String revision, Said problem) {
 	}
 
 	private static final String BACKBUFFER = "uniform sampler2D backbuffer;";
@@ -257,7 +259,7 @@ public final class AppTextures {
 		List<String> taken = new ArrayList<>();
 		ProjectStore.Listing listing = target.list(in);
 		if (listing instanceof Unlisted unlisted) {
-			return new Placed(null, unlisted.said());
+			return new Placed(null, null, unlisted.said());
 		} else if (listing instanceof Entries entries) {
 			for (Entry entry : entries.entries()) {
 				taken.add(entry.name());
@@ -273,16 +275,17 @@ public final class AppTextures {
 			ProjectFiles.Read read = target.read(path);
 			if (read instanceof Content content &&
 					Arrays.equals(content.bytes(), bytes)) {
-				return new Placed(path, null);
+				return new Placed(path, null, null);
 			} else if (read instanceof Failed failed && free) {
 				// A name the listing does not hold that cannot be read:
 				// no other will do better.
-				return new Placed(null, failed.said());
+				return new Placed(null, null, failed.said());
 			} else if (read == null && free) {
 				ProjectStore.Change made = writer.write(path);
 				return made instanceof Refused refused
-						? new Placed(null, refused.said())
-						: new Placed(path, null);
+						? new Placed(null, null, refused.said())
+						: new Placed(path, ((ProjectStore.Done) made)
+								.revision(), null);
 			}
 		}
 	}
