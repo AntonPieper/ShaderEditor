@@ -240,12 +240,17 @@ public class ShaderWallpaperService extends WallpaperService {
 			if (next == front) {
 				return;
 			}
-			if (visible) {
+			if (visible || front.isStill()) {
 				pauseFront();
 			}
 			front = next;
 			if (visible) {
 				front.onResume();
+			} else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+					getSurfaceHolder().getSurface().isValid()) {
+				// Android shows what is on the surface as the screen comes
+				// on, before it says that the wallpaper is in sight.
+				front.drawStill();
 			}
 		}
 
