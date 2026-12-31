@@ -507,7 +507,8 @@ public class UpdateLogTest {
 		assertTrue(files.exists(ProjectPath.of(sub)));
 	}
 
-	// Decided, begun, and decided anew before it goes on.
+	// Decided, begun, and decided anew before it goes on, as an app of before
+	// let the editor do.
 	private byte[] decided(String late) throws Exception {
 		LibraryUpdate.Compared merge = sheet().merge();
 		merge.half().write(files, merge.take().clashes());
@@ -515,8 +516,25 @@ public class UpdateLogTest {
 		Applying.save(files, draft, "float both;\n");
 		merge = sheet();
 		UpdateLog.begin(files, merge, merge.take(), false);
-		Applying.save(files, draft, late);
+		updates.write(COPY, "glow.glsl", new WaitingUpdates.Draft(
+				updates.draft(COPY, "glow.glsl").yours(),
+				late.getBytes(StandardCharsets.UTF_8)));
 		return updates.read(COPY, WaitingUpdates.ZIP);
+	}
+
+	// What is typed from then on is for the library's file.
+	@Test
+	public void aTextIsNotWrittenOnceItsUpdateIsBegun() throws Exception {
+		decided("float both;\n");
+		ProjectPath draft = ProjectPath.of(HalfUpdate.folder(COPY) +
+				"/glow.glsl");
+		String is = ProjectFiles.revision("float both;\n".getBytes(
+				StandardCharsets.UTF_8));
+		assertTrue(files.write(draft, TYPED.getBytes(StandardCharsets.UTF_8),
+				is) instanceof ProjectStore.Refused refused &&
+				refused.said().kind() == Said.Kind.IS_GONE);
+		assertEquals(0, Applying.goOn(files, COPY).kept().size());
+		assertEquals("float both;\n", text(MAIN));
 	}
 
 	@Test

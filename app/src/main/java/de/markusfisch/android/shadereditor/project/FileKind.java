@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.util.Arrays;
 import java.util.Locale;
 
 /**
@@ -44,6 +45,37 @@ public enum FileKind {
 	public static FileKind of(byte[] bytes) {
 		return picture(bytes) != null ? PICTURE
 				: SourceText.isText(bytes) ? TEXT : OTHER;
+	}
+
+	/** The most of its first bytes that are asked for a sound file. */
+	static final int SOUND_HEAD = 1 << 16;
+	/** The most bytes a sound file may have: no more are ever read. */
+	public static final int SOUND_MOST = 15 << 20;
+
+	// Whether Android is asked to play it: it is neither a picture nor text.
+	// head is the first SOUND_HEAD bytes, or all there are.
+	static boolean isSound(byte[] head) {
+		int end = head.length;
+		if (end == SOUND_HEAD) {
+			// A text may be cut within a character.
+			while (end > 0 && (head[end - 1] & 0xc0) == 0x80) {
+				--end;
+			}
+			if (end > 0 && head[end - 1] < 0) {
+				--end;
+			}
+		}
+		return picture(head) == null &&
+				!SourceText.isText(Arrays.copyOf(head, end));
+	}
+
+	/** Why the sound file at path was not read whole: read is no content. */
+	public static Said unreadSound(ProjectPath path, ProjectFiles.Read read) {
+		return read instanceof ProjectFiles.Failed failed &&
+				ProjectFiles.TOO_LARGE.equals(failed.said())
+				? Said.of(Said.Kind.SONG_LARGE, path.toString(),
+						"" + (SOUND_MOST >> 20))
+				: CapturedFiles.said(path, read);
 	}
 
 	// type is what the storage reports, or null. Only for choosing an

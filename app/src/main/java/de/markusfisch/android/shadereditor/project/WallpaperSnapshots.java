@@ -28,9 +28,11 @@ public final class WallpaperSnapshots {
 
 	// origin: the file of the library it was taken of, or null when taken
 	// elsewhere. speed: of the clock, the one thing chosen that no file holds.
+	// setAs: the folder's name of the copy that was set as the wallpaper, which
+	// this is or was turned from: with the same, only values differ.
 	public record Snapshot(File folder, ProjectPath entry, float quality,
 			ProjectPath origin, String source, int frameRateLimit,
-			float speed) {
+			float speed, String setAs) {
 		public ProjectFiles files() {
 			return new DirectoryProjectFiles(folder);
 		}
@@ -142,7 +144,8 @@ public final class WallpaperSnapshots {
 								: null,
 						// Since the most frames a second are kept; none before.
 						lines.length > 6 ? limit(lines[5]) : 0,
-						lines.length > 7 ? speed(lines[6]) : 1f)
+						lines.length > 7 ? speed(lines[6]) : 1f,
+						lines.length > 8 ? lines[7] : lines[0])
 				: null;
 	}
 
@@ -366,6 +369,14 @@ public final class WallpaperSnapshots {
 		Map<ProjectPath, ProjectFiles.Content> read = preparation.files();
 		for (SourceAssembly.Dependency used : preparation.uses()) {
 			ProjectFiles.Content content = read.get(used.path());
+			if (content != null && content.whole() != null) {
+				ProjectFiles.Read all = content.all();
+				if (!(all instanceof ProjectFiles.Content whole)) {
+					discard(folder);
+					return FileKind.unreadSound(used.path(), all);
+				}
+				content = whole;
+			}
 			ProjectPath path = used.marks()
 					? ProjectManifest.beside(used.path()) : used.path();
 			byte[] bytes = used.marks() ? ProjectManifest.standIn(path, entry)
@@ -413,7 +424,8 @@ public final class WallpaperSnapshots {
 							(origin != null ? origin : "") + "\n" +
 							(source != null ? source.replace('\n', ' ') : "") +
 							"\n" + Math.max(0, frameRateLimit) + "\n" +
-							numbers.speed() + "\n").getBytes(
+							numbers.speed() + "\n" + (turned != null
+							? turned.setAs() : folder.getName()) + "\n").getBytes(
 							StandardCharsets.UTF_8))) {
 				discard(folder);
 				return Said.of(Said.Kind.SNAPSHOT_NOT_PUBLISHED);

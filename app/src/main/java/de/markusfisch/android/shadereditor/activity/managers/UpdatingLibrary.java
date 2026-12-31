@@ -775,6 +775,9 @@ final class UpdatingLibrary {
 		UpdateLog[] log = {null};
 		boolean[] half = {false};
 		boolean[] names = {false};
+		if (asker != null) {
+			project.startUpdate(copy);
+		}
 		host.change(key, store -> {
 			try {
 				begins.run(store);
@@ -799,8 +802,9 @@ final class UpdatingLibrary {
 				return;
 			}
 			if (!log[0].isUndo() && asker != null) {
-				asker.leave(key, copy);
+				// First: what is typed as the editor leaves goes along.
 				project.forgetUpdate(copy);
+				asker.leave(key, copy);
 			}
 			name(project, manifest, names[0] ? log[0] : null, (why, waits) ->
 					host.change(key, store -> {
@@ -816,6 +820,8 @@ final class UpdatingLibrary {
 						// For a screen made since: it is over now.
 						if (!log[0].isUndo()) {
 							project.forgetUpdate(copy);
+						} else {
+							project.startUpdate(copy);
 						}
 						host.changed(key);
 						host.release(project);
@@ -914,6 +920,11 @@ final class UpdatingLibrary {
 					}, new Failed("it was not read")));
 				}
 				return reads.get(path);
+			}
+
+			@Override
+			public byte[] head(ProjectPath path, int count) {
+				return ask(key, () -> files.head(path, count), new byte[0]);
 			}
 
 			@Override
@@ -1059,9 +1070,9 @@ final class UpdatingLibrary {
 		asker.ended();
 		change(key, copy, seen, store -> LibraryUpdate.abort(store, copy),
 				asker, project -> {
+			project.forgetUpdate(copy);
 			asker.leave(key, copy);
 			project.refresh(read -> {
-				project.forgetUpdate(copy);
 				host.changed(key);
 				host.release(project);
 			});

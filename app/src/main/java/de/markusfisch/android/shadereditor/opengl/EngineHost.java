@@ -13,6 +13,8 @@ import de.markusfisch.android.shadereditor.hardware.CameraListener;
 import de.markusfisch.android.shadereditor.hardware.Loudspeaker;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.PlaybackCapture;
+import de.markusfisch.android.shadereditor.hardware.Song;
+import de.markusfisch.android.shadereditor.hardware.SongDecoder;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 
@@ -39,6 +41,11 @@ public interface EngineHost {
 	@NonNull
 	default MicInputListener.Opener playback() {
 		return new PlaybackCapture(context());
+	}
+
+	// False where a shader hears silence instead, permission or not.
+	default boolean hasMicrophone() {
+		return true;
 	}
 
 	// False on a host that has no such source, as a web page.
@@ -81,6 +88,11 @@ public interface EngineHost {
 	@NonNull
 	default SoundPlayer.Opener speaker() {
 		return new Loudspeaker(context());
+	}
+
+	@NonNull
+	default Song.Opener songs() {
+		return SongDecoder::open;
 	}
 
 	// The samples a second of the microphone and of a shader's sound.

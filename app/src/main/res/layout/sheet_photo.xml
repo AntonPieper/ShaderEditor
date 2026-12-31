@@ -81,12 +81,10 @@
 
 		<Button
 			android:id="@+id/photo_add"
-			style="?attr/materialButtonStyle"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:layout_marginStart="8dp"
-			android:ellipsize="none"
-			android:maxLines="3"
-			android:text="@string/add_uniform" />
+			android:text="@string/add_uniform"
+			android:theme="@style/ThemeOverlay.ShaderEditor.SheetButton" />
 	</de.markusfisch.android.shadereditor.widget.ButtonRow>
 </de.markusfisch.android.shadereditor.widget.SheetColumn>

@@ -387,8 +387,8 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		pick(TEXTURES, "a.png", photo(40, 30, Bitmap.CompressFormat.PNG));
 		find(R.id.photo_add).performClick();
 		Screens.until("why", () -> find(R.id.photo_note).isShown());
-		assertEquals("a cannot be created: it is not a folder", ((TextView) find(R.id.photo_note)).getText()
-				.toString());
+		assertEquals("a cannot be created: it is not a folder",
+				((TextView) find(R.id.photo_note)).getText().toString());
 		assertTrue(find(R.id.photo_note).isShown());
 		assertTrue(find(R.id.photo_add).isEnabled());
 		assertTrue(new File(library, "textures").delete());
@@ -403,11 +403,19 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		pick(TEXTURES, "a.png", photo(400, 300, Bitmap.CompressFormat.PNG));
 		shows(R.id.photo_size, "200 × 150");
 		draw("text2");
+		TextView add = (TextView) find(R.id.photo_add);
+		int room = add.getWidth() - add.getCompoundPaddingLeft() -
+				add.getCompoundPaddingRight();
+		for (int i = 0; i < add.getLineCount(); ++i) {
+			assertTrue(add.getLayout().getLineWidth(i) <= room);
+		}
+		assertTrue(add.getLayout().getHeight() <= add.getHeight());
 		find(R.id.photo_crop).performClick();
 		View crop = child("crop");
 		Screens.until("the photo", () ->
 				crop.findViewById(R.id.crop_done).isEnabled());
 		drawView("text2-crop", crop);
+		assertInFrame(crop, 0, 0, 1, 1);
 	}
 
 	@Test

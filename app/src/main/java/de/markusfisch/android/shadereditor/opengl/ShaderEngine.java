@@ -204,7 +204,7 @@ public final class ShaderEngine {
 				return 0;
 			}
 			long bytes = lineBytes(plan);
-			if (plan.sound() != null) {
+			if (plan.sound() != null && plan.sound().plan() != null) {
 				bytes += lineBytes(plan.sound().plan());
 			}
 			return bytes;
@@ -2046,11 +2046,13 @@ public final class ShaderEngine {
 
 	private void answerDueThumbnails() {
 		var build = shaders.current();
-		boolean stood = build == null || paused || rests() && still ||
-				inputs.lastFrame() >= PICTURE_FRAMES;
+		boolean rested = build == null || paused || rests() && still;
+		boolean stood = rested || inputs.lastFrame() >= PICTURE_FRAMES;
 		// A request that waits wants this of every shader, and a camera's
-		// first picture too.
-		if (stood && !sources.cameraComing()) {
+		// first picture too; and of this build, as one that goes on still
+		// shows what the one before painted.
+		if ((rested || thumbnails.frames() > PICTURE_FRAMES) &&
+				!sources.cameraComing()) {
 			encodeThumbnails(host.thumbnailEncoder());
 		} else if (stood || !build.hasPast()) {
 			encodeThumbnails(host.thumbnailEncoder(), true);
