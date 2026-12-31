@@ -312,7 +312,8 @@ public final class ProjectFile implements OpenItem {
 	}
 
 	// Read-only files are kept with Save a copy instead of Save, and so is
-	// unsaved text that cannot be saved where it is.
+	// unsaved text that cannot be saved where it is, and the text shown of
+	// a file that is gone.
 	@Override
 	public boolean can(@NonNull Action action) {
 		boolean readOnly = isReadOnly();
@@ -323,10 +324,16 @@ public final class ProjectFile implements OpenItem {
 		}
 		return action == Action.SHARE ||
 				action == Action.SAVE && !readOnly ||
-				action == Action.SAVE_COPY && (readOnly || atRisk()) ||
+				action == Action.SAVE_COPY && (readOnly || atRisk() || gone()) ||
 				action == Action.DELETE && !single && !readOnly ||
 				action == Action.WALLPAPER && project.running() != null ||
 				action == Action.RUN_THIS_FILE && project.offersRun(path);
+	}
+
+	// Nothing is left to copy beside.
+	private boolean gone() {
+		Outside outside = outside();
+		return outside != null && outside.kind() == Outside.Kind.GONE;
 	}
 
 	// Until the user decides.

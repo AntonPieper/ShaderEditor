@@ -162,6 +162,12 @@ public class RenameKeepsEndingTest {
 				"other.frag");
 		until("what it needs", () -> vertex.getHelperText() != null &&
 				needs.contentEquals(vertex.getHelperText()));
+		// The ending that is added stays said above it.
+		((EditText) dialog.findViewById(R.id.name)).setText("other");
+		String both = activity.getString(R.string.nav_name_becomes,
+				"other.vert") + "\n" + needs;
+		until("both", () -> vertex.getHelperText() != null &&
+				both.contentEquals(vertex.getHelperText()));
 		((EditText) dialog.findViewById(R.id.name)).setText("alone.vert");
 		assertNull(vertex.getHelperText());
 		dialog.dismiss();

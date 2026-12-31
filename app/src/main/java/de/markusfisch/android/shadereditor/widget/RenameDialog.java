@@ -40,7 +40,8 @@ public final class RenameDialog {
 		 * A screen reader reads it when it appears, not again while only
 		 * the name in it changes.
 		 */
-		void note(@StringRes int line, @NonNull String name);
+		void note(@StringRes int line, @NonNull String name,
+				@Nullable CharSequence above);
 
 		/** Show also in the check box, hidden when null. */
 		void tells(@Nullable CharSequence also);
@@ -163,7 +164,8 @@ public final class RenameDialog {
 			}
 
 			@Override
-			public void note(@StringRes int line, @NonNull String name) {
+			public void note(@StringRes int line, @NonNull String name,
+					@Nullable CharSequence above) {
 				// The view first, so that it is announced as said here
 				// once the text is set.
 				nameLayout.setHelperTextEnabled(line != 0);
@@ -178,9 +180,10 @@ public final class RenameDialog {
 							: View.ACCESSIBILITY_LIVE_REGION_POLITE);
 				}
 				noted = line;
-				nameLayout.setHelperText(line != 0
-						? context.getString(line, name)
-						: null);
+				String text = line != 0 ? context.getString(line, name) : null;
+				nameLayout.setHelperText(above != null
+						? above + "\n" + text
+						: text);
 			}
 
 			@Override

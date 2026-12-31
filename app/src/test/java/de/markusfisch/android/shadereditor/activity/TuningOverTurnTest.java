@@ -282,6 +282,19 @@ public class TuningOverTurnTest {
 				text());
 	}
 
+	// Opened on it, it steps as when its segment, Next or a turn leads there.
+	@Test
+	public void aWholePartOfAColourStepsTheSameHoweverReached()
+			throws Exception {
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		String text = TEXT.replace("0.5, 0.0,", "0.5, 0,");
+		tune(text);
+		ReflectionHelpers.callInstanceMethod(bar(), "selectPart",
+				ReflectionHelpers.ClassParameter.from(int.class, 1));
+		idle();
+		assertEquals("0.1", stepText());
+	}
+
 	private void colour(String vector) throws Exception {
 		ReflectionHelpers.callInstanceMethod(bar(), "done");
 		tune(TEXT.replace("vec4(0.5, 0.0, 0.0, 1.0)", vector));

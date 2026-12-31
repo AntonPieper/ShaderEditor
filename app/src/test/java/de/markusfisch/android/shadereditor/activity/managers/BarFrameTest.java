@@ -217,6 +217,30 @@ public class BarFrameTest {
 				StandardCharsets.UTF_8).startsWith("// typed\n"));
 	}
 
+	// Its text is on the screen: copied to the library, and said.
+	@Test
+	public void aShaderGoneFromStorageIsCopiedFromTheSheet()
+			throws IOException {
+		switchTo("other.frag");
+		assertTrue(new File(libraryFolder(), "other.frag").delete());
+		screen.pause().stop();
+		screen.start().resume();
+		settle();
+		openSheet();
+		view(R.id.sheet_more).performClick();
+		act(R.string.duplicate_shader).performClick();
+		Screens.until("the copy said", () -> messages().stream()
+				.anyMatch(one -> one.startsWith("Copy saved")));
+		File[] copies = libraryFolder().listFiles((folder, name) ->
+				name.startsWith("other"));
+		assertEquals(1, copies.length);
+		File copy = copies[0].isDirectory()
+				? new File(copies[0], "main.frag")
+				: copies[0];
+		assertEquals("void main() {}\n", new String(Files.readAllBytes(
+				copy.toPath()), StandardCharsets.UTF_8));
+	}
+
 	// Made again with every key, they were most of what a key cost.
 	@Test
 	public void theRowsOfTheListStayWhileOneTypes() {

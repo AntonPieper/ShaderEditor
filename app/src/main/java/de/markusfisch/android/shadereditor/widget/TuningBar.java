@@ -756,8 +756,11 @@ public class TuningBar extends LinearLayout {
 		}
 		TunedPlace place = number.place();
 		BigDecimal start = number.startValue();
-		BigDecimal first = TuningStep.first(number.startStyle(),
-				start.abs(), place.degrees);
+		// As open takes it: a whole part of a colour is a float.
+		BigDecimal first = TuningStep.first(
+				LiteralText.type(number.startStyle()) == place.type
+						? number.startStyle()
+						: place.style(), start.abs(), place.degrees);
 		// A spelling its type cannot read is never a style.
 		String style = LiteralText.type(number.style()) == place.type
 				? number.style()
