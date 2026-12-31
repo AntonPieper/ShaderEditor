@@ -13,6 +13,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.slider.Slider;
 
 import org.junit.After;
@@ -288,6 +289,51 @@ public class WallpaperControlsActivityTest {
 		install();
 		open();
 		assertEquals(3, adjusting().controls().size());
+	}
+
+	// It sets the clock of the picture all the same (SPEC 3.3).
+	@Test
+	public void theSpeedDeclaredInTheSoundsFileHasItsRow()
+			throws IOException {
+		wallpaper("#pragma se sound \"hum.frag\"\nvoid main() {}\n");
+		write(new File(file.getParentFile(), "hum.frag"), HUM.replace(
+				"out vec4 c;",
+				"#pragma se control min=0 max=2\nuniform float time;\n" +
+						"out vec4 c;"));
+		install();
+		open();
+		assertEquals(1, adjusting().controls().size());
+		assertEquals(Control.Kind.SPEED,
+				adjusting().controls().get(0).kind());
+	}
+
+	@Test
+	public void aChangedChoiceSaysWhatItWas() throws IOException {
+		wallpaper(TEXT);
+		install();
+		open();
+		View panel = screen.get().findViewById(R.id.control_list);
+		button(panel, "High").performClick();
+		assertEquals("High, was Low", String.valueOf(
+				button(panel, "High").getContentDescription()));
+		assertNull(button(panel, "Low").getContentDescription());
+		button(panel, "Low").performClick();
+		assertNull(button(panel, "High").getContentDescription());
+		assertNull(button(panel, "Low").getContentDescription());
+	}
+
+	private static MaterialButton button(View in, String word) {
+		if (in instanceof MaterialButton button) {
+			return word.contentEquals(button.getText()) ? button : null;
+		} else if (in instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				MaterialButton found = button(group.getChildAt(i), word);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
 	}
 
 	// Android takes the window away after the screen was destroyed, and

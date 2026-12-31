@@ -185,6 +185,14 @@ public final class ProjectFile implements OpenItem {
 				library.is());
 	}
 
+	@Nullable
+	@Override
+	public String getRunsElsewhere() {
+		ProjectPath running = running();
+		return running == null || running.toString().equals(
+				HalfUpdate.place(path).toString()) ? null : running.toString();
+	}
+
 	@NonNull
 	@Override
 	public List<String> getShorterSubtitles() {
@@ -410,6 +418,12 @@ public final class ProjectFile implements OpenItem {
 				outcomes.entrySet()) {
 			if (!explicit &&
 					entry.getValue() instanceof OpenProject.Conflict) {
+				continue;
+			}
+			if (!explicit && HalfUpdate.copyOf(entry.getKey()) != null &&
+					entry.getValue() instanceof OpenProject.Failed failed &&
+					failed.said().kind() == Said.Kind.IS_GONE) {
+				// Its update is written: it goes into the library's file.
 				continue;
 			}
 			String name = entry.getKey().toString();

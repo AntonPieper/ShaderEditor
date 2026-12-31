@@ -28,6 +28,12 @@ public interface OpenItem {
 	@Nullable
 	String getSubtitle();
 
+	/** The file that runs while another one is shown, or null. */
+	@Nullable
+	default String getRunsElsewhere() {
+		return null;
+	}
+
 	// What of it is left where there is no room for all, longest first.
 	@NonNull
 	default List<String> getShorterSubtitles() {

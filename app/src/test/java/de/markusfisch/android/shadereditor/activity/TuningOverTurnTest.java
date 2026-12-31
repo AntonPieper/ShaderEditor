@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.EditText;
@@ -215,6 +216,91 @@ public class TuningOverTurnTest {
 		turn();
 		assertEquals(View.VISIBLE, bar().getVisibility());
 		assertEquals("0.25", field().getText().toString());
+	}
+
+	// The next number is not shown with the colour sliders of the last,
+	// whose fourth would reach past its end.
+	@Test
+	public void aColourDoneLeavesNoSlidersForTheNextNumber() throws Exception {
+		colour("vec4(0.5, 0.0, 0.0, 1.0)");
+		assertEquals(4, sliders());
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		tune(TEXT.replace("vec4(0.5, 0.0, 0.0, 1.0)",
+				"vec4(vec3(0.5, 0.0, 0.0), 1.0)"));
+		assertNumbersShown();
+		bar().findViewById(R.id.tuning_colour).performClick();
+		idle();
+		assertEquals(3, sliders());
+	}
+
+	@Test
+	public void aColourDoneLeavesNoneAfterAFloatOrATurn() throws Exception {
+		colour("vec4(0.5, 0.0, 0.0, 1.0)");
+		turn();
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		tune(TEXT.replace("vec4(0.5, 0.0, 0.0, 1.0)", "vec4(0.5)"));
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		colour("vec4(0.5, 0.0, 0.0, 1.0)");
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		tune(TEXT.replace("vec4(0.5, 0.0, 0.0, 1.0)", "vec4(0.5)"));
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		tune(TEXT.replace("vec4(0.5, 0.0, 0.0, 1.0)",
+				"vec4(vec3(0.5, 0.0, 0.0), 1.0)"));
+		assertNumbersShown();
+	}
+
+	// A vec2 is no colour, and has no button back to the numbers.
+	@Test
+	public void theNextNumberNoColourIsShownAsNumber() throws Exception {
+		colour("vec4(vec3(0.5, 0.0, 0.0), vec2(0.1, 0.2).x)");
+		for (int i = 0; i < 3; ++i) {
+			ReflectionHelpers.callInstanceMethod(bar(), "step",
+					ReflectionHelpers.ClassParameter.from(boolean.class, true));
+		}
+		idle();
+		assertEquals("0.1", value());
+		assertNumbersShown();
+	}
+
+	// Its slider selects it under the finger.
+	@Test
+	public void aPartWrittenAsAnIntKeepsColourMode() throws Exception {
+		colour("vec4(0.5, 0, 0.0, 1.0)");
+		ReflectionHelpers.callInstanceMethod(bar(), "setColour",
+				ReflectionHelpers.ClassParameter.from(int.class, 1),
+				ReflectionHelpers.ClassParameter.from(float.class, 0.73f));
+		idle();
+		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_colours)
+				.getVisibility());
+		// As numbers is the way back.
+		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_colour)
+				.getVisibility());
+		// The slider writes what it shows.
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		idle();
+		assertEquals(TEXT.replace("0.5, 0.0,", "0.5, 0.73,"),
+				text());
+	}
+
+	private void colour(String vector) throws Exception {
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		tune(TEXT.replace("vec4(0.5, 0.0, 0.0, 1.0)", vector));
+		bar().findViewById(R.id.tuning_colour).performClick();
+		idle();
+	}
+
+	private int sliders() {
+		return ((ViewGroup) bar().findViewById(R.id.tuning_colours))
+				.getChildCount();
+	}
+
+	private void assertNumbersShown() {
+		assertEquals(View.GONE, bar().findViewById(R.id.tuning_colours)
+				.getVisibility());
+		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_numbers)
+				.getVisibility());
+		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_parts)
+				.getVisibility());
 	}
 
 	private void turn() {

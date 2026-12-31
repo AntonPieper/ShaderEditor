@@ -278,4 +278,44 @@ public class LineMergeTest {
 		}
 		return text + "last\n" + String.join("", below) + "bottom\n";
 	}
+
+	@Test
+	public void whatIsTypedGoesIntoWhatIsThere() {
+		assertEquals("0\na\nb\nz\n",
+				LineMerge.typed("a\nb\n", "0\na\nb\n", "a\nb\nz\n"));
+		assertEquals("what is there already stays once", "0\na\nb\n",
+				LineMerge.typed("a\nb\n", "0\na\nb\n", "0\na\nb\n"));
+		String both = LineMerge.typed("a\nb\n", "a\nmine\n", "a\nits\n");
+		assertTrue(both, both.contains("its\n=======\nmine\n>>>>>>> typed"));
+		String open = "<<<<<<< 0,1\nmine\n=======\nits\n>>>>>>> 2\n";
+		assertEquals("an update given up", "0\nmine\n",
+				LineMerge.typed(open, "0\n" + open, "mine\n"));
+		assertEquals("marks that are text", "0\n" + open + "z\n",
+				LineMerge.typed(open, "0\n" + open, open + "z\n"));
+		String unknown = LineMerge.typed(null, "a\nä\n", "a\n");
+		assertTrue(unknown, unknown.contains("=======\nä\n>>>>>>> typed"));
+	}
+
+	private static void assertPlace(String expected, String text,
+			String other) {
+		int at = LineMerge.place(text.replace("|", ""), other,
+				text.indexOf('|'));
+		assertEquals(expected, other.substring(0, at) + "|" +
+				other.substring(at));
+	}
+
+	@Test
+	public void aPlaceIsFoundInAnotherText() {
+		assertPlace("a\nb|c\n", "a\nb|c\n", "a\nbc\n");
+		assertPlace("0\na\nb|c\nd\n", "a\nb|c\n", "0\na\nbc\nd\n");
+		assertPlace("a\n|", "a\n|", "a\n");
+		assertPlace("a|", "a|", "a");
+		assertPlace("a|\nb\n", "a|", "a\nb\n");
+		assertPlace("a\nbx|\nc", "a\nbc|d\nc", "a\nbx\nc");
+		assertPlace("a\n|c\n", "a\nb|b\nc\n", "a\nc\n");
+		assertPlace("|", "a\nb|", "");
+		assertPlace("a|", "|", "a");
+		assertPlace("mi|ne\nz\n", "<<<<<<< 1\nmi|ne\n=======\nits\n" +
+				">>>>>>> 2\nz\n", "mine\nz\n");
+	}
 }

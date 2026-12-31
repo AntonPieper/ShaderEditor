@@ -460,11 +460,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public void bringLibrary(@NonNull String folder,
+					public void bringLibrary(@NonNull String missing,
 							@NonNull String value) {
 						String key = files.key();
 						if (key != null) {
-							libraryPicking.bring(key, folder, value);
+							libraryPicking.bring(key, missing, value);
 						}
 					}
 
@@ -1972,11 +1972,22 @@ public final class LibraryScreen implements ShaderScreen {
 		// The shader, as the bar calls it, not the folder it is opened from,
 		// which is Explore for an example.
 		ProjectPath running = file.getProject().running();
-		Message.hold(Message.make(activity, activity.getString(said,
+		Snackbar bar = Message.make(activity, activity.getString(said,
 						file.called(running != null ? running
 								: file.getPath())),
 				Snackbar.LENGTH_LONG)
-				.setAction(R.string.duplicate_shader, v -> file.saveCopy()));
+				.setAction(R.string.duplicate_shader, v -> file.saveCopy());
+		// It comes while typing, and stays clear of the line typed in.
+		CodeView code = editorFragment.findableCode();
+		if (code != null) {
+			Message.keepClear(bar, code, bottom -> {
+				// The tuning bar's cover is its own.
+				if (tuningCode == null) {
+					code.setCover(bottom);
+				}
+			});
+		}
+		Message.hold(bar);
 	}
 
 	// What the page wrote goes into the file it was opened for, once shown.
@@ -3165,6 +3176,7 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	private void showOpenTitle() {
+		frame.setRunsElsewhere(open.getRunsElsewhere());
 		ProjectFile edited = open instanceof ProjectFile shown ? shown : null;
 		extraKeysManager.showFiles(
 				edited != null ? edited.getProject() : null,

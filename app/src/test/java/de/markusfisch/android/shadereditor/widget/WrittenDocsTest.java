@@ -473,6 +473,44 @@ public class WrittenDocsTest {
 		is("/// eins\n/// zwei\n/// drei */\n");
 	}
 
+	// As a file that an update makes of the text in the editor: what the
+	// caret is in is known at once, and no keyboard begins anew.
+	@Test
+	public void theKeyboardGoesOnInADocumentWithTheSameText() {
+		String code = "// plain words\n" + CODE;
+		for (String at : List.of("Rand ist", "// plain", "float di")) {
+			show(HEAD + SHORT + code);
+			view.requestFocus();
+			put(at);
+			settle();
+			InputConnection keyboard = keyboard();
+			keyboard.setComposingText("a", 1);
+			boolean prose = view.docs().isWriting();
+			assertEquals(at, at.equals("Rand ist"), prose);
+			boolean asked = ReflectionHelpers.getField(view, "heardAsProse");
+			assertEquals(at, prose, asked);
+			Document.Selection caret = document.selection();
+			String typed = text();
+
+			document = new Document(Text.of("x"));
+			document.replace(0, 1, Text.of(typed));
+			document.select(caret.anchor(), caret.head());
+			view.setDocument(document, new LineStyles(document,
+					GlslSyntax.INSTANCE, LineStyles.BUDGET),
+					new LineMarks(document));
+			assertEquals(at, prose, view.docs().isWriting());
+			view.tellComment();
+			assertEquals(at, prose, ReflectionHelpers.<Boolean>getField(view,
+					"heardAsProse"));
+			keyboard.setComposingText("ab", 1);
+			frame();
+			settle();
+			keyboard.commitText("abc", 1);
+			assertEquals(at, typed.replace(at + "a", at + "abc"), text());
+			assertEquals(at, prose, view.docs().isWriting());
+		}
+	}
+
 	@Test
 	public void theKeyboardIsAskedForProseInItAlone() {
 		write(SHORT);

@@ -851,8 +851,15 @@ public class CodeView extends View {
 
 	private void take(@NonNull Document document, @NonNull LineStyles styles,
 			@Nullable LineMarks marks, boolean again) {
-		// First: a word it still composes is whole then.
-		closeInput();
+		boolean goesOn = !again && goesOn(document);
+		if (goesOn) {
+			for (CodeInputConnection connection : connections) {
+				connection.move(document);
+			}
+		} else {
+			// First: a word it still composes is whole then.
+			closeInput();
+		}
 		disconnect();
 		toolbar.close();
 		this.document = document;
@@ -863,9 +870,11 @@ public class CodeView extends View {
 		commands.setIndentation(styles.syntax().indentation());
 		keys = new KeyCommands(document, commands, clipboard);
 		keys.setTemplate(this::newShaderTemplate);
-		deadChar = 0;
 		dropped = false;
-		composingStart = composingEnd = -1;
+		if (!goesOn) {
+			deadChar = 0;
+			composingStart = composingEnd = -1;
+		}
 		touched = null;
 		beforeDrag = null;
 		dragging = 0;
@@ -876,7 +885,7 @@ public class CodeView extends View {
 		commands.setRows(styles.syntax().wraps() ? rows : null);
 		commands.setPages(writesDocs && !styles.syntax().wraps() ? pages
 				: null);
-		docs.setDocument(document, styles.syntax(), marks);
+		docs.setDocument(document, styles.syntax(), marks, goesOn);
 		row = Row.NONE;
 		said = null;
 		fixPressed = -1;
@@ -893,13 +902,25 @@ public class CodeView extends View {
 		}
 		if (isAttachedToWindow()) {
 			connect();
-			restartInput();
+			if (!goesOn) {
+				restartInput();
+			}
 		}
 		accessibility.documentChanged();
 		invalidate();
 		if (!again && documentShown != null) {
 			documentShown.run();
 		}
+	}
+
+	// Whether the keyboard goes on in next as if nothing were new: begun
+	// anew, it would lose the keys on their way to the connection before.
+	private boolean goesOn(Document next) {
+		return !connections.isEmpty() && !dropped &&
+				!document.isReadOnly() && !next.isReadOnly() &&
+				next.selection().equals(document.selection()) &&
+				next.text().length() == document.text().length() &&
+				next.text().toString().equals(document.text().toString());
 	}
 
 	/** What Enter does in the document just set, not the editor's own. */

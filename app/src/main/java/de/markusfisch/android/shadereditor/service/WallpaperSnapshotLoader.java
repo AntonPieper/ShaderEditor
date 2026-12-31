@@ -9,6 +9,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -37,6 +38,10 @@ final class WallpaperSnapshotLoader {
 
 		// Before another shader is shown.
 		void saveRuntime();
+
+		// After the view was given a snapshot, or the database's shader:
+		// what it is, so that the same is told apart from another.
+		void onShaderSet(@NonNull String shader);
 	}
 
 	private static final String TAG = "ShaderWallpaper";
@@ -57,6 +62,11 @@ final class WallpaperSnapshotLoader {
 	@Nullable
 	private WallpaperSnapshots.Snapshot given;
 	private int givenRequest;
+	// The snapshot the view was last given, also once it drew, and what it
+	// is a picture of; null while a shader of the database is shown.
+	@Nullable
+	private WallpaperSnapshots.Snapshot last;
+	private Object picture;
 
 	WallpaperSnapshotLoader(@NonNull Context context, @NonNull Host host) {
 		this.context = context;
@@ -72,6 +82,7 @@ final class WallpaperSnapshotLoader {
 	void onDatabaseShader() {
 		shown = false;
 		given = null;
+		last = null;
 	}
 
 	/**
@@ -151,22 +162,40 @@ final class WallpaperSnapshotLoader {
 				} else {
 					host.saveRuntime();
 					shown = true;
-					Keep.Holder started = StartedSnapshot.of(snapshot,
-							preparation);
-					if (started != null) {
-						view.setPlan(preparation, snapshot.quality(),
-								started, null);
-					} else {
-						view.setPlan(preparation, snapshot.quality());
-					}
+					give(view, snapshot, preparation);
 					view.setFrameRateLimit(snapshot.frameRateLimit());
 					view.getEngine().setSpeed(snapshot.speed());
 					given = snapshot;
 					givenRequest = view.getEngine().requested();
+					// An install is a folder of its own, a turned value too.
+					host.onShaderSet("file " + snapshot.folder().getName() +
+							" " + snapshot.quality() + " " +
+							snapshot.speed());
 				}
 			});
 		});
 		return true;
+	}
+
+	// One turned in the panel over the wallpaper goes on from what runs, as
+	// in the editor.
+	private void give(@NonNull ShaderView view,
+			@NonNull WallpaperSnapshots.Snapshot snapshot,
+			@NonNull Preparation preparation) {
+		boolean goesOn = last != null && last.setAs().equals(
+				snapshot.setAs());
+		last = snapshot;
+		if (goesOn) {
+			if (picture instanceof StartedSnapshot started) {
+				started.goOn(snapshot);
+			}
+			view.continuePlan(preparation, snapshot.quality(), picture,
+					List.of(), null);
+			return;
+		}
+		Keep.Holder started = StartedSnapshot.of(snapshot, preparation);
+		picture = started != null ? started : ShaderView.ONE_PICTURE;
+		view.setPlan(preparation, snapshot.quality(), picture, null);
 	}
 
 	// LOADER thread. Null when there is no snapshot.

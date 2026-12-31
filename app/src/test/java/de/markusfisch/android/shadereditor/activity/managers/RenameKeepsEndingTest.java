@@ -150,6 +150,22 @@ public class RenameKeepsEndingTest {
 				.findViewById(R.id.name_layout)).getHelperText()));
 		dialog.dismiss();
 
+		// A vertex shader that comes to stand beside an older shader would
+		// make it an error: said before, as New says it.
+		actions.rename(key, project, ProjectPath.of("dots.vert"),
+				new ArrayList<>(Arrays.asList("dots.vert", "other.frag")),
+				null);
+		dialog = ShadowDialog.getLatestDialog();
+		((EditText) dialog.findViewById(R.id.name)).setText("other.vert");
+		TextInputLayout vertex = dialog.findViewById(R.id.name_layout);
+		String needs = activity.getString(R.string.nav_new_vertex_needs,
+				"other.frag");
+		until("what it needs", () -> vertex.getHelperText() != null &&
+				needs.contentEquals(vertex.getHelperText()));
+		((EditText) dialog.findViewById(R.id.name)).setText("alone.vert");
+		assertNull(vertex.getHelperText());
+		dialog.dismiss();
+
 		// A folder's name is as typed, also where it ends like a shader's.
 		actions.rename(key, project, ProjectPath.of("demo.fs"),
 				new ArrayList<>(), "demo.fs");
