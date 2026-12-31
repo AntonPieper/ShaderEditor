@@ -21,7 +21,7 @@ final class EngineSound implements SoundTexture.Samples {
 	private final Runnable told;
 	private final Consumer<SoundPlayer.Loss> silenced;
 	@Nullable
-	private SoundMaker maker;
+	private BlockMaker maker;
 	@Nullable
 	private ProjectPath file;
 	@Nullable
@@ -56,7 +56,7 @@ final class EngineSound implements SoundTexture.Samples {
 	}
 
 	// What gets the samples the loudspeaker gets, and silence for those that
-	// may be made of the room (SoundMaker.room).
+	// may be made of the room (BlockMaker.hearsRoom).
 	synchronized void setTap(@Nullable SoundPlayer.Tap tap) {
 		this.tap = tap;
 		if (maker != null) {
@@ -159,7 +159,7 @@ final class EngineSound implements SoundTexture.Samples {
 		if (copies != null) {
 			copies.setOnWanted(told);
 		}
-		maker.offer(new SoundMaker.Offer(new PlanShader(new Preparation(
+		maker.offer(new BlockMaker.Offer(new PlanShader(new Preparation(
 				sound.plan(), List.of(), List.of(), preparation.files()),
 				1f, shader.textureFix(), shader.tunings(), null), plan,
 				copies, restarts));
