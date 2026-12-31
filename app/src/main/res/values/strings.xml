@@ -46,6 +46,14 @@
 	<string name="wallpaper">Wallpaper</string>
 	<string name="save_battery">Save battery</string>
 	<string name="save_battery_summary">Stop on low battery or Battery Saver</string>
+	<string name="screensaver">Screensaver</string>
+	<string name="same_as_wallpaper">Same as wallpaper</string>
+	<string name="same_as_wallpaper_named">Same as wallpaper: %s</string>
+	<string name="turn_on_in_android">Turn on in Android</string>
+	<string name="screensaver_on">On</string>
+	<string name="screensaver_off">Off</string>
+	<string name="screensaver_changed_since">%s, changed since</string>
+	<string name="cannot_set_screensaver">Cannot set the screensaver: %s</string>
 	<string name="sort_by_last_modification">Sort by last modification</string>
 	<string name="no_shader_selected">No shader selected</string>
 	<string name="file_in_folder">%1$s · %2$s</string>

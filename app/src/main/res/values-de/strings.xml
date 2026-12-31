@@ -45,6 +45,14 @@
 	<string name="wallpaper">Hintergrundbild</string>
 	<string name="save_battery">Akku sparen</string>
 	<string name="save_battery_summary">Bei niedrigem Akku oder im Energiesparmodus anhalten</string>
+	<string name="screensaver">Bildschirmschoner</string>
+	<string name="same_as_wallpaper">Wie das Hintergrundbild</string>
+	<string name="same_as_wallpaper_named">Wie das Hintergrundbild: %s</string>
+	<string name="turn_on_in_android">In Android einschalten</string>
+	<string name="screensaver_on">Ein</string>
+	<string name="screensaver_off">Aus</string>
+	<string name="screensaver_changed_since">%s, seitdem geändert</string>
+	<string name="cannot_set_screensaver">Bildschirmschoner nicht festgelegt: %s</string>
 	<string name="sort_by_last_modification">Nach letzter Änderung sortieren</string>
 	<string name="no_shader_selected">Kein Shader ausgewählt</string>
 	<string name="file_in_folder">%1$s · %2$s</string>

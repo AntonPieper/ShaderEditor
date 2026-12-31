@@ -43,6 +43,14 @@
 	<string name="wallpaper">壁纸</string>
 	<string name="save_battery">省电模式</string>
 	<string name="save_battery_summary">电量低或开启省电模式时停止渲染</string>
+	<string name="screensaver">屏保</string>
+	<string name="same_as_wallpaper">与壁纸相同</string>
+	<string name="same_as_wallpaper_named">与壁纸相同：%s</string>
+	<string name="turn_on_in_android">在 Android 中开启</string>
+	<string name="screensaver_on">已开启</string>
+	<string name="screensaver_off">已关闭</string>
+	<string name="screensaver_changed_since">%s，此后有改动</string>
+	<string name="cannot_set_screensaver">无法设置屏保：%s</string>
 	<string name="sort_by_last_modification">按修改时间排序</string>
 	<string name="no_shader_selected">未选择着色器</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
