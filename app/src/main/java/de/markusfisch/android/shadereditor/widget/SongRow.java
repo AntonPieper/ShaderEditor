@@ -6,6 +6,8 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
 
 import com.google.android.material.slider.LabelFormatter;
 import com.google.android.material.slider.Slider;
@@ -60,6 +62,9 @@ public final class SongRow {
 		slider = panel.findViewById(R.id.control_song_slider);
 		length = panel.findViewById(R.id.control_song_length);
 		name.setOnClickListener(v -> openMenu());
+		ViewCompat.replaceAccessibilityAction(name,
+				AccessibilityActionCompat.ACTION_CLICK,
+				name.getContext().getText(R.string.menu_btn), null);
 		slider.setLabelBehavior(LabelFormatter.LABEL_GONE);
 		slider.setTrackStopIndicatorSize(0);
 		slider.setLabelFormatter(v -> time((long) v));
@@ -149,7 +154,9 @@ public final class SongRow {
 
 	private void jump() {
 		if (shown != null && host != null) {
-			host.playFrom(slider.getValue() * 1e6);
+			// A float of seconds may miss the end by a little.
+			host.playFrom(slider.getValue() < slider.getValueTo()
+					? slider.getValue() * 1e6 : shown.micros());
 			say();
 		}
 	}

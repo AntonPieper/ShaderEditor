@@ -187,6 +187,8 @@ public class SoundSwitchTest {
 	public void aSongHasItsNameAndItsPlaceUnderAdjust() throws IOException {
 		openSong();
 		assertEquals("Night drive", chip(R.id.control_song));
+		assertEquals(text(R.string.menu_btn), click(view(R.id.control_song)
+				.createAccessibilityNodeInfo()));
 		assertEquals("1:12", chip(R.id.control_song_at));
 		assertEquals("3:42", chip(R.id.control_song_length));
 		assertEquals(72, ((Slider) view(R.id.control_song_slider))
@@ -222,6 +224,28 @@ public class SoundSwitchTest {
 		// silent.
 		Engine.song = new SongPlace(Engine.song.file(), 222e6, 0, false);
 		assertNull(frame().filmSays());
+	}
+
+	// Its length is one that a float of seconds rounds down.
+	@Test
+	public void theEndOfASongIsItsBeginningForAFilm() throws IOException {
+		openSong();
+		double micros = 222000007;
+		Engine.song = new SongPlace(Engine.song.file(), micros, 72e6, true);
+		sounds(true);
+		view(R.id.control_sound).performClick();
+		settle();
+		var slider = (Slider) view(R.id.control_song_slider);
+		assertTrue(slider.getValueTo() * 1e6 < micros);
+		var to = new Bundle();
+		to.putFloat(AccessibilityNodeInfoCompat
+				.ACTION_ARGUMENT_PROGRESS_VALUE, slider.getValueTo());
+		assertTrue(slider.getAccessibilityNodeProvider().performAction(0,
+				android.R.id.accessibilityActionSetProgress, to));
+		assertEquals(micros, Engine.from, 0);
+		assertEquals("from 0:00, with Night drive", frame().filmSays());
+		frame().fullScreen().filming().start("a");
+		assertEquals(0, Engine.from, 0);
 	}
 
 	@Test

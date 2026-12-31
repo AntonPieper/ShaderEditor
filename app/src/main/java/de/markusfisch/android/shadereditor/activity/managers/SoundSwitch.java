@@ -225,7 +225,9 @@ final class SoundSwitch implements ShaderViewManager.SoundListener {
 	}
 
 	private double chosen(@NonNull SongPlace song) {
-		return song.file().equals(state.song) ? state.chosen : 0;
+		// The end of a song is its beginning.
+		return song.file().equals(state.song) && (song.micros() <= 0 ||
+				state.chosen < song.micros()) ? state.chosen : 0;
 	}
 
 	/** What a film would have of the song, or null: there is none to say. */
