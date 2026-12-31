@@ -170,6 +170,9 @@ final class LineMerge {
 
 	/** Where offset of text is in other: at the same place of its line. */
 	static int place(String text, String other, int offset) {
+		if (text.equals(other)) {
+			return offset;
+		}
 		List<String> lines = lines(text);
 		List<Hunk> hunks = hunks(lines, lines(other));
 		if (hunks == null) {
@@ -177,7 +180,8 @@ final class LineMerge {
 		}
 		int line = 0;
 		int column = offset;
-		while (line < lines.size() && column >= lines.get(line).length()) {
+		while (line < lines.size() && column >= lines.get(line).length() &&
+				lines.get(line).endsWith("\n")) {
 			column -= lines.get(line++).length();
 		}
 		int to = line;

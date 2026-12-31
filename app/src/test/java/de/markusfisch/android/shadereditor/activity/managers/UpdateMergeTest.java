@@ -551,6 +551,23 @@ public class UpdateMergeTest {
 	}
 
 	@Test
+	public void theCaretStaysOverATurnAsTheLibrarysFileComes()
+			throws Exception {
+		update(true);
+		untilWritten();
+		InputConnection keyboard = keyboardBefore("hash21");
+		String keys = "";
+		for (int task = 0; task < 10; ++task) {
+			keys = key(keyboard, keys, false);
+			step();
+		}
+		screen.recreate();
+		shows(FILE);
+		rest();
+		assertKeys(keys);
+	}
+
+	@Test
 	public void noKeyIsLostAsAnUpdateIsGivenUp() throws Exception {
 		decide();
 		rest();

@@ -1104,20 +1104,33 @@ public final class OpenProject {
 	}
 
 	/**
-	 * What is typed in text, of an update that is over, and not saved goes
+	 * The update of text is over: what is typed in it and not saved goes
 	 * into the library's file, as one edit of it; now where both are in
 	 * memory.
 	 */
 	public void carry(ProjectPath text) {
+		over.add(HalfUpdate.copyOf(text));
+		carry(text, false);
+	}
+
+	// follows: the editor goes from text to the library's file, whose caret
+	// then is where that of text is.
+	private void carry(ProjectPath text, boolean follows) {
 		FileRecord from = records.get(text);
-		if (from == null || !from.edited()) {
+		if (from == null || !from.edited() &&
+				(!follows || from.document() == null)) {
 			return;
 		}
 		ProjectPath to = HalfUpdate.target(text);
 		if (from.document() != null && from.side().text() != null &&
 				loaded(to) != null) {
-			carry(from, loaded(to), from.side().text());
+			carry(from, loaded(to), from.side().text(), follows);
 			return;
+		}
+		// Now where it can be: later one may type there already.
+		boolean waits = follows && loaded(to) == null;
+		if (follows && !waits && from.document() != null) {
+			follow(from, loaded(to));
 		}
 		load(text, ProjectStore.UNKNOWN, unopened -> {
 			if (loaded(text) == null) {
@@ -1134,7 +1147,11 @@ public final class OpenProject {
 					main.execute(() -> {
 						// Else the file is gone, and the text stays unsaved.
 						if (keptTo != null) {
-							carry(typed, loaded(to), base);
+							// Carried by another call meanwhile, it was
+							// typed on over what that carried.
+							Text since = typed.side().text();
+							carry(typed, loaded(to), since != null ? since
+									: base, waits);
 							keptTo.run();
 						}
 						kept.run();
@@ -1144,21 +1161,33 @@ public final class OpenProject {
 		});
 	}
 
-	private void carry(FileRecord from, FileRecord to, Text base) {
+	private void carry(FileRecord from, FileRecord to, Text base,
+			boolean follows) {
 		Document document = from.document();
-		if (!document.isModified()) {
-			// Carried by another call meanwhile.
-			return;
-		}
 		String typed = document.text().toString();
-		String after = LineMerge.typed(base != null ? base.toString() : null,
-				typed, to.document().text().toString());
-		edit(to.document(), after);
-		// Its journal is there before the other goes.
-		flush(to);
-		from.given();
-		flush(from);
-		changed();
+		if (document.isModified()) {
+			edit(to.document(), LineMerge.typed(base != null
+							? base.toString() : null, typed,
+					to.document().text().toString()));
+			// Its journal is there before the other goes.
+			flush(to);
+			from.given();
+			flush(from);
+			changed();
+		}
+		if (follows) {
+			follow(from, to);
+		}
+	}
+
+	private void follow(FileRecord from, FileRecord to) {
+		Document.Selection at = from.document().selection();
+		String text = from.document().text().toString();
+		String there = to.document().text().toString();
+		to.document().select(
+				LineMerge.place(text, there, at.anchor()),
+				LineMerge.place(text, there, at.head()));
+		keepPlace(to.path, scroll(from.path));
 	}
 
 	// As one step, of what differs alone.
@@ -1183,19 +1212,8 @@ public final class OpenProject {
 	/** The editor leaves path, or its screen ends. */
 	public void left(ProjectPath path) {
 		ProjectPath copy = HalfUpdate.copyOf(path);
-		if (copy == null || !over.contains(copy)) {
-			return;
-		}
-		carry(path);
-		Document from = document(path);
-		Document to = document(HalfUpdate.target(path));
-		if (from != null && to != null) {
-			// Typing goes on where it was.
-			String text = from.text().toString();
-			String there = to.text().toString();
-			to.select(LineMerge.place(text, there, from.selection().anchor()),
-					LineMerge.place(text, there, from.selection().head()));
-			keepPlace(HalfUpdate.target(path), scroll(path));
+		if (copy != null && over.contains(copy)) {
+			carry(path, true);
 		}
 	}
 
@@ -1339,6 +1357,10 @@ public final class OpenProject {
 	// everything typed goes to the journal now.
 	public Document show(ProjectPath path) {
 		if (!Objects.equals(path, shown)) {
+			if (shown != null && became(shown, path)) {
+				// Before the text shown may leave memory.
+				carry(shown, true);
+			}
 			shown = path;
 			// The scope of the file shown now asks for itself.
 			reading = () -> {

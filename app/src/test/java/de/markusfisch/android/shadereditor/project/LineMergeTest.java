@@ -310,6 +310,7 @@ public class LineMergeTest {
 		assertPlace("0\na\nb|c\nd\n", "a\nb|c\n", "0\na\nbc\nd\n");
 		assertPlace("a\n|", "a\n|", "a\n");
 		assertPlace("a|", "a|", "a");
+		assertPlace("a|\nb\n", "a|", "a\nb\n");
 		assertPlace("a\nbx|\nc", "a\nbc|d\nc", "a\nbx\nc");
 		assertPlace("a\n|c\n", "a\nb|b\nc\n", "a\nc\n");
 		assertPlace("|", "a\nb|", "");
