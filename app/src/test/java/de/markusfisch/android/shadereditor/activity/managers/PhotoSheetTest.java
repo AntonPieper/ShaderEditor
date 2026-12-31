@@ -305,6 +305,31 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		assertWritten(zoomed);
 	}
 
+	// Of this photo the preview's sides are no exact share.
+	@Test
+	public void afterATurnTwoToOneIsExact() throws Exception {
+		assertEquals("2080 × 1040", turnedInTheCropPage(R.id.crop_panorama));
+	}
+
+	@Test
+	public void afterATurnTheWholePhotoIsWhole() throws Exception {
+		assertEquals("4624 × 1040", turnedInTheCropPage(R.id.crop_original));
+	}
+
+	// The size of a wide photo, once the phone was turned over that shape.
+	private String turnedInTheCropPage(int shape) throws Exception {
+		open(SHADER, 8192);
+		pick(TEXTURES, "a.png", photo(4624, 1040, Bitmap.CompressFormat.PNG));
+		find(R.id.photo_crop).performClick();
+		cropPage().findViewById(shape).performClick();
+		idle();
+		RuntimeEnvironment.setQualifiers("w891dp-h411dp-land");
+		page.recreate();
+		cropPage().findViewById(R.id.crop_done).performClick();
+		idle();
+		return ((TextView) find(R.id.photo_size)).getText().toString();
+	}
+
 	// Done writes the frame of crop, to the pixel, and none beyond the
 	// photo, which is 300 wide and 400 high once it is turned.
 	private void assertWritten(View crop) {
