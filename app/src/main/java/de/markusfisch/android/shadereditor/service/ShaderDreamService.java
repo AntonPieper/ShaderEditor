@@ -47,6 +47,9 @@ public class ShaderDreamService extends DreamService
 	private ShaderView view;
 	// Whether anything drew: a shader that fails after that leaves it.
 	private boolean drew;
+	// Whether the first steps were asked for since the last load(): once, as
+	// they may fail too.
+	private boolean instead;
 	// The request shown when another shader was asked for: that takes the
 	// place of one refused after it.
 	private int replaced;
@@ -135,6 +138,12 @@ public class ShaderDreamService extends DreamService
 	}
 
 	private void load() {
+		// A setting written off the main thread is told later, also to
+		// who stopped listening meanwhile.
+		if (view == null) {
+			return;
+		}
+		instead = false;
 		replaced = view.getEngine().requested();
 		if (!snapshots.load()) {
 			showOfDatabase(false);
@@ -163,9 +172,8 @@ public class ShaderDreamService extends DreamService
 
 	@Override
 	public boolean showInstead() {
-		if (!drew) {
-			// Once: they may fail too.
-			drew = true;
+		if (!drew && !instead) {
+			instead = true;
 			showOfDatabase(true);
 		}
 		return true;

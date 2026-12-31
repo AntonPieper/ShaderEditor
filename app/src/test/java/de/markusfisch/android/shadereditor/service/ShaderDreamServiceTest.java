@@ -268,6 +268,38 @@ public class ShaderDreamServiceTest {
 		assertTrue(service.exported);
 	}
 
+	// Written off the main thread, as the wallpaper's loader does where
+	// its shader is gone: Android tells the main thread later, also those
+	// that stopped listening meanwhile.
+	@Test
+	public void aChangeToldAfterTheEndIsNothing() throws Exception {
+		dream();
+		shows(FirstSteps.text(app));
+		Thread writer = new Thread(() ->
+				ShaderEditorApp.preferences.setWallpaperShader(77));
+		writer.start();
+		writer.join();
+		dream.onDreamingStopped();
+		dream.onDetachedFromWindow();
+		shadowOf(Looper.getMainLooper()).idle();
+		assertNull(dream.view());
+	}
+
+	// Both refused, the second before the first steps drew.
+	@Test
+	public void twoRefusedStillEndInTheFirstSteps() throws IOException {
+		install(RED);
+		dream();
+		shows(RED);
+		settle(false);
+		install(BLUE);
+		ShaderEditorApp.preferences.setWallpaperShader(-1);
+		shows(BLUE);
+		settle(false);
+		loaded();
+		assertEquals(FirstSteps.text(app), given());
+	}
+
 	// As Android does once the window is there.
 	private void dream() {
 		dream = Robolectric.buildService(ShaderDreamService.class)
