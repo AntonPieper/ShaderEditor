@@ -515,6 +515,7 @@ public final class SaidWords {
 			case LOOP_TWICE -> R.string.said_loop_twice;
 			case SOUND_NEEDS -> R.string.said_sound_needs;
 			case SOUND_ONLY_PATH -> R.string.said_sound_only_path;
+			case SOUND_QUOTE_NAME -> R.string.said_sound_quote_name;
 			case DRAW_LATER_KEY -> R.string.said_draw_later_key;
 			case DRAW_NEEDS_MODE -> R.string.said_draw_needs_mode;
 			case DRAW_NEEDS_VERTICES -> R.string.said_draw_needs_vertices;

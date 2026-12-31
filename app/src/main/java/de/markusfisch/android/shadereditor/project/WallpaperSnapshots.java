@@ -165,6 +165,39 @@ public final class WallpaperSnapshots {
 	}
 
 	/**
+	 * As {@link #touched}, for what preparation read of paths, which need
+	 * not be stored yet: reads, one of them is not what an install of it
+	 * now would write, with the numbers chosen for running. On the queue
+	 * the projects work on.
+	 */
+	public Touched differs(Preparation preparation,
+			java.util.Set<ProjectPath> paths, ProjectPath running,
+			OwnNumbers.Source numbers) {
+		Snapshot installed = current();
+		if (installed == null || installed.origin() == null) {
+			return new Touched(false, false);
+		}
+		OwnNumbers chosen = numbers.of(
+				preparation.reading(preparation.files()), running);
+		ProjectFiles files = installed.files();
+		for (ProjectPath path : paths) {
+			ProjectFiles.Content now = preparation.files().get(path);
+			// Renamed since, the file has its old name in the snapshot.
+			ProjectPath at = path.equals(installed.origin())
+					? installed.entry()
+					: path;
+			if (now != null && files.read(at) instanceof
+					ProjectFiles.Content was && !SourceText.decode(
+							chosen.into(path, now.bytes()))
+							.equals(SourceText.decode(was.bytes()))) {
+				return new Touched(true,
+						installed.origin().equals(running));
+			}
+		}
+		return new Touched(false, false);
+	}
+
+	/**
 	 * Follows the renames and deletions of the library's files like its
 	 * settings: the origin of the installed snapshot is the file's path now,
 	 * or none when the file was deleted. Nothing else in the manifest

@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.content.res.ColorStateList;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.RippleDrawable;
+import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -64,6 +65,9 @@ public final class SheetContent {
 		/** Null where it can be none, else named as the button says it. */
 		@Nullable
 		Act wallpaper();
+
+		/** Whether Wallpaper renews the one that is shown. */
+		boolean updatesWallpaper();
 
 		/**
 		 * What the wallpaper would show in place of the open file, said in
@@ -209,6 +213,13 @@ public final class SheetContent {
 		chip.setOnClickListener(v -> subject.showFolder());
 		showAbout();
 		large(R.id.sheet_wallpaper, subject.wallpaper());
+		MaterialButton wallpaper = find(R.id.sheet_wallpaper);
+		CharSequence word = activity.getText(subject.updatesWallpaper()
+				? R.string.update_wallpaper
+				: R.string.wallpaper);
+		if (!TextUtils.equals(word, wallpaper.getText())) {
+			wallpaper.setText(word);
+		}
 		large(R.id.sheet_share, subject.share());
 		CharSequence of = subject.wallpaperOf();
 		TextView note = find(R.id.sheet_wallpaper_of);
