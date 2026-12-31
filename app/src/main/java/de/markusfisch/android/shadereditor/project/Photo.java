@@ -40,8 +40,8 @@ import de.markusfisch.android.shadereditor.project.ProjectStore.Refusal;
  * any other, gets its pixels written anew, a JPEG's as a JPEG, since
  * it has lost what a PNG of several times its size would keep, any
  * other's as a PNG. One in another colour space than sRGB, as phones take
- * them, is written anew in sRGB, from Android 8. Everything here reads files: use it off the main
- * thread. What fails is an IOException that
+ * them, is written anew in sRGB, from Android 8. Everything here reads
+ * files: use it off the main thread. What fails is an IOException that
  * {@link StoreProblem#said(IOException)} words.
  */
 public final class Photo implements Closeable {
@@ -217,7 +217,8 @@ public final class Photo implements Closeable {
 		int toWidth = Math.max(1, (int) (w * scale + 1e-6));
 		int toHeight = Math.max(1, (int) (h * scale + 1e-6));
 		return new Plan(turned, cut, false, toWidth, toHeight, fits < 1,
-				kept && !converted && (long) toWidth * toHeight == (long) width * height);
+				kept && !converted &&
+						(long) toWidth * toHeight == (long) width * height);
 	}
 
 	/** The file plan says; takes seconds for a large photo. */
@@ -585,12 +586,15 @@ public final class Photo implements Closeable {
 
 	// Whether its colours are of a space Android has a name for, other than
 	// sRGB: what it has no name for may be sRGB written otherwise. A PNG
-	// of 16 bits decodes to another config, and is numbers.
+	// of 16 bits decodes to another config, and is numbers, as is one said
+	// to be linear: a map of normals or heights.
 	private static boolean hasOtherColors(BitmapFactory.Options bounds) {
 		return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
 				bounds.outConfig == Bitmap.Config.ARGB_8888 &&
 				bounds.outColorSpace != null &&
 				bounds.outColorSpace.getId() != ColorSpace.MIN_ID &&
+				bounds.outColorSpace.getId() !=
+						ColorSpace.Named.LINEAR_SRGB.ordinal() &&
 				!bounds.outColorSpace.isSrgb();
 	}
 

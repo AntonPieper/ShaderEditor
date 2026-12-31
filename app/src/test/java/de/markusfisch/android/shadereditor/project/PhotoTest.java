@@ -703,6 +703,38 @@ public class PhotoTest {
 		}
 	}
 
+	// gAMA, and cHRM with the primaries of sRGB, as tools tag their maps.
+	@Test
+	public void aPngWithAGammaKeepsItsNumbers() throws Exception {
+		byte[] primaries = chunk("cHRM", ints(31270, 32900, 64000, 33000,
+				30000, 60000, 15000, 6000));
+		for (int gamma : new int[]{45455, 100000}) {
+			byte[] tag = chunk("gAMA", ints(gamma));
+			for (byte[] tags : new byte[][]{tag, join(tag, primaries)}) {
+				byte[] file = png(8, 2, tags);
+				try (Photo photo = open("a.png", file)) {
+					Photo.Plan plan = photo.plan(Photo.Wish.WHOLE, GPU);
+					assertTrue("gamma " + gamma, plan.copied());
+					assertArrayEquals(file, photo.make(plan, cancel));
+				}
+			}
+		}
+		try (Photo photo = open("a.png", file(colored(
+				ColorSpace.Named.LINEAR_SRGB, 32, 32),
+				Bitmap.CompressFormat.PNG))) {
+			assertTrue(photo.plan(Photo.Wish.WHOLE, GPU).copied());
+			assertGreen(0x33, 0xcc, 0x33, photo.draw(photo.plan(new Photo.Wish(
+					null, false, 16), GPU), null, 1, true, cancel)
+					.getPixel(3, 3));
+		}
+	}
+
+	private static byte[] ints(int... values) {
+		ByteBuffer bytes = ByteBuffer.allocate(values.length * 4);
+		bytes.asIntBuffer().put(values);
+		return bytes.array();
+	}
+
 	private static byte[] chunkOf(byte[] png, String type) {
 		int at = latin(png).indexOf(type) - 4;
 		return Arrays.copyOfRange(png, at, at + 12 +
