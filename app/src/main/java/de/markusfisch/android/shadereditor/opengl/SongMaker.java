@@ -64,7 +64,8 @@ final class SongMaker extends BlockMaker {
 
 	SongMaker(@NonNull EngineHost host, @NonNull Runnable told,
 			@NonNull Consumer<SoundPlayer.Loss> silenced) {
-		super(new SoundPlayer(host.speaker(), silenced, false), told);
+		super(new SoundPlayer(host.speaker().patient(), silenced, false),
+				told);
 		opener = host.songs();
 		rate = host.speaker().rate();
 		this.silenced = silenced;
