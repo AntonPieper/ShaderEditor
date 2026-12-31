@@ -742,12 +742,6 @@
 	<string name="fix_insert_semicolon">插入 \';\'</string>
 	<string name="fix_convert_shadertoy">从 Shadertoy 转换</string>
 	<string name="fix_add_precision">添加 precision</string>
-	<string name="fix_update">更新</string>
-	<string name="fix_update_files">更新所有文件</string>
-	<string name="lines_not_updated">未更新：%1$s</string>
-	<string name="update_changed">%1$s 在此期间已被更改，请再次点按“更新”</string>
-	<string name="wallpaper_old">请修改着色器并重新设置壁纸：%1$s</string>
-	<string name="update_not_undone">未撤销：%1$s 之后已被更改</string>
 	<string name="file_not_in_folder">不在此文件夹中</string>
 	<string name="rename_also">同时修改 %1$s</string>
 	<string name="rename_undone">已改回 %1$s</string>
@@ -1799,8 +1793,8 @@
 	<string name="said_reads_silence">%1$s 读到的是静音，因为 %2$s 没有声音；请在其中用 se sound \"Song.frag\" 指定</string>
 	<string name="said_spelling">不支持写法 se%1$s，请写 #pragma se %2$s</string>
 	<string name="said_before_se">#pragma 和 se %1$s 之间不能有任何内容，请紧接 #pragma 写指令</string>
-	<string name="said_no_command">#pragma se 需要命令：请写 #pragma se input、pass、output、loop、control、draw、sound 或 ask</string>
-	<string name="said_unknown_command">未知命令 se %1$s，只有 #pragma se input、pass、output、loop、control、draw、sound 和 ask</string>
+	<string name="said_no_command">#pragma se 需要命令：请写 #pragma se input、pass、output、loop、control、draw 或 sound</string>
+	<string name="said_unknown_command">未知命令 se %1$s，只有 #pragma se input、pass、output、loop、control、draw 和 sound</string>
 	<string name="said_path_unclosed">路径缺少右引号</string>
 	<string name="said_unknown_source">#pragma se input 中的来源 %1$s 未知，可用的词有 %2$s、%3$s、%4$s、%5$s 和 %6$s；文件请用引号括起，\"%1$s\"</string>
 	<string name="said_axes">axes=%1$s：请从 %2$s 中写两个</string>
@@ -1825,9 +1819,6 @@
 	<string name="said_where_or_levels">where= 绘制一个画面的若干部分，levels= 绘制多个画面，请只写一个</string>
 	<string name="said_world_and_window">world= 与 window= 须一起写：world= 是整体的尺寸，window= 指定说明显示哪一部分的通道</string>
 	<string name="said_world_levels">levels= 不能与 world= 同写，也不能写在沿用其尺寸且上一帧被读取的通道中</string>
-	<string name="said_target_gone">#pragma se target 已取消，请写 %1$s</string>
-	<string name="said_target_gone_output">#pragma se target 已取消，请在输出上方写 #pragma se output%1$s</string>
-	<string name="said_target_gone_both">#pragma se target 已取消，请写 #pragma se pass%1$s，并在输出上方写 #pragma se output%2$s</string>
 	<string name="said_output_needs">#pragma se output 需要格式或初始内容，例如 #pragma se output format=rgba16f</string>
 	<string name="said_loop_needs">#pragma se loop 需要轮数以及与本文件轮流执行的文件，例如 #pragma se loop 8 \"magnetic.frag\"</string>
 	<string name="said_loop_turns">循环最少 %3$s 轮、最多 %1$s 轮，不能是 %2$s</string>
@@ -1865,7 +1856,6 @@
 	<string name="said_repeated_key">键 %1$s 重复，只需写一次</string>
 	<string name="said_bad_choice">%1$s=%2$s 无效，请用 %1$s=%3$s</string>
 	<string name="said_bad_keep">keep=%1$s 无效，请使用 keep=yes 或 keep=shared</string>
-	<string name="said_ask_gone">se ask 已取消：请删除该行。keep=yes 标记的内容会自动保留</string>
 	<string name="said_bad_wrap">wrap=%1$s 无效，请用 wrap=MODE 或 wrap=MODE,MODE，MODE 为 %2$s</string>
 	<string name="said_write_path">路径 %1$s 无效，请用双引号书写，例如 \"assets/noise.png\"</string>
 	<string name="said_no_continuation">#pragma se 不能用 \\ 续行，请写在一行内</string>

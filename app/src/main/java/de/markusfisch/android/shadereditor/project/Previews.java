@@ -67,11 +67,6 @@ public final class Previews implements PictureStore.Follower {
 		}
 	}
 
-	/** Whether a picture shows nothing, as the old placeholder. */
-	public interface Blank {
-		boolean is(byte[] png);
-	}
-
 	/**
 	 * The revision of a picture not captured of this text here: one that
 	 * came with the app or from the old app's database. It is shown
@@ -81,10 +76,6 @@ public final class Previews implements PictureStore.Follower {
 
 	private static final int MAGIC = 0x53455033;
 	private static final String SUFFIX = ".preview";
-	// In the folder once no picture in it is a blank one.
-	private static final String SETTLED = "settled";
-	// Pictures of blanks take less, with the path they are of.
-	private static final int BLANK_BYTES = 8192;
 	// The picture each file holds, of those asked for or kept since this
 	// app started: only this app changes them.
 	private static final ConcurrentMap<File, Taken> TAKEN =
@@ -260,27 +251,6 @@ public final class Previews implements PictureStore.Follower {
 			TAKEN.remove(file);
 		}
 		return true;
-	}
-
-	/**
-	 * Remove, once for all, the pictures blank says are none: earlier
-	 * versions kept them as pictures. Each kept since is one.
-	 */
-	void settle(Blank blank) {
-		File settled = new File(folder, SETTLED);
-		if (settled.exists()) {
-			return;
-		}
-		File[] files = folder.listFiles((d, name) -> name.endsWith(SUFFIX));
-		for (File file : files != null ? files : new File[0]) {
-			ProjectPath path = file.length() < BLANK_BYTES ? path(file) : null;
-			Picture picture = path != null ? read(file, path) : null;
-			if (picture != null && blank.is(picture.png()) &&
-					!StateFile.remove(file)) {
-				return;
-			}
-		}
-		StateFile.replace(settled, new byte[0]);
 	}
 
 	/**

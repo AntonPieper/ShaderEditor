@@ -6,6 +6,7 @@ import android.graphics.Matrix;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -19,6 +20,8 @@ import java.util.Objects;
  */
 public final class PhotoView extends AppCompatImageView {
 	private int maxHeight = Integer.MAX_VALUE;
+	// What its sheet has left for it.
+	private int room = Integer.MAX_VALUE;
 	private Bitmap photo;
 	private int turn;
 	private RectF cut;
@@ -62,17 +65,29 @@ public final class PhotoView extends AppCompatImageView {
 				Math.max(1, (int) (cut.bottom * photo.getHeight()) - top));
 	}
 
+	// Its parents up to column would else answer from what they measured.
+	void setRoom(int room, @NonNull View column) {
+		if (room != this.room) {
+			this.room = room;
+			for (View view = this; view != column;
+					view = (View) view.getParent()) {
+				view.forceLayout();
+			}
+		}
+	}
+
 	@Override
 	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
 		int width = MeasureSpec.getSize(widthMeasureSpec);
+		int most = Math.min(maxHeight, room);
 		Drawable picture = getDrawable();
 		if (picture == null || picture.getIntrinsicHeight() < 1) {
-			setMeasuredDimension(width, maxHeight);
+			setMeasuredDimension(width, most);
 			return;
 		}
 		double ratio = (double) picture.getIntrinsicWidth() /
 				picture.getIntrinsicHeight();
-		width = (int) Math.max(1, Math.min(width, maxHeight * ratio));
+		width = (int) Math.max(1, Math.min(width, most * ratio));
 		setMeasuredDimension(width, (int) Math.max(1, width / ratio));
 	}
 }

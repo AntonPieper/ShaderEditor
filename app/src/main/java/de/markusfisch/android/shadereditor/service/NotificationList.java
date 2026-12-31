@@ -74,6 +74,11 @@ public final class NotificationList {
 				tell(entry, COMES);
 			}
 		}
+		tellChanged();
+	}
+
+	// The access changed, the list did not.
+	public static synchronized void tellChanged() {
 		for (var listener : listeners) {
 			listener.changed();
 		}

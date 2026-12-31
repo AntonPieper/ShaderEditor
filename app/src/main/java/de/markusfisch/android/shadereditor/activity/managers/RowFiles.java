@@ -100,6 +100,8 @@ final class RowFiles {
 	private String folder;
 	private boolean adds;
 	private List<ProjectPath> files = List.of();
+	// Whether each folder in it answered.
+	private boolean whole;
 	// Files and those from elsewhere, and what they are called.
 	private List<ProjectPath> row = List.of();
 	private List<String> names = List.of();
@@ -161,8 +163,14 @@ final class RowFiles {
 		} else {
 			Set<ProjectPath> inside = new HashSet<>(files);
 			List<ProjectPath> all = new ArrayList<>(files);
+			// One of the folder that it does not list went, unless its text
+			// is still to be saved.
+			boolean whole = this.whole && !reading;
+			Set<ProjectPath> unsaved = project.unsaved();
 			for (ProjectPath one : opened) {
-				if (!inside.contains(one)) {
+				if (!inside.contains(one) && (!whole || !isIn(folder, one) ||
+						one.equals(path) || unsaved.contains(one) ||
+						HalfUpdate.copyOf(one) != null)) {
 					all.add(one);
 				}
 			}
@@ -379,7 +387,7 @@ final class RowFiles {
 			if (folder == null) {
 				Map<ProjectPath, Can> cans = cans(project, null, opened);
 				handler.post(() -> take(read, of, null, false, List.of(),
-						cans));
+						false, cans));
 				return;
 			}
 			ProjectPath at = folder.isEmpty()
@@ -387,12 +395,14 @@ final class RowFiles {
 					: ProjectPath.parse(folder).value();
 			List<ProjectPath> found = new ArrayList<>();
 			AtomicBoolean left = new AtomicBoolean();
+			AtomicBoolean failed = new AtomicBoolean();
 			project.walk(at, listed -> {
 				for (OpenProject.Item item : listed.items()) {
 					if (!item.folder()) {
 						found.add(item.path());
 					}
 				}
+				failed.set(failed.get() || listed.said() != null);
 				left.set(left.get() || !isIn(folder, this.of));
 				return read == asked && !left.get() &&
 						found.size() <= ContentsReader.MOST;
@@ -416,7 +426,8 @@ final class RowFiles {
 			Set<ProjectPath> all = new LinkedHashSet<>(ordered);
 			all.addAll(opened);
 			Map<ProjectPath, Can> cans = cans(project, folder, all);
-			handler.post(() -> take(read, of, folder, creates, ordered, cans));
+			handler.post(() -> take(read, of, folder, creates, ordered,
+					!failed.get() && found.size() <= ContentsReader.MOST, cans));
 		});
 	}
 
@@ -550,7 +561,7 @@ final class RowFiles {
 	// runs by now.
 	private void take(int read, @NonNull ProjectPath first,
 			@Nullable String folder, boolean adds,
-			@NonNull List<ProjectPath> files,
+			@NonNull List<ProjectPath> files, boolean whole,
 			@NonNull Map<ProjectPath, Can> cans) {
 		if (read != asked || changed == null) {
 			return;
@@ -564,9 +575,10 @@ final class RowFiles {
 			this.folder = folder;
 			this.adds = adds;
 			this.files = files;
+			this.whole = whole;
 		}
 		stale |= !first.equals(of) && !isBeside(of);
-		if (!same || stale) {
+		if (!same || stale || whole && !files.containsAll(row)) {
 			changed.run();
 		}
 	}

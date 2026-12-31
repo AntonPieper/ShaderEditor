@@ -73,6 +73,10 @@ final class FileFixes implements CodeView.RowFix {
 			String quoted = '"' + name + '"';
 			fixes.add(use(context.getString(R.string.fix_use, quoted), quoted));
 		}
+		if (readsItself(messages)) {
+			fixes.add(CodeView.Fix.of(context.getString(R.string.fix_use,
+					HostDirective.SELF)));
+		}
 		HostCompletion.Missing missing = missing(line, messages);
 		if (missing != null && missing.near() != null) {
 			fixes.add(use(context.getString(R.string.fix_use,
@@ -121,6 +125,18 @@ final class FileFixes implements CodeView.RowFix {
 		}
 		if (unquoted(messages) != null && index-- == 0) {
 			quote(line);
+			return;
+		}
+		if (readsItself(messages) && index-- == 0) {
+			Document document = host.document();
+			String text = document.text().line(line);
+			int from = text.indexOf('"');
+			int to = text.indexOf('"', from + 1);
+			if (to > from) {
+				int start = document.text().lineStart(line);
+				document.replace(start + from, start + to + 1,
+						Text.of(HostDirective.SELF));
+			}
 			return;
 		}
 		HostCompletion.Missing missing = missing(line, messages);
@@ -194,6 +210,17 @@ final class FileFixes implements CodeView.RowFix {
 			}
 		}
 		return null;
+	}
+
+	private boolean readsItself(@NonNull List<String> messages) {
+		for (String message : messages) {
+			Said said = host.said(message);
+			if (said != null && (said.kind() == Said.Kind.READS_ITSELF ||
+					said.kind() == Said.Kind.READS_ITSELF_PREVIOUS)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Puts the quotes around all that follows "sound", as it is written.

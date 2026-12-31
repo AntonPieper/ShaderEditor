@@ -665,16 +665,10 @@ public final class FileTexts {
 				continue;
 			}
 			Checked checked = check(path, header.base(), null, true);
-			boolean stored = checked.found() == Found.SAME ||
-					checked.found() == Found.CHANGED;
 			if (checked.equal()) {
 				// Storage holds the text: saved before the process died, or written
 				// elsewhere.
 				journal.remove(path);
-			} else if (header.replaced() && stored &&
-					journal.putAside(path, -1) >= 0) {
-				// A journal of the older form that held text a reload replaced: the
-				// file opens as stored, as the user asked, and undo leads to the text.
 			} else {
 				unsaved.add(new Unsaved(header, checked.found(),
 						checked.revision(), noted(path, header.id()),

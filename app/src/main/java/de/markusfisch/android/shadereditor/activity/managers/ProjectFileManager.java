@@ -145,6 +145,12 @@ public final class ProjectFileManager {
 		// was made again is gone: show something else.
 		void onGone();
 
+		// The file of what the screen saved, of the project of key, is not
+		// there anymore.
+		default void onWentWhileStopped(@NonNull String key) {
+			onGone();
+		}
+
 		void onMoved(@NonNull String key);
 
 		// Files were renamed, deleted or brought back: what a screen read
@@ -1314,7 +1320,7 @@ public final class ProjectFileManager {
 		if (project == null || !showNow(key, project, path, state.single(),
 				state.tapped(), state.quality())) {
 			open(key, path, state.single(), state.tapped(), state.quality(),
-					null, listener::onGone);
+					null, () -> listener.onWentWhileStopped(key));
 		}
 	}
 

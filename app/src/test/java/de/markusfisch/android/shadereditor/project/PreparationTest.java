@@ -1161,22 +1161,6 @@ public class PreparationTest {
 				plan.passes().get(1).inputs().get(1).sampling().mipmap());
 	}
 
-	// The app asks no pass any more: an old line is told, and its shader
-	// runs, without the file it named.
-	@Test
-	public void anAskLineIsAWarningAndNothingElse() {
-		Preparation preparation = prepare(new MemoryProjectFiles()
-				.put("main.frag", lines("#pragma se ask \"ask.frag\"", MAIN))
-				.put("ask.frag", lines(MAIN)));
-		assertEquals(preparation.diagnostics().toString(), 1,
-				preparation.diagnostics().size());
-		ProjectDiagnostic warning = preparation.diagnostics().get(0);
-		assertEquals(ProjectDiagnostic.Severity.WARNING, warning.severity());
-		assertEquals(Said.Kind.ASK_GONE, warning.said().kind());
-		assertEquals(1, warning.line());
-		assertEquals(1, preparation.plan().passes().size());
-	}
-
 	private static Preparation prepare(ProjectFiles files, String entry) {
 		return Preparation.prepare(files, path(entry),
 				ProjectLimits.DEFAULT, BuiltinNames.ALL);

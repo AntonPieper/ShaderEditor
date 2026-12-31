@@ -836,7 +836,7 @@ final class FileRecord {
 		int from = unsure ? -1 : at;
 		at = ++writes;
 		return new Flush(new Journal.Header(path, base, kept,
-				kept ? base : null, false, lineage, merged, read, behind),
+				kept ? base : null, lineage, merged, read, behind),
 				document.text(), from, writes, changed);
 	}
 

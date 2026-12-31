@@ -2,8 +2,6 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -52,38 +50,6 @@ public final class WallpaperSnapshots {
 					ProjectFiles.Content content
 					? content
 					: files().read(path);
-		}
-
-		/**
-		 * Writes the copy's old lines as they are written now, which no
-		 * button reaches there. Null when none is left, else why one is.
-		 * Off the main thread.
-		 */
-		public String update(Builtins builtins) {
-			ProjectStore files = new DirectoryProjectFiles(folder);
-			List<ProjectPath> paths = new ArrayList<>();
-			OpenProject.collect(() -> true, files, null, paths,
-					new ArrayList<>(), () -> {
-					});
-			String problem = null;
-			for (ProjectPath path : paths) {
-				if (!(files.read(path) instanceof ProjectFiles.Content was) ||
-						FileKind.of(was.bytes()) != FileKind.TEXT) {
-					continue;
-				}
-				String text = SourceText.decode(was.bytes());
-				OldLines.Updated updated = OldLines.update(path, text, files,
-						builtins);
-				if (updated.problem() != null) {
-					problem = updated.problem();
-				} else if (!updated.text().equals(text) &&
-						files.write(path, updated.text().getBytes(
-								StandardCharsets.UTF_8), was.revision())
-								instanceof ProjectStore.Refused refused) {
-					problem = refused.reason();
-				}
-			}
-			return problem;
 		}
 	}
 

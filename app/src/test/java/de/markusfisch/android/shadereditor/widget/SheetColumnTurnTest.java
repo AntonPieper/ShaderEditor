@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -55,6 +56,33 @@ public class SheetColumnTurnTest {
 		// Where the scroll view stands over the field's lower end.
 		assertEquals(field.getBottom() - scroll.getHeight(),
 				scroll.getScrollY());
+	}
+
+	// As when the keyboard goes again.
+	@Test
+	public void aPictureMadeLowerIsAsHighAsBeforeOnceTheSheetIs() {
+		var activity = Robolectric.buildActivity(Activity.class).setup().get();
+		var content = new LinearLayout(activity);
+		content.setOrientation(LinearLayout.VERTICAL);
+		content.addView(new View(activity), size(100));
+		var picture = new PhotoView(activity, null);
+		picture.setTag("fits");
+		picture.show(Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888),
+				0, null);
+		content.addView(picture, size(ViewGroup.LayoutParams.WRAP_CONTENT));
+		var scroll = new NestedScrollView(activity);
+		scroll.addView(content);
+		var column = new SheetColumn(activity);
+		column.addView(scroll, new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+		column.addView(new View(activity), size(50));
+
+		layOut(column, 600);
+		int before = picture.getHeight();
+		layOut(column, 300);
+		assertEquals(150, picture.getHeight());
+		layOut(column, 600);
+		assertEquals(before, picture.getHeight());
 	}
 
 	private static LinearLayout.LayoutParams size(int height) {

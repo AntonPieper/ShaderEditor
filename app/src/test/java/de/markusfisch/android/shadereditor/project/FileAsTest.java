@@ -203,7 +203,7 @@ public class FileAsTest {
 			// Run this file and the manifest's entry.
 			assertNotNull(name, prepare(new MemoryProjectFiles()
 					.put(name, MAIN), name).plan());
-			// initial=, se sound, se ask and size=.
+			// initial=, se sound and size=.
 			assertEquals(name, List.of(), errors(new MemoryProjectFiles()
 					.put("main.frag", lines("#pragma se sound \"" + name +
 									"\"", "#version 300 es",

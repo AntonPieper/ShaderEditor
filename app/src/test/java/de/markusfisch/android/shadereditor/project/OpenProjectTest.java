@@ -4153,39 +4153,6 @@ public class OpenProjectTest {
 	}
 
 	@Test
-	public void aJournalOfBeforeThatHeldReplacedTextBecomesUndo()
-			throws IOException {
-		ProjectPath a = path("a.glsl");
-		write("a.glsl", "stored");
-		Journal before = new ProjectSessions(sessionsDir).journal(id).own();
-		assertTrue(before.snapshot(new Journal.Header(a, "sha256:0", false,
-				null, true), 3, Text.of("mine")));
-
-		OpenProject project = open();
-
-		// The file is as stored, which the reload asked for, and the
-		// text is one undo away.
-		assertTrue(project.unsaved().isEmpty());
-		Document document = document(project, "a.glsl");
-		assertEquals("stored", document.text().toString());
-		document.undo();
-		assertEquals("mine", document.text().toString());
-		assertTrue(document.isModified());
-		document.redo();
-
-		// Without a stored file to show, it stays unsaved text.
-		project.close();
-		settle();
-		ProjectPath b = path("b.glsl");
-		before = new ProjectSessions(sessionsDir).journal(id).own();
-		assertTrue(before.snapshot(new Journal.Header(b, "sha256:0", false,
-				null, true), 3, Text.of("theirs gone")));
-		OpenProject next = open();
-		assertEquals(Set.of(b), next.unsaved());
-		assertEquals("theirs gone", text(next, "b.glsl"));
-	}
-
-	@Test
 	public void whatAReloadReplacedOfAFileThatIsGoneComesBackAsItsUnsavedText()
 			throws IOException {
 		OpenProject project = open();

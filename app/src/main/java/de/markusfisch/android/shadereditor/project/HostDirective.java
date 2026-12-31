@@ -480,13 +480,6 @@ public record HostDirective(
 				draw(tokens);
 			} else if (command == Command.SOUND) {
 				sound(tokens);
-			} else if (tokens.get(1).equals("ask")) {
-				// The app asks no pass any more: the line is left alone.
-				diagnostics.add(new ProjectDiagnostic(
-						ProjectDiagnostic.Severity.WARNING,
-						Said.of(Said.Kind.ASK_GONE), at.file(), at.line()));
-			} else if (tokens.get(1).equals("target")) {
-				formerPass(tokens);
 			} else {
 				error(Said.Kind.UNKNOWN_COMMAND,
 					tokens.get(1));
@@ -697,26 +690,6 @@ public record HostDirective(
 						tiles, world != null
 								? new RenderPlan.Size(world[0], world[1])
 								: null, window);
-			}
-		}
-
-		// Its line was named after the target, and its outputs' was in it.
-		// The file it names is followed until the line is written anew.
-		private void formerPass(List<String> tokens) {
-			name(initial(tokens));
-			StringBuilder pass = new StringBuilder();
-			StringBuilder output = new StringBuilder();
-			for (String token : tokens.subList(2, tokens.size())) {
-				(OUTPUT_KEYS.contains(token.split("=", 2)[0]) ? output : pass)
-						.append(' ').append(token);
-			}
-			if (output.length() == 0) {
-				error(Said.Kind.TARGET_GONE, "#pragma se pass" + pass);
-			} else if (pass.length() == 0) {
-				error(Said.Kind.TARGET_GONE_OUTPUT, output.toString());
-			} else {
-				error(Said.Kind.TARGET_GONE_BOTH, pass.toString(),
-						output.toString());
 			}
 		}
 
