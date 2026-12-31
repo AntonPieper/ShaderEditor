@@ -1114,6 +1114,12 @@ public class NavigationDrawer implements ShaderList {
 				: new ArrayList<>(), null);
 	}
 
+	/** Save a copy beside the file at path, as choosing it does. */
+	void saveCopy(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		folderActions.saveCopyOf(key, project, path);
+	}
+
 	/** Ask where to move the file at path to, as its row does. */
 	void move(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path) {
