@@ -348,7 +348,7 @@ public class OwnMergeTest {
 		}
 	}
 
-	// An app of before, or another one, left it.
+	// Another device left it.
 	@Test
 	public void aMarkSaysThatNobodyKnowsWhatIsThere() throws Exception {
 		write(COPY + "/.updating", "../glow\n");

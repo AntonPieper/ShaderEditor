@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.project;
 
-import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.File;
@@ -27,9 +26,6 @@ public final class WaitingUpdates implements FileTexts.Kept {
 	static final String ZIP = "zip";
 	static final String CHOICES = "choices";
 	static final String KEEP = "keep";
-	// What an app of before was writing, see writing.
-	static final String WRITING = "writing";
-	static final String MARK = "mark";
 	static final String LOG = "log";
 	// Stays when the rest goes: what a library of one's own was as a merge
 	// with it was done, and the copy before.
@@ -120,26 +116,6 @@ public final class WaitingUpdates implements FileTexts.Kept {
 	void write(ProjectPath copy, String file, Draft draft)
 			throws IOException {
 		write(copy, name(file), draft.bytes());
-	}
-
-	/**
-	 * What an app of before was writing when it was cut off, by the paths in
-	 * the copy: each file before and after. Null where it says nothing.
-	 */
-	Map<String, byte[][]> writing(ProjectPath copy) throws IOException {
-		byte[] bytes = read(copy, WRITING);
-		if (bytes == null) {
-			return null;
-		}
-		Map<String, byte[][]> files = new TreeMap<>();
-		DataInputStream in = new DataInputStream(
-				new ByteArrayInputStream(bytes));
-		for (int i = in.readInt(); i-- > 0; ) {
-			files.put(in.readUTF(), new byte[][]{one(in), one(in)});
-			// What was there in truth.
-			one(in);
-		}
-		return files;
 	}
 
 	static byte[] one(DataInputStream in) throws IOException {

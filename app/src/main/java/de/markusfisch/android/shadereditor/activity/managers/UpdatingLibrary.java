@@ -543,8 +543,8 @@ final class UpdatingLibrary {
 		}
 		int version = LibraryAdding.version(published.value);
 		loading[0] = community.fetch(published.id(),
-				published.cut || published.unsaid || asker.isHalf() ? 0
-						: version, published.base,
+				published.cut || asker.isHalf() ? 0 : version,
+				published.base,
 				(found, failure) -> {
 			if (!wanted.get()) {
 				return;
