@@ -42,6 +42,8 @@ public class SongDecoderTest {
 	private static List<Float> decode() throws Exception {
 		var song = SongDecoder.open(new byte[1]);
 		assertEquals(1234567, song.micros());
+		// As the first block does.
+		song.seek(0);
 		var all = new ArrayList<Float>();
 		Song.Piece piece;
 		while ((piece = song.read()) != Song.Piece.END) {
