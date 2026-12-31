@@ -660,7 +660,7 @@ public class StateSharingTest {
 		File half = new File(app.getFilesDir(), "film/2000");
 		File made = new File(app.getFilesDir(), "film/3000");
 		File fresh = new File(cache, "share/2000");
-		File unzip = new File(cache, "unzip/x-0");
+		File unzip = new File(Leftovers.staging(app), "x-library");
 		for (File each : new File[]{old, fresh, unzip}) {
 			assertTrue(each.mkdirs());
 			Files.write(new File(each, "x").toPath(), new byte[9]);
@@ -725,7 +725,7 @@ public class StateSharingTest {
 	}
 
 	private void assertNothingUnpacked() {
-		File folder = new File(world.activity().getCacheDir(), "unzip");
+		File folder = Leftovers.staging(world.activity());
 		world.until(() -> {
 			// It goes on a thread that tells nobody.
 			Screens.finish(ReflectionHelpers.getStaticField(Projects.class,

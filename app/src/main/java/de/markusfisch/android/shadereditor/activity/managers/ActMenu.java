@@ -38,8 +38,13 @@ final class ActMenu {
 			@NonNull List<List<Act>> groups, @NonNull Runnable gone) {
 		Context context = anchor.getContext();
 		Acts acts = new Acts(context, groups);
-		ListPopupWindow popup = new ListPopupWindow(context, null,
-				androidx.appcompat.R.attr.popupMenuStyle);
+		// Android never ends an exit transition of a popup whose screen goes
+		// before the next frame, as when the screen is made again, and the
+		// popup's window then keeps that screen. A window's animation is not
+		// the app's to end.
+		ListPopupWindow popup = new ListPopupWindow(context, null, 0,
+				R.style.Widget_ShaderEditor_ActMenu);
+		popup.setAnimationStyle(R.style.Animation_ShaderEditor_ActMenu);
 		popup.setAnchorView(anchor);
 		popup.setAdapter(acts);
 		popup.setContentWidth(acts.width());

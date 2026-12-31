@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Empty: no exit transition. @null would not do, PopupWindow then takes a
+	copy of the enter transition. -->
+<transitionSet xmlns:android="http://schemas.android.com/apk/res/android" />

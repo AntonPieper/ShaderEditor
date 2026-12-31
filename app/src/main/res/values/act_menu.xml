@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<!-- The menu of ActMenu. From Android 7 on see values-v24; a style
+		cannot say there is no exit transition before that. -->
+	<style name="Widget.ShaderEditor.ActMenu" parent="Widget.Material3.PopupMenu" />
+
+	<style name="Animation.ShaderEditor.ActMenu" parent="" />
+</resources>

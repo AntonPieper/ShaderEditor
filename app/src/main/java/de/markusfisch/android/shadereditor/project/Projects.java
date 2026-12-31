@@ -279,7 +279,7 @@ public final class Projects {
 	public Unzip unzip(Uri uri, String name, String untitled,
 			Callback<String> named, Callback<Boolean> peeked,
 			Callback<Said> done) {
-		File folder = new File(context.getCacheDir(), "unzip");
+		File folder = Leftovers.staging(context);
 		String own = Process.myPid() + "-";
 		Unzip zip = new Unzip(new File(folder, own + unzips++));
 		OPENING.execute(() -> {
@@ -293,7 +293,8 @@ public final class Projects {
 				Said refusal = refusal(context.getContentResolver(), uri);
 				if (refusal == null && state) {
 					refusal = lacksRoom(context.getContentResolver(), uri,
-							context.getCacheDir().getUsableSpace(), zip);
+							context.getNoBackupFilesDir().getUsableSpace(),
+							zip);
 				}
 				if (refusal != null) {
 					return refusal;

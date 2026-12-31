@@ -38,8 +38,9 @@ public class UniformPagesFragment extends Fragment {
 		boolean shaders = requireActivity().getIntent().hasExtra(
 				AddUniformActivity.PROJECT);
 		var intent = requireActivity().getIntent();
+		// Of the view: the fragment outlives it, and would keep it.
 		var adapter = new UniformPageAdapter(getChildFragmentManager(),
-				getLifecycle(), shaders,
+				getViewLifecycleOwner().getLifecycle(), shaders,
 				intent.hasExtra(AddUniformActivity.INPUT_FOR),
 				AbstractSamplerPropertiesFragment.SAMPLER_CUBE.equals(
 						intent.getStringExtra(AddUniformActivity.INPUT_TYPE)),
