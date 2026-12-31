@@ -287,7 +287,8 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 	}
 
 	// As the author's values, those the copy has: the speed is beside it.
-	// None of its sound, which a wallpaper does not have.
+	// None of its sound, which a wallpaper does not have, but its speed,
+	// which is the picture's clock too (SPEC 3.3).
 	@NonNull
 	private static List<Control> controls(
 			@NonNull WallpaperSnapshots.Snapshot snapshot,
@@ -298,7 +299,8 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 			return controls;
 		}
 		for (Control control : plan.controls()) {
-			if (isOfPicture(plan, control)) {
+			if (control.kind() == Control.Kind.SPEED ||
+					isOfPicture(plan, control)) {
 				controls.add(control.kind() == Control.Kind.SPEED
 						? control.withAuthor(control.safe(
 								new double[]{snapshot.speed()})[0])
