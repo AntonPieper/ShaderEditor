@@ -26,7 +26,7 @@ public final class ListWords {
 	/** The samplers whose uniform's name says what they read. */
 	public static final List<String> SAMPLES = List.of(
 			HostDirective.MICROPHONE, HostDirective.PLAYBACK,
-			HostDirective.SOUND);
+			HostDirective.SOUND, HostDirective.UNPROCESSED);
 
 	static {
 		var lists = new ArrayList<String>();

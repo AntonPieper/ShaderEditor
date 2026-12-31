@@ -240,6 +240,12 @@ final class ActiveBuiltins {
 		return sources.get(SystemSources.Microphone.PLAYBACK);
 	}
 
+	// Null unless a pass reads the unprocessed microphone.
+	@Nullable
+	SystemSources.Microphone unprocessed() {
+		return sources.get(SystemSources.Microphone.UNPROCESSED);
+	}
+
 	// Whether a pass reads the microphone or what other apps play, by what
 	// GL says is used, also where the source gives nothing.
 	boolean hearsRoom() {
@@ -247,7 +253,8 @@ final class ActiveBuiltins {
 	}
 
 	int heard() {
-		return (microphone() != null ? ShaderEngine.HEARS_MICROPHONE : 0) |
+		return (microphone() != null || unprocessed() != null
+				? ShaderEngine.HEARS_MICROPHONE : 0) |
 				(playback() != null ? ShaderEngine.HEARS_PLAYBACK : 0);
 	}
 
@@ -257,6 +264,10 @@ final class ActiveBuiltins {
 		var keys = new ArrayList<UniformSource.Key<?>>();
 		if (reads(build, HostDirective.MICROPHONE)) {
 			keys.add(SystemSources.Microphone.KEY);
+		}
+		// After the processed one, which it yields to.
+		if (reads(build, HostDirective.UNPROCESSED)) {
+			keys.add(SystemSources.Microphone.UNPROCESSED);
 		}
 		if (reads(build, HostDirective.PLAYBACK)) {
 			keys.add(SystemSources.Microphone.PLAYBACK);

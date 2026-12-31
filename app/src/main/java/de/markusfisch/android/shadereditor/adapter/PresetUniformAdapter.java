@@ -87,6 +87,8 @@ public class PresetUniformAdapter extends BaseAdapter implements Filterable {
 		}
 		uniforms.add(new Uniform("sampler2D", HostDirective.MICROPHONE,
 				strings.get(R.string.docs_microphone)));
+		uniforms.add(new Uniform("sampler2D", HostDirective.UNPROCESSED,
+				strings.get(R.string.docs_microphone_unprocessed)));
 		uniforms.add(new Uniform("sampler2D", HostDirective.PLAYBACK,
 				strings.get(R.string.docs_playback)));
 		uniforms.add(new Uniform("sampler2D", HostDirective.SOUND,

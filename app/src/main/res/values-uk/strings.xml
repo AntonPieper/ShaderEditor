@@ -753,6 +753,7 @@
 	<string name="docs_name">Назва</string>
 	<string name="docs_microphone_kind">Джерело входу</string>
 	<string name="docs_microphone">Останні 2048 відліків мікрофона в одному рядку, найновіший справа, від -1 до 1, однаково в червоному й зеленому. Запис іде, лише якщо його читає прохід.</string>
+	<string name="docs_microphone_unprocessed">Те саме з мікрофонів без обробки Android: лівий у червоному, правий у зеленому, однакові, якщо мікрофон один. Лічильник дорівнює -1, якщо на телефоні немає такого джерела або він його не віддає.</string>
 	<string name="docs_playback">Останні 2048 відліків того, що відтворює телефон, з усіх застосунків, в одному ряду, найновіші праворуч, від -1 до 1, однаково в червоному й зеленому. Android питає дозвіл на мікрофон; мікрофон не використовується і нічого не записується.</string>
 	<string name="docs_touches">Дотики з минулого малювання цього файлу, спершу старіші: x і y у пікселях, z 4 × палець + дія (0 скасовано, 1 з\'явився, 2 на екрані, 3 прибраний), w секунди від попереднього рядка. Рядок після останнього має w = -1. touchEventCount повідомляє кількість рядків.</string>
 	<string name="docs_list">Усі показники датчика з минулого малювання цього файлу, спершу старіші: x, y, z і в w секунди від попереднього рядка. Рядок після останнього має w = -1. Лічильник дорівнює -1, якщо на пристрої немає такого датчика.</string>
@@ -1943,7 +1944,7 @@
 	<string name="said_no_command">#pragma se потрібна команда: напишіть #pragma se input, pass, output, loop, control, draw або sound</string>
 	<string name="said_unknown_command">Невідома команда se %1$s, є лише #pragma se input, pass, output, loop, control, draw і sound</string>
 	<string name="said_path_unclosed">У шляху немає закривальної лапки</string>
-	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, слова: %2$s, %3$s, %4$s, %5$s і %6$s; файл пишеться в лапках, \"%1$s\"</string>
+	<string name="said_unknown_source">Невідоме джерело %1$s у #pragma se input, слова: %2$s, %3$s, %4$s, %5$s, %6$s і %7$s; файл пишеться в лапках, \"%1$s\"</string>
 	<string name="said_axes">axes=%1$s: напишіть два з %2$s</string>
 	<string name="said_write_as_vec4">напишіть так: uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s потребує в наступному рядку uniform vec4, а не \'%2$s\'</string>

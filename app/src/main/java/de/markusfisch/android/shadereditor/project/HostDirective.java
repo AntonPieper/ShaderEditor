@@ -39,6 +39,7 @@ public record HostDirective(
 		List<ProjectDiagnostic> diagnostics) {
 	public static final String MICROPHONE = "microphoneSamples";
 	public static final String SOUND = "soundSamples";
+	public static final String UNPROCESSED = "microphoneUnprocessedSamples";
 	public static final String PLAYBACK = "playbackSamples";
 	static final String WHERE_KEY = "where";
 	static final String WINDOW_KEY = "window";
@@ -49,7 +50,7 @@ public record HostDirective(
 	/** The pass itself: what its own runs drew. */
 	public static final String SELF = "self";
 	static final List<String> WORDS = List.of(SELF, MICROPHONE, SOUND,
-			PLAYBACK);
+			PLAYBACK, UNPROCESSED);
 	/** What axes= can name of a touch, by Android's own names. */
 	public static final List<String> AXES = List.of("x", "y", "pressure",
 			"size", "touch_major", "touch_minor", "tool_major",
@@ -538,7 +539,8 @@ public record HostDirective(
 				++first;
 				if (!WORDS.contains(word)) {
 					error(Said.Kind.UNKNOWN_SOURCE, word, SELF,
-							MICROPHONE, SOUND, PLAYBACK, ListWords.TOUCHES);
+							MICROPHONE, SOUND, PLAYBACK, UNPROCESSED,
+							ListWords.TOUCHES);
 					return;
 				} else if (tokens.size() == 3 && !word.equals(SELF)) {
 					error(Said.Kind.SAMPLES_LINE, word);

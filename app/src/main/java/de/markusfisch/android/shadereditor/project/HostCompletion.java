@@ -693,6 +693,7 @@ public final class HostCompletion {
 			case "frame", "output", "as" -> source != null && !picture ||
 					tokens.reads(HostDirective.SELF);
 			case "mipmap" -> !tokens.reads(HostDirective.MICROPHONE) &&
+					!tokens.reads(HostDirective.UNPROCESSED) &&
 					!tokens.reads(HostDirective.SOUND) &&
 					!tokens.reads(HostDirective.PLAYBACK);
 			default -> true;

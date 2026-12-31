@@ -686,6 +686,7 @@
 	<string name="docs_name">名称</string>
 	<string name="docs_microphone_kind">输入的来源</string>
 	<string name="docs_microphone">麦克风最新的 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。只有通道读取时才会录音。</string>
+	<string name="docs_microphone_unprocessed">同样来自麦克风，但不经过 Android 的处理：左声道在红色中，右声道在绿色中，只有一个时两者相同。手机没有这种来源或不提供时，计数为 -1。</string>
 	<string name="docs_playback">手机正在播放的声音（来自所有应用）的最新 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。Android 会请求麦克风权限；麦克风不会被使用，也不会录音。</string>
 	<string name="docs_touches">自上次绘制本文件以来的触摸，最早的在前：x、y 为像素，z 为 4 × 手指 + 动作（0 取消，1 按下，2 停留，3 抬起），w 为距上一行的秒数。最后一行之后那一行的 w = -1。touchEventCount 表示行数。</string>
 	<string name="docs_list">自上次绘制本文件以来传感器的全部读数，最早的在前：x、y、z，w 为距上一行的秒数。最后一行之后那一行的 w = -1。计数在设备没有该传感器时为 -1。</string>
@@ -1807,7 +1808,7 @@
 	<string name="said_no_command">#pragma se 需要命令：请写 #pragma se input、pass、output、loop、control、draw 或 sound</string>
 	<string name="said_unknown_command">未知命令 se %1$s，只有 #pragma se input、pass、output、loop、control、draw 和 sound</string>
 	<string name="said_path_unclosed">路径缺少右引号</string>
-	<string name="said_unknown_source">#pragma se input 中的来源 %1$s 未知，可用的词有 %2$s、%3$s、%4$s、%5$s 和 %6$s；文件请用引号括起，\"%1$s\"</string>
+	<string name="said_unknown_source">#pragma se input 中的来源 %1$s 未知，可用的词有 %2$s、%3$s、%4$s、%5$s、%6$s 和 %7$s；文件请用引号括起，\"%1$s\"</string>
 	<string name="said_axes">axes=%1$s：请从 %2$s 中写两个</string>
 	<string name="said_write_as_vec4">请写成：uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s 的下一行需要 uniform vec4，而不是 \'%2$s\'</string>

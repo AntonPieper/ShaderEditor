@@ -50,6 +50,26 @@ public class SoundInputTest {
 		boolean music;
 		boolean wallpaper;
 		boolean silenced;
+		// The unprocessed microphone; by default the phone has none.
+		Microphone bare;
+		boolean stereo;
+		boolean missing;
+
+		@NonNull
+		@Override
+		public MicInputListener.Opener unprocessedMicrophone() {
+			return bare;
+		}
+
+		@Override
+		public boolean supported() {
+			return !missing;
+		}
+
+		@Override
+		public boolean pairs() {
+			return stereo;
+		}
 
 		@Override
 		public boolean hasMicrophone() {
@@ -152,7 +172,8 @@ public class SoundInputTest {
 			reading.release();
 			try {
 				var next = blocks.take();
-				System.arraycopy(next, 0, block, 0, count);
+				System.arraycopy(next, 0, block, 0,
+						stereo ? count * 2 : count);
 				return count;
 			} catch (InterruptedException e) {
 				return -1;
@@ -379,6 +400,72 @@ public class SoundInputTest {
 		assertEquals(0, mic.played.opened);
 		assertEquals(List.of(), engine.diagnostics);
 		mic.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
+	private static Microphone withBare() {
+		var mic = new Microphone();
+		mic.bare = new Microphone();
+		mic.bare.stereo = true;
+		return mic;
+	}
+
+	private static final String BOTH = lines(
+			"uniform highp sampler2D microphoneUnprocessedSamples;",
+			"uniform highp sampler2D microphoneSamples;", MAIN);
+
+	@Test
+	public void theUnprocessedMicrophoneFillsLeftAndRight() throws Exception {
+		var mic = withBare();
+		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS, lines(
+				"uniform highp sampler2D microphoneUnprocessedSamples;", MAIN));
+		mic.bare.reading.acquire();
+		var block = new short[MicInputListener.BLOCK * 2];
+		for (int i = 0; i < block.length; i += 2) {
+			block[i] = 16384;
+			block[i + 1] = -8192;
+		}
+		mic.bare.blocks.add(block);
+		mic.bare.reading.acquire();
+		var left = new float[2048];
+		var right = new float[2048];
+		var source = engine.builtins().unprocessed();
+		assertEquals(MicInputListener.BLOCK, source.newest(left, right));
+		assertEquals(.5f, left[2047], 0f);
+		assertEquals(-.25f, right[2047], 0f);
+		assertEquals(0f, right[2047 - MicInputListener.BLOCK], 0f);
+		// The processed one stays closed, the question is the same.
+		assertEquals(0, mic.opened);
+		assertNull(engine.builtins().microphone());
+		assertEquals(ShaderEngine.HEARS_MICROPHONE, engine.builtins().heard());
+		mic.bare.blocks.add(new short[MicInputListener.BLOCK * 2]);
+	}
+
+	@Test
+	public void aPhoneWithoutItIsNotAskedAndNeverGivesTheOtherOne()
+			throws Exception {
+		var mic = withBare();
+		mic.bare.missing = true;
+		mic.bare.allowed = false;
+		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS, lines(
+				"uniform highp sampler2D microphoneUnprocessedSamples;", MAIN));
+		engine.draw(0);
+		assertEquals(List.of(), mic.asked);
+		assertEquals(0, mic.opened);
+		assertEquals(0, mic.bare.opened);
+		assertTrue(engine.builtins().unprocessed()
+				.lacks("microphoneUnprocessedSampleCount"));
+	}
+
+	@Test
+	public void whereOnlyOneCanRecordItIsTheProcessedOne() throws Exception {
+		var mic = withBare();
+		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS, BOTH);
+		mic.reading.acquire();
+		mic.bare.reading.acquire();
+		assertEquals(1, mic.opened);
+		assertEquals(1, mic.bare.opened);
+		mic.blocks.add(new short[MicInputListener.BLOCK]);
+		mic.bare.blocks.add(new short[MicInputListener.BLOCK * 2]);
 	}
 
 	// Android tells only the last that asked.

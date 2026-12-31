@@ -203,6 +203,32 @@ public class MicInputListenerTest {
 	}
 
 	@Test
+	public void theSecondOpensOnlyWhileTheFirstRecords() throws Exception {
+		var first = new Fake();
+		first.free = false;
+		var second = new Fake();
+		var mic = new MicInputListener(first);
+		var other = new MicInputListener(second, mic);
+		mic.register();
+		assertTrue(other.register());
+		other.reader().join();
+		assertEquals(List.of(), second.events);
+		assertTrue(other.failedToOpen());
+		first.free = true;
+		mic.register();
+		other.register();
+		second.reading.acquire();
+		assertTrue(mic.isRecording());
+		assertFalse(other.failedToOpen());
+		mic.end();
+		other.end();
+		first.blocks.add(new short[BLOCK]);
+		second.blocks.add(new short[BLOCK]);
+		first.stopped.acquire();
+		second.stopped.acquire();
+	}
+
+	@Test
 	public void aFailedDeviceEndsTheReadAndIsOpenedAgain() throws Exception {
 		var fake = new Fake();
 		var mic = new MicInputListener(fake);

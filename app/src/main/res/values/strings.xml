@@ -725,6 +725,7 @@
 	<string name="docs_name">Name</string>
 	<string name="docs_microphone_kind">Source of an input</string>
 	<string name="docs_microphone">The newest 2048 samples of the microphone as one row, the newest at the right, from -1 to 1, in red and green alike. Nothing is recorded unless a pass reads it.</string>
+	<string name="docs_microphone_unprocessed">The same from the microphones without Android\'s processing, left in red and right in green, equal where there is one. The count is -1 where the phone has no such source or does not give it.</string>
 	<string name="docs_playback">The newest 2048 samples of what the phone plays, from all apps, as one row, the newest at the right, from -1 to 1, in red and green alike. Android asks for the microphone permission; the microphone is not used and nothing is recorded.</string>
 	<string name="docs_touches">The touches since this file was drawn last, the oldest first: x and y in pixels, z 4 × finger + what (0 taken away, 1 comes, 2 is there, 3 goes), w seconds since the row before. The row after the last has w = -1. touchEventCount says how many rows there are.</string>
 	<string name="docs_list">Every reading of the sensor since this file was drawn last, the oldest first: x, y, z and in w the seconds since the row before. The row after the last has w = -1. The count is -1 where the device has no such sensor.</string>
@@ -1862,7 +1863,7 @@
 	<string name="said_no_command">#pragma se needs a command, write #pragma se input, pass, output, loop, control, draw or sound</string>
 	<string name="said_unknown_command">Unknown command se %1$s, only #pragma se input, pass, output, loop, control, draw and sound exist</string>
 	<string name="said_path_unclosed">Path has no closing quote</string>
-	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s, %4$s, %5$s and %6$s; write a file in quotes, \"%1$s\"</string>
+	<string name="said_unknown_source">Unknown source %1$s in #pragma se input, the words are %2$s, %3$s, %4$s, %5$s, %6$s and %7$s; write a file in quotes, \"%1$s\"</string>
 	<string name="said_axes">axes=%1$s: write two of %2$s</string>
 	<string name="said_write_as_vec4">write it as: uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s needs a uniform vec4 on the next line, not \'%2$s\'</string>
