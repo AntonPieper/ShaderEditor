@@ -161,8 +161,14 @@ final class RowFiles {
 		} else {
 			Set<ProjectPath> inside = new HashSet<>(files);
 			List<ProjectPath> all = new ArrayList<>(files);
+			// One of the folder that it does not list went, unless its text
+			// is still to be saved.
+			boolean whole = files.size() <= ContentsReader.MOST;
+			Set<ProjectPath> unsaved = project.unsaved();
 			for (ProjectPath one : opened) {
-				if (!inside.contains(one)) {
+				if (!inside.contains(one) && (!whole || !isIn(folder, one) ||
+						one.equals(path) || unsaved.contains(one) ||
+						HalfUpdate.copyOf(one) != null)) {
 					all.add(one);
 				}
 			}
