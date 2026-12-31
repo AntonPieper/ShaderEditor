@@ -377,9 +377,9 @@ public class DeleteWaitsTest {
 	}
 
 	@Test(timeout = 60000)
-	public void besideAnOldLineElsewhere() {
-		asksNaming("Other/old.frag",
-				"#pragma se target scale=0.5\nvoid main() {}\n");
+	public void besideALineItDoesNotKnow() {
+		asksNaming("Other/new.frag",
+				"#pragma se later scale=0.5\nvoid main() {}\n");
 	}
 
 	@Test(timeout = 60000)

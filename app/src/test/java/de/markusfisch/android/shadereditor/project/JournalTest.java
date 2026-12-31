@@ -390,18 +390,6 @@ public class JournalTest {
 	}
 
 	@Test
-	public void readsTheMarkOfAJournalOfBeforeThatHeldReplacedText()
-			throws IOException {
-		assertTrue(journal.snapshot(new Header(A, "sha256:1", false, null,
-				true), 3, Text.of("mine")));
-
-		assertTrue(new Journal(dir).headers().get(A).replaced());
-		// Put aside as it is, it reads like any text a reload replaced.
-		assertEquals(1, journal.putAside(A, -1));
-		assertEquals("mine", journal.replaced(A).get(0).text().toString());
-	}
-
-	@Test
 	public void replacedTextFollowsARenameAndGoesWithADeletion() {
 		ProjectPath b = ProjectPath.parse("b.glsl").value();
 		assertTrue(journal.snapshot(HEADER, 1, Text.of("mine")));
@@ -554,7 +542,7 @@ public class JournalTest {
 	@Test
 	public void aNoteTouchesOnlyTheJournalItWasMadeFor() {
 		ProjectPath b = ProjectPath.parse("b.glsl").value();
-		Header first = new Header(A, null, false, null, false, 11);
+		Header first = new Header(A, null, false, null, 11);
 		assertTrue(journal.snapshot(first, 1, Text.of("given up")));
 		Journal.Note deletion = journal.noted(new Move(A, null));
 		assertEquals(List.of(new Journal.Noted(journal.file(A).getName(),
@@ -565,7 +553,7 @@ public class JournalTest {
 		// Text typed afterwards is another journal under the same
 		// name. The one that is there is not its earlier state: it is
 		// put aside, not written over.
-		assertTrue(journal.snapshot(new Header(A, null, false, null, false,
+		assertTrue(journal.snapshot(new Header(A, null, false, null,
 				12), 1, Text.of("typed since")));
 		assertEquals("given up", journal.replaced(A).get(0).text()
 				.toString());
@@ -578,11 +566,11 @@ public class JournalTest {
 
 		// A rename is for the journals that were there as well.
 		assertEquals(1, journal.putAside(A, 1));
-		assertTrue(journal.snapshot(new Header(A, null, false, null, false,
+		assertTrue(journal.snapshot(new Header(A, null, false, null,
 				14), 1, Text.of("typed on")));
 		Journal.Note rename = journal.noted(new Move(A, b));
 		assertTrue(journal.remove(A));
-		assertTrue(journal.snapshot(new Header(A, null, false, null, false,
+		assertTrue(journal.snapshot(new Header(A, null, false, null,
 				13), 1, Text.of("of a new file")));
 		assertTrue(journal.follow(rename).files().isEmpty());
 		assertEquals("of a new file", journal.read(A).text().toString());
@@ -595,12 +583,12 @@ public class JournalTest {
 	@Test
 	public void aJournalNotedThatWasPutAsideFollowsAsTheJournal() {
 		ProjectPath b = ProjectPath.parse("b.glsl").value();
-		assertTrue(journal.snapshot(new Header(A, null, false, null, false,
+		assertTrue(journal.snapshot(new Header(A, null, false, null,
 				31), 1, Text.of("of the file renamed")));
 		Journal.Note rename = journal.noted(new Move(A, b));
 		// A new file of the old name, typed into before the journal
 		// followed: another identity, so the one noted is put aside.
-		assertTrue(journal.snapshot(new Header(A, null, false, null, false,
+		assertTrue(journal.snapshot(new Header(A, null, false, null,
 				32), 1, Text.of("of the new file")));
 		assertTrue(journal.names(rename, A, 31));
 		assertFalse(journal.names(rename, A, 32));
@@ -618,7 +606,7 @@ public class JournalTest {
 	@Test
 	public void aTextIsKeptWhereThereIsNoRoomToReadIt() {
 		Journal journal = new Journal(dir).own();
-		Header header = new Header(A, null, false, null, false, 21);
+		Header header = new Header(A, null, false, null, 21);
 
 		RoomKept.none(() -> {
 			assertTrue(journal.snapshot(header, 1, Text.of("mine")));
@@ -632,7 +620,7 @@ public class JournalTest {
 	public void aJournalThatCouldNotBeReadIsPutAsideNotWrittenOver() {
 		FaultyDisk disk = new FaultyDisk();
 		Journal faulty = new Journal(dir, disk).own();
-		Header first = new Header(A, null, false, null, false, 21);
+		Header first = new Header(A, null, false, null, 21);
 		assertTrue(faulty.snapshot(first, 1, Text.of("hidden")));
 
 		// Another journal instance, which has not read it, cannot read
@@ -640,15 +628,15 @@ public class JournalTest {
 		disk.denied = true;
 		Journal other = new Journal(dir, disk).own();
 		assertFalse("read back fails too", other.snapshot(new Header(A,
-				null, false, null, false, 22), 1, Text.of("typed")));
+				null, false, null, 22), 1, Text.of("typed")));
 		disk.denied = false;
 		assertNull(other.read(A));
 		assertEquals("hidden", other.replaced(A).get(0).text().toString());
-		assertTrue(other.snapshot(new Header(A, null, false, null, false,
+		assertTrue(other.snapshot(new Header(A, null, false, null,
 				22), 1, Text.of("typed")));
 		assertEquals("typed", other.read(A).text().toString());
 		// Its own earlier state is written over, as ever.
-		assertTrue(other.snapshot(new Header(A, null, false, null, false,
+		assertTrue(other.snapshot(new Header(A, null, false, null,
 				22), 2, Text.of("typed on")));
 		assertEquals(1, other.replaced(A).size());
 	}
@@ -718,7 +706,7 @@ public class JournalTest {
 		ProjectPath inner = ProjectPath.parse("lib/a.glsl").value();
 		ProjectPath beside = ProjectPath.parse("libs.glsl").value();
 		ProjectPath moved = ProjectPath.parse("shaders/a.glsl").value();
-		Header kept = new Header(inner, "sha256:2", true, "sha256:2", true);
+		Header kept = new Header(inner, "sha256:2", true, "sha256:2");
 		assertTrue(journal.snapshot(kept, 7, Text.of("inner")));
 		assertTrue(journal.snapshot(new Header(beside, null, false, null),
 				1, Text.of("beside")));
@@ -731,7 +719,7 @@ public class JournalTest {
 		assertTrue(journal.follow(journal.noted(move)).files().isEmpty());
 
 		Recovered followed = new Journal(dir).read(moved);
-		assertEquals(new Header(moved, "sha256:2", true, "sha256:2", true),
+		assertEquals(new Header(moved, "sha256:2", true, "sha256:2"),
 				followed.header());
 		assertEquals(7, followed.revision());
 		assertEquals("inner", followed.text().toString());

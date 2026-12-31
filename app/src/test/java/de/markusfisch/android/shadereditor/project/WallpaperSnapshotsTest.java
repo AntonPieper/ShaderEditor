@@ -72,37 +72,6 @@ public class WallpaperSnapshotsTest {
 		assertNull(library.wallpaperFile(snapshots().current(), 1));
 	}
 
-	// Its copy is of the app that set it, and no button reaches it.
-	@Test
-	public void aWallpaperSetBeforeAnUpdateIsWrittenAsNow()
-			throws IOException {
-		File folder = temp.newFolder();
-		write(new File(folder, "main.frag"),
-				"#pragma se target format=rgba16f\n" +
-						"#pragma se input \"sub/p.frag\"\n" +
-						"uniform sampler2D p;\n" + MAIN);
-		assertTrue(new File(folder, "sub").mkdir());
-		write(new File(folder, "sub/p.frag"),
-				"#pragma se target format=r8\n" + MAIN);
-		WallpaperSnapshots.Snapshot snapshot = new WallpaperSnapshots.Snapshot(
-				folder, path("main.frag"), 1f, null, null, 0, 1f, "1");
-		assertNull(prepare(snapshot).plan());
-
-		assertNull(snapshot.update(BuiltinNames.ALL));
-
-		RenderPlan plan = prepare(snapshot).plan();
-		assertEquals(HostDirective.Format.RGBA16F,
-				plan.format(plan.output(), 0));
-		// What no line of now can say is told.
-		write(new File(folder, "main.frag"), "#version 300 es\n" +
-				"#pragma se target format=rg8\n#include \"o.glsl\"\n" +
-				"layout(location = 1) out vec4 b;\nvoid main() {}\n");
-		write(new File(folder, "o.glsl"),
-				"layout(location = 0) out vec4 a;\n");
-		assertTrue(snapshot.update(BuiltinNames.ALL).startsWith(
-				"main.frag: output a is declared in o.glsl"));
-	}
-
 	// What it reads as texts goes with it, as the pictures do.
 	@Test
 	public void aWallpaperHoldsItsTexts() throws IOException {

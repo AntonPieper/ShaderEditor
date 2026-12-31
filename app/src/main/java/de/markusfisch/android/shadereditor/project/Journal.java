@@ -54,37 +54,30 @@ final class Journal {
 	/**
 	 * base: the stored revision the text was last equal to, null for none.
 	 * keptOver: the stored revision the user chose to overwrite, null for a
-	 * file that was absent. replaced is read from journals of an older form
-	 * that held text a reload replaced in the journal's place. id, see
-	 * {@link #identity}: every write that continues the same unsaved text
-	 * keeps it, also after a rename, and unsaved text that starts anew gets
-	 * another; 0 is none. merged: the
+	 * file that was absent. id, see {@link #identity}: every write that
+	 * continues the same unsaved text keeps it, also after a rename, and
+	 * unsaved text that starts anew gets another; 0 is none. merged: the
 	 * stored revision the text was last merged with, whose marks it may
 	 * have, null for none. read: the stored revision whose text the unsaved
 	 * one was made of, see {@link Histories#base}, null where it is not known;
 	 * behind: whether Undo went back over that merge.
 	 */
 	record Header(ProjectPath path, String base, boolean kept,
-			String keptOver, boolean replaced, long id, String merged,
-			String read, boolean behind) {
+			String keptOver, long id, String merged, String read,
+			boolean behind) {
 		Header(ProjectPath path, String base, boolean kept,
-				String keptOver, boolean replaced, long id, String merged) {
-			this(path, base, kept, keptOver, replaced, id, merged, null, false);
+				String keptOver, long id, String merged) {
+			this(path, base, kept, keptOver, id, merged, null, false);
 		}
 
 		Header(ProjectPath path, String base, boolean kept,
-				String keptOver, boolean replaced, long id) {
-			this(path, base, kept, keptOver, replaced, id, null);
+				String keptOver, long id) {
+			this(path, base, kept, keptOver, id, null);
 		}
 
 		Header(ProjectPath path, String base, boolean kept,
 				String keptOver) {
-			this(path, base, kept, keptOver, false, 0);
-		}
-
-		Header(ProjectPath path, String base, boolean kept,
-				String keptOver, boolean replaced) {
-			this(path, base, kept, keptOver, replaced, 0);
+			this(path, base, kept, keptOver, 0);
 		}
 	}
 
@@ -426,8 +419,8 @@ final class Journal {
 		Recovered recovered = read(header.path());
 		return recovered != null && recovered.text() != null &&
 				snapshot(new Header(header.path(), header.base(),
-						header.kept(), header.keptOver(), header.replaced(),
-						header.id(), recovered.header().merged(),
+						header.kept(), header.keptOver(), header.id(),
+						recovered.header().merged(),
 						recovered.header().read(),
 						recovered.header().behind()),
 						recovered.revision(), recovered.text());
@@ -437,8 +430,8 @@ final class Journal {
 	 * Put the journal of path aside before a reload replaces its text: made
 	 * durable, then renamed, so the file has no journal and the text is kept
 	 * until {@link #forget} or {@link #putBack}. Only a journal that holds
-	 * its text at revision; with -1, as it is. Returns the number the text
-	 * is kept under, or -1 when the journal is as it was.
+	 * its text at revision. Returns the number the text is kept under, or
+	 * -1 when the journal is as it was.
 	 */
 	int putAside(ProjectPath path, int revision) {
 		if (!owns()) {
@@ -447,7 +440,7 @@ final class Journal {
 		Recovered recovered = read(path);
 		File[] all = list(name -> name.endsWith(REPLACED));
 		if (recovered == null || recovered.text() == null || all == null ||
-				revision >= 0 && recovered.revision() != revision) {
+				recovered.revision() != revision) {
 			return -1;
 		}
 		tails.remove(path);
@@ -903,8 +896,8 @@ final class Journal {
 			// Damaged, it is told under the new name as it is.
 			return move(file, target) ? Followed.DONE : Followed.LEFT;
 		} else if (write(target.getName(), new Header(to, header.base(),
-				header.kept(), header.keptOver(), header.replaced(),
-				header.id(), header.merged(), header.read(),
+				header.kept(), header.keptOver(), header.id(),
+				header.merged(), header.read(),
 				header.behind()), mine.revision(),
 				mine.text()) == null) {
 			return Followed.LEFT;
@@ -1228,7 +1221,8 @@ final class Journal {
 			out.writeBoolean(header.kept());
 			writeRevision(out, header.keptOver());
 			out.writeInt(revision);
-			out.writeBoolean(header.replaced());
+			// Says nothing any more; it keeps the places of what follows.
+			out.writeBoolean(false);
 			out.writeLong(header.id());
 			writeRevision(out, header.merged());
 			writeRevision(out, header.read());
@@ -1249,9 +1243,10 @@ final class Journal {
 		boolean kept = in.readBoolean();
 		String keptOver = readRevision(in);
 		in.readInt();
+		in.readBoolean();
 		return new Header(path.value(), base, kept, keptOver,
-				in.readBoolean(), in.readLong(), readRevision(in),
-				readRevision(in), in.readBoolean());
+				in.readLong(), readRevision(in), readRevision(in),
+				in.readBoolean());
 	}
 
 	private static int revision(DataInputStream in) throws IOException {

@@ -178,8 +178,6 @@ final class CodeViewSourceEditor {
 				if (uses != null) {
 					uses.undo(rename);
 				}
-			} else if (link instanceof UpdateLines.Update update) {
-				updates.undo(update);
 			} else if (links != null) {
 				links.undo(link);
 			}
@@ -245,7 +243,6 @@ final class CodeViewSourceEditor {
 	// Where the name it calls is written.
 	private int callAt;
 	private final FileFixes fixes;
-	private final UpdateLines updates;
 	// In project mode.
 	@Nullable
 	private final WordUses uses;
@@ -386,10 +383,9 @@ final class CodeViewSourceEditor {
 				return document;
 			}
 		};
-		updates = new UpdateLines(view, fileHost,
+		fixes = new FileFixes(view.getContext(), fileHost,
 				new WholeFileFixes(view.getContext(), fileHost,
 						new SemicolonFix(docs)));
-		fixes = new FileFixes(view.getContext(), fileHost, updates);
 		if (projectMode) {
 			WordUses.Host host = new WordUses.Host() {
 				@Nullable

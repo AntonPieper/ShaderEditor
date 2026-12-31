@@ -1814,7 +1814,7 @@ public final class OpenProject {
 		if (record.document() != null) {
 			flush(record);
 		} else {
-			texts.header(new Journal.Header(path, seen, true, seen, false,
+			texts.header(new Journal.Header(path, seen, true, seen,
 					record.lineage()), kept -> {
 						record.headerKept(kept);
 						changed();
