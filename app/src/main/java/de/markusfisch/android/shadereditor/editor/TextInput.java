@@ -49,7 +49,7 @@ public final class TextInput {
 
 	private static final Object[] NO_ARGS = {};
 
-	private final Document document;
+	private Document document;
 	private final Listener listener;
 	private final KeyboardSession session;
 	// The number of this connection in the session.
@@ -314,6 +314,20 @@ public final class TextInput {
 			report();
 		}
 		return open;
+	}
+
+	// The keyboard goes on in next, which has the same text and selection:
+	// for it nothing changed, and the word it composes stays one.
+	public void move(Document next) {
+		noteSelection();
+		document.removeListener(changes);
+		for (int i = 0; i < batches; ++i) {
+			document.endBatch();
+			next.beginBatch();
+		}
+		document = next;
+		toldRevision = next.revision();
+		next.addListener(changes);
 	}
 
 	// Every later call is answered with false or null, finishComposingText with
