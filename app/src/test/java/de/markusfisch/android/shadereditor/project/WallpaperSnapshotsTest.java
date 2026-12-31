@@ -143,6 +143,24 @@ public class WallpaperSnapshotsTest {
 	}
 
 	@Test
+	public void theLockScreensFileIsFollowedToItsNewName()
+			throws IOException {
+		Library library = library();
+		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0), null, null);
+		WallpaperSnapshots lockScreen = WallpaperSnapshots.lockScreen(
+				new File(temp.getRoot(), "files"));
+		assertNull(lockScreen.install(prepare(library, "Plasma.frag"),
+				path("Plasma.frag"), 1f, 0, path("Plasma.frag"), null,
+				OwnNumbers.NONE));
+
+		assertTrue(new File(library.folder(), "Plasma.frag").renameTo(
+				new File(library.folder(), "Sun.frag")));
+		assertTrue(library.kept().follow(move("Plasma.frag", "Sun.frag")));
+
+		assertEquals(path("Sun.frag"), lockScreen.current().origin());
+	}
+
+	@Test
 	public void aWallpaperSetFromAFileShowsItsOwnCopy() throws IOException {
 		Library library = library();
 		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0), null, null);

@@ -6,7 +6,9 @@ import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.SharedPreferences;
+import android.graphics.PixelFormat;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.service.wallpaper.WallpaperService;
@@ -20,6 +22,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.core.graphics.Insets;
+import androidx.core.util.Consumer;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
@@ -37,6 +40,7 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -46,13 +50,28 @@ public class ShaderWallpaperService extends WallpaperService {
 	private static final Set<ShaderWallpaperEngine> engines = new HashSet<>();
 
 	/**
-	 * Whether this app's live wallpaper is the one the system shows: what
-	 * a mark or "Update wallpaper" may say of a shader. The id or file the
-	 * app stored says only what it would show.
+	 * Whether this app's live wallpaper is the one the system shows, at
+	 * home or on the lock screen: what a mark or "Update wallpaper" may say
+	 * of a shader. The id or file the app stored says only what it would
+	 * show.
 	 */
 	public static boolean isActive(Context context) {
-		WallpaperInfo info = WallpaperManager.getInstance(context)
-				.getWallpaperInfo();
+		// Before Android 14 a live wallpaper of the lock screen is the home
+		// screen's.
+		return isAtHome(context) ||
+				Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+				isOurs(context, WallpaperManager.getInstance(context)
+						.getWallpaperInfo(WallpaperManager.FLAG_LOCK));
+	}
+
+	/** As isActive(), of the home screen alone. */
+	public static boolean isAtHome(Context context) {
+		return isOurs(context, WallpaperManager.getInstance(context)
+				.getWallpaperInfo());
+	}
+
+	private static boolean isOurs(Context context,
+			@Nullable WallpaperInfo info) {
 		return info != null && context.getPackageName().equals(
 				info.getPackageName()) && ShaderWallpaperService.class
 				.getName().equals(info.getServiceName());
@@ -61,6 +80,16 @@ public class ShaderWallpaperService extends WallpaperService {
 	public static void setRenderMode(int renderMode) {
 		for (ShaderWallpaperEngine engine : engines) {
 			engine.setRenderMode(renderMode);
+		}
+	}
+
+	/**
+	 * Main thread, after another copy was installed for the lock screen, or
+	 * none is any more; see Projects.lockScreen().
+	 */
+	public static void lockScreenChanged() {
+		for (ShaderWallpaperEngine engine : engines) {
+			engine.lock.load();
 		}
 	}
 
@@ -93,7 +122,13 @@ public class ShaderWallpaperService extends WallpaperService {
 		private final Handler mainHandler = new Handler(Looper.getMainLooper());
 		private final WallpaperSnapshotLoader snapshots =
 				new WallpaperSnapshotLoader(ShaderWallpaperService.this, this);
+		// The home screen's picture, and the lock screen's too where that
+		// has none of its own.
 		private ShaderWallpaperView view;
+		private final LockScreen lock = new LockScreen();
+		// The one of the two on the surface; the other is paused.
+		private ShaderWallpaperView front;
+		private boolean visible;
 		private Insets covered = Insets.NONE;
 		private long runtimeShaderId;
 		// Null before Android 8.1, which asks a wallpaper for no colours.
@@ -104,8 +139,6 @@ public class ShaderWallpaperService extends WallpaperService {
 								colorsFile(ShaderWallpaperService.this),
 								this::notifyColorsChanged)
 						: null;
-		// GL thread only.
-		private String shownDiagnostics = "";
 
 		@Override
 		public void onSharedPreferenceChanged(
@@ -121,27 +154,10 @@ public class ShaderWallpaperService extends WallpaperService {
 			super.onCreate(holder);
 			lifecycle.setCurrentState(Lifecycle.State.CREATED);
 			view = new ShaderWallpaperView();
-			tellCovered();
-			view.getEngine().setListener(new ShaderEngine.Listener() {
-				@Override
-				public void onDiagnostics(
-						@NonNull List<ProjectDiagnostic> diagnostics) {
-					showDiagnostics(diagnostics);
-				}
-
-				@Override
-				public void onFramesPerSecond(int fps) {
-				}
-
-				// GL thread.
-				@Override
-				public void onSettled(int request, boolean drew) {
-					mainHandler.post(() -> snapshots.settled(request, drew));
-				}
-			});
-			// Draws once onVisibilityChanged() resumes it.
-			view.onPause();
+			view.begin(snapshots);
+			front = view;
 			setShader();
+			lock.load();
 		}
 
 		@Override
@@ -152,8 +168,9 @@ public class ShaderWallpaperService extends WallpaperService {
 			ShaderEditorApp.preferences.getSharedPreferences()
 					.unregisterOnSharedPreferenceChangeListener(this);
 			if (view != null) {
-				view.onPause();
-				saveRuntime();
+				visible = false;
+				pauseFront();
+				lock.drop();
 				view.destroy();
 				view = null;
 			}
@@ -194,19 +211,65 @@ public class ShaderWallpaperService extends WallpaperService {
 			}
 			if (visible) {
 				lifecycle.setCurrentState(Lifecycle.State.STARTED);
-				view.onResume();
+				if (lock.watch != null) {
+					lock.watch.look();
+				}
+				this.visible = true;
+				front.onResume();
 			} else {
-				view.onPause();
-				saveRuntime();
+				this.visible = false;
+				pauseFront();
 				lifecycle.setCurrentState(Lifecycle.State.CREATED);
 			}
+		}
+
+		private void pauseFront() {
+			front.onPause();
+			if (front == view) {
+				saveRuntime();
+			}
+		}
+
+		// Shows the picture of the screen that is in front. The surface is
+		// let go of before the other takes it, as one GL thread at a time can
+		// have it; each keeps its context, so nothing is compiled.
+		private void choose() {
+			ShaderWallpaperView next = lock.isInFront() ? lock.view : view;
+			if (next == front) {
+				return;
+			}
+			if (visible) {
+				pauseFront();
+			}
+			front = next;
+			if (visible) {
+				front.onResume();
+			}
+		}
+
+		@Override
+		@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+		public void onWallpaperFlagsChanged(int which) {
+			super.onWallpaperFlagsChanged(which);
+			if (view != null) {
+				choose();
+			}
+		}
+
+		@Override
+		public Bundle onCommand(String action, int x, int y, int z,
+				Bundle extras, boolean resultRequested) {
+			if (lock.watch != null) {
+				lock.watch.told(action);
+			}
+			return super.onCommand(action, x, y, z, extras, resultRequested);
 		}
 
 		@Override
 		public void onTouchEvent(MotionEvent e) {
 			super.onTouchEvent(e);
 			if (view != null) {
-				view.pointer(e);
+				front.pointer(e);
 			}
 		}
 
@@ -218,13 +281,15 @@ public class ShaderWallpaperService extends WallpaperService {
 			covered = WindowInsetsCompat.toWindowInsetsCompat(insets)
 					.getInsets(WindowInsetsCompat.Type.systemBars() |
 							WindowInsetsCompat.Type.displayCutout());
-			tellCovered();
+			each(ShaderWallpaperView::tellCovered);
 		}
 
-		private void tellCovered() {
+		private void each(Consumer<ShaderWallpaperView> change) {
 			if (view != null) {
-				view.setCovered(covered.left, covered.bottom,
-						covered.right, covered.top);
+				change.accept(view);
+			}
+			if (lock.view != null) {
+				change.accept(lock.view);
 			}
 		}
 
@@ -236,9 +301,7 @@ public class ShaderWallpaperService extends WallpaperService {
 				float yStep,
 				int xPixels,
 				int yPixels) {
-			if (view != null) {
-				view.getEngine().offset(xOffset, yOffset);
-			}
+			each(view -> view.getEngine().offset(xOffset, yOffset));
 		}
 
 		private ShaderWallpaperEngine() {
@@ -249,9 +312,7 @@ public class ShaderWallpaperService extends WallpaperService {
 		}
 
 		private void setRenderMode(int renderMode) {
-			if (view != null) {
-				view.setRenderMode(renderMode);
-			}
+			each(view -> view.setRenderMode(renderMode));
 		}
 
 		@Nullable
@@ -301,33 +362,6 @@ public class ShaderWallpaperService extends WallpaperService {
 			}
 		}
 
-		// A wallpaper has no place to list diagnostics, so it shows its
-		// errors in a toast, once until they change. On an error the engine
-		// keeps drawing the last shader that worked, or draws nothing. All
-		// diagnostics are logged.
-		private void showDiagnostics(
-				@NonNull List<ProjectDiagnostic> diagnostics) {
-			String text = WallpaperDiagnostics.text(
-					ShaderWallpaperService.this, diagnostics);
-			if (text.equals(shownDiagnostics)) {
-				return;
-			}
-			shownDiagnostics = text;
-			for (var diagnostic : diagnostics) {
-				String line = diagnostic.location() + ": " +
-						diagnostic.message();
-				if (diagnostic.severity() == ProjectDiagnostic.Severity.ERROR) {
-					Log.e(TAG, line);
-				} else {
-					Log.w(TAG, line);
-				}
-			}
-			if (!text.isEmpty()) {
-				mainHandler.post(() -> Toast.makeText(ShaderWallpaperService.this,
-						text, Toast.LENGTH_LONG).show());
-			}
-		}
-
 		@Nullable
 		@Override
 		public DataRecords.Shader getWallpaperShader() {
@@ -353,10 +387,177 @@ public class ShaderWallpaperService extends WallpaperService {
 			return shader;
 		}
 
+		/**
+		 * What the lock screen shows where a copy is installed for it: a view
+		 * of its own on the wallpaper's one surface, there only as long as
+		 * the copy. It only reads: no runtime is saved, and the phone's
+		 * colours are the home screen's.
+		 */
+		private final class LockScreen implements WallpaperSnapshotLoader.Host {
+			private final WallpaperSnapshotLoader loader =
+					new WallpaperSnapshotLoader(ShaderWallpaperService.this,
+							this);
+			@Nullable
+			private ShaderWallpaperView view;
+			// While there is a view.
+			@Nullable
+			private LockWatch watch;
+
+			// Android's preview is of the home screen.
+			void load() {
+				if (!isPreview()) {
+					loader.load();
+				}
+			}
+
+			// From Android 14 on an engine is told which screens it is for;
+			// one for both, and any before, goes by the keyguard.
+			boolean isInFront() {
+				if (view == null || watch == null) {
+					return false;
+				}
+				int screens = Build.VERSION.SDK_INT >=
+						Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+						? getWallpaperFlags() : 0;
+				return screens == WallpaperManager.FLAG_LOCK ||
+						screens != WallpaperManager.FLAG_SYSTEM &&
+								watch.isLocked();
+			}
+
+			void drop() {
+				var gone = view;
+				if (gone == null || watch == null) {
+					return;
+				}
+				view = null;
+				watch.end();
+				watch = null;
+				choose();
+				getSurfaceHolder().removeCallback(gone);
+				gone.destroy();
+			}
+
+			// Made for the first snapshot it is to show.
+			@Nullable
+			@Override
+			public ShaderView view() {
+				if (view == null && ShaderWallpaperEngine.this.view != null) {
+					view = new ShaderWallpaperView();
+					view.begin(loader);
+					watch = new LockWatch(ShaderWallpaperService.this,
+							ShaderWallpaperEngine.this::choose);
+					// A surface that is there already is told to nobody new.
+					var holder = getSurfaceHolder();
+					if (holder.getSurface().isValid()) {
+						var frame = holder.getSurfaceFrame();
+						view.surfaceCreated(holder);
+						view.surfaceChanged(holder, PixelFormat.UNKNOWN,
+								frame.width(), frame.height());
+					}
+				}
+				return view;
+			}
+
+			@NonNull
+			@Override
+			public WallpaperSnapshots snapshots(@NonNull File filesDir) {
+				return WallpaperSnapshots.lockScreen(filesDir);
+			}
+
+			// The home screen's shader, for good.
+			@Override
+			public boolean refuse(@NonNull File filesDir,
+					@NonNull WallpaperSnapshots.Snapshot snapshot) {
+				return snapshots(filesDir).uninstall(snapshot);
+			}
+
+			@Override
+			public void onShaderSet(@NonNull String shader) {
+				choose();
+			}
+
+			@Override
+			public boolean showInstead() {
+				setDatabaseShader(null);
+				return true;
+			}
+
+			// No copy is installed.
+			@Override
+			public void setDatabaseShader(@Nullable DataRecords.Shader shader) {
+				loader.onDatabaseShader();
+				drop();
+			}
+
+			@Nullable
+			@Override
+			public DataRecords.Shader getWallpaperShader() {
+				return null;
+			}
+		}
+
 		private class ShaderWallpaperView extends ShaderView {
+			// GL thread only.
+			private String shownDiagnostics = "";
+
 			public ShaderWallpaperView() {
 				super(new WallpaperContext(),
 						BatteryLevelReceiver.renderMode());
+			}
+
+			// Main thread, once. Draws after onResume() only.
+			void begin(@NonNull WallpaperSnapshotLoader loader) {
+				tellCovered();
+				getEngine().setListener(new ShaderEngine.Listener() {
+					@Override
+					public void onDiagnostics(
+							@NonNull List<ProjectDiagnostic> diagnostics) {
+						showDiagnostics(diagnostics);
+					}
+
+					@Override
+					public void onFramesPerSecond(int fps) {
+					}
+
+					// GL thread.
+					@Override
+					public void onSettled(int request, boolean drew) {
+						mainHandler.post(() -> loader.settled(request, drew));
+					}
+				});
+				onPause();
+			}
+
+			void tellCovered() {
+				setCovered(covered.left, covered.bottom, covered.right,
+						covered.top);
+			}
+
+			// A wallpaper has no place to list diagnostics, so it shows its
+			// errors in a toast, once until they change. On an error the engine
+			// keeps drawing the last shader that worked, or draws nothing. All
+			// diagnostics are logged.
+			private void showDiagnostics(
+					@NonNull List<ProjectDiagnostic> diagnostics) {
+				String text = WallpaperDiagnostics.text(
+						ShaderWallpaperService.this, diagnostics);
+				if (text.equals(shownDiagnostics)) {
+					return;
+				}
+				shownDiagnostics = text;
+				for (var diagnostic : diagnostics) {
+					String line = diagnostic.location() + ": " +
+							diagnostic.message();
+					if (diagnostic.severity() == ProjectDiagnostic.Severity.ERROR) {
+						Log.e(TAG, line);
+					} else {
+						Log.w(TAG, line);
+					}
+				}
+				if (!text.isEmpty()) {
+					mainHandler.post(() -> Toast.makeText(ShaderWallpaperService.this,
+							text, Toast.LENGTH_LONG).show());
+				}
 			}
 
 			@Override

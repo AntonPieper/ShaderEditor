@@ -1505,8 +1505,13 @@ public final class Projects {
 		return WallpaperSnapshots.screensaver(context.getFilesDir());
 	}
 
-	// A file of the library into to, the wallpaper's folder or the
-	// screensaver's.
+	// Off the main thread.
+	public WallpaperSnapshots lockScreen() {
+		return WallpaperSnapshots.lockScreen(context.getFilesDir());
+	}
+
+	// A file of the library into to, the wallpaper's folder, the
+	// screensaver's or the lock screen's (then lockScreenChanged()).
 	public void setCopy(WallpaperSnapshots to, Preparation preparation,
 			ProjectPath entry, float quality, int frameRateLimit,
 			OwnNumbers.Source numbers, Callback<Said> done) {
