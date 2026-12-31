@@ -439,6 +439,13 @@ public final class SoundPlayer {
 		// Of the block taken last, which a gap fades out.
 		boolean room = false;
 		boolean took = true;
+		// For counting only, never to land: blocks the loudspeaker asked for
+		// once the sound had begun, and those that were not there.
+		long asked = 0;
+		long late = 0;
+		long gaps = 0;
+		boolean begun = false;
+		boolean lacked = false;
 		while (took) {
 			boolean goes;
 			boolean follows;
@@ -480,6 +487,20 @@ public final class SoundPlayer {
 						taken == run.next) {
 					lead = Math.min(lead + 1, MOST_LEAD);
 				}
+				if (!unheard && goes) {
+					boolean lacks = !follows && !run.jumped &&
+							taken == run.next;
+					begun |= follows;
+					if (begun) {
+						++asked;
+						late += lacks ? 1 : 0;
+						gaps += lacks && !lacked ? 1 : 0;
+						lacked = lacks;
+						if (asked % 1875 == 0) {
+							count(asked, late, gaps);
+						}
+					}
+				}
 				notifyAll();
 			}
 			if (follows && guarded) {
@@ -506,6 +527,9 @@ public final class SoundPlayer {
 			took = write(run, speaker, pairs, room,
 					follows ? due - BLOCK : ~due);
 		}
+		if (asked > 0) {
+			count(asked, late, gaps);
+		}
 		// What it holds is heard before it closes.
 		Arrays.fill(pairs, (short) 0);
 		synchronized (this) {
@@ -520,6 +544,11 @@ public final class SoundPlayer {
 		}
 		speaker.close();
 		return took || speaker.played() > 0;
+	}
+
+	private void count(long asked, long late, long gaps) {
+		android.util.Log.i("SongCount", (guarded ? "shader" : "file") +
+				" asked " + asked + " late " + late + " gaps " + gaps);
 	}
 
 	private boolean write(@NonNull Run run, @NonNull Speaker speaker,
