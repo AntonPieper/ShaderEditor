@@ -509,8 +509,9 @@ public final class OpenProject {
 			storage = new Storage(store.offers(lone).any()
 					? Access.AVAILABLE
 					: Access.READ_ONLY, null);
-			store = WaitingUpdates.in(store, updates);
 		}
+		// Also where the folder cannot be reached: what waits is in app data.
+		store = WaitingUpdates.in(store, updates);
 		OpenProject project = new OpenProject(id, store, sessions, journal,
 				sessions.histories(id), sessions.recent(id), worker, main,
 				later, lone, storage, budget);
@@ -1057,10 +1058,32 @@ public final class OpenProject {
 		keepSelection(false);
 	}
 
+	/**
+	 * Hand done those of texts whose update waits. Asked on the projects'
+	 * queue, behind what follows a rename or move of their copy.
+	 */
+	public void waits(Collection<ProjectPath> texts,
+			Callback<Set<ProjectPath>> done) {
+		List<ProjectPath> asked = new ArrayList<>(texts);
+		worker.execute(() -> {
+			Set<ProjectPath> waiting = new HashSet<>();
+			for (ProjectPath text : asked) {
+				if (HalfUpdate.waits(store, HalfUpdate.copyOf(text))) {
+					waiting.add(text);
+				}
+			}
+			main.execute(() -> done.done(waiting));
+		});
+	}
+
 	/** The update of copy is over: its texts leave every row. */
 	public void forgetUpdate(ProjectPath copy) {
 		openedFiles.follow(new Journal.Move(HalfUpdate.folder(copy), null));
 		keepSelection(false);
+		// Said even where nothing looks different: the rows ask storage
+		// which texts still wait.
+		announced = null;
+		changed();
 	}
 
 	/**

@@ -347,9 +347,10 @@ public final class Deciding {
 			visible(R.id.merge_bar, shows && code.isShown() &&
 					!host.isCodeCovered());
 			// The tools over a keyboard have one of their own.
+			// Not in a row that gave way, which has no height.
 			View undo = activity.findViewById(R.id.tool_undo);
 			visible(R.id.merge_bar_undo, undoes &&
-					(undo == null || !undo.isShown()));
+					(undo == null || !undo.isShown() || undo.getHeight() == 0));
 		}
 	}
 

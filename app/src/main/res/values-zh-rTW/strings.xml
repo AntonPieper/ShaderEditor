@@ -830,6 +830,11 @@
 	<string name="passes_playback">播放中的聲音</string>
 	<string name="playback_why">此著色器顯示手機正在播放的聲音。為此 Android 會要求麥克風權限；麥克風不會被使用，也不會錄音。</string>
 	<string name="passes_sound">聲音</string>
+	<string name="sound_new">新增聲音</string>
+	<string name="sound_open">開啟聲音</string>
+	<string name="sound_new_rationale">%1$s 會在新檔案中得到一個輕柔的音調，該檔案會開啟供修改</string>
+	<string name="sound_has">%1$s 已經有聲音：%2$s</string>
+	<string name="sound_new_single">開啟 %1$s 所在的資料夾，才能為它加上聲音</string>
 	<string name="microphone_notes">音符</string>
 	<string name="microphone_notes_rationale">每個音符的響度，由低到高，來自 spectrum 函式庫</string>
 	<string name="microphone_samples">取樣</string>

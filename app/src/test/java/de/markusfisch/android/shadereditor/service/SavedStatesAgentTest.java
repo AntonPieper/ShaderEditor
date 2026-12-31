@@ -3,7 +3,10 @@ package de.markusfisch.android.shadereditor.service;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.app.backup.BackupAgent;
+import android.content.Context;
 import android.content.pm.ApplicationInfo;
+import android.os.ParcelFileDescriptor;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -12,6 +15,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
@@ -62,6 +66,30 @@ public class SavedStatesAgentTest {
 		Set<String> all = kept(root, true, Long.MAX_VALUE);
 		assertTrue(all.contains("files/library/before/ab/1"));
 		assertTrue(all.contains("user-files/Pond/Pond 1.state"));
+	}
+
+	// Android hands over the seconds of the archive and sets them as
+	// milliseconds, so every restored file was of January 1970.
+	@Test
+	public void aRestoredFileKeepsItsDate() throws IOException {
+		Context app = RuntimeEnvironment.getApplication();
+		SavedStatesAgent agent = new SavedStatesAgent();
+		ReflectionHelpers.callInstanceMethod(agent, "attach",
+				ReflectionHelpers.ClassParameter.from(Context.class, app));
+		// Where the rules look: the storage behind the lock screen.
+		File file = new File(((Context) ReflectionHelpers.callInstanceMethod(
+				app, "createCredentialProtectedStorageContext")).getDataDir(),
+				"a.frag").getCanonicalFile();
+		file.getParentFile().mkdirs();
+		long seconds = 1_798_646_400L;
+		ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
+		try (var out = new ParcelFileDescriptor.AutoCloseOutputStream(
+				pipe[1])) {
+			out.write('a');
+		}
+		agent.onRestoreFile(pipe[0], 1, file, BackupAgent.TYPE_FILE, 0600,
+				seconds);
+		assertEquals(seconds * 1000, file.lastModified());
 	}
 
 	// .git/config holds what somebody typed into the address, and half a

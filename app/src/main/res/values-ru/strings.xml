@@ -918,6 +918,11 @@
 	<string name="passes_playback">Воспроизведение</string>
 	<string name="playback_why">Этот шейдер показывает то, что воспроизводит телефон. Для этого Android спрашивает разрешение на микрофон; микрофон не используется и ничего не записывается.</string>
 	<string name="passes_sound">Звук</string>
+	<string name="sound_new">Новый звук</string>
+	<string name="sound_open">Открыть звук</string>
+	<string name="sound_new_rationale">%1$s получит тихий тон в новом файле, который откроется для правки</string>
+	<string name="sound_has">У %1$s уже есть звук: %2$s</string>
+	<string name="sound_new_single">Откройте папку %1$s, чтобы добавить ему звук</string>
 	<string name="microphone_notes">Ноты</string>
 	<string name="microphone_notes_rationale">Громкость каждой ноты, от низких к высоким, из библиотеки spectrum</string>
 	<string name="microphone_samples">Отсчёты</string>

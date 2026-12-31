@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.navigation.ProjectRow;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
+import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -55,10 +58,15 @@ final class RowFiles {
 
 	/**
 	 * What storage says of a file: whether its folder takes changes,
-	 * whether it can be moved, and whether it is one of the shader's own
-	 * folder.
+	 * whether it can be moved, whether it is one of the shader's own
+	 * folder, and the folder it is in where that is a copy of a library of
+	 * one's own, else null.
 	 */
-	record Can(boolean write, boolean movable, boolean own) {
+	record Can(boolean write, boolean movable, boolean own,
+			@Nullable ProjectPath copy) {
+		Can(boolean write, boolean movable, boolean own) {
+			this(write, movable, own, null);
+		}
 	}
 
 	/** Shows a file of the project in the editor; what runs stays. */
@@ -108,6 +116,13 @@ final class RowFiles {
 	private int tapped;
 	// Whether the opener was told of a tap and waits for its end.
 	private boolean told;
+	// Whether storage is asked which texts of an update are over, and is
+	// to be asked again: it may have answered before one ended.
+	private boolean dropping;
+	private boolean again;
+	// The text the editor was asked to leave.
+	@Nullable
+	private ProjectPath left;
 
 	RowFiles(@NonNull Host host) {
 		this.host = host;
@@ -130,9 +145,10 @@ final class RowFiles {
 			return List.of();
 		}
 		follow(project, path);
+		drop(project, path);
 		List<ProjectPath> opened = project.row();
 		if (files.isEmpty()) {
-			name(opened);
+			name(once(opened, path));
 		} else {
 			Set<ProjectPath> inside = new HashSet<>(files);
 			List<ProjectPath> all = new ArrayList<>(files);
@@ -141,7 +157,7 @@ final class RowFiles {
 					all.add(one);
 				}
 			}
-			name(all);
+			name(once(all, path));
 		}
 		if (!reading) {
 			ask(project);
@@ -159,6 +175,28 @@ final class RowFiles {
 					can != null && (can.write() || can.own() || selected)));
 		}
 		return entries;
+	}
+
+	// While a file of a copy waits to be merged, the text that waits stands
+	// for it: two of one name, alike to the eye, hid which has the conflict.
+	// The file in the editor stays.
+	@NonNull
+	private static List<ProjectPath> once(@NonNull List<ProjectPath> paths,
+			@NonNull ProjectPath shown) {
+		Set<ProjectPath> waiting = new HashSet<>();
+		for (ProjectPath path : paths) {
+			if (HalfUpdate.copyOf(path) != null) {
+				waiting.add(HalfUpdate.target(path));
+			}
+		}
+		waiting.remove(shown);
+		List<ProjectPath> once = new ArrayList<>(paths);
+		for (int i = once.size(); i-- > 0; ) {
+			if (waiting.contains(once.get(i))) {
+				once.remove(i);
+			}
+		}
+		return once;
 	}
 
 	/**
@@ -371,6 +409,58 @@ final class RowFiles {
 		});
 	}
 
+	// Texts of an update that no longer waits, left where the screen that
+	// applied it turned or ended, are no files: they leave the row, and the
+	// editor goes to the library's.
+	private void drop(@NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		Set<ProjectPath> texts = new LinkedHashSet<>(project.row());
+		texts.add(path);
+		for (Iterator<ProjectPath> i = texts.iterator(); i.hasNext(); ) {
+			if (HalfUpdate.copyOf(i.next()) == null) {
+				i.remove();
+			}
+		}
+		if (HalfUpdate.copyOf(path) == null) {
+			left = null;
+		}
+		if (texts.isEmpty()) {
+			return;
+		} else if (dropping) {
+			again = true;
+			return;
+		}
+		dropping = true;
+		project.waits(texts, waiting -> {
+			texts.removeAll(waiting);
+			dropping = false;
+			if (changed == null || project != this.project) {
+				again = false;
+				return;
+			}
+			// Only what is new is done: changed asks here again.
+			boolean gone = false;
+			for (ProjectPath text : texts) {
+				if (project.row().contains(text)) {
+					project.forget(text);
+					gone = true;
+				}
+			}
+			if (texts.contains(shown) && !shown.equals(left) &&
+					opener != null) {
+				left = shown;
+				opener.open(HalfUpdate.target(shown));
+			}
+			boolean ask = again;
+			again = false;
+			if (gone) {
+				changed.run();
+			} else if (ask && shown != null) {
+				drop(project, shown);
+			}
+		});
+	}
+
 	// About a file of the row that the reading of the folder did not have,
 	// as one opened from elsewhere since: the folder is not read for it.
 	private void ask(@NonNull OpenProject project) {
@@ -418,9 +508,24 @@ final class RowFiles {
 				writes.put(parent, write);
 			}
 			cans.put(path, new Can(write, Choosing.movable(write, path,
-					() -> walk.offers(path)), isIn(folder, path)));
+					() -> walk.offers(path)), isIn(folder, path),
+					copy(project, parent)));
 		}
 		return cans;
+	}
+
+	// folder, where it is lib/<name> and its shader has that from a library
+	// of one's own.
+	@Nullable
+	private static ProjectPath copy(@NonNull OpenProject project,
+			@NonNull String folder) {
+		if (folder.isEmpty()) {
+			return null;
+		}
+		ProjectPath at = ProjectPath.of(folder);
+		ProjectPath manifest = LibraryUpdate.manifestOf(at);
+		return manifest != null && LibraryUpdate.origin(
+				project.text(manifest), at.getFileName()) != null ? at : null;
 	}
 
 	// What was found for the file at first, unless another project's file

@@ -47,6 +47,17 @@ public class SavedStatesAgent extends BackupAgent {
 		// Only full backups.
 	}
 
+	// Android hands over the seconds of its archive and sets them as
+	// milliseconds (FullBackup.restoreFile): every file came back as of
+	// January 1970. The bound keeps what is in milliseconds already.
+	@Override
+	public void onRestoreFile(ParcelFileDescriptor data, long size,
+			File destination, int type, long mode, long mtime)
+			throws IOException {
+		super.onRestoreFile(data, size, destination, type, mode,
+				mtime < 100_000_000_000L ? mtime * 1000 : mtime);
+	}
+
 	@Override
 	public void onFullBackup(FullBackupDataOutput data) throws IOException {
 		boolean transfer = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&

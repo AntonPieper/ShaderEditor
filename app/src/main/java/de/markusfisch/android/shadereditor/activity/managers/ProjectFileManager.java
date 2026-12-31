@@ -11,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.util.Consumer;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -43,6 +44,7 @@ import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.ChosenValues;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -426,7 +428,9 @@ public final class ProjectFileManager {
 	private boolean showNow(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, boolean single, boolean tapped,
 			float quality) {
-		if (project.document(path) == null) {
+		// A text of an update is opened only once storage says it waits.
+		if (project.document(path) == null ||
+				HalfUpdate.copyOf(path) != null) {
 			return false;
 		}
 		int ask = ++asked;
@@ -608,11 +612,27 @@ public final class ProjectFileManager {
 				holds.release(project);
 				return;
 			}
-			project.load(path, ProjectStore.UNKNOWN, problem ->
-					prepare(project, path, () -> loaded(key, project, path,
-							single, tapped, quality, made, failed, ask,
-							problem)));
+			waiting(project, path, is ->
+					project.load(is, ProjectStore.UNKNOWN, problem ->
+							prepare(project, is, () -> loaded(key, project,
+									is, single, tapped, quality, made, failed,
+									ask, problem))));
 		});
+	}
+
+	// The file to open for path: of a text of an update that no longer
+	// waits, the library's file.
+	private static void waiting(@NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull Consumer<ProjectPath> then) {
+		ProjectPath copy = HalfUpdate.copyOf(path);
+		if (copy == null) {
+			then.accept(path);
+			return;
+		}
+		project.waits(Collections.singletonList(path), waiting ->
+				then.accept(waiting.isEmpty()
+						? HalfUpdate.target(path)
+						: path));
 	}
 
 	private void loaded(@NonNull String key, @NonNull OpenProject project,
