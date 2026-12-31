@@ -34,6 +34,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
 /** What the error row offers for a file that is not there. */
@@ -81,6 +82,47 @@ public class FileFixesTest {
 						return document;
 					}
 				}, null).applyToWarning("iChannel0 is not connected", 0);
+	}
+
+	@Test
+	public void quotesTheWholeNameOfASound() {
+		String line = "#pragma se sound w3sound  sound.frag ";
+		Document document = new Document(Text.of(line + "\nvoid main() {}"));
+		Said said = Said.of(Said.Kind.SOUND_QUOTE_NAME, "w3sound sound.frag");
+		FileFixes fixes = new FileFixes(RuntimeEnvironment.getApplication(),
+				new FileFixes.Host() {
+					@Override
+					public FileLinks links() {
+						return null;
+					}
+
+					@Override
+					public Said said(String message) {
+						return said;
+					}
+
+					@Override
+					public Document document() {
+						return document;
+					}
+				}, new CodeView.RowFix() {
+					@Override
+					public List<CodeView.Fix> fixes(int at,
+							List<String> messages) {
+						return List.of();
+					}
+
+					@Override
+					public void apply(int at, List<String> messages,
+							int index) {
+					}
+				});
+		List<String> messages = List.of(said.english());
+		assertEquals("Use \"w3sound sound.frag\"",
+				fixes.fixes(0, messages).get(0).spoken());
+		fixes.apply(0, messages, 0);
+		assertEquals("#pragma se sound \"w3sound  sound.frag\" ",
+				document.text().line(0));
 	}
 
 	@Test

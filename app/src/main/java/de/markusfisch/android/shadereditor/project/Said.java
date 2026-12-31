@@ -775,6 +775,7 @@ public record Said(Kind kind, List<Object> values) {
 		SOUND_NEEDS("#pragma se sound needs the shader that makes the sound, " +
 				"for example #pragma se sound \"Song.frag\""),
 		SOUND_ONLY_PATH("#pragma se sound takes only a path, remove %1$s"),
+		SOUND_QUOTE_NAME("Write the whole file name in quotes, \"%1$s\""),
 		DRAW_LATER_KEY("%1$s= comes in a later version, this one draws " +
 				"vertices=N"),
 		DRAW_NEEDS_MODE("#pragma se draw needs what it draws first, one " +

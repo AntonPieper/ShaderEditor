@@ -201,6 +201,10 @@ public final class LibraryScreen implements ShaderScreen {
 	// The very first start waits for its shader to draw, to show it in Full
 	// screen; whatever the user does first is not interrupted.
 	private boolean firstPicture;
+	// Since the file in the editor was shown: typed into, and told that
+	// the wallpaper is behind.
+	private boolean typed;
+	private boolean saidWallpaper;
 	// What the bar's picture is of, once read, and how often one was asked
 	// for.
 	@Nullable
@@ -1651,6 +1655,7 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onTextModified() {
 		firstPicture = false;
+		typed = true;
 		changedSinceRun = true;
 		showWaits();
 		if (!ShaderEditorApp.preferences.doesRunOnChange()) {
@@ -2058,6 +2063,7 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		frame.drawn();
 		keptStates.drawn();
+		sayWallpaperBehind();
 		// The picture is there: now what the engine does not tell.
 		files.readWarnings(shaderViewListener::onLateWarnings);
 	}
@@ -2769,6 +2775,8 @@ public final class LibraryScreen implements ShaderScreen {
 				opening = null;
 				drawer.setCameFrom(listFrom);
 				open = file;
+				typed = false;
+				saidWallpaper = false;
 				file.setDrawing(drawing);
 				changedSinceRun = false;
 				showOpen();
@@ -2917,19 +2925,8 @@ public final class LibraryScreen implements ShaderScreen {
 						: null;
 				looks.wallpaperReads(files.key(), running, written, touched -> {
 					if (touched.reads()) {
-						Snackbar bar = Message.make(activity,
-								activity.getString(
-										R.string.saved_wallpaper_unchanged),
-								Snackbar.LENGTH_LONG);
-						// The action updates from what runs: offered only when that is
-						// the file the wallpaper was made of.
-						if (touched.ofRunning()) {
-							Message.hold(bar.setAction(
-									R.string.update_wallpaper,
-									v -> updateRunningWallpaper(running)));
-						} else {
-							bar.show();
-						}
+						sayWallpaperUnchanged(R.string.saved_wallpaper_unchanged,
+								touched.ofRunning(), running);
 						return;
 					}
 					frame.showNotice(count > 1
@@ -3116,6 +3113,40 @@ public final class LibraryScreen implements ShaderScreen {
 		frame.showOpen(name, name.equals(subtitle) ? null : subtitle,
 				open.getShorterSubtitles(), edited != null && edited.isStuck());
 		frame.showTapped(tapped);
+	}
+
+	// The files save themselves, so no save says it: said once for each
+	// time a file is shown, when what was typed is what draws.
+	private void sayWallpaperBehind() {
+		if (!typed || saidWallpaper || files.isTuning() ||
+				!(open instanceof ProjectFile file) ||
+				ProjectDiagnostic.errorCount(
+						file.getProject().diagnostics()) > 0) {
+			return;
+		}
+		ProjectPath running = file.getProject().running();
+		looks.wallpaperBehind(files.key(), file.getProject(), touched -> {
+			// An earlier frame's answer may have said it.
+			if (open == file && !saidWallpaper && !Message.isHeld()) {
+				saidWallpaper = true;
+				sayWallpaperUnchanged(R.string.wallpaper_unchanged,
+						touched.ofRunning(), running);
+			}
+		});
+	}
+
+	// The action updates from what runs: offered only when that is the
+	// file the wallpaper was made of.
+	private void sayWallpaperUnchanged(int message, boolean ofRunning,
+			@Nullable ProjectPath running) {
+		Snackbar bar = Message.make(activity, activity.getString(message),
+				Snackbar.LENGTH_LONG);
+		if (ofRunning) {
+			Message.hold(bar.setAction(R.string.update_wallpaper,
+					v -> updateRunningWallpaper(running)));
+		} else {
+			bar.show();
+		}
 	}
 
 	// The snackbar's action, some time after it was offered: what runs may

@@ -562,7 +562,7 @@ Not built: in a wide window the page stands beside the shader (6.1), and nothing
 | Menu: Save as new shader | "Save a copy" (UX 5); choosing it copies beside the original |
 | Menu: Delete shader | "Delete", for the file in the editor; also for any that are chosen |
 | Menu: Share shader | "Share" (UX 7) |
-| Menu: Set as wallpaper / Update wallpaper | Unchanged; it applies what runs |
+| Menu: Set as wallpaper / Update wallpaper | Unchanged; it applies what runs. The sheet's button beside Share reads **Update wallpaper** where the wallpaper is this shader |
 | Menu: Add uniform/texture | "Add to shader", for a file with a fourth page, Shaders; beside it "Add include" from Gate A |
 | Menu: Examples | Stays as a shortcut: it opens the drawer on the level Examples. The separate Examples screen goes when examples become a folder (X10) |
 | Menu: Settings, FAQ, Show extra keys | Unchanged |

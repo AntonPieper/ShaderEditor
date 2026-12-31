@@ -488,6 +488,48 @@ public final class LibraryLooks {
 		});
 	}
 
+	/**
+	 * Where what draws is made of the texts of project of the folder key
+	 * as they are now, and the wallpaper the system shows was made of
+	 * others, tell done; else nothing.
+	 */
+	public void wallpaperBehind(@Nullable String key,
+			@NonNull OpenProject project,
+			@NonNull FileTexts.Callback<WallpaperSnapshots.Touched> done) {
+		if (key == null || !key.equals(ranKey) || ranBuild == null ||
+				!ranBuild.isCurrent(project, ranPath) ||
+				view.given() != ranGiven || !inLibrary(key) ||
+				!ShaderWallpaperService.isActive(context)) {
+			return;
+		}
+		Set<ProjectPath> read = new HashSet<>();
+		read.add(ranPath);
+		Preparation preparation = ranBuild.preparation();
+		if (preparation != null) {
+			for (SourceAssembly.Dependency used : preparation.uses()) {
+				read.add(used.path());
+			}
+		}
+		// What has no document was not typed into.
+		Map<ProjectPath, String> texts = new HashMap<>();
+		for (ProjectPath path : read) {
+			Document document = project.document(path);
+			if (document != null) {
+				texts.put(path, document.text().toString());
+			}
+		}
+		ProjectPath running = ranPath;
+		execute(() -> {
+			WallpaperSnapshots.Touched touched =
+					projects.wallpaper().differs(texts, running);
+			handler.post(() -> {
+				if (!destroyed && touched.reads()) {
+					done.done(touched);
+				}
+			});
+		});
+	}
+
 	/** Return whether the wallpaper shows running of the folder key. */
 	public boolean isWallpaper(@Nullable String key,
 			@Nullable ProjectPath running) {

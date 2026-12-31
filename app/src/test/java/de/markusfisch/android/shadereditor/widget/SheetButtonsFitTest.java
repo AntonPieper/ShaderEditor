@@ -48,11 +48,44 @@ public class SheetButtonsFitTest {
 				R.id.image_delete, R.id.image_insert);
 	}
 
+	// The open shader's two buttons, at the narrowest screen.
+	@Test
+	public void shareAndUpdateWallpaper() throws Exception {
+		var fit = Class.forName("de.markusfisch.android.shadereditor" +
+				".activity.managers.SheetPath").getDeclaredMethod("fitLarge",
+				FittingLinearLayout.class);
+		fit.setAccessible(true);
+		for (String language : new String[]{"en", "de", "ru", "uk", "zh-rCN",
+				"zh-rTW"}) {
+			RuntimeEnvironment.setQualifiers(
+					language + "-w320dp-h640dp-xxhdpi");
+			View sheet = LayoutInflater.from(new ContextThemeWrapper(
+					RuntimeEnvironment.getApplication(),
+					R.style.Theme_ShaderEditor))
+					.inflate(R.layout.sheet_rest, null);
+			((Button) sheet.findViewById(R.id.sheet_wallpaper))
+					.setText(R.string.update_wallpaper);
+			sheet.<FittingLinearLayout>findViewById(R.id.sheet_large)
+					.setFits(row -> {
+						try {
+							return (Boolean) fit.invoke(null, row);
+						} catch (ReflectiveOperationException e) {
+							throw new AssertionError(e);
+						}
+					});
+			assertWholeIn(sheet, 960, R.id.sheet_share, R.id.sheet_wallpaper);
+		}
+	}
+
 	private View inflate(int layout) {
 		return LayoutInflater.from(context).inflate(layout, null);
 	}
 
 	private static void assertWhole(View sheet, int... ids) {
+		assertWholeIn(sheet, 1080, ids);
+	}
+
+	private static void assertWholeIn(View sheet, int width, int... ids) {
 		// Android 6 doubles the 14 sp of a button; the Android the test
 		// runs on would grow large text by less.
 		float doubled = 2 * 14 * 3;
@@ -60,7 +93,7 @@ public class SheetButtonsFitTest {
 			((Button) sheet.findViewById(id))
 					.setTextSize(TypedValue.COMPLEX_UNIT_PX, doubled);
 		}
-		sheet.measure(View.MeasureSpec.makeMeasureSpec(1080,
+		sheet.measure(View.MeasureSpec.makeMeasureSpec(width,
 						View.MeasureSpec.EXACTLY),
 				View.MeasureSpec.makeMeasureSpec(1700,
 						View.MeasureSpec.EXACTLY));

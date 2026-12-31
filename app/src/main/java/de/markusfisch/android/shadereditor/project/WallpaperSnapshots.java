@@ -165,6 +165,33 @@ public final class WallpaperSnapshots {
 	}
 
 	/**
+	 * As {@link #touched}, for texts that need not be stored yet: reads,
+	 * one of them is not what the installed snapshot was taken of. Off
+	 * the main thread.
+	 */
+	public Touched differs(java.util.Map<ProjectPath, String> texts,
+			ProjectPath running) {
+		Snapshot installed = current();
+		if (installed == null || installed.origin() == null) {
+			return new Touched(false, false);
+		}
+		ProjectFiles files = installed.files();
+		for (var text : texts.entrySet()) {
+			// Renamed since, the file has its old name in the snapshot.
+			ProjectPath path = text.getKey().equals(installed.origin())
+					? installed.entry()
+					: text.getKey();
+			if (files.read(path) instanceof ProjectFiles.Content content &&
+					!text.getValue().equals(
+							SourceText.decode(content.bytes()))) {
+				return new Touched(true,
+						installed.origin().equals(running));
+			}
+		}
+		return new Touched(false, false);
+	}
+
+	/**
 	 * Follows the renames and deletions of the library's files like its
 	 * settings: the origin of the installed snapshot is the file's path now,
 	 * or none when the file was deleted. Nothing else in the manifest
