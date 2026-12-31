@@ -10,8 +10,10 @@ import androidx.core.util.Consumer;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutorService;
@@ -489,6 +491,46 @@ public final class LibraryLooks {
 				}
 			});
 		});
+	}
+
+	/**
+	 * Where what draws is made of the texts of project of the folder key
+	 * as they are now, and the wallpaper the system shows was made of
+	 * others, tell done; else nothing.
+	 */
+	public void wallpaperBehind(@Nullable String key,
+			@NonNull OpenProject project,
+			@NonNull FileTexts.Callback<WallpaperSnapshots.Touched> done) {
+		if (key == null || !key.equals(ranKey) || ranBuild == null ||
+				!ranBuild.isCurrent(project, ranPath) ||
+				view.given() != ranGiven || !inLibrary(key) ||
+				!ShaderWallpaperService.isActive(context)) {
+			return;
+		}
+		Preparation preparation = ranBuild.preparation();
+		if (preparation == null) {
+			return;
+		}
+		// What has no document was not typed into.
+		Set<ProjectPath> typed = new HashSet<>();
+		if (project.document(ranPath) != null) {
+			typed.add(ranPath);
+		}
+		for (SourceAssembly.Dependency used : preparation.uses()) {
+			if (project.document(used.path()) != null) {
+				typed.add(used.path());
+			}
+		}
+		ProjectPath running = ranPath;
+		OwnNumbers.Source numbers = projects.numbers(project,
+				UniformTable.builtins());
+		projects.onLibrary(library -> projects.wallpaper().differs(
+				preparation, typed, running, numbers), problem -> null,
+				touched -> {
+					if (!destroyed && touched != null && touched.reads()) {
+						done.done(touched);
+					}
+				});
 	}
 
 	/** Return whether the wallpaper shows running of the folder key. */

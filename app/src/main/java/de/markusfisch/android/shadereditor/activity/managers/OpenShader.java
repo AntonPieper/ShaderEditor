@@ -192,14 +192,19 @@ public final class OpenShader implements SheetContent.Subject {
 				R.drawable.ic_wallpaper, actions::wallpaper);
 	}
 
-	// The button says one word: what it takes, or that it renews what is
-	// there, is said under it.
+	@Override
+	public boolean updatesWallpaper() {
+		return actions.isWallpaper();
+	}
+
+	// The button says that it renews what is there: under it stands only
+	// which file it takes, where that is not the open one.
 	@Nullable
 	@Override
 	public CharSequence wallpaperOf() {
 		Act act = wallpaper();
-		return act != null && (screen.wallpaperFrom() != null ||
-				actions.isWallpaper()) ? act.title() : null;
+		return act != null && screen.wallpaperFrom() != null
+				? act.title() : null;
 	}
 
 	@Nullable

@@ -68,6 +68,11 @@ final class FileFixes implements CodeView.RowFix {
 			return ofWarning(warning);
 		}
 		List<CodeView.Fix> fixes = new ArrayList<>();
+		String name = unquoted(messages);
+		if (name != null) {
+			String quoted = '"' + name + '"';
+			fixes.add(use(context.getString(R.string.fix_use, quoted), quoted));
+		}
 		HostCompletion.Missing missing = missing(line, messages);
 		if (missing != null && missing.near() != null) {
 			fixes.add(use(context.getString(R.string.fix_use,
@@ -112,6 +117,10 @@ final class FileFixes implements CodeView.RowFix {
 		String warning = mendable(messages);
 		if (warning != null) {
 			applyToWarning(warning, index);
+			return;
+		}
+		if (unquoted(messages) != null && index-- == 0) {
+			quote(line);
 			return;
 		}
 		HostCompletion.Missing missing = missing(line, messages);
@@ -162,6 +171,47 @@ final class FileFixes implements CodeView.RowFix {
 					: message);
 		}
 		return shown;
+	}
+
+	// The file name a line has without the quotes it needs.
+	@Nullable
+	private String unquoted(@NonNull List<String> messages) {
+		for (String message : messages) {
+			Said said = host.said(message);
+			if (said != null && said.kind() == Said.Kind.SOUND_QUOTE_NAME) {
+				return String.valueOf(said.values().get(0));
+			}
+		}
+		return null;
+	}
+
+	// Puts the quotes around all that follows "sound", as it is written.
+	private void quote(int line) {
+		Document document = host.document();
+		String text = document.text().line(line);
+		int word = text.indexOf("sound");
+		if (word < 0) {
+			return;
+		}
+		int from = word + "sound".length();
+		while (from < text.length() && Character.isWhitespace(
+				text.charAt(from))) {
+			++from;
+		}
+		int to = text.length();
+		for (String comment : new String[]{"//", "/*"}) {
+			int at = text.indexOf(comment, from);
+			to = at < 0 ? to : Math.min(to, at);
+		}
+		while (to > from && Character.isWhitespace(text.charAt(to - 1))) {
+			--to;
+		}
+		// By the text as it is now: nothing if it is quoted meanwhile.
+		if (to > from && text.substring(from, to).indexOf('"') < 0) {
+			int start = document.text().lineStart(line);
+			document.replace(start + from, start + to,
+					Text.of('"' + text.substring(from, to) + '"'));
+		}
 	}
 
 	// The first of a row's messages that is a warning with a fix.

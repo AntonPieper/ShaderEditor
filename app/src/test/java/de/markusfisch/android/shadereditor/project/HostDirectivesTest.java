@@ -435,6 +435,9 @@ public class HostDirectivesTest {
 		assertError("takes only a path, remove fps=30",
 				"#pragma se sound \"Song.frag\" fps=30");
 		assertError("#pragma se sound", "#pragma se.sound \"Song.frag\"");
+		// A name with a space, not two halves of it.
+		assertError("whole file name in quotes, \"w3sound sound.frag\"",
+				"#pragma se sound w3sound sound.frag");
 		ProjectDiagnostic second = singleError(parse(
 				"#pragma se sound \"Song.frag\"",
 				"#pragma se sound \"Other.frag\""));

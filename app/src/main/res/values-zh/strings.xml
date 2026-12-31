@@ -573,6 +573,7 @@
 	<string name="nothing_runs_here">这里没有可运行的内容</string>
 	<string name="wallpaper_shader_has_errors">着色器有错误</string>
 	<string name="saved_wallpaper_unchanged">已保存。壁纸未改变。</string>
+	<string name="wallpaper_unchanged">壁纸未改变。</string>
 	<string name="set_file_as_wallpaper">将 %s 设为壁纸</string>
 	<string name="update_wallpaper_from">用 %s 更新壁纸</string>
 	<string name="delete_is_wallpaper">这是你的壁纸。主屏幕仍会继续显示它。</string>
@@ -1786,6 +1787,7 @@
 	<string name="said_loop_twice">%1$s 列出了两次，但每轮只轮到一次；若要每轮运行 2 次，请在其中写 #pragma se pass steps=2</string>
 	<string name="said_sound_needs">#pragma se sound 需要生成声音的着色器，例如 #pragma se sound \"Song.frag\"</string>
 	<string name="said_sound_only_path">#pragma se sound 只接受路径，请移除 %1$s</string>
+	<string name="said_sound_quote_name">请用引号括住完整的文件名，\"%1$s\"</string>
 	<string name="said_draw_later_key">%1$s= 将在以后的版本提供，当前版本绘制 vertices=N</string>
 	<string name="said_draw_needs_mode">#pragma se draw 需要先写绘制内容，取 %1$s 之一，例如 #pragma se draw points vertices=1000 blend=add</string>
 	<string name="said_draw_needs_vertices">#pragma se draw 需要顶点数，例如 #pragma se draw %1$s vertices=1000 blend=add</string>
