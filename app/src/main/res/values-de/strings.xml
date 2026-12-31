@@ -939,6 +939,7 @@
 	<string name="tuning_colour">Farbe</string>
 	<string name="tuning_as_numbers">Als Zahlen</string>
 	<string name="tuning_part">%1$s %2$s</string>
+	<string name="a11y_bar_running">läuft: %1$s</string>
 	<string name="a11y_tuning_value">%1$s, Start bei %2$s</string>
 	<string name="a11y_tuning_open">%1$s wird justiert</string>
 	<string name="a11y_tuning_code">die justierte Zahl ansagen</string>
@@ -1288,6 +1289,7 @@
 	<string name="library_older">%1$s bleibt in Version %2$d. Es gibt eine Version %3$d</string>
 	<string name="library_offline">%1$s bleibt, wie es ist: Community ist nicht erreichbar. Versuche es mit einer Verbindung erneut</string>
 	<string name="library_gone">%1$s gibt es in Community nicht mehr. Eine Kopie in deinem Shader bleibt und funktioniert</string>
+	<string name="library_lacks_file">%1$s enthält kein %2$s</string>
 	<string name="library_renamed">%1$s heißt in Community jetzt %2$s. Nichts wurde geändert. Für die neue füge %2$s hinzu</string>
 	<string name="library_half_gone">%1$s wurde nur zum Teil aktualisiert und ist nicht mehr in Community. Lege deine alten Dateien zurück nach lib/%1$s oder entferne es</string>
 	<string name="library_half_renamed">%1$s wurde nur zum Teil aktualisiert und heißt in Community jetzt %2$s. Sichere deine Änderungen in lib/%1$s, lösche es, füge %2$s hinzu und ändere die Include-Zeilen</string>
@@ -1802,6 +1804,10 @@
 	<string name="said_sound_needs_half">er braucht OpenGL ES 3.0 und ein Gerät, das in Half-Float-Texturen zeichnet</string>
 	<string name="said_no_sound">Kein Ton: %1$s</string>
 	<string name="said_sound_stopped">Der Ton wurde angehalten: %1$s</string>
+	<string name="said_song_large">%1$s ist größer als %2$s MB, mehr darf eine Tondatei nicht haben</string>
+	<string name="said_song_long">%1$s ist länger als %2$s Minuten, länger darf eine Tondatei nicht sein</string>
+	<string name="said_song_no_sound">Dieses Handy findet keinen Ton in %1$s; nenne eine MP3-, M4A-, OGG-, WAV- oder FLAC-Datei</string>
+	<string name="said_song_no_codec">Dieses Handy kann %1$s nicht abspielen (%2$s); speichere es als MP3 oder M4A</string>
 	<string name="said_decode_no_memory">%1$s kann nicht dekodiert werden, es passt nicht in den Speicher</string>
 	<string name="said_decode_failed_says">%1$s kann nicht dekodiert werden: %2$s</string>
 	<string name="said_not_an_image">%1$s kann nicht dekodiert werden, es ist kein PNG- oder JPEG-Bild</string>

@@ -165,12 +165,23 @@ final class FileFixes implements CodeView.RowFix {
 		String text = host.document().text().line(line);
 		for (String message : messages) {
 			// The line above names the file, the toolbar the folder.
-			shown.add(HostCompletion.missing(text, links.place(), message,
-					links) != null
-					? context.getString(R.string.file_not_in_folder)
-					: message);
+			HostCompletion.Missing missing = HostCompletion.missing(text,
+					links.place(), message, links);
+			shown.add(missing != null ? notThere(links, missing) : message);
 		}
 		return shown;
+	}
+
+	// What the row says of a file that is not there.
+	@NonNull
+	private String notThere(@NonNull FileLinks links,
+			@NonNull HostCompletion.Missing missing) {
+		String library = missing.kind() == HostCompletion.Kind.INCLUDE
+				? links.lackingLibrary(missing.path()) : null;
+		return library == null
+				? context.getString(R.string.file_not_in_folder)
+				: context.getString(R.string.library_lacks_file, library,
+				missing.path().getFileName());
 	}
 
 	// The file name a line has without the quotes it needs.

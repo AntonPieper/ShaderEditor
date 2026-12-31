@@ -19,6 +19,8 @@ public record FileRole(Kind kind, List<ProjectPath> of) {
 		FIRST_FRAME,
 		PASS,
 		SOUND,
+		// Its sound, a file no shader makes.
+		SONG,
 		VERTEX,
 		INCLUDE,
 		TEXTURE,
@@ -41,6 +43,7 @@ public record FileRole(Kind kind, List<ProjectPath> of) {
 		// X.vert with no X.frag beside it runs by itself; it is still
 		// written as a vertex shader.
 		if (role != null && role.kind != Kind.TEXTURE && role.kind != Kind.TEXT &&
+				role.kind != Kind.SONG &&
 				!(vertex && role.kind == Kind.RUNS)) {
 			return switch (role.kind) {
 				case VERTEX -> ShaderStage.VERTEX;

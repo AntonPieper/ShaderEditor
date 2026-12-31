@@ -415,6 +415,11 @@ public final class BarFrame implements Frame {
 	}
 
 	@Override
+	public void setRunsElsewhere(@Nullable String file) {
+		line.setRunsElsewhere(file);
+	}
+
+	@Override
 	public void showOpen(@Nullable CharSequence name,
 			@Nullable CharSequence own, @NonNull List<String> shorter,
 			boolean unsaved) {

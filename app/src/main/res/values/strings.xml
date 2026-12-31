@@ -943,6 +943,7 @@
 	<string name="tuning_colour">Colour</string>
 	<string name="tuning_as_numbers">As numbers</string>
 	<string name="tuning_part">%1$s %2$s</string>
+	<string name="a11y_bar_running">running %1$s</string>
 	<string name="a11y_tuning_value">%1$s, started at %2$s</string>
 	<string name="a11y_tuning_open">Tuning %1$s</string>
 	<string name="a11y_tuning_code">say the number being tuned</string>
@@ -1293,6 +1294,7 @@
 	<string name="library_older">%1$s stays in version %2$d. There is a version %3$d</string>
 	<string name="library_offline">%1$s stays as it is: Community cannot be reached. Try again with a connection</string>
 	<string name="library_gone">%1$s is not in Community any more. A copy in your shader stays and works</string>
+	<string name="library_lacks_file">%1$s has no %2$s</string>
 	<string name="library_renamed">%1$s is called %2$s in Community now. Nothing was changed. To use the new one, add %2$s</string>
 	<string name="library_half_gone">%1$s was updated only in part and is not in Community any more. Put your old files back into lib/%1$s, or remove it</string>
 	<string name="library_half_renamed">%1$s was updated only in part and is called %2$s in Community now. Save what you changed in lib/%1$s, delete it, add %2$s and change the include lines</string>
@@ -1799,6 +1801,10 @@
 	<string name="said_sound_needs_half">it needs OpenGL ES 3.0 and a device that draws into half-float textures</string>
 	<string name="said_no_sound">No sound: %1$s</string>
 	<string name="said_sound_stopped">The sound stopped: %1$s</string>
+	<string name="said_song_large">%1$s is larger than %2$s MB, which is the most a sound file may have</string>
+	<string name="said_song_long">%1$s is longer than %2$s minutes, which is the most a sound file may last</string>
+	<string name="said_song_no_sound">This phone finds no sound in %1$s; name an MP3, M4A, OGG, WAV or FLAC file</string>
+	<string name="said_song_no_codec">This phone cannot play %1$s (%2$s); save it as MP3 or M4A</string>
 	<string name="said_decode_no_memory">Cannot decode %1$s, it does not fit into memory</string>
 	<string name="said_decode_failed_says">Cannot decode %1$s: %2$s</string>
 	<string name="said_not_an_image">Cannot decode %1$s, it is not a PNG or JPEG image</string>

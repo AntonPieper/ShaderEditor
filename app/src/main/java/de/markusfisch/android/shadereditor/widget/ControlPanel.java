@@ -475,6 +475,15 @@ public final class ControlPanel extends LinearLayout {
 			}
 			if (choices != null) {
 				choices.check(choices.getChildAt((int) value[0]).getId());
+				// The chosen word says what it was, as a slider does.
+				for (int i = 0; i < choices.getChildCount(); ++i) {
+					MaterialButton word = (MaterialButton) choices.getChildAt(i);
+					word.setContentDescription(changed && i == (int) value[0]
+							? word.getText() + ", " + getContext().getString(
+									authorSaid, control.choices().get(
+											control.author().get(0).intValue()))
+							: null);
+				}
 			} else if (colour != null) {
 				colour.setColour(value);
 			} else if (slider != null) {

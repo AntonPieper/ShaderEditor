@@ -85,7 +85,7 @@ public class WallpaperSnapshotsTest {
 		write(new File(folder, "sub/p.frag"),
 				"#pragma se target format=r8\n" + MAIN);
 		WallpaperSnapshots.Snapshot snapshot = new WallpaperSnapshots.Snapshot(
-				folder, path("main.frag"), 1f, null, null, 0, 1f);
+				folder, path("main.frag"), 1f, null, null, 0, 1f, "1");
 		assertNull(prepare(snapshot).plan());
 
 		assertNull(snapshot.update(BuiltinNames.ALL));

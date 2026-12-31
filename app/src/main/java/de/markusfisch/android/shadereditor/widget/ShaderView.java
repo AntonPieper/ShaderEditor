@@ -90,7 +90,7 @@ public class ShaderView extends GLSurfaceView {
 
 	// What shaders set as text, and plans set without a picture, are
 	// revisions of: one that fails keeps what is shown.
-	private static final Object ONE_PICTURE = new Object();
+	public static final Object ONE_PICTURE = new Object();
 	private static final ExecutorService PREPARER =
 			Executors.newSingleThreadExecutor(runnable -> {
 				var thread = new Thread(runnable, "ShaderPreparer");

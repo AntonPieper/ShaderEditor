@@ -256,6 +256,24 @@ public class RowFilesTest {
 				"Else.glsl"), names("P/new.glsl"));
 	}
 
+	// A save told the screen before a turn, whose row then took a text of
+	// an update out of the project, unknown to the row of the screen made
+	// since: that kept its dead tab.
+	@Test
+	public void theRowOfAScreenThatEndedTakesNothingFromTheProject()
+			throws IOException {
+		disk("P/main.frag", TEXT, "P/lib/noise/noise.glsl", "");
+		run("P/main.frag");
+		names("P/main.frag");
+		files.destroy();
+		ProjectPath over = ProjectPath.of(
+				"P/lib/noise/.shadereditor-update/noise.glsl");
+		disk.project.look(over);
+		names(over.toString());
+		disk.settle();
+		assertTrue(disk.project.row().contains(over));
+	}
+
 	// Whoever taps faster than the folder is read has the row all the same.
 	@Test
 	public void aTapWhileItIsReadDoesNotEndTheRead() throws Exception {

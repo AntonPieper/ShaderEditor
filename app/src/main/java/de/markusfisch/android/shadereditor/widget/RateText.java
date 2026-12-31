@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
+import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewParent;
@@ -18,6 +19,16 @@ import androidx.appcompat.widget.AppCompatTextView;
  */
 public final class RateText extends AppCompatTextView {
 	private boolean rate;
+	// What say() was told of running.
+	private boolean running;
+	@Nullable
+	private CharSequence head;
+	@Nullable
+	private String said;
+	@Nullable
+	private String after;
+	// The width last offered to the text, 0 before any.
+	private int room;
 
 	public RateText(@NonNull Context context, @Nullable AttributeSet attrs) {
 		super(context, attrs);
@@ -25,10 +36,47 @@ public final class RateText extends AppCompatTextView {
 
 	/** Show text; running, that it is the rate of the picture just now. */
 	public void say(@Nullable CharSequence text, boolean running) {
-		rate = running;
-		if (!(text != null ? text : "").toString()
-				.contentEquals(getText())) {
+		say(text, null, null, running);
+	}
+
+	/**
+	 * Show text, and after it what is shown only where both fit whole; said
+	 * is what a screen reader says in place of text, null for the text
+	 * itself. running, that it is the rate of the picture just now.
+	 */
+	public void say(@Nullable CharSequence text, @Nullable String said,
+			@Nullable String after, boolean running) {
+		this.running = running;
+		head = text != null ? text : "";
+		this.said = said;
+		this.after = after;
+		fit();
+	}
+
+	@Override
+	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+		room = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED
+				? 0 : MeasureSpec.getSize(widthMeasureSpec) -
+				getCompoundPaddingLeft() - getCompoundPaddingRight();
+		if (head != null) {
+			fit();
+		}
+		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+	}
+
+	private void fit() {
+		String both = after != null ? head + " \u00b7 " + after : null;
+		boolean fits = both != null &&
+				(room == 0 || getPaint().measureText(both) <= room);
+		// A rate left out changes nothing that is read.
+		rate = running && (after == null || fits);
+		CharSequence text = fits ? both : head;
+		if (!text.toString().contentEquals(getText())) {
 			setText(text);
+		}
+		String spoken = said != null && fits ? said + ", " + after : said;
+		if (!TextUtils.equals(spoken, getContentDescription())) {
+			setContentDescription(spoken);
 		}
 	}
 

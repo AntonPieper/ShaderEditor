@@ -2213,7 +2213,7 @@ public final class PassesSheet {
 					of);
 			case TEXTURE -> activity.getString(R.string.nav_role_texture, of);
 			case TEXT -> activity.getString(R.string.nav_role_text, of);
-			case SOUND -> activity.getString(R.string.nav_role_sound, of);
+			case SOUND, SONG -> activity.getString(R.string.nav_role_sound, of);
 			case VERTEX -> activity.getString(R.string.nav_role_vertex, of);
 			// An include: what runs and its passes are not listed.
 			default -> activity.getString(R.string.nav_role_include, of);

@@ -21,11 +21,10 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
-// Makes the sound of a shader, on a thread and in a GL context of its own:
-// draws a block where SoundPlayer has room, reads it back and gives it
-// away. A new build takes over at the edge of a block, which both draw, so
-// that one fades into the other; so does a tuned value.
-final class SoundMaker {
+// Makes the sound of a shader in a GL context of its own: draws a block and
+// reads it back. A new build takes over at the edge of a block, which both
+// draw, so that one fades into the other; so does a tuned value.
+final class SoundMaker extends BlockMaker {
 	// What a build reads when every block of it can be made long before it
 	// is heard. Not the block before: what is thrown away for a new build
 	// would be in it.
@@ -38,36 +37,17 @@ final class SoundMaker {
 			"wallpaper");
 	private static final int BLOCK = SoundPlayer.BLOCK;
 
-	// shader draws the sound of picture, which reads copies of its passes.
-	record Offer(@NonNull PlanShader shader, @NonNull RenderPlan picture,
-			@Nullable PassCopies copies, boolean restarts) {
-	}
-
-	final SoundPlayer player;
 	private final EngineHost host;
 	private final EngineInputs inputs;
 	private final SoundContext context;
 	private final GlDevice device;
 	private final UniformSources sources;
 	private final int rate;
-	private final Runnable told;
 	private final Consumer<SoundPlayer.Loss> silenced;
 	private final AtomicBoolean tuned = new AtomicBoolean();
 	// Guarded by this.
-	@Nullable
-	private Offer offered;
-	@NonNull
-	private List<ProjectDiagnostic> diagnostics = List.of();
-	private boolean fresh;
-	private boolean audible;
-	private boolean read;
 	private boolean stands;
 	private boolean sourcesPaused;
-	private boolean ready;
-	// Null until its first build is over.
-	@Nullable
-	private Boolean runs;
-	private boolean freshlyKnown;
 	private volatile boolean readsTouch;
 	// Whether a block was made of what may have the room in it, so that
 	// each after it may: by its own past, or one that fades into the next.
@@ -84,8 +64,6 @@ final class SoundMaker {
 	private TargetFormats formats = TargetFormats.of(2, "");
 	@Nullable
 	private Said refusal;
-	@Nullable
-	private Offer asked;
 	private List<ProjectDiagnostic> built = List.of();
 	// That next reads black.
 	private List<ProjectDiagnostic> black = List.of();
@@ -101,133 +79,61 @@ final class SoundMaker {
 	// A tuned value moved and is not heard yet.
 	private boolean retuned;
 
-	// told is run on the sound's thread when diagnostics() or runs() is new.
 	SoundMaker(@NonNull EngineHost host, @NonNull EngineInputs inputs,
 			@NonNull SoundContext context, @NonNull Runnable told,
 			@NonNull Consumer<SoundPlayer.Loss> silenced) {
+		super(new SoundPlayer(host.speaker(), silenced, true), told);
 		this.host = host;
 		this.inputs = inputs;
 		this.context = context;
-		this.told = told;
 		this.silenced = silenced;
 		device = context.device();
 		sources = new UniformSources(host);
-		var speaker = host.speaker();
-		rate = speaker.rate();
-		player = new SoundPlayer(speaker, silenced);
+		rate = host.speaker().rate();
 	}
 
-	void start() {
-		var thread = new Thread(this::run, "SoundMaker");
-		thread.setDaemon(true);
-		thread.start();
-	}
-
-	// Any thread. What is heard goes on until this one is built, unless it
-	// restarts: then it ends now, and this one begins at sample 0.
-	synchronized void offer(@NonNull Offer offer) {
-		leaveOffered();
-		offered = new Offer(offer.shader, offer.picture, offer.copies,
-				offer.restarts ||
-				offered != null && offered.restarts);
-		diagnostics = List.of();
-		fresh = false;
-		if (offer.restarts) {
-			runs = null;
-		}
-		player.wake();
-	}
-
-	// Any thread. Its own ends once it is through with what it does.
-	void end() {
-		player.end();
-		leaveOffered();
-	}
-
-	// It was not taken, and is not going to be.
-	private synchronized void leaveOffered() {
-		if (offered != null && offered.copies != null) {
-			offered.copies.leave(device);
+	@Override
+	void leave(@NonNull Offer offer) {
+		if (offer.copies() != null) {
+			offer.copies().leave(device);
 		}
 	}
 
-	// Any thread. Only a sound that was built opens the loudspeaker.
-	synchronized void setAudible(boolean audible) {
-		this.audible = audible;
-		player.setAudible(audible && ready);
-		player.wake();
-	}
-
-	// Any thread. As the picture's: its sources rest when those do.
+	@Override
 	synchronized void setRests(boolean stands, boolean paused) {
 		this.stands = stands;
 		this.sourcesPaused = paused;
 		player.wake();
 	}
 
-	// Any thread. Whether the picture reads it, heard or not.
-	synchronized void setRead(boolean read) {
-		this.read = read;
-		player.setRead(read && ready);
-		player.wake();
-	}
-
-	// Any thread. After a tuned value changed.
+	@Override
 	void applyTuning() {
 		tuned.set(true);
 		player.wake();
 	}
 
-	// Any thread. Whether a movement of the finger is heard.
+	@Override
 	boolean hearsTouch() {
 		return readsTouch;
 	}
 
-	// Any thread. Whether what is heard may be made of the microphone or
-	// of other apps.
+	@Override
 	boolean hearsRoom() {
 		return room;
 	}
 
-	// Any thread. What is wrong with the newest sound.
-	@NonNull
-	synchronized List<ProjectDiagnostic> diagnostics() {
-		return diagnostics;
+	@Override
+	void open() {
+		refusal = refusal();
 	}
 
-	// Any thread. Whether that changed since this was asked last.
-	synchronized boolean takeFresh() {
-		boolean result = fresh;
-		fresh = false;
-		return result;
+	@Override
+	boolean makes() {
+		return current != null;
 	}
 
-	// Any thread. Whether there is a sound to hear: one that was built, on a
-	// device that can make it; null until that is known.
-	@Nullable
-	synchronized Boolean runs() {
-		return runs;
-	}
-
-	// Any thread. Whether that became known since this was asked last.
-	synchronized boolean takeKnown() {
-		boolean result = freshlyKnown;
-		freshlyKnown = false;
-		return result;
-	}
-
-	private void run() {
-		refusal = open();
-		while (true) {
-			long first = current != null ? player.next() : player.sleep();
-			if (first == SoundPlayer.ENDED) {
-				break;
-			} else if (first == SoundPlayer.WOKEN) {
-				take();
-			} else {
-				make(first);
-			}
-		}
+	@Override
+	void close() {
 		sources.stop();
 		release(next);
 		release(current);
@@ -236,7 +142,7 @@ final class SoundMaker {
 
 	// Why there is no sound on this device, or null.
 	@Nullable
-	private Said open() {
+	private Said refusal() {
 		int version = context.open();
 		if (version == 0) {
 			return Said.of(Said.Kind.SOUND_NO_CONTEXT);
@@ -254,12 +160,8 @@ final class SoundMaker {
 				: null;
 	}
 
-	private void take() {
-		Offer offer;
-		synchronized (this) {
-			offer = offered;
-			offered = null;
-		}
+	@Override
+	void take(@Nullable Offer offer) {
 		if (offer != null) {
 			build(offer);
 		}
@@ -274,10 +176,9 @@ final class SoundMaker {
 	}
 
 	private void build(@NonNull Offer offer) {
-		asked = offer;
 		release(next);
 		next = null;
-		if (offer.restarts) {
+		if (offer.restarts()) {
 			player.restart();
 			stop();
 			room = false;
@@ -286,27 +187,28 @@ final class SoundMaker {
 			fail(List.of(atLine(Said.of(Said.Kind.NO_SOUND, refusal))));
 			return;
 		}
-		black = offer.copies != null ? offer.copies.problems() : List.of();
+		black = offer.copies() != null ? offer.copies().problems()
+				: List.of();
 		if (Preparation.hasErrors(black)) {
 			fail(black);
 			return;
 		}
 		var errors = new ArrayList<ProjectDiagnostic>();
-		next = PlanRuntime.link(device, offer.shader, current,
+		next = PlanRuntime.link(device, offer.shader(), current,
 				formats, () -> false, errors);
 		if (next == null) {
 			fail(errors);
 			return;
 		}
 		var refused = notInASound(next);
-		refused.addAll(PlanSupport.refusalsOfSound(offer.picture, formats));
+		refused.addAll(PlanSupport.refusalsOfSound(offer.picture(), formats));
 		if (!refused.isEmpty()) {
 			release(next);
 			next = null;
 			fail(refused);
 			return;
 		}
-		next.setCopies(offer.copies);
+		next.setCopies(offer.copies());
 		next.forgetSources();
 		next.loadTextures(player::wake);
 	}
@@ -365,7 +267,8 @@ final class SoundMaker {
 
 	// A sound that reads the block before begins anew at sample 0 where
 	// first does not follow the one it drew last.
-	private void make(long first) {
+	@Override
+	void make(long first) {
 		// After a time in which it was not made there is nothing to fade
 		// from: what waits takes over, and says what it needs of the past.
 		// A sample before due is one made again, which both draw.
@@ -465,7 +368,7 @@ final class SoundMaker {
 	private void rest() {
 		boolean wanted;
 		synchronized (this) {
-			wanted = audible || read;
+			wanted = isWanted();
 			if (!wanted) {
 				stopSources();
 			}
@@ -481,53 +384,15 @@ final class SoundMaker {
 		}
 	}
 
-	private synchronized void setReady(boolean ready) {
-		this.ready = ready;
-		player.setAudible(audible && ready);
-		player.setRead(read && ready);
-	}
-
 	@NonNull
 	private ProjectDiagnostic atLine(@NonNull Said message) {
-		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
-				message, asked.picture.sound().file(),
-				asked.picture.sound().line());
+		return atLine(ProjectDiagnostic.Severity.WARNING, message);
 	}
 
-	// The sound before it, if any, is heard on.
-	private void fail(@NonNull List<ProjectDiagnostic> problems) {
-		if (asked.copies != null) {
-			asked.copies.leave(device);
-		}
-		tell(problems);
-		if (current == null) {
-			tellRuns(false);
-		}
-	}
-
-	// Unless a newer one was offered that begins anew.
-	private void tellRuns(boolean now) {
-		synchronized (this) {
-			if (runs != null && runs == now ||
-					offered != null && offered.restarts) {
-				return;
-			}
-			runs = now;
-			freshlyKnown = true;
-		}
-		told.run();
-	}
-
-	// Unless a newer one was offered.
-	private void tell(@NonNull List<ProjectDiagnostic> problems) {
-		synchronized (this) {
-			if (offered != null || problems.equals(diagnostics)) {
-				return;
-			}
-			diagnostics = List.copyOf(problems);
-			fresh = true;
-		}
-		told.run();
+	@Override
+	void fail(@NonNull List<ProjectDiagnostic> problems) {
+		leave(asked);
+		super.fail(problems);
 	}
 
 	// What GL says the sound reads and it cannot: the loudspeaker would
