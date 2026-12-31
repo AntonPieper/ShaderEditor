@@ -250,10 +250,27 @@ public class UpdateMergeTest {
 	@Test
 	public void theTextThatWaitsComesWithItsBands() {
 		decide();
+		leaveTheTextThatWaits();
+		files().open(files().key(), ProjectPath.of(HIDDEN), false);
+		bandsComeWithTheText();
+	}
+
+	// As a tap on its tab goes to it, with its text still in memory.
+	@Test
+	public void theTextThatWaitsStillInMemoryComesWithItsBands() {
+		decide();
+		leaveTheTextThatWaits();
+		files().switchTo(ProjectPath.of(HIDDEN));
+		bandsComeWithTheText();
+	}
+
+	private void leaveTheTextThatWaits() {
 		files().open(files().key(), ProjectPath.of("Sun/main.frag"), false);
 		shows("Sun/main.frag");
 		Screens.until("the bar goes", () -> !bar());
-		files().open(files().key(), ProjectPath.of(HIDDEN), false);
+	}
+
+	private void bandsComeWithTheText() {
 		// One task of the main thread at a time: what is read for the bands
 		// arrives in a later one than the text, however fast storage is.
 		var main = (org.robolectric.shadows.ShadowPausedLooper) org.robolectric
