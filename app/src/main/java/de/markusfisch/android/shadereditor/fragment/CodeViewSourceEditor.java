@@ -779,12 +779,13 @@ final class CodeViewSourceEditor {
 
 	/**
 	 * Attach the input statement adds to sampler, which the text declares:
-	 * returns its line, from 1, or 0 where that cannot be.
+	 * returns its line, from 1, or 0 where that cannot be. With sampling it
+	 * is read as statement says, also where it had an input.
 	 */
 	public int attachInput(@NonNull String statement,
-			@NonNull String sampler) {
+			@NonNull String sampler, boolean sampling) {
 		AttachInput.Edit edit = AttachInput.edit(document.text().toString(),
-				sampler, statement);
+				sampler, statement, sampling);
 		if (edit == null || !document.replace(edit.start(), edit.end(),
 				Text.of(edit.text()))) {
 			return 0;

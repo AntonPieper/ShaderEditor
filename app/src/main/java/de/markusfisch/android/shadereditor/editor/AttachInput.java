@@ -5,8 +5,11 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
+import de.markusfisch.android.shadereditor.project.SourceLocation;
 
 /**
  * Attaches an input to a sampler a file declares already: the
@@ -14,7 +17,8 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  * above its declaration, whose name and type stay; a declaration of
  * several names is split, as a directive annotates one. Only a plain
  * declaration outside any #if is annotated (SPEC 3.1). Where it has an
- * input line already, only the path of that line is replaced.
+ * input line already, only the path of that line is replaced, and how it
+ * is read where that was asked.
  */
 public final class AttachInput {
 	private static final Pattern DECLARATION = Pattern.compile(
@@ -31,6 +35,8 @@ public final class AttachInput {
 			"uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?" +
 			"(?:sampler2D|samplerCube)\\s+(\\w+)\\s*;");
 	private static final Pattern FRAME = Pattern.compile("\\sframe=\\S*");
+	private static final Pattern FRAME_AND_SAMPLING = Pattern.compile(
+			"\\s(?:frame|filter|min|mag|mipmap|wrap)=\\S*");
 
 	/** Replace start to end by text; declaration is where it then starts. */
 	public record Edit(int start, int end, String text, int declaration) {
@@ -55,9 +61,16 @@ public final class AttachInput {
 
 	/**
 	 * The edit that makes statement, directive lines then a declaration,
-	 * the input of sampler; null where none can be made.
+	 * the input of sampler; null where none can be made. An input line
+	 * there is keeps how it reads its file.
 	 */
 	public static Edit edit(String text, String sampler, String statement) {
+		return edit(text, sampler, statement, false);
+	}
+
+	/** The same; with sampling the picture is read as statement says. */
+	public static Edit edit(String text, String sampler, String statement,
+			boolean sampling) {
 		Spot spot = spot(text, sampler);
 		String[] lines = statement.split("\n");
 		if (spot == null || lines.length < 2 ||
@@ -66,7 +79,8 @@ public final class AttachInput {
 		}
 		Matcher old = annotation(text, m -> sampler.equals(m.group(4)));
 		if (old != null) {
-			return rename(text, replace(text, old, spot, lines[0]),
+			return rename(text, replace(text, old, spot, lines[0],
+							sampling),
 					sampler, old.group(2), lines[0]);
 		}
 		int eol = text.indexOf('\n', spot.start());
@@ -138,6 +152,24 @@ public final class AttachInput {
 		return old != null ? old.group(2).replace("\"", "") : null;
 	}
 
+	/**
+	 * How the input line of sampler that Replace changes reads a picture;
+	 * as every picture is read where sampler has none.
+	 */
+	public static Sampling sampling(String text, String sampler) {
+		Matcher old = annotation(text, m -> sampler.equals(m.group(4)));
+		return sampling(old != null ? old.group(3) : "");
+	}
+
+	// The same of the options of an input line.
+	private static Sampling sampling(String options) {
+		HostDirective.Input input = HostDirective.parse(
+				"se input \"a.png\"" + options, new SourceLocation(
+						ProjectPath.of("a.frag"), 1, null)).input();
+		return input != null ? Sampling.of(input, true).value()
+				: Sampling.IMAGE;
+	}
+
 	private interface Which { boolean test(Matcher found); }
 
 	/**
@@ -172,10 +204,11 @@ public final class AttachInput {
 	}
 
 	// The edit that puts the path of directive in place of that of
-	// old, and its frame in place of the one old has: what else the
-	// line says stays as written.
+	// old, and its frame in place of the one old has, with sampling also
+	// how it is read where that differs: what else the line says stays as
+	// written.
 	private static Edit replace(String text, Matcher old, Spot spot,
-			String directive) {
+			String directive, boolean sampling) {
 		Matcher path = Pattern.compile("\"[^\"\n]*\"").matcher(directive);
 		if (!path.find()) {
 			return null;
@@ -183,15 +216,20 @@ public final class AttachInput {
 		// The match is of the code, where a comment is blank.
 		int options = old.start(3);
 		int end = options + old.group(3).stripTrailing().length();
-		Matcher had = FRAME.matcher(old.group(3));
-		String kept = had.find()
-				? text.substring(options, options + had.start()) +
-						text.substring(options + had.end(), end)
-				: text.substring(options, end);
-		Matcher frame = FRAME.matcher(directive);
-		String line = path.group() + kept +
-				(frame.find(path.end()) ? frame.group() : "");
-		return new Edit(old.start(2), end, line,
+		String now = directive.substring(path.end());
+		Pattern taken = sampling && !sampling(old.group(3))
+				.equals(sampling(now)) ? FRAME_AND_SAMPLING : FRAME;
+		StringBuilder line = new StringBuilder(path.group());
+		int from = options;
+		for (Matcher had = taken.matcher(old.group(3)); had.find(); ) {
+			line.append(text, from, options + had.start());
+			from = options + had.end();
+		}
+		line.append(text, from, end);
+		for (Matcher has = taken.matcher(now); has.find(); ) {
+			line.append(has.group());
+		}
+		return new Edit(old.start(2), end, line.toString(),
 				spot.start() + line.length() - (end - old.start(2)));
 	}
 

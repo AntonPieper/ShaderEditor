@@ -298,6 +298,39 @@ public class AttachInputTest {
 		assertNull(AttachInput.path(two, "b"));
 	}
 
+	private static String read(String options, String now) {
+		String text = "#pragma se input \"a.png\"" + options +
+				"\nuniform sampler2D x;";
+		AttachInput.Edit edit = AttachInput.edit(text, "x",
+				"#pragma se input \"b.png\"" + now +
+						"\nuniform sampler2D x;", true);
+		String done = text.substring(0, edit.start()) + edit.text() +
+				text.substring(edit.end());
+		assertTrue(done.startsWith("uniform", edit.declaration()));
+		return done.substring(0, done.indexOf('\n'))
+				.replace("#pragma se input \"b.png\"", "");
+	}
+
+	@Test
+	public void howAPictureIsReadGoesIntoTheLineThereIs() {
+		assertEquals(" wrap=repeat", read("", " wrap=repeat"));
+		assertEquals("", read(" min=nearest wrap=repeat,mirror", ""));
+		assertEquals(" /* a */ filter=nearest // b", read(
+				" wrap=repeat /* a */ mipmap=linear // b",
+				" filter=nearest"));
+		assertEquals("", read(" frame=previous", ""));
+	}
+
+	@Test
+	public void whatReadsItTheSameStaysAsWritten() {
+		for (String same : new String[]{" min=linear  mag=linear",
+				" wrap=clamp // edges", "", " wrap=nonsense"}) {
+			assertEquals(same, read(same, ""));
+		}
+		assertEquals(" mag=nearest min=nearest", read(
+				" mag=nearest min=nearest", " filter=nearest"));
+	}
+
 	private static final String PASS = "#pragma se input \"blur.frag\"\n" +
 			"uniform sampler2D blur;\nvoid main() { c = texture(blur, uv); }\n";
 
