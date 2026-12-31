@@ -435,7 +435,8 @@ public class FileMenuTest extends DrawerOnScreen {
 			}
 		}
 		work();
-		assertEquals("Copies saved: 1", said().getText().toString());
+		assertEquals("Copy saved: Bloom copy.frag",
+				said().getText().toString());
 		assertTrue(new File(library, "Bloom copy.frag").exists());
 		assertFalse(new File(library, "Bloom copy 2.frag").exists());
 	}
