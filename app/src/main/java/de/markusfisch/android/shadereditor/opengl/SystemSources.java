@@ -6,12 +6,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
+import android.database.ContentObserver;
 import android.media.AudioManager;
 import android.media.AudioRecordingConfiguration;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -24,6 +26,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
+import de.markusfisch.android.shadereditor.service.NotificationList;
 import de.markusfisch.android.shadereditor.service.NotificationService;
 
 final class SystemSources {
@@ -185,6 +188,7 @@ final class SystemSources {
 		int count;
 		float secondsSinceLast = Float.NaN;
 		private Runnable changed;
+		private ContentObserver access;
 		private EngineHost host;
 		private UniformSources sources;
 
@@ -198,11 +202,25 @@ final class SystemSources {
 			}
 			changed = sources::changed;
 			NotificationService.addListener(changed);
+			// The service may be disconnected before the setting says
+			// that the access is gone.
+			access = new ContentObserver(new Handler(Looper.getMainLooper())) {
+				@Override
+				public void onChange(boolean selfChange) {
+					NotificationList.tellChanged();
+					sources.changed();
+				}
+			};
+			host.context().getContentResolver().registerContentObserver(
+					Settings.Secure.getUriFor(NotificationService.ACCESS),
+					false, access);
 		}
 
 		@Override
 		public void stop() {
 			NotificationService.removeListener(changed);
+			host.context().getContentResolver()
+					.unregisterContentObserver(access);
 		}
 
 		@Override

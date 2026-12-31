@@ -19,7 +19,8 @@ import com.google.android.material.textfield.TextInputLayout;
  * Where what is left, above a keyboard, is not high enough for the
  * focused field and the button, the button goes along with what scrolls,
  * and the field is in view. The first child is a NestedScrollView around
- * a LinearLayout, the second the button or its row.
+ * a LinearLayout, the second the button or its row. A PhotoView tagged
+ * "fits" is made low enough to be seen whole without scrolling.
  */
 public final class SheetColumn extends LinearLayout {
 	@Nullable
@@ -39,7 +40,15 @@ public final class SheetColumn extends LinearLayout {
 
 	@Override
 	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+		PhotoView picture = findViewWithTag("fits") instanceof PhotoView it
+				? it : null;
+		if (picture != null) {
+			picture.setRoom(Integer.MAX_VALUE, this);
+		}
 		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+		if (picture != null && fit(picture)) {
+			super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+		}
 		if (foot == null) {
 			foot = getChildAt(1);
 			// As it gets lower, the scroll view scrolls to the field on its
@@ -63,6 +72,35 @@ public final class SheetColumn extends LinearLayout {
 			moved = true;
 			super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 		}
+	}
+
+	// Whether picture got less room and all must be measured again. Above
+	// a keyboard, where next to nothing is left, it stays and scrolls.
+	private boolean fit(@NonNull PhotoView picture) {
+		View content = content();
+		int above = 0;
+		for (View view = picture; view != content;
+				view = (View) view.getParent()) {
+			ViewGroup parent = (ViewGroup) view.getParent();
+			if (parent instanceof LinearLayout column &&
+					column.getOrientation() == VERTICAL) {
+				for (int i = 0; i < column.indexOfChild(view); ++i) {
+					View before = column.getChildAt(i);
+					if (before.getVisibility() != GONE) {
+						above += height(before);
+					}
+				}
+			}
+			above += ((MarginLayoutParams) view.getLayoutParams()).topMargin;
+		}
+		int room = getChildAt(0).getMeasuredHeight() - above -
+				((MarginLayoutParams) picture.getLayoutParams()).bottomMargin;
+		if (picture.getMeasuredHeight() <= room || room < 96 *
+				getResources().getDisplayMetrics().density) {
+			return false;
+		}
+		picture.setRoom(room, this);
+		return true;
 	}
 
 	@Override

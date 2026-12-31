@@ -23,6 +23,8 @@ import java.util.concurrent.CopyOnWriteArraySet;
 import de.markusfisch.android.shadereditor.R;
 
 public class NotificationService extends NotificationListenerService {
+	// The setting that names the services that may listen.
+	public static final String ACCESS = "enabled_notification_listeners";
 	// Read by the GL thread.
 	private static volatile int counter = 0;
 	private static volatile Long lastNotificationTime = null;
@@ -111,7 +113,7 @@ public class NotificationService extends NotificationListenerService {
 	public static boolean isPermissionRequired(@NonNull Context context) {
 		ComponentName cn = new ComponentName(context, NotificationService.class);
 		String flat = Settings.Secure.getString(context.getContentResolver(),
-				"enabled_notification_listeners");
+				ACCESS);
 		final boolean enabled = flat != null && flat.contains(cn.flattenToString());
 		return !enabled;
 	}

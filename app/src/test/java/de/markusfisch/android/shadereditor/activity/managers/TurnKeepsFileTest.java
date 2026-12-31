@@ -35,6 +35,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -486,6 +487,40 @@ public class TurnKeepsFileTest {
 		assertTrue(wayBack().isEmpty());
 	}
 
+	// Android starts a stopped app again with what its screen saved, though
+	// the file shown went meanwhile: the newest comes, as after a removal in
+	// sight, and the file has no tab anymore.
+	@Test
+	@Config(sdk = 35)
+	public void aFileThatWentWhileStoppedGivesWayToTheNewest()
+			throws IOException {
+		File broken = new File(folder, "Broken");
+		assertTrue(broken.mkdirs());
+		write(new File(broken, "main.frag"), CODE);
+		write(new File(broken, "notes.glsl"), "// notes\n");
+		open("Broken/main.frag");
+		work();
+		open("Broken/notes.glsl");
+		work();
+		Bundle saved = new Bundle();
+		screen.pause().stop().saveInstanceState(saved).destroy();
+		work();
+		// The process ends: a new one does not know which project is the
+		// library.
+		Screens.forgetProjects();
+		assertTrue(new File(broken, "notes.glsl").delete());
+		assertTrue(new File(folder, "other.frag").setLastModified(
+				System.currentTimeMillis() + 60_000));
+		screen = screens.build(MainActivity.class).setup(saved);
+		until("a file open", () -> file() != null);
+		work();
+		assertEquals("other.frag", file().getPath().toString());
+		open("Broken/main.frag");
+		work();
+		assertFalse(file().getProject().row().isEmpty());
+		assertEquals(List.of("main.frag"), tabs());
+	}
+
 	// Behind a text that cannot change the picture there is none.
 	@Test
 	public void onlyTextThatMakesThePictureStandsOverIt()
@@ -645,6 +680,13 @@ public class TurnKeepsFileTest {
 
 	private static <T> T field(Object of, String name) {
 		return ReflectionHelpers.getField(of, name);
+	}
+
+	// The names in the row of files.
+	private List<String> tabs() {
+		Object keys = field(library(), "extraKeysManager");
+		List<FileRow.Entry> entries = field(field(keys, "files"), "entries");
+		return entries.stream().map(FileRow.Entry::name).toList();
 	}
 
 	private LibraryScreen library() {

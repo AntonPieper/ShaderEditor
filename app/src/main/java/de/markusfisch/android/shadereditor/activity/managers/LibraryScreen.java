@@ -3098,6 +3098,18 @@ public final class LibraryScreen implements ShaderScreen {
 				}
 			}
 
+			// No file is open yet, to tell which project it was of, and a new
+			// process knows the library only once it opened it.
+			@Override
+			public void onWentWhileStopped(@NonNull String key) {
+				onGone();
+				holds.projects().openLibrary(library -> {
+					if (holds.projects().isLibrary(key)) {
+						showNewest(key);
+					}
+				});
+			}
+
 			@Override
 			public void onMoved(@NonNull String key) {
 				holds.whenStill(key, () -> drawer.reread(key));
