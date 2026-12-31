@@ -138,6 +138,16 @@ final class UniformSources {
 		}
 	}
 
+	// What was said of no line is said at this one.
+	void point(@NonNull Said.Kind kind, @NonNull ProjectPath file, int line) {
+		var said = Said.of(kind);
+		int before = warnings.size();
+		takeBack(said);
+		if (warnings.size() < before) {
+			warn(said, file, line);
+		}
+	}
+
 	// Whether the warnings changed since this was asked last.
 	boolean takeWarned() {
 		boolean result = warned;
@@ -175,8 +185,8 @@ final class UniformSources {
 	// What the sensors said until now is told to nobody.
 	void skipLists() {
 		for (var source : running) {
-			if (source instanceof SensorList list) {
-				list.readings.skip();
+			if (source instanceof ListSource list) {
+				list.readings().skip();
 			}
 		}
 	}

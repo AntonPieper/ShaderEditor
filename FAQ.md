@@ -88,6 +88,15 @@ first, and the row after the last has `w = -1`. `uniform int rawTouchesCount;`
 says how many rows there are, -1 where the device has no such sensor. The
 plain `vec3 gyroscope` and the like stay the newest value.
 
+## How does a shader see single notifications?
+
+`uniform vec4 notificationEvents[32];` lists those that came and went since
+the file was drawn last: `x` is the colour as 0xRRGGBB (0 for none), `y` is 1
+for an ongoing one, `z` is 4 * number + what (1 comes, 2 is there, 3 goes, 0
+this number has none), `w` the seconds since the row before. `uniform int
+notificationEventCount;` says how many rows there are, -1 without
+notification access. No text, title or app name is ever given.
+
 ## How does a sound follow what the picture works out?
 
 In the file `#pragma se sound` names, write `#pragma se input "hero.frag"` and

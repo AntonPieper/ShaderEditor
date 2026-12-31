@@ -104,7 +104,7 @@
 	<string name="show_line_numbers">Show line numbers</string>
 	<string name="render_doc_comments">Show doc comments rendered</string>
 	<string name="render_doc_comments_summary">Tap one to edit its source</string>
-	<string name="enable_notification_listener">To use the notificationCount or lastNotificationTime uniform, enable the notification listener in Settings.</string>
+	<string name="enable_notification_listener">To use notificationCount, lastNotificationTime or notificationEvents, enable the notification listener in Settings.</string>
 	<string name="go_to_settings">Go to Settings</string>
 	<string name="enable_notification_listener_title">Enable notification listener</string>
 	<string name="hide_native_suggestions">Hide native suggestions</string>
@@ -719,6 +719,7 @@
 	<string name="docs_playback">The newest 2048 samples of what the phone plays, from all apps, as one row, the newest at the right, from -1 to 1, in red and green alike. Android asks for the microphone permission; the microphone is not used and nothing is recorded.</string>
 	<string name="docs_touches">The touches since this file was drawn last, the oldest first: x and y in pixels, z 4 × finger + what (0 taken away, 1 comes, 2 is there, 3 goes), w seconds since the row before. The row after the last has w = -1. rawTouchesCount says how many rows there are.</string>
 	<string name="docs_list">Every reading of the sensor since this file was drawn last, the oldest first: x, y, z and in w the seconds since the row before. The row after the last has w = -1. The count, its name with Count, is -1 where the device has no such sensor.</string>
+	<string name="docs_notification_events">The notifications that came and went since this file was drawn last, the oldest first: x colour as 0xRRGGBB (0 none), y 1 if ongoing, z 4 × number + what (0 this number has none, 1 comes, 2 is there, 3 goes), w seconds since the row before. The row after the last has w = -1. notificationEventCount says how many rows there are, -1 without notification access. Never a text, title or app name; colour and time can still hint at the app.</string>
 	<string name="docs_sound_kind">Sound of a shader</string>
 	<string name="docs_sound">The shader that makes the sound of this one. Each of its pixels is one sample, from -1 to 1, red for the left and green for the right: int n = soundSample + int(gl_FragCoord.x). Silent until you turn it on. As an input: the 2048 samples heard last, the newest at the right, heard or silent.</string>
 	<string name="docs_previous_kind">Which picture an input reads</string>

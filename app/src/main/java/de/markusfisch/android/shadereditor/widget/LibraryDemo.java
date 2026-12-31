@@ -65,7 +65,8 @@ public final class LibraryDemo extends FrameLayout
 	private static final long TOO_SLOW_MILLIS = 2000;
 	private static final Pattern ASKS = Pattern.compile(
 			"\\b(cameraBack|cameraFront|micAmplitude|" +
-			"notificationCount|lastNotificationTime)\\b");
+			"notificationCount|lastNotificationTime|notificationEvents|" +
+			"notificationEventCount)\\b");
 	private static final ExecutorService PREPARER =
 			Executors.newSingleThreadExecutor();
 

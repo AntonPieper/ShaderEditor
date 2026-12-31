@@ -36,6 +36,10 @@ abstract class StateFixture {
 	int glesVersion = 3;
 	// The sensors of the device, for an engine made after it is set.
 	SensorRegistry phone = new FakeSensors();
+	// Of a test that needs one; and whether the host has notifications.
+	@Nullable
+	Context context;
+	boolean notifications = true;
 
 	StateFixture() {
 		device.extensions = "GL_OES_texture_half_float " +
@@ -241,7 +245,15 @@ abstract class StateFixture {
 			@NonNull
 			@Override
 			public Context context() {
-				throw new UnsupportedOperationException();
+				if (context == null) {
+					throw new UnsupportedOperationException();
+				}
+				return context;
+			}
+
+			@Override
+			public boolean hasNotifications() {
+				return notifications;
 			}
 
 			@Override

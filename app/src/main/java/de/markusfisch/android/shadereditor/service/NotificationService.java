@@ -15,6 +15,8 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 
@@ -32,12 +34,14 @@ public class NotificationService extends NotificationListenerService {
 	public synchronized void onNotificationPosted(StatusBarNotification sbn) {
 		counter = getActiveNotifications().length;
 		lastNotificationTime = sbn.getPostTime();
+		list(sbn.getKey());
 		tell();
 	}
 
 	@Override
 	public synchronized void onNotificationRemoved(StatusBarNotification sbn) {
 		counter = getActiveNotifications().length;
+		list(null);
 		tell();
 	}
 
@@ -50,7 +54,25 @@ public class NotificationService extends NotificationListenerService {
 	public void onListenerDisconnected() {
 		counter = 0;
 		lastNotificationTime = null;
+		NotificationList.sync(Collections.emptyList(), null);
 		tell();
+	}
+
+	// Also where Android 6 takes the access away: it does not disconnect.
+	@Override
+	public void onDestroy() {
+		NotificationList.sync(Collections.emptyList(), null);
+		super.onDestroy();
+	}
+
+	private void list(@Nullable String posted) {
+		var all = new ArrayList<NotificationList.Standing>();
+		for (var sbn : getActiveNotifications()) {
+			var notification = sbn.getNotification();
+			all.add(new NotificationList.Standing(sbn.getKey(),
+					notification.color, sbn.isOngoing()));
+		}
+		NotificationList.sync(all, posted);
 	}
 
 	private static void tell() {
@@ -76,6 +98,7 @@ public class NotificationService extends NotificationListenerService {
 		synchronized (this) {
 			lastNotificationTime = lastTime;
 		}
+		list(null);
 		tell();
 	}
 

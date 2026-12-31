@@ -84,7 +84,10 @@ public class PresetUniformAdapter extends BaseAdapter implements Filterable {
 		for (String word : ListWords.LISTS) {
 			uniforms.add(new Uniform("vec4", word + "[" + ROWS + "]",
 					strings.get(word.equals(ListWords.TOUCHES)
-							? R.string.docs_touches : R.string.docs_list)));
+							? R.string.docs_touches
+							: word.equals(ListWords.NOTIFICATIONS)
+							? R.string.docs_notification_events
+							: R.string.docs_list)));
 		}
 		uniforms.add(new Uniform("sampler2D", HostDirective.MICROPHONE,
 				strings.get(R.string.docs_microphone)));

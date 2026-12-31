@@ -5,9 +5,10 @@ import androidx.annotation.Nullable;
 
 import java.util.Arrays;
 
-// The newest readings of one source, the touches or a sensor, which each
-// file that asks reads at its own pace (SPEC 3.2.1). Any thread adds; the
-// thread that draws takes a snapshot and reads up to it.
+// The newest readings of one source, the touches, the notifications or a
+// sensor, which each file that asks reads at its own pace (SPEC 3.2.1). The
+// notifications are kept as touches are, a number as a finger. Any thread
+// adds; the thread that draws takes a snapshot and reads up to it.
 final class Readings {
 	// Readings of a sensor, or moves of fingers, that are kept.
 	static final int MOST = 256;
@@ -60,6 +61,8 @@ final class Readings {
 
 	private final int stride;
 	private final boolean touches;
+	// A 2 that changes nothing is a row too.
+	private final boolean repeats;
 	private final float[] values;
 	private final long[] times;
 	private final long[] order;
@@ -80,21 +83,26 @@ final class Readings {
 	private boolean stays;
 
 	Readings(int stride, boolean touches) {
+		this(stride, touches ? FINGERS : 0, false);
+	}
+
+	Readings(int stride, int fingers, boolean repeats) {
 		this.stride = stride;
-		this.touches = touches;
+		this.touches = fingers > 0;
+		this.repeats = repeats;
 		int room = touches ? MOST + OTHERS : MOST;
 		values = new float[room * stride];
 		times = new long[room];
 		order = new long[room];
 		tags = new int[room];
-		down = new boolean[touches ? FINGERS : 0];
+		down = new boolean[fingers];
 		at = new float[down.length * stride];
 		skippedDown = new boolean[down.length];
 		skippedAt = new float[at.length];
 	}
 
-	void setMissing() {
-		missing = true;
+	void setMissing(boolean missing) {
+		this.missing = missing;
 	}
 
 	// It tells only what changed: its newest reading holds until the next.
@@ -115,9 +123,9 @@ final class Readings {
 	// that changed none of them is left out, so all lists have the same rows.
 	synchronized void add(int finger, int what, @NonNull float[] from,
 			long nanos) {
-		if (finger < 0 || finger >= FINGERS ||
+		if (finger < 0 || finger >= down.length ||
 				what != COMES && !down[finger] ||
-				what == THERE && isAt(finger, from)) {
+				what == THERE && !repeats && isAt(finger, from)) {
 			return;
 		}
 		put(from, 4 * finger + what, nanos);
@@ -228,17 +236,17 @@ final class Readings {
 		}
 		// The rows by their places here, and before them the fingers as
 		// they were, finger f as ~f: the ones that are gone, then the others.
-		var chosen = new int[2 * FINGERS + until - from];
+		var chosen = new int[2 * down.length + until - from];
 		int n = 0;
 		var were = knew ? skippedDown : snapshot.down;
 		var wereAt = knew ? skippedAt : snapshot.at;
-		for (int f = 0; touches && !goesOn && !begins && f < FINGERS; ++f) {
+		for (int f = 0; touches && !goesOn && !begins && f < down.length; ++f) {
 			if (!were[f]) {
 				chosen[n++] = ~f;
 			}
 		}
 		int gone = n;
-		for (int f = 0; touches && !goesOn && f < FINGERS; ++f) {
+		for (int f = 0; touches && !goesOn && f < down.length; ++f) {
 			if (were[f]) {
 				chosen[n++] = ~f;
 			}

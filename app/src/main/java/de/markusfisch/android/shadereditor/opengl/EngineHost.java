@@ -103,6 +103,11 @@ public interface EngineHost {
 	// False when this host cannot ask.
 	boolean onNotificationAccessNeeded();
 
+	// False where there are no notifications to list, as on a web page.
+	default boolean hasNotifications() {
+		return true;
+	}
+
 	@Nullable
 	LifecycleOwner cameraOwner();
 

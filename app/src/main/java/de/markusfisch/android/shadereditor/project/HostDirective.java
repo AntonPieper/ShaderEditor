@@ -301,7 +301,7 @@ public record HostDirective(
 
 		/** The uniform that says how many rows there are. */
 		public String count() {
-			return uniform + "Count";
+			return ListWords.countOf(uniform);
 		}
 	}
 

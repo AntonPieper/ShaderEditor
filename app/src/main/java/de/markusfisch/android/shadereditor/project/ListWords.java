@@ -11,6 +11,9 @@ import java.util.List;
  */
 public final class ListWords {
 	public static final String TOUCHES = "rawTouches";
+	/** The notifications that come and go, and the count of those rows. */
+	public static final String NOTIFICATIONS = "notificationEvents";
+	private static final String NOTIFICATION_COUNT = "notificationEventCount";
 	/** Which sensors there are; a host knows what each is to its device. */
 	public static final List<String> SENSORS = List.of("rawAccelerometer",
 			"rawGyroscope", "rawMagnetic", "rawLight", "rawPressure",
@@ -26,7 +29,14 @@ public final class ListWords {
 		var lists = new ArrayList<String>();
 		lists.add(TOUCHES);
 		lists.addAll(SENSORS);
+		lists.add(NOTIFICATIONS);
 		LISTS = List.copyOf(lists);
+	}
+
+	/** The uniform that says how many rows the list uniform has. */
+	public static String countOf(String uniform) {
+		return NOTIFICATIONS.equals(uniform) ? NOTIFICATION_COUNT
+				: uniform + "Count";
 	}
 
 	private ListWords() {

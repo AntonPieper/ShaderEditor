@@ -282,9 +282,11 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				host.field(word) == null) {
 			showSource(word, R.string.docs_microphone_kind,
 					ListWords.TOUCHES.equals(word) ? R.string.docs_touches
+							: ListWords.NOTIFICATIONS.equals(word)
+							? R.string.docs_notification_events
 							: R.string.docs_list,
 					"uniform vec4 " + word + "[32];\n" +
-							"uniform int " + word + "Count;");
+							"uniform int " + ListWords.countOf(word) + ";");
 		} else if (HostDirective.SOUND.equals(word) &&
 				host.field(word) == null) {
 			showSource(word, R.string.docs_sound_kind, R.string.docs_sound,

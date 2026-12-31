@@ -175,11 +175,11 @@ final class AskedUniforms {
 	private static void add(@NonNull List<UniformDef> table,
 			@NonNull HostDirective.Ask ask, int size, boolean list) {
 		var listed = new Listed(ask, size);
-		var key = ask.isTouches() ? null : new SensorList.Key(ask.what());
+		var key = ask.isTouches() ? null : ListSource.key(ask.what());
 		var change = ask.isTouches() ? Change.TOUCH
 				: SensorList.change(ask.what());
 		if (list) {
-			table.add(UniformDef.<SensorList>asked(ask.uniform(),
+			table.add(UniformDef.<ListSource>asked(ask.uniform(),
 					GlslType.VEC4, size, key, (source, in, out) -> {
 						var reader = listed.read(source, in, out);
 						int count = Math.max(0, reader.count);
@@ -195,7 +195,7 @@ final class AskedUniforms {
 						out.setVec4Array(reader.rows, count);
 					}, change));
 		}
-		table.add(UniformDef.<SensorList>asked(ask.count(), GlslType.INT, 0,
+		table.add(UniformDef.<ListSource>asked(ask.count(), GlslType.INT, 0,
 				key, (source, in, out) -> out.setInt(
 						listed.read(source, in, out).count), change));
 	}
@@ -219,7 +219,7 @@ final class AskedUniforms {
 		}
 
 		@NonNull
-		private Readings.Reader read(@Nullable SensorList source,
+		private Readings.Reader read(@Nullable ListSource source,
 				@NonNull FrameInputs in, @NonNull UniformOutput out) {
 			if (done == in.write) {
 				return told;
@@ -233,12 +233,12 @@ final class AskedUniforms {
 			} else if (!in.first) {
 				// The first run of a frame has the rows, also once more.
 				boolean missing = source != null &&
-						source.readings.isMissing();
+						source.readings().isMissing();
 				reader.count = missing ? -1 : 0;
 				return reader;
 			} else if (again) {
 				boolean missing = source != null &&
-						source.readings.isMissing();
+						source.readings().isMissing();
 				reader.count = missing ? -1 : given;
 				return reader;
 			}
@@ -249,8 +249,8 @@ final class AskedUniforms {
 			int a = 0;
 			int b = 1;
 			if (source != null) {
-				readings = source.readings;
-				upTo = source.snapshot;
+				readings = source.readings();
+				upTo = source.snapshot();
 			} else {
 				readings = in.places;
 				upTo = in.placed;

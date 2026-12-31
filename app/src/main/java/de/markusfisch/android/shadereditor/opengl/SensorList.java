@@ -8,17 +8,17 @@ import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 
 // A sensor of ListWords.SENSORS, as the host has it: its readings, for the
 // files that list them (SPEC 3.2.1).
-final class SensorList implements UniformSource {
-	record Key(@NonNull String word) implements UniformSource.Key<SensorList> {
+final class SensorList implements ListSource {
+	record Key(@NonNull String word) implements UniformSource.Key<ListSource> {
 		@NonNull
 		@Override
-		public SensorList create() {
+		public ListSource create() {
 			return new SensorList(word);
 		}
 	}
 
-	final Readings readings = new Readings(3, false);
-	final Readings.Snapshot snapshot = new Readings.Snapshot();
+	private final Readings readings = new Readings(3, false);
+	private final Readings.Snapshot snapshot = new Readings.Snapshot();
 	private final String word;
 	@Nullable
 	private AnySensorListener listener;
@@ -47,7 +47,7 @@ final class SensorList implements UniformSource {
 					});
 		}
 		if (found == null || !listener.register(found)) {
-			readings.setMissing();
+			readings.setMissing(true);
 		} else if (found.wakes()) {
 			readings.setStays();
 			sources.reading(listener);
@@ -66,5 +66,17 @@ final class SensorList implements UniformSource {
 	@Override
 	public void update(long now) {
 		readings.snapshot(snapshot);
+	}
+
+	@NonNull
+	@Override
+	public Readings readings() {
+		return readings;
+	}
+
+	@NonNull
+	@Override
+	public Readings.Snapshot snapshot() {
+		return snapshot;
 	}
 }
