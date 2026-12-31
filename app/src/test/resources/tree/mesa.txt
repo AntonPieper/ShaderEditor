@@ -81,7 +81,7 @@ case examples/Touch_&_tilt/Compass/main.frag#1 987865ef2db3edec d11bdad05c9597a1
 rename agrees
 case examples/Touch_&_tilt/Harp/main.frag#0 e6bd3f3c8cf62778 9c15841485c1dcca agrees
 rename agrees
-case examples/Touch_&_tilt/Harp/main.frag#1 81b540afc408564a fa6933f081665505 agrees
+case examples/Touch_&_tilt/Harp/main.frag#1 aa625065e3428c68 508a64027f35b50b agrees
 rename agrees
 case examples/Touch_&_tilt/Harp/main.frag#2 c9865b17de58b236 88f0041351af713c agrees
 rename agrees

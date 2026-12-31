@@ -26,6 +26,7 @@ public final class WaitingUpdates implements FileTexts.Kept {
 	static final String FOLDER = ".shadereditor-update";
 	static final String ZIP = "zip";
 	static final String CHOICES = "choices";
+	static final String KEEP = "keep";
 	// What an app of before was writing, see writing.
 	static final String WRITING = "writing";
 	static final String MARK = "mark";
@@ -166,6 +167,7 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		for (File file : files != null ? files : new File[0]) {
 			String name = file.getName();
 			if (name.equals(ZIP) || name.equals(CHOICES) ||
+					name.equals(KEEP) ||
 					name.startsWith(TEXT)) {
 				all.put(name, read(copy, name));
 			}
