@@ -9,6 +9,7 @@ import android.os.Looper;
 import android.text.format.DateUtils;
 import android.view.WindowManager;
 import android.webkit.MimeTypeMap;
+import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -121,6 +122,7 @@ public final class ChoosingSong {
 		private long size;
 		// Set while it is made smaller: how far, of 100.
 		private MutableLiveData<Integer> percent;
+		private boolean firstMinutes;
 
 		private Job(@NonNull String key, @NonNull ProjectPath shader) {
 			this.key = key;
@@ -179,6 +181,7 @@ public final class ChoosingSong {
 		var job = new Job(asked.key, asked.shader);
 		job.name = NewSound.title(asked.name) + ".m4a";
 		job.percent = new MutableLiveData<>(0);
+		job.firstMinutes = asked.smaller.isTooLong();
 		var smaller = asked.smaller;
 		take(job, app -> {
 			File made = smaller.make(app, job.percent::postValue, job.cancel);
@@ -249,7 +252,19 @@ public final class ChoosingSong {
 				return bytes;
 			}
 		}
-		job.smaller = SmallerSong.ask(app, uri, job.name, job.cancel);
+		try {
+			job.smaller = SmallerSong.ask(app, uri, job.name, job.cancel);
+		} catch (SmallerSong.Failed e) {
+			// What only streams cannot be asked, but why it was is true.
+			if (e.said.kind() != Said.Kind.NOT_READ_SAYS) {
+				throw e;
+			}
+			job.said = bytes == null
+					? Said.of(Said.Kind.SONG_LARGE, job.name,
+							megabytes(FileKind.SOUND_MOST))
+					: Said.of(Said.Kind.SONG_LONG, job.name,
+							"" + Song.MOST_MINUTES);
+		}
 		return null;
 	}
 
@@ -305,9 +320,13 @@ public final class ChoosingSong {
 		if (job == null) {
 			return;
 		}
-		var shown = WaitDialog.show(activity, activity.getString(
-				job.percent != null ? R.string.song_making
-						: R.string.song_reading, 0), () -> {
+		String title = job.percent == null
+				? activity.getString(R.string.song_reading)
+				: job.firstMinutes
+						? activity.getString(R.string.song_taking,
+								"" + Song.MOST_MINUTES)
+						: activity.getString(R.string.song_making);
+		var shown = WaitDialog.show(activity, title, () -> {
 			state.job.setValue(null);
 			// At once, so that a read that ends now is not written.
 			job.cancel.cancel();
@@ -320,9 +339,13 @@ public final class ChoosingSong {
 				shown.getWindow().addFlags(
 						WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 			}
+			// The words seen alone: TalkBack takes a new title of the
+			// window for a new window, and speaks each.
+			TextView seen = shown.findViewById(
+					androidx.appcompat.R.id.alertTitle);
+			var format = NumberFormat.getPercentInstance();
 			job.percent.observe(activity, percent -> {
-				shown.setTitle(activity.getString(R.string.song_making,
-						percent));
+				seen.setText(title + " " + format.format(percent / 100.0));
 				if (percent > 0) {
 					WaitDialog.setDone(shown, percent);
 				}

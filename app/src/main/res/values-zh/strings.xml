@@ -854,7 +854,8 @@
 	<string name="song_large_unsaid_why">它超过 %2$s MB，着色器容纳不下。缩小后为 %3$s MB，音质几乎不变。</string>
 	<string name="song_make_smaller">缩小</string>
 	<string name="song_first_minutes">使用前 %1$s 分钟</string>
-	<string name="song_making">正在缩小… %1$d%%</string>
+	<string name="song_making">正在缩小…</string>
+	<string name="song_taking">正在截取前 %1$s 分钟…</string>
 	<string name="song_long">%1$s 太长</string>
 	<string name="song_long_why">它长 %1$s，着色器最多容纳 %2$s 分钟。</string>
 	<string name="song_no_sound">此手机无法播放 %1$s</string>
