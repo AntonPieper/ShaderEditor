@@ -293,9 +293,14 @@ public class SoundMakerTest {
 		silenced.release();
 	});
 
-	// That it opened is told apart from what is wrong.
+	// One for each time either is told.
+	private final Semaphore news = new Semaphore(0);
+
+	// That it opened is told apart from what is wrong. Not beside an engine
+	// that draws: it asks takeKnown() too, and only one of them is told.
 	private void tell() {
 		(sound.takeKnown() ? opened : told).release();
+		news.release();
 	}
 
 	public SoundMakerTest() {
@@ -1476,7 +1481,9 @@ public class SoundMakerTest {
 		var engine = runs(300);
 		sound.setAudible(true);
 		engine.drawFrame();
-		opened.acquireUninterruptibly();
+		while (sound.runs() == null) {
+			news.acquireUninterruptibly();
+		}
 		assertEquals(ProjectDiagnostic.Severity.ERROR,
 				sound.problems().get(0).severity());
 		assertEquals(false, sound.runs());
