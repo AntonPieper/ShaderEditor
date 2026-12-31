@@ -17,10 +17,12 @@ import android.app.WallpaperInfo;
 import android.app.WallpaperManager;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.graphics.SurfaceTexture;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Looper;
 import android.service.wallpaper.WallpaperService;
+import android.view.Surface;
 
 import org.junit.After;
 import org.junit.Before;
@@ -244,6 +246,43 @@ public class LockScreenWallpaperTest {
 		keyguard(false);
 		wallpaper.onVisibilityChanged(true);
 		assertRuns(home(), lock());
+	}
+
+	// What is on the surface is what Android shows as the screen comes on.
+	@Test
+	public void lockedOutOfSightItDrawsOneFrameAndRests() throws IOException {
+		both();
+		wallpaper();
+		wallpaper.onVisibilityChanged(true);
+		assertFalse(lock().isStill());
+		wallpaper.onVisibilityChanged(false);
+		lockedOnASurface();
+		assertSame(lock(), front());
+		assertTrue(lock().isStill() && runs(lock()));
+		// Neither camera nor microphone starts for it.
+		assertTrue(ReflectionHelpers.<Boolean>getField(lock().getEngine(),
+				"paused"));
+		until("drawn", () -> !lock().isStill());
+		assertFalse(runs(home()) || runs(lock()));
+		wallpaper.onVisibilityChanged(true);
+		assertRuns(lock(), home());
+		assertFalse(ReflectionHelpers.<Boolean>getField(lock().getEngine(),
+				"paused"));
+	}
+
+	// Woken before that frame is there, it runs on.
+	@Test
+	public void wokenBeforeThatFrameItRuns() throws IOException {
+		both();
+		wallpaper();
+		wallpaper.onVisibilityChanged(true);
+		wallpaper.onVisibilityChanged(false);
+		lockedOnASurface();
+		assertTrue(lock().isStill());
+		wallpaper.onVisibilityChanged(true);
+		assertFalse(lock().isStill());
+		shadowOf(Looper.getMainLooper()).idle();
+		assertRuns(lock(), home());
 	}
 
 	@Test
@@ -541,6 +580,23 @@ public class LockScreenWallpaperTest {
 	private void refusedByGpu(ShaderView view) {
 		ReflectionHelpers.<ShaderEngine.Listener>getField(view.getEngine(),
 				"listener").onSettled(view.getEngine().requested(), false);
+	}
+
+	// Up to where the frame is asked for: the main thread is not told yet
+	// that it is there.
+	private void lockedOnASurface() {
+		ReflectionHelpers.setField(wallpaper.getSurfaceHolder(), "mSurface",
+				new Surface(new SurfaceTexture(0)) {
+					@Override
+					public boolean isValid() {
+						return true;
+					}
+				});
+		keyguard(true);
+		ReflectionHelpers.callInstanceMethod(ReflectionHelpers.getField(
+				ReflectionHelpers.getField(wallpaper, "lock"), "watch"),
+				"told", ClassParameter.from(String.class,
+						Intent.ACTION_SCREEN_OFF));
 	}
 
 	private void keyguard(boolean locked) {

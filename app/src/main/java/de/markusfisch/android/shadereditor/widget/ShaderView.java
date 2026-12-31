@@ -15,6 +15,7 @@ import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 import androidx.core.graphics.Insets;
@@ -121,6 +122,8 @@ public class ShaderView extends GLSurfaceView {
 	private boolean unseen;
 	// While an earlier picture is looked at.
 	private boolean held;
+	// While one frame is drawn out of sight.
+	private boolean still;
 	// What moves over it gets the time its frames take.
 	private boolean yields;
 	// Frames a second, 0 for as fast as the screen: what the user chose,
@@ -222,6 +225,34 @@ public class ShaderView extends GLSurfaceView {
 		cover.tell(left, bottom, right, top);
 	}
 
+	/**
+	 * While paused, put the picture on the surface as it stood last, and
+	 * pause again; no camera and no microphone starts for it.
+	 */
+	@RequiresApi(Build.VERSION_CODES.O)
+	public void drawStill() {
+		setHeld(true);
+		onResume();
+		still = true;
+		surfaceRedrawNeededAsync(getHolder(), () -> main.post(() -> {
+			if (still) {
+				onPause();
+			}
+		}));
+	}
+
+	/** Whether that frame is still to come. */
+	public boolean isStill() {
+		return still;
+	}
+
+	private void endStill() {
+		if (still) {
+			still = false;
+			setHeld(false);
+		}
+	}
+
 	@Override
 	public void onPause() {
 		endFilm();
@@ -232,6 +263,7 @@ public class ShaderView extends GLSurfaceView {
 		super.onPause();
 		engine.onHidden();
 		resumed = false;
+		endStill();
 		applyRenderMode();
 	}
 
@@ -356,6 +388,7 @@ public class ShaderView extends GLSurfaceView {
 
 	@Override
 	public void onResume() {
+		endStill();
 		super.onResume();
 		resumed = true;
 		applyRenderMode();
