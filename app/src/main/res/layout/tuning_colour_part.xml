@@ -14,7 +14,7 @@
 		android:textColor="?attr/colorOnSurfaceVariant"
 		android:textSize="14sp" />
 
-	<com.google.android.material.slider.Slider
+	<de.markusfisch.android.shadereditor.widget.SpokenSlider
 		android:id="@+id/slider"
 		android:layout_width="0dp"
 		android:layout_height="wrap_content"

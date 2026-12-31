@@ -106,6 +106,27 @@ public class SliderSpokenTest {
 		assertTrue(said, !said.contains("80%"));
 	}
 
+	// The sliders of the tuned colour and of "go back".
+	@Test
+	public void theSlidersOfTheLayoutsAreReached() {
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		AppCompatActivity activity = controller.setup().get();
+		for (int layout : new int[]{R.layout.tuning_colour_part,
+				R.layout.sheet_go_back}) {
+			View view = LayoutInflater.from(activity).inflate(layout, null);
+			activity.setContentView(view);
+			idle();
+			Slider slider = find(view, Slider.class).get(0);
+			slider.requestRectangleOnScreen(new Rect(0, 0,
+					slider.getWidth(), slider.getHeight()), true);
+			idle();
+			assertTrue("seen " + activity.getResources()
+					.getResourceEntryName(layout), slider
+					.createAccessibilityNodeInfo().isVisibleToUser());
+		}
+	}
+
 	// What is read of a node: before Android 11 its content description,
 	// from then on its state description.
 	private static String said(AccessibilityNodeInfo node) {
