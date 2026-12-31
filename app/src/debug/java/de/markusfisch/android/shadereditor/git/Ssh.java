@@ -21,11 +21,11 @@ import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.util.FS;
 import org.eclipse.jgit.util.QuotedString;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -124,12 +124,18 @@ final class Ssh extends JschConfigSessionFactory
 			command.setCommand("git-receive-pack " +
 					QuotedString.BOURNE.quote(uri.getScheme() != null &&
 							path.startsWith("/~") ? path.substring(1) : path));
-			// To Git: that was all.
-			command.setInputStream(new ByteArrayInputStream(
-					"0000".getBytes(StandardCharsets.US_ASCII)));
 			command.setOutputStream(new ByteArrayOutputStream());
 			InputStream says = command.getExtInputStream();
+			// Not setInputStream(): JSch copies from that on a thread, and
+			// fails where the host ends the command before that starts.
+			OutputStream in = command.getOutputStream();
 			command.connect(millis);
+			try (in) {
+				// To Git: that was all.
+				in.write("0000".getBytes(StandardCharsets.US_ASCII));
+			} catch (IOException e) {
+				// It has ended already; what it said is still there.
+			}
 			ByteArrayOutputStream words = new ByteArrayOutputStream();
 			byte[] part = new byte[1024];
 			// Ends with the command or the connection.
