@@ -416,6 +416,113 @@ public class PhotoTest {
 		}
 	}
 
+	// What is worked out once, and the cores that share it, change no bit of
+	// the plain way: every place from its own direction, one after another.
+	@Test
+	public void allAroundIsBitForBitThePlainWay() throws Exception {
+		int width = 512;
+		int height = 256;
+		int[] noise = new java.util.Random(1).ints(width * height)
+				.map(color -> color | 0xff000000).toArray();
+		Bitmap sky = Bitmap.createBitmap(noise, width, height,
+				Bitmap.Config.ARGB_8888);
+		try (Photo photo = open("sky.png",
+				file(sky, Bitmap.CompressFormat.PNG))) {
+			for (int turn : new int[]{0, 180}) {
+				Photo.Plan plan = photo.plan(
+						new Photo.Wish(turn, null, true, 64), GPU);
+				Bitmap strip = photo.draw(plan, cutFrom(sky), 1, true, cancel);
+				int[] drawn = new int[6 * 64 * 64];
+				strip.getPixels(drawn, 0, 6 * 64, 0, 0, 6 * 64, 64);
+				int[] stored = BitmapEditor.storedPixels(sky);
+				assertArrayEquals(plain(stored, width, height, 64, 2, turn),
+						colors(drawn));
+			}
+		}
+	}
+
+	// As the stored pixels are, red lowest.
+	private static int[] colors(int[] argb) {
+		for (int i = 0; i < argb.length; ++i) {
+			int c = argb[i];
+			argb[i] = c & 0xff00ff00 | (c & 0xff) << 16 | c >> 16 & 0xff;
+		}
+		return argb;
+	}
+
+	private static int[] plain(int[] stored, int width, int height, int side,
+			int n, int turn) {
+		int[] to = new int[6 * side * side];
+		for (int row = 0; row < side; ++row) {
+			for (int column = 0; column < 6 * side; ++column) {
+				double[] sum = new double[4];
+				for (int k = 0; k < n * n; ++k) {
+					double across = column + (k % n + .5) / n;
+					double down = row + (k / n + .5) / n;
+					int face = (int) across / side;
+					double a = 2 * (across - face * side) / side - 1;
+					double b = 1 - 2 * down / side;
+					double dx = face == 0 ? 1 : face == 1 ? -1
+							: face == 5 ? -a : a;
+					double dy = face == 2 ? 1 : face == 3 ? -1 : b;
+					double dz = face == 0 ? -a : face == 1 ? a
+							: face == 2 ? -b : face == 3 ? b
+							: face == 4 ? 1 : -1;
+					double slope = dy / Math.sqrt(dx * dx + dz * dz + 1e-12);
+					double x = (.5 + Math.atan2(dx, -dz) / (2 * Math.PI) *
+							(1 - 1e-9)) * width;
+					double y = (.5 - Math.atan(slope) / Math.PI) * height;
+					if (turn == 180) {
+						x = width - x;
+						y = height - y;
+					}
+					x = Math.max(0, Math.min(width - 1,
+							x * width / width - .5));
+					y = Math.max(0, Math.min(height - 1,
+							y * height / height - .5));
+					int left = (int) x;
+					int top = (int) y;
+					int right = Math.min(width - 1, left + 1);
+					int bottom = Math.min(height - 1, top + 1);
+					x -= left;
+					y -= top;
+					int[] four = {stored[top * width + left],
+							stored[top * width + right],
+							stored[bottom * width + left],
+							stored[bottom * width + right]};
+					double[] weights = {(1 - x) * (1 - y), x * (1 - y),
+							(1 - x) * y, x * y};
+					for (int i = 0; i < 4; ++i) {
+						for (int c = 0; c < 4; ++c) {
+							sum[c] += (four[i] >>> c * 8 & 0xff) * weights[i];
+						}
+					}
+				}
+				int pixel = 0;
+				for (int c = 0; c < 4; ++c) {
+					pixel |= (int) (sum[c] / (n * n) + .5) << c * 8;
+				}
+				to[row * 6 * side + column] = pixel;
+			}
+		}
+		return to;
+	}
+
+	@Test
+	public void aCancelWhileTheCoresWorkIsHeard() throws Exception {
+		Bitmap sky = Bitmap.createBitmap(512, 256, Bitmap.Config.ARGB_8888);
+		try (Photo photo = open("sky.png",
+				file(sky, Bitmap.CompressFormat.PNG))) {
+			Photo.Plan plan = photo.plan(new Photo.Wish(null, true, 64), GPU);
+			Photo.Parts parts = cutFrom(sky);
+			assertThrows(OperationCanceledException.class,
+					() -> photo.draw(plan, (part, how) -> {
+						cancel.cancel();
+						return parts.decode(part, how);
+					}, 1, true, cancel));
+		}
+	}
+
 	@Test
 	public void theLargestPanoramaFitsTheLimit() throws Exception {
 		Bitmap wide = Bitmap.createBitmap(8192, 4096, Bitmap.Config.ALPHA_8);
