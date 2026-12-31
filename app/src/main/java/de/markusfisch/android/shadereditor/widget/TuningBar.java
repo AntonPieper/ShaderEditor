@@ -128,9 +128,9 @@ public class TuningBar extends LinearLayout {
 		 */
 		@NonNull
 		public String text() {
-			return changed() || !style.equals(place.literal)
+			return changed() || !style.equals(place.style())
 					? place.text(style, value, step)
-					: place.text(place.literal, value, BigDecimal.ONE);
+					: place.text(place.style(), value, BigDecimal.ONE);
 		}
 
 		/** Whether the value is another than the one it started at. */
@@ -321,7 +321,7 @@ public class TuningBar extends LinearLayout {
 						? ""
 						: getContext().getString(R.string.a11y_tuning_value,
 						now.text().replace("(", "").replace(")", ""),
-						LiteralText.write(now.place().literal, now.start(),
+						LiteralText.write(now.place().style(), now.start(),
 								now.step()));
 			}
 
@@ -666,7 +666,7 @@ public class TuningBar extends LinearLayout {
 	 */
 	public void open(@NonNull TunedPlace place, @NonNull String file,
 			@NonNull TuningSession session, @NonNull Host host) {
-		BigDecimal first = TuningStep.first(place.literal,
+		BigDecimal first = TuningStep.first(place.style(),
 				place.value.abs(), place.degrees);
 		if (!file.equals(stepsFor)) {
 			stepsByStart.clear();
@@ -677,8 +677,8 @@ public class TuningBar extends LinearLayout {
 		this.session = session;
 		this.host = host;
 		tuned = new Tuned(place, place.value, place.value,
-				step != null ? step : first, first, place.literal);
-		startStyle = place.literal;
+				step != null ? step : first, first, place.style());
+		startStyle = place.style();
 		colourMode = false;
 		focusing = true;
 		// Text the field kept, as across a recreation, was typed for none.
@@ -761,7 +761,7 @@ public class TuningBar extends LinearLayout {
 		// A spelling its type cannot read is never a style.
 		String style = LiteralText.type(number.style()) == place.type
 				? number.style()
-				: place.literal;
+				: place.style();
 		tuned = new Tuned(place, start, number.value(),
 				step != null ? step : first, first, style);
 		startStyle = number.startStyle();
@@ -789,7 +789,7 @@ public class TuningBar extends LinearLayout {
 	public boolean canUndo() {
 		Tuned now = tuned;
 		return session != null && (session.canUndo() || (now != null &&
-				typing && LiteralText.typed(now.place().literal,
+				typing && LiteralText.typed(now.place().style(),
 				valueView.getText().toString()) != null &&
 				!valueView.getText().toString().equals(shownValue(now))));
 	}
@@ -1293,7 +1293,7 @@ public class TuningBar extends LinearLayout {
 		if (now == null) {
 			return;
 		}
-		String literal = LiteralText.typed(now.place().literal,
+		String literal = LiteralText.typed(now.place().style(),
 				valueView.getText().toString());
 		if (literal == null) {
 			valueView.setError(getContext().getString(

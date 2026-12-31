@@ -277,8 +277,13 @@ public final class OpenShader implements SheetContent.Subject {
 			acts.add(Act.rename(activity, () -> drawer.rename(key(file),
 					file.getProject(), file.getPath())));
 		}
+		// Read-only and unsaved-at-risk files go to the library; an own
+		// one is copied beside itself.
 		if (offers(OpenItem.Action.SAVE_COPY)) {
 			acts.add(Act.saveCopy(activity, actions::copy));
+		} else if (own) {
+			acts.add(Act.saveCopy(activity, () -> drawer.saveCopy(key(file),
+					file.getProject(), file.getPath())));
 		}
 		// Not by what was read of it: a row that comes and goes would have
 		// all of the list made again at every file.

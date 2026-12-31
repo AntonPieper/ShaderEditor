@@ -27,6 +27,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.NewVertex;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.FolderChoice;
 import de.markusfisch.android.shadereditor.navigation.Kept;
@@ -39,6 +40,7 @@ import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -389,6 +391,8 @@ final class FolderActions {
 		CharSequence[] also = {null, null};
 		// Whether the name was confirmed before the lines were known.
 		boolean[] waiting = {false};
+		// The name a vertex shader's pass is read for.
+		String[] asking = {old};
 		shown[0] = RenameDialog.show(activity, R.string.nav_rename,
 				R.string.nav_rename, old, typed -> {
 					String name = folder ? typed : Naming.renamed(old, typed);
@@ -408,6 +412,12 @@ final class FolderActions {
 						shown[0].note(line(note),
 								note == Naming.Note.VERTEX_LEFT
 										? ShaderLanguage.vertexOf(old) : name);
+					}
+					asking[0] = name;
+					if (!folder && to != null && !name.equals(old) &&
+							problem == Naming.Problem.NONE &&
+							ShaderLanguage.passOf(name) != null) {
+						tellOlderPass(key, project, to, shown, asking);
 					}
 					return NewSheet.describe(activity, problem, name);
 				},
@@ -503,6 +513,27 @@ final class FolderActions {
 			case NOT_LISTED -> R.string.nav_name_not_listed;
 			case VERTEX_LEFT -> R.string.nav_name_vertex_left;
 		};
+	}
+
+	// As New says it: a vertex shader beside a shader of an older version
+	// makes that one an error, and its text is the person's.
+	private void tellOlderPass(@NonNull String key,
+			@NonNull OpenProject project, @NonNull ProjectPath vertex,
+			@NonNull RenameDialog.Shown[] shown,
+			@NonNull String[] asking) {
+		ProjectFiles files = project.edited();
+		ProjectPath[] pass = {null};
+		projects.change(key, store -> {
+			pass[0] = NewVertex.olderPass(vertex, files);
+			return new ProjectStore.Done(null);
+		}, read -> {
+			// Only of the name that is typed still.
+			if (pass[0] != null &&
+					vertex.getFileName().equals(asking[0])) {
+				shown[0].note(R.string.nav_new_vertex_needs,
+						pass[0].getFileName());
+			}
+		});
 	}
 
 	// What the rename dialog says above the name.

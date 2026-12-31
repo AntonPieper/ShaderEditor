@@ -129,7 +129,7 @@ public class BarFrameTest {
 	public void theSheetOffersWhatTheFileCanDoAndNothingTwice() {
 		openSheet();
 		assertEquals(List.of(text(R.string.nav_rename),
-				text(R.string.describe),
+				text(R.string.duplicate_shader), text(R.string.describe),
 				text(R.string.nav_move), text(R.string.find),
 				text(R.string.go_to), text(R.string.add_uniform),
 				text(R.string.resolution), text(R.string.nav_delete)),
@@ -139,6 +139,7 @@ public class BarFrameTest {
 		open("notes.md");
 		openSheet();
 		assertEquals(List.of(text(R.string.nav_rename),
+				text(R.string.duplicate_shader),
 				text(R.string.nav_move), text(R.string.find),
 				screen.get().getString(R.string.language_of_file, "Markdown"),
 				text(R.string.resolution), text(R.string.nav_delete)),
@@ -199,6 +200,21 @@ public class BarFrameTest {
 		assertTrue(view(R.id.passes_pause).isShown());
 		// The passes stand at the foot now, alone.
 		assertFalse(view(R.id.shader_bar).isShown());
+	}
+
+	// NAVIGATION 6.3.1: beside the original, with what was typed.
+	@Test
+	public void anOwnShaderIsCopiedFromTheSheet() throws IOException {
+		switchTo("other.frag");
+		editor().findableCode().getDocument()
+				.replace(0, 0, Text.of("// typed\n"));
+		openSheet();
+		view(R.id.sheet_more).performClick();
+		act(R.string.duplicate_shader).performClick();
+		File copy = new File(libraryFolder(), "other copy.frag");
+		Screens.until("the copy", copy::exists);
+		assertTrue(new String(Files.readAllBytes(copy.toPath()),
+				StandardCharsets.UTF_8).startsWith("// typed\n"));
 	}
 
 	// Made again with every key, they were most of what a key cost.
