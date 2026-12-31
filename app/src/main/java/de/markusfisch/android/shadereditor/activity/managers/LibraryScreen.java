@@ -2749,6 +2749,12 @@ public final class LibraryScreen implements ShaderScreen {
 	@Contract(" -> new")
 	private ProjectFileManager.Listener createProjectFileListener() {
 		return new ProjectFileManager.Listener() {
+			@Override
+			public void onAsked(@NonNull String key, @NonNull ProjectPath path,
+					@NonNull Runnable then) {
+				drawer.readUpdate(key, path, then);
+			}
+
 			// Before its project may close under what is written.
 			@Override
 			public void onLeaving() {

@@ -246,6 +246,28 @@ public class UpdateMergeTest {
 		Screens.until("the bar goes", () -> !bar());
 	}
 
+	// The text that waits is never in the editor without its bands.
+	@Test
+	public void theTextThatWaitsComesWithItsBands() {
+		decide();
+		files().open(files().key(), ProjectPath.of("Sun/main.frag"), false);
+		shows("Sun/main.frag");
+		Screens.until("the bar goes", () -> !bar());
+		files().open(files().key(), ProjectPath.of(HIDDEN), false);
+		// One task of the main thread at a time: what is read for the bands
+		// arrives in a later one than the text, however fast storage is.
+		var main = (org.robolectric.shadows.ShadowPausedLooper) org.robolectric
+				.Shadows.shadowOf(android.os.Looper.getMainLooper());
+		long end = System.nanoTime() + 60_000_000_000L;
+		while (!code().getDocument().text().toString().contains("<<<")) {
+			assertTrue("the text never came", System.nanoTime() < end);
+			if (!main.getNextScheduledTaskTime().isZero()) {
+				main.runOneTask();
+			}
+		}
+		assertTrue("marks without bands", bar());
+	}
+
 	// Both read lib/noise/noise.glsl in the row, alike to the eye.
 	@Test
 	public void theRowHasTheFileThatWaitsOnce() throws IOException {
@@ -573,6 +595,23 @@ public class UpdateMergeTest {
 				ReflectionHelpers.<Boolean>callInstanceMethod(
 						ReflectionHelpers.getField(code(), "docs"),
 						"isWriting");
+	}
+
+	// Also with no keyboard: the pages of the text that waited stay, so that
+	// no frame has nothing to draw while they are laid out anew.
+	@Test
+	@GraphicsMode(GraphicsMode.Mode.NATIVE)
+	@Config(sdk = 35)
+	public void theEditorIsNotBlankAsTheLibrarysFileComes()
+			throws Exception {
+		update(true);
+		untilWritten();
+		Object docs = ReflectionHelpers.getField(code(), "docs");
+		stepUntil("no page", () -> ReflectionHelpers.getField(docs, "blocks")
+				!= null);
+		stepUntil("not shown", () -> shown(FILE));
+		assertTrue(ReflectionHelpers.<Boolean>getField(docs, "looked"));
+		assertFalse(ReflectionHelpers.<Boolean>getField(docs, "waiting"));
 	}
 
 	@Test

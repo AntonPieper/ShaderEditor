@@ -84,6 +84,13 @@ public final class ProjectFileManager {
 		default void onLeaving() {
 		}
 
+		// The file at path of key is about to be asked into the editor; then
+		// runs once what stands round it is read.
+		default void onAsked(@NonNull String key, @NonNull ProjectPath path,
+				@NonNull Runnable then) {
+			then.run();
+		}
+
 		// A file comes into the editor, which still has the text before.
 		default void onShowing() {
 		}
@@ -612,11 +619,11 @@ public final class ProjectFileManager {
 				holds.release(project);
 				return;
 			}
-			waiting(project, path, is ->
+			waiting(project, path, is -> listener.onAsked(key, is, () ->
 					project.load(is, ProjectStore.UNKNOWN, problem ->
 							prepare(project, is, () -> loaded(key, project,
 									is, single, tapped, quality, made, failed,
-									ask, problem))));
+									ask, problem)))));
 		});
 	}
 

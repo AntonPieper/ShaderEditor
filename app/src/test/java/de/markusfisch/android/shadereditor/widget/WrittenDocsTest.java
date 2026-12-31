@@ -1038,6 +1038,25 @@ public class WrittenDocsTest {
 		}
 	}
 
+	// Left less than the wait before another document with the same text is
+	// shown, whose pages stay.
+	@Test
+	public void aCommentLeftJustBeforeTheSameTextIsShownStillCloses() {
+		write(SHORT);
+		view.docs().open(2, 2);
+		assertFalse(isHidden(2));
+		int after = text().indexOf("return");
+		document.move(after, after, true);
+		Document next = new Document(document.text());
+		next.select(after, after);
+		view.setDocument(next, new LineStyles(next, GlslSyntax.INSTANCE,
+				LineStyles.BUDGET), null);
+		document = next;
+		frame();
+		settle();
+		assertTrue(isHidden(2));
+	}
+
 	@Test
 	public void theOtherPagesFitANewWidthWhileASignIsComposed() {
 		write("/** Text */\n" + CODE + "/// zwei\n");

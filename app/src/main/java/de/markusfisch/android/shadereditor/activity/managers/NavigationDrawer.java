@@ -888,6 +888,12 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
+	/** See {@link UpdateMerge#read}. */
+	void readUpdate(@NonNull String key, @NonNull ProjectPath path,
+			@NonNull Runnable then) {
+		updateMerge.read(key, path, then);
+	}
+
 	/**
 	 * Marks the file at shown of the folder opened before with key as
 	 * the one in the editor, running as the file that runs, if any, and

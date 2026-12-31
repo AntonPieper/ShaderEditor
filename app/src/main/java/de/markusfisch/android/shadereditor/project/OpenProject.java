@@ -1142,8 +1142,6 @@ public final class OpenProject {
 				String of = typed.side().read();
 				Text known = typed.side().text();
 				Runnable keptTo = loaded(to) != null ? keep(to) : null;
-				Document file = document(to);
-				Document.Selection at = file != null ? file.selection() : null;
 				worker.execute(() -> {
 					Text base = known != null ? known : texts.base(text, of);
 					main.execute(() -> {
@@ -1154,8 +1152,7 @@ public final class OpenProject {
 							Text since = typed.side().text();
 							// Nor from under who types there meanwhile.
 							carry(typed, loaded(to), since != null ? since
-									: base, waits &&
-									file.selection().equals(at));
+									: base, waits && loaded(to).asCame());
 							keptTo.run();
 						}
 						kept.run();
@@ -1170,9 +1167,13 @@ public final class OpenProject {
 		Document document = from.document();
 		String typed = document.text().toString();
 		if (document.isModified()) {
+			boolean asCame = to.asCame();
 			edit(to.document(), LineMerge.typed(base != null
 							? base.toString() : null, typed,
 					to.document().text().toString()));
+			if (asCame) {
+				to.cameNow();
+			}
 			// Its journal is there before the other goes.
 			flush(to);
 			from.given();
