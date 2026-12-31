@@ -973,6 +973,16 @@ final class UpdatingLibrary {
 			}
 
 			@Override
+			public void putAway(boolean keep) {
+				// Where nothing waits, the next sheet starts anew.
+				if (!seen.isEmpty()) {
+					change(key, compared.copy(), seen, store ->
+							HalfUpdate.keep(store, compared.copy(), keep),
+							asker, host::release);
+				}
+			}
+
+			@Override
 			public void decide(@Nullable String file) {
 				String first = file;
 				for (HalfUpdate.Clash clash : merge.take().clashes()) {

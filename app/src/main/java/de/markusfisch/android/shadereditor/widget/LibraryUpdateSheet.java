@@ -41,6 +41,10 @@ public final class LibraryUpdateSheet {
 	public interface Chosen {
 		void apply(@NonNull LibraryUpdate.Side side, boolean keep);
 
+		/** The sheet was put away, the tick as the person set it. */
+		default void putAway(boolean keep) {
+		}
+
 		/** Open file to decide its conflicts, or, for null, the first. */
 		void decide(@Nullable String file);
 
@@ -162,11 +166,16 @@ public final class LibraryUpdateSheet {
 		keep.setChecked(ticked != null ? ticked : was == null ||
 				compared.unknown() || !compared.yours().isEmpty());
 		dialog = LibrarySheet.dialog(context, view, title);
+		dialog.setOnCancelListener(d -> {
+			if (keep.getTag() != null) {
+				this.chosen.putAway(keep.isChecked());
+			}
+		});
 		view.findViewById(R.id.library_cancel).setOnClickListener(v -> {
 			if (compared.canAbort()) {
 				this.chosen.abort();
 			} else {
-				dialog.dismiss();
+				dialog.cancel();
 			}
 		});
 		view.findViewById(R.id.library_apply).setOnClickListener(v -> {
