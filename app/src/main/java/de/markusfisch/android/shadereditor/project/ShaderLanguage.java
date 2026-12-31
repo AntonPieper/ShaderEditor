@@ -147,11 +147,12 @@ public enum ShaderLanguage {
 
 	// Whether a file of this name is meant as a sound; what it is, its bytes
 	// say.
-	static boolean isSoundName(String name) {
+	public static boolean isSoundName(String name) {
 		String lower = name.toLowerCase(Locale.ROOT);
 		return lower.endsWith(".wav") || lower.endsWith(".mp3") ||
 				lower.endsWith(".ogg") || lower.endsWith(".m4a") ||
-				lower.endsWith(".flac");
+				lower.endsWith(".flac") || lower.endsWith(".opus") ||
+				lower.endsWith(".oga") || lower.endsWith(".aac");
 	}
 
 	// Whether an input without as= reads the file as text; every other

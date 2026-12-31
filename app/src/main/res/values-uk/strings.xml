@@ -933,6 +933,17 @@
 	<string name="sound_open">Відкрити звук</string>
 	<string name="sound_new_rationale">%1$s отримає тихий тон у новому файлі, який відкриється для змін</string>
 	<string name="sound_has">%1$s уже має звук: %2$s</string>
+	<string name="song_new">Пісня…</string>
+	<string name="song_another">Інша пісня…</string>
+	<string name="song_new_rationale">%1$s грає файл із цього телефону</string>
+	<string name="song_reading">Завантаження пісні…</string>
+	<string name="song_large">%1$s: файл завеликий</string>
+	<string name="song_large_why">У ньому %1$s МБ, а в шейдер вміщується не більше ніж %2$s МБ.</string>
+	<string name="song_long">%1$s: задовго</string>
+	<string name="song_long_why">Триває %1$s, а в шейдер вміщується не більше ніж %2$s хвилин.</string>
+	<string name="song_no_sound">Цей телефон не може відтворити %1$s</string>
+	<string name="song_choose_another">Вибрати іншу</string>
+	<string name="song_unheard">%1$s слухає мікрофон, а не %2$s</string>
 	<string name="sound_new_single">Відкрийте теку %1$s, щоб додати йому звук</string>
 	<string name="microphone_notes">Ноти</string>
 	<string name="microphone_notes_rationale">Гучність кожної ноти, від низьких до високих, з бібліотеки spectrum</string>

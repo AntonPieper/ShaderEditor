@@ -68,6 +68,7 @@ import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -912,6 +913,7 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setOnGoneListener(this::showLibraryFile);
 		shaderManager.setPlacing(this::addAtFile);
 		shaderManager.setSounding(this::addSound);
+		shaderManager.setSongs(this::addSong);
 		// Without it a texture of the app is declared and never supplied.
 		shaderManager.setBringing(this::bring);
 		shaderManager.setOnPhoto(key -> drawer.reread(key));
@@ -1929,6 +1931,48 @@ public final class LibraryScreen implements ShaderScreen {
 				});
 			}
 		});
+	}
+
+	// The song name is beside shader now, "" where that folder cannot be
+	// written.
+	private void addSong(@NonNull String shader, @NonNull String name) {
+		addAtFile(shader, () -> {
+			ProjectFile shown = files.file();
+			ProjectPath running = shown.getPath();
+			if (name.isEmpty()) {
+				tellReadOnly(shown, R.string.file_read_only_add);
+				return;
+			}
+			String key = files.key();
+			// Its folder is read again, for the build to find the file.
+			shown.getProject().refresh(read -> {
+				if (activity.isDestroyed()) {
+					model.unplaced().setValue(new Intent()
+							.putExtra(AddUniformActivity.SONG, name)
+							.putExtra(AddUniformActivity.SONG_OF, shader));
+				} else if (files.file() == shown) {
+					nameSong(running, name);
+				} else if (key.equals(files.key())) {
+					addAtFile(shader, () -> nameSong(running, name));
+				}
+			});
+		});
+	}
+
+	// running is shown.
+	private void nameSong(@NonNull ProjectPath running,
+			@NonNull String name) {
+		OpenProject.Build build = files.build();
+		RenderPlan plan = build != null && build.preparation() != null
+				? build.preparation().plan() : null;
+		editorFragment.edit(NewSound.name(
+				String.valueOf(editorFragment.getText()), running, name));
+		files.run();
+		drawer.reread(files.key());
+		if (plan != null && NewSound.hearsOnlyTheMicrophone(plan)) {
+			Message.show(activity, activity.getString(R.string.song_unheard,
+					files.file().called(running), NewSound.title(name)));
+		}
 	}
 
 	// Its action is the way out of a folder that cannot be written.

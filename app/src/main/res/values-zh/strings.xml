@@ -845,6 +845,17 @@
 	<string name="sound_open">打开声音</string>
 	<string name="sound_new_rationale">%1$s 会在新文件中得到一个轻柔的音调，该文件会打开以供修改</string>
 	<string name="sound_has">%1$s 已经有声音：%2$s</string>
+	<string name="song_new">歌曲…</string>
+	<string name="song_another">换一首歌…</string>
+	<string name="song_new_rationale">%1$s 播放此手机上的文件</string>
+	<string name="song_reading">正在获取歌曲…</string>
+	<string name="song_large">%1$s 太大</string>
+	<string name="song_large_why">它有 %1$s MB，着色器最多容纳 %2$s MB。</string>
+	<string name="song_long">%1$s 太长</string>
+	<string name="song_long_why">它长 %1$s，着色器最多容纳 %2$s 分钟。</string>
+	<string name="song_no_sound">此手机无法播放 %1$s</string>
+	<string name="song_choose_another">另选一首</string>
+	<string name="song_unheard">%1$s 听的是麦克风，而不是 %2$s</string>
 	<string name="sound_new_single">打开 %1$s 所在的文件夹，才能为它添加声音</string>
 	<string name="microphone_notes">音符</string>
 	<string name="microphone_notes_rationale">每个音符的响度，由低到高，来自 spectrum 库</string>
