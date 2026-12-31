@@ -801,6 +801,8 @@ public class UpdateMergeTest {
 		String decided = draft();
 		typeLine(0);
 		files().file().getProject().persist();
+		// The walk below must not meet a file the queue is still writing.
+		rest();
 		write(FILE, decided);
 		try (Stream<Path> all = Files.walk(RuntimeEnvironment
 				.getApplication().getFilesDir().getParentFile().toPath())) {
