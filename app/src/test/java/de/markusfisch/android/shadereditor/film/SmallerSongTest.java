@@ -194,6 +194,20 @@ public class SmallerSongTest {
 		ShadowMediaExtractor.reset();
 	}
 
+	// For the dialogs' tests: a phone with codecs, and a song so long.
+	public static void phone(long seconds) {
+		cancels = null;
+		shift = 0;
+		kept = 1;
+		song(8000, 1, AudioFormat.ENCODING_PCM_16BIT, seconds * 8000);
+		for (var decoded : new String[]{"audio/raw", "audio/mpeg"}) {
+			ShadowMediaCodec.addDecoder(decoded,
+					new ShadowMediaCodec.CodecConfig(16384, 16384,
+							(in, out) -> out.put(in)));
+		}
+		encoder(false);
+	}
+
 	private static void song(int rate, int channels, int encoding,
 			long frames) {
 		type = "audio/raw";
@@ -508,7 +522,7 @@ public class SmallerSongTest {
 	// android_media_MediaCodec.cpp, of 6 and of 16.
 	@Implements(MediaCodec.class)
 	public static class NoEncoder extends ShadowMediaCodec {
-		static Exception why;
+		public static Exception why;
 
 		@Implementation
 		protected void native_setup(String name, boolean nameIsType,
