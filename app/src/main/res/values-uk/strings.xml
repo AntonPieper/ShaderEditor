@@ -980,6 +980,7 @@
 	<string name="tuning_colour">Колір</string>
 	<string name="tuning_as_numbers">Числами</string>
 	<string name="tuning_part">%1$s %2$s</string>
+	<string name="a11y_bar_running">виконується %1$s</string>
 	<string name="a11y_tuning_value">%1$s, було %2$s</string>
 	<string name="a11y_tuning_open">Підбирається %1$s</string>
 	<string name="a11y_tuning_code">назвати число, яке підбирається</string>

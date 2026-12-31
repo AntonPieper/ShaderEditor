@@ -3121,6 +3121,7 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	private void showOpenTitle() {
+		frame.setRunsElsewhere(open.getRunsElsewhere());
 		ProjectFile edited = open instanceof ProjectFile shown ? shown : null;
 		extraKeysManager.showFiles(
 				edited != null ? edited.getProject() : null,

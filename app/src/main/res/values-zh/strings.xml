@@ -889,6 +889,7 @@
 	<string name="tuning_colour">颜色</string>
 	<string name="tuning_as_numbers">以数值</string>
 	<string name="tuning_part">%1$s %2$s</string>
+	<string name="a11y_bar_running">正在运行 %1$s</string>
 	<string name="a11y_tuning_value">%1$s，原值 %2$s</string>
 	<string name="a11y_tuning_open">正在微调 %1$s</string>
 	<string name="a11y_tuning_code">说出正在微调的数值</string>

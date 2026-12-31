@@ -980,6 +980,7 @@
 	<string name="tuning_colour">Цвет</string>
 	<string name="tuning_as_numbers">Числами</string>
 	<string name="tuning_part">%1$s %2$s</string>
+	<string name="a11y_bar_running">выполняется %1$s</string>
 	<string name="a11y_tuning_value">%1$s, было %2$s</string>
 	<string name="a11y_tuning_open">Подбирается %1$s</string>
 	<string name="a11y_tuning_code">произнести подбираемое число</string>
