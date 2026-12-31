@@ -3,7 +3,10 @@ package de.markusfisch.android.shadereditor.opengl;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 
@@ -20,6 +23,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.concurrent.Semaphore;
 
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
@@ -38,6 +42,17 @@ public class CountsTest {
 			"uniform int cameraFrontFrameCount;",
 			"void main() { gl_FragColor = texture2D(cameraBack, vec2(0.0)) *",
 			"		float(cameraBackFrameCount + cameraFrontFrameCount); }");
+
+	private static final String EXPOSURES = lines(
+			"#extension GL_OES_EGL_image_external : require",
+			"uniform samplerExternalOES cameraBack;",
+			"uniform vec4 cameraBackExposures[4];",
+			"uniform int cameraBackExposureCount;",
+			"uniform vec4 cameraFrontExposures[4];",
+			"uniform int cameraFrontExposureCount;",
+			"void main() { gl_FragColor = texture2D(cameraBack, vec2(0.0)) *",
+			"		float(cameraBackExposureCount + cameraFrontExposureCount) +",
+			"		cameraBackExposures[0] + cameraFrontExposures[0]; }");
 
 	private static final String MICROPHONE = lines(
 			"#pragma se input microphoneSamples filter=nearest",
@@ -61,12 +76,12 @@ public class CountsTest {
 	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
 	private Camera camera;
 	private boolean refused;
+	private int asked;
 	private long nanos = 1;
 
 	@Before
 	public void start() {
-		engine.setRenderRequester(() -> {
-		});
+		engine.setRenderRequester(() -> ++asked);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
 	}
@@ -101,6 +116,102 @@ public class CountsTest {
 				.filter(draw -> draw.uniforms().containsKey("cameraBackFrameCount"))
 				.count() + from);
 		assertCounts(paused, -1);
+	}
+
+	@Test
+	public void aPicturesExposureSaysHowManyPicturesAgoItWas() {
+		run("main.frag", EXPOSURES);
+		assertExposures(0, 0, 0, 0, -1);
+		camera.arrive();
+		camera.rows = new float[][]{{1, .5f, 100}};
+		frame(16);
+		assertExposures(1, .5f, 100, 0, 0);
+		frame(16);
+		assertExposures(0, 0, 0, 0, -1);
+
+		// Told late, once another picture is there, which waits as well.
+		camera.arrive();
+		camera.waiting = 1;
+		frame(16);
+		assertExposures(0, 0, 0, 0, -1);
+		camera.arrive();
+		camera.waiting = 1;
+		camera.rows = new float[][]{{3, .25f, 200}};
+		frame(16);
+		assertExposures(1, .25f, 200, 1, 2);
+		// Two at once.
+		camera.arrive();
+		camera.waiting = 0;
+		camera.rows = new float[][]{{4, .25f, 300}, {5, -1, -1}};
+		frame(16);
+		assertExposures(2, .25f, 300, 1, 1, -1, -1, 0, 1);
+	}
+
+	@Test
+	public void afterAPauseTheRowOfThePictureThatStaysIsTold() {
+		run("main.frag", EXPOSURES);
+		camera.arrive();
+		camera.rows = new float[][]{{1, .5f, 100}};
+		frame(16);
+		engine.setPaused(true);
+		engine.drawFrame();
+		engine.setPaused(false);
+		frame(16);
+		assertExposures(1, .5f, 100, 0, 0);
+		frame(16);
+		assertExposures(0, 0, 0, 0, -1);
+	}
+
+	// Its word comes after the picture, which is not drawn before.
+	@Test
+	public void begunUnderAPauseThePictureHasItsRow() {
+		begunUnderAPause(EXPOSURES);
+		for (int i = 0; i < 3; ++i) {
+			int before = asked;
+			frame(16);
+			assertTrue(asked > before);
+			assertFalse(camera.resting);
+		}
+		camera.waiting = 0;
+		camera.rows = new float[][]{{1, .5f, 100}};
+		frame(16);
+		assertExposures(1, .5f, 100, 0, 0);
+		assertTrue(camera.resting);
+	}
+
+	@Test
+	public void aCameraThatNeverTellsShowsItsPictureUnderAPause() {
+		begunUnderAPause(EXPOSURES);
+		for (int i = 0; i < CameraSource.PATIENCE; ++i) {
+			assertFalse(camera.resting);
+			frame(16);
+		}
+		assertTrue(camera.resting);
+		assertExposures(0, 0, 0, 0, -1);
+	}
+
+	@Test
+	public void withoutAListAPausedPictureWaitsForNoRow() {
+		begunUnderAPause(CAMERA);
+		frame(16);
+		assertTrue(camera.resting);
+		assertCounts(1, -1);
+	}
+
+	private void begunUnderAPause(String text) {
+		engine.setPaused(true);
+		run("main.frag", text);
+		camera.arrive();
+		camera.waiting = 1;
+	}
+
+	@Test
+	public void aRefusedCameraHasNoExposures() {
+		refused = true;
+		run("main.frag", EXPOSURES);
+		frame(16);
+		assertEquals(-1, count("cameraBackExposureCount"));
+		assertEquals(-1, count("cameraFrontExposureCount"));
 	}
 
 	@Test
@@ -199,6 +310,21 @@ public class CountsTest {
 		assertEquals(front, count("cameraFrontFrameCount"));
 	}
 
+	private void assertExposures(int count, float... rows) {
+		assertEquals(count, count("cameraBackExposureCount"));
+		assertEquals(-1, count("cameraFrontExposureCount"));
+		for (int i = device.draws.size() - 1; i >= 0; --i) {
+			var told = device.draws.get(i).uniforms()
+					.get("cameraBackExposures[0]");
+			if (told != null) {
+				assertArrayEquals(rows, Arrays.copyOf(told, rows.length),
+						1e-6f);
+				return;
+			}
+		}
+		throw new AssertionError();
+	}
+
 	// What the last draw that had it was told.
 	private int count(String name) {
 		for (int i = device.draws.size() - 1; i >= 0; --i) {
@@ -213,6 +339,10 @@ public class CountsTest {
 	private final class Camera extends CameraListener {
 		private boolean pictured;
 		private boolean fresh;
+		// Seconds of the stamp, exposure, ISO.
+		private float[][] rows = {};
+		private int waiting;
+		private boolean resting;
 
 		Camera() {
 			super(1, CameraSelector.LENS_FACING_BACK, 8, 4, 0,
@@ -233,6 +363,15 @@ public class CountsTest {
 		@Override
 		public boolean update() {
 			return pictured;
+		}
+
+		@Override
+		public int takeExposures(boolean last, @NonNull Rows to) {
+			for (var row : rows) {
+				to.row((long) row[0] * 1000000000L, row[1], row[2]);
+			}
+			rows = new float[][]{};
+			return waiting;
 		}
 
 		@Override
@@ -260,6 +399,7 @@ public class CountsTest {
 
 		@Override
 		public void setResting(boolean rest) {
+			resting = rest;
 		}
 
 		@Override

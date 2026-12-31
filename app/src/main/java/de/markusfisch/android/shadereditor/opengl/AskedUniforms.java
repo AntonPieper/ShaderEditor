@@ -177,6 +177,8 @@ final class AskedUniforms {
 		var listed = new Listed(ask, size);
 		var key = ask.isTouches() ? null : ListSource.key(ask.what());
 		var change = ask.isTouches() ? Change.TOUCH
+				// As its count of pictures.
+				: ListWords.CAMERAS.contains(ask.what()) ? Change.ALWAYS
 				: SensorList.change(ask.what());
 		if (list) {
 			table.add(UniformDef.<ListSource>asked(ask.uniform(),

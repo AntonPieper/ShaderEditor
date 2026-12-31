@@ -27,6 +27,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.adapter.PresetUniformAdapter;
 import de.markusfisch.android.shadereditor.opengl.UniformDef;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -281,10 +282,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		} else if (ListWords.LISTS.contains(word) &&
 				host.field(word) == null) {
 			showSource(word, R.string.docs_microphone_kind,
-					ListWords.TOUCHES.equals(word) ? R.string.docs_touches
-							: ListWords.NOTIFICATIONS.equals(word)
-							? R.string.docs_notification_events
-							: R.string.docs_list,
+					PresetUniformAdapter.describes(word),
 					"uniform vec4 " + word + "[32];\n" +
 							"uniform int " + ListWords.countOf(word) + ";");
 		} else if (HostDirective.SOUND.equals(word) &&

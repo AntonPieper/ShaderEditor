@@ -88,6 +88,12 @@ first, and the row after the last has `w = -1`. `uniform int touchEventCount;`
 says how many rows there are, -1 where the device has no such sensor. The
 plain `vec3 gyroscope` and the like stay the newest value.
 
+Android corrects the gyroscope and the magnet by a guess of its own, which can
+take away a magnet you hold to the phone. `gyroscopeUncalibratedReadings` and
+`magneticUncalibratedReadings` are what the sensors said before that. Not every
+phone has them; then the count is -1. The guess is the difference to
+`gyroscopeReadings` and `magneticReadings`.
+
 ## How does a shader see single notifications?
 
 `uniform vec4 notificationEvents[32];` lists those that came and went since
@@ -96,6 +102,28 @@ for an ongoing one, `z` is 4 * number + what (1 comes, 2 is there, 3 goes, 0
 this number has none), `w` the seconds since the row before. `uniform int
 notificationEventCount;` says how many rows there are, -1 without
 notification access. No text, title or app name is ever given.
+
+## How does a shader know how the camera exposed a picture?
+
+`uniform vec4 cameraBackExposures[32];` (or `cameraFrontExposures`) beside the
+camera's sampler has a row for each picture: `x` is the exposure time in
+seconds, `y` the ISO, each -1 where the phone does not tell, `z` how many
+pictures came since (0: it is the one shown now), `w` the seconds since the
+row before. A picture's light divided by `x * y` stays the same while the
+camera brightens or darkens by itself. The colour you read has the camera's
+curve on it, so undo that first, roughly with `pow(color, vec3(2.2))`.
+
+## How does a shader know the weather?
+
+In debug builds, once a place is set. `uniform float weatherRain;` and
+`weatherSnow` are millimetres an hour, `weatherTemperature` is in degrees Celsius,
+`weatherCloudCover` goes from 0 to 1, `uniform vec2 weatherWind;` is in metres a
+second and points where it blows to, `uniform highp float weatherVisibility;` is in
+metres, `uniform int weatherThunder;` is 1 in a thunderstorm. Without weather
+they read a dry, calm day of 15 degrees, and `uniform highp float weatherAge;` is
+-1. `uniform vec3 location;` is the latitude and longitude, with `z` 1 if a place
+is set. The weather comes from [Open-Meteo.com](https://open-meteo.com/)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 ## How does a sound follow what the picture works out?
 

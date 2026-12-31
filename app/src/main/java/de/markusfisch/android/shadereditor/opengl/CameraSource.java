@@ -37,11 +37,23 @@ final class CameraSource implements Counted {
 	private boolean failed;
 	// Paused, it runs until it gave a picture.
 	private boolean wanted;
+	// So many frames more it runs then for what it tells of that picture,
+	// where a file lists it.
+	static final int PATIENCE = 30;
+	private int patience;
+	boolean listed;
 	// Pictures that came into the texture.
 	private long pictures;
+	// A row for each of them, but for the last ones, that wait for theirs.
+	final Readings exposures = new Readings(2, false);
+	int waiting;
 	// What was said of a camera that could not be had, while it holds.
 	@Nullable
 	private Said warning;
+
+	CameraSource() {
+		exposures.setPictures();
+	}
 
 	@Override
 	public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
@@ -72,15 +84,20 @@ final class CameraSource implements Counted {
 			reopen();
 		}
 		if (listener != null) {
-			if (listener.update()) {
+			boolean came = listener.update();
+			if (listener.takeFresh()) {
+				++pictures;
+			}
+			takeExposures(false);
+			if (came && wanted && listed && waiting > 0 && --patience > 0) {
+				// The next frame looks again.
+				sources.onPicture.run();
+			} else if (came) {
 				pictured = true;
 				wanted = false;
 				if (sources.stands || sources.paused) {
 					listener.setResting(true);
 				}
-			}
-			if (listener.takeFresh()) {
-				++pictures;
 			}
 			// Stays: a camera that rests gave the numbers of its picture.
 			open |= listener.getOrientation(orientation, addent);
@@ -114,12 +131,17 @@ final class CameraSource implements Counted {
 	@Override
 	public boolean lacks(@NonNull String name) {
 		var binding = sources.getCameraBinding();
-		String sampler = name.equals(UniformTable.CAMERA_FRONT_FRAME_COUNT)
+		String sampler = name.startsWith(UniformTable.CAMERA_FRONT)
 				? UniformTable.CAMERA_FRONT
 				: UniformTable.CAMERA_BACK;
 		return host.cameraOwner() == null || failed || binding == null ||
 				!sampler.equals(binding.sampler()) ||
 				!seen && listener != null && !listener.hasPermission();
+	}
+
+	private void takeExposures(boolean last) {
+		waiting = listener.takeExposures(last, (stamp, seconds, iso) ->
+				exposures.add(new float[]{seconds, iso}, stamp));
 	}
 
 	private void takeBackWarning() {
@@ -132,6 +154,8 @@ final class CameraSource implements Counted {
 	// Under a pause: opens it for one picture, where it has none yet.
 	void awaitPicture() {
 		if (coming()) {
+			// Asked in each frame until it is there.
+			patience = wanted ? patience : PATIENCE;
 			wanted = true;
 			rest();
 		}
@@ -221,6 +245,8 @@ final class CameraSource implements Counted {
 	private void close() {
 		open = false;
 		if (listener != null) {
+			// Its picture may stay in the texture.
+			takeExposures(true);
 			listener.unregister();
 			listener = null;
 		}

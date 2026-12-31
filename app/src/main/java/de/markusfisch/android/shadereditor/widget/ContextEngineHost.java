@@ -42,7 +42,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.EngineHost;
 import de.markusfisch.android.shadereditor.opengl.ThumbnailCut;
+import de.markusfisch.android.shadereditor.opengl.Weather;
 import de.markusfisch.android.shadereditor.service.NotificationService;
+import de.markusfisch.android.shadereditor.weather.WeatherKeeper;
 
 final class ContextEngineHost implements EngineHost {
 	private static final String PLAYBACK = "playback";
@@ -311,6 +313,12 @@ final class ContextEngineHost implements EngineHost {
 		}
 		NotificationService.requirePermissions(context);
 		return true;
+	}
+
+	@NonNull
+	@Override
+	public Weather weather() {
+		return WeatherKeeper.of(context());
 	}
 
 	@Nullable

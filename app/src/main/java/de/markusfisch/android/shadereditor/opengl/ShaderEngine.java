@@ -1508,7 +1508,8 @@ public final class ShaderEngine {
 							reads.contains(Change.TOUCH);
 			again |= look.isBusy();
 			long next = Math.min(nextLook(build, now),
-					Change.next(reads, now, frame.time, wall, speed));
+					Math.min(sources.next(now, wall),
+							Change.next(reads, now, frame.time, wall, speed)));
 			if (!again) {
 				sameUntil = next;
 				again = build.owes();
