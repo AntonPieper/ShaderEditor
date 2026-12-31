@@ -403,11 +403,11 @@ public final class SoundPlayer {
 
 	private void silence(@NonNull Loss why) {
 		synchronized (this) {
+			givenUp = true;
 			if (!audible) {
 				return;
 			}
 			audible = false;
-			givenUp = true;
 			changed();
 		}
 		silenced.accept(why);

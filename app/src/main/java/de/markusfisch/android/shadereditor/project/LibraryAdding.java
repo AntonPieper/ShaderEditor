@@ -516,7 +516,7 @@ public final class LibraryAdding {
 					throw new Refused(older.isEmpty()
 							? Said.of(Said.Kind.COPY_LACKS, path.toString(),
 									folder)
-							: Said.of(HalfUpdate.waits(files,
+							: Said.of(HalfUpdate.isIn(files,
 									ProjectPath.of(into.lib() + "/" + folder))
 									? Said.Kind.COPY_WAITS
 									: Said.Kind.COPY_OLDER, path.toString(),

@@ -11,6 +11,8 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.io.File;
 import java.io.IOException;
@@ -317,6 +319,29 @@ public class AddingLibraryTest {
 		add(glow(2), "glow.glsl");
 		assertTrue(why, why.contains("Continue update"));
 		assertFalse(why, why.contains("Look for an update"));
+	}
+
+	// An update cut off while it was written has its log only, and the
+	// folder's button goes on with it.
+	@Test
+	public void aCopyWhoseUpdateWasCutOffNamesTheButtonThatStandsThere()
+			throws Exception {
+		ProjectPath copy = ProjectPath.of("lib/glow");
+		assertTrue(new File(root, copy.toString()).mkdirs());
+		disk.write(copy + "/bright.frag", "// mine\n" + SHADER);
+		disk.write("shader-project.json",
+				"{\"libraries\": {\"glow\": \"mira/glow@1\"}}");
+		disk.restart();
+		disk.project.load(main, ProjectStore.UNKNOWN,
+				problem -> disk.project.show(main));
+		disk.settle();
+		ReflectionHelpers.callInstanceMethod(disk.updating(
+				new DirectoryProjectFiles(root), false).updates(), "write",
+				ClassParameter.from(ProjectPath.class, copy),
+				ClassParameter.from(String.class, "log"),
+				ClassParameter.from(byte[].class, new byte[]{1}));
+		add(glow(2), "glow.glsl");
+		assertTrue(why, why.contains("Continue update"));
 	}
 
 	private void add(LibraryAdding.Source source, String chosen) {

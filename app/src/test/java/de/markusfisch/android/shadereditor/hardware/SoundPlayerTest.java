@@ -403,6 +403,22 @@ public class SoundPlayerTest {
 		speaker.take.release(100);
 	}
 
+	// The track is muted even where Stop came first, so Play needs a new one.
+	@Test
+	public void lostWhileItFadesAfterStopItOpensAnother() {
+		start();
+		play(4);
+		player.setAudible(false);
+		speaker.lost.accept(Loss.APP);
+		player.setAudible(true);
+		for (int i = 0; i < 20 && speaker.opened.get() < 2; ++i) {
+			speaker.step();
+		}
+		assertEquals(2, speaker.opened.get());
+		player.end();
+		speaker.take.release(100);
+	}
+
 	@Test
 	public void withoutALoudspeakerItIsSilentAndSaysSo() {
 		speaker.free = false;
