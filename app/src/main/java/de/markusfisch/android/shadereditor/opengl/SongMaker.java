@@ -20,8 +20,7 @@ import de.markusfisch.android.shadereditor.project.Said;
 // has room, never the whole of it. A decoder that is late leaves a gap, and
 // the song goes on after it.
 final class SongMaker extends BlockMaker {
-	static final int MOST_MINUTES = 15;
-	private static final double MOST_MICROS = MOST_MINUTES * 60e6;
+	private static final double MOST_MICROS = Song.MOST_MINUTES * 60e6;
 	private static final int BLOCK = SoundPlayer.BLOCK;
 	// A decoder needs some of what is before a place to be right there.
 	private static final long BEFORE_MICROS = 100000;
@@ -176,7 +175,7 @@ final class SongMaker extends BlockMaker {
 	@NonNull
 	private Said tooLong() {
 		return Said.of(Said.Kind.SONG_LONG, path.toString(),
-				"" + MOST_MINUTES);
+				"" + Song.MOST_MINUTES);
 	}
 
 	private void rest() {

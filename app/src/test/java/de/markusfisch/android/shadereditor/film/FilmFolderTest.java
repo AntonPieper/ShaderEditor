@@ -26,7 +26,7 @@ import de.markusfisch.android.shadereditor.BuildConfig;
 public class FilmFolderTest {
 	private final Context app = RuntimeEnvironment.getApplication();
 	private final FilmFolder folder =
-			FilmFolder.in(app.getFilesDir(), "Waves", 1);
+			FilmFolder.in(app.getFilesDir(), "Waves.mp4", 1);
 
 	@Before
 	public void make() throws IOException {
