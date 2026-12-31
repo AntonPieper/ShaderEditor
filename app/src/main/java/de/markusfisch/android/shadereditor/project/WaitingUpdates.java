@@ -323,7 +323,9 @@ public final class WaitingUpdates implements FileTexts.Kept {
 			String file = HalfUpdate.file(path);
 			try {
 				Draft is = updates.draft(copy, file);
-				if (is == null) {
+				if (is == null || updates.read(copy, LOG) != null) {
+					// What an update writes was read by it: what is typed
+					// since is for the library's file, OpenProject.carry.
 					return new Refused(Refusal.ABSENT,
 							Said.of(Said.Kind.IS_GONE));
 				} else if (!ProjectFiles.revision(is.merged())
