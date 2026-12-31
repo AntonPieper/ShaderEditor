@@ -48,6 +48,11 @@ public class WallpaperBehindTest {
 		protected static boolean isActive(Context context) {
 			return ours;
 		}
+
+		@Implementation
+		protected static boolean isAtHome(Context context) {
+			return ours;
+		}
 	}
 
 	private static final String CONTROL = "#pragma se control min=0 max=1\n" +
