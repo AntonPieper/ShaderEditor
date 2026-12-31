@@ -140,6 +140,10 @@ public class WallpaperGoesOnTest {
 		public void saveRuntime() {
 		}
 
+		@Override
+		public void onShaderSet(@NonNull String shader) {
+		}
+
 		Given load() {
 			int before = view.given.size();
 			assertTrue(loader.load());
