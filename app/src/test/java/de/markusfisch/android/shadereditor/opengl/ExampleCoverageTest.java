@@ -49,7 +49,7 @@ public class ExampleCoverageTest {
 				+ "and the great Life come next");
 		EXEMPT.put("windowMoved", "as windowOrigin");
 		EXEMPT.put("utcOffset", "the Moon of pocket-shaders reads it");
-		EXEMPT.put("wallpaperMode", "for buttons a wallpaperMode cannot use, which "
+		EXEMPT.put("wallpaperMode", "for buttons a wallpaper cannot use, which "
 				+ "no example draws yet");
 	}
 

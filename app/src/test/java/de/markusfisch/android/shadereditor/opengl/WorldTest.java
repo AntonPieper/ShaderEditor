@@ -444,8 +444,8 @@ public class WorldTest {
 				}
 				case "main.frag" -> {
 					step(draw, cells);
-					var windowOrigin = draw.uniforms().get("windowOrigin");
-					var windowMoved = draw.uniforms().get("windowMoved");
+					var origin = draw.uniforms().get("windowOrigin");
+					var moved = draw.uniforms().get("windowMoved");
 					if (x >= 0) {
 						assertEquals(origin[0] - x, moved[0], 0);
 						assertEquals(origin[1] - y, moved[1], 0);
@@ -481,13 +481,13 @@ public class WorldTest {
 		// New land, by its place in the world alone.
 		private void land(@NonNull GlTexture2D into, @NonNull Draw draw,
 				@NonNull Large of) {
-			var windowOrigin = draw.uniforms().get("windowOrigin");
+			var origin = draw.uniforms().get("windowOrigin");
 			paint(into, (x, y, c) -> WorldTest.land(x + (int) origin[0],
 					y + (int) origin[1], c, of.seed, of.format));
 		}
 
 		private void step(@NonNull Draw draw, @NonNull Large of) {
-			var windowOrigin = draw.uniforms().get("windowOrigin");
+			var origin = draw.uniforms().get("windowOrigin");
 			move(of.cellX((int) origin[0]), of.cellY((int) origin[1]));
 		}
 
