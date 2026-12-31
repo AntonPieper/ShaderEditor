@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What of a photo can be changed before it goes into a shader. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/photo_choices"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:orientation="vertical">
+
+	<de.markusfisch.android.shadereditor.widget.Choices
+		android:id="@+id/photo_kind"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="@dimen/se_margin_sheet"
+		android:layout_marginTop="8dp"
+		app:selectionRequired="true"
+		app:singleSelection="true">
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/photo_flat"
+			style="?attr/materialButtonOutlinedStyle"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_weight="1"
+			android:ellipsize="none"
+			android:paddingHorizontal="4dp"
+			android:text="@string/photo_flat"
+			app:iconGravity="textStart" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/photo_around"
+			style="?attr/materialButtonOutlinedStyle"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_weight="1"
+			android:ellipsize="none"
+			android:paddingHorizontal="4dp"
+			android:text="@string/photo_around"
+			app:iconGravity="textStart" />
+	</de.markusfisch.android.shadereditor.widget.Choices>
+
+	<LinearLayout
+		android:id="@+id/photo_crop"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:background="?attr/selectableItemBackground"
+		android:clickable="true"
+		android:focusable="true"
+		android:gravity="center_vertical"
+		android:minHeight="@dimen/se_row_height"
+		android:orientation="horizontal"
+		android:paddingHorizontal="@dimen/se_margin_sheet">
+
+		<ImageView
+			android:layout_width="24dp"
+			android:layout_height="24dp"
+			android:importantForAccessibility="no"
+			app:srcCompat="@drawable/ic_crop"
+			app:tint="?attr/colorOnSurfaceVariant" />
+
+		<TextView
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="@dimen/se_margin_screen"
+			android:layout_weight="1"
+			android:text="@string/photo_crop"
+			android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+		<TextView
+			android:id="@+id/photo_cropped"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="8dp"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant" />
+
+		<ImageView
+			android:layout_width="24dp"
+			android:layout_height="24dp"
+			android:layout_marginStart="8dp"
+			android:importantForAccessibility="no"
+			app:srcCompat="@drawable/ic_chevron_right"
+			app:tint="?attr/colorOnSurfaceVariant" />
+	</LinearLayout>
+
+	<LinearLayout
+		android:id="@+id/photo_sampling"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:background="?attr/selectableItemBackground"
+		android:clickable="true"
+		android:focusable="true"
+		android:gravity="center_vertical"
+		android:minHeight="@dimen/se_row_height"
+		android:orientation="horizontal"
+		android:paddingHorizontal="@dimen/se_margin_sheet">
+
+		<ImageView
+			android:layout_width="24dp"
+			android:layout_height="24dp"
+			android:importantForAccessibility="no"
+			app:srcCompat="@drawable/ic_tune"
+			app:tint="?attr/colorOnSurfaceVariant" />
+
+		<TextView
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="@dimen/se_margin_screen"
+			android:layout_weight="1"
+			android:text="@string/photo_sampling"
+			android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+		<ImageView
+			android:layout_width="24dp"
+			android:layout_height="24dp"
+			android:layout_marginStart="8dp"
+			android:importantForAccessibility="no"
+			app:srcCompat="@drawable/ic_chevron_right"
+			app:tint="?attr/colorOnSurfaceVariant" />
+	</LinearLayout>
+
+	<com.google.android.material.textfield.TextInputLayout
+		android:id="@+id/photo_name_layout"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="@dimen/se_margin_sheet"
+		android:hint="@string/photo_name">
+
+		<com.google.android.material.textfield.TextInputEditText
+			android:id="@+id/photo_name"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:imeOptions="actionDone|flagNoExtractUi"
+			android:importantForAutofill="no"
+			android:inputType="textNoSuggestions|textVisiblePassword"
+			android:maxLines="1" />
+	</com.google.android.material.textfield.TextInputLayout>
+
+	<com.google.android.material.textfield.TextInputLayout
+		android:id="@+id/photo_size_layout"
+		style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="@dimen/se_margin_sheet"
+		android:layout_marginTop="12dp"
+		android:hint="@string/photo_size">
+
+		<com.google.android.material.textfield.MaterialAutoCompleteTextView
+			android:id="@+id/photo_size"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:inputType="none"
+			android:saveEnabled="false" />
+	</com.google.android.material.textfield.TextInputLayout>
+
+	<TextView
+		android:id="@+id/photo_note"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="@dimen/se_margin_sheet"
+		android:layout_marginTop="12dp"
+		android:accessibilityLiveRegion="polite"
+		android:drawablePadding="12dp"
+		android:textAppearance="?attr/textAppearanceBodyMedium"
+		app:drawableStartCompat="@drawable/ic_warning"
+		app:drawableTint="@color/se_warning" />
+</LinearLayout>

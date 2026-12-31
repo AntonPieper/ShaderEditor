@@ -2284,4 +2284,52 @@
 		<item quantity="many">%d конфліктів</item>
 		<item quantity="other">%d конфлікту</item>
 	</plurals>
+	<string name="from_phone">З телефону</string>
+	<string name="photo_add">Додати зображення</string>
+	<string name="photo_loading">Зображення завантажується…</string>
+	<string name="photo_adding">Зображення додається…</string>
+	<string name="photo_crop">Обрізати</string>
+	<string name="photo_whole">Усе зображення</string>
+	<string name="photo_original">Оригінал</string>
+	<string name="photo_square">Квадрат</string>
+	<string name="photo_screen">Екран</string>
+	<string name="photo_sampling">Фільтр і краї</string>
+	<string name="photo_name">Назва в шейдері</string>
+	<string name="photo_name_taken">Назва %1$s уже використовується в шейдері</string>
+	<string name="photo_size">Розмір</string>
+	<string name="photo_full_size">Повний розмір</string>
+	<string name="photo_faces">Кубічна карта, 6 × %1$d × %1$d</string>
+	<string name="photo_becomes_png">%1$s, стане PNG</string>
+	<string name="photo_too_large">%1$s — більше, ніж приймає цей телефон. Зображення буде зменшено.</string>
+	<string name="photo_shrink">Зменшити й додати</string>
+	<string name="photo_flat">Пласке зображення</string>
+	<string name="photo_around">Довкола</string>
+	<string name="photo_no_panorama">Не повна панорама</string>
+	<string name="photo_no_panorama_says">Для «Довкола» потрібне зображення, ширина якого вдвічі більша за висоту. Це має %1$s.</string>
+	<string name="photo_crop_panorama">Обрізати до 2 : 1</string>
+	<string name="photo_one_panorama">Одна панорама</string>
+	<string name="photo_six_pictures">Шість зображень</string>
+	<string name="photo_seen">Зображення, яким його буде додано</string>
+	<string name="photo_added">Додано в рядку %1$d: %2$s %3$s</string>
+	<string name="photo_min">Менше за зображення</string>
+	<string name="photo_mag">Більше за зображення</string>
+	<string name="photo_edge_across">За лівим і правим краєм</string>
+	<string name="photo_edge_down">За верхнім і нижнім краєм</string>
+	<string-array name="photo_min_names">
+		<item>Плавно</item>
+		<item>Чіткі пікселі</item>
+		<item>Плавно, змішані mipmap</item>
+		<item>Плавно, найближчий mipmap</item>
+		<item>Чіткі пікселі, змішані mipmap</item>
+		<item>Чіткі пікселі, найближчий mipmap</item>
+	</string-array>
+	<string-array name="photo_mag_names">
+		<item>Плавно</item>
+		<item>Чіткі пікселі</item>
+	</string-array>
+	<string-array name="photo_edge_names">
+		<item>Лишається на краю</item>
+		<item>Повторюється</item>
+		<item>Віддзеркалюється</item>
+	</string-array>
 </resources>

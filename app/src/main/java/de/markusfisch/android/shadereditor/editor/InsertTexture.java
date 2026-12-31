@@ -344,6 +344,26 @@ public final class InsertTexture {
 	}
 
 	/**
+	 * The lines that read image as name, which {@link #isFree} allows, with
+	 * options in the directive; cube as {@link #ofCube}.
+	 */
+	public static Lines of(String edited, String image, boolean cube,
+			String name, String options) {
+		return new Lines("#pragma se input \"" + relative(edited, image) +
+				"\"" + (options.isEmpty() ? "" : " " + options) +
+				"\nuniform " + (cube ? "samplerCube " : "sampler2D ") + name +
+				";", name);
+	}
+
+	/**
+	 * Whether a sampler of text can be called name, a word of GLSL: it is
+	 * not used, or used and waiting for this.
+	 */
+	public static boolean isFree(String text, String name) {
+		return !used(text, name) || waits(text, name);
+	}
+
+	/**
 	 * statement, directive lines then a declaration of a copy of the
 	 * app, with the sampler named as {@link #name} says for text, the
 	 * file as it is: the directive and the type are kept. Not changed

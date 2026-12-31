@@ -73,7 +73,12 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 
 		View fab = view.findViewById(R.id.add_texture);
 		fab.setOnClickListener(v -> addTexture());
-		fab.setVisibility(listsApp() ? View.VISIBLE : View.GONE);
+		// A file of a folder takes a photo as it is, seen first.
+		boolean whole = FolderInputs.of(requireActivity().getIntent());
+		fab.setVisibility(listsApp() && !whole ? View.VISIBLE : View.GONE);
+		View phone = view.findViewById(R.id.from_phone);
+		phone.setOnClickListener(this::addPhoto);
+		phone.setVisibility(listsApp() && whole ? View.VISIBLE : View.GONE);
 
 		progressBar = view.findViewById(R.id.progress_bar);
 		noTexturesMessage = view.findViewById(R.id.no_textures_message);
@@ -253,6 +258,12 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 
 	public void setSamplerType(String type) {
 		samplerType = type;
+	}
+
+	protected void addPhoto(@NonNull View button) {
+		if (getActivity() instanceof AddUniformActivity activity) {
+			activity.startPickPhoto(false);
+		}
 	}
 
 	protected void addTexture() {
