@@ -19,6 +19,7 @@ import java.io.IOException;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -50,6 +51,27 @@ public class CopySaidTest extends DrawerOnScreen {
 
 		awaitSaid("Copy saved: " + example.getFolder()
 				.substring(example.getFolder().lastIndexOf('/') + 1));
+	}
+
+	// One the database still holds is copied into the library.
+	@Test
+	public void theCopyOfAShaderNotMovedIsSaid() throws IOException {
+		start();
+		Object world = ReflectionHelpers.getField(screen, "screen");
+		DataSource data = ReflectionHelpers.getField(world, "dataSource");
+		long id = data.shader.insertShader(SHADER, "Old one", null, 1f);
+		ShaderManager shaders = ReflectionHelpers.getField(world,
+				"shaderManager");
+		shaders.selectShader(id);
+		Screens.until("the shader open", () -> {
+			work();
+			return ReflectionHelpers.getField(world, "open") == shaders &&
+					shaders.can(OpenItem.Action.SAVE_COPY);
+		});
+
+		((ShaderScreen) world).saveCopy();
+
+		awaitSaid("Copy saved: Old one.frag");
 	}
 
 	@Test

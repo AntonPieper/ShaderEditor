@@ -109,6 +109,20 @@ public class SliderSpokenTest {
 		String said = said(width.getAccessibilityNodeProvider()
 				.createAccessibilityNodeInfo(0));
 		assertTrue(said, !said.contains("80%"));
+
+		// A swipe is a step, not the whole way: 5 %, on every slider.
+		for (int i = 1; i < sliders.size(); ++i) {
+			Slider slider = sliders.get(i);
+			float from = slider.getValue() / slider.getValueTo();
+			int action = from > .5f
+					? AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+					: AccessibilityNodeInfo.ACTION_SCROLL_FORWARD;
+			assertTrue(slider.getAccessibilityNodeProvider().performAction(0,
+					action, null));
+			idle();
+			assertEquals(names[i] + i, .05f, Math.abs(
+					slider.getValue() / slider.getValueTo() - from), .001f);
+		}
 	}
 
 	// What is read of a node: before Android 11 its content description,
