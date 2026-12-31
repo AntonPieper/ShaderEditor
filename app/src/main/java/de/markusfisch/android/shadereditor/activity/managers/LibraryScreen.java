@@ -3236,6 +3236,9 @@ public final class LibraryScreen implements ShaderScreen {
 									problem));
 						} else {
 							typed = false;
+							// Where ours is shown already, Android's preview does
+							// not come, and nothing else asks the sheet again.
+							frame.changed();
 							host.showWallpaper();
 						}
 					}));

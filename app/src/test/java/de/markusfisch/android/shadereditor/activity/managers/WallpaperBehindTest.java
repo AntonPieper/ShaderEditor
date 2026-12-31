@@ -196,15 +196,28 @@ public class WallpaperBehindTest {
 				.getPackageManager()).setSystemFeature(
 				PackageManager.FEATURE_LIVE_WALLPAPER, true);
 		wallpaper();
-		// As the sheet asks when it opens.
-		ShaderSheet sheet = StateWorld.field(StateWorld.field(
-				world.activity(), "frame"), "sheet");
-		sheet.content().refresh();
 		TextView button = world.activity().findViewById(R.id.sheet_wallpaper);
 		assertEquals(world.activity().getString(R.string.update_wallpaper),
 				button.getText().toString());
 		assertEquals(View.GONE, world.activity()
 				.findViewById(R.id.sheet_wallpaper_of).getVisibility());
+	}
+
+	// Set where another wallpaper is shown: Android's preview comes over
+	// the app, and ours is the wallpaper when one is back.
+	@Test
+	public void theButtonSaysItBackFromAndroidsPreview() {
+		Shown.ours = false;
+		wallpaper();
+		TextView button = world.activity().findViewById(R.id.sheet_wallpaper);
+		assertEquals(world.activity().getString(R.string.wallpaper),
+				button.getText().toString());
+		world.leave();
+		Shown.ours = true;
+		world.comeBack();
+		world.work();
+		assertEquals(world.activity().getString(R.string.update_wallpaper),
+				button.getText().toString());
 	}
 
 	private void two() throws IOException {
