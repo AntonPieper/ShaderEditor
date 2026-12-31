@@ -147,6 +147,21 @@ public class FilmingTest {
 		assertEquals(1, films.size());
 	}
 
+	// It takes a moment to close, and the turn comes meanwhile.
+	@Test
+	public void theSheetStaysClosedOverTheTurn() {
+		Screens.awaitFirstFile(controller);
+		ShaderSheet sheet = ReflectionHelpers.getField(frame, "sheet");
+		sheet.open();
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		frame.closeTop();
+		assertTrue("still goes", sheet.isOpen());
+		turn(Configuration.ORIENTATION_LANDSCAPE);
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		sheet = ReflectionHelpers.getField(frame, "sheet");
+		assertFalse(sheet.isOpen());
+	}
+
 	// As in split screen, where Android turns nothing.
 	@Test
 	public void whereNoTurnComesTheFilmBeginsAllTheSame() {
