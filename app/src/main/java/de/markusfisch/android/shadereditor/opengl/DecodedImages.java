@@ -8,10 +8,10 @@ import androidx.annotation.Nullable;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.IntBuffer;
 import java.util.HashMap;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.graphics.BitmapEditor;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
@@ -174,29 +174,16 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 		}
 		int width = bitmap.getWidth();
 		int height = bitmap.getHeight();
-		var stored = new int[width * height];
+		int[] stored;
 		try {
-			if (bitmap.getConfig() != Bitmap.Config.ARGB_8888) {
-				// From Android 8 a 16-bit PNG decodes to RGBA_F16 whatever
-				// was asked for. getPixels() rounds it to 8-bit sRGB.
-				bitmap.getPixels(stored, 0, width, 0, 0, width, height);
-				boolean little = ByteOrder.nativeOrder() ==
-						ByteOrder.LITTLE_ENDIAN;
-				for (int i = 0; i < stored.length; ++i) {
-					int rgba = Integer.rotateLeft(stored[i], 8);
-					stored[i] = little ? Integer.reverseBytes(rgba) : rgba;
-				}
-			} else if (bitmap.getRowBytes() != width * 4) {
-				problems.put(path, Said.of(Said.Kind.DECODE_NOT_RGBA8,
-						path.toString()));
-				return null;
-			} else {
-				// The bytes as stored, unlike getPixels(), which converts to
-				// sRGB. Native order keeps each pixel's bytes in place.
-				bitmap.copyPixelsToBuffer(IntBuffer.wrap(stored));
-			}
+			stored = BitmapEditor.storedPixels(bitmap);
 		} finally {
 			bitmap.recycle();
+		}
+		if (stored == null) {
+			problems.put(path, Said.of(Said.Kind.DECODE_NOT_RGBA8,
+					path.toString()));
+			return null;
 		}
 		int orientation = ImageOrientation.of(bytes);
 		var rgba = ByteBuffer.allocateDirect(stored.length * 4)
