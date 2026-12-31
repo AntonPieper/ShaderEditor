@@ -65,6 +65,7 @@ public class PresetUniformAdapterTest {
 				"moved",
 				"nightMode",
 				"notificationCount",
+				"notificationEvents[32]",
 				"offset",
 				"orientation",
 				"origin",

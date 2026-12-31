@@ -29,7 +29,8 @@ public class UnmetNamesTest {
 		for (var draw : fake.device.draws) {
 			for (var value : draw.uniforms().entrySet()) {
 				// The program that shows the picture has its own.
-				if (!value.getKey().startsWith("raw")) {
+				if (!value.getKey().startsWith("raw") &&
+						!value.getKey().startsWith("notification")) {
 					continue;
 				}
 				for (float zero : value.getValue()) {
@@ -46,8 +47,8 @@ public class UnmetNamesTest {
 					"int " + name, "vec4 " + name, "vec3 " + name + "[2]"}) {
 				assertUnmet(declared, name, "vec4 " + name + "[32]");
 			}
-			assertUnmet("float " + name + "Count", name + "Count",
-					"int " + name + "Count");
+			String count = ListWords.countOf(name);
+			assertUnmet("float " + count, count, "int " + count);
 		}
 		for (String name : ListWords.SAMPLES) {
 			for (String declared : new String[]{"float " + name,

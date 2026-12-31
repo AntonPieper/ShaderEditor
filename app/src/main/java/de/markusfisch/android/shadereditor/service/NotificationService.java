@@ -15,6 +15,8 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 
@@ -30,14 +32,14 @@ public class NotificationService extends NotificationListenerService {
 
 	@Override
 	public synchronized void onNotificationPosted(StatusBarNotification sbn) {
-		counter = getActiveNotifications().length;
 		lastNotificationTime = sbn.getPostTime();
+		list(getActiveNotifications());
 		tell();
 	}
 
 	@Override
 	public synchronized void onNotificationRemoved(StatusBarNotification sbn) {
-		counter = getActiveNotifications().length;
+		list(getActiveNotifications());
 		tell();
 	}
 
@@ -50,7 +52,28 @@ public class NotificationService extends NotificationListenerService {
 	public void onListenerDisconnected() {
 		counter = 0;
 		lastNotificationTime = null;
+		NotificationList.sync(Collections.emptyList());
 		tell();
+	}
+
+	// Also where Android 6 takes the access away: it does not disconnect.
+	@Override
+	public void onDestroy() {
+		NotificationList.sync(Collections.emptyList());
+		tell();
+		super.onDestroy();
+	}
+
+	private static void list(@NonNull StatusBarNotification[] active) {
+		counter = active.length;
+		var all = new ArrayList<NotificationList.Standing>();
+		for (var sbn : active) {
+			var notification = sbn.getNotification();
+			all.add(new NotificationList.Standing(sbn.getKey(),
+					notification.color, sbn.isOngoing(),
+					sbn.getPostTime()));
+		}
+		NotificationList.sync(all);
 	}
 
 	private static void tell() {
@@ -64,7 +87,6 @@ public class NotificationService extends NotificationListenerService {
 		StatusBarNotification[] notifications = getActiveNotifications();
 		Long lastTime;
 		synchronized (this) {
-			counter = notifications.length;
 			lastTime = lastNotificationTime;
 		}
 		for (StatusBarNotification notification : notifications) {
@@ -76,6 +98,7 @@ public class NotificationService extends NotificationListenerService {
 		synchronized (this) {
 			lastNotificationTime = lastTime;
 		}
+		list(notifications);
 		tell();
 	}
 

@@ -17,6 +17,18 @@ listens to the microphone does not ask again. What the phone plays is read
 only while such a shader is shown and the picture is not paused, stays in
 memory for the picture, and is never saved or sent anywhere.
 
+A shader can read your notifications' number and age (`notificationCount`,
+`lastNotificationTime`) and which ones come and go (`notificationEvents`),
+once you gave the app notification access. It gets of each its colour,
+whether it is ongoing, a number and the time, never a text, title, app or
+channel name. Colour and time can still hint at which app it was, and a
+screenshot or screen recording shows what the shader draws from them.
+The app itself saves, logs or sends none of it. What a shader draws from it
+can be kept with the shader (`keep=`) and goes along when you share that
+state, a picture or a film. To tell one notification
+from another the app holds Android's identifier of it in memory while it
+stands.
+
 Debug builds have Git. A token or a password you sign in with over HTTPS
 stays on the device, encrypted with a key of Android's key store and left
 out of backups. It is sent only to the host you gave it for, to clone,

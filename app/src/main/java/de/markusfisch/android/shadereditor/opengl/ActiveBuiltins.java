@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.ListWords;
 import de.markusfisch.android.shadereditor.project.Said;
 
 // The builtins the programs of a build read, with the sources they need
@@ -211,8 +212,13 @@ final class ActiveBuiltins {
 		for (int i = 0; i < passes.size(); ++i) {
 			for (var ask : passes.get(i).asks) {
 				var sensor = ask.isTouches() || !build.draws(i) ? null
-						: sources.get(new SensorList.Key(ask.what()));
-				if (sensor != null && sensor.readings.isMissing()) {
+						: sources.get(ListSource.key(ask.what()));
+				if (ListWords.NOTIFICATIONS.equals(ask.what())) {
+					if (sensor != null && sensor.readings().isMissing()) {
+						sources.point(Said.Kind.NOTIFICATIONS_OFF, ask.file(),
+								ask.line());
+					}
+				} else if (sensor != null && sensor.readings().isMissing()) {
 					sources.warn(Said.of(Said.Kind.NO_SENSOR, ask.what(),
 							ask.count()), ask.file(), ask.line());
 				}
