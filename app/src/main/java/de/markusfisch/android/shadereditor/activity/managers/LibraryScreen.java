@@ -227,6 +227,10 @@ public final class LibraryScreen implements ShaderScreen {
 	// The file made to write in, until it is shown: its text shows.
 	@Nullable
 	private String writes;
+	// The copy that is being opened, and the count of files asked with it.
+	@Nullable
+	private ProjectPath copyComing;
+	private int copyAsked;
 	// Text another app shared is being made a file.
 	private boolean shares;
 	// The file the person asked for, by key and path, until it is shown.
@@ -520,12 +524,15 @@ public final class LibraryScreen implements ShaderScreen {
 							@NonNull List<ProjectPath> copied) {
 						open.save(false);
 						files.showCopy(key, path, () -> {
+							copyComing = null;
 							// Open until its files were read again.
 							OpenProject original = moment.project();
 							holds.hold(original);
 							moment.reread(copied,
 									() -> holds.release(original));
 						});
+						copyComing = path;
+						copyAsked = files.asked();
 						shaderListManager.loadShadersAsync();
 					}
 
@@ -1312,6 +1319,11 @@ public final class LibraryScreen implements ShaderScreen {
 			libraryStart.destroy();
 		}
 		libraryAdd.destroy();
+		// A copy told of and not shown yet, with nothing asked for since:
+		// the next screen shows it.
+		if (copyComing != null && files.asked() == copyAsked) {
+			libraryAdd.added(copyComing);
+		}
 		undo.destroy();
 		keptStates.destroy();
 		looks.destroy();

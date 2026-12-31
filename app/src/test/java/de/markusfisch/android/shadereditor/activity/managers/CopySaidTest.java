@@ -17,6 +17,7 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
@@ -102,6 +103,32 @@ public class CopySaidTest extends DrawerOnScreen {
 							Projects.class, "live"), "live").get(key);
 			return library != null && copy.equals(library.running());
 		});
+		turn();
+		gate.countDown();
+
+		awaitCopyOpen();
+	}
+
+	// Nor once the screen was told of it, before its file is in the editor.
+	@Test
+	public void aTurnBeforeTheCopyToldOfIsShownStillOpensIt()
+			throws IOException {
+		start();
+		openExample();
+		Object add = libraryAdd();
+		boolean[] told = {false};
+		Object real = ReflectionHelpers.getField(add, "listener");
+		ReflectionHelpers.setField(add, "listener", Proxy.newProxyInstance(
+				getClass().getClassLoader(),
+				new Class<?>[]{LibraryAdd.Listener.class},
+				(proxy, method, args) -> {
+					told[0] |= method.getName().equals("onCopied");
+					method.setAccessible(true);
+					return method.invoke(real, args);
+				}));
+
+		ReflectionHelpers.<ShaderScreen>getField(screen, "screen").saveCopy();
+		untilHeld("the copy told of", () -> told[0]);
 		turn();
 		gate.countDown();
 
