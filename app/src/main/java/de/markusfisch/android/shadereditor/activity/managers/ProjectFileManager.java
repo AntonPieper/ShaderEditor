@@ -428,9 +428,9 @@ public final class ProjectFileManager {
 	private boolean showNow(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, boolean single, boolean tapped,
 			float quality) {
-		// A text of an update is opened only once storage says it waits.
-		if (project.document(path) == null ||
-				HalfUpdate.copyOf(path) != null) {
+		// Also a text of an update: the row asks storage whether it still
+		// waits, and what is typed in one that does not is carried on.
+		if (project.document(path) == null) {
 			return false;
 		}
 		int ask = ++asked;
@@ -1189,6 +1189,7 @@ public final class ProjectFileManager {
 		if (forGood) {
 			left.getProject().leftEditor();
 		}
+		left.getProject().left(left.getPath());
 		file = null;
 		deciding = null;
 		stale = false;

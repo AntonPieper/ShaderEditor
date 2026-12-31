@@ -278,4 +278,21 @@ public class LineMergeTest {
 		}
 		return text + "last\n" + String.join("", below) + "bottom\n";
 	}
+
+	@Test
+	public void whatIsTypedGoesIntoWhatIsThere() {
+		assertEquals("0\na\nb\nz\n",
+				LineMerge.typed("a\nb\n", "0\na\nb\n", "a\nb\nz\n"));
+		assertEquals("what is there already stays once", "0\na\nb\n",
+				LineMerge.typed("a\nb\n", "0\na\nb\n", "0\na\nb\n"));
+		String both = LineMerge.typed("a\nb\n", "a\nmine\n", "a\nits\n");
+		assertTrue(both, both.contains("its\n=======\nmine\n>>>>>>> typed"));
+		String open = "<<<<<<< 0,1\nmine\n=======\nits\n>>>>>>> 2\n";
+		assertEquals("an update given up", "0\nmine\n",
+				LineMerge.typed(open, "0\n" + open, "mine\n"));
+		assertEquals("marks that are text", "0\n" + open + "z\n",
+				LineMerge.typed(open, "0\n" + open, open + "z\n"));
+		String unknown = LineMerge.typed(null, "a\nä\n", "a\n");
+		assertTrue(unknown, unknown.contains("=======\nä\n>>>>>>> typed"));
+	}
 }

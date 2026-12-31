@@ -409,6 +409,11 @@ public final class OpenProject {
 	private int moves;
 	private boolean pending;
 	private boolean closed;
+	// The copies whose update is over: what is typed in its texts still goes
+	// into the library's files.
+	private final Set<ProjectPath> over = new HashSet<>();
+	// What was carried there last, by those files.
+	private final Map<ProjectPath, Carried> carried = new HashMap<>();
 	// Counts the changes of text and of what runs, and the choices of what
 	// runs alone; a result asked for before is stale.
 	// Read on the worker too, by a reading that stops once it moved on.
@@ -1076,14 +1081,211 @@ public final class OpenProject {
 		});
 	}
 
-	/** The update of copy is over: its texts leave every row. */
+	/** An update of copy waits, or is about to be written. */
+	public void startUpdate(ProjectPath copy) {
+		over.remove(copy);
+		carried.keySet().removeAll(carriedIn(copy).keySet());
+	}
+
+	private Map<ProjectPath, Carried> carriedIn(ProjectPath copy) {
+		Map<ProjectPath, Carried> in = new HashMap<>();
+		for (Map.Entry<ProjectPath, Carried> one : carried.entrySet()) {
+			if (one.getKey().toString().startsWith(copy + "/")) {
+				in.put(one.getKey(), one.getValue());
+			}
+		}
+		return in;
+	}
+
+	/**
+	 * The update of copy is over: its texts leave every row, and what is
+	 * typed in them and not saved goes into the library's files.
+	 */
 	public void forgetUpdate(ProjectPath copy) {
+		over.add(copy);
+		for (ProjectPath path : unsaved()) {
+			if (copy.equals(HalfUpdate.copyOf(path))) {
+				carry(path);
+			}
+		}
 		openedFiles.follow(new Journal.Move(HalfUpdate.folder(copy), null));
 		keepSelection(false);
 		// Said even where nothing looks different: the rows ask storage
 		// which texts still wait.
 		announced = null;
 		changed();
+	}
+
+	// The text typed for an update, the library's file with it, and that file
+	// before.
+	private record Carried(ProjectPath text, Text typed, Text before,
+			Text after) {
+	}
+
+	/**
+	 * What is typed in text, of an update that is over, and not saved goes
+	 * into the library's file, as one edit of it; now where both are in
+	 * memory.
+	 */
+	public void carry(ProjectPath text) {
+		FileRecord from = records.get(text);
+		if (from == null || !from.edited()) {
+			return;
+		}
+		ProjectPath to = HalfUpdate.target(text);
+		if (from.document() != null && from.side().text() != null &&
+				loaded(to) != null) {
+			carry(from, loaded(to), from.side().text());
+			return;
+		}
+		load(text, ProjectStore.UNKNOWN, unopened -> {
+			if (loaded(text) == null) {
+				return;
+			}
+			Runnable kept = keep(text);
+			load(to, ProjectStore.UNKNOWN, problem -> {
+				FileRecord typed = loaded(text);
+				String of = typed.side().read();
+				Text known = typed.side().text();
+				Runnable keptTo = loaded(to) != null ? keep(to) : null;
+				worker.execute(() -> {
+					Text base = known != null ? known : texts.base(text, of);
+					main.execute(() -> {
+						// Else the file is gone, and the text stays unsaved.
+						if (keptTo != null) {
+							carry(typed, loaded(to), base);
+							keptTo.run();
+						}
+						kept.run();
+					});
+				});
+			});
+		});
+	}
+
+	private void carry(FileRecord from, FileRecord to, Text base) {
+		Document document = from.document();
+		if (!document.isModified()) {
+			// Carried by another call meanwhile.
+			return;
+		}
+		Text typed = document.text();
+		Text before = to.document().text();
+		String after = LineMerge.typed(base != null ? base.toString() : null,
+				typed.toString(), before.toString());
+		edit(to.document(), after);
+		if (after.contentEquals(typed.toString())) {
+			// Typing goes on where it was.
+			to.document().select(document.selection().anchor(),
+					document.selection().head());
+		}
+		Carried last = carried.get(to.path);
+		carried.put(to.path, new Carried(from.path, typed,
+				last != null && last.after().toString().equals(
+						before.toString()) ? last.before() : before,
+				to.document().text()));
+		// Its journal is there before the other goes.
+		flush(to);
+		from.given();
+		flush(from);
+		changed();
+	}
+
+	// As one step, of what differs alone.
+	private static void edit(Document document, String text) {
+		String is = document.text().toString();
+		int most = Math.min(is.length(), text.length());
+		int start = 0;
+		while (start < most && is.charAt(start) == text.charAt(start)) {
+			++start;
+		}
+		int end = 0;
+		while (end < most - start && is.charAt(is.length() - 1 - end) ==
+				text.charAt(text.length() - 1 - end)) {
+			++end;
+		}
+		if (start + end < Math.max(is.length(), text.length())) {
+			document.replace(start, is.length() - end, Text.of(
+					text.substring(start, text.length() - end)));
+		}
+	}
+
+	/** What {@link #takeBack} took out of the library's files. */
+	public interface TakenBack {
+		/** The update waits again: it goes to the texts that wait. */
+		void waits();
+
+		/** The update stays: it is in the library's files again. */
+		void stays();
+	}
+
+	/**
+	 * Take what was carried into the files of copy, and not edited since, out
+	 * of them, so that its update can be undone.
+	 */
+	public void takeBack(ProjectPath copy, Callback<TakenBack> done) {
+		Map<ProjectPath, Carried> taken = carriedIn(copy);
+		each(new ArrayList<>(taken.keySet()), path -> {
+			Document document = document(path);
+			Carried one = taken.get(path);
+			if (document != null && document.text().toString().equals(
+					one.after().toString())) {
+				edit(document, one.before().toString());
+			} else {
+				taken.remove(path);
+			}
+		}, () -> done.done(new TakenBack() {
+			@Override
+			public void waits() {
+				startUpdate(copy);
+				Map<ProjectPath, Text> texts = new HashMap<>();
+				for (Carried one : taken.values()) {
+					texts.put(one.text(), one.typed());
+				}
+				each(new ArrayList<>(texts.keySet()), path -> {
+					if (document(path) != null) {
+						edit(document(path), texts.get(path).toString());
+						save(path, saved -> {
+						});
+					}
+				}, () -> {
+				});
+			}
+
+			@Override
+			public void stays() {
+				each(new ArrayList<>(taken.keySet()), path -> {
+					Carried one = taken.get(path);
+					if (document(path) != null && document(path).text()
+							.toString().equals(one.before().toString())) {
+						edit(document(path), one.after().toString());
+					}
+				}, () -> {
+				});
+			}
+		}));
+	}
+
+	// work with each of paths while its document is in memory, if it can be.
+	private void each(List<ProjectPath> paths, Callback<ProjectPath> work,
+			Runnable done) {
+		if (paths.isEmpty()) {
+			done.run();
+			return;
+		}
+		ProjectPath path = paths.remove(0);
+		load(path, ProjectStore.UNKNOWN, problem -> {
+			work.done(path);
+			each(paths, work, done);
+		});
+	}
+
+	/** The editor leaves path, or its screen ends. */
+	public void left(ProjectPath path) {
+		ProjectPath copy = HalfUpdate.copyOf(path);
+		if (copy != null && over.contains(copy)) {
+			carry(path);
+		}
 	}
 
 	/**
@@ -1592,6 +1794,10 @@ public final class OpenProject {
 
 	private void reload(ProjectPath path, boolean expect, String seen,
 			boolean merge, Callback<Said> done) {
+		// It is written for an update that waits.
+		if (HalfUpdate.copyOf(path) != null) {
+			startUpdate(HalfUpdate.copyOf(path));
+		}
 		FileRecord record = record(path);
 		if (record.document() == null && record.edited()) {
 			// The user consents to losing the unsaved text as the journal has it:

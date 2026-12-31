@@ -775,6 +775,9 @@ final class UpdatingLibrary {
 		UpdateLog[] log = {null};
 		boolean[] half = {false};
 		boolean[] names = {false};
+		if (asker != null) {
+			project.startUpdate(copy);
+		}
 		host.change(key, store -> {
 			try {
 				begins.run(store);
@@ -1231,8 +1234,11 @@ final class UpdatingLibrary {
 					notPutBack(key, copy, log, problem);
 					return;
 				}
-				read(project, copy, log.target(), (texts, changed) -> {
+				// What was typed as it was written is no change of its files.
+				project.takeBack(copy, typed -> read(project, copy,
+						log.target(), (texts, changed) -> {
 					if (changed != null) {
+						typed.stays();
 						notPutBack(key, copy, log, changed);
 						host.release(project);
 						return;
@@ -1241,15 +1247,17 @@ final class UpdatingLibrary {
 						@Override
 						public void done(@NonNull UpdateLog back,
 								@Nullable Said why) {
+							typed.waits();
 							told(key, copy, back, why);
 						}
 
 						@Override
 						public void failed(@NonNull Said why, boolean half) {
+							typed.stays();
 							notPutBack(key, copy, log, why);
 						}
 					}, null);
-				});
+				}));
 			});
 		};
 	}

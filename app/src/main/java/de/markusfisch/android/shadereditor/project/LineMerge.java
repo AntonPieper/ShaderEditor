@@ -11,6 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.editor.Conflicts;
+import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 
 /**
@@ -141,6 +142,39 @@ final class LineMerge {
 						StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1));
 		return joined == null ? null
 				: joined.getBytes(StandardCharsets.ISO_8859_1);
+	}
+
+	/**
+	 * mine, typed over base, in there: with marks round what both changed, or
+	 * where base is null round all that differs. mine where too much does. Of
+	 * conflicts that there has not, as those of an update given up, both have
+	 * the user's side.
+	 */
+	static String typed(String base, String mine, String there) {
+		byte[] ours = there.getBytes(StandardCharsets.UTF_8);
+		byte[] both = null;
+		if (base != null) {
+			both = merge(base.getBytes(StandardCharsets.UTF_8), ours,
+					mine.getBytes(StandardCharsets.UTF_8));
+		}
+		if (both == null) {
+			String typed = yours(mine);
+			both = base != null
+					? marked(yours(base).getBytes(StandardCharsets.UTF_8), ours,
+							typed.getBytes(StandardCharsets.UTF_8), "typed")
+					: apart(ours, typed.getBytes(StandardCharsets.UTF_8),
+							"typed");
+		}
+		return both != null ? new String(both, StandardCharsets.UTF_8) : mine;
+	}
+
+	private static String yours(String text) {
+		Document decided = new Document(Text.of(text));
+		Conflicts open = Conflicts.of(decided.text());
+		if (open.count() > 0) {
+			open.decide(decided, 0, open.count(), Conflicts.Side.OURS, false);
+		}
+		return decided.text().toString();
 	}
 
 	/**

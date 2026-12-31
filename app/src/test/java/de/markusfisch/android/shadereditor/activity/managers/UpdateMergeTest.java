@@ -33,17 +33,20 @@ import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.util.concurrent.Callable;
 import java.util.concurrent.Executor;
 import java.util.concurrent.CountDownLatch;
 import java.time.Duration;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -51,6 +54,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import de.markusfisch.android.shadereditor.R;
@@ -359,10 +363,424 @@ public class UpdateMergeTest {
 		assertTrue(row().contains(now));
 	}
 
+	// All is decided and Update is pressed, the text that waited in the
+	// editor or left for main.frag.
+	private void update(boolean stays) throws IOException {
+		runsTheLibrary();
+		decide();
+		press(R.id.merge_bar_theirs);
+		rest();
+		if (!stays) {
+			files().switchTo(ProjectPath.of("Sun/main.frag"));
+			shows("Sun/main.frag");
+			rest();
+		}
+		compare();
+		untilSheet("Update");
+		button(R.id.library_apply).performClick();
+	}
+
+	// The next task of the main thread alone, once there is one.
+	private static void step() {
+		var main = shadowOf(Looper.getMainLooper());
+		for (long end = System.nanoTime() + 20_000_000_000L; main.isIdle(); ) {
+			assertTrue("nothing comes", System.nanoTime() < end);
+			Thread.yield();
+		}
+		main.runOneTask();
+	}
+
+	private static void stepUntil(String what, Callable<Boolean> is)
+			throws Exception {
+		for (long end = System.nanoTime() + 20_000_000_000L; !is.call(); ) {
+			assertTrue(what, System.nanoTime() < end);
+			step();
+		}
+	}
+
+	// Until the update has written its file, which the editor does not know.
+	private void untilWritten() throws Exception {
+		stepUntil("not written", () -> !read(FILE).equals(MINE));
+		assertFalse(shown(FILE));
+	}
+
+	// A line before each of the first tasks of the main thread and then before
+	// some, as each line brings tasks of its own, until the library's file is
+	// in the editor.
+	private int typeUntilItIsOver() {
+		int typed = 0;
+		long end = System.nanoTime() + 20_000_000_000L;
+		for (int task = 0; !shown(FILE); ++task) {
+			assertTrue("not shown", System.nanoTime() < end);
+			if (shown(HIDDEN) && (task < 20 || task % 20 == 0)) {
+				typeLine(typed++);
+			}
+			step();
+		}
+		typeLine(typed++);
+		return typed;
+	}
+
+	private void typeLine(int number) {
+		code().getDocument().replace(0, 0, Text.of("// typed " + number +
+				"\n"));
+	}
+
+	private boolean shown(String path) {
+		return files().file() != null &&
+				files().file().getPath().toString().equals(path);
+	}
+
+	private String inEditor() {
+		return code().getDocument().text().toString();
+	}
+
+	private static void assertTyped(int typed, String text) {
+		for (int i = 0; i < typed; ++i) {
+			assertEquals("line " + i + " of " + typed + " in " + text, 1,
+					(text + "\n").split("// typed " + i + "\n", -1).length - 1);
+		}
+	}
+
+	private void undoUpdate() {
+		Screens.until("the message", () -> screen.get().findViewById(
+				com.google.android.material.R.id.snackbar_action) != null);
+		press(com.google.android.material.R.id.snackbar_action);
+		until("it waits again", UpdateMergeTest::waits);
+		rest();
+	}
+
+	// The text that waited was the editor's until the update was over: what
+	// was typed in it was unsaved text of a file that is gone.
+	@Test
+	public void whatIsTypedWhileAnUpdateIsWrittenIsInTheLibrarysFile()
+			throws Exception {
+		update(true);
+		untilWritten();
+		int typed = typeUntilItIsOver();
+		rest();
+
+		assertTrue(typed > 1);
+		assertEquals(FILE, files().file().getPath().toString());
+		assertTyped(typed, inEditor());
+		assertFalse(inEditor().contains("<<<<<<<"));
+		assertFalse(inEditor().contains("return 0.5;"));
+		OpenProject project = files().file().getProject();
+		assertFalse(project.unsaved().contains(ProjectPath.of(HIDDEN)));
+		assertTrue(project.conflicts().isEmpty());
+		assertFalse(ask(store -> waits(store)));
+		assertFalse(row().contains(HIDDEN));
+	}
+
+	@Test
+	public void undoOfTheUpdateTakesWhatWasTypedBackToTheTextThatWaits()
+			throws Exception {
+		update(true);
+		untilWritten();
+		typeLine(0);
+		shows(FILE);
+		rest();
+		assertTyped(1, inEditor());
+		undoUpdate();
+
+		assertEquals(MINE, read(FILE));
+		assertTyped(1, draft());
+		assertTrue(files().file().getProject().unsaved().isEmpty());
+
+		// And the next, right after.
+		files().open(files().key(), ProjectPath.of(HIDDEN), false);
+		shows(HIDDEN);
+		compare();
+		untilSheet("Update");
+		button(R.id.library_apply).performClick();
+		untilWritten();
+		typeLine(1);
+		shows(FILE);
+		rest();
+		assertTyped(2, inEditor());
+	}
+
+	// Edited since, it is the person's: the update's Undo says so, and all
+	// that was typed stays.
+	@Test
+	public void undoOfTheUpdateLeavesWhatWasTypedSince() throws Exception {
+		update(true);
+		untilWritten();
+		typeLine(0);
+		shows(FILE);
+		rest();
+		typeLine(1);
+		press(com.google.android.material.R.id.snackbar_action);
+		rest();
+
+		assertFalse(ask(store -> waits(store)));
+		assertTyped(2, inEditor());
+	}
+
+	@Test
+	public void whatWasTypedHasItsOwnUndo() throws Exception {
+		update(true);
+		untilWritten();
+		typeLine(0);
+		shows(FILE);
+		rest();
+		assertTyped(1, inEditor());
+		code().getDocument().undo();
+		assertFalse(inEditor().contains("typed"));
+		assertFalse(inEditor().contains("return 0.5;"));
+	}
+
+	// The tab of the text is tapped while the update is written.
+	@Test
+	public void whatIsTypedAfterATapOnTheTabIsInTheLibrarysFile()
+			throws Exception {
+		update(false);
+		untilWritten();
+		files().switchTo(ProjectPath.of(HIDDEN));
+		int typed = typeUntilItIsOver();
+		rest();
+
+		assertTyped(typed, inEditor());
+		assertFalse(files().file().getProject().unsaved().contains(
+				ProjectPath.of(HIDDEN)));
+	}
+
+	@Test
+	public void aTurnWhileAnUpdateIsWrittenKeepsWhatIsTyped()
+			throws Exception {
+		update(true);
+		untilWritten();
+		typeLine(0);
+		screen.recreate();
+		until("it is over", store -> !waits(store));
+		assertTheLibrarysFile();
+		rest();
+		files().open(files().key(), ProjectPath.of(FILE), false);
+		shows(FILE);
+
+		assertTyped(1, inEditor());
+	}
+
+	// Before the update is written it was not shown what it would write.
+	@Test
+	public void whatIsTypedBeforeAnUpdateIsWrittenIsAskedAbout()
+			throws Exception {
+		update(true);
+		typeLine(0);
+		rest();
+
+		assertTrue(ask(store -> waits(store)));
+		assertEquals(MINE, read(FILE));
+		assertTyped(1, draft());
+		untilSheet("Update");
+		button(R.id.library_apply).performClick();
+		shows(FILE);
+		rest();
+		assertTyped(1, inEditor());
+	}
+
+	// As a process leaves it that ended with the update, before what was
+	// typed was carried on.
+	@Test
+	public void whatAnEndedProcessLeftIsInTheLibrarysFile()
+			throws Exception {
+		runsTheLibrary();
+		decide();
+		press(R.id.merge_bar_theirs);
+		rest();
+		String decided = draft();
+		typeLine(0);
+		files().file().getProject().persist();
+		write(FILE, decided);
+		try (Stream<Path> all = Files.walk(RuntimeEnvironment
+				.getApplication().getFilesDir().getParentFile().toPath())) {
+			for (Path file : (Iterable<Path>) all.filter(one ->
+					one.getParent().endsWith("noise/.shadereditor-update"))
+					::iterator) {
+				Files.delete(file);
+			}
+		}
+		restart();
+		Screens.until("the file", () -> files() != null &&
+				files().file() != null);
+		files().open(files().key(), ProjectPath.of(FILE), false);
+		shows(FILE);
+		rest();
+
+		assertFalse(inEditor().contains("<<<<<<<"));
+		assertTyped(1, inEditor());
+		assertFalse(files().file().getProject().unsaved().contains(
+				ProjectPath.of(HIDDEN)));
+	}
+
+	@Test
+	public void theTabOfATextThatWaitsAnswersWhileTheQueueIsBusy()
+			throws Exception {
+		runsTheLibrary();
+		decide();
+		files().switchTo(ProjectPath.of("Sun/main.frag"));
+		shows("Sun/main.frag");
+		rest();
+		var held = new CountDownLatch(1);
+		ReflectionHelpers.<Executor>getStaticField(Projects.class, "QUEUE")
+				.execute(() -> {
+					try {
+						held.await();
+					} catch (InterruptedException e) {
+						Thread.currentThread().interrupt();
+					}
+				});
+		try {
+			files().switchTo(ProjectPath.of(HIDDEN));
+			shows(HIDDEN);
+		} finally {
+			held.countDown();
+		}
+		rest();
+		assertEquals(HIDDEN, files().file().getPath().toString());
+	}
+
+	@Test
+	public void whatIsTypedInTwoTextsIsInBothFiles() throws Exception {
+		String second = "Sun/lib/noise/more.glsl";
+		String waiting = "Sun/lib/noise/.shadereditor-update/more.glsl";
+		write(second, "float b;\nfloat mine;\nfloat y;\n");
+		ownLibrary();
+		button(R.id.library_both).performClick();
+		untilSheet("Decide");
+		button(R.id.library_apply).performClick();
+		// The first by name.
+		shows(waiting);
+		Screens.until("the bar", this::bar);
+		press(R.id.merge_bar_both);
+		rest();
+		press(R.id.merge_bar_next);
+		shows(HIDDEN);
+		Screens.until("the bar", this::bar);
+		press(R.id.merge_bar_both);
+		rest();
+		press(R.id.merge_bar_next);
+		untilSheet("Merge");
+		String before = read(FILE);
+		button(R.id.library_apply).performClick();
+		stepUntil("not written", () -> !read(FILE).equals(before));
+		OpenProject project = files().file().getProject();
+		for (String path : new String[]{HIDDEN, waiting}) {
+			project.document(ProjectPath.of(path)).replace(0, 0,
+					Text.of("// typed 0\n"));
+		}
+		rest();
+
+		for (String path : new String[]{FILE, second}) {
+			files().open(files().key(), ProjectPath.of(path), false);
+			shows(path);
+			assertTyped(1, inEditor());
+			assertTrue(inEditor(), inEditor().contains("float mine;\n"));
+			assertTrue(inEditor(), inEditor().contains(path.equals(FILE)
+					? "float its;\n" : "float more;\n"));
+		}
+		assertTrue(project.unsaved().toString(), project.unsaved().stream()
+				.noneMatch(path -> path.toString().contains("-update/")));
+	}
+
+	@Test
+	public void whatIsTypedAsAnUpdateIsGivenUpIsInTheLibrarysFile()
+			throws Exception {
+		decide();
+		rest();
+		compare();
+		untilSheet("Decide");
+		button(R.id.library_cancel).performClick();
+		((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
+				DialogInterface.BUTTON_POSITIVE).performClick();
+		stepUntil("not given up", () -> !waitsOnDisk());
+		typeLine(0);
+		shows(FILE);
+		rest();
+
+		assertEquals("// typed 0\n" + MINE, inEditor());
+	}
+
+	private static List<Path> appFiles(Predicate<Path> which)
+			throws IOException {
+		try (Stream<Path> all = Files.walk(RuntimeEnvironment
+				.getApplication().getFilesDir().getParentFile().toPath())) {
+			return all.filter(Files::isRegularFile).filter(which)
+					.collect(Collectors.toList());
+		} catch (UncheckedIOException e) {
+			// One went meanwhile.
+			return appFiles(which);
+		}
+	}
+
+	private static void drain() throws InterruptedException {
+		var done = new CountDownLatch(1);
+		ReflectionHelpers.<Executor>getStaticField(Projects.class, "QUEUE")
+				.execute(done::countDown);
+		done.await();
+	}
+
+	private static boolean waitsOnDisk() throws IOException {
+		return !appFiles(file -> file.endsWith(
+				"noise/.shadereditor-update/zip")).isEmpty();
+	}
+
+	// The process ends once the library's files are written and before the
+	// update is over, with a line that only its journal has.
+	@Test
+	public void aProcessEndedInAnUpdateLeavesWhatWasTyped() throws Exception {
+		update(true);
+		untilWritten();
+		typeLine(0);
+		files().file().getProject().persist();
+		drain();
+		assertTrue(waitsOnDisk());
+		Predicate<Path> kept = file -> !file.toString().contains(
+				"/databases/") && !file.toString().contains("/shared_prefs/");
+		var then = new HashMap<Path, byte[]>();
+		for (Path file : appFiles(kept)) {
+			then.put(file, Files.readAllBytes(file));
+		}
+		String manifest = read("Sun/shader-project.json");
+		String library = read(FILE);
+
+		restart(() -> {
+			// What the process still had to do comes before.
+			for (int i = 0; i < 20; ++i) {
+				idle();
+				drain();
+			}
+			for (Path file : appFiles(kept)) {
+				Files.delete(file);
+			}
+			for (var file : then.entrySet()) {
+				Files.createDirectories(file.getKey().getParent());
+				Files.write(file.getKey(), file.getValue());
+			}
+			write("Sun/shader-project.json", manifest);
+			write(FILE, library);
+			return null;
+		});
+		// The bundle of the screen is from after the update.
+		Screens.until("a file", () -> files() != null &&
+				files().file() != null);
+		files().open(files().key(), ProjectPath.of(HIDDEN), false);
+		shows(HIDDEN);
+		assertTyped(1, inEditor());
+		rest();
+		compare();
+		shows(FILE);
+		rest();
+
+		assertFalse(ask(store -> waits(store)));
+		assertTyped(1, inEditor());
+		assertFalse(inEditor().contains("<<<<<<<"));
+	}
+
 	// A card that is out, or a provider that is gone, says nothing of
 	// what waits in app data.
 	@Test
-	public void aFolderAwayAtAStartKeepsTheTabOfItsText() throws IOException {
+	public void aFolderAwayAtAStartKeepsTheTabOfItsText() throws Exception {
 		awayAndBack(false);
 
 		Screens.until("the tab", () -> files() != null &&
@@ -371,7 +789,7 @@ public class UpdateMergeTest {
 
 	@Test
 	public void aFolderAwayAtAStartKeepsTheTextInTheEditor()
-			throws IOException {
+			throws Exception {
 		awayAndBack(true);
 
 		Screens.until("the text", () -> files().file() != null &&
@@ -381,7 +799,7 @@ public class UpdateMergeTest {
 
 	// A folder of its own, whose update waits, is away for one start of the
 	// app and back for the next.
-	private void awayAndBack(boolean textShown) throws IOException {
+	private void awayAndBack(boolean textShown) throws Exception {
 		File dir = new File(RuntimeEnvironment.getApplication()
 				.getExternalFilesDir(null), "elsewhere");
 		folder = dir;
@@ -419,11 +837,18 @@ public class UpdateMergeTest {
 	}
 
 	// The process ends and the screen is made again.
-	private void restart() {
+	private void restart() throws Exception {
+		restart(() -> null);
+	}
+
+	// between: what storage is made to have as the process is gone.
+	private void restart(Callable<?> between)
+			throws Exception {
 		var saved = new Bundle();
 		screen.pause().stop().saveInstanceState(saved).destroy();
 		idle();
 		Screens.forgetProjects();
+		between.call();
 		screen = screens.build(MainActivity.class).create(saved).start()
 				.restoreInstanceState(saved).postCreate(saved).resume()
 				.visible();
