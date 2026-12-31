@@ -97,6 +97,58 @@ public class RowFilesTest {
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 
+	// What the list does not say went only where the list has no hole and
+	// is not being read anew.
+	@Test
+	public void aFolderThatDoesNotAnswerKeepsItsTab() throws IOException {
+		disk("Pond/main.frag", TEXT, "Pond/lib/glow/glow.glsl", "float g;\n");
+		run("Pond/main.frag");
+		show("Pond/lib/glow/glow.glsl");
+		names("Pond/lib/glow/glow.glsl");
+		show("Pond/main.frag");
+		File lib = new File(temp.getRoot(), "project/Pond/lib/glow");
+		assertTrue(lib.setReadable(false));
+		try {
+			files.reread();
+			assertEquals(List.of("*main.frag", "glow.glsl"),
+					names("Pond/main.frag"));
+		} finally {
+			lib.setReadable(true);
+		}
+	}
+
+	@Test
+	public void aFileJustMadeKeepsItsTabWhileTheFolderIsRead()
+			throws IOException {
+		disk("Pond/main.frag", TEXT, "Pond/a.frag", TEXT);
+		run("Pond/main.frag");
+		names("Pond/main.frag");
+		disk.write("Pond/new.frag", TEXT);
+		show("Pond/new.frag");
+		now("Pond/new.frag");
+		show("Pond/main.frag");
+		assertEquals(List.of("*main.frag", "a.frag", "new.frag"),
+				now("Pond/main.frag"));
+	}
+
+	@Test
+	public void aRenamedFileHasItsTabWhileTheFolderIsRead()
+			throws IOException {
+		disk("Pond/main.frag", TEXT, "Pond/a.frag", TEXT);
+		run("Pond/main.frag");
+		show("Pond/a.frag");
+		names("Pond/a.frag");
+		show("Pond/main.frag");
+		names("Pond/main.frag");
+		disk.project.rename(ProjectPath.of("Pond/a.frag"),
+				ProjectPath.of("Pond/b.frag"), done -> {
+				});
+		disk.settle();
+		assertTrue(now("Pond/main.frag").contains("b.frag"));
+		assertEquals(List.of("*main.frag", "b.frag"),
+				names("Pond/main.frag"));
+	}
+
 	@Test
 	public void allFilesOfTheProjectAndNoOther() throws IOException {
 		disk("Pond/main.frag", TEXT, "Pond/blur.frag", TEXT,
