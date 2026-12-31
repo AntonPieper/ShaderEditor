@@ -236,15 +236,23 @@ final class ActiveBuiltins {
 		}
 	}
 
-	// The uniforms of the weather that the passes read, by their names.
+	// The uniforms of the weather that the passes of build read, by their
+	// names, and those its sound names, which is linked on another thread.
 	@NonNull
-	Set<String> weather() {
+	Set<String> weather(@NonNull PlanRuntime build) {
 		var names = new HashSet<String>();
 		for (var program : slots) {
 			for (var slot : program) {
 				if (slot.uniform().getSource() == WeatherSource.KEY) {
 					names.add(slot.uniform().getName());
 				}
+			}
+		}
+		String heard = build.soundText();
+		for (var uniform : UniformTable.BUILTINS) {
+			if (uniform.getSource() == WeatherSource.KEY &&
+					heard.contains(uniform.getName())) {
+				names.add(uniform.getName());
 			}
 		}
 		return names;

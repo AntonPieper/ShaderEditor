@@ -60,7 +60,7 @@ public final class WeatherRow {
 			return kind == 0 ? null : new Weather.Now(0, (float) v[0],
 					(float) v[1], (float) v[2], (float) v[3] / 100,
 					// Out of the west, as it mostly blows.
-					(float) v[4], 0, (float) v[5] * 1000, v[6] > 0);
+					(float) v[4], 0, sight((float) v[5]) * 1000, v[6] > 0);
 		}
 	}
 
@@ -86,6 +86,7 @@ public final class WeatherRow {
 			new Value("weatherThunder", R.string.weather_name_thunder,
 					R.string.weather_unit_none, 0, 1, 1),
 	};
+	private static final int SIGHT = 5;
 	// What each chip begins with, as VALUES.
 	private static final double[][] KINDS = {
 			{15, 0, 0, 0, 0, 20, 0},
@@ -111,7 +112,12 @@ public final class WeatherRow {
 		number.setMaximumFractionDigits(1);
 		for (int i = 0; i < chips.getChildCount(); ++i) {
 			int kind = i;
-			chips.getChildAt(i).setOnClickListener(v -> choose(kind));
+			chips.getChildAt(i).setOnClickListener(v -> {
+				choose(kind);
+				if (kind != 0) {
+					panel.forgetReset();
+				}
+			});
 		}
 	}
 
@@ -177,11 +183,7 @@ public final class WeatherRow {
 					ViewGroup.LayoutParams.WRAP_CONTENT));
 		}
 		name.setText(value.name);
-		// The slider keeps its width while the number grows.
-		says.setMinWidth((int) Math.ceil(Math.max(
-				says.getPaint().measureText(said(value, value.min)),
-				says.getPaint().measureText(
-						said(value, value.max - value.step)))));
+		says.setMinWidth(widest(says));
 		slider.setValueFrom(value.min);
 		slider.setValueTo(value.max);
 		slider.setStepSize(value.step);
@@ -214,7 +216,27 @@ public final class WeatherRow {
 		return row;
 	}
 
+	// One for all, so that every slider ends at one place.
+	private int widest(@NonNull TextView says) {
+		float widest = 0;
+		for (Value value : VALUES) {
+			for (float at : new float[]{value.min, value.max - value.step,
+					value.max}) {
+				widest = Math.max(widest, says.getPaint().measureText(
+						said(value, at)));
+			}
+		}
+		return (int) Math.ceil(widest);
+	}
+
 	private String said(@NonNull Value value, float at) {
-		return view.getContext().getString(value.unit, number.format(at));
+		return view.getContext().getString(value.unit, number.format(
+				value == VALUES[SIGHT] ? sight(at) : at));
+	}
+
+	// Its end is the clear sight of a calm day (SPEC 3.2), which would leave
+	// fog no room on the slider.
+	private static float sight(float km) {
+		return km < VALUES[SIGHT].max ? km : 100;
 	}
 }

@@ -150,6 +150,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private volatile SoundListener soundListener;
 	@Nullable
 	private Consumer<Set<String>> weatherListener;
+	private boolean triesWeather;
 	// Told that what runs begins anew; returns whether the Undo of the
 	// Restart before is still offered.
 	@Nullable
@@ -532,8 +533,14 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		weatherListener = listener;
 	}
 
+	/** Whether what is drawn shows other weather than the one outside. */
+	boolean triesWeather() {
+		return triesWeather;
+	}
+
 	/** See {@link ShaderEngine#tryWeather}. */
 	void tryWeather(@Nullable Weather.Now now) {
+		triesWeather = now != null;
 		shaderView.getEngine().tryWeather(now);
 	}
 

@@ -12,6 +12,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Button;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -56,6 +57,8 @@ public class WeatherRowTest {
 	private final WeatherRow.Tried tried = new WeatherRow.Tried();
 	private final List<Weather.Now> shown = new ArrayList<>();
 	private ControlPanel panel;
+	private List<Control> controls = List.of();
+	private Adjusting adjusts;
 
 	@Before
 	public void open() {
@@ -136,6 +139,41 @@ public class WeatherRowTest {
 		assertNull(tried.now());
 	}
 
+	// 100 km of sight, which fog leaves no room for on a slider.
+	@Test
+	public void theEndOfTheSightIsAClearDay() {
+		panel.showWeather(Set.of("weatherVisibility"));
+		chip(RAIN).performClick();
+		idle();
+		Slider sight = sliders(panel).get(0);
+		sight.setValue(sight.getValueTo() - 2 * sight.getStepSize());
+		var thumb = sight.getAccessibilityNodeProvider();
+		thumb.createAccessibilityNodeInfo(0);
+		for (int i = 0; i < 2; ++i) {
+			thumb.performAction(0,
+					AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null);
+			idle();
+		}
+		assertEquals(100000, last().visibility(), 0);
+	}
+
+	@Test
+	public void afterAResetWeatherIsWhatResetAllTakes() {
+		var knob = new Control(ProjectPath.of("main.frag"), 1, 2, "X", "X",
+				Control.Kind.FLOAT, 0, 1, List.of(), List.of(.3), null, null);
+		controls = List.of(knob);
+		panel = panel();
+		panel.showWeather(Set.of("weatherRain"));
+		adjusts.choose(knob, new double[]{.8});
+		Button reset = panel.findViewById(R.id.control_reset);
+		reset.performClick();
+		assertEquals("Undo reset", reset.getText().toString());
+		chip(RAIN).performClick();
+		assertEquals("Reset all", reset.getText().toString());
+		reset.performClick();
+		assertNull(last());
+	}
+
 	private ControlPanel panel() {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
@@ -167,7 +205,8 @@ public class WeatherRowTest {
 					@NonNull Runnable refused) {
 			}
 		}).runs(new Adjusting.Shader("a", ProjectPath.of("main.frag")),
-				List.of(), Map.of());
+				controls, Map.of());
+		adjusts = adjusting;
 		adjusting.setBare(true);
 		adjusting.open();
 		panel.open(adjusting, () -> {

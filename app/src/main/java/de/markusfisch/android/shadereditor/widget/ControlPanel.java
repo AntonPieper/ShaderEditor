@@ -274,6 +274,13 @@ public final class ControlPanel extends LinearLayout {
 		return getResources().getConfiguration().fontScale >= NAMES_ABOVE;
 	}
 
+	void forgetReset() {
+		if (adjusting != null) {
+			adjusting.forgetReset();
+			showValues();
+		}
+	}
+
 	private boolean isLandscape() {
 		return getResources().getConfiguration().orientation ==
 				Configuration.ORIENTATION_LANDSCAPE;

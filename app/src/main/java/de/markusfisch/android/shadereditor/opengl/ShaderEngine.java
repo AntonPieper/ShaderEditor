@@ -2647,7 +2647,7 @@ public final class ShaderEngine {
 		activeBuiltins = new ActiveBuiltins(device, build, sources);
 		var listener = this.listener;
 		if (listener != null) {
-			listener.onWeather(activeBuiltins.weather());
+			listener.onWeather(activeBuiltins.weather(build));
 		}
 		wasStands = stands;
 		wasSourcesPaused = paused;

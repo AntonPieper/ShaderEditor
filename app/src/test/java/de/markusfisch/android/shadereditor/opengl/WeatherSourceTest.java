@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
+import androidx.core.util.Consumer;
 import androidx.lifecycle.LifecycleOwner;
 
 import org.junit.Before;
@@ -18,9 +19,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Semaphore;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 
 public class WeatherSourceTest {
 	private static final class Sky implements Weather {
@@ -160,6 +163,40 @@ public class WeatherSourceTest {
 		assertEquals(Set.of("weatherRain", "weatherWind"), reads);
 		run("uniform highp float time;");
 		assertEquals(Set.of(), reads);
+	}
+
+	@Test
+	public void aSoundThatReadsWeatherTellsItToo()
+			throws ReflectiveOperationException {
+		// Its thread stops at its context: what it reads is known before.
+		var sound = ShaderEngine.class.getDeclaredField("sound");
+		sound.setAccessible(true);
+		sound.set(engine, new EngineSound(new Host(), new EngineInputs(),
+				() -> new SoundContext() {
+					@NonNull
+					@Override
+					public GlDevice device() {
+						return new FakeGlDevice();
+					}
+
+					@Override
+					public int open() {
+						new Semaphore(0).acquireUninterruptibly();
+						return 0;
+					}
+
+					@Override
+					public void close() {
+					}
+				}, () -> { }, why -> { }));
+		engine.setPlan(prepare("main.frag", "#version 300 es\n" +
+				"#pragma se sound \"s.frag\"\nout highp vec4 color;\n" +
+				"void main() {}", "s.frag",
+				"uniform highp float weatherRain;\nvoid main() {}"),
+				1f, "main.frag", null);
+		frame(0);
+		frame(0);
+		assertEquals(Set.of("weatherRain"), reads);
 	}
 
 	@Test
@@ -349,6 +386,28 @@ public class WeatherSourceTest {
 		@Override
 		public Weather weather() {
 			return sky;
+		}
+
+		@NonNull
+		@Override
+		public SoundPlayer.Opener speaker() {
+			return new SoundPlayer.Opener() {
+				@Override
+				public int rate() {
+					return 48000;
+				}
+
+				@Override
+				public SoundPlayer.Speaker open(
+						@NonNull Consumer<SoundPlayer.Loss> lost) {
+					return null;
+				}
+			};
+		}
+
+		@Override
+		public int soundRate() {
+			return 48000;
 		}
 
 		@Override
