@@ -23,7 +23,9 @@ once you gave the app notification access. It gets of each its colour,
 whether it is ongoing, a number and the time, never a text, title, app or
 channel name. Colour and time can still hint at which app it was, and a
 screenshot or screen recording shows what the shader draws from them.
-Nothing of this is saved, logged or sent anywhere. To tell one notification
+The app itself saves, logs or sends none of it. What a shader draws from it
+can be kept with the shader (`keep=`) and goes along when you share that
+state, a picture or a film. To tell one notification
 from another the app holds Android's identifier of it in memory while it
 stands.
 

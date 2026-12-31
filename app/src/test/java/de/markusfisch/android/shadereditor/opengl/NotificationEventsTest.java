@@ -4,15 +4,18 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
+import android.app.Notification;
 import android.content.ComponentName;
+import android.os.Process;
 import android.provider.Settings;
+import android.service.notification.StatusBarNotification;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
@@ -30,19 +33,19 @@ import de.markusfisch.android.shadereditor.service.NotificationService;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35})
 public class NotificationEventsTest extends StateFixture {
-	private static final Standing A = new Standing("a", 0xff112233, false);
-	private static final Standing B = new Standing("b", 0, true);
+	private static final Standing A = new Standing("a", 0xff112233, false, 0);
+	private static final Standing B = new Standing("b", 0, true, 0);
 
 	@Before
 	public void allow() {
 		context = RuntimeEnvironment.getApplication();
 		access(true);
-		NotificationList.sync(List.of(), null);
+		NotificationList.sync(List.of());
 	}
 
 	@After
 	public void forget() {
-		NotificationList.sync(List.of(), null);
+		NotificationList.sync(List.of());
 	}
 
 	private void access(boolean on) {
@@ -85,34 +88,35 @@ public class NotificationEventsTest extends StateFixture {
 	public void oneComesIsPostedAgainAndGoes() {
 		show(shader(), 1);
 		assertRows();
-		NotificationList.sync(List.of(A), "a");
+		NotificationList.sync(List.of(A));
 		frame();
 		assertRows(0x112233, 0, 1);
 		frame();
 		assertRows();
 		// Nothing of it changed: still a row, and no new one.
-		NotificationList.sync(List.of(A), "a");
+		NotificationList.sync(List.of(new Standing("a", 0xff112233,
+				false, 1)));
 		frame();
 		assertRows(0x112233, 0, 2);
-		NotificationList.sync(List.of(), null);
+		NotificationList.sync(List.of());
 		frame();
 		assertRows(0x112233, 0, 3);
 	}
 
 	@Test
 	public void aFileThatBeginsGetsThoseThatStand() {
-		NotificationList.sync(List.of(A, B), null);
+		NotificationList.sync(List.of(A, B));
 		show(shader(), 1);
 		assertRows(0x112233, 0, 2, 0, 1, 6);
 	}
 
 	@Test
 	public void afterAPauseThoseThatStandAreSaidAnew() {
-		NotificationList.sync(List.of(A, B), null);
+		NotificationList.sync(List.of(A, B));
 		show(shader(), 1);
 		engine.setPaused(true);
 		frame();
-		NotificationList.sync(List.of(B), null);
+		NotificationList.sync(List.of(B));
 		engine.setPaused(false);
 		frame();
 		assertEquals(32, count());
@@ -140,14 +144,14 @@ public class NotificationEventsTest extends StateFixture {
 
 	@Test
 	public void accessTakenAwayWhileItRunsCountsMinusOne() {
-		NotificationList.sync(List.of(A), null);
+		NotificationList.sync(List.of(A));
 		show(shader(), 1);
 		access(false);
-		NotificationList.sync(List.of(), null);
+		NotificationList.sync(List.of());
 		frame();
 		assertEquals(-1, count());
 		access(true);
-		NotificationList.sync(List.of(B), null);
+		NotificationList.sync(List.of(B));
 		frame();
 		assertRows(0, 1, 1);
 	}
@@ -159,14 +163,78 @@ public class NotificationEventsTest extends StateFixture {
 		assertEquals(-1, count());
 	}
 
+	public static class Phone extends NotificationService {
+		@Override
+		public StatusBarNotification[] getActiveNotifications() {
+			return new StatusBarNotification[]{new StatusBarNotification(
+					"p", "p", 1, null, 1, 1, 0, new Notification(),
+					Process.myUserHandle(), 100)};
+		}
+	}
+
+	// Each TOLD asks for a picture.
 	@Test
-	public void aChangeWakesAPictureThatRests() {
+	public void oneEventAsksForOnePicture() {
 		var fake = new FakeEngine(new FakeGlDevice(), shader(),
 				TargetFormats.of(3, ""), List.of(), host());
 		var told = new ArrayList<Change>();
 		fake.sources.setOnChange(told::add);
-		NotificationList.sync(List.of(A), "a");
-		assertTrue(told.contains(Change.TOLD));
+		var service = Robolectric.setupService(Phone.class);
+		service.onNotificationPosted(service.getActiveNotifications()[0]);
+		assertEquals(List.of(Change.TOLD), told);
+		fake.sources.stop();
+	}
+
+	// What a shader that keeps a light for each number has after a frame.
+	private int light(boolean[] lit) {
+		for (int i = 0; i < count(); ++i) {
+			int tag = (int) drawn("notificationEvents[0]")[i * 4 + 2];
+			lit[tag / 4] = tag % 4 == 1 || tag % 4 == 2;
+		}
+		int on = 0;
+		for (boolean one : lit) {
+			on += one ? 1 : 0;
+		}
+		return on;
+	}
+
+	// Ten lit; out of sight they go, and others come and go.
+	private void outOfSight(boolean stands) {
+		var all = new ArrayList<Standing>();
+		for (int i = 0; i < 10; ++i) {
+			all.add(new Standing("old" + i, 0, false, 0));
+		}
+		NotificationList.sync(all);
+		// It reads time too, so it may stand.
+		show(prepare("main.frag", lines(
+				"uniform vec4 notificationEvents[32];",
+				"uniform int notificationEventCount;",
+				"uniform float time;",
+				"void main() { gl_FragColor = notificationEvents[0] + " +
+						"float(notificationEventCount) + time; }")), 1);
+		var lit = new boolean[32];
+		assertEquals(10, light(lit));
+		engine.setStands(stands);
+		frame();
+		light(lit);
+		engine.onHidden();
+		NotificationList.sync(List.of());
+		for (int i = 0; i < 20; ++i) {
+			NotificationList.sync(List.of(new Standing("n" + i, 0, false, 0)));
+			NotificationList.sync(List.of());
+		}
+		frame();
+		assertEquals(0, light(lit));
+	}
+
+	@Test
+	public void afterTheTimeOutOfSightNoneIsLit() {
+		outOfSight(false);
+	}
+
+	@Test
+	public void afterTheTimeOutOfSightOnLowBatteryNoneIsLit() {
+		outOfSight(true);
 	}
 
 	@Test
@@ -184,9 +252,9 @@ public class NotificationEventsTest extends StateFixture {
 						"void main() { gl_FragColor = notificationEvents[0] + " +
 								"float(notificationEventCount); }")), 1);
 		int from = device.draws.size();
-		NotificationList.sync(List.of(A), "a");
+		NotificationList.sync(List.of(A));
 		frames(2);
-		NotificationList.sync(List.of(), null);
+		NotificationList.sync(List.of());
 		frames(2);
 		var counts = device.draws.subList(from, device.draws.size()).stream()
 				.filter(d -> d.uniforms()

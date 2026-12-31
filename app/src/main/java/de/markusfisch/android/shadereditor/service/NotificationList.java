@@ -28,7 +28,9 @@ public final class NotificationList {
 		void changed();
 	}
 
-	public record Standing(@NonNull String key, int colour, boolean ongoing) {
+	// time is when it was posted last: posted again, it is another one.
+	public record Standing(@NonNull String key, int colour, boolean ongoing,
+			long time) {
 	}
 
 	private static final class Entry {
@@ -40,10 +42,8 @@ public final class NotificationList {
 	private static final Map<String, Entry> entries = new LinkedHashMap<>();
 	private static final Set<Listener> listeners = new CopyOnWriteArraySet<>();
 
-	// all is what stands now, and posted the key of the one that was just
-	// posted, or null: it is told also if nothing of it changed.
-	public static synchronized void sync(@NonNull List<Standing> all,
-			String posted) {
+	// all is what stands now.
+	public static synchronized void sync(@NonNull List<Standing> all) {
 		var now = new LinkedHashMap<String, Standing>();
 		for (var standing : all) {
 			now.put(standing.key(), standing);
@@ -63,8 +63,7 @@ public final class NotificationList {
 				entry = new Entry();
 				entries.put(standing.key(), entry);
 			}
-			boolean news = !standing.equals(entry.is) ||
-					standing.key().equals(posted);
+			boolean news = !standing.equals(entry.is);
 			entry.is = standing;
 			if (entry.number >= 0 && news) {
 				tell(entry, THERE);

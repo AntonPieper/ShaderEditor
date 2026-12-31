@@ -32,16 +32,14 @@ public class NotificationService extends NotificationListenerService {
 
 	@Override
 	public synchronized void onNotificationPosted(StatusBarNotification sbn) {
-		counter = getActiveNotifications().length;
 		lastNotificationTime = sbn.getPostTime();
-		list(sbn.getKey());
+		list(getActiveNotifications());
 		tell();
 	}
 
 	@Override
 	public synchronized void onNotificationRemoved(StatusBarNotification sbn) {
-		counter = getActiveNotifications().length;
-		list(null);
+		list(getActiveNotifications());
 		tell();
 	}
 
@@ -54,25 +52,28 @@ public class NotificationService extends NotificationListenerService {
 	public void onListenerDisconnected() {
 		counter = 0;
 		lastNotificationTime = null;
-		NotificationList.sync(Collections.emptyList(), null);
+		NotificationList.sync(Collections.emptyList());
 		tell();
 	}
 
 	// Also where Android 6 takes the access away: it does not disconnect.
 	@Override
 	public void onDestroy() {
-		NotificationList.sync(Collections.emptyList(), null);
+		NotificationList.sync(Collections.emptyList());
+		tell();
 		super.onDestroy();
 	}
 
-	private void list(@Nullable String posted) {
+	private static void list(@NonNull StatusBarNotification[] active) {
+		counter = active.length;
 		var all = new ArrayList<NotificationList.Standing>();
-		for (var sbn : getActiveNotifications()) {
+		for (var sbn : active) {
 			var notification = sbn.getNotification();
 			all.add(new NotificationList.Standing(sbn.getKey(),
-					notification.color, sbn.isOngoing()));
+					notification.color, sbn.isOngoing(),
+					sbn.getPostTime()));
 		}
-		NotificationList.sync(all, posted);
+		NotificationList.sync(all);
 	}
 
 	private static void tell() {
@@ -86,7 +87,6 @@ public class NotificationService extends NotificationListenerService {
 		StatusBarNotification[] notifications = getActiveNotifications();
 		Long lastTime;
 		synchronized (this) {
-			counter = notifications.length;
 			lastTime = lastNotificationTime;
 		}
 		for (StatusBarNotification notification : notifications) {
@@ -98,7 +98,7 @@ public class NotificationService extends NotificationListenerService {
 		synchronized (this) {
 			lastNotificationTime = lastTime;
 		}
-		list(null);
+		list(notifications);
 		tell();
 	}
 
