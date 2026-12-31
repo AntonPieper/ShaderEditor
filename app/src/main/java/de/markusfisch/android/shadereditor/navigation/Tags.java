@@ -38,7 +38,8 @@ public final class Tags {
 		reads("touch", "touch touchStart mouse pointerCount pointers touchEvents");
 		reads("tilt", "gravity linear gyroscope magnetic rotationVector " +
 				"rotationMatrix orientation inclinationMatrix inclination " +
-				"accelerometerReadings gyroscopeReadings magneticReadings");
+				"accelerometerReadings gyroscopeReadings magneticReadings " +
+				"gyroscopeUncalibratedReadings magneticUncalibratedReadings");
 		reads("microphone", "micAmplitude microphoneSamples");
 		reads("camera", "cameraBack cameraFront cameraOrientation " +
 				"cameraAddent");

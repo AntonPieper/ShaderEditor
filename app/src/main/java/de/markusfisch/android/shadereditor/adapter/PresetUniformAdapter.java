@@ -83,11 +83,7 @@ public class PresetUniformAdapter extends BaseAdapter implements Filterable {
 		// What the engine knows by name, but lists and samples.
 		for (String word : ListWords.LISTS) {
 			uniforms.add(new Uniform("vec4", word + "[" + ROWS + "]",
-					strings.get(word.equals(ListWords.TOUCHES)
-							? R.string.docs_touches
-							: word.equals(ListWords.NOTIFICATIONS)
-							? R.string.docs_notification_events
-							: R.string.docs_list)));
+					strings.get(describes(word))));
 		}
 		uniforms.add(new Uniform("sampler2D", HostDirective.MICROPHONE,
 				strings.get(R.string.docs_microphone)));
@@ -97,6 +93,19 @@ public class PresetUniformAdapter extends BaseAdapter implements Filterable {
 				strings.get(R.string.docs_sound)));
 		Collections.sort(uniforms, (a, b) -> a.name.compareTo(b.name));
 		return Collections.unmodifiableList(uniforms);
+	}
+
+	/** What is said of a list of ListWords.LISTS. */
+	@StringRes
+	public static int describes(@NonNull String list) {
+		return switch (list) {
+			case ListWords.TOUCHES -> R.string.docs_touches;
+			case ListWords.NOTIFICATIONS -> R.string.docs_notification_events;
+			case "gyroscopeUncalibratedReadings",
+					"magneticUncalibratedReadings" ->
+					R.string.docs_list_uncalibrated;
+			default -> R.string.docs_list;
+		};
 	}
 
 	@Override

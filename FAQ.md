@@ -88,6 +88,12 @@ first, and the row after the last has `w = -1`. `uniform int touchEventCount;`
 says how many rows there are, -1 where the device has no such sensor. The
 plain `vec3 gyroscope` and the like stay the newest value.
 
+Android corrects the gyroscope and the magnet by a guess of its own, which can
+take away a magnet you hold to the phone. `gyroscopeUncalibratedReadings` and
+`magneticUncalibratedReadings` are what the sensors said before that. Not every
+phone has them; then the count is -1. The guess is the difference to
+`gyroscopeReadings` and `magneticReadings`.
+
 ## How does a shader see single notifications?
 
 `uniform vec4 notificationEvents[32];` lists those that came and went since

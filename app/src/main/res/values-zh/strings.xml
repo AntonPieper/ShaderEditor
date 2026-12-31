@@ -680,6 +680,7 @@
 	<string name="docs_playback">手机正在播放的声音（来自所有应用）的最新 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。Android 会请求麦克风权限；麦克风不会被使用，也不会录音。</string>
 	<string name="docs_touches">自上次绘制本文件以来的触摸，最早的在前：x、y 为像素，z 为 4 × 手指 + 动作（0 取消，1 按下，2 停留，3 抬起），w 为距上一行的秒数。最后一行之后那一行的 w = -1。touchEventCount 表示行数。</string>
 	<string name="docs_list">自上次绘制本文件以来传感器的全部读数，最早的在前：x、y、z，w 为距上一行的秒数。最后一行之后那一行的 w = -1。计数（名称加 Count）在设备没有该传感器时为 -1。</string>
+	<string name="docs_list_uncalibrated">自上次绘制本文件以来传感器的全部读数，不含 Android 对陀螺仪漂移和磁力计周围铁件的校正，最早的在前：x、y、z（rad/s 或 µT），w 为距上一行的秒数。最后一行之后那一行的 w = -1。计数（把 Readings 换成 ReadingCount）在设备没有该传感器时为 -1。</string>
 	<string name="docs_notification_events">自上次绘制本文件以来出现和消失的通知，最早的在前：x 为 0xRRGGBB 颜色（0 表示无），y 在常驻通知时为 1，z 为 4 × 编号 + 事件（0 该编号没有通知，1 出现，2 仍在，3 消失），w 为距上一行的秒数。最后一行之后那一行的 w = -1。notificationEventCount 为行数，没有通知访问权限时为 -1。绝不包含文字、标题或应用名称；但颜色和时间仍可能暗示是哪个应用。</string>
 	<string name="docs_sound_kind">着色器的声音</string>
 	<string name="docs_sound">为此着色器发声的着色器。它的每个像素是一个采样，范围 -1 到 1，红色为左声道，绿色为右声道：int n = soundPosition + int(gl_FragCoord.x)。在你打开之前保持静音。作为输入时：最近听到的 2048 个采样，最新的在最右边，静音时也有。</string>
