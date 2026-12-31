@@ -41,7 +41,7 @@ public final class Tags {
 				"accelerometerReadings gyroscopeReadings magneticReadings");
 		reads("microphone", "micAmplitude microphoneSamples");
 		reads("camera", "cameraBack cameraFront cameraOrientation " +
-				"cameraAddent");
+				"cameraAddent cameraBackExposures cameraFrontExposures");
 		reads("clock", "date daytime");
 		reads("feedback", "backbuffer");
 	}

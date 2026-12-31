@@ -97,6 +97,15 @@ this number has none), `w` the seconds since the row before. `uniform int
 notificationEventCount;` says how many rows there are, -1 without
 notification access. No text, title or app name is ever given.
 
+## How does a shader know how the camera exposed a picture?
+
+`uniform vec4 cameraBackExposures[32];` (or `cameraFrontExposures`) beside the
+camera's sampler has a row for each picture: `x` is the exposure time in
+seconds, `y` the ISO, each -1 where the phone does not tell, `z` how many
+pictures came since (0: it is the one shown now), `w` the seconds since the
+row before. A picture's light divided by `x * y` stays the same while the
+camera brightens or darkens by itself.
+
 ## How does a sound follow what the picture works out?
 
 In the file `#pragma se sound` names, write `#pragma se input "hero.frag"` and

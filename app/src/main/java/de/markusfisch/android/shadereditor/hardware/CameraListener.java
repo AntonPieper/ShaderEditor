@@ -11,6 +11,9 @@ import android.view.Surface;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.OptIn;
+import androidx.camera.camera2.interop.Camera2Interop;
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop;
 import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.CameraState;
@@ -30,6 +33,14 @@ import de.markusfisch.android.shadereditor.project.Said;
 import java.util.concurrent.ExecutionException;
 
 public class CameraListener {
+	/**
+	 * What the camera measured with a picture of the texture: its time
+	 * stamp, the seconds of its exposure and its ISO, -1 where not known.
+	 */
+	public interface Rows {
+		void row(long stamp, float seconds, float iso);
+	}
+
 	private static final CameraArbiter ARBITER = new CameraArbiter();
 
 	public final int facing;
@@ -91,6 +102,7 @@ public class CameraListener {
 	// told to close the camera: updateTexImage() may throw for a frame that
 	// was still queued when the camera took its buffers back.
 	private final Object surfaceLock = new Object();
+	private final Exposures exposures = new Exposures();
 	@Nullable
 	private SurfaceTexture surfaceTexture;
 	private boolean stopped;
@@ -218,15 +230,19 @@ public class CameraListener {
 		return ProcessCameraProvider.getInstance(context);
 	}
 
+	// CameraX 1.6 is the last for Android 6, and has no other way to what a
+	// picture was taken with; from 1.7 on it is Camera2Interop.forUseCase().
+	@OptIn(markerClass = ExperimentalCamera2Interop.class)
 	private void bind(@NonNull ProcessCameraProvider cameraProvider) {
 		LifecycleOwner owner = lifecycleOwner;
 		if (preview != null || owner == null ||
 				owner.getLifecycle().getCurrentState() == Lifecycle.State.DESTROYED) {
 			return;
 		}
-		Preview preview = new Preview.Builder()
-				.setTargetResolution(frameSize)
-				.build();
+		var builder = new Preview.Builder().setTargetResolution(frameSize);
+		new Camera2Interop.Extender<>(builder)
+				.setSessionCaptureCallback(exposures);
+		Preview preview = builder.build();
 		preview.setSurfaceProvider(this::provideSurface);
 		CameraSelector cameraSelector = new CameraSelector.Builder()
 				.requireLensFacing(facing)
@@ -411,6 +427,13 @@ public class CameraListener {
 		}
 	}
 
+	// GL thread, after update(). One row for each picture that was in the
+	// texture, in their order, once the camera told of it; last: now, told
+	// or not. Returns how many pictures still have none.
+	public int takeExposures(boolean last, @NonNull Rows rows) {
+		return exposures.take(last, rows);
+	}
+
 	// GL thread. True once the texture has a picture.
 	public boolean update() {
 		synchronized (surfaceLock) {
@@ -421,6 +444,7 @@ public class CameraListener {
 				if (pictured && at != latched) {
 					latched = at;
 					fresh = true;
+					exposures.picture(at);
 				}
 			}
 			return pictured;

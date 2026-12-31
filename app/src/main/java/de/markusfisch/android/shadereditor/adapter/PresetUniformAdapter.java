@@ -87,6 +87,8 @@ public class PresetUniformAdapter extends BaseAdapter implements Filterable {
 							? R.string.docs_touches
 							: word.equals(ListWords.NOTIFICATIONS)
 							? R.string.docs_notification_events
+							: ListWords.CAMERAS.contains(word)
+							? R.string.docs_camera_exposures
 							: R.string.docs_list)));
 		}
 		uniforms.add(new Uniform("sampler2D", HostDirective.MICROPHONE,

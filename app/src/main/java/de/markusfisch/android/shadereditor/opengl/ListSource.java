@@ -17,6 +17,8 @@ interface ListSource extends UniformSource {
 	@NonNull
 	static UniformSource.Key<ListSource> key(@NonNull String word) {
 		return ListWords.NOTIFICATIONS.equals(word) ? NotificationEvents.KEY
+				: ListWords.CAMERAS.contains(word)
+				? new CameraExposures.Key(word)
 				: new SensorList.Key(word);
 	}
 }

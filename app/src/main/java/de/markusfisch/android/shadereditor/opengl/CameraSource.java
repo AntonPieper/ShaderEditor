@@ -39,9 +39,16 @@ final class CameraSource implements Counted {
 	private boolean wanted;
 	// Pictures that came into the texture.
 	private long pictures;
+	// A row for each of them, but for the last ones, that wait for theirs.
+	final Readings exposures = new Readings(2, false);
+	int waiting;
 	// What was said of a camera that could not be had, while it holds.
 	@Nullable
 	private Said warning;
+
+	CameraSource() {
+		exposures.setPictures();
+	}
 
 	@Override
 	public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
@@ -82,6 +89,7 @@ final class CameraSource implements Counted {
 			if (listener.takeFresh()) {
 				++pictures;
 			}
+			takeExposures(false);
 			// Stays: a camera that rests gave the numbers of its picture.
 			open |= listener.getOrientation(orientation, addent);
 			seen |= open;
@@ -114,12 +122,17 @@ final class CameraSource implements Counted {
 	@Override
 	public boolean lacks(@NonNull String name) {
 		var binding = sources.getCameraBinding();
-		String sampler = name.equals(UniformTable.CAMERA_FRONT_FRAME_COUNT)
+		String sampler = name.startsWith(UniformTable.CAMERA_FRONT)
 				? UniformTable.CAMERA_FRONT
 				: UniformTable.CAMERA_BACK;
 		return host.cameraOwner() == null || failed || binding == null ||
 				!sampler.equals(binding.sampler()) ||
 				!seen && listener != null && !listener.hasPermission();
+	}
+
+	private void takeExposures(boolean last) {
+		waiting = listener.takeExposures(last, (stamp, seconds, iso) ->
+				exposures.add(new float[]{seconds, iso}, stamp));
 	}
 
 	private void takeBackWarning() {
@@ -221,6 +234,8 @@ final class CameraSource implements Counted {
 	private void close() {
 		open = false;
 		if (listener != null) {
+			// Its picture may stay in the texture.
+			takeExposures(true);
 			listener.unregister();
 			listener = null;
 		}

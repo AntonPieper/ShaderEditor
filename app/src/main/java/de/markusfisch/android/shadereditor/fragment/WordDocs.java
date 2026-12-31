@@ -284,6 +284,8 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 					ListWords.TOUCHES.equals(word) ? R.string.docs_touches
 							: ListWords.NOTIFICATIONS.equals(word)
 							? R.string.docs_notification_events
+							: ListWords.CAMERAS.contains(word)
+							? R.string.docs_camera_exposures
 							: R.string.docs_list,
 					"uniform vec4 " + word + "[32];\n" +
 							"uniform int " + ListWords.countOf(word) + ";");

@@ -681,6 +681,7 @@
 	<string name="docs_touches">自上次繪製本檔案以來的觸控，最早的在前：x、y 為像素，z 為 4 × 手指 + 動作（0 取消，1 按下，2 停留，3 放開），w 為距上一列的秒數。最後一列之後那一列的 w = -1。touchEventCount 表示列數。</string>
 	<string name="docs_list">自上次繪製本檔案以來感測器的全部讀數，最早的在前：x、y、z，w 為距上一列的秒數。最後一列之後那一列的 w = -1。計數在裝置沒有該感測器時為 -1。</string>
 	<string name="docs_notification_events">自上次繪製本檔案以來出現和消失的通知，最早的在前：x 為 0xRRGGBB 顏色（0 表示無），y 在常駐通知時為 1，z 為 4 × 編號 + 事件（0 該編號沒有通知，1 出現，2 仍在，3 消失），w 為距上一列的秒數。最後一列之後那一列的 w = -1。notificationEventCount 為列數，沒有通知存取權時為 -1。絕不包含文字、標題或應用程式名稱；但顏色和時間仍可能暗示是哪個應用程式。</string>
+	<string name="docs_camera_exposures">自上次繪製本檔案以來鏡頭為每幅畫面測得的值，最早的在前：x 為曝光秒數，y 為 ISO，未知時為 -1，z 為此後又來了幾幅畫面（0 表示正是目前顯示的畫面），w 為距上一列的秒數。最後一列之後那一列的 w = -1。沒有該鏡頭時計數為 -1。</string>
 	<string name="docs_sound_kind">著色器的聲音</string>
 	<string name="docs_sound">為此著色器發聲的著色器。它的每個像素是一個取樣，範圍 -1 到 1，紅色為左聲道，綠色為右聲道：int n = soundPosition + int(gl_FragCoord.x)。在你開啟之前保持靜音。作為輸入時：最近聽到的 2048 個取樣，最新的在最右邊，靜音時也有。</string>
 	<string name="docs_previous_kind">輸入讀取哪一幅畫面</string>
