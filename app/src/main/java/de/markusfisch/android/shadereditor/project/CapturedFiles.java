@@ -65,15 +65,17 @@ final class CapturedFiles implements ProjectFiles {
 	// As read, but of a sound file only the first bytes: every build would
 	// read some MB else, and only who plays it needs them.
 	Read readSound(ProjectPath path) {
-		byte[] head = captured.containsKey(path) || reads >= limit ? null
-				: files.head(path, FileKind.SOUND_HEAD);
-		if (head == null || !FileKind.isSound(head)) {
+		if (captured.containsKey(path) || reads >= limit) {
 			return read(path);
 		}
 		++reads;
+		byte[] head = files.head(path, FileKind.SOUND_HEAD);
+		if (head == null || !FileKind.isSound(head)) {
+			return capture(path, files.read(path, FileKind.SOUND_MOST));
+		}
 		return capture(path, new Content(head, ProjectFiles.revision(head),
 				null, head.length < FileKind.SOUND_HEAD ? null
-				: () -> stored.read(path)));
+				: () -> stored.read(path, FileKind.SOUND_MOST)));
 	}
 
 	private Read capture(ProjectPath path, Read read) {

@@ -191,7 +191,7 @@ final class EngineSound implements SoundTexture.Samples {
 
 	synchronized void restart() {
 		if (maker != null) {
-			maker.player.restart();
+			maker.restart();
 		}
 	}
 

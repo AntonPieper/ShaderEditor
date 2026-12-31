@@ -8,6 +8,8 @@ import java.io.IOException;
 // A sound file as it is decoded, a piece at a time. One thread.
 public interface Song {
 	interface Opener {
+		// Throws an IllegalStateException where it may play later: others
+		// hold what a decoder needs.
 		@NonNull
 		Song open(@NonNull byte[] file) throws Unplayable;
 	}
@@ -37,7 +39,7 @@ public interface Song {
 	void seek(long micros);
 
 	// Null where none is ready within some ms. Throws an
-	// IllegalStateException when the decoder fails.
+	// IllegalStateException when the decoder fails, or does not answer.
 	@Nullable
 	Piece read();
 

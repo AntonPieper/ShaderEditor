@@ -73,18 +73,24 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			Map.Entry<String, byte[]> file = each.next();
 			byte[] bytes = file.getValue();
 			if (bytes == null) {
-				if (!(walk.read(ProjectPath.of(file.getKey()))
-						instanceof ProjectFiles.Content content)) {
-					all.missing.add(file.getKey());
-					each.remove();
-					continue;
-				}
-				bytes = content.bytes();
-				if ((left -= bytes.length) < 0) {
+				ProjectPath path = ProjectPath.of(file.getKey());
+				// A sound file, of which only the first bytes were read.
+				ProjectFiles.Content song = read.contents().get(path);
+				ProjectFiles.Read whole = song != null ? song.all()
+						: walk.read(path, left);
+				if (song == null && whole instanceof ProjectFiles.Failed failed &&
+						ProjectFiles.TOO_LARGE.equals(failed.said())) {
 					throw refused(Said.of(Said.Kind.LIBRARIES_TOO_LARGE,
 							String.valueOf(
 									ZipProjectFiles.LIMITS.bytes() >> 20)));
+				} else if (!(whole instanceof ProjectFiles.Content content)) {
+					all.missing.add(file.getKey());
+					each.remove();
+					continue;
+				} else {
+					bytes = content.bytes();
 				}
+				left -= song == null ? bytes.length : 0;
 			}
 			file.setValue(isManifest(file.getKey())
 					? sent(bytes) : bytes);

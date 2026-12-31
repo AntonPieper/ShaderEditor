@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.hardware.Song;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer.Loss;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -57,11 +58,15 @@ public class SongMakerTest {
 	private final class Files implements ProjectFiles {
 		final Map<ProjectPath, byte[]> files = new HashMap<>();
 		final AtomicInteger songsRead = new AtomicInteger();
+		volatile boolean gone;
 
 		@Override
 		public Read read(ProjectPath path) {
 			if (path.toString().endsWith("mp3")) {
 				songsRead.incrementAndGet();
+				if (gone) {
+					return new Failed("gone");
+				}
 			}
 			var bytes = files.get(path);
 			return bytes != null ? new Content(bytes, "r" + bytes.length)
@@ -83,6 +88,8 @@ public class SongMakerTest {
 		volatile boolean stalled;
 		volatile boolean breaks;
 		volatile boolean closed;
+		// Added to the time of each piece.
+		volatile long later;
 		// Where it was sent other than from its end to its beginning.
 		final AtomicInteger jumps = new AtomicInteger();
 		// The pairs given since, before the piece asked for now: whatever
@@ -139,7 +146,7 @@ public class SongMakerTest {
 				pairs[2 * i + 1] = RIGHT * (at + i) / PAIRS;
 			}
 			var piece = new Piece(pairs, rate,
-					Math.round(at * 1e6 / rate));
+					Math.round(at * 1e6 / rate) + later);
 			at += count;
 			next += count;
 			return piece;
@@ -163,6 +170,7 @@ public class SongMakerTest {
 		final AtomicInteger closed = new AtomicInteger();
 		volatile int songRate = 44100;
 		volatile Song.Unplayable refuses;
+		volatile boolean busy;
 		volatile long micros;
 
 		@NonNull
@@ -172,9 +180,12 @@ public class SongMakerTest {
 				if (refuses != null) {
 					throw refuses;
 				}
+				if (busy) {
+					throw new IllegalStateException("taken");
+				}
 				var tone = new Tone(songRate);
 				if (micros != 0) {
-					tone.micros = micros;
+					tone.micros = Math.max(0, micros);
 				}
 				opened.add(tone);
 				return tone;
@@ -572,8 +583,70 @@ public class SongMakerTest {
 	}
 
 	@Test
+	public void aSongThatDoesNotSayItsLengthEndsAtTheLimit() {
+		host.micros = -1;
+		host.songRate = 1000;
+		sound.setRead(true);
+		show("");
+		until(() -> !host.opened.isEmpty());
+		assertEquals(Boolean.TRUE, sound.runs());
+		host.song().later = 15 * 60000000L;
+		playUnheardUntil(() -> !sound.problems().isEmpty());
+		assertSaid(Said.Kind.SONG_LONG, "15 minutes");
+		assertTrue(host.song().closed);
+		// The file is why, so it is not tried again.
+		sound.restart();
+		show("uniform float time;");
+		assertSaid(Said.Kind.SONG_LONG);
+		assertEquals(1, host.opened.size());
+	}
+
+	private void playUnheardUntil(BooleanSupplier happened) {
+		while (!happened.getAsBoolean()) {
+			sound.heard(Playback.Draw.FRAME, .1f);
+			Thread.yield();
+		}
+	}
+
+	@Test
+	public void whatPassesIsTriedAgainByABuildAndByRestart() {
+		files.gone = true;
+		show("");
+		assertSaid(Said.Kind.NOT_READ_SAYS, "gone");
+		show("uniform float time;");
+		until(() -> files.songsRead.get() == 2);
+		assertSaid(Said.Kind.NOT_READ_SAYS, "gone");
+		files.gone = false;
+		sound.restart();
+		assertPlays();
+
+		// The decoder is asked for once it is heard again.
+		until(() -> host.song().closed);
+		host.busy = true;
+		sound.setAudible(true);
+		until(() -> lost == Loss.FAILED);
+		assertSaid(Said.Kind.NO_SOUND, "taken");
+		host.busy = false;
+		show("uniform vec2 resolution;");
+		assertPlays();
+
+		host.refuses = new Song.Unplayable("audio/ac4", null);
+		files.files.get(path("Night drive.mp3"))[100] = 1;
+		show("");
+		assertSaid(Said.Kind.SONG_NO_CODEC);
+		host.refuses = null;
+		sound.restart();
+		assertPlays();
+	}
+
+	private void assertPlays() {
+		until(() -> Boolean.TRUE.equals(sound.runs()) &&
+				sound.problems().isEmpty());
+	}
+
+	@Test
 	public void aFileTooLargeIsSaid() {
-		var large = new byte[SongMaker.MOST_BYTES + 1];
+		var large = new byte[FileKind.SOUND_MOST + 1];
 		large[0] = (byte) 0xff;
 		files.files.put(path("Night drive.mp3"), large);
 		show("");

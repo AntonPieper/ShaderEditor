@@ -112,6 +112,65 @@ public class SongFileTest {
 	}
 
 	@Test
+	public void oneTooLargeIsNeverReadWhole() throws Exception {
+		byte[] large = new byte[FileKind.SOUND_MOST + 1];
+		Arrays.fill(large, (byte) 0xfb);
+		java.io.File folder = temp.newFolder();
+		Files.write(folder.toPath().resolve(SONG.toString()), large);
+		Files.write(folder.toPath().resolve("main.frag"),
+				files.read(MAIN).bytes());
+		ProjectStore disk = new DirectoryProjectFiles(folder);
+		Preparation prepared = Preparation.prepare(disk, MAIN,
+				ProjectLimits.DEFAULT, BuiltinNames.ALL);
+		assertEquals(List.of(), prepared.diagnostics());
+		ProjectFiles.Read all = prepared.files().get(SONG).all();
+		assertEquals(ProjectFiles.TOO_LARGE,
+				((ProjectFiles.Failed) all).said());
+
+		Sharing sharing = Sharing.of(disk, MAIN, MAIN, BuiltinNames.ALL);
+		assertEquals(List.of(SONG.toString()), sharing.missing());
+		assertFalse(sharing.files().containsKey(SONG.toString()));
+
+		WallpaperSnapshots snapshots = WallpaperSnapshots.of(
+				temp.newFolder());
+		assertEquals(Said.Kind.SONG_LARGE, snapshots.install(prepared, MAIN,
+				1f, 0, MAIN, null, OwnNumbers.NONE).kind());
+		assertNull(snapshots.current());
+	}
+
+	// The song is none of the libraries, which have a limit of their own.
+	@Test
+	public void theLargestIsSharedBesideALibrary() throws Exception {
+		byte[] large = new byte[FileKind.SOUND_MOST];
+		Arrays.fill(large, (byte) 0xfb);
+		java.io.File folder = temp.newFolder();
+		ProjectStore disk = new DirectoryProjectFiles(folder);
+		java.io.File library = new java.io.File(folder, "lib/a");
+		assertTrue(library.mkdirs());
+		Files.write(folder.toPath().resolve(SONG.toString()), large);
+		Files.write(folder.toPath().resolve("main.frag"),
+				("#pragma se sound \"Night drive.mp3\"\n" +
+						"#include \"lib/a/a.glsl\"\nvoid main() {}\n")
+						.getBytes(StandardCharsets.UTF_8));
+		Files.write(library.toPath().resolve("a.glsl"),
+				"float a;\n".getBytes(StandardCharsets.UTF_8));
+		Files.write(library.toPath().resolve("LICENSE"),
+				new byte[2 << 20]);
+		Sharing sharing = Sharing.of(disk, MAIN, MAIN, BuiltinNames.ALL);
+		assertEquals(List.of(), sharing.missing());
+		assertEquals(large.length,
+				sharing.files().get(SONG.toString()).length);
+		assertEquals(2 << 20, sharing.files().get("lib/a/LICENSE").length);
+		// Those are not read past it either.
+		Files.write(library.toPath().resolve("LICENSE"),
+				new byte[(16 << 20) + 1]);
+		assertEquals(Said.Kind.LIBRARIES_TOO_LARGE,
+				((StoreProblem) org.junit.Assert.assertThrows(
+						java.io.IOException.class, () -> Sharing.of(disk, MAIN,
+								MAIN, BuiltinNames.ALL))).said().kind());
+	}
+
+	@Test
 	public void theHeadOfEveryStoreThatStandsOverAnotherIsTheFiles() {
 		ProjectFiles over = new FilesOver(java.util.Set.of(MAIN),
 				java.util.Set.of(), path -> new ProjectFiles.Content(
@@ -119,5 +178,7 @@ public class SongFileTest {
 		assertEquals(8, over.head(SONG, 8).length);
 		assertTrue(files.readPaths.isEmpty());
 		assertEquals(4, over.head(MAIN, 8).length);
+		files.unreadable = "asked with the limit";
+		assertTrue(over.read(SONG, 8) instanceof ProjectFiles.Failed);
 	}
 }
