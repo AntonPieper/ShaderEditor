@@ -850,13 +850,27 @@ final class RenderedDocs implements Document.Folds {
 		view.invalidate();
 	}
 
+	// same: it has the text of the one before, whose pages stay, and the
+	// one that is written in stays that.
 	void setDocument(Document document, Syntax syntax,
-			@Nullable LineMarks marks) {
+			@Nullable LineMarks marks, boolean same) {
+		boolean stays = same && syntax == this.syntax && looked && !waiting;
 		this.document = document;
 		this.syntax = syntax;
 		this.marks = marks;
 		if (ahead != null && ahead.of != document) {
 			ahead = null;
+		}
+		if (stays) {
+			// What was found in a text goes by its revision.
+			asked = null;
+			for (int i = 0; blocks != null && i < blocks.size(); ++i) {
+				((Doc) blocks.get(i)).wrong = null;
+			}
+			if (blocks != null) {
+				fail();
+			}
+			return;
 		}
 		forget();
 		atCaret = false;

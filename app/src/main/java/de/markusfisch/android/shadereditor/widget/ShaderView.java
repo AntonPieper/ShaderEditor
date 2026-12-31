@@ -79,6 +79,10 @@ public class ShaderView extends GLSurfaceView {
 	public interface AsWallpaper {
 	}
 
+	/** A wallpaper that asks for nothing and hears no microphone. */
+	public interface AsScreensaver extends AsWallpaper {
+	}
+
 	/** Hears that a touch held back from the shader goes on to it. */
 	public interface HandedOn {
 		void heard(boolean sideways);
@@ -86,7 +90,7 @@ public class ShaderView extends GLSurfaceView {
 
 	// What shaders set as text, and plans set without a picture, are
 	// revisions of: one that fails keeps what is shown.
-	private static final Object ONE_PICTURE = new Object();
+	public static final Object ONE_PICTURE = new Object();
 	private static final ExecutorService PREPARER =
 			Executors.newSingleThreadExecutor(runnable -> {
 				var thread = new Thread(runnable, "ShaderPreparer");
@@ -123,6 +127,8 @@ public class ShaderView extends GLSurfaceView {
 	// and what the file that runs says.
 	private int frameRateLimit;
 	private int fileLimit;
+	// What the host allows at most, 0 for any.
+	private int mostFrames;
 	// Whether frames come only when one is due (ShaderEngine.Pacer).
 	private boolean rests;
 	// When the next frame of the limit is due.
@@ -155,8 +161,7 @@ public class ShaderView extends GLSurfaceView {
 	private final Choreographer.FrameCallback pace = frameTimeNanos -> {
 		if (pacing) {
 			requestRender();
-			due = Pace.next(due, frameTimeNanos,
-					limit(frameRateLimit, fileLimit));
+			due = Pace.next(due, frameTimeNanos, limit());
 			if (rests) {
 				pacing = false;
 			} else {
@@ -363,14 +368,25 @@ public class ShaderView extends GLSurfaceView {
 		setPace(Math.max(0, limit), fileLimit, rests);
 	}
 
+	/** Never draw more frames a second than most, whatever is chosen. */
+	public void setMostFrames(int most) {
+		int before = limit();
+		mostFrames = most;
+		limitChanged(before);
+	}
+
 	private void setPace(int user, int file, boolean rests) {
-		int before = limit(frameRateLimit, fileLimit);
+		int before = limit();
 		frameRateLimit = user;
 		fileLimit = file;
 		this.rests = rests;
-		if (limit(user, file) != before) {
+		limitChanged(before);
+	}
+
+	private void limitChanged(int before) {
+		if (limit() != before) {
 			// The rate it tells was of the limit before.
-			engine.paceChanged(limit(user, file));
+			engine.paceChanged(limit());
 			// Paced again from now: the frame that waits may be far away.
 			stopPacing();
 			due = System.nanoTime();
@@ -387,7 +403,7 @@ public class ShaderView extends GLSurfaceView {
 		if (!rests || !isPlaying()) {
 			return;
 		}
-		if (limit(frameRateLimit, fileLimit) == 0) {
+		if (limit() == 0) {
 			requestRender();
 		} else if (!pacing) {
 			pacing = true;
@@ -419,6 +435,13 @@ public class ShaderView extends GLSurfaceView {
 	 */
 	public static int limit(int chosen, int file) {
 		return chosen > 0 ? chosen : file;
+	}
+
+	private int limit() {
+		int limit = limit(frameRateLimit, fileLimit);
+		return mostFrames > 0 && (limit == 0 || limit > mostFrames)
+				? mostFrames
+				: limit;
 	}
 
 	@Override
@@ -709,7 +732,7 @@ public class ShaderView extends GLSurfaceView {
 	public void yieldTo(boolean moves, int fps) {
 		cover.hold(moves);
 		boolean yields = moves && (this.yields ||
-				isSlow(fps, limit(frameRateLimit, fileLimit)));
+				isSlow(fps, limit()));
 		if (this.yields != yields) {
 			this.yields = yields;
 			applyStop();
@@ -760,7 +783,7 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	private void applyRenderMode() {
-		int limit = limit(frameRateLimit, fileLimit);
+		int limit = limit();
 		super.setRenderMode(renderMode(stopped(), limit, requestedRenderMode,
 				rests));
 		if (rests && isPlaying()) {

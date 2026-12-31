@@ -4,6 +4,7 @@ import android.app.Application;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
+import android.os.PowerManager;
 import android.os.StrictMode;
 
 import de.markusfisch.android.shadereditor.BuildConfig;
@@ -70,7 +71,9 @@ public class ShaderEditorApp extends Application {
 		filter.addAction(Intent.ACTION_BATTERY_LOW);
 		filter.addAction(Intent.ACTION_BATTERY_OKAY);
 		filter.addAction(Intent.ACTION_BATTERY_CHANGED);
+		filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
 		registerReceiver(batteryLevelReceiver, filter);
+		BatteryLevelReceiver.readBatterySaver(this);
 		// Note it's not required to unregister the receiver because it
 		// needs to be there as long as this application is running.
 	}

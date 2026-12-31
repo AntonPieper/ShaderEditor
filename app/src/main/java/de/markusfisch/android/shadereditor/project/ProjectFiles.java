@@ -18,13 +18,32 @@ public interface ProjectFiles {
 	/**
 	 * revision is opaque and changes whenever the bytes do; text is what
 	 * the bytes were written from, so that every build of a file in the
-	 * editor shares its lines, or null.
+	 * editor shares its lines, or null. whole is null, but where bytes are
+	 * only the first of the file: then it reads all of them, on any thread.
 	 */
-	record Content(byte[] bytes, String revision, Text text)
+	record Content(byte[] bytes, String revision, Text text, Whole whole)
 			implements Read {
 		public Content(byte[] bytes, String revision) {
 			this(bytes, revision, null);
 		}
+
+		public Content(byte[] bytes, String revision, Text text) {
+			this(bytes, revision, text, null);
+		}
+
+		/** Of the whole file: this, or what reading it now gives. */
+		public Read all() {
+			Read all = this;
+			while (all instanceof Content content && content.whole != null) {
+				all = content.whole.read();
+			}
+			return all;
+		}
+	}
+
+	interface Whole {
+		// As ProjectFiles.read.
+		Read read();
 	}
 
 	/** said tells the user why, such as lost permission. */

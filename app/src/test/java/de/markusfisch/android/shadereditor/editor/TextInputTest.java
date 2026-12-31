@@ -101,6 +101,27 @@ public class TextInputTest {
 	}
 
 	@Test
+	public void aWordGoesOnInADocumentWithTheSameText() {
+		open("x|");
+		input.beginBatchEdit();
+		input.setComposingText("he", 1);
+		Document before = document;
+		document = new Document(Text.of("xhe"));
+		document.select(3, 3);
+		input.move(document);
+		assertTrue(told.isEmpty());
+		input.setComposingText("hel", 1);
+		input.endBatchEdit();
+		assertMarked("x[hel]|");
+		assertEquals(List.of("4 4 1 4"), told);
+		assertEquals("xhe", before.text().toString());
+		before.replace(0, 0, Text.of("z"));
+		assertMarked("x[hel]|");
+		input.closeConnection();
+		assertMarked("xhel|");
+	}
+
+	@Test
 	public void composingRegionMarksExistingTextWithoutChangingIt() {
 		open("foo bar|");
 		int revision = document.revision();

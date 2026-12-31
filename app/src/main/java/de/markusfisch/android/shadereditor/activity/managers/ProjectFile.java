@@ -420,6 +420,12 @@ public final class ProjectFile implements OpenItem {
 					entry.getValue() instanceof OpenProject.Conflict) {
 				continue;
 			}
+			if (!explicit && HalfUpdate.copyOf(entry.getKey()) != null &&
+					entry.getValue() instanceof OpenProject.Failed failed &&
+					failed.said().kind() == Said.Kind.IS_GONE) {
+				// Its update is written: it goes into the library's file.
+				continue;
+			}
 			String name = entry.getKey().toString();
 			String reason = reason(entry.getValue());
 			if (reason != null) {

@@ -268,13 +268,18 @@ public class TuningOverTurnTest {
 		colour("vec4(0.5, 0, 0.0, 1.0)");
 		ReflectionHelpers.callInstanceMethod(bar(), "setColour",
 				ReflectionHelpers.ClassParameter.from(int.class, 1),
-				ReflectionHelpers.ClassParameter.from(float.class, 0.7f));
+				ReflectionHelpers.ClassParameter.from(float.class, 0.73f));
 		idle();
 		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_colours)
 				.getVisibility());
 		// As numbers is the way back.
 		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_colour)
 				.getVisibility());
+		// The slider writes what it shows.
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		idle();
+		assertEquals(TEXT.replace("0.5, 0.0,", "0.5, 0.73,"),
+				text());
 	}
 
 	private void colour(String vector) throws Exception {

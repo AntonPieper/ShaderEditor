@@ -21,7 +21,7 @@ final class EngineSound implements SoundTexture.Samples {
 	private final Runnable told;
 	private final Consumer<SoundPlayer.Loss> silenced;
 	@Nullable
-	private SoundMaker maker;
+	private BlockMaker maker;
 	@Nullable
 	private ProjectPath file;
 	@Nullable
@@ -56,7 +56,7 @@ final class EngineSound implements SoundTexture.Samples {
 	}
 
 	// What gets the samples the loudspeaker gets, and silence for those that
-	// may be made of the room (SoundMaker.room).
+	// may be made of the room (BlockMaker.hearsRoom).
 	synchronized void setTap(@Nullable SoundPlayer.Tap tap) {
 		this.tap = tap;
 		if (maker != null) {
@@ -141,14 +141,20 @@ final class EngineSound implements SoundTexture.Samples {
 			end();
 			return;
 		}
-		var named = sound.plan().programs().get(0).file();
+		boolean song = sound.song() != null;
+		var named = song ? sound.song()
+				: sound.plan().programs().get(0).file();
+		if (maker != null && maker instanceof SongMaker != song) {
+			end();
+		}
 		boolean restarts = maker != null &&
 				!(samePicture && named.equals(file));
 		file = named;
 		boolean starts = maker == null;
 		if (starts) {
-			maker = new SoundMaker(host, inputs, contexts.create(), told,
-					this::silence);
+			maker = song ? new SongMaker(host, told, this::silence)
+					: new SoundMaker(host, inputs, contexts.create(), told,
+							this::silence);
 			maker.player.setPlaying(!paused);
 			maker.setAudible(audible);
 			maker.setRead(read && !hidden);
@@ -159,9 +165,10 @@ final class EngineSound implements SoundTexture.Samples {
 		if (copies != null) {
 			copies.setOnWanted(told);
 		}
-		maker.offer(new SoundMaker.Offer(new PlanShader(new Preparation(
-				sound.plan(), List.of(), List.of(), preparation.files()),
-				1f, shader.textureFix(), shader.tunings(), null), plan,
+		maker.offer(new BlockMaker.Offer(song ? shader
+				: new PlanShader(new Preparation(sound.plan(), List.of(),
+						List.of(), preparation.files()), 1f,
+						shader.textureFix(), shader.tunings(), null), plan,
 				copies, restarts));
 		if (starts) {
 			maker.start();
@@ -184,7 +191,7 @@ final class EngineSound implements SoundTexture.Samples {
 
 	synchronized void restart() {
 		if (maker != null) {
-			maker.player.restart();
+			maker.restart();
 		}
 	}
 
