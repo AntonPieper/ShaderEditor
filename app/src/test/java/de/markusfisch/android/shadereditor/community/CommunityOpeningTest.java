@@ -40,7 +40,6 @@ import de.markusfisch.android.shadereditor.project.AppOnDisk;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
-import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects.Shown;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
@@ -727,31 +726,6 @@ public class CommunityOpeningTest {
 		assertEquals(Site.Failure.Why.UNUSABLE, app.refuse(served("anna/A",
 				one("B.frag", MAIN))).why());
 		assertEquals(List.of(), app.projects.sessions.recent());
-	}
-
-	// Builds before kept a session under the ZIP's checksum and the file
-	// that runs: it is taken over, with what was typed in it.
-	@Test
-	public void aSessionOfAnOlderBuildIsTakenOver() throws Exception {
-		byte[] zip = one("A.frag", MAIN);
-		App app = app();
-		String old = app.projects.sessions.open(new ProjectSessions.Locator(
-				ProjectSessions.Kind.COMMUNITY, sha256(zip) + "/A.frag"));
-		app.shelf.putShader(sha256(zip), zip);
-		assertTrue(app.projects.sessions.remember(old, "A", "anna/A", 1));
-		app.projects.type(app.projects.open(old), "A.frag", "// anna's");
-
-		// The same ZIP of somebody else, opened first, takes nothing.
-		OpenProject ben = app.show(served("ben/A", zip));
-		assertNotEquals(old, ben.id());
-		assertEquals(MAIN, app.projects.text(ben, "A.frag"));
-
-		// Its author was renamed since.
-		OpenProject anna = app.show(served("bo/A", zip, "A.frag",
-				List.of("anna/A")));
-		assertEquals(old, anna.id());
-		assertEquals("// anna's", app.projects.text(anna, "A.frag"));
-		assertEquals("bo/A", app.projects.sessions.recent(old).location());
 	}
 
 	// A shader in a folder of its author's README has no folder in its

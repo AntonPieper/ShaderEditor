@@ -763,8 +763,8 @@ public final class Site {
 		}
 		String key = url.toString();
 		Shelf.Stored stored = shelf.read(key);
-		if (stored != null && !ask && !asking && (!kind.grows || shelf.isFresh(stored)) &&
-				(kind != Kind.SEARCH || Index.saysEntry(stored.bytes()))) {
+		if (stored != null && !ask && !asking &&
+				(!kind.grows || shelf.isFresh(stored))) {
 			return new Got(stored.bytes(), stored.at(), null);
 		}
 		try {

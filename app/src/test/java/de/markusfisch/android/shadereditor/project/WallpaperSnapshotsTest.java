@@ -427,7 +427,7 @@ public class WallpaperSnapshotsTest {
 	}
 
 	// A file of another folder is no file of the library: where it is
-	// from is kept to name it. A snapshot written before keeps working.
+	// from is kept to name it.
 	@Test
 	public void aSnapshotOfAnotherFolderKnowsWhereItIsFrom()
 			throws IOException {
@@ -441,22 +441,15 @@ public class WallpaperSnapshotsTest {
 		WallpaperSnapshots.Snapshot snapshot = snapshots.current();
 		assertNull(snapshot.origin());
 		assertEquals("Proj", snapshot.source());
-
-		File current = new File(temp.getRoot(), "files/wallpaper/current");
-		write(current, snapshot.folder().getName() + "\n1.0\nPlasma.frag\n" +
-				"\n");
-		WallpaperSnapshots.Snapshot before = snapshots.current();
-		assertEquals(path("Plasma.frag"), before.entry());
-		assertNull(before.source());
 	}
 
 	@Test
 	public void aReferenceNothingWroteIsNoSnapshot() throws IOException {
 		write(new File(temp.getRoot(), "files/wallpaper/current"),
-				"1\nfast\nmain.frag\n\n");
+				"1\nfast\nmain.frag\n\n\n0\n1\n1\n");
 		assertNull(snapshots().current());
 		write(new File(temp.getRoot(), "files/wallpaper/current"),
-				"1\n1.0\nmain.frag\n\n");
+				"1\n1.0\nmain.frag\n\n\n0\n1\n1\n");
 		// Its folder is not there.
 		assertNull(snapshots().current());
 		write(new File(temp.getRoot(), "files/wallpaper/current"), "1\n");

@@ -813,13 +813,8 @@ public final class Catalog {
 		return shaders;
 	}
 
-	// null for a stored list of before the site said which file of a
-	// shader runs: none of it opens, so it is asked for again first.
 	private static All read(Site site, Opened with, Site.Got got,
 			String report) throws Index.Unreadable {
-		if (got.offline() != null && !Index.saysEntry(got.bytes())) {
-			return null;
-		}
 		String text = new String(got.bytes(), StandardCharsets.UTF_8);
 		Index.Listed all = Index.all(text, site.root());
 		List<Index.Shader> listed = all.shaders();
