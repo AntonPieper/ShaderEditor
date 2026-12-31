@@ -102,6 +102,8 @@ public class CubeMapView extends ScalingImageView {
 	private int mapPadding;
 	private int textPadding;
 	private int toolbarHeight;
+	// How far a floating button and its margin reach into the screen.
+	private int buttonReach;
 	private Bitmap selectedBitmap;
 	private int selectedFace = 0;
 	private long touchDownTime = 0;
@@ -294,6 +296,7 @@ public class CubeMapView extends ScalingImageView {
 	private void initMetrics(Context context, float dp) {
 		mapPadding = Math.round(24f * dp);
 		textPadding = Math.round(8f * dp);
+		buttonReach = Math.round((56f + 20f) * dp);
 		toolbarHeight = SystemBarMetrics.getToolBarHeight(context);
 	}
 
@@ -380,6 +383,16 @@ public class CubeMapView extends ScalingImageView {
 
 		float mapWidth = cols;
 		float mapHeight = rows;
+
+		// The buttons stand in the corners at the foot: where the map
+		// would lie under them, it ends above them.
+		if (mapPadding + (viewWidth - Math.min(viewWidth,
+				viewHeight * mapWidth / mapHeight)) / 2f < buttonReach &&
+				mapPadding + (viewHeight - Math.min(viewHeight,
+						viewWidth * mapHeight / mapWidth)) / 2f <
+						buttonReach) {
+			viewHeight -= buttonReach - mapPadding;
+		}
 
 		// Calculate a map rectangle that fits inside the
 		// view rectangle.

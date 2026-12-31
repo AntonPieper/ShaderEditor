@@ -15,6 +15,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.core.util.Consumer;
 import androidx.core.view.ViewCompat;
 
 import com.google.android.material.snackbar.Snackbar;
@@ -59,6 +60,42 @@ public final class Message {
 		letGo = false;
 		bar.setDuration(HOLD_MILLIS).show();
 		endWait();
+	}
+
+	/**
+	 * While bar is there, give cover what it takes of the foot of code, so
+	 * that the line being typed stays above it; 0 once it is gone.
+	 */
+	public static void keepClear(@NonNull Snackbar bar, @NonNull View code,
+			@NonNull Consumer<Integer> cover) {
+		View.OnLayoutChangeListener place = (v, left, top, right, bottom,
+				oldLeft, oldTop, oldRight, oldBottom) -> {
+			int[] of = new int[2];
+			int[] at = new int[2];
+			code.getLocationInWindow(of);
+			v.getLocationInWindow(at);
+			// Beside the code, as over the list in a wide window, it takes
+			// nothing.
+			boolean over = at[0] < of[0] + code.getWidth() &&
+					at[0] + v.getWidth() > of[0];
+			cover.accept(over
+					? Math.max(0, of[1] + code.getHeight() - at[1])
+					: 0);
+		};
+		bar.addCallback(new Snackbar.Callback() {
+			@Override
+			public void onShown(Snackbar shown) {
+				View view = shown.getView();
+				view.addOnLayoutChangeListener(place);
+				place.onLayoutChange(view, 0, 0, 0, 0, 0, 0, 0, 0);
+			}
+
+			@Override
+			public void onDismissed(Snackbar gone, int event) {
+				gone.getView().removeOnLayoutChangeListener(place);
+				cover.accept(0);
+			}
+		});
 	}
 
 	/** Show text until it is read: OK takes it away, and no other does. */
