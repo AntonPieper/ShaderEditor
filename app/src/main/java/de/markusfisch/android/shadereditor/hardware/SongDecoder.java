@@ -71,13 +71,14 @@ public final class SongDecoder implements Song {
 	private void begin(@NonNull byte[] file) throws Unplayable {
 		// Android 6 takes the length of a MediaDataSource for an error from
 		// the second time on it asks (JMediaDataSource::getSize, cured in 7),
-		// and cannot seek in a FLAC or OGG without it.
+		// and cannot seek in a FLAC or OGG without it. Of a descriptor alone
+		// it takes no length either.
 		var copy = Build.VERSION.SDK_INT < Build.VERSION_CODES.N
 				? copy(file) : null;
 		String type;
 		try {
 			if (copy != null) {
-				extractor.setDataSource(copy.getFD());
+				extractor.setDataSource(copy.getFD(), 0, file.length);
 			} else {
 				extractor.setDataSource(new Bytes(file));
 			}

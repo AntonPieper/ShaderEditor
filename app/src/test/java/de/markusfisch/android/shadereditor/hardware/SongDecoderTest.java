@@ -236,7 +236,10 @@ public class SongDecoderTest {
 
 		@Implementation
 		@Override
-		protected void setDataSource(FileDescriptor file) {
+		protected void setDataSource(FileDescriptor file, long offset,
+				long length) {
+			assertEquals(0, offset);
+			assertEquals(3, length);
 			read = new byte[3];
 			try {
 				assertEquals(3, new FileInputStream(file).read(read));
