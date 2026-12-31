@@ -1148,8 +1148,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 * line of its declaration, from 1, or 0.
 	 */
 	public int attachInput(@NonNull String statement,
-			@NonNull String sampler) {
-		int line = shownEditor().attachInput(statement, sampler);
+			@NonNull String sampler, boolean sampling) {
+		int line = shownEditor().attachInput(statement, sampler,
+				sampling);
 		if (line > 0) {
 			navigateToLine(line);
 		}

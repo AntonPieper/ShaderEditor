@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.fragment;
 
-import android.content.DialogInterface;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Bundle;
@@ -56,6 +55,8 @@ public final class PhotoCrop extends DialogFragment {
 	private PhotoFrameView frame;
 	private ChipGroup shapes;
 	private int turn;
+	// The width of the frame for a height of 1.
+	private double ratio;
 	// What is in the frame before the photo is there.
 	@Nullable
 	private RectF cut;
@@ -95,7 +96,8 @@ public final class PhotoCrop extends DialogFragment {
 				? Shape.valueOf(state.getString(SHAPE)) : asked).chip);
 		shapes.setOnCheckedStateChangeListener((group, ids) -> {
 			if (frame.getDrawable() != null) {
-				frame.setFrame(ratio(), null);
+				ratio = ratio();
+				frame.setFrame(ratio, null);
 			}
 		});
 		Toolbar toolbar = view.findViewById(R.id.crop_toolbar);
@@ -141,10 +143,20 @@ public final class PhotoCrop extends DialogFragment {
 		}
 	}
 
-	// The photo as it is turned, with cut in the frame.
+	// The photo as it is turned, with cut in the frame. One made for the
+	// screen before the phone was turned keeps its shape.
 	private void lay(@Nullable RectF cut) {
 		frame.setImageBitmap(PhotoView.turned(sheet.model().seen, turn));
-		frame.setFrame(ratio(), cut);
+		ratio = ratio();
+		if (cut != null) {
+			Rect photo = photo();
+			double width = cut.width() * photo.width();
+			double height = cut.height() * photo.height();
+			if (Math.abs(width - height * ratio) > 1) {
+				ratio = width / height;
+			}
+		}
+		frame.setFrame(ratio, cut);
 	}
 
 	@Override
@@ -169,14 +181,12 @@ public final class PhotoCrop extends DialogFragment {
 		}
 	}
 
+	// Only now the sheet no longer finds this page. Where the phone is
+	// turned it has no view, and draws nothing.
 	@Override
-	public void onDismiss(@NonNull DialogInterface dialog) {
-		super.onDismiss(dialog);
-		// Not where the phone is turned.
-		View view = sheet.getView();
-		if (view != null) {
-			view.post(sheet::render);
-		}
+	public void onDetach() {
+		super.onDetach();
+		sheet.render();
 	}
 
 	private Shape shape() {
@@ -188,7 +198,7 @@ public final class PhotoCrop extends DialogFragment {
 		return Shape.ORIGINAL;
 	}
 
-	// The width of the shape for a height of 1.
+	// The one of the shape, as the screen is now.
 	private double ratio() {
 		Rect photo = photo();
 		View screen = requireActivity().getWindow().getDecorView();
@@ -204,7 +214,7 @@ public final class PhotoCrop extends DialogFragment {
 	@Nullable
 	private RectF taken() {
 		Rect photo = photo();
-		return exact(frame.cut(), photo.width(), photo.height(), ratio());
+		return exact(frame.cut(), photo.width(), photo.height(), ratio);
 	}
 
 	// All of it, as it is turned.

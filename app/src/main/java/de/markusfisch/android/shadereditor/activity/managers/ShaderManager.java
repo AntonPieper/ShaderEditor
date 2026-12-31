@@ -424,7 +424,7 @@ public class ShaderManager implements OpenItem {
 			Runnable add = () -> {
 				if (statement != null && input != null) {
 					int declared = editorFragment.attachInput(statement,
-							input);
+							input, photo != null);
 					// Its name may have followed the picture's.
 					AttachInput.At read = photo == null ? null
 							: AttachInput.above(String.valueOf(

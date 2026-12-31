@@ -33,6 +33,7 @@ import java.util.Locale;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
+import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Photo;
@@ -75,7 +76,7 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 	@Nullable
 	private String name;
 	// As LegacySamplerSettings.withShortcuts() takes them.
-	private String[] sampling = {"l", "l", "c", "c"};
+	private String[] sampling;
 	// The sampler that gets the photo, null for a new one.
 	@Nullable
 	private String sampler;
@@ -274,6 +275,12 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 		getDialog().show();
 		if (name == null) {
 			name = suggest();
+			// In place of another it is read as that one was.
+			LegacySamplerSettings read = LegacySamplerSettings.of(
+					sampler != null ? AttachInput.sampling(model.text, sampler)
+							: RenderPlan.Sampling.IMAGE);
+			sampling = new String[]{read.minShortcut(), read.magShortcut(),
+					read.wrapSShortcut(), read.wrapTShortcut()};
 			view.<EditText>findViewById(R.id.photo_name).setText(name);
 		}
 		Photo.Plan plan = plan();
@@ -427,7 +434,7 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 				sampler != null ? sampler : name,
 				LegacySamplerSettings.TEXTURE.withShortcuts(sampling[0],
 						sampling[1], sampling[2], sampling[3])
-						.options(image, !around));
+						.options(image, !around || sampler != null));
 		if (requireActivity() instanceof AddUniformActivity activity &&
 				!activity.isFinishing()) {
 			activity.answer(new Intent()

@@ -13,6 +13,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -34,6 +35,7 @@ import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
@@ -41,6 +43,7 @@ import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.fakes.RoboCursor;
 import org.robolectric.shadows.ShadowActivity;
 import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -206,13 +209,7 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		open(SHADER, 4096);
 		choose(CUBES, "a.png", () -> new ByteArrayInputStream(
 				photo(403, 301, Bitmap.CompressFormat.PNG)));
-		Screens.until("the question", () -> page.get()
-				.getSupportFragmentManager().isStateSaved() ||
-				ShadowDialog.getLatestDialog() instanceof
-						androidx.appcompat.app.AlertDialog);
-		androidx.appcompat.app.AlertDialog question =
-				(androidx.appcompat.app.AlertDialog) ShadowDialog
-						.getLatestDialog();
+		androidx.appcompat.app.AlertDialog question = question();
 		assertTrue(question.<TextView>findViewById(android.R.id.message)
 				.getText().toString().contains("403 × 301"));
 		assertFalse(sheet().requireDialog().isShowing() && sheet()
@@ -228,21 +225,13 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		open(SHADER, 4096);
 		choose(CUBES, "a.png", () -> new ByteArrayInputStream(
 				photo(403, 301, Bitmap.CompressFormat.PNG)));
-		Screens.until("the question", () -> page.get()
-				.getSupportFragmentManager().isStateSaved() ||
-				ShadowDialog.getLatestDialog() instanceof
-						androidx.appcompat.app.AlertDialog);
-		androidx.appcompat.app.AlertDialog question =
-				(androidx.appcompat.app.AlertDialog) ShadowDialog
-						.getLatestDialog();
+		androidx.appcompat.app.AlertDialog question = question();
 		assertTrue(question.<TextView>findViewById(android.R.id.message)
 				.getText().toString().contains("403 × 301"));
 		assertFalse(sheet().requireDialog().isShowing() && sheet()
 				.requireDialog().getWindow().getDecorView().isShown());
 		question.getButton(Dialog.BUTTON_POSITIVE).performClick();
-		View crop = child("crop");
-		Screens.until("the photo", () ->
-				crop.findViewById(R.id.crop_done).isEnabled());
+		View crop = cropPage();
 		drawView("crop", crop);
 		crop.findViewById(R.id.crop_done).performClick();
 		shows(R.id.photo_size, "Cube map, 6 × 100 × 100");
@@ -250,14 +239,97 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		assertTrue(text(), text().contains("uniform samplerCube a;"));
 	}
 
+	// Whatever ends the crop page of a panorama, something is there again.
+	@Test
+	public void afterTheCropPageOfAPanoramaTheQuestionComesAgain()
+			throws Exception {
+		open(SHADER, 4096);
+		choose(CUBES, "a.png", () -> new ByteArrayInputStream(
+				photo(403, 301, Bitmap.CompressFormat.PNG)));
+		question().getButton(Dialog.BUTTON_POSITIVE).performClick();
+		cropPage().findViewById(R.id.crop_cancel).performClick();
+		idle();
+		question().getButton(Dialog.BUTTON_POSITIVE).performClick();
+		cropPage();
+		((DialogFragment) sheet().getChildFragmentManager()
+				.findFragmentByTag("crop")).requireDialog().cancel();
+		idle();
+		question().getButton(Dialog.BUTTON_POSITIVE).performClick();
+		View crop = cropPage();
+		crop.findViewById(R.id.crop_square).performClick();
+		crop.findViewById(R.id.crop_done).performClick();
+		idle();
+		assertTrue(question().<TextView>findViewById(android.R.id.message)
+				.getText().toString().contains("301 × 301"));
+		question().getButton(Dialog.BUTTON_NEGATIVE).performClick();
+		idle();
+		assertNull(sheet());
+		assertNothingCached();
+	}
+
+	// The part of a screen that lies stays that when the phone stands, in
+	// the crop page and in one opened later.
+	@Test
+	@Config(qualifiers = "en-rUS-w891dp-h411dp-land-xhdpi")
+	public void afterATurnTheFrameIsWhatIsWritten() throws Exception {
+		open(SHADER, 4096);
+		pick(TEXTURES, "a.png", photo(400, 300, Bitmap.CompressFormat.PNG));
+		find(R.id.photo_crop).performClick();
+		View crop = cropPage();
+		crop.findViewById(R.id.crop_screen).performClick();
+		idle();
+		RectF lying = frame(crop).cut();
+		assertEquals(1, lying.width(), .01f);
+		assertTrue(lying.height() < .8f);
+		RuntimeEnvironment.setQualifiers("w411dp-h891dp-port");
+		page.recreate();
+		View standing = cropPage();
+		assertInFrame(standing, lying.left, lying.top, lying.right,
+				lying.bottom);
+		drawView("turned-phone", standing);
+		assertWritten(standing);
+		find(R.id.photo_crop).performClick();
+		View again = cropPage();
+		assertInFrame(again, lying.left, lying.top, lying.right,
+				lying.bottom);
+		again.findViewById(R.id.rotate_clockwise).performClick();
+		assertWritten(again);
+		find(R.id.photo_crop).performClick();
+		View zoomed = cropPage();
+		zoomed.findViewById(R.id.crop_square).performClick();
+		Matrix matrix = new Matrix(frame(zoomed).getImageMatrix());
+		matrix.postScale(3, 3, frame(zoomed).getWidth() * .3f,
+				frame(zoomed).getHeight() * .6f);
+		frame(zoomed).setImageMatrix(matrix);
+		assertTrue(frame(zoomed).cut().width() < .5f);
+		assertWritten(zoomed);
+	}
+
+	// Done writes the frame of crop, to the pixel, and none beyond the
+	// photo, which is 300 wide and 400 high once it is turned.
+	private void assertWritten(View crop) {
+		RectF cut = frame(crop).cut();
+		assertTrue(cut.toString(), cut.left > -.01f && cut.top > -.01f &&
+				cut.right < 1.01f && cut.bottom < 1.01f);
+		crop.findViewById(R.id.crop_done).performClick();
+		idle();
+		Rect taken = ReflectionHelpers.callInstanceMethod(sheet(), "taken");
+		boolean turned = ReflectionHelpers.<Integer>getField(sheet(),
+				"turn") % 180 != 0;
+		int width = turned ? 300 : 400;
+		int height = turned ? 400 : 300;
+		assertEquals(cut.left * width, taken.left, 1.01);
+		assertEquals(cut.top * height, taken.top, 1.01);
+		assertEquals(cut.right * width, taken.right, 1.01);
+		assertEquals(cut.bottom * height, taken.bottom, 1.01);
+	}
+
 	@Test
 	public void aSquareIsCutAndReadAsChosen() throws Exception {
 		open(SHADER, 4096);
 		pick(TEXTURES, "a.png", photo(400, 300, Bitmap.CompressFormat.PNG));
 		find(R.id.photo_crop).performClick();
-		View crop = child("crop");
-		Screens.until("the photo", () ->
-				crop.findViewById(R.id.crop_done).isEnabled());
+		View crop = cropPage();
 		assertInFrame(crop, 0, 0, 1, 1);
 		crop.findViewById(R.id.crop_square).performClick();
 		assertInFrame(crop, .125f, 0, .875f, 1);
@@ -282,14 +354,13 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		assertTrue(text(), text().contains(
 				"\"textures/a.png\" wrap=repeat,clamp\n"));
 	}
+
 	@Test
 	public void itIsTurnedAndCut() throws Exception {
 		open(SHADER, 4096);
 		pick(TEXTURES, "a.png", photo(400, 300, Bitmap.CompressFormat.PNG));
 		find(R.id.photo_crop).performClick();
-		View crop = child("crop");
-		Screens.until("the photo", () ->
-				crop.findViewById(R.id.crop_done).isEnabled());
+		View crop = cropPage();
 		crop.findViewById(R.id.rotate_clockwise).performClick();
 		drawView("turned", crop);
 		page.recreate();
@@ -411,9 +482,7 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		}
 		assertTrue(add.getLayout().getHeight() <= add.getHeight());
 		find(R.id.photo_crop).performClick();
-		View crop = child("crop");
-		Screens.until("the photo", () ->
-				crop.findViewById(R.id.crop_done).isEnabled());
+		View crop = cropPage();
 		drawView("text2-crop", crop);
 		assertInFrame(crop, 0, 0, 1, 1);
 	}
@@ -443,6 +512,30 @@ public class PhotoSheetTest extends DrawerOnScreen {
 				"uniform sampler2D coast;\n"));
 		assertTrue(said(), said().contains(
 				"Added in line 1: sampler2D coast"));
+	}
+
+	@Test
+	public void inPlaceOfAnotherItIsReadAsChosen() throws Exception {
+		open("#pragma se input \"textures/old.png\" filter=nearest // mine\n" +
+				"uniform sampler2D mine;\n" + SHADER, 4096);
+		replace("mine");
+		pick(0, "Coast.png", photo(40, 30, Bitmap.CompressFormat.PNG));
+		find(R.id.photo_sampling).performClick();
+		View sampling = child("sampling");
+		AutoCompleteTextView near = sampling.findViewById(R.id.sampling_mag);
+		assertEquals(near.getAdapter().getItem(1),
+				near.getText().toString());
+		((AutoCompleteTextView) sampling.findViewById(R.id.sampling_across))
+				.getOnItemClickListener().onItemClick(null, null, 1, 1);
+		sampling.findViewById(R.id.sampling_done).performClick();
+		idle();
+		page.recreate();
+		Screens.until("the photo", () -> sheet().getView() != null &&
+				find(R.id.photo_choices).isShown());
+		add();
+		assertTrue(text(), text().startsWith("#pragma se input " +
+				"\"textures/Coast.png\" filter=nearest wrap=repeat,clamp " +
+				"// mine\nuniform sampler2D mine;\n"));
 	}
 
 	// The release has no folder: the button and the crop page of before.
@@ -477,7 +570,7 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		String key = new Projects(screen).libraryKey();
 		drawer.openFile(key, ProjectPath.of("Meins.frag"), null);
 		Screens.until("open", () -> {
-			Object open = org.robolectric.util.ReflectionHelpers.getField(
+			Object open = ReflectionHelpers.getField(
 					library(), "open");
 			return open instanceof ProjectFile file &&
 					file.getPath().equals(ProjectPath.of("Meins.frag"));
@@ -494,12 +587,12 @@ public class PhotoSheetTest extends DrawerOnScreen {
 	}
 
 	private Object library() {
-		return org.robolectric.util.ReflectionHelpers.getField(screen,
+		return ReflectionHelpers.getField(screen,
 				"screen");
 	}
 
 	private String text() {
-		return org.robolectric.util.ReflectionHelpers.<de.markusfisch.android
+		return ReflectionHelpers.<de.markusfisch.android
 				.shadereditor.fragment.EditorFragment>getField(library(),
 				"editorFragment").getText();
 	}
@@ -565,10 +658,28 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		return sheet().requireView().findViewById(id);
 	}
 
+	private static androidx.appcompat.app.AlertDialog question() {
+		Screens.until("the question", () -> ShadowDialog.getLatestDialog()
+				instanceof androidx.appcompat.app.AlertDialog asked &&
+				asked.isShowing());
+		return (androidx.appcompat.app.AlertDialog) ShadowDialog
+				.getLatestDialog();
+	}
+
+	private View cropPage() {
+		View crop = child("crop");
+		Screens.until("the photo", () ->
+				crop.findViewById(R.id.crop_done).isEnabled());
+		return crop;
+	}
+
+	private static PhotoFrameView frame(View crop) {
+		return crop.findViewById(R.id.crop_frame);
+	}
+
 	private static void assertInFrame(View crop, float left, float top,
 			float right, float bottom) {
-		RectF cut = ((PhotoFrameView) crop.findViewById(R.id.crop_frame))
-				.cut();
+		RectF cut = frame(crop).cut();
 		assertEquals(left, cut.left, .01f);
 		assertEquals(top, cut.top, .01f);
 		assertEquals(right, cut.right, .01f);
