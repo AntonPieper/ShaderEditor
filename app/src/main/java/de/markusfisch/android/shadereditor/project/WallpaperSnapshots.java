@@ -22,6 +22,9 @@ public final class WallpaperSnapshots {
 	}
 
 	private static final String KEPT = ".kept";
+	// The texts that values were turned in over the wallpaper, as they were
+	// when it was set; see turn.
+	private static final String SET = ".set";
 
 	// origin: the file of the library it was taken of, or null when taken
 	// elsewhere. speed: of the clock, the one thing chosen that no file holds.
@@ -39,6 +42,14 @@ public final class WallpaperSnapshots {
 		 */
 		public KeptStore kept() {
 			return store(folder);
+		}
+
+		// The file at path as it was when the wallpaper was set.
+		private ProjectFiles.Read asSet(ProjectPath path) {
+			return set(folder).read(path) instanceof
+					ProjectFiles.Content content
+					? content
+					: files().read(path);
 		}
 
 		/**
@@ -167,8 +178,9 @@ public final class WallpaperSnapshots {
 	/**
 	 * As {@link #touched}, for what preparation read of paths, which need
 	 * not be stored yet: reads, one of them is not what an install of it
-	 * now would write, with the numbers chosen for running. On the queue
-	 * the projects work on.
+	 * now would write, with the numbers chosen for running. What was turned
+	 * over the wallpaper since is no difference. On the queue the projects
+	 * work on.
 	 */
 	public Touched differs(Preparation preparation,
 			java.util.Set<ProjectPath> paths, ProjectPath running,
@@ -179,14 +191,13 @@ public final class WallpaperSnapshots {
 		}
 		OwnNumbers chosen = numbers.of(
 				preparation.reading(preparation.files()), running);
-		ProjectFiles files = installed.files();
 		for (ProjectPath path : paths) {
 			ProjectFiles.Content now = preparation.files().get(path);
 			// Renamed since, the file has its old name in the snapshot.
 			ProjectPath at = path.equals(installed.origin())
 					? installed.entry()
 					: path;
-			if (now != null && files.read(at) instanceof
+			if (now != null && installed.asSet(at) instanceof
 					ProjectFiles.Content was && !SourceText.decode(
 							chosen.into(path, now.bytes()))
 							.equals(SourceText.decode(was.bytes()))) {
@@ -285,6 +296,37 @@ public final class WallpaperSnapshots {
 	Said install(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
 			String source, OwnNumbers numbers, Start start) {
+		return install(preparation, entry, quality, frameRateLimit, origin,
+				source, numbers, start, null);
+	}
+
+	/**
+	 * Installs of, which is installed, once more with values for its
+	 * controls, by what each has in it now where values has none. All else
+	 * of it stays. Returns why it was not, or null; so it is not where
+	 * another was installed since.
+	 */
+	Said turn(Snapshot of, Map<Control.Key, double[]> values,
+			Builtins builtins) {
+		Snapshot now = current();
+		if (now == null || !now.folder().equals(of.folder())) {
+			return Said.of(Said.Kind.SNAPSHOT_NOT_PUBLISHED);
+		}
+		Preparation preparation = Preparation.prepare(now.files(),
+				now.entry(), ProjectLimits.DEFAULT, builtins);
+		KeptStore from = now.kept();
+		return install(preparation, now.entry(), now.quality(),
+				now.frameRateLimit(), now.origin(), now.source(),
+				OwnNumbers.turned(preparation, values, now.speed()),
+				(to, entry) -> from.copyRunning(from.open(entry), to,
+						to.open(entry), file -> file), now);
+	}
+
+	// turned: the one this is of with other values, or null.
+	private Said install(Preparation preparation, ProjectPath entry,
+			float quality, int frameRateLimit, ProjectPath origin,
+			String source, OwnNumbers numbers, Start start,
+			Snapshot turned) {
 		if (preparation == null || preparation.plan() == null) {
 			return Said.of(Said.Kind.SNAPSHOT_HAS_ERRORS);
 		}
@@ -315,20 +357,28 @@ public final class WallpaperSnapshots {
 			byte[] bytes = used.marks() ? ProjectManifest.standIn(path, entry)
 					: content != null ? numbers.into(path, content.bytes())
 					: null;
-			if (bytes != null && files.write(path, bytes, null)
-					instanceof ProjectStore.Refused refused &&
-					refused.refusal() != ProjectStore.Refusal.CONFLICT) {
-				delete(folder);
-				return Said.of(Said.Kind.SNAPSHOT_NOT_COPIED,
-						path.toString(), refused.said());
+			Said refused = bytes != null ? copy(files, path, bytes) : null;
+			if (refused == null && turned != null && !used.marks() &&
+					content != null) {
+				byte[] asSet = set(turned.folder()).read(path) instanceof
+						ProjectFiles.Content was ? was.bytes()
+						: numbers.touches(path) ? content.bytes()
+						: null;
+				if (asSet != null) {
+					new File(folder.getPath() + SET).mkdir();
+					refused = copy(set(folder), path, asSet);
+				}
+			}
+			if (refused != null) {
+				discard(folder);
+				return refused;
 			}
 		}
 		if (start != null) {
 			try {
 				start.keep(store(folder), entry);
 			} catch (java.io.IOException e) {
-				delete(folder);
-				delete(new File(root, folder.getName() + KEPT));
+				discard(folder);
 				return StoreProblem.said(e);
 			}
 		}
@@ -351,17 +401,16 @@ public final class WallpaperSnapshots {
 							"\n" + Math.max(0, frameRateLimit) + "\n" +
 							numbers.speed() + "\n").getBytes(
 							StandardCharsets.UTF_8))) {
-				delete(folder);
-				delete(new File(root, folder.getName() + KEPT));
+				discard(folder);
 				return Said.of(Said.Kind.SNAPSHOT_NOT_PUBLISHED);
 			}
 		}
 		// The one installed until now stays for who is reading it; those before
 		// it go.
 		for (String name : names != null ? names : new String[0]) {
-			if (name.matches("[0-9]+(\\.kept)?") && (before == null ||
-					!before.folder().getName().equals(
-							name.replace(KEPT, "")))) {
+			if (name.matches("[0-9]+(\\.kept|\\.set)?") &&
+					(before == null || !before.folder().getName().equals(
+							name.replace(KEPT, "").replace(SET, "")))) {
 				delete(new File(root, name));
 			}
 		}
@@ -409,6 +458,28 @@ public final class WallpaperSnapshots {
 	private static KeptStore store(File folder) {
 		PictureStore store = Previews.store(new File(folder.getPath() + KEPT));
 		return new KeptStore(store.folder(), store);
+	}
+
+	private static ProjectStore set(File folder) {
+		return new DirectoryProjectFiles(new File(folder.getPath() + SET));
+	}
+
+	// Null, or why it was not written; one that is there already was.
+	private static Said copy(ProjectStore to, ProjectPath path,
+			byte[] bytes) {
+		return to.write(path, bytes, null)
+				instanceof ProjectStore.Refused refused &&
+				refused.refusal() != ProjectStore.Refusal.CONFLICT
+				? Said.of(Said.Kind.SNAPSHOT_NOT_COPIED, path.toString(),
+						refused.said())
+				: null;
+	}
+
+	// What was made for a snapshot that is not installed.
+	private static void discard(File folder) {
+		delete(folder);
+		delete(new File(folder.getPath() + KEPT));
+		delete(new File(folder.getPath() + SET));
 	}
 
 	private static byte[] readOrNull(File file) {
