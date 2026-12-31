@@ -1078,6 +1078,8 @@
 	<string name="controls_undo_reset">撤销重置</string>
 	<string name="controls_reset">重置 %1$s</string>
 	<string name="controls_author">作者的值 %1$s</string>
+	<string name="controls_before">原为 %1$s</string>
+	<string name="controls_wallpaper">你的壁纸</string>
 	<string name="controls_hue">颜色</string>
 	<string name="controls_strength">饱和度</string>
 	<string name="controls_brightness">亮度</string>

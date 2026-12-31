@@ -1135,6 +1135,8 @@
 	<string name="controls_undo_reset">Undo reset</string>
 	<string name="controls_reset">Reset %1$s</string>
 	<string name="controls_author">author\'s value %1$s</string>
+	<string name="controls_before">was %1$s</string>
+	<string name="controls_wallpaper">Your wallpaper</string>
 	<string name="controls_hue">Colour</string>
 	<string name="controls_strength">Strength</string>
 	<string name="controls_brightness">Brightness</string>

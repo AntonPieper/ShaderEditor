@@ -1503,6 +1503,17 @@ public final class Projects {
 				origin, source, numbers, keptBy), done);
 	}
 
+	/**
+	 * What the wallpaper shows with values for its controls, see
+	 * WallpaperSnapshots.turn; nothing the app keeps changes. done gets why
+	 * not, or null.
+	 */
+	public void turnWallpaper(WallpaperSnapshots.Snapshot of,
+			Map<Control.Key, double[]> values, Builtins builtins,
+			Callback<Said> done) {
+		changeWallpaper(() -> wallpaper().turn(of, values, builtins), done);
+	}
+
 	// On the queue.
 	private Said install(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,

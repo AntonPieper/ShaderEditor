@@ -1196,6 +1196,8 @@
 	<string name="controls_undo_reset">Скасувати скидання</string>
 	<string name="controls_reset">Скинути %1$s</string>
 	<string name="controls_author">авторське значення %1$s</string>
+	<string name="controls_before">було %1$s</string>
+	<string name="controls_wallpaper">Ваші шпалери</string>
 	<string name="controls_hue">Колір</string>
 	<string name="controls_strength">Насиченість</string>
 	<string name="controls_brightness">Яскравість</string>

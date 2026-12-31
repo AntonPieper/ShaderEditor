@@ -1130,6 +1130,8 @@
 	<string name="controls_undo_reset">Rückgängig</string>
 	<string name="controls_reset">%1$s zurücksetzen</string>
 	<string name="controls_author">Wert des Autors %1$s</string>
+	<string name="controls_before">vorher %1$s</string>
+	<string name="controls_wallpaper">Dein Hintergrundbild</string>
 	<string name="controls_hue">Farbe</string>
 	<string name="controls_strength">Stärke</string>
 	<string name="controls_brightness">Helligkeit</string>

@@ -269,8 +269,8 @@ public final class TunedPreparation {
 		return null;
 	}
 
-	// Whether a stage of program reads path.
-	private static boolean reads(@NonNull RenderPlan.Program program,
+	/** Whether a stage of program reads path. */
+	public static boolean reads(@NonNull RenderPlan.Program program,
 			@NonNull ProjectPath path) {
 		RenderPlan.Vertex vertex = program.vertex();
 		return reads(program.sourceMap(), path) ||

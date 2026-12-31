@@ -1196,6 +1196,8 @@
 	<string name="controls_undo_reset">Вернуть</string>
 	<string name="controls_reset">Сбросить %1$s</string>
 	<string name="controls_author">авторское значение %1$s</string>
+	<string name="controls_before">было %1$s</string>
+	<string name="controls_wallpaper">Ваши обои</string>
 	<string name="controls_hue">Цвет</string>
 	<string name="controls_strength">Насыщенность</string>
 	<string name="controls_brightness">Яркость</string>

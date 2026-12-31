@@ -75,6 +75,10 @@ public class ShaderView extends GLSurfaceView {
 	private record TextOwner(@NonNull String text) {
 	}
 
+	/** A screen whose picture is the wallpaper's, and told so (SPEC 4). */
+	public interface AsWallpaper {
+	}
+
 	/** Hears that a touch held back from the shader goes on to it. */
 	public interface HandedOn {
 		void heard(boolean sideways);
