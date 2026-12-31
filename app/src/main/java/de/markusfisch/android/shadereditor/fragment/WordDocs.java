@@ -291,7 +291,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				host.field(word) == null) {
 			showSource(word, R.string.docs_sound_kind, R.string.docs_sound,
 					"#pragma se sound \"Song.frag\"\n" +
-							"uniform highp sampler2D rawSound;");
+							"uniform highp sampler2D soundSamples;");
 		} else if (PREVIOUS.equals(word) && host.field(word) == null) {
 			showSource(word, R.string.docs_previous_kind,
 					R.string.docs_previous, "#pragma se input self " +

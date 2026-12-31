@@ -590,8 +590,8 @@ public class AddingLibraryTest {
 		Document document = document(main);
 		document.replace(0, document.text().length(), Text.of(
 				"#pragma se sound \"Song.frag\"\nvoid main() {}\n"));
-		String[][] sources = {{"rawMicrophone", "notes"},
-				{"rawPlayback", "notes-playback"}, {"rawSound", "notes-sound"}};
+		String[][] sources = {{"microphoneSamples", "notes"},
+				{"playbackSamples", "notes-playback"}, {"soundSamples", "notes-sound"}};
 		for (String[] source : sources) {
 			String pass = source[1] + ".frag";
 			assertEquals(LibraryAdding.pass("spectrum", pass),
@@ -611,7 +611,7 @@ public class AddingLibraryTest {
 	public void theNotesOfBeforeStayBesideTheNewOnes() throws IOException {
 		put("MicrophoneNotes.frag", "precision highp float;\n" +
 				"#pragma se pass size=512x1\n" +
-				"#pragma se input rawMicrophone filter=nearest\n" +
+				"#pragma se input microphoneSamples filter=nearest\n" +
 				"uniform highp sampler2D samples;\n" +
 				"#include \"lib/spectrum.glsl\"\n" +
 				"void main() {\ngl_FragColor = old(samples);\n}\n");

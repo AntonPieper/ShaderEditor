@@ -7,7 +7,7 @@ precision highp int;
 
 #pragma se pass size=2048x1 steps=3
 #pragma se output format=rgba16f
-uniform highp sampler2D rawPlayback;
+uniform highp sampler2D playbackSamples;
 #pragma se input self
 uniform highp sampler2D before;
 #include <fft/fft.glsl>
@@ -17,7 +17,7 @@ uniform int frame;
 out vec4 color;
 
 vec4 fftInput(ivec2 at) {
-	return windowed(rawPlayback, at.x);
+	return windowed(playbackSamples, at.x);
 }
 
 void main() {

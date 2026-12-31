@@ -39,7 +39,7 @@ public class SongFileTest {
 	public SongFileTest() {
 		Arrays.fill(song, (byte) 0xfb);
 		files.put("main.frag", "#pragma se sound \"Night drive.mp3\"\n" +
-				"uniform sampler2D rawSound;\nvoid main() {}\n")
+				"uniform sampler2D soundSamples;\nvoid main() {}\n")
 				.put("Night drive.mp3", song);
 	}
 

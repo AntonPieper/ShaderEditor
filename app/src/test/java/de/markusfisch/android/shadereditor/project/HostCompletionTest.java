@@ -88,13 +88,13 @@ public class HostCompletionTest {
 
 	@Test
 	public void theMicrophoneIsOfferedRightAfterInputAndTakesNoMipmapOrFrame() {
-		assertEquals(List.of("rawMicrophone"),
+		assertEquals(List.of("microphoneSamples"),
 				words("#pragma se input rawMic|"));
-		assertTrue(words("#pragma se input |").contains("rawMicrophone"));
+		assertTrue(words("#pragma se input |").contains("microphoneSamples"));
 		// Not after a path, nor as a second word.
-		assertFalse(words("#pragma se input \"a.png\" |").contains("rawMicrophone"));
-		assertFalse(words("#pragma se input rawMicrophone |").contains("rawMicrophone"));
-		var after = words("#pragma se input rawMicrophone |");
+		assertFalse(words("#pragma se input \"a.png\" |").contains("microphoneSamples"));
+		assertFalse(words("#pragma se input microphoneSamples |").contains("microphoneSamples"));
+		var after = words("#pragma se input microphoneSamples |");
 		assertTrue(after.contains("filter="));
 		assertTrue(after.contains("wrap="));
 		assertFalse(after.contains("mipmap="));
@@ -103,8 +103,8 @@ public class HostCompletionTest {
 
 	@Test
 	public void theSoundIsOfferedAsTheMicrophoneIs() {
-		assertEquals(List.of("rawSound"), words("#pragma se input rawSo|"));
-		assertFalse(words("#pragma se input rawSound |").contains("mipmap="));
+		assertEquals(List.of("soundSamples"), words("#pragma se input rawSo|"));
+		assertFalse(words("#pragma se input soundSamples |").contains("mipmap="));
 	}
 
 	@Test

@@ -145,7 +145,7 @@ public final class LibraryUpdateSheet {
 			}
 			// Where the control chose the phone, in the text or in Adjust,
 			// the same names hear the microphone now.
-			if ("shadereditor/spectrum@5".equals(published) && had < 5) {
+			if ("shadereditor/spectrum@6".equals(published) && had < 5) {
 				from.append("\n" + context.getString(
 						R.string.library_news_spectrum));
 			}

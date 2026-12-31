@@ -169,7 +169,7 @@ public class EngineRestTest {
 	@Test
 	public void aFingerThatOnlyMovesIsListedInOneFrame() {
 		engine.setPlan(prepare("main.frag", lines("#version 300 es",
-				"#pragma se input rawTouches axes=x,y", "uniform highp vec4 rows[4];",
+				"#pragma se input touchEvents axes=x,y", "uniform highp vec4 rows[4];",
 				"uniform highp int rowsCount;", "out highp vec4 color;",
 				"void main() {}")), 1f, "main.frag", null);
 		frame();
@@ -196,7 +196,7 @@ public class EngineRestTest {
 				"list.frag", lines("#version 300 es",
 				"#pragma se input self frame=previous",
 				"uniform highp sampler2D own;",
-				"#pragma se input rawTouches axes=x,y",
+				"#pragma se input touchEvents axes=x,y",
 				"uniform highp vec4 rows[4];", "uniform highp int rowsCount;",
 				"out highp vec4 color;", "void main() {}")), 1f,
 				"main.frag", null);

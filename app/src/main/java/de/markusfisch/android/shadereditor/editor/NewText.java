@@ -21,13 +21,13 @@ public final class NewText {
 			precision highp float;
 			precision highp int;
 
-			uniform int soundSample; // the first sample of this block
+			uniform int soundPosition; // the first sample of this block
 			uniform int soundRate; // samples a second
 			out vec4 heard; // red is left, green is right
 
 			void main() {
 				// Where this sample stands in its second, 0 to 1.
-				float t = float((soundSample + int(gl_FragCoord.x)) % soundRate) / float(soundRate);
+				float t = float((soundPosition + int(gl_FragCoord.x)) % soundRate) / float(soundRate);
 				float loud = 0.2 * pow(sin(3.1416 * t), 2.0); // at most 1.0 is full
 				float tone = sin(6.2832 * 330.0 * t); // 330 Hz: any whole number joins up
 				heard = vec4(loud * tone);

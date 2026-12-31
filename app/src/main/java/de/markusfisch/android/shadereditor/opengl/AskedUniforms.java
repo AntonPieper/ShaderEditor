@@ -80,8 +80,8 @@ final class AskedUniforms {
 			@NonNull Map<String, GlUniform> reflected) {
 		for (int i = 0; i < table.size(); ++i) {
 			String name = table.get(i).getName();
-			if ((name.equals(UniformTable.CAMERA_BACK_COUNT) ||
-					name.equals(UniformTable.CAMERA_FRONT_COUNT)) &&
+			if ((name.equals(UniformTable.CAMERA_BACK_FRAME_COUNT) ||
+					name.equals(UniformTable.CAMERA_FRONT_FRAME_COUNT)) &&
 					reflected.containsKey(name)) {
 				table.set(i, counted(name, CameraSource.KEY, 1));
 			}
@@ -92,7 +92,7 @@ final class AskedUniforms {
 			}
 			String word = input.source().word();
 			boolean playback = HostDirective.PLAYBACK.equals(word);
-			String name = input.uniform() + "Count";
+			String name = ListWords.countOf(input.uniform());
 			// A builtin of that name stays what it is.
 			if ((playback || HostDirective.MICROPHONE.equals(word)) &&
 					reflected.containsKey(name) && !has(table, name)) {

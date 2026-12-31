@@ -83,7 +83,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// The samples each word that a pass reads names.
 	@NonNull
 	private final Map<String, SoundTexture> sounds = new HashMap<>();
-	// What rawSound reads, the shader's own.
+	// What soundSamples reads, the shader's own.
 	@Nullable
 	private SoundTexture.Samples own;
 	// By pass; null where the schedule needs none or before they are made.
@@ -358,7 +358,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		checkSteps(plan, passes, warnings);
 		for (int pass = 0; window != null && pass < passes.size(); ++pass) {
-			for (var name : List.of("origin", "moved")) {
+			for (var name : List.of("windowOrigin", "windowMoved")) {
 				var warning = passes.get(pass).placeWithoutHighp(name,
 						window.length(pass));
 				if (warning != null) {

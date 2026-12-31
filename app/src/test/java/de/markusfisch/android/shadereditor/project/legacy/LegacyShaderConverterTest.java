@@ -53,7 +53,7 @@ public class LegacyShaderConverterTest {
 	@Test
 	public void ownVariablesOfNewBuiltinNamesStay() {
 		String text = lines("float utcOffset = 1.0;",
-				"int cameraBackCount = 2;",
+				"int cameraBackFrameCount = 2;",
 				"int samplesCount = 3;",
 				"void main() {",
 				"	bool locked = utcOffset > 0.0;",
@@ -68,8 +68,8 @@ public class LegacyShaderConverterTest {
 	@Test
 	public void aTextureOfAnEngineNameStaysATexture() {
 		for (String name : new String[]{"microphone", "playback", "sound",
-				"touches", ListWords.TOUCHES, "rawMicrophone", "rawPlayback",
-				"rawSound", "rawLight"}) {
+				"touches", ListWords.TOUCHES, "microphoneSamples", "playbackSamples",
+				"soundSamples", "lightReadings"}) {
 			Map<String, LibraryTexture> library = Map.of(name,
 					new LibraryTexture(false, 8, 8));
 			Result result = LegacyShaderConverter.convert(

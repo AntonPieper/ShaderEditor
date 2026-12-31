@@ -42,7 +42,7 @@ final class FrameInputs {
 	// How many touches had begun when it was filled.
 	int touches;
 	// Of a sound the first of the block, of a picture the one heard now.
-	int soundSample;
+	int soundPosition;
 	// The mip level of its target a pass draws.
 	int level;
 	// Where the window of a world is, and how far it went since the frame
@@ -114,7 +114,7 @@ final class FrameInputs {
 		offsetX = project.offsetX;
 		offsetY = project.offsetY;
 		startRandom = project.startRandom;
-		soundSample = project.soundSample;
+		soundPosition = project.soundPosition;
 		places = project.places;
 		if (places != null) {
 			placed.set(project.placed);

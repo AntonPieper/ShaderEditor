@@ -26,7 +26,7 @@ import de.markusfisch.android.shadereditor.hardware.CameraListener;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.project.Said;
 
-// cameraBackCount, cameraFrontCount and NAMECount beside se input
+// cameraBackFrameCount, cameraFrontFrameCount and NAMECount beside se input
 // microphone: how much is new to each file.
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35})
@@ -34,13 +34,13 @@ public class CountsTest {
 	private static final String CAMERA = lines(
 			"#extension GL_OES_EGL_image_external : require",
 			"uniform samplerExternalOES cameraBack;",
-			"uniform int cameraBackCount;",
-			"uniform int cameraFrontCount;",
+			"uniform int cameraBackFrameCount;",
+			"uniform int cameraFrontFrameCount;",
 			"void main() { gl_FragColor = texture2D(cameraBack, vec2(0.0)) *",
-			"		float(cameraBackCount + cameraFrontCount); }");
+			"		float(cameraBackFrameCount + cameraFrontFrameCount); }");
 
 	private static final String MICROPHONE = lines(
-			"#pragma se input rawMicrophone filter=nearest",
+			"#pragma se input microphoneSamples filter=nearest",
 			"uniform highp sampler2D samples;",
 			"uniform int samplesCount;",
 			"#pragma se input \"slow.frag\"",
@@ -50,7 +50,7 @@ public class CountsTest {
 
 	private static final String SLOW = lines(
 			"#pragma se pass fps=1",
-			"#pragma se input rawMicrophone filter=nearest",
+			"#pragma se input microphoneSamples filter=nearest",
 			"uniform highp sampler2D heard;",
 			"uniform int heardCount;",
 			"void main() { gl_FragColor = texture2D(heard, vec2(0.0)) *",
@@ -93,12 +93,12 @@ public class CountsTest {
 		// A paused picture drawn again has what it had.
 		engine.setPaused(true);
 		engine.drawFrame();
-		int paused = count("cameraBackCount");
+		int paused = count("cameraBackFrameCount");
 		int from = device.draws.size();
 		engine.applyTuning();
 		engine.drawFrame();
 		assertEquals(from + 1, device.draws.stream().skip(from)
-				.filter(draw -> draw.uniforms().containsKey("cameraBackCount"))
+				.filter(draw -> draw.uniforms().containsKey("cameraBackFrameCount"))
 				.count() + from);
 		assertCounts(paused, -1);
 	}
@@ -155,7 +155,7 @@ public class CountsTest {
 	// The driver dropped it from the pass, so the pass was told none.
 	@Test
 	public void aCountThatOnlyAProbeReadsGivesNoValue() {
-		device.droppedUniform = "rawMicrophoneCount";
+		device.droppedUniform = "microphoneSampleCount";
 		device.captured = new float[]{2f, 0f, 0f, 0f,
 				Float.intBitsToFloat(256 + 1)};
 		engine.setPlan(prepare("main.frag", lines("#version 300 es",
@@ -163,10 +163,10 @@ public class CountsTest {
 						"void main() { color = vec4(1.0); }"),
 				"main.vert", lines("#version 300 es",
 						"#pragma se draw points vertices=1 copies=1 blend=mix",
-						"uniform highp sampler2D rawMicrophone;",
-						"uniform int rawMicrophoneCount;", "void main() {",
-						"	float a = float(rawMicrophoneCount);",
-						"	gl_Position = texelFetch(rawMicrophone, " +
+						"uniform highp sampler2D microphoneSamples;",
+						"uniform int microphoneSampleCount;", "void main() {",
+						"	float a = float(microphoneSampleCount);",
+						"	gl_Position = texelFetch(microphoneSamples, " +
 								"ivec2(0), 0);", "}")),
 				1f, "main.frag", null);
 		frame(100);
@@ -195,8 +195,8 @@ public class CountsTest {
 	}
 
 	private void assertCounts(int back, int front) {
-		assertEquals(back, count("cameraBackCount"));
-		assertEquals(front, count("cameraFrontCount"));
+		assertEquals(back, count("cameraBackFrameCount"));
+		assertEquals(front, count("cameraFrontFrameCount"));
 	}
 
 	// What the last draw that had it was told.

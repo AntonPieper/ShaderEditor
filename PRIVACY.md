@@ -3,13 +3,13 @@
 Shader Editor does not collect any personal information.
 
 A shader can listen to the microphone (the uniform `micAmplitude`, or
-the uniform `rawMicrophone`). The app asks for the permission when a
+the uniform `microphoneSamples`). The app asks for the permission when a
 shader first does, and listens only while such a shader is shown and the
 picture is not paused; Android shows its microphone icon then. The sound
 stays in memory for the picture to read, a few thousandths of a second of
 it: it is never saved or sent anywhere.
 
-A shader can also read what your phone plays (the uniform `rawPlayback`),
+A shader can also read what your phone plays (the uniform `playbackSamples`),
 all apps together. Android allows that only with the microphone permission;
 the app says so before it asks, and such a shader does not use the
 microphone. It is one permission for both: once you gave it, a shader that

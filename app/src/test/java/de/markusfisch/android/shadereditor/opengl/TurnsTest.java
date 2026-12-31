@@ -240,8 +240,8 @@ public class TurnsTest {
 						"#version 300 es", "#pragma se pass size=16x16 " +
 								"world=64x64 window=\"eye.frag\"",
 						"#pragma se loop 1 turns=\"count.frag\"",
-						"uniform highp ivec2 origin;", "out highp vec4 color;",
-						"void main() { color = vec4(origin, 0, 1); }"),
+						"uniform highp ivec2 windowOrigin;", "out highp vec4 color;",
+						"void main() { color = vec4(windowOrigin, 0, 1); }"),
 				"count.frag", TOUCHED, "eye.frag", lines("#version 300 es",
 						"#pragma se pass size=1x1", "uniform highp float time;",
 						"out highp uvec2 corner;",
@@ -256,7 +256,7 @@ public class TurnsTest {
 			if (frame(e, dev, "a.frag", false) > 0) {
 				++drawn;
 				assertEquals(32, e.draws("a.frag").get(0).uniforms()
-						.get("origin")[0], 0);
+						.get("windowOrigin")[0], 0);
 			}
 		}
 		assertEquals(1, drawn);

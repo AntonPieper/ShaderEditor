@@ -3,11 +3,11 @@
 #pragma se pass size=512x512 levels=10
 precision highp float;
 
-// Its own file: the level drawn just before, as a plain texture.
+// Its own file: the mipLevel drawn just before, as a plain texture.
 #pragma se input self
 uniform highp sampler2D before;
 
-uniform int level;
+uniform int mipLevel;
 uniform float time;
 #pragma se output format=rgba16f
 out vec4 fragColor;
@@ -17,7 +17,7 @@ const int POINTS = 24;
 void main() {
 	ivec2 p = ivec2(gl_FragCoord.xy);
 	fragColor = vec4(0.0);
-	if (level == 0) {
+	if (mipLevel == 0) {
 		for (int i = 0; i < POINTS; ++i) {
 			float n = float(i);
 			vec2 at = 256.0 + 230.0 * sin(vec2(1.7, 2.3) * n +

@@ -10,7 +10,7 @@ uniform vec2 resolution; // size of the surface in pixels
 uniform vec2 cameraAddent; // with cameraOrientation, turns screen 0..1
 uniform mat2 cameraOrientation; // into upright camera 0..1 for this rotation
 uniform samplerExternalOES cameraFront; // the front camera; black without permission
-uniform int cameraFrontCount; // its new pictures, -1 without the camera
+uniform int cameraFrontFrameCount; // its new pictures, -1 without the camera
 
 void main(void) {
 	vec2 uv = gl_FragCoord.xy / resolution;
@@ -31,7 +31,7 @@ void main(void) {
 	color = mix(color, vec3(1.0, 0.9, 0.72), clamp(band - 2.0, 0.0, 1.0));
 
 	// No camera, or no permission: the count of its pictures says -1.
-	if (cameraFrontCount < 0) {
+	if (cameraFrontFrameCount < 0) {
 		// Draw an empty pane of glass that catches the light.
 		float diagonal = uv.x * resolution.x / resolution.y + uv.y;
 		color = mix(vec3(0.07, 0.08, 0.12), vec3(0.16, 0.18, 0.25), uv.y);

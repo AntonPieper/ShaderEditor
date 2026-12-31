@@ -30,26 +30,26 @@ public class ExampleCoverageTest {
 		EXEMPT.put("gyroscope", "a direction that turns with the phone, (1, 1, 1) "
 				+ "turned by the rotation since load, which no example uses yet");
 		EXEMPT.put("inclination", "Compass gets the dip from the library sense, "
-				+ "which works it out of the raw sensors");
+				+ "which works it out of the sensors' readings");
 		EXEMPT.put("orientation", "Compass gets the angles from the library "
-				+ "sense, which works them out of the raw sensors");
+				+ "sense, which works them out of the sensors' readings");
 		EXEMPT.put("inclinationMatrix", "only the rotation by inclination about "
 				+ "the east axis; Compass shows the dip as an angle, and no "
 				+ "picture drawn from the matrix can be checked by looking");
-		EXEMPT.put("level", "of a pass with levels=, which no example has yet; "
+		EXEMPT.put("mipLevel", "of a pass with levels=, which no example has yet; "
 				+ "docs/project-mode/examples/levels shows one");
 		EXEMPT.put("rotationVector", "the orientation as an axis times sin(angle / 2), "
 				+ "not turned with the screen and from the game rotation vector, "
 				+ "whose north is arbitrary; rotationMatrix already falls back to it");
 		EXEMPT.put("runtime", "new from upstream; a wallpaper example follows separately");
-		EXEMPT.put("cameraBackCount", "the Back camera shows what is there; "
-				+ "Mirror reads cameraFrontCount");
-		EXEMPT.put("locked", "no example looks different on the lock screen");
-		EXEMPT.put("origin", "of a pass with world=; the drawing without end "
+		EXEMPT.put("cameraBackFrameCount", "the Back camera shows what is there; "
+				+ "Mirror reads cameraFrontFrameCount");
+		EXEMPT.put("screenLocked", "no example looks different on the lock screen");
+		EXEMPT.put("windowOrigin", "of a pass with world=; the drawing without end "
 				+ "and the great Life come next");
-		EXEMPT.put("moved", "as origin");
+		EXEMPT.put("windowMoved", "as windowOrigin");
 		EXEMPT.put("utcOffset", "the Moon of pocket-shaders reads it");
-		EXEMPT.put("wallpaper", "for buttons a wallpaper cannot use, which "
+		EXEMPT.put("wallpaperMode", "for buttons a wallpaperMode cannot use, which "
 				+ "no example draws yet");
 	}
 

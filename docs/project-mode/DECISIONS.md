@@ -241,3 +241,7 @@ Passes that take turns say so with `#pragma se loop 8 "magnetic.frag"`: this fil
 ## Looking into a file (2026-12-23)
 
 The owner's: "A, beide bleiben". Asked from a name or a path in the code, another file is shown over yours; chosen from a list or an error, it opens. At an include **Look up** stays beside **Open**: the one says what the file holds, the other shows it. Drawings: `reports/file-look` in the work folder. EDITOR 4.11 says how it behaves.
+
+## The names only the fork has (2026-12-31)
+
+One pattern: the source, then what a row or texel of it is (`touchEvents`, `gyroscopeReadings`, `microphoneSamples`), and `…Count` is how many came since the file was drawn last. `raw` + word was nobody's choice. The owner's: only they use the fork, so no old name is kept and none has an error of its own; upstream's names all stay (SPEC 3.2).

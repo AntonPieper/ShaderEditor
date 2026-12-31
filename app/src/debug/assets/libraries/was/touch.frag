@@ -15,7 +15,7 @@ uniform sampler2D before;
 uniform vec2 resolution;
 // What came since this file was drawn last, the oldest first: x, y, 4 * finger + what
 // (0 taken away, 1 comes, 2 is there or moves, 3 goes), seconds since the one before; -1 ends the list.
-uniform vec4 rawTouches[32];
+uniform vec4 touchEvents[32];
 
 vec4 at(float x, float y) { return texture2D(before, (vec2(x, y) + 0.5) / vec2(20.0, 4.0)); }
 float number(vec4 c) { return dot(floor(c.rgb * 255.0 + 0.5), vec3(65536.0, 256.0, 1.0)) / 8388608.0 - 0.5; }
@@ -39,9 +39,9 @@ void main() {
 	int gone = 0;
 	bool first = false;
 	for (int e = 0; e < 32; ++e) {
-		if (rawTouches[e].w < 0.0) { break; }
-		vec2 p = rawTouches[e].xy / resolution;
-		float id = floor(rawTouches[e].z / 4.0), did = rawTouches[e].z - 4.0 * id;
+		if (touchEvents[e].w < 0.0) { break; }
+		vec2 p = touchEvents[e].xy / resolution;
+		float id = floor(touchEvents[e].z / 4.0), did = touchEvents[e].z - 4.0 * id;
 		int others = 0;
 		for (int i = 0; i < 10; ++i) {
 			if (float(i) == id) {

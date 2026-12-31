@@ -35,11 +35,11 @@ public final class Tags {
 	private static final Map<String, String> READS = new HashMap<>();
 
 	static {
-		reads("touch", "touch touchStart mouse pointerCount pointers rawTouches");
+		reads("touch", "touch touchStart mouse pointerCount pointers touchEvents");
 		reads("tilt", "gravity linear gyroscope magnetic rotationVector " +
 				"rotationMatrix orientation inclinationMatrix inclination " +
-				"rawAccelerometer rawGyroscope rawMagnetic");
-		reads("microphone", "micAmplitude rawMicrophone");
+				"accelerometerReadings gyroscopeReadings magneticReadings");
+		reads("microphone", "micAmplitude microphoneSamples");
 		reads("camera", "cameraBack cameraFront cameraOrientation " +
 				"cameraAddent");
 		reads("clock", "date daytime");

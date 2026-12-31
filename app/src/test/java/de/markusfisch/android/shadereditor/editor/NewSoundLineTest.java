@@ -33,8 +33,8 @@ public class NewSoundLineTest {
 		// New sound goes there.
 		assertEquals(2, unclosed.diagnostics().get(0).line());
 		assertNull(NewSound.in("#pragma se soundless \"a.frag\"\n", MAIN));
-		assertTrue(NewSound.isSound("uniform highp int soundSample;\n"));
-		assertFalse(NewSound.isSound("// uniform int soundSample;\n" +
+		assertTrue(NewSound.isSound("uniform highp int soundPosition;\n"));
+		assertFalse(NewSound.isSound("// uniform int soundPosition;\n" +
 				"uniform int soundRate;\n"));
 	}
 
