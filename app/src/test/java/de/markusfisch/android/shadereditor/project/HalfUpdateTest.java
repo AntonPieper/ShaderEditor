@@ -1044,4 +1044,36 @@ public class HalfUpdateTest {
 		assertTrue(text, text.contains("b newer\n=======\na mine\nb of2\n"));
 		assertEquals(text, 3, text.split("a mine\n", -1).length);
 	}
+
+	// Nobody knows which file is of which version then, so nothing is merged:
+	// what was decided is kept beside, and the update is taken whole.
+	@Test
+	public void whatWaitsEndsWhereAnotherDeviceWasCutOffInAnUpdate()
+			throws Exception {
+		for (int version = 1; version <= 3; ++version) {
+			write(site, version + "/glow/late.glsl",
+					version < 3 ? "late\n" : "late of3\n");
+		}
+		write(COPY + "/late.glsl", "late\n");
+		decide(2, new TreeSet<>());
+		write(COPY + "/late.glsl", "late of3\n");
+		write(COPY + "/.updating", "");
+		assertTrue(UpdateLog.lies(files(), COPY));
+		Applying.goOn(files(), COPY);
+		assertFalse(waits());
+		assertEquals(END.get("glow.glsl"),
+				read("Sunset/lib/glow old").get("glow.glsl"));
+		LibraryUpdate.Published published = published();
+		assertNull(published.half);
+		LibraryUpdate.Compared compared = LibraryUpdate.comparePublished(
+				files(), texts(), COPY, published.value, site(2), null, null,
+				9_000_000_000_000L, "%s old");
+		assertTrue(compared.cut());
+		assertEquals(Set.of(), open(compared));
+		Applying.take(files(), compared, false);
+		Map<String, String> second = read(new File(site, "2/glow"));
+		second.keySet().removeIf(file -> file.startsWith("lib/"));
+		assertEquals(second, copy());
+		assertFalse(published().cut);
+	}
 }

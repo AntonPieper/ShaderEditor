@@ -751,7 +751,7 @@ public final class UpdateLog {
 		byte[] bytes = HalfUpdate.ask(files, copy, updates ->
 				updates.read(copy, WaitingUpdates.LOG));
 		if (bytes == null) {
-			return null;
+			return leftBeside(files, copy);
 		}
 		// Nothing of it is believed before all of it is what was written.
 		int end = Math.max(0, bytes.length - 32);
@@ -798,5 +798,19 @@ public final class UpdateLog {
 			throw new LibraryAdding.Refused(
 					Said.of(Said.Kind.UPDATE_DAMAGED));
 		}
+	}
+
+	// The files are of versions nobody knows, as another device left them, and
+	// what waits is of one: that ends, with what was decided kept beside.
+	private static UpdateLog leftBeside(ProjectStore files,
+			ProjectPath copy) throws LibraryAdding.Refused {
+		// Damaged, it says so, and can be given up.
+		if (!LibraryUpdate.isMarked(files, copy) ||
+				HalfUpdate.read(files, copy) == null) {
+			return null;
+		}
+		UpdateLog log = new UpdateLog(copy, copy, false, "%s old");
+		log.written = true;
+		return log;
 	}
 }
