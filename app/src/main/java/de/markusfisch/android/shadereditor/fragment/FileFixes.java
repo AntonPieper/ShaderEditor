@@ -199,6 +199,10 @@ final class FileFixes implements CodeView.RowFix {
 			++from;
 		}
 		int to = text.length();
+		for (String comment : new String[]{"//", "/*"}) {
+			int at = text.indexOf(comment, from);
+			to = at < 0 ? to : Math.min(to, at);
+		}
 		while (to > from && Character.isWhitespace(text.charAt(to - 1))) {
 			--to;
 		}

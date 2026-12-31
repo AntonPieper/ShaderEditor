@@ -165,25 +165,31 @@ public final class WallpaperSnapshots {
 	}
 
 	/**
-	 * As {@link #touched}, for texts that need not be stored yet: reads,
-	 * one of them is not what the installed snapshot was taken of. Off
-	 * the main thread.
+	 * As {@link #touched}, for what preparation read of paths, which need
+	 * not be stored yet: reads, one of them is not what an install of it
+	 * now would write, with the numbers chosen for running. On the queue
+	 * the projects work on.
 	 */
-	public Touched differs(java.util.Map<ProjectPath, String> texts,
-			ProjectPath running) {
+	public Touched differs(Preparation preparation,
+			java.util.Set<ProjectPath> paths, ProjectPath running,
+			OwnNumbers.Source numbers) {
 		Snapshot installed = current();
 		if (installed == null || installed.origin() == null) {
 			return new Touched(false, false);
 		}
+		OwnNumbers chosen = numbers.of(
+				preparation.reading(preparation.files()), running);
 		ProjectFiles files = installed.files();
-		for (var text : texts.entrySet()) {
+		for (ProjectPath path : paths) {
+			ProjectFiles.Content now = preparation.files().get(path);
 			// Renamed since, the file has its old name in the snapshot.
-			ProjectPath path = text.getKey().equals(installed.origin())
+			ProjectPath at = path.equals(installed.origin())
 					? installed.entry()
-					: text.getKey();
-			if (files.read(path) instanceof ProjectFiles.Content content &&
-					!text.getValue().equals(
-							SourceText.decode(content.bytes()))) {
+					: path;
+			if (now != null && files.read(at) instanceof
+					ProjectFiles.Content was && !SourceText.decode(
+							chosen.into(path, now.bytes()))
+							.equals(SourceText.decode(was.bytes()))) {
 				return new Touched(true,
 						installed.origin().equals(running));
 			}

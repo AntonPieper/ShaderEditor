@@ -86,9 +86,22 @@ public class FileFixesTest {
 
 	@Test
 	public void quotesTheWholeNameOfASound() {
-		String line = "#pragma se sound w3sound  sound.frag ";
+		assertEquals("#pragma se sound \"w3sound  sound.frag\" ",
+				quoted("#pragma se sound w3sound  sound.frag "));
+	}
+
+	@Test
+	public void quotesNoCommentIntoTheName() {
+		assertEquals("#pragma se sound \"a b.frag\" // the tune",
+				quoted("#pragma se sound a b.frag // the tune"));
+		assertEquals("#pragma se sound \"a b.frag\" /* the tune */",
+				quoted("#pragma se sound a b.frag /* the tune */"));
+	}
+
+	// The line after the fix that the row offers for it.
+	private static String quoted(String line) {
 		Document document = new Document(Text.of(line + "\nvoid main() {}"));
-		Said said = Said.of(Said.Kind.SOUND_QUOTE_NAME, "w3sound sound.frag");
+		Said said = Said.of(Said.Kind.SOUND_QUOTE_NAME, "a b.frag");
 		FileFixes fixes = new FileFixes(RuntimeEnvironment.getApplication(),
 				new FileFixes.Host() {
 					@Override
@@ -118,11 +131,10 @@ public class FileFixesTest {
 					}
 				});
 		List<String> messages = List.of(said.english());
-		assertEquals("Use \"w3sound sound.frag\"",
+		assertEquals("Use \"a b.frag\"",
 				fixes.fixes(0, messages).get(0).spoken());
 		fixes.apply(0, messages, 0);
-		assertEquals("#pragma se sound \"w3sound  sound.frag\" ",
-				document.text().line(0));
+		return document.text().line(0);
 	}
 
 	@Test

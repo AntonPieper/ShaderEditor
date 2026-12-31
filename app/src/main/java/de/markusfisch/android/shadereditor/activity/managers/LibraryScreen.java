@@ -202,10 +202,13 @@ public final class LibraryScreen implements ShaderScreen {
 	// The very first start waits for its shader to draw, to show it in Full
 	// screen; whatever the user does first is not interrupted.
 	private boolean firstPicture;
-	// Since the file in the editor was shown: typed into, and told that
+	// Since the shader was opened: typed into, and told that
 	// the wallpaper is behind.
 	private boolean typed;
 	private boolean saidWallpaper;
+	// The shader both are of, which its tabs share.
+	@Nullable
+	private String typedFor;
 	// What the bar's picture is of, once read, and how often one was asked
 	// for.
 	@Nullable
@@ -722,6 +725,13 @@ public final class LibraryScreen implements ShaderScreen {
 									keptStates.ran();
 									// A sheet that came back opened before they were set.
 									passesViewChanged();
+									// Another shader, not another file of this one.
+									String runs = key + "/" + running;
+									if (!runs.equals(typedFor)) {
+										typedFor = runs;
+										typed = false;
+										saidWallpaper = false;
+									}
 									looks.ran(key, running, project, built);
 									given.run();
 								});
@@ -2803,8 +2813,6 @@ public final class LibraryScreen implements ShaderScreen {
 				opening = null;
 				drawer.setCameFrom(listFrom);
 				open = file;
-				typed = false;
-				saidWallpaper = false;
 				file.setDrawing(drawing);
 				changedSinceRun = false;
 				showOpen();
@@ -3144,7 +3152,7 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	// The files save themselves, so no save says it: said once for each
-	// time a file is shown, when what was typed is what draws.
+	// time a shader is opened, when what was typed is what draws.
 	private void sayWallpaperBehind() {
 		if (!typed || saidWallpaper || files.isTuning() ||
 				!(open instanceof ProjectFile file) ||
@@ -3155,7 +3163,9 @@ public final class LibraryScreen implements ShaderScreen {
 		ProjectPath running = file.getProject().running();
 		looks.wallpaperBehind(files.key(), file.getProject(), touched -> {
 			// An earlier frame's answer may have said it.
-			if (open == file && !saidWallpaper && !Message.isHeld()) {
+			// What comes by itself does not take the place of an Undo.
+			if (open == file && !saidWallpaper &&
+					!Message.holdsAnother(null)) {
 				saidWallpaper = true;
 				sayWallpaperUnchanged(R.string.wallpaper_unchanged,
 						touched.ofRunning(), running);
@@ -3225,6 +3235,7 @@ public final class LibraryScreen implements ShaderScreen {
 									R.string.cannot_install_wallpaper,
 									problem));
 						} else {
+							typed = false;
 							host.showWallpaper();
 						}
 					}));

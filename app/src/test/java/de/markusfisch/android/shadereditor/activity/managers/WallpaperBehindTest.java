@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertEquals;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.view.View;
 import android.widget.TextView;
 
@@ -13,19 +14,25 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
+import java.util.List;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
+import de.markusfisch.android.shadereditor.widget.Message;
 
 // What is typed saves itself: the home screen keeps the old picture, and
 // the screen says so once.
@@ -41,6 +48,10 @@ public class WallpaperBehindTest {
 			return ours;
 		}
 	}
+
+	private static final String CONTROL = "#pragma se control min=0 max=1\n" +
+			"const float SIZE = 0.5;\n" +
+			"void main() { gl_FragColor = vec4(SIZE); }\n";
 
 	@Rule
 	public final StateWorld world = new StateWorld();
@@ -87,22 +98,103 @@ public class WallpaperBehindTest {
 
 	@Test
 	public void alsoForAFileItReads() throws IOException {
-		world.write("Pond/main.frag", "#include \"part.glsl\"\n" +
-				"void main() { gl_FragColor = vec4(part()); }\n");
-		world.write("Pond/part.glsl", "float part() { return 1.0; }\n");
+		two();
 		wallpaper();
-		ProjectFileManager files = StateWorld.field(world.library(), "files");
-		files.open(world.file().getProject().id(),
-				ProjectPath.of("Pond/part.glsl"), false);
-		world.until(() -> "Pond/part.glsl".equals(world.shown()));
-		world.work();
+		show("Pond/part.glsl");
 		type("Pond/part.glsl", "// x\n");
 		drawn();
 		assertEquals(said(), message());
 	}
 
 	@Test
+	public void notRightAfterItWasSetWithAChosenNumber() throws IOException {
+		world.write("Pond/main.frag", CONTROL);
+		world.start("Pond/main.frag");
+		type("Pond/main.frag", "// x\n");
+		drawn();
+		choose(0.25);
+		set();
+		drawn();
+		assertEquals("", message());
+	}
+
+	// The wallpaper has the number in its text, the editor does not.
+	@Test
+	public void aChosenNumberInTheWallpaperIsNoDifference()
+			throws IOException {
+		world.write("Pond/main.frag", CONTROL);
+		world.start("Pond/main.frag");
+		choose(0.25);
+		set();
+		var document = document("Pond/main.frag");
+		document.replace(0, 0, Text.of("// x\n"));
+		document.replace(0, 5, Text.of(""));
+		run();
+		drawn();
+		assertEquals("", message());
+	}
+
+	@Test
+	public void notForANumberChosenSinceWithNothingTyped()
+			throws IOException {
+		world.write("Pond/main.frag", CONTROL);
+		world.start("Pond/main.frag");
+		type("Pond/main.frag", "// x\n");
+		set();
+		choose(0.75);
+		// A new build, with no key typed since.
+		run();
+		drawn();
+		assertEquals("", message());
+	}
+
+	@Test
+	public void anUndoOfferStaysAlsoWhenTouched() {
+		wallpaper();
+		Snackbar undo = Message.make(world.activity(), "Deleted",
+				Snackbar.LENGTH_LONG).setAction("Undo", v -> {
+		});
+		Message.hold(undo);
+		world.activity().onUserInteraction();
+		type("Pond/main.frag", "// x\n");
+		drawn();
+		assertEquals("Deleted", message());
+	}
+
+	@Test
+	public void onceForTheTabsOfOneShader() throws IOException {
+		two();
+		wallpaper();
+		type("Pond/main.frag", "// x\n");
+		drawn();
+		assertEquals(said(), message());
+		bar().dismiss();
+		world.work();
+		show("Pond/part.glsl");
+		type("Pond/part.glsl", "// y\n");
+		drawn();
+		assertEquals("", message());
+	}
+
+	@Test
+	public void saidWhenRunFromAnotherTabThanTheTypedOne()
+			throws IOException {
+		two();
+		wallpaper();
+		show("Pond/part.glsl");
+		document("Pond/part.glsl").replace(0, 0, Text.of("// x\n"));
+		show("Pond/main.frag");
+		run();
+		drawn();
+		assertEquals(said(), message());
+	}
+
+	@Test
 	public void theSheetsButtonSaysIt() {
+		// Without it there is no button, and no line under it.
+		Shadows.shadowOf(RuntimeEnvironment.getApplication()
+				.getPackageManager()).setSystemFeature(
+				PackageManager.FEATURE_LIVE_WALLPAPER, true);
 		wallpaper();
 		// As the sheet asks when it opens.
 		ShaderSheet sheet = StateWorld.field(StateWorld.field(
@@ -115,8 +207,43 @@ public class WallpaperBehindTest {
 				.findViewById(R.id.sheet_wallpaper_of).getVisibility());
 	}
 
+	private void two() throws IOException {
+		world.write("Pond/main.frag", "#include \"part.glsl\"\n" +
+				"void main() { gl_FragColor = vec4(part()); }\n");
+		world.write("Pond/part.glsl", "float part() { return 1.0; }\n");
+	}
+
+	private void show(String path) {
+		ProjectFileManager files = StateWorld.field(world.library(), "files");
+		files.open(world.file().getProject().id(), ProjectPath.of(path),
+				false);
+		world.until(() -> path.equals(world.shown()));
+		world.work();
+	}
+
+	// The control of CONTROL is set to value, as Adjust keeps it.
+	private void choose(double value) {
+		Projects projects = StateWorld.field(StateWorld.field(
+				world.library(), "looks"), "projects");
+		List<Control> controls = new java.util.ArrayList<>();
+		world.file().getProject().prepare(UniformTable.builtins(),
+				build -> controls.addAll(
+						build.preparation().plan().controls()));
+		world.until(() -> !controls.isEmpty());
+		boolean[] done = {false};
+		projects.setChosen(world.file().getProject().id(),
+				ProjectPath.of("Pond/main.frag"), controls,
+				Map.of(controls.get(0).key(), new double[]{value}),
+				problem -> done[0] = true);
+		world.until(() -> done[0]);
+	}
+
 	private void wallpaper() {
 		world.start("Pond/main.frag");
+		set();
+	}
+
+	private void set() {
 		world.library().updateWallpaper();
 		world.until(() -> world.library().isWallpaper());
 		world.work();
@@ -141,17 +268,10 @@ public class WallpaperBehindTest {
 		world.work();
 	}
 
-	// A frame of what runs, and what it asks of the files.
+	// A frame of what runs, and what it asks of the files, on the queue
+	// that work() waits for.
 	private void drawn() {
 		world.library().onFrame();
-		ExecutorService reading = StateWorld.field(StateWorld.field(
-				world.library(), "looks"), "reading");
-		try {
-			reading.submit(() -> {
-			}).get();
-		} catch (InterruptedException | ExecutionException e) {
-			throw new AssertionError(e);
-		}
 		world.work();
 	}
 

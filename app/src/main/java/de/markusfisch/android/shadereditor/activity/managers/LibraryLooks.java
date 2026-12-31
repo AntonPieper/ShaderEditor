@@ -507,32 +507,30 @@ public final class LibraryLooks {
 				!ShaderWallpaperService.isActive(context)) {
 			return;
 		}
-		Set<ProjectPath> read = new HashSet<>();
-		read.add(ranPath);
 		Preparation preparation = ranBuild.preparation();
-		if (preparation != null) {
-			for (SourceAssembly.Dependency used : preparation.uses()) {
-				read.add(used.path());
-			}
+		if (preparation == null) {
+			return;
 		}
 		// What has no document was not typed into.
-		Map<ProjectPath, String> texts = new HashMap<>();
-		for (ProjectPath path : read) {
-			Document document = project.document(path);
-			if (document != null) {
-				texts.put(path, document.text().toString());
+		Set<ProjectPath> typed = new HashSet<>();
+		if (project.document(ranPath) != null) {
+			typed.add(ranPath);
+		}
+		for (SourceAssembly.Dependency used : preparation.uses()) {
+			if (project.document(used.path()) != null) {
+				typed.add(used.path());
 			}
 		}
 		ProjectPath running = ranPath;
-		execute(() -> {
-			WallpaperSnapshots.Touched touched =
-					projects.wallpaper().differs(texts, running);
-			handler.post(() -> {
-				if (!destroyed && touched.reads()) {
-					done.done(touched);
-				}
-			});
-		});
+		OwnNumbers.Source numbers = projects.numbers(project,
+				UniformTable.builtins());
+		projects.onLibrary(library -> projects.wallpaper().differs(
+				preparation, typed, running, numbers), problem -> null,
+				touched -> {
+					if (!destroyed && touched != null && touched.reads()) {
+						done.done(touched);
+					}
+				});
 	}
 
 	/** Return whether the wallpaper shows running of the folder key. */
