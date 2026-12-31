@@ -21,6 +21,7 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -152,6 +153,7 @@ final class NewFile {
 	/** Show the sheet for the folder of level. */
 	void show(@NonNull NewSheet sheet, @NonNull Level level) {
 		this.sheet = sheet;
+		sheet.setAdvisor(name -> advise(sheet, name));
 		sheet.showFolder();
 		release();
 		key = level.key();
@@ -172,6 +174,31 @@ final class NewFile {
 			project = looked;
 			readNames(ask, looked);
 		});
+	}
+
+	// A vertex shader beside a shader of an older version makes that one
+	// an error, and its text is the person's: they are told what it needs.
+	private void advise(@NonNull NewSheet asking, @NonNull String name) {
+		OpenProject in = project;
+		ProjectParseResult<ProjectPath> parsed = ProjectPath.parse(
+				folder != null ? folder + "/" + name : name);
+		if (in == null || !parsed.isSuccess() ||
+				ShaderLanguage.passOf(name) == null) {
+			return;
+		}
+		ProjectFiles files = in.edited();
+		try {
+			listings.execute(() -> {
+				ProjectPath pass = NewVertex.olderPass(parsed.value(), files);
+				if (pass != null) {
+					handler.post(() -> asking.say(name, context.getString(
+							R.string.nav_new_vertex_needs,
+							pass.getFileName())));
+				}
+			});
+		} catch (RejectedExecutionException e) {
+			// The drawer is gone.
+		}
 	}
 
 	/**

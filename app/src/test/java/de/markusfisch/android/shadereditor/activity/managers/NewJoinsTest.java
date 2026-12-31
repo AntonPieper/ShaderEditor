@@ -2,21 +2,26 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.app.Dialog;
 import android.os.Handler;
 import android.os.Looper;
+import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.android.material.textfield.TextInputLayout;
 
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 
@@ -162,6 +167,35 @@ public class NewJoinsTest {
 		create("Form.frag", null);
 		opened = null;
 		assertTrue(create("Form.vert", null).contains("#pragma se draw"));
+	}
+
+	@Test
+	public void aVertexShaderBesideAnOldShaderSaysFirstWhatThatNeeds()
+			throws IOException {
+		write("Form.frag", OLD);
+		write("New.frag", VERTEX);
+		NewSheet sheet = new NewSheet(activity, NewSheet.Kind.SHADER,
+				(NewSheet.Listener) Proxy.newProxyInstance(
+						getClass().getClassLoader(),
+						new Class<?>[]{NewSheet.Listener.class},
+						(proxy, method, args) -> null));
+		made.show(sheet, Level.folder(projects.libraryKey(), null));
+		Dialog dialog = ShadowDialog.getLatestDialog();
+		until("Create enabled", () -> dialog.findViewById(R.id.new_create)
+				.isEnabled());
+		TextInputLayout layout = dialog.findViewById(R.id.new_name_layout);
+		EditText name = dialog.findViewById(R.id.new_name);
+		name.setText("Form.vert");
+		until("what it needs", () -> layout.getHelperText() != null);
+		assertTrue(layout.getHelperText().toString(), layout.getHelperText()
+				.toString().contains("Form.frag"));
+		assertTrue(dialog.findViewById(R.id.new_create).isEnabled());
+		for (String fine : new String[]{"New.vert", "Other.vert"}) {
+			name.setText(fine);
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			assertNull(fine, layout.getHelperText());
+		}
+		assertEquals(OLD, read(ProjectPath.of("Form.frag")));
 	}
 
 	@Test

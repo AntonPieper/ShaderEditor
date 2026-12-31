@@ -79,7 +79,6 @@ import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
-import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -1030,7 +1029,8 @@ public class NavigationDrawer implements ShaderList {
 
 	// The menu of a file in the row: what choose does with it, in choose's
 	// words. Where nothing can be changed, as with an example or a shader
-	// of somebody else, only the copy of the whole shader is left.
+	// of somebody else, only Run this file and the copy of the whole shader
+	// are left.
 	@NonNull
 	private List<List<Act>> fileActs(@NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull RowFiles.Can can,
@@ -1042,6 +1042,10 @@ public class NavigationDrawer implements ShaderList {
 			String key = project.id();
 			file.add(Act.goOn(activity, can.copy() != null,
 					() -> host.onCompareLibrary(key, waits.toString())));
+		}
+		if (project.offersRun(path)) {
+			file.add(Act.runThisFile(activity,
+					() -> project.runThisFile(path)));
 		}
 		if (!can.write()) {
 			// Nothing can be written beside it: the shader it is part of
@@ -1057,11 +1061,6 @@ public class NavigationDrawer implements ShaderList {
 		}
 		String key = project.id();
 		String name = path.getFileName();
-		if (FileKind.hint(name, null) != FileKind.PICTURE &&
-				project.offersRun(path)) {
-			file.add(Act.runThisFile(activity,
-					() -> project.runThisFile(path)));
-		}
 		file.add(Act.rename(activity,
 				() -> renameRead(key, project, path)));
 		if (alone) {

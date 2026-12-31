@@ -1225,6 +1225,7 @@
 	<string name="add_library">Додати бібліотеку</string>
 	<string name="nav_new_library">Бібліотека</string>
 	<string name="nav_new_library_says">Функції для кількох шейдерів і маленький шейдер, щоб їх спробувати</string>
+	<string name="nav_new_vertex_needs">Щоб малюватися з ним, %1$s потрібен #version 300 es у першому рядку</string>
 	<string name="libraries">Бібліотеки</string>
 	<string name="library_added">Додано: %1$s</string>
 	<string name="library_cannot_add">Не вдалося додати %1$s: %2$s</string>

@@ -1157,6 +1157,7 @@
 	<string name="add_library">Bibliothek hinzufügen</string>
 	<string name="nav_new_library">Bibliothek</string>
 	<string name="nav_new_library_says">Funktionen für mehrere Shader und ein kleiner Shader zum Ausprobieren</string>
+	<string name="nav_new_vertex_needs">%1$s braucht #version 300 es in der ersten Zeile, um damit gezeichnet zu werden</string>
 	<string name="libraries">Bibliotheken</string>
 	<string name="library_added">%1$s hinzugefügt</string>
 	<string name="library_cannot_add">%1$s lässt sich nicht hinzufügen: %2$s</string>

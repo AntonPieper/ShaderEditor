@@ -74,7 +74,8 @@ public class ShareListTest {
 
 	private File zip(ShareList list, List<String> more) throws IOException {
 		return list.write(more, new File(temp.getRoot(), "shared"), "Ink",
-				null, null, 1f, "1", 1794751402000L, () -> true);
+				null, null, 1f, "1", 1794751402000L, () -> true,
+				BuiltinNames.ALL);
 	}
 
 	private static Set<String> entries(File file) throws IOException {
@@ -378,7 +379,7 @@ public class ShareListTest {
 		write("a.frag", MAIN);
 		File file = list(null, null).write(List.of("shader-project.json"),
 				new File(temp.getRoot(), "shared"), "a", "Glow", null, 1f,
-				"1", 1794751402000L, () -> true);
+				"1", 1794751402000L, () -> true, BuiltinNames.ALL);
 		File library = temp.newFolder();
 		try (InputStream in = new FileInputStream(file)) {
 			assertNull(LibraryMerge.place(new DirectoryProjectFiles(library),
@@ -445,7 +446,7 @@ public class ShareListTest {
 			File shared = temp.newFolder();
 			assertThrows(IOException.class, () -> list.write(files(list),
 					shared, "Ink", null, null, 1f, "1", 1794751402000L,
-					() -> --asked[0] >= 0));
+					() -> --asked[0] >= 0, BuiltinNames.ALL));
 			assertEquals(0, shared.list().length);
 			assertEquals(-1, asked[0], 1);
 		}
