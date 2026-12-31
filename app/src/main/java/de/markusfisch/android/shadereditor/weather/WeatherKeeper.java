@@ -15,6 +15,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.DateFormat;
+import java.util.Date;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.Executor;
@@ -24,6 +27,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.community.SiteTrust;
 import de.markusfisch.android.shadereditor.opengl.Weather;
+import de.markusfisch.android.shadereditor.project.Said;
 
 /**
  * The place somebody set and the last answer for it, in one file that no
@@ -36,6 +40,9 @@ public final class WeatherKeeper implements Weather {
 	/** Who knows the weather. Runs on the keeper's executor. */
 	interface Service {
 		String forecast(Town town) throws IOException;
+
+		/** Any thread. The likeliest first, named in language. */
+		List<Town> towns(String name, String language) throws IOException;
 	}
 
 	/** The clock on the wall, in ms. */
@@ -63,16 +70,27 @@ public final class WeatherKeeper implements Weather {
 	private volatile Kept kept;
 	// Whether a place was set or taken away before the file was read.
 	private boolean chosen;
+	// Before that nobody knows whether a place is set.
+	private volatile boolean read;
 	private boolean asking;
+	// Whether the last try had no answer.
+	private volatile boolean failed;
 	private long triedAt = NEVER;
 
 	/** The app's, or none where it has no way to the network. */
 	@NonNull
-	public static synchronized Weather of(@NonNull Context context) {
+	public static Weather of(@NonNull Context context) {
+		var offered = get(context);
+		return offered != null ? offered : NONE;
+	}
+
+	/** As of(), or null where there is none to set a place in. */
+	@Nullable
+	public static synchronized WeatherKeeper get(@NonNull Context context) {
 		if (ContextCompat.checkSelfPermission(context,
 				Manifest.permission.INTERNET) !=
 				PackageManager.PERMISSION_GRANTED) {
-			return NONE;
+			return null;
 		}
 		if (keeper == null) {
 			var app = context.getApplicationContext();
@@ -109,9 +127,45 @@ public final class WeatherKeeper implements Weather {
 			chosen = true;
 			kept = town != null ? new Kept(town, 0, "", null) : null;
 			triedAt = NEVER;
+			failed = false;
 		}
 		executor.execute(this::save);
 		tell();
+	}
+
+	/** Whoever shows the weather asks for it now, not when it is due. */
+	public void tryAgain() {
+		synchronized (this) {
+			triedAt = NEVER;
+			failed = false;
+		}
+		tell();
+	}
+
+	/**
+	 * The towns called name, the likeliest first, named in language. Waits
+	 * for the answer.
+	 */
+	@NonNull
+	public List<Town> search(@NonNull String name, @NonNull String language)
+			throws IOException {
+		return service.towns(name, language);
+	}
+
+	@Nullable
+	@Override
+	public Said lack(long millis) {
+		var now = kept;
+		if (now == null) {
+			return read ? Said.of(Said.Kind.WEATHER_NO_PLACE) : null;
+		} else if (!failed || at(millis) != null) {
+			return null;
+		}
+		return now.forecast == null
+				? Said.of(Said.Kind.WEATHER_NO_ANSWER)
+				: Said.of(Said.Kind.WEATHER_OLD, DateFormat.getDateTimeInstance(
+						DateFormat.MEDIUM, DateFormat.SHORT)
+						.format(new Date(now.at)));
 	}
 
 	@Nullable
@@ -190,14 +244,13 @@ public final class WeatherKeeper implements Weather {
 				if (still && answer != null) {
 					kept = answer;
 				}
+				failed = still && answer == null;
 			}
 			if (still && answer != null) {
 				save();
 			}
 			// Also who waits for the weather of another place set meanwhile.
-			if (!still || answer != null) {
-				tell();
-			}
+			tell();
 		}
 	}
 
@@ -208,12 +261,12 @@ public final class WeatherKeeper implements Weather {
 	}
 
 	private void load() {
-		Kept read = read();
+		Kept stored = read();
 		synchronized (this) {
-			if (read == null || chosen) {
-				return;
+			if (stored != null && !chosen) {
+				kept = stored;
 			}
-			kept = read;
+			read = true;
 		}
 		tell();
 	}

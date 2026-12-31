@@ -205,6 +205,18 @@
 	<string name="weather_visibility">How far one sees in metres; under 1000 is fog</string>
 	<string name="weather_thunder">1 in a thunderstorm, else 0</string>
 	<string name="location">The place the weather is of: x latitude, y longitude in degrees, to a tenth; z 1 if one is set, else 0. A screenshot can show it</string>
+	<string name="weather">Weather</string>
+	<string name="weather_for_shaders">Weather for shaders</string>
+	<string name="weather_place">Place</string>
+	<string name="weather_town">Town</string>
+	<string name="weather_set_place">Set place</string>
+	<string name="weather_offer">This shader shows the weather</string>
+	<string name="weather_no_town">No town of that name</string>
+	<string name="weather_search_failed">The town search does not answer. Check the connection</string>
+	<string name="weather_server">Server</string>
+	<string name="weather_server_message">The address of another server that runs Open-Meteo. Empty for Open-Meteo.com. Towns are always looked up there</string>
+	<string name="weather_server_https">The address begins with https://</string>
+	<string name="weather_note">The town you search for, the place rounded to about 10 km and your internet address go to the weather service. Weather by <a href="https://open-meteo.com/">Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</string>
 	<string name="covered">Pixels of the picture that something lies over: left, bottom, right, top</string>
 	<string name="media_volume_level">Media volume level from 0.0 to 1.0</string>
 	<string name="microphone_amplitude">Microphone input amplitude from 0.0 to 1.0</string>
@@ -1865,6 +1877,9 @@
 	<string name="said_write_as_vec4">write it as: uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s needs a uniform vec4 on the next line, not \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s is the name of a built-in uniform, give this one another name</string>
+	<string name="said_weather_no_place">No place is set, so this reads a dry, calm day</string>
+	<string name="said_weather_no_answer">The weather service does not answer, so this reads a dry, calm day</string>
+	<string name="said_weather_old">No weather since %1$s, so this reads a dry, calm day</string>
 	<string name="said_no_sensor">No sensor %1$s here: %2$s is -1</string>
 	<string name="said_list_sizes">%1$s[%2$s] here and %1$s[%3$s] at %4$s:%5$s: one shader has one %1$s, remove one of them</string>
 	<string name="said_samples_line">%1$s needs no line: write uniform highp sampler2D %1$s; a line with filter= or wrap= stays</string>

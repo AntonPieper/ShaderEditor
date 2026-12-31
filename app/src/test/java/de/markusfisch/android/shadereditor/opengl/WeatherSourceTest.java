@@ -18,12 +18,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
+
 public class WeatherSourceTest {
 	private static final class Sky implements Weather {
 		final List<Long> wanted = new ArrayList<>();
 		final List<Runnable> watchers = new ArrayList<>();
 		Place place;
 		float rain = -1f;
+		Said lack;
+
+		@Override
+		public Said lack(long millis) {
+			return lack;
+		}
 
 		@Override
 		public Place place() {
@@ -57,6 +66,7 @@ public class WeatherSourceTest {
 	private final FakeGlDevice device = new FakeGlDevice();
 	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
 	private final List<Long> due = new ArrayList<>();
+	private List<ProjectDiagnostic> told = List.of();
 	private int offset = 3600;
 	private long nanos = 5_000_000_000L;
 	// 20 seconds into a minute.
@@ -75,6 +85,16 @@ public class WeatherSourceTest {
 				if (at != Change.NEVER) {
 					due.add(at);
 				}
+			}
+		});
+		engine.setListener(new ShaderEngine.Listener() {
+			@Override
+			public void onDiagnostics(@NonNull List<ProjectDiagnostic> all) {
+				told = all;
+			}
+
+			@Override
+			public void onFramesPerSecond(int fps) {
 			}
 		});
 		engine.onContextCreated(3);
@@ -213,6 +233,43 @@ public class WeatherSourceTest {
 		offset = 14 * 3600;
 		run("uniform highp vec3 location;");
 		assertEquals(-150f, uniforms().get("location")[1], 0f);
+	}
+
+	private List<String> said() {
+		var said = new ArrayList<String>();
+		for (var problem : told) {
+			said.add(problem.location() + " " + problem.said().kind());
+		}
+		return said;
+	}
+
+	@Test
+	public void whatIsMissingIsSaidAtTheFirstLineThatReadsIt() {
+		sky.lack = Said.of(Said.Kind.WEATHER_NO_PLACE);
+		run("// uniform float weatherSnow;", "uniform highp float time;",
+				"uniform highp float weatherRain;",
+				"uniform highp vec2 weatherWind;");
+		assertEquals(List.of("main.frag:4 WEATHER_NO_PLACE"), said());
+		// Edited: the line moved.
+		run("uniform highp float weatherRain;");
+		assertEquals(List.of("main.frag:2 WEATHER_NO_PLACE"), said());
+
+		sky.lack = Said.of(Said.Kind.WEATHER_OLD, "yesterday");
+		sky.tell();
+		frame(0);
+		assertEquals(List.of("main.frag:2 WEATHER_OLD"), said());
+		sky.lack = null;
+		sky.tell();
+		frame(0);
+		assertEquals(List.of(), said());
+	}
+
+	// Its longitude is the time zone's, which is all right.
+	@Test
+	public void thePlaceAloneMissesNothing() {
+		sky.lack = Said.of(Said.Kind.WEATHER_NO_PLACE);
+		run("uniform highp vec3 location;");
+		assertEquals(List.of(), said());
 	}
 
 	@Test

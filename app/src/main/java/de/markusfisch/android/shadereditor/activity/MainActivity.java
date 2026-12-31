@@ -43,6 +43,7 @@ import de.markusfisch.android.shadereditor.activity.managers.OpenShader;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderScreen;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderViewManager;
 import de.markusfisch.android.shadereditor.activity.managers.UIManager;
+import de.markusfisch.android.shadereditor.activity.managers.WeatherOffer;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.database.Database;
@@ -613,6 +614,8 @@ public class MainActivity extends AppCompatActivity {
 			private Snackbar warningBar;
 			// The warning it tells; the bar goes when it is not reported.
 			private ProjectDiagnostic barWarning;
+			private final WeatherOffer weatherOffer =
+					new WeatherOffer(MainActivity.this);
 			// The bar telling it: it stays only while the report holds it.
 			private final ErrorBanner errorBanner = new ErrorBanner();
 			// Why a world's window stops, while reported, and which reasons
@@ -831,6 +834,8 @@ public class MainActivity extends AppCompatActivity {
 						known.retainAll(shown);
 						shownWarnings = known;
 						tells = this::onFullScreen;
+					} else if (weatherOffer.isDue(infoLog)) {
+						tells = weatherOffer::show;
 					} else {
 						// One read late does not take the bar of one that
 						// still holds.
@@ -839,7 +844,9 @@ public class MainActivity extends AppCompatActivity {
 								infoLog.contains(barWarning) ? null
 								: ProjectDiagnostic.firstToTell(infoLog,
 										shownWarnings,
-										editorFragment::showsErrorMessage);
+										warning -> WeatherOffer.isOf(warning) ||
+												editorFragment
+														.showsErrorMessage(warning));
 						if (tell != null) {
 							tells = () -> tellWarning(tell, shown);
 						} else {

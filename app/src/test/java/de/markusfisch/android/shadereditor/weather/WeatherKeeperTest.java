@@ -18,6 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 
+import de.markusfisch.android.shadereditor.project.Said;
+
 public class WeatherKeeperTest {
 	private static final long MINUTE = 60000L;
 	private static final long HOUR = 60 * MINUTE;
@@ -51,13 +53,21 @@ public class WeatherKeeperTest {
 	}
 
 	private WeatherKeeper keeper() {
-		var made = new WeatherKeeper(file, town -> {
-			asked.add(town);
-			meanwhile.run();
-			if (answer == null) {
-				throw new IOException("no net");
+		var made = new WeatherKeeper(file, new WeatherKeeper.Service() {
+			@Override
+			public String forecast(Town town) throws IOException {
+				asked.add(town);
+				meanwhile.run();
+				if (answer == null) {
+					throw new IOException("no net");
+				}
+				return answer;
 			}
-			return answer;
+
+			@Override
+			public List<Town> towns(String name, String language) {
+				return List.of();
+			}
 		}, work::add, () -> now);
 		run();
 		return made;
@@ -287,6 +297,48 @@ public class WeatherKeeperTest {
 		now += 15 * MINUTE;
 		draw();
 		assertEquals(3, asked.size());
+	}
+
+	private Said.Kind lack() {
+		var lack = keeper.lack(now);
+		return lack != null ? lack.kind() : null;
+	}
+
+	@Test
+	public void whatIsMissingIsSaidOnceItIsKnown() {
+		assertEquals(Said.Kind.WEATHER_NO_PLACE, lack());
+		answer = null;
+		keeper.setTown(TOKYO);
+		assertNull("it was not asked yet", lack());
+		draw();
+		assertEquals(Said.Kind.WEATHER_NO_ANSWER, lack());
+
+		answer = new Answers(97).toString();
+		int before = told;
+		keeper.tryAgain();
+		assertTrue(told > before);
+		assertNull(lack());
+		draw();
+		assertNull(lack());
+		assertEquals(2, asked.size());
+
+		answer = null;
+		now += 2 * HOUR;
+		draw();
+		assertNull("yesterday's goes on", lack());
+		now += 22 * HOUR;
+		assertEquals(Said.Kind.WEATHER_OLD, lack());
+		keeper.setTown(null);
+		assertEquals(Said.Kind.WEATHER_NO_PLACE, lack());
+	}
+
+	// Else a place that is set would be said to be missing at each start.
+	@Test
+	public void beforeTheFileIsReadNothingIsMissing() {
+		var early = new WeatherKeeper(file, null, work::add, () -> now);
+		assertNull(early.lack(now));
+		run();
+		assertEquals(Said.Kind.WEATHER_NO_PLACE, early.lack(now).kind());
 	}
 
 	@Test

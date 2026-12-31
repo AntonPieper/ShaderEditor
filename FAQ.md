@@ -99,7 +99,8 @@ notification access. No text, title or app name is ever given.
 
 ## How does a shader know the weather?
 
-In debug builds, once a place is set. `uniform float weatherRain;` and
+In debug builds, once a place is set: in Settings, Weather, or with **Set place**
+where a shader that shows the weather offers it. `uniform float weatherRain;` and
 `weatherSnow` are millimetres an hour, `weatherTemperature` is in degrees Celsius,
 `weatherCloudCover` goes from 0 to 1, `uniform vec2 weatherWind;` is in metres a
 second and points where it blows to, `uniform highp float weatherVisibility;` is in
