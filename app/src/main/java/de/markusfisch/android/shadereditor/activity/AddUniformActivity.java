@@ -38,6 +38,8 @@ public class AddUniformActivity extends AbstractContentActivity {
 	public static final String LIBRARIES = "libraries";
 	// The answer that is a library to add instead of a statement.
 	public static final String LIBRARY = "library";
+	// The answer that asks for a sound for the shader that runs.
+	public static final String SOUND = "sound";
 
 	private static final String SEARCH_QUERY = "search_query";
 

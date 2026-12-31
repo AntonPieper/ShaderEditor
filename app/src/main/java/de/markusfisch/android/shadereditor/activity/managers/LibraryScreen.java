@@ -28,6 +28,7 @@ import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
 import java.util.Arrays;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +46,9 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.editor.NewSound;
+import de.markusfisch.android.shadereditor.editor.NewText;
+import de.markusfisch.android.shadereditor.editor.ShaderInputs;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.fragment.ValueSource;
@@ -56,6 +60,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
+import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.AppTextures;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
@@ -865,6 +870,7 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 		shaderManager.setOnGoneListener(this::showLibraryFile);
 		shaderManager.setPlacing(this::addAtFile);
+		shaderManager.setSounding(this::addSound);
 		// Without it a texture of the app is declared and never supplied.
 		shaderManager.setBringing(this::bring);
 		shaderManager.setUnplaced(model.unplaced());
@@ -1775,6 +1781,100 @@ public final class LibraryScreen implements ShaderScreen {
 				drawer.reread(key);
 			}
 			done.accept(brought[0].text());
+		});
+	}
+
+	// New sound: for the shader that runs, whichever file the page was
+	// opened from.
+	private void addSound() {
+		ProjectFile file = files.file();
+		ProjectPath running = file != null
+				? file.getProject().running()
+				: null;
+		if (running != null) {
+			addAtFile(running.toString(), () -> addSound(running));
+		}
+	}
+
+	// running is shown. Its sound is opened, made first where it has none
+	// or its file is not there. The line goes in once the file is written,
+	// so that a refusal changes nothing; undone, the file stays.
+	private void addSound(@NonNull ProjectPath running) {
+		ProjectFile shown = files.file();
+		String key = files.key();
+		HostDirective line = NewSound.in(
+				String.valueOf(editorFragment.getText()), running);
+		if (line != null && line.paths().isEmpty()) {
+			// To the broken line: a second one would be one too many.
+			files.openAt(running, line.diagnostics().get(0).line(), 0);
+			return;
+		}
+		ProjectPath named = line != null ? line.paths().get(0) : null;
+		if (named == null && shown.isReadOnly()) {
+			tellReadOnly(shown, R.string.file_read_only_add);
+			return;
+		}
+		ProjectPath[] sound = {named};
+		ProjectPath folder = ShaderInputs.folder(running);
+		String called = shown.called(running);
+		holds.projects().change(key, store -> {
+			if (named == null) {
+				if (!(store.list(folder) instanceof
+						ProjectStore.Entries listed)) {
+					return new ProjectStore.Refused(
+							ProjectStore.Refusal.FAILED,
+							activity.getString(R.string.nav_cannot_open_file));
+				}
+				List<String> names = new ArrayList<>();
+				for (ProjectStore.Entry entry : listed.entries()) {
+					names.add(entry.name());
+				}
+				String name = NewSound.name(new Naming(names), called);
+				sound[0] = ProjectPath.of(folder != null
+						? folder + "/" + name : name);
+			} else if (store.read(named) instanceof ProjectStore.Content) {
+				return new ProjectStore.Done(null);
+			}
+			return store.write(sound[0],
+					NewText.SOUND.getBytes(StandardCharsets.UTF_8), null);
+		}, change -> {
+			Runnable add = () -> editorFragment.addUniform(
+					NewSound.line(sound[0].getFileName()));
+			// The screen made again takes the line, as it takes a texture's.
+			Runnable handOver = () -> model.unplaced().setValue(new Intent()
+					.putExtra(AddUniformActivity.FILE, running.toString())
+					.putExtra(AddUniformActivity.STATEMENT,
+							NewSound.line(sound[0].getFileName())));
+			if (change instanceof ProjectStore.Refused refused) {
+				if (!activity.isDestroyed()) {
+					Message.show(activity, activity.getString(
+							R.string.nav_cannot_create, sound[0] != null
+									? sound[0].getFileName() : called,
+							SaidWords.of(activity, refused.said())));
+				}
+			} else if (activity.isDestroyed()) {
+				if (named == null) {
+					handOver.run();
+				}
+			} else {
+				shown.getProject().refresh(read -> {
+					if (activity.isDestroyed()) {
+						if (named == null) {
+							handOver.run();
+						}
+					} else if (files.file() == shown) {
+						if (named == null) {
+							add.run();
+							files.run();
+						}
+						drawer.reread(key);
+						files.openAt(sound[0], 0, -1);
+					} else if (named == null && key.equals(files.key())) {
+						// Left meanwhile: back to the shader for its line.
+						addAtFile(running.toString(), add);
+					}
+				});
+			}
 		});
 	}
 

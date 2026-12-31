@@ -3,10 +3,8 @@ package de.markusfisch.android.shadereditor.editor;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
-import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
-import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceText;
 
 /** What Add pass writes: a shader that draws another one unchanged. */
@@ -48,15 +46,7 @@ public final class NewPass {
 		if (!file.isSuccess()) {
 			return null;
 		}
-		for (PreprocessorScan.Directive pragma : scan.directives()) {
-			if (pragma.kind() == PreprocessorScan.Kind.PRAGMA &&
-					HostDirective.isHostPragma(pragma.argument()) &&
-					HostDirective.parse(pragma.argument(), new SourceLocation(
-							file.value(), pragma.line(), null)).command() ==
-							HostDirective.Command.SOUND) {
-				return lines.get(pragma.line() - 1).strip();
-			}
-		}
-		return null;
+		PreprocessorScan.Directive pragma = NewSound.find(scan, file.value());
+		return pragma != null ? lines.get(pragma.line() - 1).strip() : null;
 	}
 }
