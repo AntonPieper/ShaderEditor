@@ -137,11 +137,17 @@ public final class LibraryUpdateSheet {
 						R.string.library_base_unknown,
 						LibraryAdding.version(compared.was())));
 			}
+			int had = LibraryAdding.version(compared.was());
 			// What a user of drag@1 need not write any more.
-			if ("shadereditor/drag@2".equals(published) &&
-					LibraryAdding.version(compared.was()) < 2) {
+			if ("shadereditor/drag@2".equals(published) && had < 2) {
 				from.append("\n" + context.getString(
 						R.string.library_news_drag));
+			}
+			// Where the control chose the phone, in the text or in Adjust,
+			// the same names hear the microphone now.
+			if ("shadereditor/spectrum@5".equals(published) && had < 5) {
+				from.append("\n" + context.getString(
+						R.string.library_news_spectrum));
 			}
 			view.findViewById(R.id.library_sides).setVisibility(View.GONE);
 			choose(compared.take());

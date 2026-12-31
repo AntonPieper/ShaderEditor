@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.film.Film;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -142,8 +143,14 @@ public final class Filming {
 			ShaderEditorApp.preferences.setFilmEndKnown();
 			says.add(activity.getString(R.string.film_hint));
 		}
-		if (picture.withholdsSound()) {
-			says.add(activity.getString(R.string.film_silent));
+		int heard = picture.withheldSound();
+		if (heard != 0) {
+			says.add(activity.getString(switch (heard) {
+				case ShaderEngine.HEARS_MICROPHONE -> R.string.film_silent;
+				case ShaderEngine.HEARS_PLAYBACK ->
+						R.string.film_silent_playback;
+				default -> R.string.film_silent_both;
+			}));
 		}
 		if (!says.isEmpty()) {
 			hint.setText(TextUtils.join("\n", says));

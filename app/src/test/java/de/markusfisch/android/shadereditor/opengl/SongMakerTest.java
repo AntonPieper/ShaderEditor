@@ -84,7 +84,6 @@ public class SongMakerTest {
 	private final class Tone implements Song {
 		final int rate;
 		volatile long micros;
-		volatile boolean stalls;
 		volatile boolean stalled;
 		volatile boolean breaks;
 		volatile boolean closed;
@@ -130,7 +129,7 @@ public class SongMakerTest {
 			}
 			given = next;
 			moved.release();
-			if (stalls) {
+			if (next >= host.stallsAt) {
 				stalled = true;
 				Thread.yield();
 				return null;
@@ -172,6 +171,9 @@ public class SongMakerTest {
 		volatile Song.Unplayable refuses;
 		volatile boolean busy;
 		volatile long micros;
+		volatile boolean patient;
+		// The pairs after which the decoder gives nothing for now.
+		volatile long stallsAt = Long.MAX_VALUE;
 
 		@NonNull
 		@Override
@@ -215,6 +217,13 @@ public class SongMakerTest {
 		@NonNull
 		@Override
 		public SoundPlayer.Speaker open(@NonNull Consumer<Loss> lost) {
+			return this;
+		}
+
+		@NonNull
+		@Override
+		public SoundPlayer.Opener patient() {
+			patient = true;
 			return this;
 		}
 
@@ -391,6 +400,12 @@ public class SongMakerTest {
 	}
 
 	@Test
+	public void theLoudspeakerHoldsItLonger() {
+		hear("");
+		assertTrue(host.patient);
+	}
+
+	@Test
 	public void isHeardOverAndOverWithoutAGap() {
 		for (int rate : new int[]{44100, 48000}) {
 			host.songRate = rate;
@@ -468,10 +483,12 @@ public class SongMakerTest {
 
 	@Test
 	public void aSlowDecoderLeavesSilenceAndTheSongGoesOn() {
+		// Less than the player has room for: all that is made of it is with
+		// the player before the loudspeaker takes any, so the only silence
+		// after the song began is the decoder's.
+		host.stallsAt = 20000;
 		hear("");
-		play(20);
-		host.song().stalls = true;
-		playUntil(() -> host.song().stalled);
+		until(() -> host.song().stalled);
 		// All that was made is heard, and then nothing.
 		playUntil(() -> host.written.size() > 30 &&
 				host.written.get(host.written.size() - 2)[2 * BLOCK - 1] == 0 &&
@@ -479,7 +496,7 @@ public class SongMakerTest {
 		int heard = parts().get(0).size();
 		assertNull(lost);
 		assertEquals(Boolean.TRUE, sound.runs());
-		host.song().stalls = false;
+		host.stallsAt = Long.MAX_VALUE;
 		taken = heard;
 		play(20);
 		assertEquals(2, parts().size());
@@ -588,8 +605,7 @@ public class SongMakerTest {
 		host.songRate = 1000;
 		sound.setRead(true);
 		show("");
-		until(() -> !host.opened.isEmpty());
-		assertEquals(Boolean.TRUE, sound.runs());
+		assertPlays();
 		host.song().later = 15 * 60000000L;
 		playUnheardUntil(() -> !sound.problems().isEmpty());
 		assertSaid(Said.Kind.SONG_LONG, "15 minutes");

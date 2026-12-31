@@ -140,7 +140,7 @@ public final class LibraryAdd {
 			listener.onFailed(failed);
 		}
 		if (added != null) {
-			show(added, null, false);
+			show(added, null);
 		}
 		if (notice != null) {
 			show(notice);
@@ -213,7 +213,8 @@ public final class LibraryAdd {
 		}
 	}
 
-	// What becomes of it is told and shown on this screen only.
+	// What becomes of it is told and shown by the screen in front, or the
+	// next; its place in the editor only on this one.
 	private void copy(@NonNull OpenProject.Moment moment,
 			@NonNull Document.Selection selection, @Nullable int[] state,
 			@NonNull Copier start) {
@@ -224,9 +225,7 @@ public final class LibraryAdd {
 		copying = true;
 		start.copy(made -> {
 			copying = false;
-			if (destroyed) {
-				return;
-			} else if (made.runs() == null) {
+			if (made.runs() == null) {
 				notCopied(made.problem());
 				return;
 			} else if (made.problem() != null) {
@@ -236,7 +235,7 @@ public final class LibraryAdd {
 						SaidWords.of(context, made.problem())));
 			}
 			show(made.shown(), new Place(moment, made.copied(), made.runs(),
-					selection, state), true);
+					selection, state));
 			if (made.problem() == null) {
 				saved(made.runs());
 			}
@@ -248,9 +247,8 @@ public final class LibraryAdd {
 
 	/**
 	 * Save a copy of whole, a shader somebody else made or an example, in
-	 * the library, see {@link Projects#copy}, and show it running, on this
-	 * screen only. While a copy is made, another
-	 * is not, and that is told.
+	 * the library, see {@link Projects#copy}, and show it running. While a
+	 * copy is made, another is not, and that is told.
 	 */
 	public void saveWhole(@NonNull Projects.Whole whole) {
 		if (copying) {
@@ -260,16 +258,14 @@ public final class LibraryAdd {
 		copying = true;
 		projects.copy(whole, UniformTable.builtins(), made -> {
 			copying = false;
-			if (destroyed) {
-				return;
-			} else if (made.path() == null) {
+			if (made.path() == null) {
 				notCopied(made.problem());
 			} else {
 				if (made.problem() != null) {
 					tell(context.getString(R.string.library_not_kept,
 							SaidWords.of(context, made.problem())));
 				}
-				show(made.path(), null, true);
+				show(made.path(), null);
 				if (made.problem() == null) {
 					saved(made.path());
 				}
@@ -421,16 +417,13 @@ public final class LibraryAdd {
 	}
 
 	// The library learns of the file as of one made elsewhere, then
-	// shows it; here: only on this screen, or nowhere once it is gone.
-	private void show(@NonNull ProjectPath path, @Nullable Place place,
-			boolean here) {
+	// shows it; once this screen is gone, the next one does.
+	private void show(@NonNull ProjectPath path, @Nullable Place place) {
 		projects.openLibrary(opened -> {
 			OpenProject project = opened.project();
 			String key = opened.id();
 			if (destroyed) {
-				if (!here) {
-					added(path);
-				}
+				added(path);
 				return;
 			} else if (project == null || key == null) {
 				failed(opened.problem());
@@ -438,13 +431,13 @@ public final class LibraryAdd {
 			}
 			project.refresh(reread -> {
 				if (destroyed) {
-					if (!here) {
-						added(path);
-					}
+					added(path);
 				} else if (place != null) {
 					project.takeCopy(place.runs(), path, place.selection(),
 							place.state(), () -> {
-								if (!destroyed) {
+								if (destroyed) {
+									added(path);
+								} else {
 									listener.onCopied(key, path, place.moment(),
 											place.copied());
 								}
@@ -467,7 +460,7 @@ public final class LibraryAdd {
 	private void added(@NonNull ProjectPath path) {
 		LibraryAdd front = destroyed ? current : this;
 		if (front != null) {
-			front.show(path, null, false);
+			front.show(path, null);
 		} else {
 			lateAdded = path;
 		}
