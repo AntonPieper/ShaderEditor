@@ -342,7 +342,9 @@ public class BuildingLineTest {
 		Screens.until("notes shown", () -> files.file().getPath().toString()
 				.equals("proj/notes.md"));
 		round();
-		assertEquals("no build | 58 fps | 0 | after 58 fps",
+		// Once the note shows, what runs beside it is named.
+		assertEquals("no build | 58 fps | 0 | after "
+						+ "\u25b6 proj/main.frag \u00b7 58 fps",
 				(engine().requested() == before ? "no build | " : "built | ") +
 				said + " | " + spoken + " | after " + line());
 	}

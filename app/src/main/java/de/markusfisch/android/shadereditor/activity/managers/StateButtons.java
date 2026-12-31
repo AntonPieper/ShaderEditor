@@ -65,7 +65,7 @@ final class StateButtons {
 		inKeys = keys.findViewById(R.id.tool_state);
 		inBar.setOnClickListener(v -> tap.run());
 		inKeys.setOnClickListener(v -> tap.run());
-		bar.setFits(this::fitEnds, this::fitAdjust, this::fit,
+		bar.setFits(this::fitEnds, this::fitAdjust, this::fit, this::fitName,
 				this::fitSound);
 	}
 
@@ -133,6 +133,26 @@ final class StateButtons {
 		boolean shown = adjusts && (!needs || room >= SHORT * density);
 		adjust.setVisibility(shown ? View.VISIBLE : View.GONE);
 		return shown != there;
+	}
+
+	// The name comes first: where it would be cut, Code and Shaders give up
+	// the air around their tiles, as beside Adjust. From the wide ends that
+	// fitEnds set, never from what stood there before.
+	private boolean fitName(@NonNull FittingLinearLayout bar) {
+		float speaker = sound.isWanted()
+				? sound.widthOf(SoundChip.Form.SIGN) : 0;
+		if (adjusts || wholeName() + speaker <= room(bar)) {
+			return false;
+		}
+		int tile = context.getResources().getDimensionPixelSize(
+				R.dimen.code_tile_width);
+		boolean grows = width(bar) >= WIDE *
+				context.getResources().getDisplayMetrics().density;
+		for (BarSign sign : signs) {
+			sign.setMinimumWidth(tile);
+			sign.setWordGrows(grows);
+		}
+		return true;
 	}
 
 	private boolean runs() {

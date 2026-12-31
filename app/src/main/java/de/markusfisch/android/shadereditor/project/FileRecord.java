@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -352,6 +353,17 @@ final class FileRecord {
 	// Also when unsaved text could not be read.
 	boolean unsaved() {
 		return journal == Journaled.UNREADABLE || edited();
+	}
+
+	// What is typed was given to another file, and what is typed from here on
+	// is typed over this.
+	void given() {
+		readText = document.text();
+		read = ProjectFiles.revision(readText.toString().getBytes(
+				StandardCharsets.UTF_8));
+		at = -1;
+		refused = null;
+		document.markSaved(document.state());
 	}
 
 	// Whether no save takes the unsaved text by itself, as far as is known.

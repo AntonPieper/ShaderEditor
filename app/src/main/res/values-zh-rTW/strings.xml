@@ -889,6 +889,7 @@
 	<string name="tuning_colour">顏色</string>
 	<string name="tuning_as_numbers">以數值</string>
 	<string name="tuning_part">%1$s %2$s</string>
+	<string name="a11y_bar_running">正在執行 %1$s</string>
 	<string name="a11y_tuning_value">%1$s，原值 %2$s</string>
 	<string name="a11y_tuning_open">正在微調 %1$s</string>
 	<string name="a11y_tuning_code">說出正在微調的數值</string>
@@ -1228,6 +1229,7 @@
 	<string name="library_older">%1$s 維持版本 %2$d，已有版本 %3$d</string>
 	<string name="library_offline">%1$s 未變更：無法連線到社群。連線後請再試一次</string>
 	<string name="library_gone">%1$s 已不在社群中。著色器中的副本會保留並可繼續使用</string>
+	<string name="library_lacks_file">%1$s 中沒有 %2$s</string>
 	<string name="library_renamed">%1$s 在社群中現名為 %2$s。未做任何變更。要使用新的函式庫，請加入 %2$s</string>
 	<string name="library_half_gone">%1$s 只更新了一部分，且已不在社群中。請把舊檔案放回 lib/%1$s，或將其刪除</string>
 	<string name="library_half_renamed">%1$s 只更新了一部分，現在在社群中名為 %2$s。請儲存你在 lib/%1$s 中的變更，刪除該資料夾，新增 %2$s 並修改 include 行</string>
@@ -1737,6 +1739,10 @@
 	<string name="said_sound_needs_half">需要 OpenGL ES 3.0 和能繪製到半精度浮點紋理的裝置</string>
 	<string name="said_no_sound">沒有聲音：%1$s</string>
 	<string name="said_sound_stopped">聲音已停止：%1$s</string>
+	<string name="said_song_large">%1$s 超過 %2$s MB，聲音檔案不能更大</string>
+	<string name="said_song_long">%1$s 超過 %2$s 分鐘，聲音檔案不能更長</string>
+	<string name="said_song_no_sound">此手機在 %1$s 中找不到聲音；請指定 MP3、M4A、OGG、WAV 或 FLAC 檔案</string>
+	<string name="said_song_no_codec">此手機無法播放 %1$s（%2$s）；請另存為 MP3 或 M4A</string>
 	<string name="said_decode_no_memory">無法解碼 %1$s，記憶體放不下</string>
 	<string name="said_decode_failed_says">無法解碼 %1$s：%2$s</string>
 	<string name="said_not_an_image">無法解碼 %1$s，它不是 PNG 或 JPEG 圖片</string>

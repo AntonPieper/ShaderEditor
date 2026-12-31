@@ -980,6 +980,7 @@
 	<string name="tuning_colour">Колір</string>
 	<string name="tuning_as_numbers">Числами</string>
 	<string name="tuning_part">%1$s %2$s</string>
+	<string name="a11y_bar_running">виконується %1$s</string>
 	<string name="a11y_tuning_value">%1$s, було %2$s</string>
 	<string name="a11y_tuning_open">Підбирається %1$s</string>
 	<string name="a11y_tuning_code">назвати число, яке підбирається</string>
@@ -1349,6 +1350,7 @@
 	<string name="library_older">%1$s залишається у версії %2$d. Є версія %3$d</string>
 	<string name="library_offline">%1$s: нічого не змінено, спільнота недоступна. Повторіть, коли буде з’єднання</string>
 	<string name="library_gone">%1$s більше немає у спільноті. Копія у вашому шейдері залишається й працює</string>
+	<string name="library_lacks_file">У %1$s немає %2$s</string>
 	<string name="library_renamed">%1$s у спільноті тепер називається %2$s. Нічого не змінено. Щоб узяти нову, додайте %2$s</string>
 	<string name="library_half_gone">%1$s оновлено лише частково, і її більше немає у спільноті. Поверніть старі файли до lib/%1$s або видаліть її</string>
 	<string name="library_half_renamed">%1$s оновлено лише частково, і тепер вона називається у спільноті %2$s. Збережіть свої зміни з lib/%1$s, видаліть цю теку, додайте %2$s і змініть рядки include</string>
@@ -1873,6 +1875,10 @@
 	<string name="said_sound_needs_half">потрібен OpenGL ES 3.0 і пристрій, що малює в half-float-текстури</string>
 	<string name="said_no_sound">Немає звуку: %1$s</string>
 	<string name="said_sound_stopped">Звук зупинився: %1$s</string>
+	<string name="said_song_large">%1$s більший за %2$s МБ, а звуковий файл не може бути більшим</string>
+	<string name="said_song_long">%1$s довший за %2$s хвилин, а звуковий файл не може бути довшим</string>
+	<string name="said_song_no_sound">Цей телефон не знаходить звуку в %1$s; назвіть файл MP3, M4A, OGG, WAV або FLAC</string>
+	<string name="said_song_no_codec">Цей телефон не може відтворити %1$s (%2$s); збережіть його як MP3 або M4A</string>
 	<string name="said_decode_no_memory">Не вдається декодувати %1$s: не вміщається в пам’ять</string>
 	<string name="said_decode_failed_says">Не вдається декодувати %1$s: %2$s</string>
 	<string name="said_not_an_image">Не вдається декодувати %1$s: це не PNG і не JPEG</string>

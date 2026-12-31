@@ -108,6 +108,7 @@ final class RowFiles {
 	private final Set<ProjectPath> asking = new HashSet<>();
 	@Nullable
 	private Runnable changed;
+	private boolean destroyed;
 	private int event;
 	// Whether the folder is being read, and is to be read again.
 	private boolean reading;
@@ -121,6 +122,8 @@ final class RowFiles {
 	// to be asked again: it may have answered before one ended.
 	private boolean dropping;
 	private boolean again;
+	// The texts whose unsaved text went to the library's files, or could not.
+	private final Set<ProjectPath> carried = new HashSet<>();
 	// The text the editor was asked to leave.
 	@Nullable
 	private ProjectPath left;
@@ -140,6 +143,11 @@ final class RowFiles {
 	@NonNull
 	List<FileRow.Entry> entries(@Nullable OpenProject project,
 			@Nullable ProjectPath path, @NonNull Runnable changed) {
+		if (destroyed) {
+			// A save tells its screen also after a turn. The project is the
+			// next screen's by then, whose row hears of no text dropped here.
+			return List.of();
+		}
 		this.changed = changed;
 		if (project == null || path == null) {
 			forget();
@@ -233,6 +241,7 @@ final class RowFiles {
 	}
 
 	void destroy() {
+		destroyed = true;
 		changed = null;
 		++asked;
 		++tapped;
@@ -418,6 +427,8 @@ final class RowFiles {
 			@NonNull ProjectPath path) {
 		Set<ProjectPath> texts = new LinkedHashSet<>(project.row());
 		texts.add(path);
+		// Also what an ended process left unsaved.
+		texts.addAll(project.unsaved());
 		for (Iterator<ProjectPath> i = texts.iterator(); i.hasNext(); ) {
 			if (HalfUpdate.copyOf(i.next()) == null) {
 				i.remove();
@@ -443,6 +454,9 @@ final class RowFiles {
 			// Only what is new is done: changed asks here again.
 			boolean gone = false;
 			for (ProjectPath text : texts) {
+				if (carried.add(text)) {
+					project.carry(text);
+				}
 				if (project.row().contains(text)) {
 					project.forget(text);
 					gone = true;

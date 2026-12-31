@@ -21,6 +21,13 @@ import de.markusfisch.android.shadereditor.widget.PassesSheet;
  */
 public interface Frame extends PassesSheet.Line {
 	/**
+	 * Take the file that runs while another is in the editor, null for
+	 * none; said before {@link #showOpen} with its line.
+	 */
+	default void setRunsElsewhere(@Nullable String file) {
+	}
+
+	/**
 	 * Name what is open, with a line of its own, null for none, what is
 	 * left of that without room, longest first, and a mark while there are
 	 * unsaved changes.

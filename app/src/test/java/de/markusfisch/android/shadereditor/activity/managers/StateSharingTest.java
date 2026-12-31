@@ -52,6 +52,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.Leftovers;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -664,6 +665,8 @@ public class StateSharingTest {
 			assertTrue(each.mkdirs());
 			Files.write(new File(each, "x").toPath(), new byte[9]);
 		}
+		File photo = new File(cache, "photo/x-photo");
+		assertTrue(photo.getParentFile().mkdirs() && photo.createNewFile());
 		assertTrue(half.mkdirs() && new File(half, "1.part").createNewFile());
 		assertTrue(made.mkdirs() && new File(made, Process.myPid() + ".part")
 				.createNewFile());
@@ -671,7 +674,7 @@ public class StateSharingTest {
 		ReflectionHelpers.setStaticField(Leftovers.class, "swept", false);
 		world.start("Pond/main.frag");
 		world.until(() -> !old.exists() && !unzip.exists() &&
-				!half.exists());
+				!half.exists() && !photo.exists());
 		assertTrue(fresh.exists() && made.exists());
 	}
 
@@ -724,6 +727,9 @@ public class StateSharingTest {
 	private void assertNothingUnpacked() {
 		File folder = new File(world.activity().getCacheDir(), "unzip");
 		world.until(() -> {
+			// It goes on a thread that tells nobody.
+			Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
+					"OPENING"));
 			File[] left = folder.listFiles();
 			return left == null || left.length == 0;
 		});

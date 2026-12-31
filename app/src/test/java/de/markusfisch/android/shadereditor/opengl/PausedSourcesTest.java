@@ -69,6 +69,22 @@ public class PausedSourcesTest {
 		start();
 	}
 
+	// The wallpaper's colours are of the picture once it stands: not while
+	// the camera has given none, which leaves it black.
+	@Test
+	public void aStandingThumbnailWaitsForTheCamerasFirstPicture() {
+		run(CAMERA);
+		var answers = new ArrayList<byte[]>();
+		engine.requestStandingThumbnail(answers::add);
+		for (int i = 0; i < 100; ++i) {
+			engine.drawFrame();
+		}
+		assertEquals(0, answers.size());
+		cameras.get(cameras.size() - 1).arrive();
+		engine.drawFrame();
+		assertEquals(1, answers.size());
+	}
+
 	@Test
 	public void aPauseClosesTheCameraAndPlayOpensItAgain() {
 		run(CAMERA);

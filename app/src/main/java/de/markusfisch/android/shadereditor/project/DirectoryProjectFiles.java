@@ -716,8 +716,12 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	// Null as soon as there are more than limit, whatever its length said.
 	private static byte[] readBytes(File file, long limit)
 			throws IOException {
+		long length = file.length();
+		if (length > limit) {
+			return null;
+		}
 		try (InputStream in = new FileInputStream(file)) {
-			return readBytes(in, file.length(), limit);
+			return readBytes(in, length, limit);
 		}
 	}
 

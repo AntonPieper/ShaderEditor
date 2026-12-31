@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 
 import de.markusfisch.android.shadereditor.opengl.GpuBitmapTransformer;
 
@@ -349,6 +350,34 @@ public class BitmapEditor {
 		int[] pixels = new int[width * height];
 		src.getPixels(pixels, 0, width, 0, 0, width, height);
 		dst.setPixels(pixels, 0, width, dstX, dstY, width, height);
+	}
+
+	/**
+	 * The straight RGBA8 values a picture stores, a pixel's bytes in their
+	 * order in memory, unlike getPixels(), which converts to sRGB. Null
+	 * where the bitmap has none such.
+	 */
+	@Nullable
+	public static int[] storedPixels(@NonNull Bitmap bitmap) {
+		int width = bitmap.getWidth();
+		int height = bitmap.getHeight();
+		int[] stored = new int[width * height];
+		if (bitmap.getConfig() != Bitmap.Config.ARGB_8888 ||
+				bitmap.isPremultiplied()) {
+			// From Android 8 a 16-bit PNG decodes to RGBA_F16 whatever
+			// was asked for. getPixels() rounds it to 8-bit sRGB.
+			bitmap.getPixels(stored, 0, width, 0, 0, width, height);
+			for (int i = 0; i < stored.length; ++i) {
+				// Every Android is little-endian.
+				stored[i] = Integer.reverseBytes(
+						Integer.rotateLeft(stored[i], 8));
+			}
+		} else if (bitmap.getRowBytes() != width * 4) {
+			return null;
+		} else {
+			bitmap.copyPixelsToBuffer(IntBuffer.wrap(stored));
+		}
+		return stored;
 	}
 
 	@NonNull
