@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntPredicate;
 
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
@@ -1563,6 +1564,15 @@ public class SoundMakerTest {
 
 	// A permit for each block that the tap gets and is more than silence.
 	private final Semaphore loud = new Semaphore(0);
+	// The same for each that has something of the room, which sounds at the
+	// right only, all else at the left only; and how many were drawn.
+	private final AtomicInteger leaked = new AtomicInteger();
+	private final AtomicInteger ofTheRoom = new AtomicInteger();
+	private volatile IntPredicate readsRoom = texture -> false;
+	// Whether it may be in the past of the sound that draws. Each has a
+	// thread of its own, and one that ends may draw beside the next.
+	private final ThreadLocal<Boolean> past =
+			ThreadLocal.withInitial(() -> false);
 
 	private void tap() {
 		// A block that read no picture yet is silence and has no room in it.
@@ -1571,20 +1581,41 @@ public class SoundMakerTest {
 		device.floats = draw -> {
 			int unit = device.programs.get(draw.program())
 					.getTextureUnit("heat");
-			float loud = unit > -1 && Integer.valueOf(FakeGlDevice.EMPTY)
-					.equals(draw.units().get(unit)) ? 0
-					: .5f * sign((long) draw.uniforms().get("soundSample")[0]);
-			return new float[]{loud, loud, 0, 0};
+			boolean black = unit > -1 && Integer.valueOf(FakeGlDevice.EMPTY)
+					.equals(draw.units().get(unit));
+			long sample = (long) draw.uniforms().get("soundSample")[0];
+			boolean room = past.get() && sample != 0 || unit > -1 && !black &&
+					readsRoom.test(draw.units().get(unit));
+			past.set(room);
+			if (room) {
+				ofTheRoom.incrementAndGet();
+			}
+			float x = black && !room ? 0 : .5f * sign(sample);
+			return new float[]{room ? 0 : x, room ? x : 0, 0, 0};
 		};
 		sound.setTap((place, pairs) -> {
 			boolean sounds = false;
-			for (short sample : pairs) {
-				sounds |= sample != 0;
+			boolean leaks = false;
+			for (int i = 0; i < pairs.length; i += 2) {
+				sounds |= pairs[i] != 0;
+				leaks |= pairs[i + 1] != 0;
 			}
 			if (sounds) {
 				loud.release();
 			}
+			if (leaks) {
+				leaked.incrementAndGet();
+			}
 		});
+	}
+
+	// What a sound reads from now on is made of it: it gets textures of its
+	// own for another picture, though the program stays.
+	private void letRoomIn(ShaderEngine engine, Preparation plan,
+			String name) {
+		int before = device.heat;
+		readsRoom = texture -> texture != before;
+		engine.setPlan(plan, 1f, name, null);
 	}
 
 	// Until it got one. The picture goes on: a sound that did not get its
@@ -1596,18 +1627,16 @@ public class SoundMakerTest {
 		}
 	}
 
-	// From now on not one that is more than silence, though blocks come.
+	// Of all blocks that have the room in them not one, though they come.
 	private void assertTapHearsNothing(ShaderEngine engine) {
-		// What was made before the room came in is let out first.
-		frames(engine, 40);
-		assertEquals(0, sound.tapRate());
-		loud.drainPermits();
+		int before = ofTheRoom.get();
 		frames(engine, 40);
 		// Frames bring draws, and one made ahead is drawn before it is heard.
 		for (int i = 0; i < 10; ++i) {
 			takeOne();
 		}
-		assertEquals(0, loud.availablePermits());
+		assertTrue(ofTheRoom.get() > before + 10);
+		assertEquals(0, leaked.get());
 		assertEquals(0, sound.tapRate());
 	}
 
@@ -1640,9 +1669,10 @@ public class SoundMakerTest {
 				"uniform float micAmp\\\nlitude;",
 				lines("#pragma se input \"far.frag\"",
 						"uniform sampler2D far;"))) {
-			engine.setPlan(hears("", room), 1f, room, null);
+			letRoomIn(engine, hears("", room), room);
 			untilHeat(engine);
 			assertTapHearsNothing(engine);
+			readsRoom = texture -> false;
 			engine.setPlan(hears("", "uniform float time;"), 1f, "clean",
 					null);
 			frames(engine, 5);
@@ -1678,7 +1708,7 @@ public class SoundMakerTest {
 		sound.setAudible(true);
 		untilHeat(engine);
 		untilTapped(engine::drawFrame);
-		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		letRoomIn(engine, hears("", MICROPHONE), "main.frag");
 		assertTapHearsNothing(engine);
 	}
 
@@ -1688,7 +1718,7 @@ public class SoundMakerTest {
 			throws ReflectiveOperationException {
 		tap();
 		var engine = runs(50);
-		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		letRoomIn(engine, hears("", MICROPHONE), "main.frag");
 		sound.setAudible(true);
 		untilHeat(engine);
 		assertTapHearsNothing(engine);
@@ -1711,7 +1741,7 @@ public class SoundMakerTest {
 			throws ReflectiveOperationException {
 		tap();
 		var engine = runs(50);
-		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		letRoomIn(engine, hears("", MICROPHONE), "main.frag");
 		sound.setAudible(true);
 		untilHeat(engine);
 		assertTapHearsNothing(engine);
@@ -1728,7 +1758,7 @@ public class SoundMakerTest {
 			throws ReflectiveOperationException {
 		tap();
 		var engine = runs(50);
-		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		letRoomIn(engine, hears("", MICROPHONE), "main.frag");
 		sound.setAudible(true);
 		untilHeat(engine);
 		device.fail("createProgram", 1);
@@ -1745,7 +1775,7 @@ public class SoundMakerTest {
 			throws ReflectiveOperationException {
 		tap();
 		var engine = runs(50);
-		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		letRoomIn(engine, hears("", MICROPHONE), "main.frag");
 		for (int i = 0; i < 5; ++i) {
 			engine.drawFrame();
 		}
@@ -1766,7 +1796,7 @@ public class SoundMakerTest {
 	public void theRoomStaysOverATurn() throws ReflectiveOperationException {
 		tap();
 		var engine = runs(50);
-		engine.setPlan(hears("", MICROPHONE), 1f, "main.frag", null);
+		letRoomIn(engine, hears("", MICROPHONE), "main.frag");
 		sound.setAudible(true);
 		untilHeat(engine);
 		// Which sets a text without it.
