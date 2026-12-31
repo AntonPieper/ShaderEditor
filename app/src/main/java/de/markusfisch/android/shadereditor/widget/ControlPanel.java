@@ -25,6 +25,7 @@ import androidx.annotation.StringRes;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
+import androidx.core.util.Consumer;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -39,8 +40,10 @@ import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.opengl.Weather;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
 
@@ -81,6 +84,7 @@ public final class ControlPanel extends LinearLayout {
 	private View soundRow;
 	private SoundChip sound;
 	private SongRow song;
+	private WeatherRow weather;
 	private Button reset;
 	@Nullable
 	private Drawable background;
@@ -104,6 +108,7 @@ public final class ControlPanel extends LinearLayout {
 		soundRow = findViewById(R.id.control_sound_row);
 		sound = findViewById(R.id.control_sound);
 		song = new SongRow(this);
+		weather = new WeatherRow(this);
 		scroll = findViewById(R.id.control_rows);
 		footer = findViewById(R.id.control_footer);
 		reset = findViewById(R.id.control_reset);
@@ -112,6 +117,7 @@ public final class ControlPanel extends LinearLayout {
 				adjusting.undoReset();
 			} else if (adjusting != null) {
 				adjusting.resetAll();
+				weather.choose(0);
 			}
 			showValues();
 		});
@@ -166,6 +172,17 @@ public final class ControlPanel extends LinearLayout {
 		song.setHost(host);
 	}
 
+	/** Take what is tried with the shader, and who draws with it. */
+	public void setWeather(@NonNull WeatherRow.Tried tried,
+			@NonNull Consumer<Weather.Now> shows) {
+		weather.set(tried, shows);
+	}
+
+	/** Take which uniforms of the weather the shader reads, or none. */
+	public void showWeather(@NonNull Set<String> reads) {
+		weather.setReads(reads);
+	}
+
 	/**
 	 * Take whether the shader has a sound, and as {@link SoundChip#show}
 	 * whether it is heard. That is
@@ -187,6 +204,7 @@ public final class ControlPanel extends LinearLayout {
 			rows.add(row);
 			list.addView(row.view);
 		}
+		weather.show();
 		showValues();
 		song.setOpen(true);
 		setVisibility(VISIBLE);
@@ -252,6 +270,10 @@ public final class ControlPanel extends LinearLayout {
 		}
 	}
 
+	boolean namesAbove() {
+		return getResources().getConfiguration().fontScale >= NAMES_ABOVE;
+	}
+
 	private boolean isLandscape() {
 		return getResources().getConfiguration().orientation ==
 				Configuration.ORIENTATION_LANDSCAPE;
@@ -262,7 +284,7 @@ public final class ControlPanel extends LinearLayout {
 	}
 
 	// Every row as the values are now, the arrows and Reset all with them.
-	private void showValues() {
+	void showValues() {
 		Adjusting now = adjusting;
 		if (now == null) {
 			return;
@@ -282,11 +304,12 @@ public final class ControlPanel extends LinearLayout {
 		reset.setText(now.canUndoReset()
 				? R.string.controls_undo_reset
 				: R.string.controls_reset_all);
-		reset.setEnabled(now.canUndoReset() || now.anyChanged());
+		reset.setEnabled(now.canUndoReset() || now.anyChanged() ||
+				weather.isTried());
 	}
 
 	// While a finger drags, only its row stays; when it lifts, it is kept.
-	private void drag(@Nullable Row dragged) {
+	void drag(@Nullable View dragged) {
 		dragging = dragged != null;
 		// The row stays under the finger, on a card; the picture shows
 		// around it.
@@ -299,11 +322,12 @@ public final class ControlPanel extends LinearLayout {
 		}
 		scroll.setVerticalScrollBarEnabled(!dragging);
 		for (Row row : rows) {
-			row.view.setVisibility(dragged == null || row == dragged
+			row.view.setVisibility(dragged == null || row.view == dragged
 					? VISIBLE
 					: INVISIBLE);
-			row.view.setBackground(row == dragged ? card() : null);
+			row.view.setBackground(row.view == dragged ? card() : null);
 		}
+		weather.drag(dragged);
 		if (soundRow.getVisibility() != GONE) {
 			soundRow.setVisibility(dragged == null ? VISIBLE : INVISIBLE);
 		}
@@ -328,7 +352,7 @@ public final class ControlPanel extends LinearLayout {
 		showValues();
 	}
 
-	private Drawable card() {
+	Drawable card() {
 		GradientDrawable card = new GradientDrawable();
 		card.setColor(ContextCompat.getColor(getContext(),
 				R.color.se_level_bar));
@@ -409,8 +433,7 @@ public final class ControlPanel extends LinearLayout {
 		Row(@NonNull Control control) {
 			this.control = control;
 			Context context = getContext();
-			boolean above = getResources().getConfiguration().fontScale >=
-					NAMES_ABOVE;
+			boolean above = namesAbove();
 			view = new LinearLayout(context);
 			view.setOrientation(above ? VERTICAL : HORIZONTAL);
 			view.setGravity(above ? Gravity.NO_GRAVITY : Gravity.CENTER_VERTICAL);
@@ -451,7 +474,7 @@ public final class ControlPanel extends LinearLayout {
 
 					@Override
 					public void onDrag(boolean down) {
-						drag(down ? Row.this : null);
+						drag(down ? view : null);
 					}
 
 					@Override
@@ -580,7 +603,7 @@ public final class ControlPanel extends LinearLayout {
 			slider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
 				@Override
 				public void onStartTrackingTouch(@NonNull Slider s) {
-					drag(Row.this);
+					drag(view);
 				}
 
 				@Override

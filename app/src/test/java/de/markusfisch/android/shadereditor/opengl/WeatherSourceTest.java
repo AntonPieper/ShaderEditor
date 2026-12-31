@@ -17,6 +17,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -67,6 +68,7 @@ public class WeatherSourceTest {
 	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
 	private final List<Long> due = new ArrayList<>();
 	private List<ProjectDiagnostic> told = List.of();
+	private Set<String> reads = Set.of();
 	private int offset = 3600;
 	private long nanos = 5_000_000_000L;
 	// 20 seconds into a minute.
@@ -91,6 +93,11 @@ public class WeatherSourceTest {
 			@Override
 			public void onDiagnostics(@NonNull List<ProjectDiagnostic> all) {
 				told = all;
+			}
+
+			@Override
+			public void onWeather(@NonNull Set<String> names) {
+				reads = names;
 			}
 
 			@Override
@@ -120,6 +127,39 @@ public class WeatherSourceTest {
 
 	private Map<String, float[]> uniforms() {
 		return device.draws.get(device.draws.size() - 1).uniforms();
+	}
+
+	@Test
+	public void triedWeatherStandsForTheOneOutsideUntilItEnds() {
+		sky.rain = 0f;
+		sky.lack = Said.of(Said.Kind.WEATHER_NO_PLACE);
+		run("uniform highp float weatherRain;");
+		assertEquals(1, told.size());
+
+		sky.wanted.clear();
+		engine.tryWeather(new Weather.Now(0, 10, 4, 0, 1, 6, 0, 8000, false));
+		frame(0);
+		assertEquals(4f, uniforms().get("weatherRain")[0], 0f);
+		assertEquals("nothing is missing", 0, told.size());
+		// Also once a minute turned, and without a question to a server.
+		frame(61_000);
+		assertEquals(4f, uniforms().get("weatherRain")[0], 0f);
+		assertEquals(0, sky.wanted.size());
+
+		engine.tryWeather(null);
+		frame(0);
+		assertEquals(0f, uniforms().get("weatherRain")[0], 0f);
+		assertEquals(1, told.size());
+		assertEquals(1, sky.wanted.size());
+	}
+
+	@Test
+	public void whatIsReadOfTheWeatherIsTold() {
+		run("uniform highp float weatherRain;", "uniform vec2 location;",
+				"uniform vec2 weatherWind;", "uniform highp float time;");
+		assertEquals(Set.of("weatherRain", "weatherWind"), reads);
+		run("uniform highp float time;");
+		assertEquals(Set.of(), reads);
 	}
 
 	@Test

@@ -40,6 +40,7 @@ import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.SongPlace;
 import de.markusfisch.android.shadereditor.opengl.ValueAsk;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
+import de.markusfisch.android.shadereditor.opengl.Weather;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -147,6 +148,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private volatile CharSequence rateSaid;
 	@Nullable
 	private volatile SoundListener soundListener;
+	@Nullable
+	private Consumer<Set<String>> weatherListener;
 	// Told that what runs begins anew; returns whether the Undo of the
 	// Restart before is still offered.
 	@Nullable
@@ -522,6 +525,16 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	/** See {@link ShaderEngine#setAudible}. */
 	public void setAudible(boolean audible) {
 		shaderView.getEngine().setAudible(audible);
+	}
+
+	/** Take who is told which uniforms of the weather what runs reads. */
+	void setWeatherListener(@NonNull Consumer<Set<String>> listener) {
+		weatherListener = listener;
+	}
+
+	/** See {@link ShaderEngine#tryWeather}. */
+	void tryWeather(@Nullable Weather.Now now) {
+		shaderView.getEngine().tryWeather(now);
 	}
 
 	/** See {@link ShaderEngine#song}. */
@@ -1042,6 +1055,15 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				if (told != null) {
 					mainHandler.post(() -> told.onSound(has));
 				}
+			}
+
+			@Override
+			public void onWeather(@NonNull Set<String> names) {
+				mainHandler.post(() -> {
+					if (weatherListener != null) {
+						weatherListener.accept(names);
+					}
+				});
 			}
 
 			@Override
