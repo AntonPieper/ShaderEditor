@@ -213,7 +213,8 @@ public final class LibraryAdd {
 		}
 	}
 
-	// What becomes of it is told and shown on this screen only.
+	// What becomes of it is told and shown by the screen in front, or the
+	// next; its place in the editor only on this one.
 	private void copy(@NonNull OpenProject.Moment moment,
 			@NonNull Document.Selection selection, @Nullable int[] state,
 			@NonNull Copier start) {
@@ -224,9 +225,7 @@ public final class LibraryAdd {
 		copying = true;
 		start.copy(made -> {
 			copying = false;
-			if (destroyed) {
-				return;
-			} else if (made.runs() == null) {
+			if (made.runs() == null) {
 				notCopied(made.problem());
 				return;
 			} else if (made.problem() != null) {
@@ -235,8 +234,13 @@ public final class LibraryAdd {
 						R.string.library_not_kept,
 						SaidWords.of(context, made.problem())));
 			}
-			show(made.shown(), new Place(moment, made.copied(), made.runs(),
-					selection, state), true);
+			if (destroyed) {
+				// A turn: the screen made again shows it.
+				added(made.shown());
+			} else {
+				show(made.shown(), new Place(moment, made.copied(),
+						made.runs(), selection, state), true);
+			}
 			if (made.problem() == null) {
 				saved(made.runs());
 			}
@@ -248,9 +252,8 @@ public final class LibraryAdd {
 
 	/**
 	 * Save a copy of whole, a shader somebody else made or an example, in
-	 * the library, see {@link Projects#copy}, and show it running, on this
-	 * screen only. While a copy is made, another
-	 * is not, and that is told.
+	 * the library, see {@link Projects#copy}, and show it running. While a
+	 * copy is made, another is not, and that is told.
 	 */
 	public void saveWhole(@NonNull Projects.Whole whole) {
 		if (copying) {
@@ -260,16 +263,18 @@ public final class LibraryAdd {
 		copying = true;
 		projects.copy(whole, UniformTable.builtins(), made -> {
 			copying = false;
-			if (destroyed) {
-				return;
-			} else if (made.path() == null) {
+			if (made.path() == null) {
 				notCopied(made.problem());
 			} else {
 				if (made.problem() != null) {
 					tell(context.getString(R.string.library_not_kept,
 							SaidWords.of(context, made.problem())));
 				}
-				show(made.path(), null, true);
+				if (destroyed) {
+					added(made.path());
+				} else {
+					show(made.path(), null, true);
+				}
 				if (made.problem() == null) {
 					saved(made.path());
 				}

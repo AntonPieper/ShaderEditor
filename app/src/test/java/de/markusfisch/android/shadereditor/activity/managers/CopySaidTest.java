@@ -16,6 +16,8 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -24,6 +26,7 @@ import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.Message;
 
 // Every way to copy says which copy it saved, and the list, where it is
 // in sight, scrolls to it.
@@ -35,6 +38,53 @@ public class CopySaidTest extends DrawerOnScreen {
 	@Test
 	public void theOpenShadersCopyIsSaid() throws IOException {
 		start();
+		ProjectPath example = openExample();
+
+		ReflectionHelpers.<ShaderScreen>getField(screen, "screen").saveCopy();
+
+		awaitSaid("Copy saved: " + nameOf(example));
+	}
+
+	// The screen made again while the copy is written says it.
+	@Test
+	public void aCopyWrittenAcrossATurnIsSaid() throws Exception {
+		start();
+		ProjectPath example = openExample();
+		Object world = ReflectionHelpers.getField(screen, "screen");
+		Object add = ReflectionHelpers.getField(world, "libraryAdd");
+		CountDownLatch gate = new CountDownLatch(1);
+		((ShaderScreen) world).saveCopy();
+		Screens.until("the copy under way", () -> {
+			if (!ReflectionHelpers.<Boolean>getField(add, "copying")) {
+				return false;
+			}
+			// Its last step queues behind this.
+			ReflectionHelpers.<Executor>getStaticField(Projects.class, "QUEUE")
+					.execute(() -> {
+						try {
+							gate.await();
+						} catch (InterruptedException e) {
+							throw new AssertionError(e);
+						}
+					});
+			return true;
+		});
+
+		controller.recreate();
+		screen = controller.get();
+		gate.countDown();
+
+		awaitSaid("Copy saved: " + nameOf(example));
+		Screens.until("the copy open", () -> {
+			work();
+			return ReflectionHelpers.getField(ReflectionHelpers
+					.<Object>getField(screen, "screen"), "open") instanceof
+					ProjectFile shown && shown.getProject().id()
+					.equals(new Projects(screen).libraryKey());
+		});
+	}
+
+	private ProjectPath openExample() throws IOException {
 		String key = ReflectionHelpers.getField(drawer, "examplesKey");
 		ProjectPath example = ExamplesTest.shaders().stream()
 				.filter(path -> path.getFileName().equals("main.frag"))
@@ -46,11 +96,12 @@ public class CopySaidTest extends DrawerOnScreen {
 				shown.getPath().equals(example) &&
 				shown.can(OpenItem.Action.SAVE_COPY) &&
 				example.equals(shown.getProject().running()));
+		return example;
+	}
 
-		ReflectionHelpers.<ShaderScreen>getField(screen, "screen").saveCopy();
-
-		awaitSaid("Copy saved: " + example.getFolder()
-				.substring(example.getFolder().lastIndexOf('/') + 1));
+	private static String nameOf(ProjectPath example) {
+		return example.getFolder()
+				.substring(example.getFolder().lastIndexOf('/') + 1);
 	}
 
 	// One the database still holds is copied into the library.
@@ -166,13 +217,27 @@ public class CopySaidTest extends DrawerOnScreen {
 				shown.getPath().equals(ProjectPath.of(path)));
 	}
 
+	// By frames: a clock that moves with every frame drawn, as in
+	// Screens.until, can be past the message's time before the first look. A
+	// failure names what was there instead: another message, a held one,
+	// which drops the copy's, or a copy that never answered.
 	private void awaitSaid(String said) {
-		Screens.until(said, () -> {
-			work();
-			TextView text = screen.findViewById(
-					com.google.android.material.R.id.snackbar_text);
-			return text != null && said.contentEquals(text.getText());
-		});
+		try {
+			untilByFrames(said, () -> said.contentEquals(message()));
+		} catch (AssertionError e) {
+			Object world = ReflectionHelpers.getField(screen, "screen");
+			Object add = ReflectionHelpers.getField(world, "libraryAdd");
+			throw new AssertionError(e.getMessage() + "; the message is \"" +
+					message() + "\", held " + Message.isHeld() +
+					", still copying " +
+					ReflectionHelpers.<Object>getField(add, "copying"), e);
+		}
+	}
+
+	private String message() {
+		TextView text = screen.findViewById(
+				com.google.android.material.R.id.snackbar_text);
+		return text == null ? "" : text.getText().toString();
 	}
 
 	private boolean inSight(String name) {
