@@ -454,6 +454,38 @@ public class BarFrameTest {
 						"screen"), "files").file().getPath().toString()));
 	}
 
+	// In the row at the keyboard nothing cuts a long path.
+	@Test
+	@Config(sdk = 35, qualifiers = "w360dp-h640dp-xxhdpi", fontScale = 1.3f)
+	@GraphicsMode(GraphicsMode.Mode.NATIVE)
+	public void aLineOfAnotherFileLeavesTheKeysTheirRoom() throws IOException {
+		String long_ = "Simulations/Shoal of fish/swim-of-many.frag";
+		File file = new File(libraryFolder(), long_);
+		file.getParentFile().mkdirs();
+		write(file, "void main() {}\n");
+		String beside = "Simulations/Shoal of fish/beside.frag";
+		write(new File(libraryFolder(), beside), "void main() {}\n");
+		tapped(long_);
+		int shown = besideKeysWithErrorIn(long_);
+		keyboard(false);
+		switchTo(beside);
+		// The keys have what this leaves them.
+		assertTrue(besideKeysWithErrorIn(long_) <= shown);
+		assertEquals(long_ + ":41: Wrong", String.valueOf(
+				view(R.id.tool_state).getContentDescription()));
+	}
+
+	// The width of what stands beside the keys, the error at the keyboard.
+	private int besideKeysWithErrorIn(String file) {
+		listener().onInfoLog(List.of(new ProjectDiagnostic(Severity.ERROR,
+				"Wrong", ProjectPath.of(file), 41)));
+		settle();
+		editor().findableCode().requestFocus();
+		keyboard(true);
+		Screens.built(screen);
+		return view(R.id.tool_end).getWidth();
+	}
+
 	@Test
 	public void anErrorWhileTheSheetIsOpenIsSaidThereAndInTheBar() {
 		openSheet();

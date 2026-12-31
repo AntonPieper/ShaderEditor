@@ -77,7 +77,12 @@ final class StateButtons {
 			button.setVisibility(says != null ? View.VISIBLE : View.GONE);
 			if (says != null) {
 				dress(button);
-				set(button, text, runs() ? R.drawable.ic_play_arrow : 0);
+				// Nothing cuts the row at the keyboard, and a path is
+				// long: the sign alone there, as the bar does when narrow.
+				boolean sign = button == inKeys && state.elsewhere() &&
+						state.goesToLine();
+				set(button, sign ? "" : text, sign ? R.drawable.ic_error
+						: runs() ? R.drawable.ic_play_arrow : 0);
 			}
 		}
 	}

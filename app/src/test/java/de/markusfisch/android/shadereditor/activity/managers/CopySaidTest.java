@@ -115,17 +115,7 @@ public class CopySaidTest extends DrawerOnScreen {
 			throws IOException {
 		start();
 		openExample();
-		Object add = libraryAdd();
-		boolean[] told = {false};
-		Object real = ReflectionHelpers.getField(add, "listener");
-		ReflectionHelpers.setField(add, "listener", Proxy.newProxyInstance(
-				getClass().getClassLoader(),
-				new Class<?>[]{LibraryAdd.Listener.class},
-				(proxy, method, args) -> {
-					told[0] |= method.getName().equals("onCopied");
-					method.setAccessible(true);
-					return method.invoke(real, args);
-				}));
+		boolean[] told = watch("onCopied");
 
 		ReflectionHelpers.<ShaderScreen>getField(screen, "screen").saveCopy();
 		untilHeld("the copy told of", () -> told[0]);
@@ -133,6 +123,39 @@ public class CopySaidTest extends DrawerOnScreen {
 		gate.countDown();
 
 		awaitCopyOpen();
+	}
+
+	// The second screen is told, too, and turned before it shows the copy.
+	@Test
+	public void twoTurnsBeforeTheCopyIsShownStillOpenIt() throws IOException {
+		start();
+		openExample();
+		boolean[] told = watch("onCopied");
+		ReflectionHelpers.<ShaderScreen>getField(screen, "screen").saveCopy();
+		untilHeld("the copy told of", () -> told[0]);
+		turn();
+		boolean[] again = watch("onAdded");
+		untilHeld("told again", () -> again[0]);
+		turn();
+		gate.countDown();
+
+		awaitCopyOpen();
+	}
+
+	// Whether what says what became of a copy has told the screen name.
+	private boolean[] watch(String name) {
+		Object add = libraryAdd();
+		boolean[] told = {false};
+		Object real = ReflectionHelpers.getField(add, "listener");
+		ReflectionHelpers.setField(add, "listener", Proxy.newProxyInstance(
+				getClass().getClassLoader(),
+				new Class<?>[]{LibraryAdd.Listener.class},
+				(proxy, method, args) -> {
+					told[0] |= method.getName().equals(name);
+					method.setAccessible(true);
+					return method.invoke(real, args);
+				}));
+		return told;
 	}
 
 	// Run one message at a time until done, with the projects' queue held
