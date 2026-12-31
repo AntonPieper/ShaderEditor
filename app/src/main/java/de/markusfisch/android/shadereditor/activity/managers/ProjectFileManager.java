@@ -428,9 +428,9 @@ public final class ProjectFileManager {
 	private boolean showNow(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, boolean single, boolean tapped,
 			float quality) {
-		// A text of an update is opened only once storage says it waits.
-		if (project.document(path) == null ||
-				HalfUpdate.copyOf(path) != null) {
+		// A text of an update that is in memory shows at once too: the row
+		// asks storage whether it still waits, and leaves it where not.
+		if (project.document(path) == null) {
 			return false;
 		}
 		int ask = ++asked;

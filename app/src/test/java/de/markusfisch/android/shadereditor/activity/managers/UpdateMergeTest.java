@@ -359,6 +359,33 @@ public class UpdateMergeTest {
 		assertTrue(row().contains(now));
 	}
 
+	@Test
+	public void theTabOfATextThatWaitsAnswersWhileTheQueueIsBusy()
+			throws IOException {
+		runsTheLibrary();
+		decide();
+		files().switchTo(ProjectPath.of("Sun/main.frag"));
+		shows("Sun/main.frag");
+		rest();
+		var held = new CountDownLatch(1);
+		ReflectionHelpers.<Executor>getStaticField(Projects.class, "QUEUE")
+				.execute(() -> {
+					try {
+						held.await();
+					} catch (InterruptedException e) {
+						Thread.currentThread().interrupt();
+					}
+				});
+		try {
+			files().switchTo(ProjectPath.of(HIDDEN));
+			shows(HIDDEN);
+		} finally {
+			held.countDown();
+		}
+		rest();
+		assertEquals(HIDDEN, files().file().getPath().toString());
+	}
+
 	// A card that is out, or a provider that is gone, says nothing of
 	// what waits in app data.
 	@Test
