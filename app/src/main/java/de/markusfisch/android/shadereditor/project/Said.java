@@ -1017,7 +1017,7 @@ public record Said(Kind kind, List<Object> values) {
 				"with one output, out highp uvec2: the lower left corner. " +
 				"%1$s is none"),
 		WORLD_START("In a world an output starts as a shader of its " +
-				"size, which draws new land by origin, and %1$s is " +
+				"size, which draws new land by windowOrigin, and %1$s is " +
 				"none: that needs size=\"%2$s\""),
 		WORLD_FULL("The world keeps %1$s MB in memory: what was left " +
 				"longest ago is forgotten"),

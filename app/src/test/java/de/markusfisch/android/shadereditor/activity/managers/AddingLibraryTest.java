@@ -570,7 +570,7 @@ public class AddingLibraryTest {
 		notes(main, "notes-playback.frag");
 		run();
 		assertTrue(why, why.contains("Look for an update"));
-		assertTrue(why, why.contains("version 4"));
+		assertTrue(why, why.contains("version 5"));
 		assertFalse(why, why.contains("rename"));
 		assertEquals(before, document(main).text().toString());
 		// To a changed copy of the newest, an update brings nothing.

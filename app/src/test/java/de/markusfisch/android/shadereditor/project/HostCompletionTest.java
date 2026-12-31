@@ -89,7 +89,7 @@ public class HostCompletionTest {
 	@Test
 	public void theMicrophoneIsOfferedRightAfterInputAndTakesNoMipmapOrFrame() {
 		assertEquals(List.of("microphoneSamples"),
-				words("#pragma se input rawMic|"));
+				words("#pragma se input microphoneS|"));
 		assertTrue(words("#pragma se input |").contains("microphoneSamples"));
 		// Not after a path, nor as a second word.
 		assertFalse(words("#pragma se input \"a.png\" |").contains("microphoneSamples"));
@@ -103,7 +103,7 @@ public class HostCompletionTest {
 
 	@Test
 	public void theSoundIsOfferedAsTheMicrophoneIs() {
-		assertEquals(List.of("soundSamples"), words("#pragma se input rawSo|"));
+		assertEquals(List.of("soundSamples"), words("#pragma se input soundS|"));
 		assertFalse(words("#pragma se input soundSamples |").contains("mipmap="));
 	}
 
