@@ -1218,11 +1218,10 @@ public class MainActivity extends AppCompatActivity {
 
 	// Pick the live wallpaper if it is not, else say it is set.
 	private void showWallpaper() {
-		int messageId = ShaderWallpaperService.isAtHome(this)
-				? R.string.wallpaper_set
-				: LiveWallpaper.pick(this);
-		if (messageId != 0) {
-			Message.show(this, messageId);
+		if (ShaderWallpaperService.isAtHome(this)) {
+			Message.show(this, R.string.wallpaper_set);
+		} else {
+			LiveWallpaper.pick(this, false);
 		}
 	}
 

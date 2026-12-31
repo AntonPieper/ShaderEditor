@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import com.google.android.material.color.MaterialColors;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
 import android.text.SpannableStringBuilder;
@@ -17,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import de.markusfisch.android.shadereditor.navigation.Description;
@@ -190,49 +190,46 @@ public final class OpenShader implements SheetContent.Subject {
 			return null;
 		}
 		String from = screen.wallpaperFrom();
-		boolean update = updatesWallpaper();
-		boolean lock = screen.shown().onlyLocked(screen.runningOfLibrary());
-		return new Act(from == null
-				? activity.getString(lock ? R.string.update_lock_screen
-						: update ? R.string.update_wallpaper
-						: R.string.set_as_wallpaper)
-				: activity.getString(lock ? R.string.update_lock_screen_from
-						: update ? R.string.update_wallpaper_from
-						: R.string.set_file_as_wallpaper, from),
+		return new Act(activity.getString(from == null
+				? word(R.string.update_lock_screen, R.string.update_wallpaper,
+						R.string.set_as_wallpaper)
+				: word(R.string.update_lock_screen_from,
+						R.string.update_wallpaper_from,
+						R.string.set_file_as_wallpaper), from),
 				R.drawable.ic_wallpaper, actions::wallpaper);
 	}
 
-	private boolean updatesWallpaper() {
+	// One of the three: what runs is on the lock screen alone, at home, or
+	// neither.
+	private int word(int onLock, int atHome, int neither) {
 		ProjectPath running = screen.runningOfLibrary();
-		return file() == null ? actions.isWallpaper()
-				: running != null && running.equals(screen.shown().home());
+		Shown shown = screen.shown();
+		if (running == null) {
+			return file() == null && actions.isWallpaper() ? atHome : neither;
+		}
+		return running.equals(shown.onlyLocked()) ? onLock
+				: running.equals(shown.home()) ? atHome : neither;
 	}
 
 	@NonNull
 	@Override
 	public CharSequence wallpaperWord() {
-		Shown shown = screen.shown();
-		ProjectPath running = screen.runningOfLibrary();
-		if (updatesWallpaper()) {
-			return activity.getText(R.string.update_wallpaper);
-		} else if (shown.onlyLocked(running)) {
-			return activity.getText(R.string.update_lock_screen);
+		CharSequence word = activity.getText(word(R.string.update_lock_screen,
+				R.string.update_wallpaper, R.string.wallpaper));
+		if (file() == null ||
+				screen.shown().on(screen.runningOfLibrary()) != null) {
+			return word;
 		}
-		SpannableStringBuilder word = new SpannableStringBuilder(
-				activity.getText(R.string.wallpaper));
-		if (file() != null && shown.on(running) == null) {
-			// It asks for which screen.
-			Drawable arrow = Objects.requireNonNull(AppCompatResources
-					.getDrawable(activity, R.drawable.ic_arrow_drop_down))
-					.mutate();
-			float dp = activity.getResources().getDisplayMetrics().density;
-			arrow.setBounds(0, 0, Math.round(12 * dp), Math.round(18 * dp));
-			arrow.setTint(MaterialColors.getColor(activity,
-					com.google.android.material.R.attr.colorOnSurface, 0));
-			word.append('\u00a0').append("\u00a0", new ImageSpan(arrow),
-					Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-		}
-		return word;
+		// It asks for which screen.
+		Drawable arrow = Objects.requireNonNull(AppCompatResources.getDrawable(
+				activity, R.drawable.ic_arrow_drop_down)).mutate();
+		float dp = activity.getResources().getDisplayMetrics().density;
+		arrow.setBounds(0, 0, Math.round(12 * dp), Math.round(18 * dp));
+		arrow.setTint(MaterialColors.getColor(activity,
+				com.google.android.material.R.attr.colorOnSurface, 0));
+		return new SpannableStringBuilder(word).append('\u00a0').append(
+				"\u00a0", new ImageSpan(arrow),
+				Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 	}
 
 	@NonNull
@@ -243,9 +240,9 @@ public final class OpenShader implements SheetContent.Subject {
 			return List.of();
 		}
 		String from = screen.wallpaperFrom();
-		return List.of(new Act(from == null
-				? activity.getString(R.string.use_on_lock_screen)
-				: activity.getString(R.string.use_file_on_lock_screen, from),
+		return List.of(new Act(activity.getString(from == null
+				? R.string.use_on_lock_screen
+				: R.string.use_file_on_lock_screen, from),
 				R.drawable.ic_wallpaper, screen::useOnLockScreen));
 	}
 

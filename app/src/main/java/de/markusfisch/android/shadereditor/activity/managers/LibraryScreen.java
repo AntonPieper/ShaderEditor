@@ -54,7 +54,6 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.fragment.ValueSource;
 import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
-import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
@@ -83,6 +82,7 @@ import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.SongPlace;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.opengl.ValueAsk;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.PassLine;
@@ -1529,9 +1529,8 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public boolean isWallpaper() {
-		return open instanceof ProjectFile file
-				? looks.isWallpaper(files.key(),
-						file.getProject().running())
+		ProjectPath running = runningOfLibrary();
+		return running != null ? running.equals(shown().home())
 				: open.isWallpaper();
 	}
 

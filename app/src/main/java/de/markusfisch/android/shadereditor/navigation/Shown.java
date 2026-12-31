@@ -9,9 +9,9 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  * different shaders of ours run there.
  */
 public record Shown(ProjectPath home, ProjectPath lock, boolean two) {
-	/** Whether file runs on the lock screen and not at home. */
-	public boolean onlyLocked(ProjectPath file) {
-		return file != null && file.equals(lock) && !file.equals(home);
+	/** The file that runs on the lock screen and not at home, or null. */
+	public ProjectPath onlyLocked() {
+		return lock != null && !lock.equals(home) ? lock : null;
 	}
 
 	/**
@@ -22,7 +22,8 @@ public record Shown(ProjectPath home, ProjectPath lock, boolean two) {
 		if (file != null && file.equals(home)) {
 			return file.equals(lock) ? On.BOTH : On.HOME;
 		}
-		return onlyLocked(file) ? On.LOCK : two ? null : On.BOTH;
+		return file != null && file.equals(onlyLocked()) ? On.LOCK
+				: two ? null : On.BOTH;
 	}
 
 	// row, of the file at path, with the mark of where it runs.

@@ -58,12 +58,12 @@ final class WallpaperScreens {
 		ProjectPath known = looks.known(key, file);
 		On on = shown.on(known);
 		if (on != null) {
-			taken.on(on, shown.onlyLocked(known));
+			taken.on(on, on == On.LOCK);
 			return;
 		}
 		PopupMenu popup = new PopupMenu(activity, button, Gravity.END);
 		add(popup, R.string.home_screen, On.HOME, taken);
-		add(popup, R.string.lock_screen, On.LOCK, taken);
+		add(popup, R.string.the_lock_screen, On.LOCK, taken);
 		add(popup, R.string.both_screens, On.BOTH, taken);
 		Runnable back = MenuFocus.opened(button);
 		popup.setOnDismissListener(closed -> back.run());
@@ -91,15 +91,10 @@ final class WallpaperScreens {
 		changed.run();
 		if (on != On.LOCK) {
 			showWallpaper.run();
-		} else if (LiveWallpaper.lock(activity) != LiveWallpaper.Lock.OTHER) {
+		} else if (!LiveWallpaper.isOther(activity)) {
 			tell(name, again, true);
-		} else {
-			int why = LiveWallpaper.pick(activity);
-			if (why != 0) {
-				Message.show(activity, why);
-			} else {
-				picking = name;
-			}
+		} else if (LiveWallpaper.pick(activity, true)) {
+			picking = name;
 		}
 	}
 
@@ -107,6 +102,7 @@ final class WallpaperScreens {
 	void onResume() {
 		String name = picking;
 		picking = null;
+		LiveWallpaper.picked();
 		looks.lookAgain(() -> {
 			changed.run();
 			if (name != null) {
@@ -116,13 +112,13 @@ final class WallpaperScreens {
 	}
 
 	private void tell(@NonNull String name, boolean again, boolean undo) {
-		LiveWallpaper.Lock lock = LiveWallpaper.lock(activity);
-		if (lock == LiveWallpaper.Lock.OTHER) {
+		if (LiveWallpaper.isOther(activity)) {
 			Message.show(activity, activity.getString(
 					R.string.lock_screen_not_shown, name));
 			return;
 		}
-		boolean ours = lock == LiveWallpaper.Lock.OURS;
+		boolean ours = LiveWallpaper.lock(activity) ==
+				LiveWallpaper.Lock.OURS;
 		if (ours && again) {
 			Message.show(activity, R.string.lock_screen_updated);
 			return;

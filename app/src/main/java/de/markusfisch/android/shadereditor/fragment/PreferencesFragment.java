@@ -66,6 +66,7 @@ import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.service.ShaderDreamService;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 public class PreferencesFragment
@@ -250,6 +251,7 @@ public class PreferencesFragment
 	@Override
 	public void onResume() {
 		super.onResume();
+		LiveWallpaper.picked();
 		SharedPreferences preferences = getPreferenceScreen().getSharedPreferences();
 		if (preferences != null) {
 			preferences.registerOnSharedPreferenceChangeListener(this);

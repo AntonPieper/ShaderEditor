@@ -658,7 +658,8 @@ final class FolderActions {
 		final boolean wallpapers =
 				ShaderWallpaperService.isActive(activity);
 		boolean wallpaperKnown;
-		Shown wallpaper;
+		@NonNull
+		Shown wallpaper = new Shown(null, null, false);
 		private Runnable then = () -> {
 		};
 
@@ -896,8 +897,8 @@ final class FolderActions {
 							ProjectManifest.FILE.toString()) &&
 					readers(asked.told) == null &&
 					uses(project, path) == null &&
-					!isIn(key, asked, true, paths) &&
-					!isIn(key, asked, false, paths)) {
+					!isIn(key, asked.wallpaper.home(), paths) &&
+					!isIn(key, asked.wallpaper.onlyLocked(), paths)) {
 				Deleting.delete(activity, holds, project, paths, name, where,
 						false,
 						results -> deleted(key, project, results));
@@ -930,14 +931,9 @@ final class FolderActions {
 		}, answersMs);
 	}
 
-	// Whether what the wallpaper shows at home, or else what only the lock
-	// screen shows, is at or under one of paths.
-	private boolean isIn(@NonNull String key, @NonNull Reading asked,
-			boolean home, @NonNull List<ProjectPath> paths) {
-		Shown shown = asked.wallpaper;
-		ProjectPath file = shown == null ? null
-				: home ? shown.home()
-				: shown.onlyLocked(shown.lock()) ? shown.lock() : null;
+	// Whether file, which a screen shows, is at or under one of paths.
+	private boolean isIn(@NonNull String key, @Nullable ProjectPath file,
+			@NonNull List<ProjectPath> paths) {
 		if (!holds.projects().isLibrary(key) || file == null) {
 			return false;
 		}
@@ -1047,11 +1043,11 @@ final class FolderActions {
 			CharSequence told = used != null ? used
 					: say(count, R.string.nav_reading_by,
 							R.string.nav_reading_by_several) + "\n\n";
-			if (isIn(key, asked, false, paths)) {
+			if (isIn(key, asked.wallpaper.onlyLocked(), paths)) {
 				told = join(say(count, R.string.delete_is_lock_screen,
 						R.string.delete_has_lock_screen), told);
 			}
-			if (isIn(key, asked, true, paths)) {
+			if (isIn(key, asked.wallpaper.home(), paths)) {
 				told = join(say(count, R.string.delete_is_wallpaper,
 						R.string.delete_has_wallpaper), told);
 			}

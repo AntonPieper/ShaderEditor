@@ -54,9 +54,9 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Where the shaders are files, the settings choose the wallpaper, the lock
- * screen's and the screensaver among the files of the library that run, and the shader new
- * ones are copied from among the files of its root, as they are saved.
- * Nothing it hears after its screen is gone does anything.
+ * screen's and the screensaver among the files of the library that run, and
+ * the shader new ones are copied from among the files of its root, as they
+ * are saved. Nothing it hears after its screen is gone does anything.
  */
 final class LibraryChoice {
 	private static final Executor READING =
@@ -86,8 +86,7 @@ final class LibraryChoice {
 			Bitmap picture = picture(context, projects,
 					isWallpaper(key) ? shown.home()
 							: isLockScreen(key) ? shown.lock() : null);
-			boolean waits = copies.own() && LiveWallpaper.lock(context) ==
-					LiveWallpaper.Lock.OTHER;
+			boolean waits = copies.own() && LiveWallpaper.isOther(context);
 			MAIN.post(() -> {
 				if (!fragment.isAdded()) {
 					return;
@@ -125,16 +124,9 @@ final class LibraryChoice {
 				Preferences.LOCK_SCREEN_TURN_ON);
 		if (turnOn != null) {
 			turnOn.setOnPreferenceClickListener(preference -> {
-				pick(fragment.requireActivity());
+				LiveWallpaper.pick(fragment.requireActivity(), true);
 				return true;
 			});
-		}
-	}
-
-	private static void pick(@NonNull Activity activity) {
-		int why = LiveWallpaper.pick(activity);
-		if (why != 0) {
-			Message.show(activity, why);
 		}
 	}
 
@@ -159,8 +151,7 @@ final class LibraryChoice {
 			return name;
 		} else if (snapshots(projects, key) == null || isWallpaper(key)) {
 			return context.getString(R.string.no_shader_selected);
-		} else if (isLockScreen(key) && LiveWallpaper.lock(context) ==
-				LiveWallpaper.Lock.OTHER) {
+		} else if (isLockScreen(key) && LiveWallpaper.isOther(context)) {
 			return context.getString(R.string.lock_screen_other);
 		}
 		String wallpaper = name(context, projects,
@@ -254,7 +245,7 @@ final class LibraryChoice {
 				.setTitle(isWallpaper(key)
 						? R.string.wallpaper
 						: isLockScreen(key)
-						? R.string.lock_screen
+						? R.string.the_lock_screen
 						: isScreensaver(key)
 						? R.string.screensaver
 						: R.string.default_new_shader)
@@ -292,9 +283,10 @@ final class LibraryChoice {
 	private static void install(@NonNull Fragment fragment,
 			@NonNull Projects projects, @NonNull String key,
 			@NonNull ProjectPath path, @NonNull Runnable changed) {
+		Context context = fragment.requireContext().getApplicationContext();
 		Library library = projects.library();
 		Copies.On on = isWallpaper(key) ? Copies.On.HOME
-				: LibraryLooks.first(fragment.requireContext(), Copies.On.LOCK);
+				: LibraryLooks.first(context, Copies.On.LOCK);
 		READING.execute(() -> {
 			Preparation preparation = library.prepareSaved(path,
 					UniformTable.builtins());
@@ -316,10 +308,10 @@ final class LibraryChoice {
 							}
 							told(fragment, problem, cannot(key), changed);
 							if (problem == null && isLockScreen(key) &&
-									fragment.isAdded() && LiveWallpaper.lock(
-											fragment.requireContext()) ==
-											LiveWallpaper.Lock.OTHER) {
-								pick(fragment.requireActivity());
+									fragment.isAdded() &&
+									LiveWallpaper.isOther(context)) {
+								LiveWallpaper.pick(fragment.requireActivity(),
+										true);
 							}
 						});
 			});
@@ -390,9 +382,9 @@ final class LibraryChoice {
 	}
 
 	// The files of the root; for the wallpaper, the lock screen and the
-	// screensaver the files of every folder that run, by their paths; each from A to Z.
-	// The choice of none, or of the wallpaper's, first where that can be
-	// chosen. Off the main thread.
+	// screensaver the files of every folder that run, by their paths; each
+	// from A to Z. The choice of none, or of the wallpaper's, first where
+	// that can be chosen. Off the main thread.
 	@NonNull
 	private static Choice read(@NonNull Context context,
 			@NonNull Projects projects, @NonNull String key, long id) {

@@ -538,13 +538,6 @@ public final class LibraryLooks {
 				});
 	}
 
-	/** Return whether the wallpaper shows running of the folder key. */
-	public boolean isWallpaper(@Nullable String key,
-			@Nullable ProjectPath running) {
-		return inLibrary(key) && running != null &&
-				running.equals(copies.home());
-	}
-
 	/** What Android shows now of the copies read last. */
 	@NonNull
 	Shown shown() {
@@ -589,7 +582,8 @@ public final class LibraryLooks {
 	}
 
 	private void install(@NonNull On on, @Nullable String key,
-			@NonNull OpenProject project, float fallback, @NonNull FileTexts.Callback<String> done) {
+			@NonNull OpenProject project, float fallback,
+			@NonNull FileTexts.Callback<String> done) {
 		if (destroyed) {
 			return;
 		}
@@ -614,7 +608,7 @@ public final class LibraryLooks {
 			// A request of its own: a run asked for meanwhile must not
 			// replace it, nor it the run.
 			read(key, entry, fallback, (quality, limit) -> projects.setWallpaper(
-					first(on), preparation, entry, quality, limit,
+					first(context, on), preparation, entry, quality, limit,
 					ofLibrary ? entry : null,
 					ofLibrary ? null : project.name(), numbers, project.id(),
 					problem -> installed(on, problem, done)));
@@ -623,19 +617,15 @@ public final class LibraryLooks {
 
 	/**
 	 * Make whole, a shader of any folder or somebody else's, what the
-	 * wallpaper shows on on, as it is stored; done gets why it does not, or null.
+	 * wallpaper shows on on, as it is stored; done gets why it does not, or
+	 * null.
 	 */
 	public void setWallpaper(@NonNull On on, @NonNull Projects.Whole whole,
 			@NonNull FileTexts.Callback<String> done) {
 		String key = whole.zip() == null ? whole.key() : null;
 		read(key, whole.entry(), 1f, (quality, limit) -> projects.setWallpaper(
-				first(on), whole, quality, limit, UniformTable.builtins(),
+				first(context, on), whole, quality, limit, UniformTable.builtins(),
 				problem -> installed(on, problem, done)));
-	}
-
-	@NonNull
-	private On first(@NonNull On on) {
-		return first(context, on);
 	}
 
 	/** On on, but where Android shows ours nowhere for that as well. */
@@ -655,7 +645,11 @@ public final class LibraryLooks {
 			done.done(words(problem));
 			return;
 		}
-		showsInstalled(first(on));
+		showsInstalled(first(context, on));
+		setAnother(done);
+	}
+
+	private void setAnother(@NonNull FileTexts.Callback<String> done) {
 		readCopies(() -> {
 			kept.run();
 			done.done(null);
@@ -676,10 +670,7 @@ public final class LibraryLooks {
 			}
 			if (problem == null) {
 				set.run();
-				readCopies(() -> {
-					kept.run();
-					done.done(null);
-				});
+				setAnother(done);
 			} else {
 				done.done(words(problem));
 			}

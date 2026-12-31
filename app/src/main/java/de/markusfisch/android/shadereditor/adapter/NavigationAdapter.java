@@ -1713,7 +1713,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			// Before the row is told what to say.
 			wallpaper.setContentDescription(wallpaper.getContext().getString(
 					home ? R.string.home_screen
-							: lock ? R.string.lock_screen
+							: lock ? R.string.the_lock_screen
 							: R.string.wallpaper));
 			if (place != null) {
 				bindTile(place, item, row);

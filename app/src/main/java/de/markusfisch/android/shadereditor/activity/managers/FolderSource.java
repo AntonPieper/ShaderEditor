@@ -1175,7 +1175,7 @@ final class FolderSource {
 				}
 				Map<String, Holdings.Held> held = held(known, listed, looks,
 						folders);
-				Shown wallpaperFiles = looks.wallpaper();
+				Shown shown = looks.wallpaper();
 				// The README, read again only when it was changed.
 				Map<String, OpenProject.Item> files = new HashMap<>();
 				Set<String> names = new HashSet<>();
@@ -1244,7 +1244,7 @@ final class FolderSource {
 					manifests.put(path, said);
 					holdings.putMain(path, main != null ? main.toString()
 							: null);
-					wallpaper = wallpaperFiles;
+					wallpaper = shown;
 					if (folder == null) {
 						readOnly = fixed;
 					}
