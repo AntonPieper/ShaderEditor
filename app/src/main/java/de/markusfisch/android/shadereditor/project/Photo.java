@@ -217,9 +217,6 @@ public final class Photo implements Closeable {
 		try {
 			if (made != file) {
 				Bitmap bitmap = draw(plan, false, cancel);
-				if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && !jpeg) {
-					BitmapEditor.premultiply(bitmap);
-				}
 				try (OutputStream out = new FileOutputStream(made)) {
 					if (!bitmap.compress(jpeg ? Bitmap.CompressFormat.JPEG
 							: Bitmap.CompressFormat.PNG, QUALITY, out)) {
@@ -250,7 +247,7 @@ public final class Photo implements Closeable {
 
 	/**
 	 * About what plan, one with a small {@link Wish#longest}, would write,
-	 * with straight alpha: decoded in one go, pixels skipped, where that
+	 * for a Canvas to draw: decoded in one go, pixels skipped, where that
 	 * is small enough.
 	 */
 	@NonNull
@@ -264,19 +261,24 @@ public final class Photo implements Closeable {
 			throws IOException {
 		BitmapRegionDecoder decoder = null;
 		int sample = sample(plan);
+		// Before Android 8 compress() to PNG takes any bitmap for
+		// premultiplied. Colours under an alpha of 0 are lost there.
+		boolean straight = !quick &&
+				Build.VERSION.SDK_INT >= Build.VERSION_CODES.O;
 		try {
 			if (quick && (long) storedWidth * storedHeight / sample / sample <=
 					2 * PART) {
-				return draw(plan, null, sample, cancel);
+				return draw(plan, null, sample, straight, cancel);
 			}
-			decoder = BitmapRegionDecoder.newInstance(file.getPath(), false);
-		} catch (IOException e) {
-			// Not of its formats, as a GIF: decoded whole.
-		}
-		try {
+			try {
+				decoder = BitmapRegionDecoder.newInstance(file.getPath(),
+						false);
+			} catch (IOException e) {
+				// Not of its formats, as a GIF: decoded whole.
+			}
 			// Only a JPEG is averaged when it is sampled, others skip pixels.
 			return draw(plan, decoder != null ? decoder::decodeRegion : null,
-					jpeg ? sample : 1, cancel);
+					jpeg ? sample : 1, straight, cancel);
 		} catch (OutOfMemoryError e) {
 			throw failed(Said.of(Said.Kind.DECODE_NO_MEMORY, stem));
 		} finally {
@@ -288,7 +290,7 @@ public final class Photo implements Closeable {
 
 	@VisibleForTesting
 	Bitmap draw(Plan plan, @Nullable Parts parts, int sample,
-			CancellationSignal cancel) throws IOException {
+			boolean straight, CancellationSignal cancel) throws IOException {
 		Mapping mapping = new Mapping(plan);
 		Rect from = parts != null
 				? mapping.stored()
@@ -305,7 +307,7 @@ public final class Photo implements Closeable {
 				from.height(), (long) PART * sample / from.width())) * sample;
 		Bitmap to = Bitmap.createBitmap(plan.width(), plan.height(),
 				Bitmap.Config.ARGB_8888);
-		to.setPremultiplied(false);
+		to.setPremultiplied(!straight);
 		boolean alpha = false;
 		for (int top = from.top; top < from.bottom; top += rows) {
 			int bottom = Math.min(from.bottom, top + rows);
@@ -554,12 +556,13 @@ public final class Photo implements Closeable {
 
 	// Of what is neither JPEG nor PNG, as a HEIC, which Android decodes as it
 	// is stored.
-	private static int turn(File file) {
+	@VisibleForTesting
+	static int turn(File file) {
 		try {
 			int turn = new ExifInterface(file.getPath()).getAttributeInt(
 					ExifInterface.TAG_ORIENTATION, ImageOrientation.NORMAL);
 			return turn > 0 && turn < 9 ? turn : ImageOrientation.NORMAL;
-		} catch (IOException e) {
+		} catch (IOException | RuntimeException e) {
 			return ImageOrientation.NORMAL;
 		}
 	}
