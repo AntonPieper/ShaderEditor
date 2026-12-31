@@ -2168,4 +2168,24 @@
 		<item quantity="one">%d conflict</item>
 		<item quantity="other">%d conflicts</item>
 	</plurals>
+	<string name="from_phone">From the phone</string>
+	<string name="photo_add">Add picture</string>
+	<string name="photo_loading">Loading the picture…</string>
+	<string name="photo_adding">Adding the picture…</string>
+	<string name="photo_name">Name in the shader</string>
+	<string name="photo_name_taken">The shader uses %1$s already</string>
+	<string name="photo_size">Size</string>
+	<string name="photo_full_size">Full size</string>
+	<string name="photo_faces">Cube map, 6 × %1$d × %1$d</string>
+	<string name="photo_becomes_png">%1$s, becomes PNG</string>
+	<string name="photo_too_large">%1$s is more than this phone takes. It goes in smaller.</string>
+	<string name="photo_shrink">Shrink and add</string>
+	<string name="photo_flat">Flat picture</string>
+	<string name="photo_around">All around</string>
+	<string name="photo_no_panorama">Not a full panorama</string>
+	<string name="photo_no_panorama_says">All around needs a picture twice as wide as it is high. This one is %1$s.</string>
+	<string name="photo_one_panorama">One panorama</string>
+	<string name="photo_six_pictures">Six pictures</string>
+	<string name="photo_seen">The picture as it goes in</string>
+	<string name="photo_added">Added in line %1$d: %2$s %3$s</string>
 </resources>

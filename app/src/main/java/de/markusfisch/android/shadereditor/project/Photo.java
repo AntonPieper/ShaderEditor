@@ -94,11 +94,14 @@ public final class Photo implements Closeable {
 	private final int orientation;
 	private final boolean jpeg;
 	private final boolean kept;
-	private final String stem;
 
 	/** The size as it is seen. */
 	public final int width;
 	public final int height;
+	/** What the file is called without its ending. */
+	public final String stem;
+	/** As Android names what it reads, like image/heic. */
+	public final String mime;
 
 	/** Reads the picture at uri. */
 	@NonNull
@@ -143,6 +146,7 @@ public final class Photo implements Closeable {
 		BitmapFactory.decodeFile(file.getPath(), bounds);
 		storedWidth = bounds.outWidth;
 		storedHeight = bounds.outHeight;
+		mime = bounds.outMimeType;
 		if (storedWidth < 1 || storedHeight < 1) {
 			throw failed(Said.of(Said.Kind.NOT_AN_IMAGE,
 					name != null ? name : stem));

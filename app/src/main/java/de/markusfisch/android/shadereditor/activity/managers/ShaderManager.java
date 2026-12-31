@@ -61,6 +61,8 @@ public class ShaderManager implements OpenItem {
 	};
 	private Bringing bringing = (key, file, statement, done) ->
 			done.accept(statement);
+	private Consumer<String> onPhoto = key -> {
+	};
 	private MutableLiveData<Intent> unplaced = new MutableLiveData<>();
 	public final ActivityResultLauncher<Intent> loadSampleLauncher;
 	public final ActivityResultLauncher<Intent> previewShaderLauncher;
@@ -162,6 +164,11 @@ public class ShaderManager implements OpenItem {
 
 	public void setBringing(@NonNull Bringing bringing) {
 		this.bringing = bringing;
+	}
+
+	/** Is told the folder a photo was written into. */
+	public void setOnPhoto(@NonNull Consumer<String> onPhoto) {
+		this.onPhoto = onPhoto;
 	}
 
 	/** Where a screen made again finds what this one could not place. */
@@ -399,6 +406,11 @@ public class ShaderManager implements OpenItem {
 				AddUniformActivity.INPUT_FOR);
 		String library = data.getStringExtra(
 				AddUniformActivity.LIBRARY);
+		String photo = data.getStringExtra(
+				AddUniformActivity.PHOTO);
+		if (photo != null) {
+			onPhoto.accept(key);
+		}
 		if (data.getBooleanExtra(AddUniformActivity.SOUND, false)) {
 			placing.place(at, sounding);
 			return;
@@ -411,6 +423,7 @@ public class ShaderManager implements OpenItem {
 			Runnable add = () -> {
 				if (statement != null && input != null) {
 					editorFragment.attachInput(statement, input);
+					sayPhoto(statement, at, photo, input);
 				} else if (statement != null && key != null &&
 						statement.startsWith("#pragma se input")) {
 					String text = String.valueOf(
@@ -433,10 +446,13 @@ public class ShaderManager implements OpenItem {
 						return;
 					}
 					// Named as the text is when it goes in.
-					InsertTexture.Lines lines =
-							InsertTexture.named(statement, text);
+					InsertTexture.Lines lines = photo != null &&
+							InsertTexture.isFree(text, sampler)
+							? new InsertTexture.Lines(statement, sampler)
+							: InsertTexture.named(statement, text);
 					editorFragment.insertTexture(lines.statement(),
 							lines.name());
+					sayPhoto(statement, at, photo, lines.name());
 				} else if (statement != null && sampler != null) {
 					editorFragment.insertTexture(statement, sampler);
 				} else {
@@ -458,6 +474,19 @@ public class ShaderManager implements OpenItem {
 			});
 		} else {
 			place.accept(asked);
+		}
+	}
+
+	// Which line reads the photo now, and as what.
+	private void sayPhoto(String statement, String at, String photo,
+			String sampler) {
+		int line = photo == null ? 0 : InsertTexture.readAlready(statement,
+				String.valueOf(editorFragment.getText()),
+				HalfUpdate.place(ProjectPath.of(at)));
+		if (line > 0) {
+			Message.show(activity, activity.getString(R.string.photo_added,
+					line, statement.contains("uniform samplerCube ")
+							? "samplerCube" : "sampler2D", sampler));
 		}
 	}
 

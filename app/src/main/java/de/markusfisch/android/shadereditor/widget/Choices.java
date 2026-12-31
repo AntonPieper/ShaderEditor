@@ -2,11 +2,13 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
 import android.text.Layout;
+import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
@@ -15,12 +17,16 @@ import com.google.android.material.button.MaterialButtonToggleGroup;
  * A choice's words side by side in equal shares, or each below the other
  * where one of them would be cut so.
  */
-final class Choices extends MaterialButtonToggleGroup {
+public final class Choices extends MaterialButtonToggleGroup {
 	// A button's own room above and below, which stacked ones give up.
 	private int inset;
 
 	Choices(@NonNull Context context) {
 		super(context);
+	}
+
+	public Choices(@NonNull Context context, @Nullable AttributeSet attrs) {
+		super(context, attrs);
 	}
 
 	@Override

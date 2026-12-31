@@ -20,6 +20,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 
@@ -143,6 +144,20 @@ public final class GpuBitmapTransformer {
 		return degrees;
 	}
 
+	/**
+	 * The most pixels a side of a texture and of a cubemap's face can have on
+	 * this GPU, asked in a context of its own: known also where no shader has
+	 * drawn yet. Off the main thread.
+	 */
+	@NonNull
+	public static int[] textureLimits() {
+		return ENGINE.onThread(() -> {
+			ENGINE.ensureReady();
+			return new int[]{ENGINE.device.getMaxTextureSize(),
+					ENGINE.device.getMaxCubemapSize()};
+		});
+	}
+
 	private static final class Engine {
 		private final Object lock = new Object();
 		private final FloatBuffer vertexBuffer = ByteBuffer.allocateDirect(16 * 4)
@@ -175,9 +190,12 @@ public final class GpuBitmapTransformer {
 			if (isEngineThread()) {
 				return transformOnThread(bitmap, rect, rotation, dstWidth, dstHeight);
 			}
+			return onThread(() -> transformOnThread(
+					bitmap, rect, rotation, dstWidth, dstHeight));
+		}
 
-			FutureTask<Bitmap> task = new FutureTask<>(
-					() -> transformOnThread(bitmap, rect, rotation, dstWidth, dstHeight));
+		private <T> T onThread(@NonNull Callable<T> work) {
+			FutureTask<T> task = new FutureTask<>(work);
 			post(task);
 
 			try {

@@ -2252,4 +2252,24 @@
 		<item quantity="many">%d конфликтов</item>
 		<item quantity="other">%d конфликта</item>
 	</plurals>
+	<string name="from_phone">С телефона</string>
+	<string name="photo_add">Добавить картинку</string>
+	<string name="photo_loading">Картинка загружается…</string>
+	<string name="photo_adding">Картинка добавляется…</string>
+	<string name="photo_name">Имя в шейдере</string>
+	<string name="photo_name_taken">Имя %1$s уже используется в шейдере</string>
+	<string name="photo_size">Размер</string>
+	<string name="photo_full_size">Полный размер</string>
+	<string name="photo_faces">Кубическая карта, 6 × %1$d × %1$d</string>
+	<string name="photo_becomes_png">%1$s, станет PNG</string>
+	<string name="photo_too_large">%1$s — больше, чем принимает этот телефон. Картинка будет уменьшена.</string>
+	<string name="photo_shrink">Уменьшить и добавить</string>
+	<string name="photo_flat">Плоская картинка</string>
+	<string name="photo_around">Вокруг</string>
+	<string name="photo_no_panorama">Не полная панорама</string>
+	<string name="photo_no_panorama_says">Для «Вокруг» нужна картинка, ширина которой вдвое больше высоты. У этой %1$s.</string>
+	<string name="photo_one_panorama">Одна панорама</string>
+	<string name="photo_six_pictures">Шесть картинок</string>
+	<string name="photo_seen">Картинка, как она будет добавлена</string>
+	<string name="photo_added">Добавлено в строке %1$d: %2$s %3$s</string>
 </resources>

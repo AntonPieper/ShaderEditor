@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+	<item
+		android:id="@+id/photo_panorama"
+		android:icon="@drawable/ic_image"
+		android:title="@string/photo_one_panorama" />
+	<item
+		android:id="@+id/photo_six"
+		android:icon="@drawable/ic_grid_view"
+		android:title="@string/photo_six_pictures" />
+</menu>
