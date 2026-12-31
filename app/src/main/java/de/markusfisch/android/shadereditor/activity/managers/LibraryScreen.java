@@ -22,6 +22,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
 import androidx.core.os.BundleCompat;
 import androidx.core.util.Consumer;
+import androidx.core.util.Supplier;
 import androidx.lifecycle.Lifecycle;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -572,7 +573,21 @@ public final class LibraryScreen implements ShaderScreen {
 							@NonNull Consumer<ShaderEngine.Screenshot> taken) {
 						shaderViewManager.requestPicture(picture, taken);
 					}
+
+					@NonNull
+					@Override
+					public Supplier<Boolean> canFilm() {
+						return frame.fullScreen().filming().isPossible();
+					}
+
+					@Override
+					public void film(@NonNull String name) {
+						frame.closeTop();
+						closeAdjust();
+						frame.fullScreen().film(name);
+					}
 				});
+		frame.fullScreen().filming().setOnFilm(share::shareFilm);
 		undo = new RestartUndo(activity, shaderViewManager,
 				() -> open instanceof ProjectFile file ? file : null);
 		keptStates = new ShaderStates(activity, holds, shaderViewManager,
@@ -1107,6 +1122,9 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onStop() {
+		if (!activity.isChangingConfigurations()) {
+			frame.fullScreen().onLeft();
+		}
 		leaveTuning();
 		closeAdjust();
 		describing.keep();
@@ -1312,6 +1330,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (intent != null && !Intent.ACTION_MAIN.equals(intent.getAction())) {
 			// The app's icon asks for nothing else.
 			drawer.forgetTap();
+			share.closeChoice();
 		}
 		if (asksFirstSteps(intent)) {
 			openFirstSteps();
@@ -2057,6 +2076,7 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 		}
 		frame.drawn();
+		frame.fullScreen().onDrawn();
 		keptStates.drawn();
 		// The picture is there: now what the engine does not tell.
 		files.readWarnings(shaderViewListener::onLateWarnings);
@@ -2079,6 +2099,7 @@ public final class LibraryScreen implements ShaderScreen {
 		guard.none();
 		// Its code shows, with the error.
 		firstPicture = false;
+		frame.fullScreen().onFailed();
 	}
 
 	@Override

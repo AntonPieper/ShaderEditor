@@ -232,6 +232,12 @@ final class ActiveBuiltins {
 		return sources.get(SystemSources.Microphone.PLAYBACK);
 	}
 
+	// Whether a pass reads the microphone or what other apps play, by what
+	// GL says is used, also where the source gives nothing.
+	boolean hearsRoom() {
+		return microphone() != null || playback() != null;
+	}
+
 	@NonNull
 	private static List<UniformSource.Key<?>> inputSources(
 			@NonNull PlanRuntime build) {

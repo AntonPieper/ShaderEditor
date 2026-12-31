@@ -30,6 +30,7 @@
 	<color name="se_on_accent">#04243d</color>
 	<color name="se_accent_container">#244c72</color>
 	<color name="se_on_accent_container">#d6eaff</color>
+	<color name="film_dot">#ff4040</color>
 	<color name="se_error">#ff7b8a</color>
 	<!-- Warnings, and a colour part above 1 (STYLE 6.1) -->
 	<!-- Of what other people can see, always with its sign. -->

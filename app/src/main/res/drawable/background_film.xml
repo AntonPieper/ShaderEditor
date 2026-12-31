@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Behind the dot and its seconds, which are read on any picture; smaller
+than what takes the tap. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+	android:insetTop="8dp"
+	android:insetBottom="8dp">
+	<ripple android:color="?attr/colorControlHighlight">
+		<item>
+			<shape>
+				<solid android:color="@color/se_surface" />
+				<corners android:radius="16dp" />
+			</shape>
+		</item>
+	</ripple>
+</inset>

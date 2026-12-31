@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the share provider may hand out: the archives in the cache. -->
+<!-- What the share provider may hand out: what is shared
+	from the cache, and films (film/FilmFolder). -->
 <paths>
 	<cache-path name="share" path="share/"/>
+	<files-path name="film" path="film/"/>
 </paths>

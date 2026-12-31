@@ -240,6 +240,18 @@ public final class ShaderEngine {
 			@NonNull List<ProjectDiagnostic> diagnostics) {
 	}
 
+	/** Gets every frame that is drawn on the screen. GL thread. */
+	public interface FrameTaker {
+		/**
+		 * Before the frame drawn at nanos is swapped to the screen, when
+		 * the loudspeaker was at soundPlace.
+		 */
+		void frame(long nanos, long soundPlace);
+
+		/** The context went, and with it what this made there; the last. */
+		void lost();
+	}
+
 	// The ceiling of PictureLimit, of 1, and whether the picture eases there.
 	private record Limit(float ceiling, boolean fade) {
 	}
@@ -360,6 +372,8 @@ public final class ShaderEngine {
 	private boolean wasStands;
 	private boolean wasSourcesPaused;
 	private volatile int glesVersion;
+	@Nullable
+	private FrameTaker frameTaker;
 	private volatile int language;
 	@Nullable
 	private volatile Fit fit;
@@ -451,6 +465,15 @@ public final class ShaderEngine {
 	private PassTarget standing;
 	// Whether it was drawn by another picture than the current one.
 	private boolean standingOfAnother;
+	// GL thread. Whether what draws may be made of what the microphone or
+	// other apps say: a build of this picture read them, by what GL says is
+	// used, and its passes, its sound or its state may still have some of
+	// it; or it keeps, and nobody knows what was read when that was
+	// written. Until another picture draws, also over a turn or a build
+	// that failed.
+	boolean room;
+	@Nullable
+	private Object roomOf;
 	// GL thread. The camera was waited for, so a frame is to be drawn.
 	private boolean awaited;
 	// The formats that formats says are drawn into, for any thread.
@@ -1019,6 +1042,10 @@ public final class ShaderEngine {
 
 	// GL thread, for every new context.
 	public void onContextCreated(int version) {
+		if (frameTaker != null) {
+			frameTaker.lost();
+			frameTaker = null;
+		}
 		device.disable(GLES20.GL_CULL_FACE);
 		device.disable(GLES20.GL_BLEND);
 		device.disable(GLES20.GL_DEPTH_TEST);
@@ -1096,6 +1123,7 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void drawFrame() {
+		long now = host.nanoTime();
 		drawNextFrame();
 		if (endLost()) {
 			device.bindFramebuffer(null);
@@ -1103,6 +1131,33 @@ public final class ShaderEngine {
 			renderPipeline.nothingShown();
 			tellRate(rate.none());
 		}
+		if (frameTaker != null) {
+			frameTaker.frame(now, sound.place());
+		}
+	}
+
+	/** GL thread. */
+	public void setFrameTaker(@Nullable FrameTaker taker) {
+		frameTaker = taker;
+	}
+
+	/** Any thread. As {@link SoundPlayer#setTap}. */
+	public void setSoundTap(@Nullable SoundPlayer.Tap tap) {
+		sound.setTap(tap);
+	}
+
+	/**
+	 * Any thread. Pairs a second of what a sound tap gets, also while the
+	 * sound is off; 0 for no sound, or one that may be made of what the
+	 * microphone or other apps say, of which a tap gets silence.
+	 */
+	public int tapRate() {
+		return sound.tapRate();
+	}
+
+	/** Any thread. Whether it is 0 for that last reason. */
+	public boolean withholdsSound() {
+		return sound.isWithheld();
 	}
 
 	// Once a pass was looked at, or no longer is: whether that left the
@@ -2153,6 +2208,12 @@ public final class ShaderEngine {
 		runSources(next);
 		showPasses(next.running());
 		tellOrientation(next.orientation());
+		var picture = shown.shader().picture();
+		room &= continues || picture.equals(roomOf);
+		roomOf = picture;
+		room |= activeBuiltins.hearsRoom() || next.keep() != null;
+		next.setRoom(room);
+		sound.setRoom(room);
 		next.setOwnSound(sound);
 		sound.setRead(next.readsOwnSound());
 		if (drawing != null) {

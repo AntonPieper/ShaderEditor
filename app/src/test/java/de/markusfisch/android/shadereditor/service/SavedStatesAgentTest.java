@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.service;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.backup.BackupAgent;
@@ -42,6 +43,18 @@ public class SavedStatesAgentTest {
 		Set<String> kept = kept(data(), true);
 		assertEquals(true, kept.contains("files/library/kept/ab/list"));
 		assertEquals(false, kept.contains("cache/big"));
+	}
+
+	@Test
+	public void noBackupTakesAFilm() throws IOException {
+		File root = data();
+		File film = new File(root, "files/film/1/Waves.mp4");
+		assertTrue(film.getParentFile().mkdirs() && film.createNewFile());
+		for (boolean transfer : new boolean[]{false, true}) {
+			for (String path : kept(root, transfer)) {
+				assertFalse(path, path.startsWith("files/film"));
+			}
+		}
 	}
 
 	// Over its limit Android would take nothing at all.

@@ -565,8 +565,11 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		}
 	}
 
-	// Older than a day, and at once what a process that ended left half made.
-	static void sweep(File shared, long time) {
+	/**
+	 * Remove what is older than a day, and at once what a process that ended
+	 * left half made.
+	 */
+	public static void sweep(File shared, long time) {
 		for (File old : list(shared)) {
 			if (time - old.lastModified() > KEPT_MILLIS || leftHalf(old)) {
 				remove(old);

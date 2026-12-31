@@ -1048,6 +1048,7 @@
 	<string name="share_as_code">代码</string>
 	<string name="share_as_zip">ZIP 文件</string>
 	<string name="share_as_picture">图片</string>
+	<string name="share_as_film">视频</string>
 	<string name="share_named">分享 %1$s</string>
 	<string name="share_needed">%1$s 需要的文件</string>
 	<string name="share_not_there">缺失或无法发送</string>
@@ -1278,6 +1279,15 @@
 	<string name="a11y_resolution">分辨率 %1$s</string>
 	<string name="sheet_files">文件</string>
 	<string name="last_opened_all">全部</string>
+	<!-- The red dot over the picture while it is filmed, for a screen reader. -->
+	<plurals name="film_seconds">
+		<item quantity="other">已录制 %d 秒；点按即可结束</item>
+	</plurals>
+	<string name="film_failed">无法录制视频。请重试。</string>
+	<string name="film_hint">点按红点即可结束，最长 30 秒</string>
+	<string name="film_no_space">存储空间不足，无法录制视频</string>
+	<string name="film_silent">此视频没有声音：其中可能会听到麦克风的声音</string>
+	<string name="film_too_short">视频太短：不到一秒</string>
 	<string name="full_screen_foot_hint">触摸画面即可互动。按返回键可重新显示此栏。</string>
 	<plurals name="bar_warnings">
 		<item quantity="other">%d 个警告</item>

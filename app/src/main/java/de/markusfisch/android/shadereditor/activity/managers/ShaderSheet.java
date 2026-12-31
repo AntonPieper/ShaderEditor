@@ -590,6 +590,8 @@ final class ShaderSheet {
 		boolean opens = state == BottomSheetBehavior.STATE_EXPANDED;
 		if (!opens) {
 			host.onFront(false);
+			// Also for a turn that comes while it still goes.
+			kept.open = kept.all = false;
 		} else if (sheet.getVisibility() == View.VISIBLE) {
 			opened(true);
 		} else {
@@ -657,11 +659,11 @@ final class ShaderSheet {
 	private void opened(boolean opened) {
 		back.setEnabled(opened);
 		host.onFront(opened);
+		kept.open = opened && !kept.all;
 		if (open == opened) {
 			return;
 		}
 		open = opened;
-		kept.open = opened;
 		if (!opened) {
 			showList(false, false);
 		}

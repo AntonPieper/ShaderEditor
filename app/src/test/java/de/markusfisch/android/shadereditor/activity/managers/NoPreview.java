@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import androidx.annotation.NonNull;
 import androidx.core.util.Consumer;
+import androidx.core.util.Supplier;
 
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 
@@ -21,5 +22,15 @@ final class NoPreview implements LibraryShare.Preview {
 	public void take(@NonNull Object picture,
 			@NonNull Consumer<ShaderEngine.Screenshot> taken) {
 		taken.accept(null);
+	}
+
+	@NonNull
+	@Override
+	public Supplier<Boolean> canFilm() {
+		return () -> false;
+	}
+
+	@Override
+	public void film(@NonNull String name) {
 	}
 }

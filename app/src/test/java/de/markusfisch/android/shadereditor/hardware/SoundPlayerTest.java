@@ -131,7 +131,7 @@ public class SoundPlayerTest {
 
 	private long make() {
 		long first = player.next();
-		player.put(first, sine(first));
+		player.put(first, sine(first), false);
 		return first;
 	}
 
@@ -213,6 +213,64 @@ public class SoundPlayerTest {
 		assertEquals(10 * BLOCK + 17, player.heard(0));
 		speaker.played = 100 * BLOCK;
 		assertEquals(12 * BLOCK, player.heard(0));
+	}
+
+	@Test
+	public void aTapGetsWhatTheLoudspeakerGetsAndWhereItIs() {
+		var tapped = Collections.synchronizedList(new ArrayList<short[]>());
+		var places = Collections.synchronizedList(new ArrayList<Long>());
+		player.setTap((place, pairs) -> {
+			places.add(place);
+			tapped.add(pairs.clone());
+		});
+		start();
+		play(8);
+		for (int i = 0; i < 8; ++i) {
+			assertEquals(i * BLOCK, (long) places.get(i));
+			assertArrayEquals(speaker.written.get(i), tapped.get(i));
+		}
+		speaker.played = 5 * BLOCK + 17;
+		player.heard(0);
+		assertEquals(5 * BLOCK + 17, player.place());
+	}
+
+	// The loudspeaker plays the room, a tap gets silence for it, also for
+	// the fade where nothing follows it.
+	@Test
+	public void aTapGetsSilenceForWhatMayBeTheRoom() {
+		var tapped = Collections.synchronizedList(new ArrayList<short[]>());
+		player.setTap((place, pairs) -> tapped.add(pairs.clone()));
+		start();
+		for (int i = 0; i < 2; ++i) {
+			long first = player.next();
+			player.put(first, sine(first), i == 1);
+		}
+		for (int i = 0; i < 4; ++i) {
+			speaker.step();
+		}
+		// Whatever gap came before the first.
+		var silence = new short[2 * BLOCK];
+		int first = 0;
+		while (Arrays.equals(silence, speaker.written.get(first))) {
+			++first;
+		}
+		assertArrayEquals(speaker.written.get(first), tapped.get(first));
+		assertFalse(Arrays.equals(silence, speaker.written.get(first + 1)));
+		for (int i = first + 1; i < 4; ++i) {
+			assertArrayEquals(silence, tapped.get(i));
+		}
+	}
+
+	@Test
+	public void aTapGetsNothingThatIsNotHeard() {
+		player.setTap((place, pairs) -> {
+			throw new AssertionError("tapped unheard");
+		});
+		player.setRead(true);
+		long made = feed(0, 10);
+		player.heard(.01);
+		assertTrue(feed(made, 10) > 0);
+		assertEquals(0, speaker.opened.get());
 	}
 
 	@Test
@@ -307,7 +365,7 @@ public class SoundPlayerTest {
 		make();
 		long first = player.next();
 		player.restart();
-		player.put(first, sine(first));
+		player.put(first, sine(first), false);
 		assertEquals(0, player.next());
 	}
 
@@ -465,7 +523,7 @@ public class SoundPlayerTest {
 				++frame) {
 			while (made < sample + 4 * BLOCK) {
 				long first = player.next();
-				player.put(first, pairs);
+				player.put(first, pairs, false);
 				made = first + BLOCK;
 			}
 			sample = player.heard(1 / 60.0);

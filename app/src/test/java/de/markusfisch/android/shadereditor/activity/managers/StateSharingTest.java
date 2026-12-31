@@ -11,6 +11,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Process;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
@@ -652,19 +653,26 @@ public class StateSharingTest {
 
 	@Test
 	public void whatAKilledProcessLeftGoesAtTheNextStart() throws Exception {
-		File cache = RuntimeEnvironment.getApplication().getCacheDir();
+		var app = RuntimeEnvironment.getApplication();
+		File cache = app.getCacheDir();
 		File old = new File(cache, "share/1000");
+		File half = new File(app.getFilesDir(), "film/2000");
+		File made = new File(app.getFilesDir(), "film/3000");
 		File fresh = new File(cache, "share/2000");
 		File unzip = new File(cache, "unzip/x-0");
 		for (File each : new File[]{old, fresh, unzip}) {
 			assertTrue(each.mkdirs());
 			Files.write(new File(each, "x").toPath(), new byte[9]);
 		}
+		assertTrue(half.mkdirs() && new File(half, "1.part").createNewFile());
+		assertTrue(made.mkdirs() && new File(made, Process.myPid() + ".part")
+				.createNewFile());
 		assertTrue(old.setLastModified(1000));
 		ReflectionHelpers.setStaticField(Leftovers.class, "swept", false);
 		world.start("Pond/main.frag");
-		world.until(() -> !old.exists() && !unzip.exists());
-		assertTrue(fresh.exists());
+		world.until(() -> !old.exists() && !unzip.exists() &&
+				!half.exists());
+		assertTrue(fresh.exists() && made.exists());
 	}
 
 	// Until OK is tapped, and nothing comes over it.

@@ -1163,6 +1163,7 @@
 	<string name="share_as_code">Код</string>
 	<string name="share_as_zip">ZIP-файл</string>
 	<string name="share_as_picture">Изображение</string>
+	<string name="share_as_film">Видео</string>
 	<string name="share_named">Поделиться: %1$s</string>
 	<string name="share_needed">Нужно для %1$s</string>
 	<string name="share_not_there">Не хватает или нельзя отправить</string>
@@ -1408,6 +1409,18 @@
 	<string name="a11y_resolution">разрешение %1$s</string>
 	<string name="sheet_files">Файлы</string>
 	<string name="last_opened_all">Все</string>
+	<!-- The red dot over the picture while it is filmed, for a screen reader. -->
+	<plurals name="film_seconds">
+		<item quantity="one">Снята %d секунда; коснитесь, чтобы закончить</item>
+		<item quantity="few">Сняты %d секунды; коснитесь, чтобы закончить</item>
+		<item quantity="many">Снято %d секунд; коснитесь, чтобы закончить</item>
+		<item quantity="other">Снято %d секунды; коснитесь, чтобы закончить</item>
+	</plurals>
+	<string name="film_failed">Не удалось снять видео. Попробуйте ещё раз.</string>
+	<string name="film_hint">Чтобы закончить, коснитесь красной точки; не более 30 секунд</string>
+	<string name="film_no_space">В памяти слишком мало места для видео</string>
+	<string name="film_silent">Видео без звука: в нём мог бы быть слышен микрофон</string>
+	<string name="film_too_short">Видео слишком короткое: меньше секунды</string>
 	<string name="full_screen_foot_hint">Касайтесь картинки. «Назад» вернёт эту панель.</string>
 	<plurals name="bar_warnings">
 		<item quantity="one">%d предупреждение</item>

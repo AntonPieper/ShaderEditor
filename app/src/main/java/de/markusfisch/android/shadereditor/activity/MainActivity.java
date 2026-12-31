@@ -644,7 +644,13 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public void onLastPicture(boolean shown) {
-				runOnUiThread(() -> editorFragment.setShowsLastPicture(shown));
+				runOnUiThread(() -> {
+					editorFragment.setShowsLastPicture(shown);
+					if (shown) {
+						// It can be filmed; what has the mistake never draws.
+						frame.fullScreen().onDrawn();
+					}
+				});
 			}
 
 			@Override
