@@ -33,6 +33,7 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.opengl.SongPlace;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
@@ -67,6 +68,7 @@ public class SliderSpokenTest {
 				new Adjusting.Shader("a", MAIN), List.of(number, colour),
 				Map.of(number.key(), new double[]{0.8}));
 		adjusting.open();
+		panel.setSong(new Song());
 		panel.open(adjusting, () -> {
 		});
 		idle();
@@ -78,8 +80,8 @@ public class SliderSpokenTest {
 		idle();
 
 		List<Slider> sliders = find(panel, Slider.class);
-		assertEquals(4, sliders.size());
-		String[] names = {"Width", "Tint, ", "Tint, ", "Tint, "};
+		assertEquals(5, sliders.size());
+		String[] names = {"Place in Night drive", "Width", "Tint, ", "Tint, ", "Tint, "};
 		for (int i = 0; i < sliders.size(); ++i) {
 			Slider slider = sliders.get(i);
 			// The rows scroll, as a screen reader makes them.
@@ -96,11 +98,11 @@ public class SliderSpokenTest {
 					View.NO_ID).getChildCount());
 			String said = said(thumb.createAccessibilityNodeInfo(0));
 			assertTrue(said, said.contains(names[i]));
-			assertTrue(said, said.contains("%"));
+			assertTrue(said, said.contains(i == 0 ? "1:12" : "%"));
 		}
 
 		int before = set.size();
-		Slider width = sliders.get(0);
+		Slider width = sliders.get(1);
 		assertTrue(width.getAccessibilityNodeProvider().performAction(0,
 				AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null));
 		idle();
@@ -111,7 +113,10 @@ public class SliderSpokenTest {
 		assertTrue(said, !said.contains("80%"));
 
 		// A swipe is a step, not the whole way: 5 %, on every slider.
-		for (int i = 1; i < sliders.size(); ++i) {
+		for (int i = 0; i < sliders.size(); ++i) {
+			if (i == 1) {
+				continue;
+			}
 			Slider slider = sliders.get(i);
 			float from = slider.getValue() / slider.getValueTo();
 			int action = from > .5f
@@ -148,6 +153,32 @@ public class SliderSpokenTest {
 			}
 		}
 		return found;
+	}
+
+	private static final class Song implements SongRow.Host {
+		@Override
+		public SongPlace song() {
+			return new SongPlace(ProjectPath.of("Night drive.mp3"), 222e6,
+					72e6, true);
+		}
+
+		@NonNull
+		@Override
+		public String shader() {
+			return "Rings";
+		}
+
+		@Override
+		public void playFrom(double micros) {
+		}
+
+		@Override
+		public void another() {
+		}
+
+		@Override
+		public void remove() {
+		}
 	}
 
 	private Adjusting.Host host() {

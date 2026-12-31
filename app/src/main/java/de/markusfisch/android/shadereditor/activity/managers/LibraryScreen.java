@@ -1998,20 +1998,26 @@ public final class LibraryScreen implements ShaderScreen {
 			editorFragment.edit(edit);
 			files.run();
 			String after = editorFragment.getText();
-			String line = before.substring(edit.start(), edit.end()).trim();
+			String line = before.substring(edit.start(), edit.end());
+			String key = files.key();
+			Runnable back = () -> {
+				String now = editorFragment.getText();
+				if (after.equals(now)) {
+					editorFragment.edit(new NewSound.Edit(edit.start(),
+							edit.start(), line));
+				} else if (NewSound.in(now, running) == null) {
+					// Typed since, that stays.
+					editorFragment.addUniform(line.trim());
+				}
+				files.run();
+			};
+			// Its shader comes back first, from another file or folder too.
 			Message.hold(Message.make(activity, activity.getString(
 					R.string.song_removed, name), Snackbar.LENGTH_LONG)
-					.setAction(R.string.undo, v -> addAtFile(
-							running.toString(), () -> {
-								// Typed since, that stays.
-								if (Objects.equals(after,
-										editorFragment.getText())) {
-									editorFragment.undo();
-								} else {
-									editorFragment.addUniform(line);
-								}
-								files.run();
-							})));
+					.setAction(R.string.undo, v -> {
+						added = new AddedInput(key, running, back);
+						placeAdded();
+					}));
 		});
 	}
 
@@ -2164,7 +2170,7 @@ public final class LibraryScreen implements ShaderScreen {
 			add.run();
 			return;
 		}
-		added = new AddedInput(ProjectPath.parse(file).value(), add);
+		added = new AddedInput(null, ProjectPath.parse(file).value(), add);
 		placeAdded();
 	}
 
@@ -2172,12 +2178,19 @@ public final class LibraryScreen implements ShaderScreen {
 		AddedInput now = added;
 		ProjectFile shown = files.file();
 		switch (now == null ? AddedInput.Step.HOLD
-				: now.at(shown != null ? shown.getPath() : null)) {
+				: now.at(files.key(),
+						shown != null ? shown.getPath() : null)) {
 			case ADD -> {
 				added = null;
 				now.add.run();
 			}
-			case OPEN -> files.openAt(now.path, 0, -1);
+			case OPEN -> {
+				if (now.key == null) {
+					files.openAt(now.path, 0, -1);
+				} else {
+					files.open(now.key, now.path, false);
+				}
+			}
 			case DROP -> added = null;
 			default -> {
 			}

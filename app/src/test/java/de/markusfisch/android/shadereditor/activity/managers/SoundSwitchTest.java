@@ -11,6 +11,7 @@ import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
@@ -55,6 +56,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.activity.PreviewActivity;
+import de.markusfisch.android.shadereditor.editor.NewSound;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer.Loss;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
@@ -187,7 +189,7 @@ public class SoundSwitchTest {
 		assertEquals("Night drive", chip(R.id.control_song));
 		assertEquals("1:12", chip(R.id.control_song_at));
 		assertEquals("3:42", chip(R.id.control_song_length));
-		assertEquals(72 / 222f, ((Slider) view(R.id.control_song_slider))
+		assertEquals(72, ((Slider) view(R.id.control_song_slider))
 				.getValue(), 1e-6);
 		Engine.song = null;
 		sounds(false);
@@ -207,7 +209,7 @@ public class SoundSwitchTest {
 		assertEquals(0, Engine.from, 0);
 		var to = new Bundle();
 		to.putFloat(AccessibilityNodeInfoCompat
-				.ACTION_ARGUMENT_PROGRESS_VALUE, .5f);
+				.ACTION_ARGUMENT_PROGRESS_VALUE, 111);
 		assertTrue(view(R.id.control_song_slider)
 				.getAccessibilityNodeProvider().performAction(0,
 						android.R.id.accessibilityActionSetProgress, to));
@@ -226,24 +228,128 @@ public class SoundSwitchTest {
 	public void aSongIsRemovedByItsMenuAndUndoBringsItsLineBack()
 			throws IOException {
 		openSong();
+		removeSong("Song").performClick();
+		settle();
+		assertEquals(SONG, code());
+		assertTrue(new File(folder("Song"), "Night drive.mp3").isFile());
+	}
+
+	// Returns Undo.
+	private View removeSong(String shader) {
 		view(R.id.control_song).performClick();
 		var menu = ShadowPopupMenu.getLatestPopupMenu().getMenu();
 		assertEquals(text(R.string.song_another),
 				menu.getItem(0).getTitle().toString());
-		assertEquals("Remove from Song", menu.getItem(1).getTitle()
+		assertEquals("Remove from " + shader, menu.getItem(1).getTitle()
 				.toString());
 		ReflectionHelpers.callInstanceMethod(menu.getItem(1), "invoke");
 		settle();
-		EditorFragment editor = ReflectionHelpers.getField(
-				ReflectionHelpers.getField(screen.get(), "screen"),
-				"editorFragment");
-		assertEquals("void main() {}\n", editor.getText());
+		assertEquals("void main() {}\n", code());
 		assertEquals("Night drive.mp3 removed", words(message()));
-		message().getView().findViewById(com.google.android.material.R.id
-				.snackbar_action).performClick();
+		return message().getView().findViewById(
+				com.google.android.material.R.id.snackbar_action);
+	}
+
+	private String code() {
+		return ReflectionHelpers.<EditorFragment>getField(
+				ReflectionHelpers.getField(screen.get(), "screen"),
+				"editorFragment").getText();
+	}
+
+	@Test
+	public void undoOfARemovedSongGoesBackToItsShaderFromAnotherFile()
+			throws IOException {
+		openSong();
+		View undo = removeSong("Song");
+		open("other.frag");
+		undo.performClick();
+		awaitOpen("Song/main.frag");
+		assertEquals(SONG, code());
+	}
+
+	@Test
+	public void undoOfARemovedSongGoesBackToItsShaderFromAnotherFolder()
+			throws Exception {
+		add("Song/main.frag", SONG);
+		add("Song/Night drive.mp3", "\0\1");
+		add("Two/main.frag", "// two\n");
+		String song = opened("Song");
+		String two = opened("Two");
+		files().open(song, ProjectPath.of("main.frag"), false);
+		awaitOpen("main.frag");
+		Engine.song = new SongPlace(ProjectPath.of("Night drive.mp3"),
+				222e6, 72e6, true);
+		sounds(true);
+		view(R.id.bar_adjust).performClick();
 		settle();
-		assertEquals(SONG, editor.getText());
-		assertTrue(new File(folder("Song"), "Night drive.mp3").isFile());
+		View undo = removeSong("main");
+		files().open(two, ProjectPath.of("main.frag"), false);
+		Screens.until("the other folder", () -> two.equals(files().key()));
+		awaitOpen("main.frag");
+		undo.performClick();
+		Screens.until("the song's folder", () -> song.equals(files().key()));
+		awaitOpen("main.frag");
+		assertEquals(SONG, code());
+		files().open(two, ProjectPath.of("main.frag"), false);
+		Screens.until("the other folder", () -> two.equals(files().key()));
+		awaitOpen("main.frag");
+		assertEquals("// two\n", code());
+	}
+
+	// The key of a folder of the library opened on its own.
+	private static String opened(String name) throws Exception {
+		Object at = ReflectionHelpers.callStaticMethod(Projects.class,
+				"directory", ReflectionHelpers.ClassParameter.from(
+						File.class, folder(name)));
+		return ReflectionHelpers.callInstanceMethod(
+				ReflectionHelpers.getField(new Projects(
+						RuntimeEnvironment.getApplication()), "sessions"),
+				"open", ReflectionHelpers.ClassParameter.from(Class.forName(
+						Projects.class.getPackageName() +
+								".ProjectSessions$Locator"), at));
+	}
+
+	@Test
+	public void anotherSongChosenSinceStaysWhereTheOldOneIsUndone()
+			throws IOException {
+		openSong();
+		View undo = removeSong("Song");
+		ReflectionHelpers.<EditorFragment>getField(
+				ReflectionHelpers.getField(screen.get(), "screen"),
+				"editorFragment").edit(NewSound.name(code(),
+				ProjectPath.of("Song/main.frag"), "b.mp3"));
+		String with = code();
+		undo.performClick();
+		settle();
+		assertEquals(with, code());
+	}
+
+	@Test
+	public void aKeyMovesThePlaceASecondAndAScreenReaderATwentieth()
+			throws IOException {
+		openSong();
+		var slider = (Slider) view(R.id.control_song_slider);
+		assertTrue(slider.getAccessibilityNodeProvider().performAction(0,
+				AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null));
+		assertEquals(72e6 + 222e6 / 20, Engine.from, 1e6);
+		slider.setValue(72);
+		slider.requestFocus();
+		for (int key : new int[]{KeyEvent.KEYCODE_DPAD_CENTER,
+				KeyEvent.KEYCODE_DPAD_RIGHT}) {
+			slider.onKeyDown(key, new KeyEvent(KeyEvent.ACTION_DOWN, key));
+		}
+		assertEquals(73e6, Engine.from, 1);
+	}
+
+	@Test
+	public void aShorterSongInItsPlaceIsShownToItsEnd() throws IOException {
+		openSong();
+		Engine.song = new SongPlace(ProjectPath.of("Song/b.mp3"), 60e6,
+				30e6, true);
+		sounds(true);
+		var slider = (Slider) view(R.id.control_song_slider);
+		assertEquals(60, slider.getValueTo(), 0);
+		assertEquals(30, slider.getValue(), 0);
 	}
 
 	@Test

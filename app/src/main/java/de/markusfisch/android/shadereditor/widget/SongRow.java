@@ -62,10 +62,10 @@ public final class SongRow {
 		name.setOnClickListener(v -> openMenu());
 		slider.setLabelBehavior(LabelFormatter.LABEL_GONE);
 		slider.setTrackStopIndicatorSize(0);
-		slider.setLabelFormatter(v -> time(seconds(v)));
+		slider.setLabelFormatter(v -> time((long) v));
 		slider.addOnChangeListener((s, value, fromUser) -> {
 			if (fromUser) {
-				at.setText(time(seconds(value)));
+				at.setText(time((long) value));
 				// A finger that drags is heard where it lifts.
 				if (!dragging) {
 					jump();
@@ -123,13 +123,20 @@ public final class SongRow {
 				name.setText(NewSound.title(song.file().getFileName()));
 				String whole = time((long) (song.micros() / 1e6));
 				length.setText(whole);
+				if (has) {
+					// In seconds: a key moves it by one, and a screen reader
+					// by a twentieth, as every slider here.
+					float last = (float) (song.micros() / 1e6);
+					slider.setValue(Math.min(slider.getValue(), last));
+					slider.setValueTo(last);
+				}
 				// The slider keeps its place while the seconds go.
 				at.setMinWidth((int) Math.ceil(
 						at.getPaint().measureText(whole)));
 			}
 			if (has && !dragging) {
-				slider.setValue((float) Math.min(1,
-						song.at() / song.micros()));
+				slider.setValue((float) Math.min(slider.getValueTo(),
+						song.at() / 1e6));
 				at.setText(time((long) (song.at() / 1e6)));
 			}
 			// Not at every tick, which a screen reader would speak.
@@ -142,7 +149,7 @@ public final class SongRow {
 
 	private void jump() {
 		if (shown != null && host != null) {
-			host.playFrom(slider.getValue() * shown.micros());
+			host.playFrom(slider.getValue() * 1e6);
 			say();
 		}
 	}
@@ -172,10 +179,6 @@ public final class SongRow {
 					return true;
 				});
 		menu.show();
-	}
-
-	private long seconds(float value) {
-		return shown != null ? (long) (value * shown.micros() / 1e6) : 0;
 	}
 
 	/** 1:12 or 1:58:04. */
