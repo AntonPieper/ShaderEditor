@@ -6,8 +6,11 @@ import android.graphics.BitmapFactory;
 import android.graphics.BitmapRegionDecoder;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.media.ExifInterface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.CancellationSignal;
+import android.os.Process;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -22,6 +25,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.graphics.BitmapEditor;
 import de.markusfisch.android.shadereditor.opengl.ImageOrientation;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Refusal;
 
@@ -70,6 +74,9 @@ public final class Photo implements Closeable {
 		Bitmap decode(@NonNull Rect part, @NonNull BitmapFactory.Options how);
 	}
 
+	/** Its folder in the cache, which {@link Leftovers} sweeps. */
+	static final String CACHE = "photo";
+
 	private static final int FACES = 6;
 	// Decoded at a time: two copies of it, 16 MB, are held for a moment.
 	private static final int PART = 1 << 21;
@@ -97,7 +104,9 @@ public final class Photo implements Closeable {
 	@NonNull
 	public static Photo open(@NonNull Context context, @NonNull Uri uri,
 			@NonNull CancellationSignal cancel) throws IOException {
-		File file = File.createTempFile("photo", null, context.getCacheDir());
+		File folder = new File(context.getCacheDir(), CACHE);
+		folder.mkdirs();
+		File file = temporary(folder);
 		boolean opened = false;
 		try (InputStream in = context.getContentResolver()
 				.openInputStream(uri)) {
@@ -141,7 +150,8 @@ public final class Photo implements Closeable {
 		byte[] bytes = bytes(file);
 		String format = FileKind.picture(bytes);
 		jpeg = "JPEG".equals(format);
-		orientation = ImageOrientation.of(bytes);
+		orientation = format != null ? ImageOrientation.of(bytes)
+				: turn(file);
 		CleanPicture clean = CleanPicture.of(bytes);
 		kept = clean != null;
 		if (kept) {
@@ -161,7 +171,8 @@ public final class Photo implements Closeable {
 
 	/**
 	 * What wish comes to on a GPU whose textures have at most maxTexture
-	 * pixels a side.
+	 * pixels a side. The engine tells that number only once it has drawn:
+	 * wait for it, else a picture too large for the GPU passes.
 	 */
 	@NonNull
 	public Plan plan(@NonNull Wish wish, int maxTexture) {
@@ -202,10 +213,13 @@ public final class Photo implements Closeable {
 			@NonNull CancellationSignal cancel) throws IOException {
 		File made = plan.copied()
 				? file
-				: File.createTempFile("photo", null, file.getParentFile());
+				: temporary(file.getParentFile());
 		try {
 			if (made != file) {
-				Bitmap bitmap = draw(plan, cancel);
+				Bitmap bitmap = draw(plan, false, cancel);
+				if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && !jpeg) {
+					BitmapEditor.premultiply(bitmap);
+				}
 				try (OutputStream out = new FileOutputStream(made)) {
 					if (!bitmap.compress(jpeg ? Bitmap.CompressFormat.JPEG
 							: Bitmap.CompressFormat.PNG, QUALITY, out)) {
@@ -235,22 +249,34 @@ public final class Photo implements Closeable {
 	}
 
 	/**
-	 * The picture as plan says, with straight alpha, decoded in parts, so
-	 * that nothing but the result is held whole; for a preview, plan one
-	 * with a small {@link Wish#longest}.
+	 * About what plan, one with a small {@link Wish#longest}, would write,
+	 * with straight alpha: decoded in one go, pixels skipped, where that
+	 * is small enough.
 	 */
 	@NonNull
-	public Bitmap draw(@NonNull Plan plan, @NonNull CancellationSignal cancel)
+	public Bitmap preview(@NonNull Plan plan,
+			@NonNull CancellationSignal cancel) throws IOException {
+		return draw(plan, true, cancel);
+	}
+
+	// In parts, so that nothing but the result is held whole.
+	private Bitmap draw(Plan plan, boolean quick, CancellationSignal cancel)
 			throws IOException {
 		BitmapRegionDecoder decoder = null;
+		int sample = sample(plan);
 		try {
+			if (quick && (long) storedWidth * storedHeight / sample / sample <=
+					2 * PART) {
+				return draw(plan, null, sample, cancel);
+			}
 			decoder = BitmapRegionDecoder.newInstance(file.getPath(), false);
 		} catch (IOException e) {
 			// Not of its formats, as a GIF: decoded whole.
 		}
 		try {
+			// Only a JPEG is averaged when it is sampled, others skip pixels.
 			return draw(plan, decoder != null ? decoder::decodeRegion : null,
-					cancel);
+					jpeg ? sample : 1, cancel);
 		} catch (OutOfMemoryError e) {
 			throw failed(Said.of(Said.Kind.DECODE_NO_MEMORY, stem));
 		} finally {
@@ -261,21 +287,18 @@ public final class Photo implements Closeable {
 	}
 
 	@VisibleForTesting
-	Bitmap draw(Plan plan, @Nullable Parts parts, CancellationSignal cancel)
-			throws IOException {
+	Bitmap draw(Plan plan, @Nullable Parts parts, int sample,
+			CancellationSignal cancel) throws IOException {
 		Mapping mapping = new Mapping(plan);
 		Rect from = parts != null
 				? mapping.stored()
 				: new Rect(0, 0, storedWidth, storedHeight);
-		// Stored pixels for one of the result; for a face, in its middle.
-		double step = plan.around()
-				? plan.cut().width() / (Math.PI * plan.height())
-				: (double) plan.cut().width() / plan.width();
+		// Of a side that is one pixel at last, more than of the other.
+		double step = Math.max(step(plan), plan.around() ? 0
+				: (double) plan.cut().height() / plan.height());
 		BitmapFactory.Options how = new BitmapFactory.Options();
 		how.inPreferredConfig = Bitmap.Config.ARGB_8888;
 		how.inPremultiplied = false;
-		// Only a JPEG is averaged when it is sampled, others skip pixels.
-		int sample = jpeg ? Integer.highestOneBit(Math.max(1, (int) step)) : 1;
 		how.inSampleSize = sample;
 		int margin = ((int) step / sample + 3) * sample;
 		int rows = parts == null ? storedHeight : (int) Math.max(1, Math.min(
@@ -294,13 +317,32 @@ public final class Photo implements Closeable {
 				throw failed(Said.of(Said.Kind.DECODE_FAILED, stem));
 			}
 			alpha |= part.hasAlpha();
-			Pixels pixels = new Pixels(part, region);
+			int[] stored = BitmapEditor.storedPixels(part);
+			if (stored == null) {
+				throw failed(Said.of(Said.Kind.DECODE_NOT_RGBA8, stem));
+			}
+			Pixels pixels = new Pixels(stored, part.getWidth(),
+					part.getHeight(), region);
 			part.recycle();
 			mapping.fill(to, pixels, top, bottom,
 					(int) Math.ceil(step / sample / 2), cancel);
 		}
 		to.setHasAlpha(alpha);
 		return to;
+	}
+
+	// Stored pixels for one of the result's width; for a face, in its middle.
+	private static double step(Plan plan) {
+		return plan.cut().width() / (plan.around()
+				? Math.PI * plan.height()
+				: plan.width());
+	}
+
+	// How far decoding alone may shrink it.
+	@VisibleForTesting
+	static int sample(Plan plan) {
+		return Integer.highestOneBit(Math.max(1, (int) Math.min(step(plan),
+				plan.cut().height() / (double) plan.height())));
 	}
 
 	/** From places in the result to those in the stored picture. */
@@ -423,7 +465,8 @@ public final class Photo implements Closeable {
 
 	/** The pixels of a part, read between them, each channel alone. */
 	private static final class Pixels {
-		private final int[] argb;
+		// As BitmapEditor.storedPixels() has them.
+		private final int[] stored;
 		private final int width;
 		private final int height;
 		private final Rect region;
@@ -432,12 +475,11 @@ public final class Photo implements Closeable {
 		private double g;
 		private double b;
 
-		Pixels(Bitmap part, Rect region) {
+		Pixels(int[] stored, int width, int height, Rect region) {
+			this.stored = stored;
+			this.width = width;
+			this.height = height;
 			this.region = region;
-			width = part.getWidth();
-			height = part.getHeight();
-			argb = new int[width * height];
-			part.getPixels(argb, 0, width, 0, 0, width, height);
 		}
 
 		void clear() {
@@ -455,17 +497,18 @@ public final class Photo implements Closeable {
 			int bottom = Math.min(height - 1, top + 1);
 			x -= left;
 			y -= top;
-			add(argb[top * width + left], (1 - x) * (1 - y));
-			add(argb[top * width + right], x * (1 - y));
-			add(argb[bottom * width + left], (1 - x) * y);
-			add(argb[bottom * width + right], x * y);
+			add(stored[top * width + left], (1 - x) * (1 - y));
+			add(stored[top * width + right], x * (1 - y));
+			add(stored[bottom * width + left], (1 - x) * y);
+			add(stored[bottom * width + right], x * y);
 		}
 
+		// Every Android is little-endian: red is lowest.
 		private void add(int pixel, double weight) {
 			a += (pixel >>> 24) * weight;
-			r += (pixel >> 16 & 0xff) * weight;
+			b += (pixel >> 16 & 0xff) * weight;
 			g += (pixel >> 8 & 0xff) * weight;
-			b += (pixel & 0xff) * weight;
+			r += (pixel & 0xff) * weight;
 		}
 
 		int mean(int count) {
@@ -507,6 +550,22 @@ public final class Photo implements Closeable {
 				? null
 				: ENDING.matcher(name.trim()).replaceFirst(""), "photo");
 		return SAYS_NOTHING.matcher(stem).matches() ? "photo" : stem;
+	}
+
+	// Of what is neither JPEG nor PNG, as a HEIC, which Android decodes as it
+	// is stored.
+	private static int turn(File file) {
+		try {
+			int turn = new ExifInterface(file.getPath()).getAttributeInt(
+					ExifInterface.TAG_ORIENTATION, ImageOrientation.NORMAL);
+			return turn > 0 && turn < 9 ? turn : ImageOrientation.NORMAL;
+		} catch (IOException e) {
+			return ImageOrientation.NORMAL;
+		}
+	}
+
+	private static File temporary(File folder) throws IOException {
+		return File.createTempFile(Process.myPid() + "-photo", null, folder);
 	}
 
 	private static byte[] bytes(File file) throws IOException {

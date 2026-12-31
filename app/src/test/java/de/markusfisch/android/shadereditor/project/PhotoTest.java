@@ -11,6 +11,7 @@ import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.ColorSpace;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.net.Uri;
@@ -31,19 +32,24 @@ import org.robolectric.shadows.ShadowContentResolver;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.zip.CRC32;
 
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.graphics.BitmapEditor;
 import de.markusfisch.android.shadereditor.opengl.ImageOrientation;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class PhotoTest {
+	// Off a phone a bitmap may hold blue first: where its bytes are read,
+	// the colours have as much red as blue.
 	private static final int GPU = 8192;
 	private static final int[] COLORS = {Color.RED, Color.GREEN, Color.BLUE,
 			Color.YELLOW, Color.CYAN, Color.MAGENTA};
@@ -124,7 +130,7 @@ public class PhotoTest {
 			assertEquals(path, photo.add(plan, store(), cancel));
 			assertArrayEquals(jpeg, ((ProjectFiles.Content) store()
 					.read(path)).bytes());
-			assertEquals(1, new java.io.File(folder.getRoot(), "textures")
+			assertEquals(1, new File(folder.getRoot(), "textures")
 					.list().length);
 		}
 	}
@@ -205,10 +211,12 @@ public class PhotoTest {
 		// Pixels with a stuffed 0xff and a restart in them, then a table
 		// and another scan.
 		String scan = "\377\332\0\2ab\377\0c\377\320d";
-		String whole = "\377\330" + scan + "\377\304\0\3x" + scan +
+		String start = "\377\330";
+		String whole = start + scan + "\377\304\0\3x" + scan +
 				"\377\331";
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
-		CleanPicture.of((whole + "film").getBytes(
+		CleanPicture.of((start + latin(segment(0xf5, "unknown")) +
+				whole.substring(2) + "film").getBytes(
 				StandardCharsets.ISO_8859_1)).writeTo(out);
 		assertEquals(whole, latin(out.toByteArray()));
 	}
@@ -260,7 +268,7 @@ public class PhotoTest {
 				int[] pixels = new int[256];
 				int[] all = new int[256];
 				Arrays.fill(all, seen[turn - 1]);
-				photo.draw(plan, cutFrom(stored), cancel).getPixels(pixels, 0,
+				photo.draw(plan, cutFrom(stored), 1, cancel).getPixels(pixels, 0,
 						16, 0, 0, 16, 16);
 				assertArrayEquals("turn " + turn, all, pixels);
 			}
@@ -285,7 +293,7 @@ public class PhotoTest {
 						Bitmap.Config.ARGB_8888);
 				red.eraseColor(Color.RED);
 				return red;
-			}, cancel);
+			}, 1, cancel);
 			assertTrue(asked[0] > 1);
 			assertTrue(asked[1] < 2300000);
 			for (int y = 0; y < made.getHeight(); ++y) {
@@ -311,7 +319,7 @@ public class PhotoTest {
 			assertEquals(6 * 64, plan.width());
 			assertEquals(64, plan.height());
 			assertFalse(plan.shrinks());
-			Bitmap strip = photo.draw(plan, cutFrom(sky), cancel);
+			Bitmap strip = photo.draw(plan, cutFrom(sky), 1, cancel);
 			// The middle, -Z, is column 128: blue; +X is to its right.
 			int[] middles = {COLORS[3], COLORS[1], Color.WHITE, Color.BLACK,
 					COLORS[0], COLORS[2]};
@@ -359,14 +367,14 @@ public class PhotoTest {
 		clear.setPremultiplied(false);
 		clear.eraseColor(0);
 		int[] pixels = new int[64];
-		Arrays.fill(pixels, 0x00204060);
+		Arrays.fill(pixels, 0x00204020);
 		clear.setPixels(pixels, 0, 8, 0, 0, 8, 8);
 		try (Photo photo = open("a.png",
 				file(clear, Bitmap.CompressFormat.PNG))) {
 			Bitmap made = photo.draw(photo.plan(new Photo.Wish(null, false, 4),
-					GPU), null, cancel);
+					GPU), null, 1, cancel);
 			made.getPixels(pixels, 0, 4, 0, 0, 4, 4);
-			assertEquals(0x00204060, pixels[5]);
+			assertEquals(0x00204020, pixels[5]);
 		}
 	}
 
@@ -386,8 +394,7 @@ public class PhotoTest {
 		IOException e = assertThrows(IOException.class,
 				() -> Photo.open(app, gone, cancel));
 		assertEquals(Said.Kind.NO_ACCESS, StoreProblem.said(e).kind());
-		assertEquals(0, app.getCacheDir().list((dir, name) ->
-				name.startsWith("photo")).length);
+		assertEquals(0, new File(app.getCacheDir(), Photo.CACHE).list().length);
 	}
 
 	@Test
@@ -402,8 +409,7 @@ public class PhotoTest {
 			}
 		}
 		assertEquals(0, folder.getRoot().list().length);
-		assertEquals(0, app.getCacheDir().list((dir, name) ->
-				name.startsWith("photo")).length);
+		assertEquals(0, new File(app.getCacheDir(), Photo.CACHE).list().length);
 	}
 
 	@Test
@@ -440,5 +446,85 @@ public class PhotoTest {
 						"uniform samplerCube sky2;",
 				InsertTexture.ofCube("float sky;", "a/b.frag",
 						"textures/sky.png").statement());
+	}
+
+	@Test
+	public void theTurnOfAWebpIsReadToo() throws Exception {
+		byte[] webp = file(blocks(), Bitmap.CompressFormat.WEBP_LOSSLESS);
+		byte[] tiff = Arrays.copyOfRange(turned(new byte[2], 6), 12, 38);
+		assertEquals("VP8X", latin(Arrays.copyOfRange(webp, 12, 16)));
+		// Its flag for an Exif.
+		webp[20] |= 8;
+		ByteBuffer out = ByteBuffer.allocate(webp.length + 8 + tiff.length)
+				.order(ByteOrder.LITTLE_ENDIAN);
+		out.put(webp).put("EXIF".getBytes()).putInt(tiff.length).put(tiff)
+				.putInt(4, out.capacity() - 8);
+		try (Photo photo = open("a.webp", out.array())) {
+			assertEquals(32, photo.width);
+			assertEquals(48, photo.height);
+			Bitmap seen = photo.preview(photo.plan(Photo.Wish.WHOLE, GPU),
+					cancel);
+			assertEquals(Color.GREEN, seen.getPixel(24, 24));
+			assertEquals(Color.MAGENTA, seen.getPixel(8, 40));
+		}
+	}
+
+	@Test
+	public void aStraightBitmapIsPremultipliedForOldAndroids() {
+		Bitmap soft = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+		soft.setPremultiplied(false);
+		soft.setPixels(new int[]{0x80c0c0c0}, 0, 1, 0, 0, 1, 1);
+		BitmapEditor.premultiply(soft);
+		ByteBuffer raw = ByteBuffer.allocate(4);
+		soft.copyPixelsToBuffer(raw);
+		assertArrayEquals(new byte[]{0x60, 0x60, 0x60, (byte) 0x80},
+				raw.array());
+	}
+
+	@Test
+	public void aShrunkPictureHasTheValuesTheEngineTakes() throws Exception {
+		ColorSpace p3 = ColorSpace.get(ColorSpace.Named.DISPLAY_P3);
+		Bitmap wide = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888, true,
+				p3);
+		wide.eraseColor(Color.pack(.2f, .8f, .2f, 1f, p3));
+		try (Photo photo = open("a.png",
+				file(wide, Bitmap.CompressFormat.PNG))) {
+			Photo.Plan plan = photo.plan(new Photo.Wish(null, false, 32), GPU);
+			assertEquals(0xff33cc33, photo.draw(plan, null, 1, cancel)
+					.getPixel(3, 3));
+			assertEquals(0xff33cc33, photo.preview(plan, cancel)
+					.getPixel(3, 3));
+		}
+	}
+
+	@Test
+	public void aThinPictureIsAveragedAlongItsLength() throws Exception {
+		Bitmap thin = Bitmap.createBitmap(1, 4000, Bitmap.Config.ARGB_8888);
+		for (int y = 0; y < 4000; ++y) {
+			thin.setPixel(0, y, y % 40 < 20 ? Color.WHITE : Color.BLACK);
+		}
+		try (Photo photo = open("a.png",
+				file(thin, Bitmap.CompressFormat.PNG))) {
+			Bitmap made = photo.draw(photo.plan(new Photo.Wish(null, false, 100),
+					GPU), null, 1, cancel);
+			assertEquals(127.5, Color.red(made.getPixel(0, 50)), 8);
+		}
+	}
+
+	// The region decoder is a stub here and gives nothing but clear pixels:
+	// what is seen came from the one decoding.
+	@Test
+	public void aPreviewIsDecodedInOneGo() throws Exception {
+		Bitmap large = Bitmap.createBitmap(4000, 3000, Bitmap.Config.RGB_565);
+		large.eraseColor(Color.GREEN);
+		for (Bitmap.CompressFormat format : new Bitmap.CompressFormat[]{
+				Bitmap.CompressFormat.PNG, Bitmap.CompressFormat.JPEG}) {
+			try (Photo photo = open("a", file(large, format))) {
+				Bitmap made = photo.preview(photo.plan(new Photo.Wish(null,
+						false, 1080), GPU), cancel);
+				assertEquals(1080, made.getWidth());
+				assertEquals(255, Color.green(made.getPixel(900, 700)), 2);
+			}
+		}
 	}
 }

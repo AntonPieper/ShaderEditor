@@ -85,7 +85,7 @@ final class CleanPicture {
 					++end;
 				}
 			}
-			if (marker < 0xe0 || marker > 0xef && marker != 0xfe ||
+			if (marker < 0xe0 ||
 					// Without a thumbnail in it.
 					marker == 0xe0 && has(at + 4, "JFIF\0") && end == at + 18 ||
 					marker == 0xe2 && has(at + 4, "ICC_PROFILE\0") ||
