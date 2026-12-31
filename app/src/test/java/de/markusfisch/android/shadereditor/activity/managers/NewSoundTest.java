@@ -15,8 +15,11 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.ConfigurationInfo;
 import android.content.pm.ProviderInfo;
+import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
 import android.database.MatrixCursor;
+import android.media.MediaCodec;
+import android.media.MediaMuxer;
 import android.net.Uri;
 import android.os.CancellationSignal;
 import android.os.Looper;
@@ -31,6 +34,7 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.viewpager2.widget.ViewPager2;
 
@@ -44,16 +48,25 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.annotation.RealObject;
+import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowActivity;
 import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.shadows.ShadowMediaCodec;
+import org.robolectric.shadows.ShadowMediaMuxer;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 
@@ -62,6 +75,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.editor.NewText;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.film.SmallerSongTest;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.hardware.Song;
 import de.markusfisch.android.shadereditor.hardware.SongDecoder;
@@ -323,34 +337,321 @@ public class NewSoundTest extends DrawerOnScreen {
 	}
 
 	@Test
-	public void whatDoesNotFitIsSaidBeforeAnythingIsCopied()
+	@Config(shadows = SmallerSongTest.Extractor.class)
+	public void whatDoesNotFitIsOfferedBeforeAnythingIsCopied()
 			throws Exception {
 		open("Meins.frag", SHADER);
-		Songs.size = (15L << 20) + 1;
-		choose("large.wav", new byte[]{0});
-		assertEquals("large.wav is too large\nIt has 15.1 MB, at most 15 MB " +
-				"fit into a shader.\n", asked());
-		// It says less than it has, or nothing.
+		SmallerSongTest.phone(2);
+		Songs.size = 39L << 20;
+		choose("Night drive.wav", new byte[]{0});
+		assertEquals("Night drive.wav is too large\nIt has 39 MB, at most 15 " +
+				"MB fit into a shader. Made smaller it has 0.1 MB and sounds " +
+				"nearly the same.\n", asked());
+		assertEquals("Make it smaller", button(DialogInterface.BUTTON_POSITIVE));
+		assertEquals("Cancel", button(DialogInterface.BUTTON_NEGATIVE));
+		// It says less than it has.
 		Songs.size = null;
-		choose("large.wav", new byte[(15 << 20) + 1]);
-		assertTrue(asked(), asked().contains("is larger than 15 MB"));
+		choose("Night drive.wav", new byte[(15 << 20) + 1]);
+		assertTrue(asked(), asked().contains("It has more than 15 MB, which " +
+				"is the most that fits into a shader. Made smaller"));
+
+		// Too large and too long is too long.
+		SmallerSongTest.phone(7084);
+		Songs.size = 39L << 20;
+		choose("Summer mix.wav", new byte[]{0});
+		assertEquals("Summer mix.wav is too long\nIt runs 1:58:04, at most " +
+				"15 minutes fit into a shader.\n", asked());
+		assertEquals("Use the first 15 minutes",
+				button(DialogInterface.BUTTON_POSITIVE));
 		micros = 7084 * 1000000L;
-		choose("long.mp3", new byte[]{0});
-		assertEquals("long.mp3 is too long\nIt runs 1:58:04, at most 15 " +
-				"minutes fit into a shader.\n", asked());
-		((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
-				DialogInterface.BUTTON_POSITIVE).performClick();
-		Shadows.shadowOf(Looper.getMainLooper()).idle();
-		assertEquals(Intent.ACTION_OPEN_DOCUMENT, Shadows.shadowOf(page.get())
-				.getNextStartedActivityForResult().intent.getAction());
+		Songs.size = 0L;
+		choose("Summer mix.wav", new byte[]{0});
+		assertTrue(asked(), asked().contains("It runs 1:58:04"));
+
+		press(DialogInterface.BUTTON_NEGATIVE);
+		assertFalse(page.get().isFinishing());
+		assertEquals(SHADER, text());
 		unplayable = true;
 		choose("odd.wma", new byte[]{0});
 		assertTrue(said(page.get().getWindow().getDecorView()).contains(
 				"This phone cannot play odd.wma\nChoose another"));
-		assertFalse(page.get().isFinishing());
-		assertEquals(SHADER, text());
 		assertEquals(0, library.listFiles((folder, name) ->
 				!name.endsWith(".frag") && !name.startsWith(".")).length);
+	}
+
+	@Test
+	@Config(shadows = SmallerSongTest.Extractor.class)
+	public void whatIsMadeSmallerGoesBesideTheShaderLikeAnySong()
+			throws Exception {
+		open("Meins.frag", SHADER);
+		SmallerSongTest.phone(2);
+		Songs.size = 39L << 20;
+		choose("Night drive.wav", new byte[]{0});
+		press(DialogInterface.BUTTON_POSITIVE);
+		answered();
+		lineSays("#pragma se sound \"Night drive.m4a\"");
+		assertTrue(new File(library, "Night drive.m4a").length() > 0);
+		assertNothingIsLeftOfTheMaking();
+		editor().undo();
+		work();
+		assertEquals(SHADER, text());
+		// The same bytes are used again.
+		choose("Night drive.wav", new byte[]{0});
+		press(DialogInterface.BUTTON_POSITIVE);
+		answered();
+		lineSays("#pragma se sound \"Night drive.m4a\"");
+		assertFalse(new File(library, "Night drive 2.m4a").exists());
+	}
+
+	@Test
+	@Config(shadows = SmallerSongTest.Extractor.class)
+	public void aTurnWhileItIsMadeShowsTheWaitAgainAndCancelClosesAtOnce()
+			throws Exception {
+		open("Meins.frag", SHADER);
+		SmallerSongTest.phone(2);
+		Songs.size = 39L << 20;
+		choose("Night drive.wav", new byte[]{0});
+		// The provider does not answer.
+		Songs.waits = new CountDownLatch(1);
+		press(DialogInterface.BUTTON_POSITIVE);
+		page.recreate();
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+				Duration.ofSeconds(1));
+		AlertDialog wait = (AlertDialog) ShadowDialog.getLatestDialog();
+		assertTrue(wait.isShowing());
+		assertTrue(said(wait.getWindow().getDecorView()).contains(
+				"Making it smaller… 0%"));
+		Object job = job();
+		wait.cancel();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertFalse(wait.isShowing());
+		assertTrue(ReflectionHelpers.<CancellationSignal>getField(job,
+				"cancel").isCanceled());
+		Songs.waits.countDown();
+		Screens.until("the end of the making", () ->
+				(boolean) ReflectionHelpers.getField(job, "done"));
+		work();
+		assertFalse(new File(library, "Night drive.m4a").exists());
+		assertNothingIsLeftOfTheMaking();
+	}
+
+	@Test
+	// The shadow has the constructor of this Android alone.
+	@Config(sdk = 35, shadows = {SmallerSongTest.Extractor.class,
+			SmallerSongTest.NoEncoder.class})
+	public void whatCannotBeMadeIsSaidWithChooseAnother() throws Exception {
+		open("Meins.frag", SHADER);
+		SmallerSongTest.phone(2);
+		Songs.size = 39L << 20;
+		choose("Night drive.wav", new byte[]{0});
+		SmallerSongTest.NoEncoder.why =
+				new IllegalArgumentException("NAME_NOT_FOUND");
+		press(DialogInterface.BUTTON_POSITIVE);
+		answered();
+		assertTrue(said(page.get().getWindow().getDecorView()), said(page.get()
+				.getWindow().getDecorView()).contains("This phone cannot make " +
+				"a song smaller; save it as MP3 or M4A on another device\n" +
+				"Choose another"));
+		assertFalse(page.get().isFinishing());
+		assertEquals(SHADER, text());
+		assertNothingIsLeftOfTheMaking();
+	}
+
+	@Test
+	@Config(sdk = 35, shadows = SmallerSongTest.Extractor.class)
+	@GraphicsMode(GraphicsMode.Mode.NATIVE)
+	public void theLongButtonIsWholeAtLargeText() throws Exception {
+		open("Meins.frag", SHADER);
+		RuntimeEnvironment.setFontScale(2f);
+		SmallerSongTest.phone(7084);
+		Songs.size = 39L << 20;
+		choose("Summer mix.wav", new byte[]{0});
+		View view = ShadowDialog.getLatestDialog().getWindow().getDecorView();
+		view.measure(View.MeasureSpec.makeMeasureSpec(360,
+				View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(
+				1000, View.MeasureSpec.AT_MOST));
+		view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
+		TextView button = ((AlertDialog) ShadowDialog.getLatestDialog())
+				.getButton(DialogInterface.BUTTON_POSITIVE);
+		for (int i = 0; i < button.getLineCount(); ++i) {
+			assertEquals(0, button.getLayout().getEllipsisCount(i));
+		}
+	}
+
+	// The muxer writes the second of the making into the file.
+	@Test
+	@Config(sdk = 35, shadows = {SmallerSongTest.Extractor.class,
+			Dated.class})
+	public void theSameSongMadeTwiceIsOneFile() throws Exception {
+		open("Meins.frag", SHADER);
+		SmallerSongTest.phone(2);
+		Songs.size = 39L << 20;
+		for (int i = 0; i < 2; ++i) {
+			choose("Night drive.wav", new byte[]{0});
+			press(DialogInterface.BUTTON_POSITIVE);
+			answered();
+			work();
+		}
+		assertEquals("[Night drive.m4a]", Arrays.toString(
+				library.list((folder, name) -> name.endsWith(".m4a"))));
+		byte[] made = Files.readAllBytes(
+				new File(library, "Night drive.m4a").toPath());
+		assertArrayEquals(Dated.boxes(0), Arrays.copyOf(made,
+				Dated.boxes(0).length));
+	}
+
+	@Test
+	@Config(sdk = 35, shadows = SmallerSongTest.Extractor.class)
+	public void thePerCentLeavesTheWindowsTitleAlone() throws Exception {
+		open("Meins.frag", SHADER);
+		SmallerSongTest.phone(2);
+		Songs.size = 39L << 20;
+		AlertDialog wait = waitFor("Night drive.wav");
+		Object title = windowTitle(wait);
+		MutableLiveData<Integer> percent = ReflectionHelpers.getField(job(),
+				"percent");
+		percent.setValue(7);
+		assertEquals(title, windowTitle(wait));
+		assertEquals("Making it smaller… 7%", shown(wait));
+		wait.cancel();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	@Test
+	@Config(sdk = 35, shadows = SmallerSongTest.Extractor.class)
+	public void theFirstMinutesAreTakenAndNotCalledSmaller()
+			throws Exception {
+		open("Meins.frag", SHADER);
+		SmallerSongTest.phone(7084);
+		Songs.size = 39L << 20;
+		AlertDialog wait = waitFor("Summer mix.wav");
+		assertEquals("Taking the first 15 minutes… 0%", shown(wait));
+		wait.cancel();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	// Nothing can be made of what only streams, but why it was to be made is
+	// still true.
+	@Test
+	@Config(sdk = 35, shadows = {SmallerSongTest.Extractor.class,
+			Pipe.class})
+	public void aProviderThatOnlyStreamsIsToldWhatDoesNotFit()
+			throws Exception {
+		open("Meins.frag", SHADER);
+		SmallerSongTest.phone(200);
+		Songs.size = 39L << 20;
+		choose("Night drive.wav", new byte[]{0});
+		assertPageSays("Night drive.wav is larger than 15 MB, which is the " +
+				"most a sound file may have\nChoose another");
+		micros = 7084 * 1000000L;
+		Songs.size = 0L;
+		choose("Summer mix.mp3", new byte[]{0});
+		assertPageSays("Summer mix.mp3 is longer than 15 minutes, which is " +
+				"the most a sound file may last\nChoose another");
+	}
+
+	/** As the system answers for a pipe. */
+	@Implements(AssetFileDescriptor.class)
+	public static class Pipe {
+		@Implementation
+		protected long getLength() {
+			return -1;
+		}
+	}
+
+	/** Writes what MPEG4Writer says of the time, in front of the sound. */
+	@Implements(MediaMuxer.class)
+	public static class Dated extends ShadowMediaMuxer {
+		private static int second;
+		@RealObject
+		private MediaMuxer muxer;
+
+		@Implementation
+		protected void start() {
+			Shadow.directlyOn(muxer, MediaMuxer.class, "start");
+			var info = new MediaCodec.BufferInfo();
+			byte[] boxes = boxes(++second);
+			info.set(0, boxes.length, 0, 0);
+			muxer.writeSampleData(0, ByteBuffer.wrap(boxes), info);
+		}
+
+		static byte[] boxes(int time) {
+			return box("moov", box("mvhd", times(0, time)), box("trak",
+					box("tkhd", times(0, time)), box("mdia",
+							box("mdhd", times(1, time)))));
+		}
+
+		// Version and flags, made, changed, and what stays.
+		private static byte[] times(int version, int time) {
+			var bytes = ByteBuffer.allocate(version == 1 ? 24 : 16)
+					.putInt(version << 24);
+			if (version == 1) {
+				bytes.putLong(time).putLong(time);
+			} else {
+				bytes.putInt(time).putInt(time);
+			}
+			return bytes.putInt(1000).array();
+		}
+
+		private static byte[] box(String name, byte[]... contents) {
+			int size = 8;
+			for (byte[] content : contents) {
+				size += content.length;
+			}
+			var box = ByteBuffer.allocate(size).putInt(size)
+					.put(name.getBytes(StandardCharsets.US_ASCII));
+			for (byte[] content : contents) {
+				box.put(content);
+			}
+			return box.array();
+		}
+	}
+
+	private AlertDialog waitFor(String name) throws IOException {
+		choose(name, new byte[]{0});
+		// The provider does not answer.
+		Songs.waits = new CountDownLatch(1);
+		press(DialogInterface.BUTTON_POSITIVE);
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+				Duration.ofSeconds(1));
+		return (AlertDialog) ShadowDialog.getLatestDialog();
+	}
+
+	private static Object windowTitle(AlertDialog dialog) {
+		return String.valueOf((Object) ReflectionHelpers.getField(
+				dialog.getWindow().getAttributes(), "accessibilityTitle"));
+	}
+
+	private static String shown(AlertDialog dialog) {
+		return ((TextView) dialog.findViewById(
+				androidx.appcompat.R.id.alertTitle)).getText().toString();
+	}
+
+	private void assertPageSays(String words) {
+		String all = said(page.get().getWindow().getDecorView());
+		assertTrue(all, all.contains(words));
+	}
+
+	private Object job() {
+		return ReflectionHelpers.<LiveData<?>>getField(
+				new ViewModelProvider(page.get()).get(
+						ChoosingSong.State.class), "job").getValue();
+	}
+
+	private void assertNothingIsLeftOfTheMaking() {
+		File[] left = new File(screen.getFilesDir(), "film").listFiles();
+		assertTrue(Arrays.toString(left), left == null || left.length == 0);
+	}
+
+	private static String button(int which) {
+		return ((AlertDialog) ShadowDialog.getLatestDialog()).getButton(which)
+				.getText().toString();
+	}
+
+	private static void press(int which) {
+		((AlertDialog) ShadowDialog.getLatestDialog()).getButton(which)
+				.performClick();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 
 	@Test
@@ -447,6 +748,7 @@ public class NewSoundTest extends DrawerOnScreen {
 
 	@After
 	public void noSongs() {
+		ShadowMediaCodec.clearCodecs();
 		Songs.waits.countDown();
 		ChoosingSong.opener = SongDecoder::open;
 	}
