@@ -45,6 +45,14 @@
 	<string name="wallpaper">Hintergrundbild</string>
 	<string name="save_battery">Akku sparen</string>
 	<string name="save_battery_summary">Bei niedrigem Akku oder im Energiesparmodus anhalten</string>
+	<string name="screensaver">Bildschirmschoner</string>
+	<string name="same_as_wallpaper">Wie das Hintergrundbild</string>
+	<string name="same_as_wallpaper_named">Wie das Hintergrundbild: %s</string>
+	<string name="turn_on_in_android">In Android einschalten</string>
+	<string name="screensaver_on">Ein</string>
+	<string name="screensaver_off">Aus</string>
+	<string name="screensaver_changed_since">%s, seitdem geändert</string>
+	<string name="cannot_set_screensaver">Bildschirmschoner nicht festgelegt: %s</string>
 	<string name="sort_by_last_modification">Nach letzter Änderung sortieren</string>
 	<string name="no_shader_selected">Kein Shader ausgewählt</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
@@ -1824,6 +1832,9 @@
 	<string name="said_song_long">%1$s ist länger als %2$s Minuten, länger darf eine Tondatei nicht sein</string>
 	<string name="said_song_no_sound">Dieses Handy findet keinen Ton in %1$s; nenne eine MP3-, M4A-, OGG-, WAV- oder FLAC-Datei</string>
 	<string name="said_song_no_codec">Dieses Handy kann %1$s nicht abspielen (%2$s); speichere es als MP3 oder M4A</string>
+	<string name="said_song_no_encoder">Dieses Handy kann kein Lied verkleinern; speichere es auf einem anderen Gerät als MP3 oder M4A</string>
+	<string name="said_song_breaks_off">Von %1$s sind nur %2$s von %3$s lesbar; die Datei ist abgeschnitten, oder ihr Speicher ist nicht mehr da</string>
+	<string name="said_song_not_smaller">Das Lied konnte nicht verkleinert werden; schließe andere Apps, die abspielen oder aufnehmen, und versuche es erneut</string>
 	<string name="said_decode_no_memory">%1$s kann nicht dekodiert werden, es passt nicht in den Speicher</string>
 	<string name="said_decode_failed_says">%1$s kann nicht dekodiert werden: %2$s</string>
 	<string name="said_not_an_image">%1$s kann nicht dekodiert werden, es ist kein PNG- oder JPEG-Bild</string>

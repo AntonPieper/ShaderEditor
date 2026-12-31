@@ -58,6 +58,12 @@ public class SongLoopTest {
 	// Robolectric's stays where it is.
 	@Implements(MediaExtractor.class)
 	public static class Extractor extends ShadowMediaExtractor {
+		// No frame has a time, so no length is counted.
+		@Implementation
+		protected long getSampleTime() {
+			return -1;
+		}
+
 		@Implementation
 		protected void seekTo(long micros, int mode) {
 			assertEquals(0, micros);

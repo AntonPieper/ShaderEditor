@@ -61,10 +61,10 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	private static final int SOUND_BITS = 192000;
 	// The pairs before the first that AAC gives back first: one block that
 	// the first overlaps with, and one the encoder looks ahead.
-	private static final int AAC_LEAD = 2 * 1024;
+	static final int AAC_LEAD = 2 * 1024;
 	private static final int TAIL_MILLIS = 100;
 	// What is left for the end of the file, and for everybody else.
-	private static final long SPACE = 32L << 20;
+	static final long SPACE = 32L << 20;
 
 	// From open() until the file is written. The view lets go of a film that
 	// ends, and Android's codecs know their callback only weakly: without
@@ -245,7 +245,8 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	private void openEncoders() throws IOException {
 		long time = System.currentTimeMillis();
 		Sharing.sweep(FilmFolder.films(context.getFilesDir()), time);
-		folder = FilmFolder.in(context.getFilesDir(), name, time);
+		folder = FilmFolder.in(context.getFilesDir(), name + ".mp4",
+				time);
 		folder.making().getParentFile().mkdirs();
 		if (space() < 2 * SPACE) {
 			throw new IOException("no space");
@@ -599,9 +600,13 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		} catch (RuntimeException e) {
 			return false;
 		}
+		return plays(folder.making());
+	}
+
+	static boolean plays(@NonNull File file) {
 		var extractor = new MediaExtractor();
 		try {
-			extractor.setDataSource(folder.making().getPath());
+			extractor.setDataSource(file.getPath());
 			return extractor.getTrackCount() > 0;
 		} catch (IOException e) {
 			return false;

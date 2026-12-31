@@ -35,7 +35,9 @@ public interface Song {
 		public static final Piece END = new Piece(new float[0], 1, 0);
 	}
 
-	// As the file says, 0 where it does not.
+	// How long it is, as the file says, 0 where it does not. An MP3 that
+	// does not is counted through, as Android only guesses by its first
+	// frame.
 	long micros();
 
 	// The next piece is one at micros or before it.
