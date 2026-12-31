@@ -97,6 +97,13 @@ public final class UpdatePicture {
 			}
 
 			@Override
+			public Read read(ProjectPath path, long limit) {
+				return texts.containsKey(path) || written.containsKey(path)
+						? ProjectFiles.super.read(path, limit)
+						: files.read(path, limit);
+			}
+
+			@Override
 			public byte[] head(ProjectPath path, int count) {
 				return texts.containsKey(path) || written.containsKey(path)
 						? ProjectFiles.super.head(path, count)

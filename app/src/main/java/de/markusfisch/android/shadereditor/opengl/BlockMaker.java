@@ -98,6 +98,11 @@ abstract class BlockMaker {
 		}
 	}
 
+	// Any thread. It begins at sample 0.
+	void restart() {
+		player.restart();
+	}
+
 	// Any thread. Only a sound that was built opens the loudspeaker.
 	synchronized void setAudible(boolean audible) {
 		this.audible = audible;

@@ -10,6 +10,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.hardware.Resampler;
 import de.markusfisch.android.shadereditor.hardware.Song;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -19,8 +20,8 @@ import de.markusfisch.android.shadereditor.project.Said;
 // has room, never the whole of it. A decoder that is late leaves a gap, and
 // the song goes on after it.
 final class SongMaker extends BlockMaker {
-	static final int MOST_BYTES = 15 << 20;
 	static final int MOST_MINUTES = 15;
+	private static final double MOST_MICROS = MOST_MINUTES * 60e6;
 	private static final int BLOCK = SoundPlayer.BLOCK;
 	// A decoder needs some of what is before a place to be right there.
 	private static final long BEFORE_MICROS = 100000;
@@ -59,6 +60,7 @@ final class SongMaker extends BlockMaker {
 	private long decoded;
 	// Whether the song began again and gave nothing yet.
 	private boolean empty;
+	private volatile boolean restarted;
 
 	SongMaker(@NonNull EngineHost host, @NonNull Runnable told,
 			@NonNull Consumer<SoundPlayer.Loss> silenced) {
@@ -83,20 +85,28 @@ final class SongMaker extends BlockMaker {
 		rest();
 	}
 
+	@Override
+	void restart() {
+		super.restart();
+		restarted = true;
+		player.wake();
+	}
+
 	// The same file is neither read nor begun anew, whatever else a build
 	// changed.
 	@Override
 	void take(@Nullable Offer offer) {
-		if (offer != null) {
-			var at = offer.picture().sound().song();
-			var file = offer.shader().preparation().files().get(at);
+		boolean anew = restarted;
+		restarted = false;
+		if (offer != null || anew && problem != null) {
+			var at = asked.picture().sound().song();
+			var file = asked.shader().preparation().files().get(at);
 			boolean same = at.equals(path) &&
 					Arrays.equals(head, file.bytes());
-			if (offer.restarts() || !same) {
+			if (offer != null && offer.restarts() || !same) {
 				player.restart();
 			}
-			// One whose decoder stopped is tried again.
-			if (!same || bytes == null && problem == null) {
+			if (!same || problem != null && !lasts(problem)) {
 				rest();
 				path = at;
 				head = file.bytes();
@@ -116,27 +126,28 @@ final class SongMaker extends BlockMaker {
 		}
 	}
 
+	// Whether the file itself is why. Anything else may be over: a storage
+	// that was gone, a decoder another app held.
+	private static boolean lasts(@NonNull Said problem) {
+		return switch (problem.kind()) {
+			case SONG_LARGE, SONG_LONG, SONG_NO_SOUND -> true;
+			default -> false;
+		};
+	}
+
 	private void read(@NonNull ProjectFiles.Content file) {
 		bytes = null;
 		micros = 0;
 		var all = file.all();
-		if (all instanceof ProjectFiles.Content content &&
-				content.bytes().length <= MOST_BYTES) {
+		if (all instanceof ProjectFiles.Content content) {
 			bytes = content.bytes();
 			problem = begin();
 			if (problem != null) {
 				rest();
 				bytes = null;
 			}
-		} else if (all instanceof ProjectFiles.Failed failed &&
-				!ProjectFiles.TOO_LARGE.equals(failed.said())) {
-			problem = Said.of(Said.Kind.NOT_READ_SAYS, path.toString(),
-					failed.said());
 		} else {
-			problem = all == null
-					? Said.of(Said.Kind.FILE_NOT_FOUND, path.toString())
-					: Said.of(Said.Kind.SONG_LARGE, path.toString(),
-							"" + (MOST_BYTES >> 20));
+			problem = FileKind.unreadSound(path, all);
 		}
 	}
 
@@ -150,15 +161,21 @@ final class SongMaker extends BlockMaker {
 					? Said.of(Said.Kind.SONG_NO_SOUND, path.toString())
 					: Said.of(Said.Kind.SONG_NO_CODEC, path.toString(),
 							e.codec);
+		} catch (IllegalStateException e) {
+			return Said.of(Said.Kind.NO_SOUND, String.valueOf(
+					e.getMessage()));
 		}
 		if (micros == 0) {
 			micros = song.micros();
 		}
 		due = -1;
-		return micros > MOST_MINUTES * 60e6
-				? Said.of(Said.Kind.SONG_LONG, path.toString(),
-						"" + MOST_MINUTES)
-				: null;
+		return micros > MOST_MICROS ? tooLong() : null;
+	}
+
+	@NonNull
+	private Said tooLong() {
+		return Said.of(Said.Kind.SONG_LONG, path.toString(),
+				"" + MOST_MINUTES);
 	}
 
 	private void rest() {
@@ -205,6 +222,7 @@ final class SongMaker extends BlockMaker {
 	private void stop(@NonNull Said why) {
 		rest();
 		bytes = null;
+		problem = why;
 		setReady(false);
 		silenced.accept(SoundPlayer.Loss.FAILED);
 		fail(List.of(atLine(ProjectDiagnostic.Severity.ERROR, why)));
@@ -233,6 +251,11 @@ final class SongMaker extends BlockMaker {
 			return true;
 		}
 		empty = false;
+		// Of a file that did not say how long it is.
+		if (piece.micros() > MOST_MICROS) {
+			stop(tooLong());
+			return false;
+		}
 		if (target >= 0) {
 			skip = Math.max(0, Math.round((target - piece.micros()) *
 					(piece.rate() / 1e6)));

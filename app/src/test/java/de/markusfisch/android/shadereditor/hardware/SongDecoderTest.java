@@ -6,14 +6,20 @@ import static org.junit.Assert.assertThrows;
 
 import android.app.Application;
 import android.media.AudioFormat;
+import android.media.MediaCodec;
 import android.media.MediaFormat;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.shadows.ShadowMediaCodec;
 import org.robolectric.shadows.ShadowMediaExtractor;
 import org.robolectric.shadows.util.DataSource;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -94,6 +100,100 @@ public class SongDecoderTest {
 		ShadowMediaExtractor.reset();
 		track("audio/raw", 2, 21, new byte[]{0, 0, 0x40, 0, 0, (byte) 0xe0});
 		assertEquals(List.of(.5f, -.25f), decode());
+	}
+
+	// Every number everything after it trusts.
+	@Test
+	public void aHeaderThatCannotBeIsRefused() {
+		for (int[] header : new int[][]{{-2, 2}, {0, 2}, {999, 2},
+				{0x7fffffff, 2}, {44100, 0}, {44100, -1}, {44100, 33},
+				{-1, 2}, {44100, -100}}) {
+			ShadowMediaExtractor.reset();
+			var format = new MediaFormat();
+			format.setString(MediaFormat.KEY_MIME, "audio/raw");
+			// A track that does not say it has neither.
+			if (header[0] != -1) {
+				format.setInteger(MediaFormat.KEY_SAMPLE_RATE, header[0]);
+			}
+			if (header[1] != -100) {
+				format.setInteger(MediaFormat.KEY_CHANNEL_COUNT, header[1]);
+			}
+			ShadowMediaExtractor.addTrack(DataSource.toDataSource(
+					(android.media.MediaDataSource) null), format,
+					new byte[4000]);
+			assertNull(assertThrows(Song.Unplayable.class,
+					() -> SongDecoder.open(new byte[1])).codec);
+		}
+	}
+
+	// Others hold what a decoder needs: that passes, and is no fault of the
+	// file.
+	@Test
+	public void aDecoderOthersHoldIsNotTheFilesFault() {
+		assertThrows(MediaCodec.CodecException.class,
+				() -> openWhere(MediaCodec.CodecException
+						.ERROR_INSUFFICIENT_RESOURCE));
+		assertEquals("audio/mpeg", assertThrows(Song.Unplayable.class,
+				() -> openWhere(-1)).codec);
+	}
+
+	private static void openWhere(int error) throws Exception {
+		ShadowMediaExtractor.reset();
+		ShadowMediaCodec.addDecoder("audio/mpeg",
+				new ShadowMediaCodec.CodecConfig(8192, 8192,
+						new ShadowMediaCodec.CodecConfig.Codec() {
+			@Override
+			public void process(ByteBuffer in, ByteBuffer out) {
+			}
+
+			@Override
+			public void onConfigured(MediaFormat format,
+					android.view.Surface surface,
+					android.media.MediaCrypto crypto, int flags) {
+				throw ReflectionHelpers.callConstructor(
+						MediaCodec.CodecException.class,
+						ReflectionHelpers.ClassParameter.from(int.class, error),
+						ReflectionHelpers.ClassParameter.from(int.class, 0),
+						ReflectionHelpers.ClassParameter.from(String.class,
+								"refused"));
+			}
+		}));
+		track("audio/mpeg", 2, AudioFormat.ENCODING_PCM_16BIT, new byte[8]);
+		SongDecoder.open(new byte[1]);
+	}
+
+	@Test
+	@Config(shadows = Silent.class)
+	public void aDecoderThatNeverAnswersIsAnError() throws Exception {
+		track("audio/raw", 2, AudioFormat.ENCODING_PCM_16BIT, new byte[8]);
+		var song = SongDecoder.open(new byte[1]);
+		song.seek(0);
+		// Ten seconds, each time it is begun.
+		for (int i = 0; i < 1000; ++i) {
+			assertNull(song.read());
+		}
+		song.seek(0);
+		for (int i = 0; i < 1000; ++i) {
+			assertNull(song.read());
+		}
+		assertThrows(IllegalStateException.class, song::read);
+		song.close();
+	}
+
+	@Implements(MediaCodec.class)
+	public static class Silent extends ShadowMediaCodec {
+		@Implementation
+		@Override
+		protected int native_dequeueOutputBuffer(MediaCodec.BufferInfo info,
+				long micros) {
+			return MediaCodec.INFO_TRY_AGAIN_LATER;
+		}
+	}
+
+	@After
+	public void reset() {
+		ShadowMediaCodec.clearCodecs();
+		ShadowMediaExtractor.reset();
 	}
 
 	@Test

@@ -34,6 +34,13 @@ final class FilesOver implements ProjectFiles {
 	}
 
 	@Override
+	public Read read(ProjectPath path, long limit) {
+		return paths.contains(path)
+				? ProjectFiles.super.read(path, limit)
+				: below.read(path, limit);
+	}
+
+	@Override
 	public byte[] head(ProjectPath path, int count) {
 		return paths.contains(path)
 				? ProjectFiles.super.head(path, count)

@@ -314,7 +314,7 @@ public final class WallpaperSnapshots {
 				ProjectFiles.Read all = content.all();
 				if (!(all instanceof ProjectFiles.Content whole)) {
 					delete(folder);
-					return CapturedFiles.said(used.path(), all);
+					return FileKind.unreadSound(used.path(), all);
 				}
 				content = whole;
 			}

@@ -20,6 +20,12 @@ public final class SongDecoder implements Song {
 	private static final String PCM_ENCODING = "pcm-encoding";
 	private static final int PCM_24 = 21;
 	private static final int PCM_32 = 22;
+	// What a header may say: past it, it is not to be believed.
+	private static final int LEAST_RATE = 1000;
+	private static final int MOST_RATE = 384000;
+	private static final int MOST_CHANNELS = 32;
+	// Ten seconds in which it gives nothing at all.
+	private static final int MOST_WAITS = 1000;
 
 	private final MediaExtractor extractor = new MediaExtractor();
 	private final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
@@ -32,6 +38,10 @@ public final class SongDecoder implements Song {
 	// Whether the codec has any of the song, and all of it.
 	private boolean begun;
 	private boolean fed;
+	// Whether it has given all of it: the last samples may come with that
+	// news.
+	private boolean over;
+	private int waits;
 	// Whether it has told its format: before that a flush may lose what it
 	// was configured with.
 	private boolean flushes;
@@ -55,11 +65,37 @@ public final class SongDecoder implements Song {
 	}
 
 	private void begin(@NonNull byte[] file) throws Unplayable {
+		String type;
 		try {
 			extractor.setDataSource(new Bytes(file));
-		} catch (IOException e) {
+			type = select();
+		} catch (IOException | IllegalArgumentException |
+				IllegalStateException e) {
 			throw new Unplayable(null, e);
 		}
+		if (type == null) {
+			throw new Unplayable(null, null);
+		}
+		try {
+			codec = MediaCodec.createDecoderByType(type);
+			start();
+		} catch (MediaCodec.CodecException e) {
+			int code = e.getErrorCode();
+			// Others hold what it needs: no fault of the file.
+			if (code == MediaCodec.CodecException.ERROR_INSUFFICIENT_RESOURCE ||
+					code == MediaCodec.CodecException.ERROR_RECLAIMED) {
+				throw e;
+			}
+			throw new Unplayable(type, e);
+		} catch (IOException | IllegalArgumentException |
+				IllegalStateException e) {
+			throw new Unplayable(type, e);
+		}
+	}
+
+	// The type of its first sound, or null.
+	@Nullable
+	private String select() {
 		for (int i = 0; i < extractor.getTrackCount(); ++i) {
 			var format = extractor.getTrackFormat(i);
 			var type = format.getString(MediaFormat.KEY_MIME);
@@ -72,17 +108,10 @@ public final class SongDecoder implements Song {
 					? format.getLong(MediaFormat.KEY_DURATION) : 0;
 			readFormat(format);
 			extractor.selectTrack(i);
-			try {
-				track = format;
-				codec = MediaCodec.createDecoderByType(type);
-				start();
-			} catch (IOException | IllegalArgumentException |
-					IllegalStateException e) {
-				throw new Unplayable(type, e);
-			}
-			return;
+			track = format;
+			return type;
 		}
-		throw new Unplayable(null, null);
+		return null;
 	}
 
 	private void start() {
@@ -90,10 +119,18 @@ public final class SongDecoder implements Song {
 		codec.start();
 	}
 
-	// What the decoder gives may differ from what the file says.
+	// What the decoder gives may differ from what the file says. Everything
+	// after this trusts these numbers.
 	private void readFormat(@NonNull MediaFormat format) {
-		rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE);
-		channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+		rate = format.containsKey(MediaFormat.KEY_SAMPLE_RATE)
+				? format.getInteger(MediaFormat.KEY_SAMPLE_RATE) : 0;
+		channels = format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)
+				? format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) : 0;
+		if (rate < LEAST_RATE || rate > MOST_RATE ||
+				channels < 1 || channels > MOST_CHANNELS) {
+			throw new IllegalStateException(rate + " Hz, " + channels +
+					" channels");
+		}
 		encoding = format.containsKey(PCM_ENCODING)
 				? format.getInteger(PCM_ENCODING)
 				: AudioFormat.ENCODING_PCM_16BIT;
@@ -113,12 +150,16 @@ public final class SongDecoder implements Song {
 			codec.stop();
 			start();
 		}
-		begun = fed = false;
+		begun = fed = over = false;
+		waits = 0;
 	}
 
 	@Nullable
 	@Override
 	public Piece read() {
+		if (over) {
+			return Piece.END;
+		}
 		feed();
 		int index = codec.dequeueOutputBuffer(info, WAIT_MICROS);
 		if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
@@ -126,14 +167,18 @@ public final class SongDecoder implements Song {
 			flushes = true;
 		}
 		if (index < 0) {
+			if (++waits > MOST_WAITS) {
+				throw new IllegalStateException("the decoder does not answer");
+			}
 			return null;
 		}
+		waits = 0;
 		var pairs = pairs(codec.getOutputBuffer(index));
 		codec.releaseOutputBuffer(index, false);
+		over = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
 		return pairs.length > 0
 				? new Piece(pairs, rate, info.presentationTimeUs)
-				: (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
-				? Piece.END : null;
+				: over ? Piece.END : null;
 	}
 
 	private void feed() {
