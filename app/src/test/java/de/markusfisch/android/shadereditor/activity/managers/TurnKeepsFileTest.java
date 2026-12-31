@@ -505,6 +505,9 @@ public class TurnKeepsFileTest {
 		Bundle saved = new Bundle();
 		screen.pause().stop().saveInstanceState(saved).destroy();
 		work();
+		// The process ends: a new one does not know which project is the
+		// library.
+		Screens.forgetProjects();
 		assertTrue(new File(broken, "notes.glsl").delete());
 		assertTrue(new File(folder, "other.frag").setLastModified(
 				System.currentTimeMillis() + 60_000));
