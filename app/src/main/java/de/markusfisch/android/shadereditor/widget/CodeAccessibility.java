@@ -43,8 +43,11 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 					AccessibilityNodeInfo.MOVEMENT_GRANULARITY_PAGE;
 	// At most this much of a selection is said.
 	private static final int SAID_CHARS = 200;
-	// The actions of the fixes of the caret's line, in their order.
-	private static final int[] FIXES = {R.id.row_fix, R.id.row_fix_2};
+	// The actions of the fixes of the caret's line, in their order: an id of
+	// its own for each of CodeView.MAX_FIXES, as a service wants ids of
+	// resources (ChannelRowTest holds the two to each other).
+	private static final int[] FIXES = {R.id.row_fix, R.id.row_fix_2,
+			R.id.row_fix_3};
 
 	private final CodeView view;
 	private final Motion motion = new Motion();

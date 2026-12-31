@@ -63,6 +63,14 @@ public record Act(@NonNull CharSequence title, @DrawableRes int icon,
 				R.drawable.kind_library, run);
 	}
 
+	/** Go on with what waits, a merge with the own library or an update. */
+	@NonNull
+	static Act goOn(@NonNull Context context, boolean merge,
+			@NonNull Runnable run) {
+		return new Act(context.getString(merge ? R.string.library_merge_go_on
+				: R.string.library_go_on), R.drawable.kind_library, run);
+	}
+
 	@NonNull
 	static Act delete(@NonNull Context context, @NonNull Runnable run) {
 		return new Act(context.getString(R.string.nav_delete),

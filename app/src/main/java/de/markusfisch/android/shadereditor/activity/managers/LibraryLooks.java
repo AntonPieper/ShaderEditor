@@ -9,13 +9,11 @@ import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -81,9 +79,10 @@ public final class LibraryLooks {
 	private OpenProject ranProject;
 	private int ranGiven;
 	// The shaders with a picture from before another value was chosen for a
-	// control. Told on the GL thread too.
-	private final Set<Adjusting.Shader> tuned =
-			Collections.synchronizedSet(new HashSet<>());
+	// control, until a picture is there: a request on the way may be dropped
+	// for a newer run. Told on the GL thread too. It outlives the screen: a
+	// turn drops the request like any newer run.
+	private final ConcurrentMap<Adjusting.Shader, Object> tuned;
 	// Asks for the picture of what runs, while storage has not said yet
 	// whether there is one.
 	@Nullable
@@ -121,10 +120,14 @@ public final class LibraryLooks {
 	 * @param pictured called with a picture kept for a file, which is
 	 *                 all a list needs to show it: nothing is read again
 	 * @param told     called with why something could not be kept
+	 * @param tuned    the pictures owed to a tuned control, of the
+	 *                 screen before if there was one
 	 */
 	public LibraryLooks(@NonNull Context context, @NonNull Projects projects,
 			@NonNull ShaderViewManager view, @NonNull Runnable kept,
-			@NonNull Pictured pictured, @NonNull Consumer<Said> told) {
+			@NonNull Pictured pictured, @NonNull Consumer<Said> told,
+			@NonNull ConcurrentMap<Adjusting.Shader, Object> tuned) {
+		this.tuned = tuned;
 		this.context = context.getApplicationContext();
 		this.projects = projects;
 		this.view = view;
@@ -311,7 +314,7 @@ public final class LibraryLooks {
 	 * numbers, though its text is the same, so its picture is an old one.
 	 */
 	public void tuned(@NonNull Adjusting.Shader shader) {
-		tuned.add(shader);
+		tuned.put(shader, new Object());
 	}
 
 	/**
@@ -330,7 +333,7 @@ public final class LibraryLooks {
 
 	private boolean isTuned(@Nullable String key, @Nullable ProjectPath path) {
 		return key != null && path != null &&
-				tuned.contains(new Adjusting.Shader(key, path));
+				tuned.containsKey(new Adjusting.Shader(key, path));
 	}
 
 	// What a picture of what is on screen would be of, or null where none is
@@ -636,15 +639,15 @@ public final class LibraryLooks {
 	// the main thread does anything else.
 	private void capture(@NonNull String key, @NonNull ProjectPath path,
 			@Nullable ProjectPath file, @Nullable String revision) {
-		// Owed until one is taken: none is while nothing draws.
 		Adjusting.Shader shader = new Adjusting.Shader(key, path);
-		boolean owed = file == null && tuned.remove(shader);
+		Object owed = file == null ? tuned.get(shader) : null;
 		view.requestThumbnail(file, png -> {
 			if (png == null) {
-				if (owed) {
-					tuned.add(shader);
-				}
 				return;
+			}
+			// Not where another value was chosen meanwhile.
+			if (owed != null) {
+				tuned.remove(shader, owed);
 			}
 			projects.setPreview(key, path, revision, png, problem -> {
 				tell(problem);

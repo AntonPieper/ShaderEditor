@@ -1110,7 +1110,6 @@ public final class Library {
 		Said of(ProjectPath path);
 	}
 
-	// A name another writer took meanwhile is passed over.
 	// What is written depends on the name it gets.
 	private interface Bytes {
 		byte[] of(ProjectPath path);
@@ -1127,6 +1126,7 @@ public final class Library {
 				: joined.getBytes(StandardCharsets.UTF_8);
 	}
 
+	// A name another writer took meanwhile is passed over.
 	private static Created write(ProjectStore files, String stem,
 			Bytes bytes, Dress dress) {
 		ProjectStore.Listing listing = files.list(null);

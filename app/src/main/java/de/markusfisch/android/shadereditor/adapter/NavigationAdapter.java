@@ -1194,7 +1194,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			chevron.setVisibility(heading ? View.GONE : View.VISIBLE);
 			ViewCompat.setAccessibilityHeading(itemView, heading);
 			if (heading) {
-				ViewCompat.setPointerIcon(itemView, null);
+				Mouse.offTile(itemView);
 			} else {
 				Mouse.onTile(itemView);
 			}
