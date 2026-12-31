@@ -151,13 +151,6 @@ public class ExamplesTest {
 				for (String name : files) {
 					byte[] bytes = Files.readAllBytes(
 							new File(library, name).toPath());
-					if (shader.toString().endsWith("Tunnel/main.frag") &&
-							name.equals("fft.frag")) {
-						// It listens to what the phone plays.
-						bytes = text(new File(library, name)).replace(
-								"LISTEN_TO = 0;", "LISTEN_TO = 1;")
-								.getBytes(StandardCharsets.UTF_8);
-					}
 					assertArrayEquals(copy + "/" + name, bytes,
 							Files.readAllBytes(new File(copy, name)
 									.toPath()));
@@ -175,16 +168,173 @@ public class ExamplesTest {
 		}
 	}
 
-	// The passes of the shader's own sound differ in the source only.
+	// The passes of each source differ in the source only, and so do the
+	// names a shader calls.
 	@Test
-	public void theSoundsSpectrumIsTheMicrophones() throws IOException {
+	public void everySourceOfSpectrumIsAsTheMicrophone() throws IOException {
 		File spectrum = new File(folder().getParentFile(),
 				"libraries/spectrum");
-		String notes = text(new File(spectrum, "notes.frag"));
-		String sound = text(new File(spectrum, "notes-sound.frag"));
-		assertEquals(notes.replace("\"fft.frag\"", "\"fft-sound.frag\"")
-				.replaceAll("(?m)^///.*\n", ""),
-				sound.replaceAll("(?m)^///.*\n", ""));
+		for (String source : new String[]{"playback", "sound"}) {
+			String word = source.equals("sound") ? "rawSound" : "rawPlayback";
+			for (String pass : new String[]{"fft", "notes", "beat"}) {
+				assertEquals(uncommented(new File(spectrum, pass + ".frag"))
+								.replace(".frag\"", "-" + source + ".frag\"")
+								.replace("rawMicrophone", word),
+						uncommented(new File(spectrum,
+								pass + "-" + source + ".frag")));
+			}
+			String code = text(new File(spectrum, source + ".glsl"));
+			assertTrue(code, code.contains(source + "NoteAt(float x)") &&
+					code.contains(source + "BeatNow()"));
+		}
+	}
+
+	private static String uncommented(File file) throws IOException {
+		return text(file).replaceAll("(?m)^//.*\n", "");
+	}
+
+	// Alone or side by side, in either language: what is included is read,
+	// and no other source.
+	@Test
+	public void aShaderReadsTheSourcesItIncludesAndNoOther()
+			throws IOException {
+		File project = withSpectrum();
+		Files.write(new File(project, "Song.frag").toPath(),
+				"void main() { gl_FragColor = vec4(0.0); }\n"
+						.getBytes(StandardCharsets.UTF_8));
+		String[] words = {"rawMicrophone", "rawPlayback", "rawSound"};
+		String[] files = {"spectrum", "playback", "sound"};
+		for (int some = 1; some < 8; ++some) {
+			for (boolean es3 : new boolean[]{false, true}) {
+				StringBuilder source = new StringBuilder(es3
+						? "#version 300 es\nprecision mediump float;\n" +
+								"out vec4 color;\n"
+						: "precision mediump float;\n");
+				StringBuilder sum = new StringBuilder("vec4(0.0)");
+				Set<String> wanted = new HashSet<>();
+				for (int i = 0; i < 3; ++i) {
+					if ((some & 1 << i) != 0) {
+						source.append("#include <spectrum/")
+								.append(files[i]).append(".glsl>\n");
+						sum.append(HEARD[i]);
+						wanted.add(words[i]);
+					}
+				}
+				if (wanted.contains("rawSound")) {
+					source.append("#pragma se sound \"Song.frag\"\n");
+				}
+				source.append("void main() { ").append(es3 ? "color"
+						: "gl_FragColor").append(" = ").append(sum)
+						.append("; }\n");
+				Files.write(new File(project, "main.frag").toPath(),
+						source.toString().getBytes(StandardCharsets.UTF_8));
+				Preparation preparation = Preparation.prepare(
+						new DirectoryProjectFiles(project),
+						ProjectPath.of("main.frag"), ProjectLimits.DEFAULT,
+						BuiltinNames.ALL);
+				assertEquals(source.toString(), List.of(),
+						preparation.diagnostics());
+				Set<String> read = new HashSet<>();
+				for (RenderPlan.Pass pass : preparation.plan().passes()) {
+					for (RenderPlan.Input input : pass.inputs()) {
+						if (input.source().word() != null) {
+							read.add(input.source().word());
+						}
+					}
+				}
+				assertEquals(source.toString(), wanted, read);
+				// Three passes a source, and the picture.
+				assertEquals(source.toString(), 3 * wanted.size() + 1,
+						preparation.plan().passes().size());
+			}
+		}
+	}
+
+	private static final String[] HEARD = {
+			" + noteAt(0.5) + beatNow()",
+			" + playbackNoteAt(0.5) + playbackBeatNow()",
+			" + soundNoteAt(0.5) + soundBeatNow()"};
+
+	// Through a pass, and an include of an include: none is drawn twice.
+	@Test
+	public void sourcesIncludedInSeveralFilesAreDrawnOnce()
+			throws IOException {
+		for (boolean es3 : new boolean[]{false, true}) {
+			File project = withSpectrum();
+			String head = es3 ? "#version 300 es\n" +
+					"precision mediump float;\nout vec4 color;\n"
+					: "precision mediump float;\n";
+			String out = es3 ? "color" : "gl_FragColor";
+			assertTrue(new File(project, "deep").mkdirs());
+			String[][] files = {
+					{"Song.frag", "void main() { gl_FragColor = vec4(0.0); }\n"},
+					{"deep/b.glsl", "#include <spectrum/playback.glsl>\n" +
+							"#include <spectrum/sound.glsl>\n"},
+					{"deep/a.glsl", "#include \"b.glsl\"\nvec4 both() { " +
+							"return playbackBeatNow() + soundNoteAt(0.1); }\n"},
+					{"Pass.frag", head + "#pragma se pass size=64x64\n" +
+							"#include \"deep/a.glsl\"\n" +
+							"#include <spectrum/spectrum.glsl>\n" +
+							"void main() { " + out +
+							" = both() + noteAt(0.2); }\n"},
+					{"main.frag", head + "#pragma se sound \"Song.frag\"\n" +
+							"#pragma se input \"Pass.frag\"\n" +
+							"uniform sampler2D pic;\n" +
+							"#include <spectrum/playback.glsl>\n" +
+							"void main() { " + out +
+							" = playbackNoteAt(0.3) + " +
+							(es3 ? "texture" : "texture2D") +
+							"(pic, vec2(0.5)); }\n"}};
+			for (String[] file : files) {
+				Files.write(new File(project, file[0]).toPath(),
+						file[1].getBytes(StandardCharsets.UTF_8));
+			}
+			Preparation preparation = Preparation.prepare(
+					new DirectoryProjectFiles(project),
+					ProjectPath.of("main.frag"), ProjectLimits.DEFAULT,
+					BuiltinNames.ALL);
+			assertEquals(List.of(), preparation.diagnostics());
+			// Three of each source, Pass and the picture.
+			assertEquals(11, preparation.plan().passes().size());
+		}
+	}
+
+	// A project with a copy of spectrum and what it needs.
+	private File withSpectrum() throws IOException {
+		File project = temp.newFolder();
+		for (String name : new String[]{"spectrum", "fft"}) {
+			File lib = new File(project, "lib/" + name);
+			assertTrue(lib.mkdirs());
+			for (File file : new File(folder().getParentFile(),
+					"libraries/" + name).listFiles(file -> file.isFile() &&
+					!file.getName().endsWith(".json") &&
+					!file.getName().equals("main.frag"))) {
+				Files.copy(file.toPath(),
+						new File(lib, file.getName()).toPath());
+			}
+		}
+		return project;
+	}
+
+	// Each starts as it did, by what it includes.
+	@Test
+	public void tunnelHearsThePhoneAndSpectrogramTheMicrophone() {
+		for (String[] example : new String[][]{
+				{"Tunnel", "rawPlayback"}, {"Spectrogram", "rawMicrophone"}}) {
+			Preparation preparation = Preparation.prepare(
+					new DirectoryProjectFiles(folder()), ProjectPath.of(
+							"Touch & tilt/" + example[0] + "/main.frag"),
+					ProjectLimits.DEFAULT, BuiltinNames.ALL);
+			Set<String> read = new HashSet<>();
+			for (RenderPlan.Pass pass : preparation.plan().passes()) {
+				for (RenderPlan.Input input : pass.inputs()) {
+					if (input.source().word() != null) {
+						read.add(input.source().word());
+					}
+				}
+			}
+			assertEquals(example[0], Set.of(example[1]), read);
+		}
 	}
 
 	// A library's own main.frag builds, and what it needs lies in its lib/
@@ -239,6 +389,8 @@ public class ExamplesTest {
 			files.addAll(Arrays.asList(code));
 		}
 		StringBuilder examples = new StringBuilder();
+		// Its sources, which no example reads all, are read above.
+		examples.append(String.join("\n", HEARD));
 		for (ProjectPath shader : shaders()) {
 			// With the passes and the code beside it.
 			for (File part : new File(folder(), shader.toString())

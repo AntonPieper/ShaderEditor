@@ -240,6 +240,7 @@ public final class SaidWords {
 			case ADD_TO_SHADER -> R.string.said_add_to_shader;
 			case LIBRARY_OWN_FILE -> R.string.said_library_own_file;
 			case COPY_LACKS -> R.string.said_copy_lacks;
+			case COPY_OLDER -> R.string.said_copy_older;
 			case INCLUDE_CANNOT_SAY -> R.string.said_include_cannot_say;
 			case NEEDS_ADDED -> R.string.said_needs_added;
 			case NEEDS_FIRST -> R.string.said_needs_first;

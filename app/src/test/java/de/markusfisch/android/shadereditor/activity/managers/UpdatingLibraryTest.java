@@ -1383,7 +1383,7 @@ public class UpdatingLibraryTest {
 			}
 		}
 		disk.write(manifest.toString(), "{\"libraries\": {\"spectrum\": " +
-				"\"shadereditor/spectrum@4\", \"fft\": " +
+				"\"shadereditor/spectrum@5\", \"fft\": " +
 				"\"shadereditor/fft@1\"}}\n");
 		ProjectPath spectrum = ProjectPath.of("Sunset/lib/spectrum");
 		updating.compare("key", spectrum, asker);

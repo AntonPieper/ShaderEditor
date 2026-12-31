@@ -1664,6 +1664,7 @@ public class SoundMakerTest {
 		untilTapped(engine::drawFrame);
 		for (String room : List.of(MICROPHONE,
 				"uniform sampler2D rawPlayback;",
+				lines(MICROPHONE, "uniform sampler2D rawPlayback;"),
 				lines("#pragma se input rawMicrophone filter=nearest",
 						"uniform sampler2D heard;"),
 				"uniform float micAmplitude;",
@@ -1674,11 +1675,17 @@ public class SoundMakerTest {
 			letRoomIn(engine, hears("", room), room);
 			untilHeat(engine);
 			assertTapHearsNothing(engine);
+			assertEquals(room, (room.contains("rawPlayback")
+					? ShaderEngine.HEARS_PLAYBACK : 0) |
+					(room.equals("uniform sampler2D rawPlayback;")
+							? 0 : ShaderEngine.HEARS_MICROPHONE),
+					engine.withheldSound());
 			readsRoom = texture -> false;
 			engine.setPlan(hears("", "uniform float time;"), 1f, "clean",
 					null);
 			frames(engine, 5);
 			assertEquals(room, 48000, sound.tapRate());
+			assertEquals(room, 0, engine.withheldSound());
 			loud.drainPermits();
 			untilTapped(engine::drawFrame);
 		}

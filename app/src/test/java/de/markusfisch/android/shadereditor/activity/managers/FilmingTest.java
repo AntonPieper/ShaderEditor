@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.film.Film;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -49,7 +50,7 @@ public class FilmingTest {
 	private Filming filming;
 	private View dot;
 	private TextView hint;
-	private boolean withheld;
+	private int withheld;
 	private int heldAtStart;
 
 	@Before
@@ -78,7 +79,7 @@ public class FilmingTest {
 			}
 
 			@Override
-			public boolean withholdsSound() {
+			public int withheldSound() {
 				return withheld;
 			}
 		});
@@ -311,7 +312,7 @@ public class FilmingTest {
 
 	@Test
 	public void aFilmThatMustBeSilentSaysWhy() {
-		withheld = true;
+		withheld = ShaderEngine.HEARS_MICROPHONE;
 		filming.start("a");
 		films.get(0).onBegun();
 		assertHint(R.string.film_hint, R.string.film_silent);
@@ -320,6 +321,16 @@ public class FilmingTest {
 		filming.start("b");
 		films.get(1).onBegun();
 		assertHint(R.string.film_silent);
+		filming.end();
+		withheld = ShaderEngine.HEARS_PLAYBACK;
+		filming.start("c");
+		films.get(2).onBegun();
+		assertHint(R.string.film_silent_playback);
+		filming.end();
+		withheld |= ShaderEngine.HEARS_MICROPHONE;
+		filming.start("d");
+		films.get(3).onBegun();
+		assertHint(R.string.film_silent_both);
 	}
 
 	@Test

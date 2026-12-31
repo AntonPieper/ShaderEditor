@@ -918,7 +918,7 @@
 	<string name="passes_reads">Читает</string>
 	<string name="passes_microphone">Микрофон</string>
 	<string name="passes_playback">Воспроизведение</string>
-	<string name="playback_why">Этот шейдер показывает то, что воспроизводит телефон. Для этого Android спрашивает разрешение на микрофон; микрофон не используется и ничего не записывается.</string>
+	<string name="playback_why">Этот шейдер читает то, что воспроизводит телефон. Для этого Android спрашивает разрешение на микрофон: оно одно на оба источника; чтобы читать то, что играет телефон, микрофон не нужен, и ничего не записывается.</string>
 	<string name="passes_sound">Звук</string>
 	<string name="sound_new">Новый звук</string>
 	<string name="sound_open">Открыть звук</string>
@@ -929,6 +929,8 @@
 	<string name="microphone_notes_rationale">Громкость каждой ноты, от низких к высоким, из библиотеки spectrum</string>
 	<string name="microphone_samples">Отсчёты</string>
 	<string name="microphone_samples_rationale">Последние 2048 отсчётов звука, как они есть</string>
+	<string name="playback_notes_rationale">Громкость каждой ноты того, что играет телефон, из любого приложения, от низких к высоким, из библиотеки spectrum</string>
+	<string name="playback_samples_rationale">Последние 2048 отсчётов того, что играет телефон, из любого приложения, как они есть</string>
 	<string name="passes_read_by">Кто читает</string>
 	<string name="passes_itself_last">себя, прошлый кадр</string>
 	<string name="passes_last_chip">%1$s, прошлый кадр</string>
@@ -1315,6 +1317,7 @@
 	<string name="library_versions">автор: %1$s · версия %2$d → версия %3$d</string>
 	<string name="library_base_unknown">Нельзя определить, что вы изменили после версии %1$d: это не будет перенесено</string>
 	<string name="library_news_drag">drag теперь приносит свой проход: достаточно include и dragged(). Ваша строка input по-прежнему работает. Свой проход подключает drag/read.glsl.</string>
+	<string name="library_news_spectrum">В spectrum теперь у каждого источника своё имя, а «Listen to» в «Настроить» больше нет: noteAt(), beatNow(), notes.frag и beat.frag слушают микрофон. Если этот шейдер слушал то, что играет телефон, подключите spectrum/playback.glsl и пишите playbackNoteAt() и playbackBeatNow() или читайте notes-playback.frag и beat-playback.frag. Ваш LISTEN_TO в fft.frag больше ни на что не влияет, даже если его оставить.</string>
 	<string name="library_look_update">Проверить обновление</string>
 	<string name="library_update">Обновить %1$s</string>
 	<string name="library_update_now">Обновить</string>
@@ -1427,6 +1430,8 @@
 	<string name="film_hint">Чтобы закончить, коснитесь красной точки; не более 30 секунд</string>
 	<string name="film_no_space">В памяти слишком мало места для видео</string>
 	<string name="film_silent">Видео без звука: в нём мог бы быть слышен микрофон</string>
+	<string name="film_silent_playback">Видео без звука: в нём могло бы быть слышно то, что играют другие приложения</string>
+	<string name="film_silent_both">Видео без звука: в нём могли бы быть слышны микрофон или то, что играют другие приложения</string>
 	<string name="film_too_short">Видео слишком короткое: меньше секунды</string>
 	<string name="full_screen_foot_hint">Касайтесь картинки. «Назад» вернёт эту панель.</string>
 	<plurals name="bar_warnings">
@@ -1658,6 +1663,7 @@
 	<string name="said_add_to_shader">добавьте %1$s в шейдер, который использует этот файл</string>
 	<string name="said_library_own_file">%1$s — файл самой этой библиотеки; добавьте её в другой шейдер</string>
 	<string name="said_copy_lacks">%1$s отсутствует; lib/%2$s осталась как есть; переименуйте lib/%2$s и добавьте библиотеку снова</string>
+	<string name="said_copy_older">%1$s отсутствует: lib/%2$s версии %3$s; нажмите «Проверить обновление» в папке lib/%2$s и добавьте снова</string>
 	<string name="said_include_cannot_say">include не может назвать «%1$s»; переименуйте</string>
 	<string name="said_needs_added">%1$s требует %2$s. Откройте %1$s, добавьте туда %2$s, затем добавьте %1$s</string>
 	<string name="said_needs_first">%1$s требует %2$s. Откройте %3$s и сначала добавьте туда %2$s</string>
