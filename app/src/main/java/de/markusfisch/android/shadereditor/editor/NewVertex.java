@@ -83,6 +83,19 @@ public final class NewVertex {
 						SourceText.decode(content.bytes())))) : 300;
 	}
 
+	/**
+	 * The pass beside the vertex shader path whose version is older than GL
+	 * links with one, or null.
+	 */
+	public static ProjectPath olderPass(ProjectPath path, ProjectFiles files) {
+		ProjectPath pass = there(ShaderLanguage.passOf(path.toString()),
+				files);
+		return pass != null &&
+				files.read(pass) instanceof ProjectFiles.Content content &&
+				version(SourceText.lines(SourceText.decode(
+						content.bytes()))) < 300 ? pass : null;
+	}
+
 	private static ProjectPath there(String name, ProjectFiles files) {
 		ProjectParseResult<ProjectPath> parsed = name != null
 				? ProjectPath.parse(name) : null;
