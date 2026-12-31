@@ -151,6 +151,8 @@ final class PassGraph {
 	int step;
 	/** What makes its sound, which is no pass of the picture, or null. */
 	Node sound;
+	/** The file that is its sound, or null: a shader makes it, or none. */
+	ProjectPath song;
 
 	private final Map<ProjectPath, Node> byPath = new HashMap<>();
 	// The files inputs name that are pictures, by their bytes.
@@ -910,7 +912,15 @@ final class PassGraph {
 		}
 	}
 
-	// The shader se sound names in the file that runs: its inputs are
+	// Of a file that is neither a sound nor a shader that makes one: by its
+	// name it was meant as a sound, else shader is said.
+	private static Said noSound(ProjectPath file, Said shader) {
+		return ShaderLanguage.isSoundName(file.getFileName())
+				? Said.of(Said.Kind.SONG_NO_SOUND, file.toString())
+				: shader;
+	}
+
+	// The file se sound names in the one that runs. Of a shader, the inputs are
 	// pictures, texts, its own block before and passes of the picture, which
 	// are drawn for it where nothing else reads them. A pass that another reads
 	// keeps its own line for when it runs itself.
@@ -924,12 +934,16 @@ final class PassGraph {
 		}
 		ProjectPath file = from.path();
 		Node node = new Node(file);
-		ProjectFiles.Read read = files.read(file);
+		ProjectFiles.Read read = files.readSound(file);
 		Said problem = null;
 		if (!(read instanceof ProjectFiles.Content content)) {
 			problem = CapturedFiles.said(file, read);
-		} else if (FileKind.of(content.bytes()) != FileKind.TEXT) {
-			problem = Said.of(Said.Kind.NOT_SOUND_SHADER, file.toString());
+		} else if (FileKind.isSound(content.bytes())) {
+			song = file;
+			return;
+		} else if (FileKind.picture(content.bytes()) != null) {
+			problem = noSound(file, Said.of(Said.Kind.NOT_SOUND_SHADER,
+					file.toString()));
 		} else {
 			problem = node.language.refusal(file);
 		}
@@ -956,8 +970,9 @@ final class PassGraph {
 		}
 		if (!node.source.entryPoint() &&
 				!hasError(node.source.diagnostics())) {
-			error(from.file(), from.line(), Said.of(Said.Kind.MAKES_NO_SOUND,
-					file.toString(), node.language.entryPoint()));
+			error(from.file(), from.line(), noSound(file, Said.of(
+					Said.Kind.MAKES_NO_SOUND, file.toString(),
+					node.language.entryPoint())));
 		}
 		HostDirectives.Reference own = node.source.sound();
 		// Whatever else the file is, as the sound it has none.

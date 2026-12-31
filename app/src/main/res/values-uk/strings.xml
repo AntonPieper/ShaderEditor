@@ -1878,6 +1878,10 @@
 	<string name="said_sound_needs_half">потрібен OpenGL ES 3.0 і пристрій, що малює в half-float-текстури</string>
 	<string name="said_no_sound">Немає звуку: %1$s</string>
 	<string name="said_sound_stopped">Звук зупинився: %1$s</string>
+	<string name="said_song_large">%1$s більший за %2$s МБ, а звуковий файл не може бути більшим</string>
+	<string name="said_song_long">%1$s довший за %2$s хвилин, а звуковий файл не може бути довшим</string>
+	<string name="said_song_no_sound">Цей телефон не знаходить звуку в %1$s; назвіть файл MP3, M4A, OGG, WAV або FLAC</string>
+	<string name="said_song_no_codec">Цей телефон не може відтворити %1$s (%2$s); збережіть його як MP3 або M4A</string>
 	<string name="said_decode_no_memory">Не вдається декодувати %1$s: не вміщається в пам’ять</string>
 	<string name="said_decode_failed_says">Не вдається декодувати %1$s: %2$s</string>
 	<string name="said_not_an_image">Не вдається декодувати %1$s: це не PNG і не JPEG</string>

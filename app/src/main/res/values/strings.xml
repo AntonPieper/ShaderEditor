@@ -1797,6 +1797,10 @@
 	<string name="said_sound_needs_half">it needs OpenGL ES 3.0 and a device that draws into half-float textures</string>
 	<string name="said_no_sound">No sound: %1$s</string>
 	<string name="said_sound_stopped">The sound stopped: %1$s</string>
+	<string name="said_song_large">%1$s is larger than %2$s MB, which is the most a sound file may have</string>
+	<string name="said_song_long">%1$s is longer than %2$s minutes, which is the most a sound file may last</string>
+	<string name="said_song_no_sound">This phone finds no sound in %1$s; name an MP3, M4A, OGG, WAV or FLAC file</string>
+	<string name="said_song_no_codec">This phone cannot play %1$s (%2$s); save it as MP3 or M4A</string>
 	<string name="said_decode_no_memory">Cannot decode %1$s, it does not fit into memory</string>
 	<string name="said_decode_failed_says">Cannot decode %1$s: %2$s</string>
 	<string name="said_not_an_image">Cannot decode %1$s, it is not a PNG or JPEG image</string>

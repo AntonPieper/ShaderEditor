@@ -1742,6 +1742,10 @@
 	<string name="said_sound_needs_half">需要 OpenGL ES 3.0 和能绘制到半精度浮点纹理的设备</string>
 	<string name="said_no_sound">没有声音：%1$s</string>
 	<string name="said_sound_stopped">声音已停止：%1$s</string>
+	<string name="said_song_large">%1$s 超过 %2$s MB，声音文件不能更大</string>
+	<string name="said_song_long">%1$s 超过 %2$s 分钟，声音文件不能更长</string>
+	<string name="said_song_no_sound">此手机在 %1$s 中找不到声音；请指定 MP3、M4A、OGG、WAV 或 FLAC 文件</string>
+	<string name="said_song_no_codec">此手机无法播放 %1$s（%2$s）；请另存为 MP3 或 M4A</string>
 	<string name="said_decode_no_memory">无法解码 %1$s，内存放不下</string>
 	<string name="said_decode_failed_says">无法解码 %1$s：%2$s</string>
 	<string name="said_not_an_image">无法解码 %1$s，它不是 PNG 或 JPEG 图片</string>

@@ -542,6 +542,12 @@ public class HostCompletionTest {
 				"File not found: tile.png", HostCompletionTest::list);
 		assertNull(picture.near());
 		assertTrue(!picture.creatable());
+		// Neither can a sound file be written as text.
+		for (String name : List.of("a.mp3", "a.M4A", "a.ogg", "a.wav",
+				"a.flac")) {
+			assertTrue(name, !new HostCompletion.Missing(path(name),
+					HostCompletion.Kind.INPUT, null, null, false).creatable());
+		}
 	}
 
 	@Test

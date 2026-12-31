@@ -923,6 +923,11 @@ final class UpdatingLibrary {
 			}
 
 			@Override
+			public byte[] head(ProjectPath path, int count) {
+				return ask(key, () -> files.head(path, count), new byte[0]);
+			}
+
+			@Override
 			public String noProject() {
 				return files.noProject();
 			}

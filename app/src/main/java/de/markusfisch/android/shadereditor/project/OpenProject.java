@@ -1272,7 +1272,8 @@ public final class OpenProject {
 		if (kind == FileRole.Kind.TEXT) {
 			return ShaderLanguage.TEXT;
 		}
-		return kind != null && kind != FileRole.Kind.TEXTURE
+		return kind != null && kind != FileRole.Kind.TEXTURE &&
+				kind != FileRole.Kind.SONG
 				? ShaderLanguage.GLSL : named;
 	}
 
