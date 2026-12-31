@@ -19,6 +19,8 @@ import androidx.appcompat.widget.AppCompatTextView;
  */
 public final class RateText extends AppCompatTextView {
 	private boolean rate;
+	// What say() was told of running.
+	private boolean running;
 	@Nullable
 	private CharSequence head;
 	@Nullable
@@ -44,7 +46,7 @@ public final class RateText extends AppCompatTextView {
 	 */
 	public void say(@Nullable CharSequence text, @Nullable String said,
 			@Nullable String after, boolean running) {
-		rate = running;
+		this.running = running;
 		head = text != null ? text : "";
 		this.said = said;
 		this.after = after;
@@ -66,6 +68,8 @@ public final class RateText extends AppCompatTextView {
 		String both = after != null ? head + " \u00b7 " + after : null;
 		boolean fits = both != null &&
 				(room == 0 || getPaint().measureText(both) <= room);
+		// A rate left out changes nothing that is read.
+		rate = running && (after == null || fits);
 		CharSequence text = fits ? both : head;
 		if (!text.toString().contentEquals(getText())) {
 			setText(text);

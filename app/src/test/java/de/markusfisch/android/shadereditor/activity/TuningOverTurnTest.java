@@ -262,6 +262,21 @@ public class TuningOverTurnTest {
 		assertNumbersShown();
 	}
 
+	// Its slider selects it under the finger.
+	@Test
+	public void aPartWrittenAsAnIntKeepsColourMode() throws Exception {
+		colour("vec4(0.5, 0, 0.0, 1.0)");
+		ReflectionHelpers.callInstanceMethod(bar(), "setColour",
+				ReflectionHelpers.ClassParameter.from(int.class, 1),
+				ReflectionHelpers.ClassParameter.from(float.class, 0.7f));
+		idle();
+		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_colours)
+				.getVisibility());
+		// As numbers is the way back.
+		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_colour)
+				.getVisibility());
+	}
+
 	private void colour(String vector) throws Exception {
 		ReflectionHelpers.callInstanceMethod(bar(), "done");
 		tune(TEXT.replace("vec4(0.5, 0.0, 0.0, 1.0)", vector));

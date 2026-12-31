@@ -673,6 +673,9 @@ public class BarFrameTest {
 		assertEquals("\u25b6 " + LONG, name(R.id.bar_line));
 		assertEquals("running " + LONG,
 				view(R.id.bar_line).getContentDescription().toString());
+		// No rate on the line: a change of it is one to tell.
+		assertFalse(ReflectionHelpers.<Boolean>getField(view(R.id.bar_line),
+				"rate"));
 
 		switchTo(LONG);
 		assertEquals("60 fps", name(R.id.bar_line));
