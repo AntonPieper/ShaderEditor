@@ -188,6 +188,15 @@
 	<string name="is_wallpaper">着色器是否作为动态壁纸运行：1 或 0</string>
 	<string name="utc_offset">本地时间比 UTC 快的秒数，包含夏令时</string>
 	<string name="lock_screen">锁屏界面显示时为 1，否则为 0</string>
+	<string name="weather_age">获得此处天气以来的秒数；没有天气时为 -1</string>
+	<string name="weather_temperature">气温，单位 °C；没有天气时为 15</string>
+	<string name="weather_rain">降雨，毫米/小时；超过 10 为大雨</string>
+	<string name="weather_snow">降雪，折合水的毫米/小时；1 毫米相当于 0.7 厘米雪</string>
+	<string name="weather_cloud_cover">云量，从 0 晴朗到 1 阴天</string>
+	<string name="weather_wind">风，单位 m/s，吹去的方向：x 向东，y 向北</string>
+	<string name="weather_visibility">能见度，单位米；低于 1000 为雾</string>
+	<string name="weather_thunder">雷暴时为 1，否则为 0</string>
+	<string name="location">天气所属的地点：x 纬度，y 经度，单位为度，精确到十分之一；已设置时 z 为 1，否则为 0。截图可能会显示它</string>
 	<string name="covered">画面中被遮挡的像素：左、下、右、上</string>
 	<string name="media_volume_level">媒体音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麦克风输入振幅 (0.0 到 1.0)</string>
@@ -680,6 +689,7 @@
 	<string name="docs_playback">手机正在播放的声音（来自所有应用）的最新 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。Android 会请求麦克风权限；麦克风不会被使用，也不会录音。</string>
 	<string name="docs_touches">自上次绘制本文件以来的触摸，最早的在前：x、y 为像素，z 为 4 × 手指 + 动作（0 取消，1 按下，2 停留，3 抬起），w 为距上一行的秒数。最后一行之后那一行的 w = -1。touchEventCount 表示行数。</string>
 	<string name="docs_list">自上次绘制本文件以来传感器的全部读数，最早的在前：x、y、z，w 为距上一行的秒数。最后一行之后那一行的 w = -1。计数在设备没有该传感器时为 -1。</string>
+	<string name="docs_list_uncalibrated">自上次绘制本文件以来传感器的全部读数，不含 Android 对陀螺仪漂移和磁力计周围铁件的校正，最早的在前：x、y、z（rad/s 或 µT），w 为距上一行的秒数。最后一行之后那一行的 w = -1。计数（把 Readings 换成 ReadingCount）在设备没有该传感器时为 -1。</string>
 	<string name="docs_notification_events">自上次绘制本文件以来出现和消失的通知，最早的在前：x 为 0xRRGGBB 颜色（0 表示无），y 在常驻通知时为 1，z 为 4 × 编号 + 事件（0 该编号没有通知，1 出现，2 仍在，3 消失），w 为距上一行的秒数。最后一行之后那一行的 w = -1。notificationEventCount 为行数，没有通知访问权限时为 -1。绝不包含文字、标题或应用名称；但颜色和时间仍可能暗示是哪个应用。</string>
 	<string name="docs_camera_exposures">自上次绘制本文件以来摄像头为每幅画面测得的值，最早的在前：x 为曝光秒数，y 为 ISO，未知时为 -1，z 为此后又来了几幅画面（0 表示正是当前显示的画面），w 为距上一行的秒数。最后一行之后那一行的 w = -1。没有该摄像头时计数为 -1。</string>
 	<string name="docs_sound_kind">着色器的声音</string>

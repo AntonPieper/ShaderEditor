@@ -121,6 +121,12 @@ public interface SensorRegistry {
 							Sensor.STRING_TYPE_ACCELEROMETER;
 					case "gyroscopeReadings" -> Sensor.STRING_TYPE_GYROSCOPE;
 					case "magneticReadings" -> Sensor.STRING_TYPE_MAGNETIC_FIELD;
+					// Without Android's guess at the drift and the iron
+					// around: the reading alone, the bias beside it dropped.
+					case "gyroscopeUncalibratedReadings" ->
+							Sensor.STRING_TYPE_GYROSCOPE_UNCALIBRATED;
+					case "magneticUncalibratedReadings" ->
+							Sensor.STRING_TYPE_MAGNETIC_FIELD_UNCALIBRATED;
 					case "lightReadings" -> Sensor.STRING_TYPE_LIGHT;
 					case "pressureReadings" -> Sensor.STRING_TYPE_PRESSURE;
 					case "proximityReadings" -> Sensor.STRING_TYPE_PROXIMITY;

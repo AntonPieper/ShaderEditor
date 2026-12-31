@@ -75,7 +75,9 @@ public final class WholeWordsTextView extends MaterialTextView {
 			int end = layout.getLineEnd(i);
 			char last = text.charAt(end - 1);
 			// Chinese breaks between any two of its signs.
+			// A zero width space marks where a word may part.
 			if (!Character.isWhitespace(last) && last != '-' &&
+					last != '\u200B' &&
 					!Character.isIdeographic(last) &&
 					!Character.isIdeographic(text.charAt(end))) {
 				return true;

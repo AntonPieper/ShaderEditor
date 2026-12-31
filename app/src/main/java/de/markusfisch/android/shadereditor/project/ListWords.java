@@ -18,7 +18,8 @@ public final class ListWords {
 			"cameraBackExposures", "cameraFrontExposures");
 	/** Which sensors there are; a host knows what each is to its device. */
 	public static final List<String> SENSORS = List.of("accelerometerReadings",
-			"gyroscopeReadings", "magneticReadings", "lightReadings", "pressureReadings",
+			"gyroscopeReadings", "gyroscopeUncalibratedReadings", "magneticReadings",
+			"magneticUncalibratedReadings", "lightReadings", "pressureReadings",
 			"proximityReadings");
 	/** All that a uniform vec4 NAME[n] lists. */
 	public static final List<String> LISTS;

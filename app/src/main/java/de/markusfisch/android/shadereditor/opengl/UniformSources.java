@@ -330,6 +330,14 @@ final class UniformSources {
 		return source != null ? key.cast(source) : null;
 	}
 
+	// As Change.next(), of what moves on by itself while it is there.
+	long next(long now, long wall) {
+		var weather = get(WeatherSource.KEY);
+		return weather != null && weather.placed
+				? now + (60000 - wall % 60000) * 1000000L
+				: Change.NEVER;
+	}
+
 	int getDeviceRotation() {
 		return deviceRotation;
 	}

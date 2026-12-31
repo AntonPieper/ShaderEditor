@@ -196,6 +196,15 @@
 	<string name="is_wallpaper">Whether the shader runs as a live wallpaper: 1 or 0</string>
 	<string name="utc_offset">Seconds local time is ahead of UTC, summer time included</string>
 	<string name="lock_screen">1 while the lock screen shows, else 0</string>
+	<string name="weather_age">Seconds since the weather here was answered; -1 while there is none</string>
+	<string name="weather_temperature">Air temperature in °C; 15 without weather</string>
+	<string name="weather_rain">Rain in mm an hour; over 10 is heavy</string>
+	<string name="weather_snow">Snow in mm of water an hour; 1 mm is 0.7 cm of snow</string>
+	<string name="weather_cloud_cover">Clouds, from 0 clear to 1 overcast</string>
+	<string name="weather_wind">Wind in m/s, where it blows to: x east, y north</string>
+	<string name="weather_visibility">How far one sees in metres; under 1000 is fog</string>
+	<string name="weather_thunder">1 in a thunderstorm, else 0</string>
+	<string name="location">The place the weather is of: x latitude, y longitude in degrees, to a tenth; z 1 if one is set, else 0. A screenshot can show it</string>
 	<string name="covered">Pixels of the picture that something lies over: left, bottom, right, top</string>
 	<string name="media_volume_level">Media volume level from 0.0 to 1.0</string>
 	<string name="microphone_amplitude">Microphone input amplitude from 0.0 to 1.0</string>
@@ -719,6 +728,7 @@
 	<string name="docs_playback">The newest 2048 samples of what the phone plays, from all apps, as one row, the newest at the right, from -1 to 1, in red and green alike. Android asks for the microphone permission; the microphone is not used and nothing is recorded.</string>
 	<string name="docs_touches">The touches since this file was drawn last, the oldest first: x and y in pixels, z 4 × finger + what (0 taken away, 1 comes, 2 is there, 3 goes), w seconds since the row before. The row after the last has w = -1. touchEventCount says how many rows there are.</string>
 	<string name="docs_list">Every reading of the sensor since this file was drawn last, the oldest first: x, y, z and in w the seconds since the row before. The row after the last has w = -1. The count is -1 where the device has no such sensor.</string>
+	<string name="docs_list_uncalibrated">Every reading of the sensor since this file was drawn last, without Android\'s correction of the gyroscope\'s drift or of the iron around the magnet, the oldest first: x, y, z (rad/s or µT) and in w the seconds since the row before. The row after the last has w = -1. The count, ReadingCount in place of Readings, is -1 where the device has no such sensor.</string>
 	<string name="docs_notification_events">The notifications that came and went since this file was drawn last, the oldest first: x colour as 0xRRGGBB (0 none), y 1 if ongoing, z 4 × number + what (0 this number has none, 1 comes, 2 is there, 3 goes), w seconds since the row before. The row after the last has w = -1. notificationEventCount says how many rows there are, -1 without notification access. Never a text, title or app name; colour and time can still hint at the app.</string>
 	<string name="docs_camera_exposures">What the camera measured with each picture since this file was drawn last, the oldest first: x seconds of exposure, y ISO, -1 where not known, z how many pictures came since (0: it is the picture shown now), w seconds since the row before. The row after the last has w = -1. The count is -1 without this camera.</string>
 	<string name="docs_sound_kind">Sound of a shader</string>

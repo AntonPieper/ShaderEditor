@@ -1,0 +1,75 @@
+package de.markusfisch.android.shadereditor.weather;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+
+import org.junit.After;
+import org.junit.Test;
+
+import java.io.IOException;
+import java.util.Locale;
+
+import de.markusfisch.android.shadereditor.community.TestServer;
+
+public class OpenMeteoTest {
+	private static final String PATH = "/v1/forecast?latitude=-18.1" +
+			"&longitude=180.0&minutely_15=temperature_2m,rain,showers," +
+			"snowfall,weather_code,cloud_cover,visibility,wind_speed_10m," +
+			"wind_direction_10m&wind_speed_unit=ms&forecast_minutely_15=97";
+	private static final Town TOWN = new Town("Secret Bay", "Fiji",
+			-18.14159, 179.98765);
+
+	private final TestServer server = new TestServer();
+	private final Locale before = Locale.getDefault();
+	private String address = "https://api.open-meteo.com";
+	private final OpenMeteo service = new OpenMeteo(() -> address,
+			server::site);
+
+	public OpenMeteoTest() throws IOException {
+	}
+
+	@After
+	public void close() {
+		Locale.setDefault(before);
+		server.close();
+	}
+
+	@Test
+	public void aRequestSaysTheRoundedPlaceAndNothingElse() throws IOException {
+		Locale.setDefault(new Locale("ar", "EG"));
+		server.on("/api.open-meteo.com" + PATH, "body");
+		assertEquals("body", service.forecast(TOWN));
+		var seen = server.seen();
+		assertEquals(1, seen.size());
+		assertEquals("Mozilla/5.0",
+				seen.get(0).headers().getFirst("User-Agent"));
+		assertFalse(seen.toString().contains("Secret"));
+		assertFalse(seen.toString().toLowerCase(Locale.ROOT)
+				.contains("shader"));
+	}
+
+	@Test
+	public void anotherServerIsAskedBelowItsAddress() throws IOException {
+		address = "https://weather.example/open-meteo";
+		server.on("/weather.example/open-meteo" + PATH, "mine");
+		assertEquals("mine", service.forecast(TOWN));
+	}
+
+	@Test
+	public void anAnswerOtherThan200IsAFailure() {
+		server.on("/api.open-meteo.com" + PATH,
+				e -> TestServer.reply(e, 429, "{\"error\":true}".getBytes()));
+		assertThrows(IOException.class, () -> service.forecast(TOWN));
+	}
+
+	@Test
+	public void anAddressThatIsNotHttpsIsNotAsked() {
+		for (String wrong : new String[]{"", "http://weather.example",
+				"weather.example"}) {
+			address = wrong;
+			assertThrows(IOException.class, () -> service.forecast(TOWN));
+		}
+		assertEquals(0, server.seen().size());
+	}
+}

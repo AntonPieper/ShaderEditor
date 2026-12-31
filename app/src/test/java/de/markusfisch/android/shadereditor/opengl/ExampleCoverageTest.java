@@ -49,6 +49,13 @@ public class ExampleCoverageTest {
 				+ "and the great Life come next");
 		EXEMPT.put("windowMoved", "as windowOrigin");
 		EXEMPT.put("utcOffset", "the Moon of pocket-shaders reads it");
+		for (String name : List.of("location", "weatherAge",
+				"weatherCloudCover", "weatherRain", "weatherSnow",
+				"weatherTemperature", "weatherThunder", "weatherVisibility",
+				"weatherWind")) {
+			EXEMPT.put(name, "only debug builds have weather, and examples "
+					+ "look the same for everybody");
+		}
 		EXEMPT.put("wallpaperMode", "for buttons a wallpaper cannot use, which "
 				+ "no example draws yet");
 	}

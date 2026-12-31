@@ -8,6 +8,7 @@ import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -29,9 +30,9 @@ import java.util.concurrent.TimeUnit;
  * host of a test is a folder of this server. An answer is given when the
  * test says so: a handler waits on a latch the test counts down.
  */
-final class TestServer implements AutoCloseable {
+public final class TestServer implements AutoCloseable {
 	/** Header names compare without case, as they do on the wire. */
-	static final class Headers extends TreeMap<String, List<String>> {
+	public static final class Headers extends TreeMap<String, List<String>> {
 		Headers() {
 			super(String.CASE_INSENSITIVE_ORDER);
 		}
@@ -40,14 +41,14 @@ final class TestServer implements AutoCloseable {
 			computeIfAbsent(name, k -> new ArrayList<>()).add(value);
 		}
 
-		String getFirst(String name) {
+		public String getFirst(String name) {
 			List<String> values = get(name);
 			return values == null ? null : values.get(0);
 		}
 	}
 
 	/** One request and the answer to it, as much of both as the tests use. */
-	static final class Exchange {
+	public static final class Exchange {
 		private final Socket socket;
 		private final String path;
 		private final Headers request;
@@ -101,12 +102,12 @@ final class TestServer implements AutoCloseable {
 		}
 	}
 
-	interface Answer {
+	public interface Answer {
 		void answer(Exchange exchange) throws IOException;
 	}
 
 	/** What the server was asked: the path and the headers as sent. */
-	record Seen(String path, Headers headers) {
+	public record Seen(String path, Headers headers) {
 	}
 
 	private final ServerSocket socket;
@@ -118,7 +119,7 @@ final class TestServer implements AutoCloseable {
 			Collections.synchronizedList(new ArrayList<>());
 	private final List<String> opened = Collections.synchronizedList(new ArrayList<>());
 
-	TestServer() throws IOException {
+	public TestServer() throws IOException {
 		socket = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
 		acceptor = new Thread(() -> {
 			while (!socket.isClosed()) {
@@ -167,13 +168,13 @@ final class TestServer implements AutoCloseable {
 	}
 
 	/** Answer path ("/host/file") with a handler. */
-	void on(String path, Answer answer) {
+	public void on(String path, Answer answer) {
 		synchronized (answers) {
 			answers.put(path, answer);
 		}
 	}
 
-	void on(String path, String body) {
+	public void on(String path, String body) {
 		on(path, e -> reply(e, 200, body.getBytes(StandardCharsets.UTF_8)));
 	}
 
@@ -204,7 +205,7 @@ final class TestServer implements AutoCloseable {
 		};
 	}
 
-	static void reply(Exchange e, int status, byte[] body) throws IOException {
+	public static void reply(Exchange e, int status, byte[] body) throws IOException {
 		e.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
 		if (body.length > 0) {
 			e.getResponseBody().write(body);
@@ -213,7 +214,7 @@ final class TestServer implements AutoCloseable {
 		e.close();
 	}
 
-	List<Seen> seen() {
+	public List<Seen> seen() {
 		synchronized (seen) {
 			return new ArrayList<>(seen);
 		}
@@ -230,6 +231,11 @@ final class TestServer implements AutoCloseable {
 		synchronized (connections) {
 			return new ArrayList<>(connections);
 		}
+	}
+
+	/** A site that asks nobody but this server. */
+	public Site site(URI root) {
+		return new Site(root, null, null, opener());
 	}
 
 	Site.Opener opener() {
