@@ -15,6 +15,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.preference.EditTextPreference;
 import androidx.preference.Preference;
@@ -49,6 +50,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.PreferencesActivity;
 import de.markusfisch.android.shadereditor.activity.managers.WeatherOffer;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.community.Address;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
 
@@ -312,13 +314,69 @@ public class WeatherSheetTest {
 		idle();
 		assertFalse("once a screen",
 				offer.isDue(lacks(Said.Kind.WEATHER_NO_PLACE)));
-		assertTrue("nobody said no", new WeatherOffer(screen.get())
-				.isDue(lacks(Said.Kind.WEATHER_NO_PLACE)));
+		assertFalse(ShaderEditorApp.preferences.isWeatherKnown());
 		assertEquals("Set place", ((TextView) bar()).getText().toString());
 		bar().performClick();
 		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1));
 		assertNotNull(sheet());
+		assertTrue("taken", ShaderEditorApp.preferences.isWeatherKnown());
+		open();
 		assertFalse(new WeatherOffer(screen.get())
 				.isDue(lacks(Said.Kind.WEATHER_NO_PLACE)));
+	}
+
+	// The process ended with the sheet open: it is back before the file is read.
+	@Test
+	public void broughtBackBeforeTheFileIsReadItHasThePlace() {
+		keeper.setTown(SPRINGE);
+		var jobs = new ArrayList<Runnable>();
+		keeper = new WeatherKeeper(new File(folder.getRoot(), "weather"),
+				null, jobs::add, System::currentTimeMillis);
+		ReflectionHelpers.setStaticField(WeatherKeeper.class, "keeper", keeper);
+		openSheet();
+		jobs.forEach(Runnable::run);
+		idle();
+		assertEquals(SPRINGE, keeper.town());
+		((TextView) view(R.id.weather_town)).setText("S");
+		((TextView) view(R.id.weather_town)).setText("");
+		idle();
+		assertEquals("Springe", text(view(R.id.weather_place), R.id.town_name));
+		assertTrue(shows(R.id.weather_off));
+	}
+
+	@Test
+	public void spacesForAServerAreTheDefault() {
+		open();
+		EditTextPreference server = (EditTextPreference) row("weather_server");
+		if (server.callChangeListener(" ")) {
+			server.setText(" ");
+		}
+		idle();
+		assertEquals("api.open-meteo.com",
+				String.valueOf(server.getSummary()));
+		assertNotNull(Address
+				.root(ShaderEditorApp.preferences.getWeatherServer()));
+	}
+
+	@Test
+	public void aRefusedServerIsToldWhatIsAllowed() {
+		open();
+		EditTextPreference server = (EditTextPreference) row("weather_server");
+		assertFalse(server.callChangeListener("https://me:pw@weather.example"));
+		idle();
+		TextView said = screen.get().findViewById(
+				com.google.android.material.R.id.snackbar_text);
+		assertEquals("Only https://, without a name, password, ? or #",
+				said.getText().toString());
+	}
+
+	@Test
+	public void whatIsSetIsOneStopWithItsState() {
+		keeper.setTown(SPRINGE);
+		openSheet();
+		View place = view(R.id.weather_place);
+		assertTrue("its state is on a view TalkBack does not stop at",
+				place.isFocusable() || ViewCompat
+						.isScreenReaderFocusable(place));
 	}
 }

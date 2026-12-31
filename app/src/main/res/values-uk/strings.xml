@@ -215,7 +215,7 @@
 	<string name="weather_search_failed">Пошук міста не відповідає. Перевірте з’єднання</string>
 	<string name="weather_server">Сервер</string>
 	<string name="weather_server_message">Адреса іншого сервера, на якому працює Open-Meteo. Порожньо — Open-Meteo.com. Міста завжди шукаються там</string>
-	<string name="weather_server_https">Адреса починається з https://</string>
+	<string name="weather_server_https">Лише https://, без імені, пароля, ? і #</string>
 	<string name="weather_note">Місто, яке ви шукаєте, місце, округлене приблизно до 10 км, і ваша інтернет-адреса передаються службі погоди. Погода: <a href="https://open-meteo.com/">Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</string>
 	<string name="covered">Пікселі зображення, поверх яких щось лежить: ліворуч, знизу, праворуч, зверху</string>
 	<string name="media_volume_level">Рівень гучності медіа від 0,0 до 1,0</string>

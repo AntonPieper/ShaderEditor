@@ -78,7 +78,9 @@ final class OpenMeteo implements WeatherKeeper.Service {
 							town.get("name") instanceof String name &&
 							town.get("latitude") instanceof Double latitude &&
 							town.get("longitude") instanceof Double longitude) {
-						towns.add(new Town(name, region(town), latitude,
+						String region = region(town);
+						towns.add(new Town(name, isAlone(results, name, region)
+								? region : finer(town, region), latitude,
 								longitude));
 					}
 				}
@@ -87,6 +89,26 @@ final class OpenMeteo implements WeatherKeeper.Service {
 		} catch (Json.Malformed e) {
 			throw new IOException(e);
 		}
+	}
+
+	private static boolean isAlone(List<?> results, String name,
+			String region) {
+		int called = 0;
+		for (Object result : results) {
+			if (result instanceof Map<?, ?> town &&
+					name.equals(town.get("name")) &&
+					region.equals(region(town))) {
+				++called;
+			}
+		}
+		return called < 2;
+	}
+
+	// Of two of one name in one region: the district too.
+	private static String finer(Map<?, ?> town, String region) {
+		Object district = town.get("admin3") instanceof String s
+				? s : town.get("admin2");
+		return district == null ? region : district + ", " + region;
 	}
 
 	private static String region(Map<?, ?> town) {

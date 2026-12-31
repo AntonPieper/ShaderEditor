@@ -810,6 +810,7 @@ public class MainActivity extends AppCompatActivity {
 				} else {
 					errorBanner.reported(null);
 					toldError = null;
+					weatherOffer.reported(infoLog);
 					// One that no longer holds goes at once, as when
 					// the permission was allowed while the app was
 					// away: hidden, it is not animated out over the

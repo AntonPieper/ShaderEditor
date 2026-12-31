@@ -73,6 +73,8 @@ public final class WeatherKeeper implements Weather {
 	// Before that nobody knows whether a place is set.
 	private volatile boolean read;
 	private boolean asking;
+	// Whether the answer is to be asked for again however new it is.
+	private boolean again;
 	// Whether the last try had no answer.
 	private volatile boolean failed;
 	private long triedAt = NEVER;
@@ -133,9 +135,13 @@ public final class WeatherKeeper implements Weather {
 		tell();
 	}
 
-	/** Whoever shows the weather asks for it now, not when it is due. */
+	/**
+	 * Whoever shows the weather asks for it now, not when it is due. The
+	 * last answer goes on until the next.
+	 */
 	public void tryAgain() {
 		synchronized (this) {
+			again = true;
 			triedAt = NEVER;
 			failed = false;
 		}
@@ -202,11 +208,12 @@ public final class WeatherKeeper implements Weather {
 			// A clock that was set back makes neither of the two last.
 			if (kept == null || asking ||
 					Math.abs(millis - triedAt) < AGAIN_MS ||
-					kept.forecast != null &&
+					!again && kept.forecast != null &&
 							Math.abs(millis - kept.at) < FRESH_MS) {
 				return;
 			}
 			asking = true;
+			again = false;
 			triedAt = millis;
 			town = kept.town;
 		}
@@ -245,6 +252,7 @@ public final class WeatherKeeper implements Weather {
 					kept = answer;
 				}
 				failed = still && answer == null;
+				again |= failed;
 			}
 			if (still && answer != null) {
 				save();

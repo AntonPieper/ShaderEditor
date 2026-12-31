@@ -54,7 +54,9 @@ public final class WeatherSheet extends BottomSheetDialogFragment {
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private WeatherKeeper keeper;
 	private NestedScrollView scroll;
+	private Runnable unwatch;
 	private View place;
+	private View off;
 	private View field;
 	private TextView status;
 	private LinearLayout towns;
@@ -104,17 +106,12 @@ public final class WeatherSheet extends BottomSheetDialogFragment {
 		note.setMovementMethod(LinkMovementMethod.getInstance());
 		ViewCompat.enableAccessibleClickableSpanSupport(note);
 
-		Town set = keeper.town();
-		if (set != null) {
-			fill(place, set);
-			TextView name = place.findViewById(R.id.town_name);
-			name.setTypeface(name.getTypeface(), Typeface.BOLD);
-			place.findViewById(R.id.town_set).setVisibility(View.VISIBLE);
-			ViewCompat.setStateDescription(place,
-					getString(R.string.state_on));
-		}
-		View off = view.findViewById(R.id.weather_off);
-		off.setVisibility(set != null ? View.VISIBLE : View.GONE);
+		TextView name = place.findViewById(R.id.town_name);
+		name.setTypeface(name.getTypeface(), Typeface.BOLD);
+		place.findViewById(R.id.town_set).setVisibility(View.VISIBLE);
+		ViewCompat.setStateDescription(place, getString(R.string.state_on));
+		ViewCompat.setScreenReaderFocusable(place, true);
+		off = view.findViewById(R.id.weather_off);
 		off.setOnClickListener(v -> choose(null));
 
 		TextView town = view.findViewById(R.id.weather_town);
@@ -136,20 +133,32 @@ public final class WeatherSheet extends BottomSheetDialogFragment {
 			}
 		});
 		type("");
+		// Back after the process ended, it is here before the file is read.
+		unwatch = keeper.watch(() -> view.post(this::showSet));
 		return view;
 	}
 
 	@Override
 	public void onDestroyView() {
+		unwatch.run();
 		main.removeCallbacksAndMessages(null);
 		super.onDestroyView();
+	}
+
+	private void showSet() {
+		Town set = keeper.town();
+		if (set != null) {
+			fill(place, set);
+		}
+		place.setVisibility(set != null && typed.isEmpty()
+				? View.VISIBLE : View.GONE);
+		off.setVisibility(set != null ? View.VISIBLE : View.GONE);
 	}
 
 	private void type(@NonNull String text) {
 		boolean same = text.equals(typed);
 		typed = text;
-		place.setVisibility(text.isEmpty() && keeper.town() != null
-				? View.VISIBLE : View.GONE);
+		showSet();
 		if (same) {
 			return;
 		}

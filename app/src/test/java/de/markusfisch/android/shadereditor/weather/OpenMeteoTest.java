@@ -107,4 +107,22 @@ public class OpenMeteoTest {
 		}
 		assertEquals(0, server.seen().size());
 	}
+
+	// Two of the ten that Open-Meteo gave for it on 1 Jan. 2027.
+	@Test
+	public void twoOfOneNameInOneRegionAreToldApart() throws IOException {
+		String one = "{\"name\":\"Neustadt\",\"country\":\"Deutschland\"," +
+				"\"admin1\":\"Niedersachsen\",";
+		server.on("/geocoding-api.open-meteo.com/v1/search?" +
+				"name=Neustadt&count=10&language=de&format=json",
+				"{\"results\":[" + one + "\"admin3\":\"Landkreis Wesermarsch\"," +
+				"\"latitude\":53.3465,\"longitude\":8.35784}," + one +
+				"\"admin3\":\"Landkreis Diepholz\"," +
+				"\"latitude\":52.56185,\"longitude\":8.59406}]}");
+		var towns = service.towns("Neustadt", "de");
+		assertEquals("Landkreis Wesermarsch, Niedersachsen, Deutschland",
+				towns.get(0).region());
+		assertEquals("Landkreis Diepholz, Niedersachsen, Deutschland",
+				towns.get(1).region());
+	}
 }

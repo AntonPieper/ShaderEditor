@@ -214,7 +214,7 @@
 	<string name="weather_search_failed">Die Ortssuche antwortet nicht. Prüfe die Verbindung</string>
 	<string name="weather_server">Server</string>
 	<string name="weather_server_message">Die Adresse eines anderen Servers, auf dem Open-Meteo läuft. Leer für Open-Meteo.com. Städte werden immer dort gesucht</string>
-	<string name="weather_server_https">Die Adresse beginnt mit https://</string>
+	<string name="weather_server_https">Nur https://, ohne Namen, Passwort, ? oder #</string>
 	<string name="weather_note">Die gesuchte Stadt, der auf etwa 10 km gerundete Ort und deine Internetadresse gehen an den Wetterdienst. Wetter von <a href="https://open-meteo.com/">Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</string>
 	<string name="covered">Pixel des Bildes, über denen etwas liegt: links, unten, rechts, oben</string>
 	<string name="media_volume_level">Medienlautstärke von 0.0 bis 1.0</string>

@@ -657,7 +657,7 @@ public class Preferences {
 	// Any thread: asked for each forecast.
 	@NonNull
 	public String getWeatherServer() {
-		String own = preferences.getString(WEATHER_SERVER, "");
+		String own = preferences.getString(WEATHER_SERVER, "").trim();
 		return own.isEmpty() ? OPEN_METEO : own;
 	}
 

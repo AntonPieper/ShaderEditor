@@ -348,4 +348,15 @@ public class WeatherKeeperTest {
 		}
 		assertNull(keeper().town());
 	}
+
+	// What the settings do once another server is kept.
+	@Test
+	public void anotherServerIsAskedAtOnceThoughTheAnswerIsNew() {
+		keeper.setTown(TOKYO);
+		draw();
+		assertEquals(1, asked.size());
+		keeper.tryAgain();
+		draw();
+		assertEquals(2, asked.size());
+	}
 }

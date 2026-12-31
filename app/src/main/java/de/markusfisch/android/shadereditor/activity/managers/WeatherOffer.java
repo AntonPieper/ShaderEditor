@@ -1,8 +1,10 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import android.app.Activity;
-
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.FragmentActivity;
+import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -21,11 +23,19 @@ import de.markusfisch.android.shadereditor.widget.Message;
  * it or swiped it away: the line in the code and the settings offer it too.
  */
 public final class WeatherOffer {
-	private final Activity activity;
-	private boolean shown;
+	/** Whether it was shown on this screen, also before a turn. */
+	public static final class Shown extends ViewModel {
+		private boolean once;
+	}
 
-	public WeatherOffer(@NonNull Activity activity) {
+	private final FragmentActivity activity;
+	private final Shown shown;
+	@Nullable
+	private Snackbar bar;
+
+	public WeatherOffer(@NonNull FragmentActivity activity) {
 		this.activity = activity;
+		shown = new ViewModelProvider(activity).get(Shown.class);
 	}
 
 	/** Whether warning says that no place is set. */
@@ -35,9 +45,19 @@ public final class WeatherOffer {
 	}
 
 	public boolean isDue(@NonNull List<ProjectDiagnostic> reported) {
-		if (shown || ShaderEditorApp.preferences.isWeatherKnown()) {
-			return false;
+		return !shown.once && !ShaderEditorApp.preferences.isWeatherKnown() &&
+				lacks(reported);
+	}
+
+	/** Take it away where a place is set by now, or another shader runs. */
+	public void reported(@NonNull List<ProjectDiagnostic> reported) {
+		if (bar != null && !lacks(reported)) {
+			Message.dismiss(bar);
+			bar = null;
 		}
+	}
+
+	private static boolean lacks(@NonNull List<ProjectDiagnostic> reported) {
 		for (var warning : reported) {
 			if (isOf(warning)) {
 				return true;
@@ -47,8 +67,8 @@ public final class WeatherOffer {
 	}
 
 	public void show() {
-		shown = true;
-		var bar = Message.make(activity,
+		shown.once = true;
+		bar = Message.make(activity,
 				activity.getText(R.string.weather_offer), Snackbar.LENGTH_LONG);
 		bar.addCallback(new Snackbar.Callback() {
 			@Override

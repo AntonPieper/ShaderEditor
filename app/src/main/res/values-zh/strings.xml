@@ -207,7 +207,7 @@
 	<string name="weather_search_failed">城市搜索没有响应。请检查网络连接</string>
 	<string name="weather_server">服务器</string>
 	<string name="weather_server_message">另一台运行 Open-Meteo 的服务器的地址。留空则使用 Open-Meteo.com。城市始终在那里查找</string>
-	<string name="weather_server_https">地址以 https:// 开头</string>
+	<string name="weather_server_https">只能是 https://，不含用户名、密码、? 或 #</string>
 	<string name="weather_note">你搜索的城市、精确到约 10 公里的地点以及你的互联网地址会发送给天气服务。天气数据来自 <a href="https://open-meteo.com/">Open-Meteo.com</a>，<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</string>
 	<string name="covered">画面中被遮挡的像素：左、下、右、上</string>
 	<string name="media_volume_level">媒体音量 (0.0 到 1.0)</string>
