@@ -1235,21 +1235,16 @@ public final class OpenProject {
 	/**
 	 * Run runs, the copy of what ran, and load shown, the copy of the file
 	 * in the editor, with the selection and the scroll that file had,
-	 * as a file opened again comes back where it was; done after. A file
-	 * copied by itself runs only where a tap would: else what ran goes on.
+	 * as a file opened again comes back where it was; done after. Without
+	 * runs what ran goes on.
 	 */
 	public void takeCopy(ProjectPath runs, ProjectPath shown,
 			Document.Selection selection, int[] scroll, Runnable done) {
-		boolean itself = runs.equals(shown);
-		if (!itself) {
+		if (runs != null) {
 			runThisFile(runs);
 		}
 		load(shown, ProjectStore.UNKNOWN, problem -> {
 			Document document = problem == null ? document(shown) : null;
-			if (itself && (document == null || EditorLanguage.runsTapped(
-					runs.getFileName(), document.text()))) {
-				runThisFile(runs);
-			}
 			if (document != null && selection.end() <=
 					document.text().length()) {
 				document.select(selection.anchor(), selection.head());
@@ -4199,7 +4194,7 @@ public final class OpenProject {
 	}
 
 	// As a tap decides it, see ShaderLanguage.tapRule.
-	static boolean opensRunning(ProjectPath path, Text text) {
+	public static boolean opensRunning(ProjectPath path, Text text) {
 		try {
 			return EditorLanguage.runsTapped(path.getFileName(), text);
 		} catch (OutOfMemoryError e) {

@@ -3067,6 +3067,9 @@ public final class LibraryScreen implements ShaderScreen {
 						shaderViewManager.getFrameRateLimit());
 				Document.Selection selection = document.selection();
 				int[] state = editorFragment.getDocumentState();
+				// Copied by itself, it runs where it ran or a tap would.
+				boolean run = !itself || shown.equals(running) ||
+						OpenProject.opensRunning(shown, document.text());
 				OtherShaders others = drawer.others();
 				// The copy gets the state that runs.
 				Keep keep = holds.picture(project, entry).keep();
@@ -3101,7 +3104,7 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 					shaderViewManager.keepNow(keep, () -> libraryAdd.saveCopy(
 							moment, entry, shown, paths, looks, selection,
-							state));
+							state, run));
 				});
 			}
 		};

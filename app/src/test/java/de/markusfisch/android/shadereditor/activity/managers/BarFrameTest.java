@@ -308,6 +308,22 @@ public class BarFrameTest {
 		assertEquals(ProjectPath.of("uses.frag"), project().running());
 	}
 
+	// Run this file ran it, which a tap would not: its copy runs in its
+	// place.
+	@Test
+	public void theCopyOfWhatRanRunsThoughATapWouldNotRunIt()
+			throws IOException {
+		File file = new File(libraryFolder(), "inc.glsl");
+		write(file, "float a;\n");
+		switchTo("inc.glsl");
+		project().runThisFile(ProjectPath.of("inc.glsl"));
+		settle();
+		type("// typed\n");
+		write(file, "float outside;\n");
+		backAndCopy("Copy saved: inc 2.glsl");
+		assertEquals(ProjectPath.of("inc 2.glsl"), project().running());
+	}
+
 	private void type(String text) {
 		editor().findableCode().getDocument().replace(0, 0, Text.of(text));
 	}

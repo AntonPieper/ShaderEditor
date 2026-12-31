@@ -78,7 +78,7 @@ public final class LibraryAdd {
 	// For a copy, what was copied, what runs and where the file in the
 	// editor was.
 	private record Place(@NonNull OpenProject.Moment moment,
-			@NonNull List<ProjectPath> copied, @NonNull ProjectPath runs,
+			@NonNull List<ProjectPath> copied, @Nullable ProjectPath runs,
 			@NonNull Document.Selection selection, @Nullable int[] state) {
 	}
 
@@ -154,13 +154,14 @@ public final class LibraryAdd {
 	 * and editor state it had; see {@link Projects#saveCopy}. Files the
 	 * library has already with other bytes are named. While a copy is
 	 * made, another is not, and that is told. The file that runs keeps
-	 * looks.
+	 * looks. Where entry is not to run, what ran goes on.
 	 */
 	public void saveCopy(@NonNull OpenProject.Moment moment,
 			@NonNull ProjectPath entry, @NonNull ProjectPath shown,
 			@NonNull List<ProjectPath> paths, @NonNull Projects.Looks looks,
-			@NonNull Document.Selection selection, @Nullable int[] state) {
-		copy(moment, selection, state, done -> projects.saveCopy(moment,
+			@NonNull Document.Selection selection, @Nullable int[] state,
+			boolean run) {
+		copy(moment, selection, state, run, done -> projects.saveCopy(moment,
 				entry, shown, paths, looks, UniformTable.builtins(), done));
 	}
 
@@ -174,7 +175,7 @@ public final class LibraryAdd {
 			@NonNull String about, @NonNull String name,
 			@NonNull Projects.Looks looks,
 			@NonNull Document.Selection selection, @Nullable int[] state) {
-		copy(moment, selection, state, done -> projects.saveWhole(moment,
+		copy(moment, selection, state, true, done -> projects.saveWhole(moment,
 				entry, shown, about, name, looks, UniformTable.builtins(),
 				done));
 	}
@@ -217,7 +218,7 @@ public final class LibraryAdd {
 	// next; its place in the editor only on this one.
 	private void copy(@NonNull OpenProject.Moment moment,
 			@NonNull Document.Selection selection, @Nullable int[] state,
-			@NonNull Copier start) {
+			boolean run, @NonNull Copier start) {
 		if (copying) {
 			tellCopies(0, null, context.getString(R.string.copy_busy));
 			return;
@@ -234,8 +235,8 @@ public final class LibraryAdd {
 						R.string.library_not_kept,
 						SaidWords.of(context, made.problem())));
 			}
-			show(made.shown(), new Place(moment, made.copied(), made.runs(),
-					selection, state));
+			show(made.shown(), new Place(moment, made.copied(),
+					run ? made.runs() : null, selection, state));
 			if (made.problem() == null) {
 				saved(made.runs());
 			}
