@@ -3050,7 +3050,13 @@ public final class LibraryScreen implements ShaderScreen {
 				OpenProject project = file.getProject();
 				ProjectPath shown = file.getPath();
 				ProjectPath running = project.running();
-				ProjectPath entry = running != null ? running : shown;
+				// In the library, a file that is not in storage as shown is
+				// copied itself. Elsewhere what runs takes it along.
+				boolean itself = file.outside() != null &&
+						holds.projects().isLibrary(project.id());
+				ProjectPath entry = running != null && !itself
+						? running
+						: shown;
 				Document document = project.document(shown);
 				if (document == null) {
 					return;
@@ -3061,6 +3067,9 @@ public final class LibraryScreen implements ShaderScreen {
 						shaderViewManager.getFrameRateLimit());
 				Document.Selection selection = document.selection();
 				int[] state = editorFragment.getDocumentState();
+				// Copied by itself, it runs where it ran or a tap would.
+				boolean run = !itself || shown.equals(running) ||
+						OpenProject.opensRunning(shown, document.text());
 				OtherShaders others = drawer.others();
 				// The copy gets the state that runs.
 				Keep keep = holds.picture(project, entry).keep();
@@ -3095,7 +3104,7 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 					shaderViewManager.keepNow(keep, () -> libraryAdd.saveCopy(
 							moment, entry, shown, paths, looks, selection,
-							state));
+							state, run));
 				});
 			}
 		};

@@ -8,6 +8,7 @@ import android.content.DialogInterface;
 import android.graphics.Rect;
 import android.os.Looper;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -46,7 +47,7 @@ public class RenameDialogFitsTest {
 				null, name -> {
 				});
 		shown.holdRoom();
-		shown.note(R.string.nav_name_becomes, "surf.frag");
+		shown.note(R.string.nav_name_becomes, "surf.frag", null);
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
 		for (int which : new int[]{DialogInterface.BUTTON_NEGATIVE,
@@ -57,5 +58,33 @@ public class RenameDialogFitsTest {
 			assertTrue(button.getGlobalVisibleRect(seen));
 			assertEquals(button.getHeight(), seen.height());
 		}
+	}
+
+	// The added ending and what the older shader needs, both whole.
+	@Test
+	@Config(qualifiers = "w360dp-h640dp-xhdpi")
+	public void twoNotesUnderTheNameAreRead() {
+		RuntimeEnvironment.setFontScale(1.3f);
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		AppCompatActivity activity = controller.setup().get();
+		RenameDialog.Shown shown = RenameDialog.show(activity,
+				R.string.nav_rename, R.string.nav_rename, "dots.vert",
+				name -> null, null, null, name -> {
+				});
+		shown.note(R.string.nav_new_vertex_needs, "other.frag",
+				activity.getString(R.string.nav_name_becomes, "other.vert"));
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+		TextView line = dialog.findViewById(
+				com.google.android.material.R.id.textinput_helper_text);
+		Rect seen = new Rect();
+		assertTrue(line.getGlobalVisibleRect(seen));
+		assertEquals(line.getHeight(), seen.height());
+		assertTrue(line.getLineCount() > 1);
+		for (int i = 0; i < line.getLineCount(); ++i) {
+			assertEquals(0, line.getLayout().getEllipsisCount(i));
+		}
+		assertTrue(line.getLayout().getHeight() <= line.getHeight());
 	}
 }

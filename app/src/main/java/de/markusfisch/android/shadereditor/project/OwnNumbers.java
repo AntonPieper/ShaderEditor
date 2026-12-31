@@ -171,7 +171,8 @@ public final class OwnNumbers {
 
 	// What the build of each of shaders reads, those somebody can run also
 	// into runs. Null without the memory to know it, where strict also with
-	// a file that cannot be read, or once it is not wanted.
+	// a file that cannot be read, or once it is not wanted. A picture that
+	// is not read hides no reader: it includes nothing.
 	private static Map<ProjectPath, Set<ProjectPath>> reads(ProjectFiles walk,
 			Collection<ProjectPath> shaders, Builtins builtins,
 			Set<ProjectPath> runs, ShareList.Wanted wanted, boolean strict) {
@@ -185,8 +186,9 @@ public final class OwnNumbers {
 			Set<ProjectPath> used = new HashSet<>();
 			for (SourceAssembly.Dependency one : read.dependencies()) {
 				ProjectFiles.Read file = read.read(one.path());
-				if (ProjectFiles.isNoMemory(file) ||
-						strict && file instanceof ProjectFiles.Failed) {
+				if (FileKind.hint(one.path().getFileName(), null) !=
+						FileKind.PICTURE && (ProjectFiles.isNoMemory(file) ||
+						strict && file instanceof ProjectFiles.Failed)) {
 					return null;
 				}
 				if (!one.marks()) {
