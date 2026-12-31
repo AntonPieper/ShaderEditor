@@ -24,12 +24,17 @@ public final class SongDecoder implements Song {
 	private final MediaExtractor extractor = new MediaExtractor();
 	private final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
 	private MediaCodec codec;
+	private MediaFormat track;
 	private long micros;
 	private int rate;
 	private int channels;
 	private int encoding;
-	// Whether the codec has all of the song.
+	// Whether the codec has any of the song, and all of it.
+	private boolean begun;
 	private boolean fed;
+	// Whether it has told its format: before that a flush may lose what it
+	// was configured with.
+	private boolean flushes;
 
 	private SongDecoder() {
 	}
@@ -68,9 +73,9 @@ public final class SongDecoder implements Song {
 			readFormat(format);
 			extractor.selectTrack(i);
 			try {
+				track = format;
 				codec = MediaCodec.createDecoderByType(type);
-				codec.configure(format, null, null, 0);
-				codec.start();
+				start();
 			} catch (IOException | IllegalArgumentException |
 					IllegalStateException e) {
 				throw new Unplayable(type, e);
@@ -78,6 +83,11 @@ public final class SongDecoder implements Song {
 			return;
 		}
 		throw new Unplayable(null, null);
+	}
+
+	private void start() {
+		codec.configure(track, null, null, 0);
+		codec.start();
 	}
 
 	// What the decoder gives may differ from what the file says.
@@ -97,8 +107,13 @@ public final class SongDecoder implements Song {
 	@Override
 	public void seek(long micros) {
 		extractor.seekTo(micros, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
-		codec.flush();
-		fed = false;
+		if (flushes) {
+			codec.flush();
+		} else if (begun) {
+			codec.stop();
+			start();
+		}
+		begun = fed = false;
 	}
 
 	@Nullable
@@ -108,6 +123,7 @@ public final class SongDecoder implements Song {
 		int index = codec.dequeueOutputBuffer(info, WAIT_MICROS);
 		if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
 			readFormat(codec.getOutputFormat());
+			flushes = true;
 		}
 		if (index < 0) {
 			return null;
@@ -124,6 +140,7 @@ public final class SongDecoder implements Song {
 		int index;
 		while (!fed && (index = codec.dequeueInputBuffer(0)) >= 0) {
 			int size = extractor.readSampleData(codec.getInputBuffer(index), 0);
+			begun = true;
 			fed = size < 0;
 			codec.queueInputBuffer(index, 0, Math.max(0, size),
 					fed ? 0 : extractor.getSampleTime(),
