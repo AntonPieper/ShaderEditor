@@ -591,27 +591,33 @@ public class SoundMakerTest {
 		String name = hear("uniform float time;");
 		device.read.acquireUninterruptibly(48000 / BLOCK);
 		turn.accept(.25);
-		int first = drawnWith(name, .25f, 0);
+		int first = drawnWith(name, .25f, 0, () -> {
+		});
 		int block = device.sample(first) / BLOCK;
 		// The one after it, too.
-		drawnWith(name, .25f, first + 1);
+		drawnWith(name, .25f, first + 1, () -> {
+		});
 		turn.accept(0.);
-		drawnWith(name, 0f, first + 2);
+		drawnWith(name, 0f, first + 2, () -> {
+		});
 		host.take.release(block + 10);
 		assertNoStepUpTo(block + 2);
 	}
 
-	// The first draw from the one at on that has value.
-	private int drawnWith(String name, float value, int at) {
-		while (at >= device.blocks.size() || device.blocks.get(at).uniforms()
-				.get(name)[0] != value) {
-			if (at < device.blocks.size()) {
-				++at;
-			} else {
+	// The first draw from the one at on that has value; waits runs before
+	// each wait for another draw. How many there are is asked once a turn:
+	// one that arrives between two askings would be passed over unseen.
+	private int drawnWith(String name, float value, int at, Runnable waits) {
+		while (true) {
+			if (at >= device.blocks.size()) {
+				waits.run();
 				device.read.acquireUninterruptibly();
+			} else if (device.blocks.get(at).uniforms().get(name)[0] == value) {
+				return at;
+			} else {
+				++at;
 			}
 		}
-		return at;
 	}
 
 	// Turns a control of a heard sound that reads what reads declares;
@@ -622,17 +628,7 @@ public class SoundMakerTest {
 		int made = device.blocks.size();
 		turn.accept(.25);
 		host.take.release();
-		int at = made;
-		while (at >= device.blocks.size() ||
-				device.blocks.get(at).uniforms().get(name)[0] != .25f) {
-			if (at < device.blocks.size()) {
-				++at;
-			} else {
-				host.take.release();
-				device.read.acquireUninterruptibly();
-			}
-		}
-		return at;
+		return drawnWith(name, .25f, made, host.take::release);
 	}
 
 	// Lets a sound out that reads what reads declares and is as loud as its
