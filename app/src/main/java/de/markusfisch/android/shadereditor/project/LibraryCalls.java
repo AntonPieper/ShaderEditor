@@ -382,13 +382,11 @@ public final class LibraryCalls {
 				: target.toString()) + "/";
 		for (Map.Entry<ProjectPath, Text> text : folder.texts().entrySet()) {
 			ProjectPath file = text.getKey();
-			Set<ProjectPath> read = new HashSet<>();
 			if (included.contains(file) || !isTheirs(file) ||
 					ShaderLanguage.of(file.toString()) != ShaderLanguage.GLSL) {
 				continue;
 			}
-			reach(file, read);
-			boolean uses = !Collections.disjoint(read, old);
+			boolean uses = takesIn(file, new HashSet<>());
 			for (String line : uses || !isCode(file.toString()) ||
 					!(project.equals("/") ||
 					file.toString().startsWith(project)) ? List.<String>of()
@@ -401,6 +399,25 @@ public final class LibraryCalls {
 				unread.add(file.toString());
 			}
 		}
+	}
+
+	// Whether file includes one of the library's, itself or by what it
+	// includes. What it reads as a pass is judged by itself.
+	private boolean takesIn(ProjectPath file, Set<ProjectPath> seen) {
+		Text text = folder.texts().get(file);
+		if (old.contains(file)) {
+			return true;
+		} else if (text == null || !seen.add(file)) {
+			return false;
+		}
+		for (EditorLanguage.Named named : EditorLanguage.namedAt(
+				ShaderLanguage.of(file.toString()), file, text,
+				folder.files())) {
+			if (named.include() && takesIn(named.path(), seen)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Whether file lies in a folder that an update laid aside.
