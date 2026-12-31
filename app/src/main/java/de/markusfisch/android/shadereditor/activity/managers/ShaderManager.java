@@ -35,6 +35,7 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
@@ -422,8 +423,15 @@ public class ShaderManager implements OpenItem {
 		Consumer<String> place = statement -> {
 			Runnable add = () -> {
 				if (statement != null && input != null) {
-					editorFragment.attachInput(statement, input);
-					sayPhoto(statement, at, photo, input);
+					int declared = editorFragment.attachInput(statement,
+							input);
+					// Its name may have followed the picture's.
+					AttachInput.At read = photo == null ? null
+							: AttachInput.above(String.valueOf(
+									editorFragment.getText()), declared - 1);
+					if (read != null) {
+						sayPhoto(read.line() + 1, statement, read.sampler());
+					}
 				} else if (statement != null && key != null &&
 						statement.startsWith("#pragma se input")) {
 					String text = String.valueOf(
@@ -452,7 +460,12 @@ public class ShaderManager implements OpenItem {
 							: InsertTexture.named(statement, text);
 					editorFragment.insertTexture(lines.statement(),
 							lines.name());
-					sayPhoto(statement, at, photo, lines.name());
+					if (photo != null) {
+						sayPhoto(InsertTexture.readAlready(statement,
+								String.valueOf(editorFragment.getText()),
+								HalfUpdate.place(edited.value())), statement,
+								lines.name());
+					}
 				} else if (statement != null && sampler != null) {
 					editorFragment.insertTexture(statement, sampler);
 				} else {
@@ -477,17 +490,10 @@ public class ShaderManager implements OpenItem {
 		}
 	}
 
-	// Which line reads the photo now, and as what.
-	private void sayPhoto(String statement, String at, String photo,
-			String sampler) {
-		int line = photo == null ? 0 : InsertTexture.readAlready(statement,
-				String.valueOf(editorFragment.getText()),
-				HalfUpdate.place(ProjectPath.of(at)));
-		if (line > 0) {
-			Message.show(activity, activity.getString(R.string.photo_added,
-					line, statement.contains("uniform samplerCube ")
-							? "samplerCube" : "sampler2D", sampler));
-		}
+	private void sayPhoto(int line, String statement, String sampler) {
+		Message.show(activity, activity.getString(R.string.photo_added,
+				line, statement.contains("uniform samplerCube ")
+						? "samplerCube" : "sampler2D", sampler));
 	}
 
 	@Override

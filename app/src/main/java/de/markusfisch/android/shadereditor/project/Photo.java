@@ -207,14 +207,10 @@ public final class Photo implements Closeable {
 				kept && toWidth == width && toHeight == height);
 	}
 
-	/**
-	 * Write what plan says into textures/ of target, as the picture is
-	 * called there, or numbered; where the same bytes are there already
-	 * they are used (UX 4). Cancelled or failed, it leaves no file.
-	 */
+	/** The file plan says; takes seconds for a large photo. */
 	@NonNull
-	public ProjectPath add(@NonNull Plan plan, @NonNull ProjectStore target,
-			@NonNull CancellationSignal cancel) throws IOException {
+	public byte[] make(@NonNull Plan plan, @NonNull CancellationSignal cancel)
+			throws IOException {
 		File made = plan.copied()
 				? file
 				: temporary(file.getParentFile());
@@ -230,16 +226,7 @@ public final class Photo implements Closeable {
 					bitmap.recycle();
 				}
 			}
-			byte[] bytes = bytes(made);
-			cancel.throwIfCanceled();
-			AppTextures.Placed placed = AppTextures.place(target,
-					AppTextures.FOLDER.toString(),
-					stem + (jpeg ? ".jpg" : ".png"),
-					stem.equals("photo") ? "" : " ", bytes);
-			if (placed.path() == null) {
-				throw failed(placed.problem());
-			}
-			return placed.path();
+			return bytes(made);
 		} catch (OutOfMemoryError e) {
 			throw failed(Said.of(Said.Kind.DECODE_NO_MEMORY, stem));
 		} finally {
@@ -247,6 +234,31 @@ public final class Photo implements Closeable {
 				made.delete();
 			}
 		}
+	}
+
+	/**
+	 * Write what {@link #make} made into textures/ of target, as the picture
+	 * is called there, or numbered; where the same bytes are there already
+	 * they are used (UX 4). Cancelled or failed, it leaves no file. Works
+	 * also once it is closed.
+	 */
+	@NonNull
+	public ProjectPath place(@NonNull byte[] made,
+			@NonNull ProjectStore target, @NonNull CancellationSignal cancel)
+			throws IOException {
+		cancel.throwIfCanceled();
+		AppTextures.Placed placed = AppTextures.place(target,
+				AppTextures.FOLDER.toString(),
+				stem + (jpeg ? ".jpg" : ".png"),
+				stem.equals("photo") ? "" : " ", made);
+		if (placed.path() == null) {
+			throw failed(placed.problem());
+		}
+		if (cancel.isCanceled() && placed.revision() != null) {
+			target.delete(placed.path(), placed.revision());
+		}
+		cancel.throwIfCanceled();
+		return placed.path();
 	}
 
 	/**
