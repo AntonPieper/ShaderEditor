@@ -13,7 +13,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -81,9 +80,9 @@ public final class LibraryLooks {
 	private int ranGiven;
 	// The shaders with a picture from before another value was chosen for a
 	// control, until a picture is there: a request on the way may be dropped
-	// for a newer run. Told on the GL thread too.
-	private final ConcurrentMap<Adjusting.Shader, Object> tuned =
-			new ConcurrentHashMap<>();
+	// for a newer run. Told on the GL thread too. It outlives the screen: a
+	// turn drops the request like any newer run.
+	private final ConcurrentMap<Adjusting.Shader, Object> tuned;
 	// Asks for the picture of what runs, while storage has not said yet
 	// whether there is one.
 	@Nullable
@@ -121,10 +120,14 @@ public final class LibraryLooks {
 	 * @param pictured called with a picture kept for a file, which is
 	 *                 all a list needs to show it: nothing is read again
 	 * @param told     called with why something could not be kept
+	 * @param tuned    the pictures owed to a tuned control, of the
+	 *                 screen before if there was one
 	 */
 	public LibraryLooks(@NonNull Context context, @NonNull Projects projects,
 			@NonNull ShaderViewManager view, @NonNull Runnable kept,
-			@NonNull Pictured pictured, @NonNull Consumer<Said> told) {
+			@NonNull Pictured pictured, @NonNull Consumer<Said> told,
+			@NonNull ConcurrentMap<Adjusting.Shader, Object> tuned) {
+		this.tuned = tuned;
 		this.context = context.getApplicationContext();
 		this.projects = projects;
 		this.view = view;

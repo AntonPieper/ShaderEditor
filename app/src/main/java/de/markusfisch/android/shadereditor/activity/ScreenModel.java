@@ -11,9 +11,13 @@ import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.lifecycle.viewmodel.ViewModelInitializer;
 
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+
 import de.markusfisch.android.shadereditor.activity.managers.Writing;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.widget.LookSheet;
 
 /**
@@ -43,6 +47,8 @@ public final class ScreenModel extends ViewModel {
 	@Nullable
 	private Writing writing;
 	private final MutableLiveData<Intent> unplaced = new MutableLiveData<>();
+	private final ConcurrentMap<Adjusting.Shader, Object> tuned =
+			new ConcurrentHashMap<>();
 
 	public ScreenModel(@NonNull ProjectHolds.Shared holds) {
 		this.holds = holds;
@@ -108,6 +114,12 @@ public final class ScreenModel extends ViewModel {
 	@NonNull
 	public MutableLiveData<Intent> unplaced() {
 		return unplaced;
+	}
+
+	/** The pictures still owed to a tuned control. */
+	@NonNull
+	public ConcurrentMap<Adjusting.Shader, Object> tuned() {
+		return tuned;
 	}
 
 	@Override

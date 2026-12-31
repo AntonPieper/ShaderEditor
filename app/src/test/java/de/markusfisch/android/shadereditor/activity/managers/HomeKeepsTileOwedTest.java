@@ -77,6 +77,47 @@ public class HomeKeepsTileOwedTest {
 		assertArrayEquals(AFTER, picture(projects, key));
 	}
 
+	// A turn makes the screen again with Adjust open: the picture stays owed,
+	// so closing the panel there asks for it.
+	@Test
+	public void aTurnWithAdjustOpenKeepsThePictureOwed() throws IOException {
+		world.write("C/main.frag", "#pragma se control min=0 max=1\n" +
+				"const float SIZE = 0.5;\n" +
+				"void main() { gl_FragColor = vec4(SIZE); }\n");
+		world.start("C/main.frag");
+		Object looks = StateWorld.field(world.library(), "looks");
+		world.until(() -> decided(looks) && !adjusting().controls().isEmpty());
+		Projects projects = StateWorld.field(looks, "projects");
+		String key = world.file().getProject().id();
+		for (Asked asked : asked()) {
+			asked.answer(BEFORE);
+		}
+		world.until(() -> picture(projects, key) != null);
+
+		world.activity().findViewById(R.id.bar_adjust).performClick();
+		world.work();
+		adjusting().choose(adjusting().controls().get(0), new double[]{.9});
+		world.work();
+		world.turn();
+		world.until(() -> world.file() != null);
+		Object now = StateWorld.field(world.library(), "looks");
+		world.until(() -> decided(now) && !adjusting().controls().isEmpty());
+		world.work();
+		// The requests before the turn are gone with their screen.
+		asked();
+		if (adjusting().isOpen()) {
+			world.activity().findViewById(R.id.bar_adjust).performClick();
+			world.work();
+		}
+
+		int newest = engine().requested();
+		boolean asks = false;
+		for (Asked asked : asked()) {
+			asks |= asked.revision == newest;
+		}
+		assertTrue("the picture of the new value is asked for", asks);
+	}
+
 	private record Asked(int revision, ShaderEngine.ThumbnailCallback callback) {
 		void answer(byte[] png) {
 			callback.onThumbnail(png);

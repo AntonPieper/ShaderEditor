@@ -638,7 +638,8 @@ public final class LibraryScreen implements ShaderScreen {
 				},
 				problem -> Message.show(activity, activity.getString(
 						R.string.library_not_kept,
-						SaidWords.of(activity, problem))));
+						SaidWords.of(activity, problem))),
+				model.tuned());
 		shaderViewManager.setDrawingListener(drawn ->
 				handler.post(() -> setDrawing(drawn)));
 		guard = new RunGuard(new RunGuard.Store() {
