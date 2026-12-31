@@ -19,6 +19,8 @@ public final class PhotoFrameView extends ScalingImageView {
 	private final float density =
 			getResources().getDisplayMetrics().density;
 	private double ratio = 1;
+	// What comes into the frame once the view has a size.
+	private RectF asked;
 
 	public PhotoFrameView(@NonNull Context context,
 			@Nullable AttributeSet attrs) {
@@ -44,19 +46,24 @@ public final class PhotoFrameView extends ScalingImageView {
 	/** What is in the frame, 0 to 1 of the photo. */
 	@NonNull
 	public RectF cut() {
-		return getNormalizedRectInBounds();
+		return !getBounds().isEmpty() ? getNormalizedRectInBounds()
+				: asked != null ? asked : new RectF(0, 0, 1, 1);
 	}
 
 	@Override
 	protected void layoutImage(boolean changed, int left, int top, int right,
 			int bottom) {
 		if (changed) {
-			place(getBounds().isEmpty() || getDrawable() == null ? null
+			place(getBounds().isEmpty() || getDrawable() == null ? asked
 					: cut());
 		}
 	}
 
 	private void place(@Nullable RectF cut) {
+		if (getWidth() == 0 || getHeight() == 0) {
+			asked = cut;
+			return;
+		}
 		float room = 24 * density;
 		double width = Math.max(1, Math.min(getWidth() - 2 * room,
 				(getHeight() - 2 * room) * ratio));

@@ -43,8 +43,8 @@ final class CleanPicture {
 				"PNG".equals(format) && picture.png() ? picture : null;
 	}
 
-	void writeTo(@NonNull OutputStream out) throws IOException {
-		int turn = ImageOrientation.of(bytes);
+	/** turn: the Exif orientation it says. */
+	void writeTo(@NonNull OutputStream out, int turn) throws IOException {
 		for (int i = 0; i < kept.size(); ++i) {
 			int[] part = kept.get(i);
 			out.write(bytes, part[0], part[1] - part[0]);

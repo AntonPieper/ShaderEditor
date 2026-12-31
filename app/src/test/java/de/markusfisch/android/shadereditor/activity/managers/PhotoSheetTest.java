@@ -15,6 +15,7 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.net.Uri;
 import android.os.Looper;
@@ -57,6 +58,7 @@ import de.markusfisch.android.shadereditor.fragment.PhotoModel;
 import de.markusfisch.android.shadereditor.fragment.PhotoSheet;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.PhotoFrameView;
 
 // A photo of the phone, from the button of Add to shader to the lines in the
 // shader, as Android hands it over.
@@ -256,12 +258,19 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		View crop = child("crop");
 		Screens.until("the photo", () ->
 				crop.findViewById(R.id.crop_done).isEnabled());
+		assertInFrame(crop, 0, 0, 1, 1);
 		crop.findViewById(R.id.crop_square).performClick();
+		assertInFrame(crop, .125f, 0, .875f, 1);
 		drawView("square", crop);
 		crop.findViewById(R.id.crop_done).performClick();
 		shows(R.id.photo_size, "300 × 300");
 		shows(R.id.photo_cropped, "Square");
 		draw("cut");
+		find(R.id.photo_crop).performClick();
+		View again = child("crop");
+		assertInFrame(again, .125f, 0, .875f, 1);
+		again.findViewById(R.id.crop_cancel).performClick();
+		idle();
 		find(R.id.photo_sampling).performClick();
 		View sampling = child("sampling");
 		drawView("sampling", sampling);
@@ -273,6 +282,34 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		assertTrue(text(), text().contains(
 				"\"textures/a.png\" wrap=repeat,clamp\n"));
 	}
+	@Test
+	public void itIsTurnedAndCut() throws Exception {
+		open(SHADER, 4096);
+		pick(TEXTURES, "a.png", photo(400, 300, Bitmap.CompressFormat.PNG));
+		find(R.id.photo_crop).performClick();
+		View crop = child("crop");
+		Screens.until("the photo", () ->
+				crop.findViewById(R.id.crop_done).isEnabled());
+		crop.findViewById(R.id.rotate_clockwise).performClick();
+		drawView("turned", crop);
+		page.recreate();
+		View again = child("crop");
+		assertInFrame(again, 0, 0, 1, 1);
+		again.findViewById(R.id.crop_done).performClick();
+		shows(R.id.photo_size, "300 × 400");
+		shows(R.id.photo_cropped, "Whole picture");
+		find(R.id.photo_crop).performClick();
+		View third = child("crop");
+		third.findViewById(R.id.crop_panorama).performClick();
+		third.findViewById(R.id.crop_done).performClick();
+		shows(R.id.photo_size, "300 × 150");
+		add();
+		Bitmap made = BitmapFactory.decodeFile(
+				new File(library, "textures/a.png").getPath());
+		assertEquals(300, made.getWidth());
+		assertEquals(150, made.getHeight());
+	}
+
 	@Test
 	public void aTurnOfThePhoneKeepsWhatWasChosen() throws Exception {
 		open(SHADER, 4096);
@@ -494,6 +531,16 @@ public class PhotoSheetTest extends DrawerOnScreen {
 
 	private View find(int id) {
 		return sheet().requireView().findViewById(id);
+	}
+
+	private static void assertInFrame(View crop, float left, float top,
+			float right, float bottom) {
+		RectF cut = ((PhotoFrameView) crop.findViewById(R.id.crop_frame))
+				.cut();
+		assertEquals(left, cut.left, .01f);
+		assertEquals(top, cut.top, .01f);
+		assertEquals(right, cut.right, .01f);
+		assertEquals(bottom, cut.bottom, .01f);
 	}
 
 	private View child(String tag) {

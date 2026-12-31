@@ -51,6 +51,7 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 
 	private static final String URI = "uri";
 	private static final String AROUND = "around";
+	private static final String TURN = "turn";
 	private static final String CUT = "cut";
 	private static final String SHAPE = "shape";
 	private static final String LONGEST = "longest";
@@ -62,7 +63,9 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 	private static final int[] FACES = {1024, 512, 256};
 
 	private PhotoModel model;
-	// What was chosen: none for all of the photo.
+	/** What was chosen: degrees clockwise. */
+	int turn;
+	// None for all of the photo.
 	@Nullable
 	private RectF cut;
 	private PhotoCrop.Shape shape = PhotoCrop.Shape.ORIGINAL;
@@ -95,6 +98,7 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 		super.onCreate(state);
 		around = requireArguments().getBoolean(AROUND);
 		if (state != null) {
+			turn = state.getInt(TURN);
 			cut = state.getParcelable(CUT);
 			shape = PhotoCrop.Shape.valueOf(state.getString(SHAPE));
 			around = state.getBoolean(AROUND);
@@ -112,6 +116,7 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 	@Override
 	public void onSaveInstanceState(@NonNull Bundle state) {
 		super.onSaveInstanceState(state);
+		state.putInt(TURN, turn);
 		state.putParcelable(CUT, cut);
 		state.putString(SHAPE, shape.name());
 		state.putBoolean(AROUND, around);
@@ -206,8 +211,10 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 		return shape == asked ? cut : null;
 	}
 
-	/** Take the part cut, null for all, of the shape shape. */
-	void setCut(@Nullable RectF cut, @NonNull PhotoCrop.Shape shape) {
+	/** Take the part cut, null for all, of the shape shape, turned so. */
+	void setCut(int turn, @Nullable RectF cut,
+			@NonNull PhotoCrop.Shape shape) {
+		this.turn = turn;
 		this.cut = cut;
 		this.shape = shape;
 	}
@@ -225,12 +232,12 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 	}
 
 	private Photo.Wish wish(int longest) {
-		return new Photo.Wish(cut, around, longest);
+		return new Photo.Wish(turn, cut, around, longest);
 	}
 
 	// The part taken, in pixels.
 	private Rect taken() {
-		return model.plan(new Photo.Wish(cut, false, 0)).cut();
+		return model.plan(new Photo.Wish(turn, cut, false, 0)).cut();
 	}
 
 	// Whether what is taken is a panorama all around.
@@ -284,7 +291,8 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 		model.look(wish(longest));
 		if (model.seenAround == around) {
 			view.<PhotoView>findViewById(R.id.photo_picture)
-					.show(model.seen, around ? null : cut);
+					.show(model.seen, around ? 0 : turn,
+							around ? null : cut);
 		}
 	}
 

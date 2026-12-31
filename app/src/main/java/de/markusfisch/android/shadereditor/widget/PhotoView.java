@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Matrix;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
@@ -19,6 +20,7 @@ import java.util.Objects;
 public final class PhotoView extends AppCompatImageView {
 	private int maxHeight = Integer.MAX_VALUE;
 	private Bitmap photo;
+	private int turn;
 	private RectF cut;
 
 	public PhotoView(@NonNull Context context, @Nullable AttributeSet attrs) {
@@ -27,15 +29,29 @@ public final class PhotoView extends AppCompatImageView {
 		setClipToOutline(true);
 	}
 
-	/** Show the part cut of photo, 0 to 1 of it, or all where it is null. */
-	public void show(@Nullable Bitmap photo, @Nullable RectF cut) {
-		if (photo == this.photo && Objects.equals(cut, this.cut)) {
+	/**
+	 * Show photo turned clockwise by turn degrees, and of that the part cut,
+	 * 0 to 1 of it, or all where it is null.
+	 */
+	public void show(@Nullable Bitmap photo, int turn, @Nullable RectF cut) {
+		if (photo == this.photo && turn == this.turn && Objects.equals(cut, this.cut)) {
 			return;
 		}
 		this.photo = photo;
+		this.turn = turn;
 		this.cut = cut;
-		setImageBitmap(photo == null || cut == null ? photo
-				: part(photo, cut));
+		Bitmap turned = photo == null ? null : turned(photo, turn);
+		setImageBitmap(turned == null || cut == null ? turned
+				: part(turned, cut));
+	}
+
+	/** photo turned clockwise by turn degrees. */
+	@NonNull
+	public static Bitmap turned(@NonNull Bitmap photo, int turn) {
+		Matrix matrix = new Matrix();
+		matrix.setRotate(turn);
+		return turn == 0 ? photo : Bitmap.createBitmap(photo, 0, 0,
+				photo.getWidth(), photo.getHeight(), matrix, false);
 	}
 
 	private static Bitmap part(Bitmap photo, RectF cut) {

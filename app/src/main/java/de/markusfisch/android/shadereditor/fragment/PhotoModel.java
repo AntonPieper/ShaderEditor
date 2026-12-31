@@ -177,7 +177,7 @@ public final class PhotoModel extends ViewModel {
 	void look(@NonNull Photo.Wish wish) {
 		// Of the faces one is seen, half as high as wide.
 		Photo.Wish look = wish.around()
-				? new Photo.Wish(wish.cut(), true, SEEN / 2)
+				? new Photo.Wish(wish.turn(), wish.cut(), true, SEEN / 2)
 				: new Photo.Wish(null, false, SEEN);
 		if (look.equals(shown)) {
 			return;

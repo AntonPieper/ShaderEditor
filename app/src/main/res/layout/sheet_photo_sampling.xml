@@ -107,11 +107,11 @@
 
 			<Button
 				android:id="@+id/sampling_done"
-			style="?attr/materialButtonStyle"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:layout_marginStart="8dp"
-				android:text="@string/tuning_done" />
+				android:text="@string/tuning_done"
+				android:theme="@style/ThemeOverlay.ShaderEditor.SheetButton" />
 		</de.markusfisch.android.shadereditor.widget.ButtonRow>
 	</LinearLayout>
 </androidx.core.widget.NestedScrollView>

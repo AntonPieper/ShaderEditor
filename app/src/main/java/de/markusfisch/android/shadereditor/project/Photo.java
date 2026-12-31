@@ -44,28 +44,36 @@ import de.markusfisch.android.shadereditor.project.ProjectStore.Refusal;
  */
 public final class Photo implements Closeable {
 	/**
-	 * @param cut     the part to take, 0 to 1 of the picture as it is seen,
+	 * @param turn    clockwise, 0, 90, 180 or 270 degrees more than the
+	 *                picture is turned by itself
+	 * @param cut     the part to take, 0 to 1 of the picture so turned,
 	 *                null for all of it
 	 * @param around  a panorama twice as wide as high becomes the strip of a
 	 *                cubemap (SPEC 4)
 	 * @param longest the most pixels of the longer side, or of a face's
 	 *                side; 0 for as many as fit
 	 */
-	public record Wish(@Nullable RectF cut, boolean around, int longest) {
+	public record Wish(int turn, @Nullable RectF cut, boolean around,
+			int longest) {
 		public static final Wish WHOLE = new Wish(null, false, 0);
+
+		public Wish(@Nullable RectF cut, boolean around, int longest) {
+			this(0, cut, around, longest);
+		}
 	}
 
 	/**
 	 * What a wish comes to.
 	 *
-	 * @param cut     the pixels taken, of the picture as it is seen
+	 * @param orientation how the stored picture is turned, as Exif says it
+	 * @param cut     the pixels taken, of the picture so turned
 	 * @param width   of the file written
 	 * @param height  of the file written
 	 * @param shrinks the limits allow no more than a smaller one
 	 * @param copied  the pixels are the picture's own bytes
 	 */
-	public record Plan(@NonNull Rect cut, boolean around, int width,
-			int height, boolean shrinks, boolean copied) {
+	public record Plan(int orientation, @NonNull Rect cut, boolean around,
+			int width, int height, boolean shrinks, boolean copied) {
 	}
 
 	/** Decodes a part of the stored picture, null when it cannot. */
@@ -160,7 +168,7 @@ public final class Photo implements Closeable {
 		kept = clean != null;
 		if (kept) {
 			try (OutputStream out = new FileOutputStream(file)) {
-				clean.writeTo(out);
+				clean.writeTo(out, orientation);
 			}
 		}
 		boolean swap = ImageOrientation.swapsAxes(orientation);
@@ -180,7 +188,10 @@ public final class Photo implements Closeable {
 	 */
 	@NonNull
 	public Plan plan(@NonNull Wish wish, int maxTexture) {
-		Rect cut = cut(wish.cut());
+		int turned = ImageOrientation.turned(orientation, wish.turn());
+		boolean across = wish.turn() % 180 != 0;
+		Rect cut = cut(wish.cut(), across ? height : width,
+				across ? width : height);
 		int w = cut.width();
 		int h = cut.height();
 		int longest = wish.longest() > 0 ? wish.longest() : Integer.MAX_VALUE;
@@ -194,8 +205,8 @@ public final class Photo implements Closeable {
 			int side = Math.max(1, Math.min(w / 4, Math.min(most, longest)));
 			// A JPEG's blocks of 16 must not reach into the next face.
 			side = jpeg && side > 16 ? side & ~15 : side;
-			return new Plan(cut, true, side * FACES, side, w / 4 > most,
-					false);
+			return new Plan(turned, cut, true, side * FACES, side,
+					w / 4 > most, false);
 		}
 		double fits = Math.min(Math.sqrt(pixels / w / h),
 				(double) maxTexture / Math.max(w, h));
@@ -203,8 +214,8 @@ public final class Photo implements Closeable {
 				(double) longest / Math.max(w, h)));
 		int toWidth = Math.max(1, (int) (w * scale + 1e-6));
 		int toHeight = Math.max(1, (int) (h * scale + 1e-6));
-		return new Plan(cut, false, toWidth, toHeight, fits < 1,
-				kept && toWidth == width && toHeight == height);
+		return new Plan(turned, cut, false, toWidth, toHeight, fits < 1,
+				kept && (long) toWidth * toHeight == (long) width * height);
 	}
 
 	/**
@@ -215,11 +226,18 @@ public final class Photo implements Closeable {
 	@NonNull
 	public ProjectPath add(@NonNull Plan plan, @NonNull ProjectStore target,
 			@NonNull CancellationSignal cancel) throws IOException {
-		File made = plan.copied()
+		// Turned, its bytes stay and only its Exif is another.
+		boolean asIs = plan.copied() && plan.orientation() == orientation;
+		File made = asIs
 				? file
 				: temporary(file.getParentFile());
 		try {
-			if (made != file) {
+			if (plan.copied() && !asIs) {
+				try (OutputStream out = new FileOutputStream(made)) {
+					CleanPicture.of(bytes(file)).writeTo(out,
+							plan.orientation());
+				}
+			} else if (!asIs) {
 				Bitmap bitmap = draw(plan, false, cancel);
 				try (OutputStream out = new FileOutputStream(made)) {
 					if (!bitmap.compress(jpeg ? Bitmap.CompressFormat.JPEG
@@ -243,7 +261,7 @@ public final class Photo implements Closeable {
 		} catch (OutOfMemoryError e) {
 			throw failed(Said.of(Said.Kind.DECODE_NO_MEMORY, stem));
 		} finally {
-			if (made != file) {
+			if (!asIs) {
 				made.delete();
 			}
 		}
@@ -355,7 +373,8 @@ public final class Photo implements Closeable {
 	private final class Mapping {
 		private final Plan plan;
 		private final Rect cut;
-		private final boolean swap = ImageOrientation.swapsAxes(orientation);
+		private final int orientation;
+		private final boolean swap;
 		// The stored place last asked for.
 		private double x;
 		private double y;
@@ -363,6 +382,8 @@ public final class Photo implements Closeable {
 		Mapping(Plan plan) {
 			this.plan = plan;
 			cut = plan.cut();
+			orientation = plan.orientation();
+			swap = ImageOrientation.swapsAxes(orientation);
 		}
 
 		// The part that is cut out, as it is stored.
@@ -530,7 +551,7 @@ public final class Photo implements Closeable {
 		file.delete();
 	}
 
-	private Rect cut(@Nullable RectF part) {
+	private static Rect cut(@Nullable RectF part, int width, int height) {
 		if (part == null) {
 			return new Rect(0, 0, width, height);
 		}

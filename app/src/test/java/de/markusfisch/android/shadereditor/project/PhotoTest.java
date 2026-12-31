@@ -128,8 +128,8 @@ public class PhotoTest {
 		byte[] jpeg = turned(file(blocks(), Bitmap.CompressFormat.JPEG), 6);
 		try (Photo photo = open("Beach.JPG", jpeg)) {
 			Photo.Plan plan = photo.plan(Photo.Wish.WHOLE, GPU);
-			assertEquals(new Photo.Plan(new Rect(0, 0, 32, 48), false, 32, 48,
-					false, true), plan);
+			assertEquals(new Photo.Plan(6, new Rect(0, 0, 32, 48), false, 32,
+					48, false, true), plan);
 			ProjectPath path = photo.add(plan, store(), cancel);
 			assertEquals(path, photo.add(plan, store(), cancel));
 			assertArrayEquals(jpeg, ((ProjectFiles.Content) store()
@@ -221,7 +221,8 @@ public class PhotoTest {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		CleanPicture.of((start + latin(segment(0xf5, "unknown")) +
 				whole.substring(2) + "film").getBytes(
-				StandardCharsets.ISO_8859_1)).writeTo(out);
+				StandardCharsets.ISO_8859_1)).writeTo(out,
+				ImageOrientation.NORMAL);
 		assertEquals(whole, latin(out.toByteArray()));
 	}
 
@@ -275,6 +276,78 @@ public class PhotoTest {
 				photo.draw(plan, cutFrom(stored), 1, true, cancel).getPixels(pixels, 0,
 						16, 0, 0, 16, 16);
 				assertArrayEquals("turn " + turn, all, pixels);
+			}
+		}
+	}
+
+	// On top of each turn and mirroring of its Exif, of all and of a part.
+	@Test
+	public void itIsTurnedClockwiseFromWhatIsSeen() throws Exception {
+		Bitmap stored = blocks();
+		byte[] jpeg = file(stored, Bitmap.CompressFormat.JPEG);
+		for (int exif = 1; exif <= 8; ++exif) {
+			try (Photo photo = open("a.jpg", turned(jpeg, exif))) {
+				Bitmap seen = drawn(photo, stored, 0, null);
+				for (int turn = 90; turn < 360; turn += 90) {
+					seen = quarter(seen);
+					String at = "exif " + exif + ", turn " + turn;
+					assertSame(at, seen, 0, 0,
+							drawn(photo, stored, turn, null));
+					float width = seen.getWidth();
+					float height = seen.getHeight();
+					Bitmap part = drawn(photo, stored, turn, new RectF(
+							8 / width, 4 / height, 28 / width, 30 / height));
+					assertEquals(at, 20, part.getWidth());
+					assertEquals(at, 26, part.getHeight());
+					assertSame(at, seen, 8, 4, part);
+				}
+			}
+		}
+	}
+
+	private Bitmap drawn(Photo photo, Bitmap stored, int turn, RectF cut)
+			throws IOException {
+		return photo.draw(photo.plan(new Photo.Wish(turn, cut, false, 0),
+				GPU), cutFrom(stored), 1, true, cancel);
+	}
+
+	private static Bitmap quarter(Bitmap from) {
+		Bitmap to = Bitmap.createBitmap(from.getHeight(), from.getWidth(),
+				Bitmap.Config.ARGB_8888);
+		for (int y = 0; y < to.getHeight(); ++y) {
+			for (int x = 0; x < to.getWidth(); ++x) {
+				to.setPixel(x, y, from.getPixel(y, from.getHeight() - 1 - x));
+			}
+		}
+		return to;
+	}
+
+	private static void assertSame(String at, Bitmap all, int left, int top,
+			Bitmap part) {
+		for (int y = 0; y < part.getHeight(); ++y) {
+			for (int x = 0; x < part.getWidth(); ++x) {
+				assertEquals(at + " at " + x + ", " + y,
+						all.getPixel(left + x, top + y), part.getPixel(x, y));
+			}
+		}
+	}
+
+	// Whole, its bytes stay and its Exif says the turn, or goes.
+	@Test
+	public void aTurnedPhotoIsCopiedWithAnotherExif() throws Exception {
+		byte[] jpeg = file(blocks(), Bitmap.CompressFormat.JPEG);
+		int[][] turns = {{1, 90, 6}, {6, 90, 3}, {5, 270, 4}, {8, 90, 1}};
+		for (int[] turn : turns) {
+			try (Photo photo = open("a.jpg", turned(jpeg, turn[0]))) {
+				Photo.Plan plan = photo.plan(new Photo.Wish(turn[1], null,
+						false, 0), GPU);
+				assertTrue(plan.copied());
+				byte[] made = ((ProjectFiles.Content) store().read(
+						photo.add(plan, store(), cancel))).bytes();
+				assertArrayEquals("exif " + turn[0], turn[2] == 1 ? jpeg
+						: turned(jpeg, turn[2]), made);
+				assertFalse(photo.plan(new Photo.Wish(turn[1], null, false,
+						20), GPU).copied());
 			}
 		}
 	}
@@ -492,7 +565,7 @@ public class PhotoTest {
 	public void aPreviewWithoutMemorySaysSo() throws Exception {
 		try (Photo photo = open("a.png",
 				file(blocks(), Bitmap.CompressFormat.PNG))) {
-			Photo.Plan huge = new Photo.Plan(new Rect(0, 0, 48, 32), false,
+			Photo.Plan huge = new Photo.Plan(1, new Rect(0, 0, 48, 32), false,
 					40000, 40000, false, false);
 			IOException e = assertThrows(IOException.class,
 					() -> photo.preview(huge, cancel));

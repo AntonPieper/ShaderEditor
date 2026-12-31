@@ -63,6 +63,24 @@ public final class ImageOrientation {
 				orientation == 6 || orientation == 7;
 	}
 
+	// What orientation becomes when what it shows is turned clockwise by
+	// degrees, a multiple of 90.
+	public static int turned(int orientation, int degrees) {
+		for (int i = degrees / 90; i > 0; --i) {
+			orientation = switch (orientation) {
+				case 1 -> 6;
+				case 2 -> 7;
+				case 3 -> 8;
+				case 4 -> 5;
+				case 5 -> 2;
+				case 6 -> 3;
+				case 7 -> 4;
+				default -> 1;
+			};
+		}
+		return orientation;
+	}
+
 	// Writes the stored pixels, rows from the top, into out as they are
 	// meant to be seen, rows from the bottom. Pixels are copied whole.
 	static void turn(

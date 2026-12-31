@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.fragment;
 
 import android.content.DialogInterface;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -24,6 +25,7 @@ import com.google.android.material.chip.ChipGroup;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Photo;
 import de.markusfisch.android.shadereditor.widget.PhotoFrameView;
+import de.markusfisch.android.shadereditor.widget.PhotoView;
 
 /**
  * The page that takes a part of the photo of {@link PhotoSheet}: a frame
@@ -48,10 +50,12 @@ public final class PhotoCrop extends DialogFragment {
 
 	private static final String SHAPE = "shape";
 	private static final String CUT = "cut";
+	private static final String TURN = "turn";
 
 	private PhotoSheet sheet;
 	private PhotoFrameView frame;
 	private ChipGroup shapes;
+	private int turn;
 	// What is in the frame before the photo is there.
 	@Nullable
 	private RectF cut;
@@ -86,6 +90,7 @@ public final class PhotoCrop extends DialogFragment {
 		shapes = view.findViewById(R.id.crop_shapes);
 		Shape asked = Shape.valueOf(requireArguments().getString(SHAPE));
 		cut = state != null ? state.getParcelable(CUT) : sheet.cut(asked);
+		turn = state != null ? state.getInt(TURN) : sheet.turn;
 		shapes.check((state != null
 				? Shape.valueOf(state.getString(SHAPE)) : asked).chip);
 		shapes.setOnCheckedStateChangeListener((group, ids) -> {
@@ -93,12 +98,20 @@ public final class PhotoCrop extends DialogFragment {
 				frame.setFrame(ratio(), null);
 			}
 		});
-		view.<Toolbar>findViewById(R.id.crop_toolbar)
-				.setNavigationOnClickListener(v -> dismiss());
+		Toolbar toolbar = view.findViewById(R.id.crop_toolbar);
+		toolbar.setNavigationOnClickListener(v -> dismiss());
+		toolbar.inflateMenu(R.menu.fragment_crop_image);
+		toolbar.setOnMenuItemClickListener(item -> {
+			if (frame.getDrawable() != null) {
+				turn = (turn + 90) % 360;
+				lay(null);
+			}
+			return true;
+		});
 		view.findViewById(R.id.crop_cancel).setOnClickListener(v ->
 				dismiss());
 		view.findViewById(R.id.crop_done).setOnClickListener(v -> {
-			sheet.setCut(taken(), shape());
+			sheet.setCut(turn, taken(), shape());
 			dismiss();
 		});
 		sheet.model().changed.observe(getViewLifecycleOwner(), changed ->
@@ -123,10 +136,15 @@ public final class PhotoCrop extends DialogFragment {
 				dismiss();
 			}
 		} else if (frame.getDrawable() == null) {
-			frame.setImageBitmap(model.seen);
-			frame.setFrame(ratio(), cut);
+			lay(cut);
 			view.findViewById(R.id.crop_done).setEnabled(true);
 		}
+	}
+
+	// The photo as it is turned, with cut in the frame.
+	private void lay(@Nullable RectF cut) {
+		frame.setImageBitmap(PhotoView.turned(sheet.model().seen, turn));
+		frame.setFrame(ratio(), cut);
 	}
 
 	@Override
@@ -145,6 +163,7 @@ public final class PhotoCrop extends DialogFragment {
 		super.onSaveInstanceState(state);
 		if (shapes != null) {
 			state.putString(SHAPE, shape().name());
+			state.putInt(TURN, turn);
 			state.putParcelable(CUT, frame.getDrawable() != null
 					? frame.cut() : cut);
 		}
@@ -171,10 +190,10 @@ public final class PhotoCrop extends DialogFragment {
 
 	// The width of the shape for a height of 1.
 	private double ratio() {
-		Photo photo = sheet.model().photo;
+		Rect photo = photo();
 		View screen = requireActivity().getWindow().getDecorView();
 		return switch (shape()) {
-			case ORIGINAL -> (double) photo.width / photo.height;
+			case ORIGINAL -> (double) photo.width() / photo.height();
 			case SQUARE -> 1;
 			case SCREEN -> (double) Math.max(1, screen.getWidth()) /
 					Math.max(1, screen.getHeight());
@@ -184,8 +203,13 @@ public final class PhotoCrop extends DialogFragment {
 
 	@Nullable
 	private RectF taken() {
-		Photo photo = sheet.model().photo;
-		return exact(frame.cut(), photo.width, photo.height, ratio());
+		Rect photo = photo();
+		return exact(frame.cut(), photo.width(), photo.height(), ratio());
+	}
+
+	// All of it, as it is turned.
+	private Rect photo() {
+		return sheet.model().plan(new Photo.Wish(turn, null, false, 0)).cut();
 	}
 
 	/**
