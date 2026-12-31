@@ -57,6 +57,8 @@ public class ShaderManager implements OpenItem {
 	public final ActivityResultLauncher<Intent> addUniformLauncher;
 	// Adds what the page wrote for the file it was opened for, if any.
 	private Placing placing = (file, add) -> add.run();
+	private Runnable sounding = () -> {
+	};
 	private Bringing bringing = (key, file, statement, done) ->
 			done.accept(statement);
 	private MutableLiveData<Intent> unplaced = new MutableLiveData<>();
@@ -136,6 +138,11 @@ public class ShaderManager implements OpenItem {
 
 	public void setLibraries(@NonNull Libraries libraries) {
 		this.libraries = libraries;
+	}
+
+	/** What New sound does, once its file is shown. */
+	public void setSounding(@NonNull Runnable sounding) {
+		this.sounding = sounding;
 	}
 
 	public void setPlacing(@NonNull Placing placing) {
@@ -392,6 +399,10 @@ public class ShaderManager implements OpenItem {
 				AddUniformActivity.INPUT_FOR);
 		String library = data.getStringExtra(
 				AddUniformActivity.LIBRARY);
+		if (data.getBooleanExtra(AddUniformActivity.SOUND, false)) {
+			placing.place(at, sounding);
+			return;
+		}
 		if (library != null) {
 			placing.place(at, () -> libraries.add(at, library));
 			return;

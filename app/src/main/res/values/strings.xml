@@ -876,6 +876,11 @@
 	<string name="passes_playback">Playback</string>
 	<string name="playback_why">This shader shows what your phone plays. Android asks for the microphone for that; the microphone is not used and nothing is recorded.</string>
 	<string name="passes_sound">Sound</string>
+	<string name="sound_new">New sound</string>
+	<string name="sound_open">Open the sound</string>
+	<string name="sound_new_rationale">%1$s gets a quiet tone in a new file, which opens to be changed</string>
+	<string name="sound_has">%1$s has one already: %2$s</string>
+	<string name="sound_new_single">Open the folder of %1$s to give it a sound</string>
 	<string name="microphone_notes">Notes</string>
 	<string name="microphone_notes_rationale">How loud each note is, low to high, from the library spectrum</string>
 	<string name="microphone_samples">Samples</string>

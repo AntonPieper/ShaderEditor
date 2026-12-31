@@ -16,7 +16,7 @@ public final class NewText {
 	 * A quiet tone that fades in and out once a second, so that it starts
 	 * and joins without a click.
 	 */
-	static final String SOUND = """
+	public static final String SOUND = """
 			#version 300 es
 			precision highp float;
 			precision highp int;
