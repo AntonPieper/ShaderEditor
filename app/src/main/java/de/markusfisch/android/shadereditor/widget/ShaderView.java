@@ -291,6 +291,14 @@ public class ShaderView extends GLSurfaceView {
 		return true;
 	}
 
+	/**
+	 * Whether a film has no sound though the shader has one, as that may be
+	 * made of what the microphone hears.
+	 */
+	public boolean withholdsSound() {
+		return engine.withholdsSound();
+	}
+
 	/** End the film being made, if any; its listener gets it. */
 	public void endFilm() {
 		if (film != null) {

@@ -73,9 +73,20 @@ final class EngineSound implements SoundTexture.Samples {
 	// Pairs a second of what a tap gets, heard now or once it is turned on;
 	// 0 where there is no sound or a tap would get silence of it.
 	synchronized int tapRate() {
-		return maker != null && !(room && readsPicture) &&
-				!maker.hearsRoom() &&
-				!Boolean.FALSE.equals(maker.runs()) ? host.speaker().rate() : 0;
+		return sounds() && !hearsRoom() ? host.speaker().rate() : 0;
+	}
+
+	// Whether there is a sound, of which a tap gets silence.
+	synchronized boolean isWithheld() {
+		return sounds() && hearsRoom();
+	}
+
+	private boolean sounds() {
+		return maker != null && !Boolean.FALSE.equals(maker.runs());
+	}
+
+	private boolean hearsRoom() {
+		return room && readsPicture || maker.hearsRoom();
 	}
 
 	// As SoundPlayer.place(); without a sound everything was heard.

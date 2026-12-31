@@ -1411,8 +1411,10 @@
 		<item quantity="many">Снято %d секунд; коснитесь, чтобы закончить</item>
 		<item quantity="other">Снято %d секунды; коснитесь, чтобы закончить</item>
 	</plurals>
-	<string name="film_failed">Не удалось снять видео</string>
+	<string name="film_failed">Не удалось снять видео. Попробуйте ещё раз.</string>
+	<string name="film_hint">Чтобы закончить, коснитесь красной точки; не более 30 секунд</string>
 	<string name="film_no_space">В памяти слишком мало места для видео</string>
+	<string name="film_silent">Видео без звука: в нём мог бы быть слышен микрофон</string>
 	<string name="film_too_short">Видео слишком короткое: меньше секунды</string>
 	<string name="full_screen_foot_hint">Касайтесь картинки. «Назад» вернёт эту панель.</string>
 	<plurals name="bar_warnings">

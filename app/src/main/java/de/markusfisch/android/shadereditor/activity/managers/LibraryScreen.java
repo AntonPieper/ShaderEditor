@@ -1320,6 +1320,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (intent != null && !Intent.ACTION_MAIN.equals(intent.getAction())) {
 			// The app's icon asks for nothing else.
 			drawer.forgetTap();
+			share.closeChoice();
 		}
 		if (asksFirstSteps(intent)) {
 			openFirstSteps();
@@ -1971,6 +1972,7 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 		}
 		frame.drawn();
+		frame.fullScreen().onDrawn();
 		keptStates.drawn();
 		// The picture is there: now what the engine does not tell.
 		files.readWarnings(shaderViewListener::onLateWarnings);
@@ -1993,6 +1995,7 @@ public final class LibraryScreen implements ShaderScreen {
 		guard.none();
 		// Its code shows, with the error.
 		firstPicture = false;
+		frame.fullScreen().onFailed();
 	}
 
 	@Override

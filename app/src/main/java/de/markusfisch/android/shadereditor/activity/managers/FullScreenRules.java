@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -26,6 +27,15 @@ public final class FullScreenRules {
 		return orientation == HostDirective.Orientation.PORTRAIT
 				? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 				: ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE;
+	}
+
+	/** Whether a screen that stands as stands is as orientation asks. */
+	static boolean isHeld(@Nullable HostDirective.Orientation orientation,
+			int stands) {
+		return orientation == null || stands ==
+				(orientation == HostDirective.Orientation.PORTRAIT
+						? Configuration.ORIENTATION_PORTRAIT
+						: Configuration.ORIENTATION_LANDSCAPE);
 	}
 
 	/**

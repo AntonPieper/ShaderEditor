@@ -1411,8 +1411,10 @@
 		<item quantity="many">Знято %d секунд; торкніться, щоб закінчити</item>
 		<item quantity="other">Знято %d секунди; торкніться, щоб закінчити</item>
 	</plurals>
-	<string name="film_failed">Не вдалося зняти відео</string>
+	<string name="film_failed">Не вдалося зняти відео. Спробуйте ще раз.</string>
+	<string name="film_hint">Щоб закінчити, торкніться червоної крапки; щонайбільше 30 секунд</string>
 	<string name="film_no_space">У пам’яті замало місця для відео</string>
+	<string name="film_silent">Відео без звуку: у ньому міг би бути чутний мікрофон</string>
 	<string name="film_too_short">Відео закоротке: менше секунди</string>
 	<string name="full_screen_foot_hint">Торкайтеся картинки. «Назад» поверне цю панель.</string>
 	<plurals name="bar_warnings">

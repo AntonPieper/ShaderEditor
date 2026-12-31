@@ -572,6 +572,13 @@ final class LibraryShare {
 		}
 	}
 
+	/** Another shader opens: its picture and film are not what is asked. */
+	void closeChoice() {
+		if (choice != null && choosing != null) {
+			choosing.cancel();
+		}
+	}
+
 	/** The screen is gone: no window is left behind. */
 	void close() {
 		sending.destroy();

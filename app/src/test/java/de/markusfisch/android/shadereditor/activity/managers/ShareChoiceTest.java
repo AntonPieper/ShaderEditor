@@ -323,6 +323,19 @@ public class ShareChoiceTest {
 	}
 
 	@Test
+	public void theChoiceGoesWhereAnotherShaderOpens() {
+		// None is no matter.
+		share.closeChoice();
+		share.share(file, projects.libraryKey());
+		AlertDialog dialog = choice();
+		share.closeChoice();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertFalse(dialog.isShowing());
+		behind();
+		assertEquals(0, shared().length);
+	}
+
+	@Test
 	public void codeGoesOutWhereThePictureCannotBeWritten()
 			throws IOException {
 		assertTrue(new File(activity.getCacheDir(), "share").createNewFile());

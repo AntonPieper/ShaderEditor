@@ -3,9 +3,13 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
 
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 
@@ -15,16 +19,19 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.film.Film;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 // The dot is there as long as the film it is of.
@@ -41,11 +48,20 @@ public class FilmingTest {
 	private Frame frame;
 	private Filming filming;
 	private View dot;
+	private TextView hint;
+	private boolean withheld;
+	private int heldAtStart;
 
 	@Before
 	public void start() {
 		controller = screens.build(MainActivity.class).setup();
+		watch();
+	}
+
+	// Again for the screen after a turn.
+	private void watch() {
 		var screen = controller.get();
+		hint = screen.findViewById(R.id.film_hint);
 		dot = screen.findViewById(R.id.film_dot);
 		frame = ReflectionHelpers.getField(screen, "frame");
 		filming = frame.fullScreen().filming();
@@ -53,11 +69,17 @@ public class FilmingTest {
 			@Override
 			public boolean startFilm(@NonNull String name,
 					@NonNull Film.Listener listener) {
+				heldAtStart = screen.getRequestedOrientation();
 				return can && films.add(listener);
 			}
 
 			@Override
 			public void endFilm() {
+			}
+
+			@Override
+			public boolean withholdsSound() {
+				return withheld;
 			}
 		});
 		filming.setOnFilm(got::add);
@@ -84,10 +106,122 @@ public class FilmingTest {
 				"share");
 		LibraryShare.Preview preview =
 				ReflectionHelpers.getField(share, "preview");
+		frame.fullScreen().onDrawn();
 		preview.film("a");
 		assertEquals(1, films.size());
 		assertTrue(frame.fullScreen().isActive());
 		assertFalse(sheet.isOpen());
+	}
+
+	private void turn(int orientation) {
+		var turned = new Configuration(
+				controller.get().getResources().getConfiguration());
+		turned.orientation = orientation;
+		controller.configurationChange(turned);
+		watch();
+	}
+
+	// The turn that a shader asks for would end the film.
+	@Test
+	public void theTurnComesBeforeTheFilm() {
+		Screens.awaitFirstFile(controller);
+		var before = frame.fullScreen();
+		before.setOrientation(HostDirective.Orientation.LANDSCAPE);
+		before.onDrawn();
+		before.film("a");
+		assertTrue(before.isActive());
+		assertEquals(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE,
+				controller.get().getRequestedOrientation());
+		assertEquals(0, films.size());
+		turn(Configuration.ORIENTATION_LANDSCAPE);
+		assertNotSame(before, frame.fullScreen());
+		assertTrue(frame.fullScreen().isActive());
+		assertEquals("before its first picture", 0, films.size());
+		frame.fullScreen().onDrawn();
+		assertEquals(1, films.size());
+		assertEquals(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE,
+				heldAtStart);
+		// Once, and not by what the screen before still waits for.
+		frame.fullScreen().onDrawn();
+		ShadowLooper.idleMainLooper(5, TimeUnit.SECONDS);
+		assertEquals(1, films.size());
+	}
+
+	// As in split screen, where Android turns nothing.
+	@Test
+	public void whereNoTurnComesTheFilmBeginsAllTheSame() {
+		Screens.awaitFirstFile(controller);
+		frame.fullScreen().setOrientation(
+				HostDirective.Orientation.LANDSCAPE);
+		frame.fullScreen().onDrawn();
+		frame.fullScreen().film("a");
+		assertEquals(0, films.size());
+		ShadowLooper.idleMainLooper(5, TimeUnit.SECONDS);
+		assertEquals(1, films.size());
+	}
+
+	@Test
+	public void leavingBeforeTheTurnMakesNoFilm() {
+		Screens.awaitFirstFile(controller);
+		frame.fullScreen().setOrientation(
+				HostDirective.Orientation.LANDSCAPE);
+		frame.fullScreen().onDrawn();
+		frame.fullScreen().film("a");
+		frame.fullScreen().end();
+		ShadowLooper.idleMainLooper(5, TimeUnit.SECONDS);
+		frame.fullScreen().onDrawn();
+		assertEquals(0, films.size());
+	}
+
+	@Test
+	public void aShaderThatFailsAfterTheTurnSaysSo() {
+		Screens.awaitFirstFile(controller);
+		ReflectionHelpers.setField(frame.fullScreen(), "drawn", false);
+		frame.fullScreen().film("a");
+		frame.fullScreen().onFailed();
+		assertSaid(R.string.film_failed);
+		frame.fullScreen().onDrawn();
+		assertEquals(0, films.size());
+	}
+
+	private void assertHint(int... sentences) {
+		var says = new ArrayList<String>();
+		for (int sentence : sentences) {
+			says.add(controller.get().getString(sentence));
+		}
+		assertEquals(says.isEmpty() ? View.GONE : View.VISIBLE,
+				hint.getVisibility());
+		if (!says.isEmpty()) {
+			assertEquals(String.join("\n", says), hint.getText().toString());
+		}
+	}
+
+	@Test
+	public void theFirstFilmEverSaysHowItEnds() {
+		filming.start("a");
+		assertHint();
+		films.get(0).onBegun();
+		assertHint(R.string.film_hint);
+		ShadowLooper.idleMainLooper(6, TimeUnit.SECONDS);
+		assertHint();
+		assertDot(true);
+		filming.end();
+		filming.start("b");
+		films.get(1).onBegun();
+		assertHint();
+	}
+
+	@Test
+	public void aFilmThatMustBeSilentSaysWhy() {
+		withheld = true;
+		filming.start("a");
+		films.get(0).onBegun();
+		assertHint(R.string.film_hint, R.string.film_silent);
+		filming.end();
+		assertHint();
+		filming.start("b");
+		films.get(1).onBegun();
+		assertHint(R.string.film_silent);
 	}
 
 	@Test

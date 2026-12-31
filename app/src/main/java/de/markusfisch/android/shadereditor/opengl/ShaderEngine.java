@@ -1155,6 +1155,11 @@ public final class ShaderEngine {
 		return sound.tapRate();
 	}
 
+	/** Any thread. Whether it is 0 for that last reason. */
+	public boolean withholdsSound() {
+		return sound.isWithheld();
+	}
+
 	// Once a pass was looked at, or no longer is: whether that left the
 	// current build no texture to draw into, which ends it.
 	private boolean endLost() {

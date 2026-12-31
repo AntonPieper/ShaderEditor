@@ -176,5 +176,5 @@
 		beside and below it is the shader's. -->
 	<include layout="@layout/full_screen_bar" />
 
-	<include layout="@layout/film_dot" />
+	<include layout="@layout/film_over" />
 </merge>
