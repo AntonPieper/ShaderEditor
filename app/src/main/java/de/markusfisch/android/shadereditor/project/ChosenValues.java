@@ -114,7 +114,10 @@ public final class ChosenValues implements PictureStore.Follower {
 		return values;
 	}
 
-	/** The shaders at or under copied that have something kept, in order. */
+	/**
+	 * The shaders at or under copied, null for anywhere, that have something
+	 * kept, in order.
+	 */
 	static List<ProjectPath> shaders(PictureStore store,
 			Journal.Move copied) {
 		Set<ProjectPath> shaders = new TreeSet<>(
@@ -123,7 +126,7 @@ public final class ChosenValues implements PictureStore.Follower {
 			try {
 				for (Place place : new ChosenValues(store.folder()).read()
 						.keySet()) {
-					if (copied.touches(place.shader())) {
+					if (copied == null || copied.touches(place.shader())) {
 						shaders.add(place.shader());
 					}
 				}
