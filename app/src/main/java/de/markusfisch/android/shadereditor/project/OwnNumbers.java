@@ -77,6 +77,27 @@ public final class OwnNumbers {
 	}
 
 	/**
+	 * values, chosen for the controls of preparation, for a copy of the very
+	 * files it read; speed: of the clock, where values has none.
+	 */
+	static OwnNumbers turned(Preparation preparation,
+			Map<Control.Key, double[]> values, float speed) {
+		List<Control> controls = preparation.plan() != null
+				? preparation.plan().controls()
+				: List.of();
+		Map<Control.Key, double[]> all = new HashMap<>(values);
+		Map<ProjectPath, ProjectFiles.Content> texts = new HashMap<>();
+		for (Control control : controls) {
+			texts.put(control.file(), preparation.files().get(control.file()));
+			if (control.kind() == Control.Kind.SPEED &&
+					!values.containsKey(control.key())) {
+				all.put(control.key(), new double[]{speed});
+			}
+		}
+		return new OwnNumbers(controls, all, texts);
+	}
+
+	/**
 	 * The numbers of what leaves with the files going (SPEC 3.3 rule 7):
 	 * those of the shared shaders, to which those of others are added for
 	 * the files no shared one reads. Whatever goes wrong with the others,

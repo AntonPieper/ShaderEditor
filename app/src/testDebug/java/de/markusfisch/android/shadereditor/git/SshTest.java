@@ -11,6 +11,7 @@ import android.app.Application;
 
 import com.jcraft.jsch.HostKeyRepository;
 import com.jcraft.jsch.JSch;
+import com.jcraft.jsch.Session;
 
 import org.apache.sshd.common.config.keys.KeyUtils;
 import org.eclipse.jgit.api.Git;
@@ -27,8 +28,10 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
+import java.io.IOException;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,6 +42,8 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -373,6 +378,58 @@ public class SshTest {
 		server.allow(PhoneKey.of(Address.of(server.url("sky.git"))
 				.repository()));
 		notPushed(Repo.Problem.NO_REPOSITORY, sky);
+	}
+
+	// Where JSch copies the input on a thread, a host that refuses between
+	// the making of that thread and its start made it fail.
+	@Test
+	public void theReasonIsReadWheneverTheHostEndsTheCommand()
+			throws Exception {
+		known("sky.git", "sky");
+		Ssh ssh = Ssh.of(server.url("sky.git"));
+		CountDownLatch held = new CountDownLatch(1);
+		server.atSignIn = () -> {
+			Session session = ReflectionHelpers.getField(ssh, "signedIn");
+			AtomicInteger made = new AtomicInteger();
+			// The first is the connection's own.
+			session.setThreadFactory(work -> made.getAndIncrement() == 0
+					? new Thread(work)
+					: heldUntilNoChannelIsLeft(work, session, held));
+		};
+		server.refusal = SshGitServer.READ_ONLY;
+		server.atRefusal = in -> {
+			try {
+				// The input comes at once where no thread copies it.
+				while (held.getCount() > 0 && in.available() == 0) {
+					Thread.yield();
+				}
+			} catch (IOException e) {
+				throw new AssertionError(e);
+			}
+		};
+		assertEquals(SshGitServer.READ_ONLY, "ERROR: " + ssh.refusal(30));
+	}
+
+	// JSch names a thread before it starts it, which takes its monitor.
+	private static Thread heldUntilNoChannelIsLeft(Runnable work,
+			Session session, CountDownLatch held) {
+		Thread thread = new Thread(work);
+		new Thread(() -> {
+			synchronized (thread) {
+				held.countDown();
+				List<?> channels = ReflectionHelpers.getField(session,
+						"channels");
+				while (!channels.isEmpty()) {
+					Thread.yield();
+				}
+			}
+		}).start();
+		try {
+			held.await();
+		} catch (InterruptedException e) {
+			throw new AssertionError(e);
+		}
+		return thread;
 	}
 
 	// The key may read there, and more is not known.

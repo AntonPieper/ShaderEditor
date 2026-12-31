@@ -119,6 +119,7 @@ public final class KeptStore implements PictureStore.Follower {
 	private static final long ROOM = 1 << 25;
 	// What a world that grows leaves to the phone.
 	private static final long SPARE = 1 << 30;
+	static final Full FREE = (place, bytes) -> place.getUsableSpace() < bytes;
 
 	/** Whether the storage that place is on has less than bytes free. */
 	interface Full {
@@ -178,7 +179,7 @@ public final class KeptStore implements PictureStore.Follower {
 
 	/** store is null for the follower itself. */
 	KeptStore(File folder, PictureStore store) {
-		this(folder, store, (place, bytes) -> place.getUsableSpace() < bytes);
+		this(folder, store, FREE);
 	}
 
 	KeptStore(File folder, PictureStore store, Full full) {

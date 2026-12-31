@@ -62,6 +62,12 @@ public record Control(
 		return new Key(file, constant);
 	}
 
+	/** This with another value to go back to than the text's. */
+	public Control withAuthor(double value) {
+		return new Control(file, pragma, line, constant, name, kind, min, max,
+				choices, List.of(value), statement, this.value);
+	}
+
 	/**
 	 * Return value as this can take it: the author's where it is null, of
 	 * the wrong length or not a number, else every part in the range (a

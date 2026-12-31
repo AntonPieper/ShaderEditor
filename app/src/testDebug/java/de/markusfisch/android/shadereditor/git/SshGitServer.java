@@ -22,6 +22,7 @@ import java.security.KeyPairGenerator;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /** Git over ssh for the bare repositories of a folder, by key only. */
 final class SshGitServer implements AutoCloseable {
@@ -37,10 +38,16 @@ final class SshGitServer implements AutoCloseable {
 	// What a push is refused with before it begins, as GitHub does; "" ends
 	// the connection.
 	volatile String refusal;
+	// Runs before that, with what the phone sends.
+	volatile Consumer<InputStream> atRefusal = in -> {
+	};
 	// Runs when a push has come, before it is stored; its answer refuses it.
 	volatile Callable<String> atPush;
 	// The connection ends when a key is offered.
 	volatile boolean endAtSignIn;
+	// Runs when a key is offered, while the phone waits for the answer.
+	volatile Runnable atSignIn = () -> {
+	};
 	static final String READ_ONLY = "ERROR: The key you are authenticating " +
 			"with has been marked as read only.";
 	private final SshServer server = SshServer.setUpDefaultServer();
@@ -55,6 +62,7 @@ final class SshGitServer implements AutoCloseable {
 		server.setPort(port);
 		server.setKeyPairProvider(KeyPairProvider.wrap(key));
 		server.setPublickeyAuthenticator((user, offered, session) -> {
+			atSignIn.run();
 			if (endAtSignIn) {
 				session.close(true);
 			}
@@ -84,6 +92,7 @@ final class SshGitServer implements AutoCloseable {
 						boolean push = getCommand().startsWith(
 								"git-receive-pack");
 						if (push && refusal != null) {
+							atRefusal.accept(getInputStream());
 							if (refusal.isEmpty()) {
 								throw new IOException("broken off");
 							}
