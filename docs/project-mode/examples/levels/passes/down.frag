@@ -3,7 +3,7 @@
 #pragma se pass size=512x512 levels=10
 precision highp float;
 
-// Its own file: the mipLevel drawn just before, as a plain texture.
+// Its own file: the level drawn just before, as a plain texture.
 #pragma se input self
 uniform highp sampler2D before;
 

@@ -19,7 +19,7 @@ const float HANDLE = 0.05; // from the finger to the rake
 
 uniform vec2 resolution; // 3, 2
 uniform vec2 pictureResolution; // size of the whole picture in pixels
-uniform int pointerCount; // fingers on the pictureResolution, 0..10
+uniform int pointerCount; // fingers on the screen, 0..10
 uniform vec3 pointers[10]; // where they are, in pixels of this pass
 out vec4 kept;
 

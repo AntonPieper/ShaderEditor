@@ -6,7 +6,7 @@ precision highp float;
 #pragma se input "down.frag"
 uniform highp sampler2D down;
 
-// Its own file: the mipLevel drawn just before, here the next smaller one.
+// Its own file: the level drawn just before, here the next smaller one.
 #pragma se input self filter=linear
 uniform highp sampler2D before;
 
@@ -17,7 +17,7 @@ out vec4 fragColor;
 
 void main() {
 	fragColor = texelFetch(down, ivec2(gl_FragCoord.xy), mipLevel);
-	// All but the last mipLevel, which is one pixel.
+	// All but the last level, which is one pixel.
 	if (resolution != vec2(1.0)) {
 		fragColor += (1.0 - fragColor.a) *
 				texture(before, gl_FragCoord.xy / resolution);

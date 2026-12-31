@@ -4,7 +4,7 @@ precision highp float;
 /// The sand. It is not the height that is kept but which way the sand
 /// rises, because that is all the light asks for. Two numbers do: rg8.
 /// keep=yes has the app keep it, which takes a size that is the same on
-/// every pictureResolution.
+/// every screen.
 
 #pragma se pass size=540x1170
 
