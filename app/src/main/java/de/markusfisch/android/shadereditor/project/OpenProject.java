@@ -1179,6 +1179,7 @@ public final class OpenProject {
 		ShaderLanguage listed = ShaderLanguage.listed(path.getFileName());
 		return !path.equals(running) && HalfUpdate.copyOf(path) == null &&
 				listed != ShaderLanguage.UNSUPPORTED &&
+				!ShaderLanguage.holdsNoShader(path.getFileName()) &&
 				(listed == ShaderLanguage.GLSL ||
 						language(path) == ShaderLanguage.GLSL);
 	}

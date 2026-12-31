@@ -53,6 +53,12 @@ public final class NewSheet {
 		void onDismissed();
 	}
 
+	/** Knows what a name needs of the folder's other files. */
+	public interface Advisor {
+		/** Answer through {@link #say}, on the main thread. */
+		void advise(@NonNull String name);
+	}
+
 	private static final String KIND = "kind";
 	private static final String NAME = "name";
 	private static final String KEYBOARD = "keyboard";
@@ -84,6 +90,13 @@ public final class NewSheet {
 	private boolean keyboard = true;
 	// Whether it makes a pass beside the shader it reads.
 	private boolean pass;
+	@Nullable
+	private Advisor advisor;
+	// The name the advisor was asked about, and what it said.
+	@Nullable
+	private String advised;
+	@Nullable
+	private String advice;
 	// Why nothing can be created in the folder, or null.
 	@Nullable
 	private String refused;
@@ -103,9 +116,8 @@ public final class NewSheet {
 		create = view.findViewById(R.id.new_create);
 		location.setWholeOnLongPress(true);
 		kinds.setOnCheckedStateChangeListener((group, ids) -> {
-			nameLayout.setHelperText(kind() == Kind.LIBRARY ? context
-					.getString(R.string.nav_new_library_says) : null);
 			suggest();
+			check();
 		});
 		check(kind);
 		follow(nameView, create, () -> {
@@ -164,6 +176,18 @@ public final class NewSheet {
 		return state;
 	}
 
+	public void setAdvisor(@NonNull Advisor advisor) {
+		this.advisor = advisor;
+	}
+
+	/** What there is to know before name is made. */
+	public void say(@NonNull String name, @NonNull String advice) {
+		if (name.equals(advised)) {
+			this.advice = advice;
+			check();
+		}
+	}
+
 	/** For a pass beside the shader it reads: only its name is asked. */
 	public void showPass() {
 		pass = true;
@@ -192,6 +216,8 @@ public final class NewSheet {
 	public void showFolder() {
 		busy = false;
 		naming = null;
+		advised = null;
+		advice = null;
 		refused = null;
 		ready = false;
 		check();
@@ -407,6 +433,18 @@ public final class NewSheet {
 		return kind() == Kind.SHADER ? Naming.shader(name) : name;
 	}
 
+	// Asks once for each name; null for one that needs nothing.
+	private void advise(@Nullable String name) {
+		if (TextUtils.equals(name, advised)) {
+			return;
+		}
+		advised = name;
+		advice = null;
+		if (advisor != null && name != null) {
+			advisor.advise(name);
+		}
+	}
+
 	private void check() {
 		String name = name();
 		Naming.Problem problem = naming == null
@@ -419,5 +457,13 @@ public final class NewSheet {
 				: says != null && !says.isEmpty() ? says : null);
 		create.setEnabled(!busy && ready && problem == Naming.Problem.NONE &&
 				!name.isEmpty());
+		advise(ready && problem == Naming.Problem.NONE &&
+				(kind() == Kind.SHADER || kind() == Kind.EMPTY) ? name : null);
+		CharSequence helper = kind() == Kind.LIBRARY
+				? context.getString(R.string.nav_new_library_says) : advice;
+		// Set again it would fade in again, at every letter.
+		if (!TextUtils.equals(helper, nameLayout.getHelperText())) {
+			nameLayout.setHelperText(helper);
+		}
 	}
 }

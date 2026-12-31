@@ -203,6 +203,45 @@ public class LibraryBundledUpdateTest {
 		}
 	}
 
+	// What takes a sampler is used as it was: a call of it is nothing to warn
+	// of, neither before nor after what both changed is decided.
+	@Test
+	public void aCallThatPassesASamplerIsChecked() throws Exception {
+		open();
+		File main = new File(root, "Sunset/main.frag");
+		Files.write(main.toPath(), ("#version 300 es\n" +
+				"precision mediump float;\n" +
+				"#include <drag/drag.glsl>\n" +
+				"#pragma se input \"lib/drag/drag.frag\"\n" +
+				"uniform sampler2D drag;\n" +
+				"out vec4 color;\n" +
+				"void main() {\n" +
+				"\tcolor = vec4(dragged(drag), 0.0, 1.0);\n" +
+				"}\n").getBytes(StandardCharsets.UTF_8));
+		put("drag.glsl", edit(old("drag.glsl"), "// Pixel `i` of the six.",
+				"// Mine: pixel `i`."));
+		OpenProject.FolderTexts texts = texts();
+		LibraryUpdate.Compared compared = compare(texts, COPY);
+		assertTrue(compared.take().isOpen());
+		assertCalls(compared, texts);
+		compared.half().write(files(), compared.take().clashes());
+		Applying.save(files(), compared.half().merged("drag.glsl"),
+				asset("libraries/drag/drag.glsl") + "// Mine.\n");
+		texts = texts();
+		compared = compare(texts, COPY);
+		assertFalse(compared.take().isOpen());
+		assertCalls(compared, texts);
+	}
+
+	private void assertCalls(LibraryUpdate.Compared compared,
+			OpenProject.FolderTexts texts) {
+		for (LibraryCalls.Call call : compared.looked(texts, texts.files(),
+				UniformTable.builtins(), () -> true).take().calls().calls()) {
+			assertEquals(call.name() + " " + call.lines(),
+					LibraryCalls.Fate.FITS, call.fate());
+		}
+	}
+
 	// Version 2 of sense calls gravity() senseGravity().
 	@Test
 	public void aFileThatStaysIsLookedAtAsACaller() throws Exception {

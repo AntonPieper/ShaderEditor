@@ -173,7 +173,8 @@ final class RowFiles {
 			Can can = cans.get(one);
 			entries.add(new FileRow.Entry(one, names.get(i), selected,
 					unsaved.contains(one),
-					can != null && (can.write() || can.own() || selected)));
+					can != null && (can.write() || can.own() || selected ||
+							project.offersRun(one))));
 		}
 		return entries;
 	}
