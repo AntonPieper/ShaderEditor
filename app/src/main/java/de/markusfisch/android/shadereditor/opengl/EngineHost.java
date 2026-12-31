@@ -41,6 +41,11 @@ public interface EngineHost {
 		return new PlaybackCapture(context());
 	}
 
+	// False where a shader hears silence instead, permission or not.
+	default boolean hasMicrophone() {
+		return true;
+	}
+
 	// False on a host that has no such source, as a web page.
 	default boolean hasPlayback() {
 		return true;

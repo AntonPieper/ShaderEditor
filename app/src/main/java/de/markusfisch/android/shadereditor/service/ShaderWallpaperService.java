@@ -2,16 +2,12 @@ package de.markusfisch.android.shadereditor.service;
 
 import android.app.WallpaperInfo;
 import android.app.WallpaperManager;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.ContextWrapper;
-import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.opengl.GLSurfaceView;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.PowerManager;
 import android.service.wallpaper.WallpaperService;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -38,21 +34,12 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
-import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 public class ShaderWallpaperService extends WallpaperService {
 	private static final String TAG = "ShaderWallpaper";
 
 	private static final Set<ShaderWallpaperEngine> engines = new HashSet<>();
-
-	// Registered at run time: the broadcast reaches no manifest receiver.
-	private final BroadcastReceiver powerSaveReceiver = new BroadcastReceiver() {
-		@Override
-		public void onReceive(Context context, Intent intent) {
-			updateBatterySaver();
-		}
-	};
 
 	/**
 	 * Whether this app's live wallpaper is the one the system shows: what
@@ -74,25 +61,8 @@ public class ShaderWallpaperService extends WallpaperService {
 	}
 
 	@Override
-	public void onCreate() {
-		super.onCreate();
-		updateBatterySaver();
-		registerReceiver(powerSaveReceiver, new IntentFilter(
-				PowerManager.ACTION_POWER_SAVE_MODE_CHANGED));
-	}
-
-	private void updateBatterySaver() {
-		PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-		ShaderEditorApp.preferences.setBatterySaver(
-				pm != null && pm.isPowerSaveMode());
-		BatteryLevelReceiver.updateRenderMode();
-	}
-
-	@Override
 	public void onDestroy() {
 		super.onDestroy();
-		unregisterReceiver(powerSaveReceiver);
-		ShaderEditorApp.preferences.setBatterySaver(false);
 		engines.clear();
 	}
 
