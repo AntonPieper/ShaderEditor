@@ -486,6 +486,40 @@ public class CommunityLibraryTest {
 		assertFalse(new File(folder, "Sun/lib/clouds").exists());
 	}
 
+	// "Add color" would bring color.glsl; the line asks for hues.glsl.
+	@Test
+	public void noneOfTheAppIsOfferedThatLacksTheFile() throws IOException {
+		write("Sun/main.frag", "#include <color/hues.glsl>\n" + CODE);
+		write("Sun/shader-project.json",
+				"{\"libraries\": {\"color\": \"shadereditor/color@1\"}}\n");
+		ProjectPath path = ProjectPath.of("Sun/lib/color/color.glsl");
+		FileLinks links = missing(path);
+		ProjectPath hues = ProjectPath.of("Sun/lib/color/hues.glsl");
+		assertNull(links.missingLibrary(hues));
+		assertEquals("color", links.lackingLibrary(hues));
+		assertNull(links.lackingLibrary(path));
+	}
+
+	// A published one is only known once it is here.
+	@Test
+	public void aPublishedOneThatLacksTheFileIsNotAdded()
+			throws IOException {
+		write("Sun/main.frag", "#include <clouds/fog.glsl>\n" + CODE);
+		write("Sun/shader-project.json",
+				"{\"libraries\": {\"clouds\": \"mira/clouds@3\"}}\n");
+		ProjectPath path = ProjectPath.of("Sun/lib/clouds/fog.glsl");
+		missing(path).bringLibrary(path);
+		String said = screen.get().getString(R.string.library_lacks_file,
+				"clouds", "fog.glsl");
+		until("the message", () -> {
+			View view = screen.get().findViewById(
+					com.google.android.material.R.id.snackbar_text);
+			return view instanceof TextView text &&
+					said.contentEquals(text.getText());
+		});
+		assertFalse(new File(folder, "Sun/lib/clouds").exists());
+	}
+
 	@Test
 	public void oneTheManifestNamesComesBackWithoutItsLine()
 			throws IOException {

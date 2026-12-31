@@ -78,6 +78,8 @@ import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
+import de.markusfisch.android.shadereditor.widget.ShaderView;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 
 // The bar at the foot, what it becomes, and what stands there while typing.
 @RunWith(RobolectricTestRunner.class)
@@ -127,7 +129,7 @@ public class BarFrameTest {
 	public void theSheetOffersWhatTheFileCanDoAndNothingTwice() {
 		openSheet();
 		assertEquals(List.of(text(R.string.nav_rename),
-				text(R.string.describe),
+				text(R.string.duplicate_shader), text(R.string.describe),
 				text(R.string.nav_move), text(R.string.find),
 				text(R.string.go_to), text(R.string.add_uniform),
 				text(R.string.resolution), text(R.string.nav_delete)),
@@ -137,6 +139,7 @@ public class BarFrameTest {
 		open("notes.md");
 		openSheet();
 		assertEquals(List.of(text(R.string.nav_rename),
+				text(R.string.duplicate_shader),
 				text(R.string.nav_move), text(R.string.find),
 				screen.get().getString(R.string.language_of_file, "Markdown"),
 				text(R.string.resolution), text(R.string.nav_delete)),
@@ -197,6 +200,21 @@ public class BarFrameTest {
 		assertTrue(view(R.id.passes_pause).isShown());
 		// The passes stand at the foot now, alone.
 		assertFalse(view(R.id.shader_bar).isShown());
+	}
+
+	// NAVIGATION 6.3.1: beside the original, with what was typed.
+	@Test
+	public void anOwnShaderIsCopiedFromTheSheet() throws IOException {
+		switchTo("other.frag");
+		editor().findableCode().getDocument()
+				.replace(0, 0, Text.of("// typed\n"));
+		openSheet();
+		view(R.id.sheet_more).performClick();
+		act(R.string.duplicate_shader).performClick();
+		File copy = new File(libraryFolder(), "other copy.frag");
+		Screens.until("the copy", copy::exists);
+		assertTrue(new String(Files.readAllBytes(copy.toPath()),
+				StandardCharsets.UTF_8).startsWith("// typed\n"));
 	}
 
 	// Made again with every key, they were most of what a key cost.
@@ -646,6 +664,38 @@ public class BarFrameTest {
 		view(R.id.bar_code).performClick();
 		listener().onNothingReported();
 		settle();
+	}
+
+	// Text has its widths only with native graphics, which 23 lacks.
+	@Test
+	@Config(sdk = 35, qualifiers = "w360dp-h640dp")
+	@GraphicsMode(GraphicsMode.Mode.NATIVE)
+	public void whatRunsAloneIsNamedAndTheRateAfterItWhereItFits()
+			throws IOException {
+		Screens.built(screen);
+		drawsAt60();
+		settle();
+		assertEquals("60 fps", name(R.id.bar_line));
+		switchTo("other.frag");
+		assertEquals("\u25b6 plain.frag \u00b7 60 fps", name(R.id.bar_line));
+		assertEquals("running plain.frag, 60 fps",
+				view(R.id.bar_line).getContentDescription().toString());
+
+		// A name that leaves no room is not cut for the rate.
+		tapped(LONG);
+		Screens.built(screen);
+		drawsAt60();
+		switchTo("plain.frag");
+		assertEquals("\u25b6 " + LONG, name(R.id.bar_line));
+		assertEquals("running " + LONG,
+				view(R.id.bar_line).getContentDescription().toString());
+		// No rate on the line: a change of it is one to tell.
+		assertFalse(ReflectionHelpers.<Boolean>getField(view(R.id.bar_line),
+				"rate"));
+
+		switchTo(LONG);
+		assertEquals("60 fps", name(R.id.bar_line));
+		assertNull(view(R.id.bar_line).getContentDescription());
 	}
 
 	@Test
@@ -1389,6 +1439,14 @@ public class BarFrameTest {
 			problems.add(new ProjectDiagnostic(severity, "Wrong", null, line));
 		}
 		listener().onInfoLog(problems);
+	}
+
+	// As the engine reports it, which also says that a picture is drawn.
+	private void drawsAt60() {
+		ShaderView preview = (ShaderView) view(R.id.preview);
+		ShaderEngine.Listener engine = field(preview.getEngine(), "listener");
+		engine.onFramesPerSecond(60);
+		settle();
 	}
 
 	private ShaderViewManager.Listener listener() {

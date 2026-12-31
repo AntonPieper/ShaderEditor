@@ -97,19 +97,21 @@ final class LibraryPicking {
 				asked(key, file, parts[1]), () -> null, parts[2]);
 	}
 
-	// The manifest says value of folder, which is not in lib/: it comes
-	// without another word, as the lines that include it are there.
-	void bring(@NonNull String key, @NonNull String folder,
+	// The manifest says value of the folder of missing, a path below lib/,
+	// which is not there: it comes without another word, as the lines that
+	// include it are there.
+	void bring(@NonNull String key, @NonNull String missing,
 			@NonNull String value) {
 		ProjectFile file = shown.get();
 		if (file == null) {
 			return;
 		}
 		if (LibraryAdding.isBundled(value)) {
-			add(key, file, bundled(folder), List.of(), null);
+			add(key, file, bundled(missing.substring(0,
+					missing.indexOf('/'))), List.of(), null);
 		} else {
 			ask(key, file, value.substring(0, value.lastIndexOf('@')),
-					folder);
+					missing);
 		}
 	}
 
@@ -133,7 +135,7 @@ final class LibraryPicking {
 		}
 	}
 
-	// missing: the folder in lib/ to bring it for, or null.
+	// missing: the file below lib/ to bring it for, or null.
 	private void ask(@NonNull String key, @NonNull ProjectFile file,
 			@NonNull String name, @Nullable String missing) {
 		if (isPublished(name)) {
@@ -188,12 +190,19 @@ final class LibraryPicking {
 			} else if (missing != null) {
 				loaded();
 				sheet.forget();
-				if (now.equals(name)) {
-					add(key, file, library.source().as(missing), List.of(),
-							null);
-				} else {
+				int slash = missing.indexOf('/');
+				String folder = missing.substring(0, slash);
+				String lacked = missing.substring(slash + 1);
+				LibraryAdding.Source source = library.source();
+				if (!now.equals(name)) {
 					Message.show(activity, activity.getString(
-							R.string.library_renamed, missing, now));
+							R.string.library_renamed, folder, now));
+				} else if (!source.files().exists(ProjectPath.of(
+						source.folder() + "/" + lacked))) {
+					Message.show(activity, activity.getString(
+							R.string.library_lacks_file, folder, lacked));
+				} else {
+					add(key, file, source.as(folder), List.of(), null);
 				}
 			} else {
 				Index.Library is = library.library();

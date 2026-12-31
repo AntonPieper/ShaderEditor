@@ -932,6 +932,7 @@
 	<string name="tuning_colour">Farbe</string>
 	<string name="tuning_as_numbers">Als Zahlen</string>
 	<string name="tuning_part">%1$s %2$s</string>
+	<string name="a11y_bar_running">läuft: %1$s</string>
 	<string name="a11y_tuning_value">%1$s, Start bei %2$s</string>
 	<string name="a11y_tuning_open">%1$s wird justiert</string>
 	<string name="a11y_tuning_code">die justierte Zahl ansagen</string>
@@ -1281,6 +1282,7 @@
 	<string name="library_older">%1$s bleibt in Version %2$d. Es gibt eine Version %3$d</string>
 	<string name="library_offline">%1$s bleibt, wie es ist: Community ist nicht erreichbar. Versuche es mit einer Verbindung erneut</string>
 	<string name="library_gone">%1$s gibt es in Community nicht mehr. Eine Kopie in deinem Shader bleibt und funktioniert</string>
+	<string name="library_lacks_file">%1$s enthält kein %2$s</string>
 	<string name="library_renamed">%1$s heißt in Community jetzt %2$s. Nichts wurde geändert. Für die neue füge %2$s hinzu</string>
 	<string name="library_half_gone">%1$s wurde nur zum Teil aktualisiert und ist nicht mehr in Community. Lege deine alten Dateien zurück nach lib/%1$s oder entferne es</string>
 	<string name="library_half_renamed">%1$s wurde nur zum Teil aktualisiert und heißt in Community jetzt %2$s. Sichere deine Änderungen in lib/%1$s, lösche es, füge %2$s hinzu und ändere die Include-Zeilen</string>

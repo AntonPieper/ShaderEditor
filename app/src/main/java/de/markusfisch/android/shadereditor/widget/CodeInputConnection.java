@@ -30,7 +30,7 @@ import de.markusfisch.android.shadereditor.editor.TextInput;
 // when called, and only its updates reach the keyboard.
 final class CodeInputConnection extends BaseInputConnection {
 	private final CodeView view;
-	private final Document document;
+	private Document document;
 	private final TextInput input;
 	private boolean closed;
 	// The text and selection before an edit outside a batch, or before the
@@ -242,6 +242,13 @@ final class CodeInputConnection extends BaseInputConnection {
 			view.use(this);
 		}
 		return super.sendKeyEvent(event);
+	}
+
+	// See TextInput.move.
+	void move(Document next) {
+		document = next;
+		revision = next.revision();
+		input.move(next);
 	}
 
 	int composingStart() {

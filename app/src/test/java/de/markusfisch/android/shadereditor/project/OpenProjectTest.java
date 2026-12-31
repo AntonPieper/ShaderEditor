@@ -91,6 +91,127 @@ public class OpenProjectTest {
 				new Locator(Kind.DIRECTORY, root.getPath()));
 	}
 
+	// A library whose update waits with one text, as the user has the file.
+	private Document waiting(OpenProject project, String copy, String text)
+			throws IOException {
+		write(copy + "/noise.glsl", text);
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		WaitingUpdates updates = new ProjectSessions(sessionsDir).updates(id);
+		updates.write(path(copy), WaitingUpdates.ZIP, bytes);
+		updates.write(path(copy), "noise.glsl",
+				new WaitingUpdates.Draft(bytes, bytes));
+		return shown(project, copy + "/.shadereditor-update/noise.glsl");
+	}
+
+	// The library's file comes into memory for what was typed first; what is
+	// typed until it is there goes into it before.
+	@Test
+	public void aLineTypedOnWhileItIsCarriedHasNoMarks() throws IOException {
+		OpenProject project = open();
+		Document typed = waiting(project, "lib/noise", "x\n");
+		ProjectPath file = path("lib/noise/noise.glsl");
+		typed.type(0, 0, Text.of("a"));
+		project.forgetUpdate(path("lib/noise"));
+		while (project.document(file) == null) {
+			assertTrue(steps.worker.step() | steps.main.step());
+		}
+		assertEquals("x\n", project.document(file).text().toString());
+		project.forgetUpdate(path("lib/noise"));
+		assertEquals("ax\n", project.document(file).text().toString());
+		typed.type(1, 1, Text.of("b"));
+		settle();
+		assertEquals("abx\n", project.document(file).text().toString());
+	}
+
+	// The library's file is not in memory as the editor leaves the text, and
+	// the row may be what finds that its update is over, as after a turn.
+	@Test
+	public void theCaretGoesAlongOnceTheFileIsThere() throws IOException {
+		OpenProject project = open();
+		for (String key : List.of("", "a")) {
+			for (boolean row : new boolean[]{false, true}) {
+				String copy = "lib/noise" + key + row;
+				ProjectPath waits = path(copy +
+						"/.shadereditor-update/noise.glsl");
+				Document typed = waiting(project, copy, "one\ntwo\n");
+				typed.select(5, 5);
+				if (!key.isEmpty()) {
+					typed.type(5, 5, Text.of(key));
+				}
+				if (row) {
+					project.carry(waits);
+				} else {
+					project.forgetUpdate(path(copy));
+				}
+				project.left(waits);
+				settle();
+				Document file = document(project, copy + "/noise.glsl");
+				assertEquals("one\nt" + key + "wo\n",
+						file.text().toString());
+				assertEquals(5 + key.length(), file.selection().head());
+			}
+		}
+	}
+
+	// Who types in the file before the caret comes goes on where that is.
+	@Test
+	public void aCaretThatComesLateDoesNotMoveOneThatTypes()
+			throws IOException {
+		OpenProject project = open();
+		Document text = waiting(project, "lib/noise", "one\n\n\ntwo\n");
+		text.select(7, 7);
+		text.type(7, 7, Text.of("a"));
+		project.forgetUpdate(path("lib/noise"));
+		project.left(path("lib/noise/.shadereditor-update/noise.glsl"));
+		ProjectPath path = path("lib/noise/noise.glsl");
+		while (project.document(path) == null) {
+			assertTrue(steps.worker.step() | steps.main.step());
+		}
+		Document file = project.document(path);
+		file.type(0, 0, Text.of("x"));
+		file.select(1, 1);
+		settle();
+		assertEquals("xone\n\n\ntawo\n", file.text().toString());
+		assertEquals(1, file.selection().head());
+	}
+
+	@Test
+	public void aCaretThatComesLateComesAlsoAfterAnotherCarry()
+			throws IOException {
+		OpenProject project = open();
+		Document text = waiting(project, "lib/noise", "one\ntwo\n");
+		text.select(5, 5);
+		text.type(5, 5, Text.of("a"));
+		project.forgetUpdate(path("lib/noise"));
+		project.left(path("lib/noise/.shadereditor-update/noise.glsl"));
+		ProjectPath path = path("lib/noise/noise.glsl");
+		while (project.document(path) == null) {
+			assertTrue(steps.worker.step() | steps.main.step());
+		}
+		project.forgetUpdate(path("lib/noise"));
+		settle();
+		Document file = project.document(path);
+		assertEquals("one\ntawo\n", file.text().toString());
+		assertEquals(6, file.selection().head());
+	}
+
+	// Its text is gone from storage and has nothing unsaved: showing another
+	// file lets go of it.
+	@Test
+	public void theCaretGoesAlongFromATextThatIsGone() throws IOException {
+		OpenProject project = open();
+		Document text = waiting(project, "lib/noise", "one\ntwo\n");
+		text.select(5, 6);
+		new ProjectSessions(sessionsDir).updates(id).delete(
+				path("lib/noise"));
+		refresh(project);
+		project.forgetUpdate(path("lib/noise"));
+		Document file = shown(project, "lib/noise/noise.glsl");
+		assertNull(project.document(path(
+				"lib/noise/.shadereditor-update/noise.glsl")));
+		assertEquals(new Document.Selection(5, 6), file.selection());
+	}
+
 	// The warnings that are read after the picture, from the build's trees.
 	@Test
 	public void anUnsetGlobalIsReadAfterItsBuildAndNotOnceItMovedOn()

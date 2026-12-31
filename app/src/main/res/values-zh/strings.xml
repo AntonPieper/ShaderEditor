@@ -889,6 +889,7 @@
 	<string name="tuning_colour">颜色</string>
 	<string name="tuning_as_numbers">以数值</string>
 	<string name="tuning_part">%1$s %2$s</string>
+	<string name="a11y_bar_running">正在运行 %1$s</string>
 	<string name="a11y_tuning_value">%1$s，原值 %2$s</string>
 	<string name="a11y_tuning_open">正在微调 %1$s</string>
 	<string name="a11y_tuning_code">说出正在微调的数值</string>
@@ -1228,6 +1229,7 @@
 	<string name="library_older">%1$s 保持版本 %2$d，已有版本 %3$d</string>
 	<string name="library_offline">%1$s 未更改：无法连接社区。联网后请重试</string>
 	<string name="library_gone">%1$s 已不在社区中。着色器中的副本会保留并可继续使用</string>
+	<string name="library_lacks_file">%1$s 中没有 %2$s</string>
 	<string name="library_renamed">%1$s 在社区中现名为 %2$s。未做任何更改。要使用新库，请添加 %2$s</string>
 	<string name="library_half_gone">%1$s 只更新了一部分，且已不在社区中。请把旧文件放回 lib/%1$s，或将其删除</string>
 	<string name="library_half_renamed">%1$s 只更新了一部分，现在在社区中名为 %2$s。请保存你在 lib/%1$s 中的改动，删除该文件夹，添加 %2$s 并修改 include 行</string>

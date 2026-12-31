@@ -409,6 +409,9 @@ public final class OpenProject {
 	private int moves;
 	private boolean pending;
 	private boolean closed;
+	// The copies whose update is over: what is typed in its texts still goes
+	// into the library's files.
+	private final Set<ProjectPath> over = new HashSet<>();
 	// Counts the changes of text and of what runs, and the choices of what
 	// runs alone; a result asked for before is stale.
 	// Read on the worker too, by a reading that stops once it moved on.
@@ -1076,14 +1079,156 @@ public final class OpenProject {
 		});
 	}
 
-	/** The update of copy is over: its texts leave every row. */
+	/** An update of copy waits, or is about to be written. */
+	public void startUpdate(ProjectPath copy) {
+		over.remove(copy);
+	}
+
+	/**
+	 * The update of copy is over: its texts leave every row, and what is
+	 * typed in them and not saved goes into the library's files.
+	 */
 	public void forgetUpdate(ProjectPath copy) {
+		over.add(copy);
+		for (ProjectPath path : unsaved()) {
+			if (copy.equals(HalfUpdate.copyOf(path))) {
+				carry(path);
+			}
+		}
 		openedFiles.follow(new Journal.Move(HalfUpdate.folder(copy), null));
 		keepSelection(false);
 		// Said even where nothing looks different: the rows ask storage
 		// which texts still wait.
 		announced = null;
 		changed();
+	}
+
+	/**
+	 * The update of text is over: what is typed in it and not saved goes
+	 * into the library's file, as one edit of it; now where both are in
+	 * memory.
+	 */
+	public void carry(ProjectPath text) {
+		over.add(HalfUpdate.copyOf(text));
+		carry(text, false);
+	}
+
+	// follows: the editor goes from text to the library's file, whose caret
+	// then is where that of text is.
+	private void carry(ProjectPath text, boolean follows) {
+		FileRecord from = records.get(text);
+		if (from == null || !from.edited() &&
+				(!follows || from.document() == null)) {
+			return;
+		}
+		ProjectPath to = HalfUpdate.target(text);
+		if (from.document() != null && from.side().text() != null &&
+				loaded(to) != null) {
+			carry(from, loaded(to), from.side().text(), follows);
+			return;
+		}
+		// Now where it can be: later one may type there already.
+		boolean waits = follows && loaded(to) == null;
+		if (follows && !waits && from.document() != null) {
+			follow(from, loaded(to));
+		}
+		load(text, ProjectStore.UNKNOWN, unopened -> {
+			if (loaded(text) == null) {
+				return;
+			}
+			Runnable kept = keep(text);
+			load(to, ProjectStore.UNKNOWN, problem -> {
+				FileRecord typed = loaded(text);
+				String of = typed.side().read();
+				Text known = typed.side().text();
+				Runnable keptTo = loaded(to) != null ? keep(to) : null;
+				Document file = document(to);
+				Document.Selection at = file != null ? file.selection() : null;
+				worker.execute(() -> {
+					Text base = known != null ? known : texts.base(text, of);
+					main.execute(() -> {
+						// Else the file is gone, and the text stays unsaved.
+						if (keptTo != null) {
+							// Carried by another call meanwhile, it was
+							// typed on over what that carried.
+							Text since = typed.side().text();
+							// Nor from under who types there meanwhile.
+							carry(typed, loaded(to), since != null ? since
+									: base, waits &&
+									file.selection().equals(at));
+							keptTo.run();
+						}
+						kept.run();
+					});
+				});
+			});
+		});
+	}
+
+	private void carry(FileRecord from, FileRecord to, Text base,
+			boolean follows) {
+		Document document = from.document();
+		String typed = document.text().toString();
+		if (document.isModified()) {
+			edit(to.document(), LineMerge.typed(base != null
+							? base.toString() : null, typed,
+					to.document().text().toString()));
+			// Its journal is there before the other goes.
+			flush(to);
+			from.given();
+			flush(from);
+			changed();
+		}
+		if (follows) {
+			follow(from, to);
+		}
+	}
+
+	private void follow(FileRecord from, FileRecord to) {
+		Document.Selection at = from.document().selection();
+		String text = from.document().text().toString();
+		String there = to.document().text().toString();
+		to.document().select(
+				LineMerge.place(text, there, at.anchor()),
+				LineMerge.place(text, there, at.head()));
+		keepPlace(to.path, scroll(from.path));
+	}
+
+	// As one step, of what differs alone.
+	private static void edit(Document document, String text) {
+		String is = document.text().toString();
+		int most = Math.min(is.length(), text.length());
+		int start = 0;
+		while (start < most && is.charAt(start) == text.charAt(start)) {
+			++start;
+		}
+		int end = 0;
+		while (end < most - start && is.charAt(is.length() - 1 - end) ==
+				text.charAt(text.length() - 1 - end)) {
+			++end;
+		}
+		if (start + end < Math.max(is.length(), text.length())) {
+			document.replace(start, is.length() - end, Text.of(
+					text.substring(start, text.length() - end)));
+		}
+	}
+
+	/** The editor leaves path, or its screen ends. */
+	public void left(ProjectPath path) {
+		ProjectPath copy = HalfUpdate.copyOf(path);
+		if (copy != null && over.contains(copy)) {
+			carry(path, true);
+		}
+	}
+
+	/**
+	 * Whether the text of an update at path is over and became the file at
+	 * to: what is typed in it until it is left is typed in that one.
+	 */
+	public boolean became(ProjectPath path, ProjectPath to) {
+		ProjectPath copy = HalfUpdate.copyOf(path);
+		return copy != null && over.contains(copy) &&
+				to.equals(HalfUpdate.target(path));
 	}
 
 	/**
@@ -1217,6 +1362,10 @@ public final class OpenProject {
 	// everything typed goes to the journal now.
 	public Document show(ProjectPath path) {
 		if (!Objects.equals(path, shown)) {
+			if (shown != null && became(shown, path)) {
+				// Before the text shown may leave memory.
+				carry(shown, true);
+			}
 			shown = path;
 			// The scope of the file shown now asks for itself.
 			reading = () -> {
@@ -1593,6 +1742,10 @@ public final class OpenProject {
 
 	private void reload(ProjectPath path, boolean expect, String seen,
 			boolean merge, Callback<Said> done) {
+		// It is written for an update that waits.
+		if (HalfUpdate.copyOf(path) != null) {
+			startUpdate(HalfUpdate.copyOf(path));
+		}
 		FileRecord record = record(path);
 		if (record.document() == null && record.edited()) {
 			// The user consents to losing the unsaved text as the journal has it:

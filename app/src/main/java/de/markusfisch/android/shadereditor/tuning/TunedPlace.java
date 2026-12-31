@@ -55,6 +55,9 @@ public final class TunedPlace {
 	// whether a name ends right before signStart.
 	private final boolean afterBinary;
 	private boolean joined;
+	// The literal whose way of writing a value takes.
+	@NonNull
+	private String style;
 	@Nullable
 	private Vector vector;
 	// The line it is in, and where that starts in the text.
@@ -70,6 +73,7 @@ public final class TunedPlace {
 		this.start = start;
 		this.end = end;
 		this.literal = literal;
+		style = literal;
 		this.type = type;
 		this.value = value;
 		this.degrees = degrees;
@@ -97,9 +101,17 @@ public final class TunedPlace {
 		if (place == null) {
 			return null;
 		}
+		Vector vector = vector(text, tokens, index);
+		if (isFloatPart(vector, place)) {
+			// GLSL makes it a float, so any number can stand there.
+			place = new TunedPlace(place.signStart, place.start, place.end,
+					place.literal, Tuning.Type.FLOAT, place.value,
+					place.degrees, place.afterBinary);
+			place.style = place.literal + ".0";
+		}
 		place.joined = place.signStart > 0 && Character.isLetterOrDigit(
 				text.charAt(place.signStart - 1));
-		place.vector = vector(text, tokens, index);
+		place.vector = vector;
 		int lineStart = place.signStart;
 		while (lineStart > 0 && !isLineEnd(text.charAt(lineStart - 1))) {
 			--lineStart;
@@ -111,6 +123,20 @@ public final class TunedPlace {
 		place.lineStart = lineStart;
 		place.line = text.subSequence(lineStart, lineEnd).toString();
 		return place;
+	}
+
+	// A whole number written in decimal, as 0 in vec4(0.5, 0, 0.0, 1.0).
+	private static boolean isFloatPart(@Nullable Vector vector,
+			@NonNull TunedPlace place) {
+		return vector != null && vector.type().startsWith("vec") &&
+				place.type == Tuning.Type.INT &&
+				place.literal.matches("0|[1-9][0-9]*");
+	}
+
+	/** The literal a value is written like: {@code 0.0} for a float 0. */
+	@NonNull
+	public String style() {
+		return style;
 	}
 
 	/** The literal with the minus that belongs to it, as written. */
@@ -141,6 +167,7 @@ public final class TunedPlace {
 	TunedPlace movedBy(int delta) {
 		TunedPlace moved = new TunedPlace(signStart + delta, start + delta,
 				end + delta, literal, type, value, degrees, afterBinary);
+		moved.style = style;
 		moved.joined = joined;
 		moved.vector = vector;
 		moved.line = line;
@@ -154,7 +181,7 @@ public final class TunedPlace {
 	 */
 	@NonNull
 	public String text(@NonNull BigDecimal value, @NonNull BigDecimal step) {
-		return text(literal, value, step);
+		return text(style, value, step);
 	}
 
 	/**
