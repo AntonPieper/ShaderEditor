@@ -140,13 +140,16 @@ public class PresetUniformAdapter extends BaseAdapter implements Filterable {
 		Uniform uniform = filteredUniforms.get(position);
 
 		// The name is what the row is about; the type is second.
+		// An array's length may take the next line, so that a long name
+		// stays whole (a zero width space).
+		String declarator = uniform.name.replace("[", "\u200B[");
 		SpannableString name = new SpannableString(String.format(
 				Locale.US,
 				uniformFormat,
-				uniform.name,
+				declarator,
 				uniform.type));
-		int nameEnd = name.toString().indexOf(uniform.name) +
-				uniform.name.length();
+		int nameEnd = name.toString().indexOf(declarator) +
+				declarator.length();
 		name.setSpan(new ForegroundColorSpan(typeColor), nameEnd,
 				name.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 		holder.name.setText(name);
