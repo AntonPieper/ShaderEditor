@@ -15,10 +15,13 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 // A file as the sound of a shader, for a build and for what leaves.
 @RunWith(RobolectricTestRunner.class)
@@ -168,6 +171,42 @@ public class SongFileTest {
 				((StoreProblem) org.junit.Assert.assertThrows(
 						java.io.IOException.class, () -> Sharing.of(disk, MAIN,
 								MAIN, BuiltinNames.ALL))).said().kind());
+	}
+
+	// Turned over the wallpaper itself: what is set is only the numbers.
+	@Test
+	public void aTurnedWallpaperKeepsItWholeOrLeavesNothing()
+			throws Exception {
+		files.put("main.frag", "#pragma se sound \"Night drive.mp3\"\n" +
+				"#pragma se control min=0 max=2\nconst float Load = 1.0;\n" +
+				"void main() {}\n");
+		WallpaperSnapshots snapshots = WallpaperSnapshots.of(
+				temp.newFolder());
+		assertNull(snapshots.install(prepare(), MAIN, 1f, 0, MAIN, null,
+				OwnNumbers.NONE));
+		Control.Key load = Preparation.prepare(snapshots.current().files(),
+				MAIN, ProjectLimits.DEFAULT, BuiltinNames.ALL).plan()
+				.controls().get(0).key();
+		for (double value : new double[]{.5, 1.5}) {
+			assertNull(snapshots.turn(snapshots.current(),
+					Map.of(load, new double[]{value}), BuiltinNames.ALL));
+			File folder = snapshots.current().folder();
+			assertArrayEquals(song, Files.readAllBytes(
+					folder.toPath().resolve(SONG.toString())));
+			File set = new File(folder.getPath() + ".set");
+			assertTrue(new File(set, "main.frag").isFile());
+			assertFalse(new File(set, SONG.toString()).exists());
+		}
+
+		File folder = snapshots.current().folder();
+		byte[] large = new byte[FileKind.SOUND_MOST + 1];
+		Arrays.fill(large, (byte) 0xfb);
+		Files.write(folder.toPath().resolve(SONG.toString()), large);
+		Set<String> before = Set.of(folder.getParentFile().list());
+		assertEquals(Said.Kind.SONG_LARGE, snapshots.turn(
+				snapshots.current(), Map.of(load, new double[]{1}),
+				BuiltinNames.ALL).kind());
+		assertEquals(before, Set.of(folder.getParentFile().list()));
 	}
 
 	@Test

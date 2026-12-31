@@ -319,7 +319,8 @@ final class ContextEngineHost implements EngineHost {
 
 	@Override
 	public boolean isWallpaper() {
-		return context instanceof ContextWrapper wrapper &&
+		return context instanceof ShaderView.AsWallpaper ||
+				context instanceof ContextWrapper wrapper &&
 				wrapper.getBaseContext() instanceof WallpaperService;
 	}
 

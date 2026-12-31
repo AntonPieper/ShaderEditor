@@ -133,6 +133,11 @@ public class LookSheetTest {
 					opened.project().close();
 				});
 		until("another project", () -> !before.equals(files().key()));
+		// The folder is listed on a thread of its own, and then the row of
+		// its files takes room from the code: not between two measures.
+		until("the row of its files", () -> ((RecyclerView) screen.get()
+				.findViewById(R.id.file_row_files)).getAdapter()
+				.getItemCount() > 1);
 	}
 
 	@After

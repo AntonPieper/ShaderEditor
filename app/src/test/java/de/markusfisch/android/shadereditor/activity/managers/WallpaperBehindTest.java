@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -134,6 +135,27 @@ public class WallpaperBehindTest {
 		assertEquals("", message());
 	}
 
+	// Turned in the panel over the wallpaper, which the app knows nothing of.
+	@Test
+	public void aNumberTurnedOverTheWallpaperIsNoDifference()
+			throws IOException {
+		world.write("Pond/main.frag", CONTROL);
+		world.start("Pond/main.frag");
+		choose(0.25);
+		set();
+		turn(0.75);
+		turn(0.5);
+		var document = document("Pond/main.frag");
+		document.replace(0, 0, Text.of("// x\n"));
+		document.replace(0, 5, Text.of(""));
+		run();
+		drawn();
+		assertEquals("", message());
+		type("Pond/main.frag", "// y\n");
+		drawn();
+		assertEquals(said(), message());
+	}
+
 	@Test
 	public void notForANumberChosenSinceWithNothingTyped()
 			throws IOException {
@@ -248,6 +270,19 @@ public class WallpaperBehindTest {
 				ProjectPath.of("Pond/main.frag"), controls,
 				Map.of(controls.get(0).key(), new double[]{value}),
 				problem -> done[0] = true);
+		world.until(() -> done[0]);
+	}
+
+	private void turn(double value) {
+		Projects projects = StateWorld.field(StateWorld.field(
+				world.library(), "looks"), "projects");
+		boolean[] done = {false};
+		projects.turnWallpaper(projects.wallpaper().current(), Map.of(
+				new Control.Key(ProjectPath.of("Pond/main.frag"), "SIZE"),
+				new double[]{value}), UniformTable.builtins(), problem -> {
+			assertNull(problem);
+			done[0] = true;
+		});
 		world.until(() -> done[0]);
 	}
 
