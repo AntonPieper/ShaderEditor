@@ -253,9 +253,17 @@ public class BarFrameTest {
 		openSheet();
 		view(R.id.sheet_more).performClick();
 		act(R.string.duplicate_shader).performClick();
-		Screens.until("the copy said", () -> !messages().isEmpty());
+		// By frames, and the text as the wait saw it: a message's time runs
+		// on the clock.
+		List<String> told = new ArrayList<>();
+		Screens.byFrames("the copy said", 200,
+				() -> Screens.finishThreads(screen.get()), () -> {
+					told.addAll(messages());
+					return !told.isEmpty();
+				}, () -> {
+				});
+		assertEquals(List.of(said), told);
 		settle();
-		assertEquals(List.of(said), messages());
 		assertFalse(new File(libraryFolder(), "plain 2.frag").exists());
 	}
 

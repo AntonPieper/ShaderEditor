@@ -75,11 +75,15 @@ public class SaveCopyElsewhereTest extends DrawerOnScreen {
 		((ShaderScreen) ReflectionHelpers.getField(screen, "screen"))
 				.saveCopy();
 
-		Screens.until("the copy said", () -> {
-			work();
-			return said() != null && said().startsWith("Copy saved");
+		// By frames, and the text as the wait saw it: a message's time runs
+		// on the clock.
+		String[] told = {null};
+		untilByFrames("the copy said", () -> {
+			told[0] = said();
+			return told[0] != null && told[0].startsWith("Copy saved");
 		});
-		assertEquals("Copy saved: main.frag", said());
+		assertEquals("Copy saved: main.frag", told[0]);
+		work();
 		assertEquals("// typed\nfloat a;\n", read("inc.glsl"));
 		assertEquals("#include \"inc.glsl\"\nvoid main() {}\n",
 				read("main.frag"));
