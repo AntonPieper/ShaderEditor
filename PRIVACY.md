@@ -29,6 +29,17 @@ state, a picture or a film. To tell one notification
 from another the app holds Android's identifier of it in memory while it
 stands.
 
+Debug builds can give a shader the weather (the uniforms `weatherRain` and
+others) of a place you set; before that nothing is asked. While such a
+shader is shown, about once an hour, the place rounded to a tenth of a degree
+(about 10 km) goes to the weather service, Open-Meteo.com or the server you
+chose, which also sees your internet address, as every server does. No name,
+no identifier and not the app is sent.
+[Open-Meteo](https://open-meteo.com/en/terms) may keep both in its logs for
+up to 90 days. The place and the last answer stay on the device, left out of
+backups. A shader can read the rounded place (`location`), so a
+screenshot, a film or what it keeps (`keep=`) can show it.
+
 Debug builds have Git. A token or a password you sign in with over HTTPS
 stays on the device, encrypted with a key of Android's key store and left
 out of backups. It is sent only to the host you gave it for, to clone,

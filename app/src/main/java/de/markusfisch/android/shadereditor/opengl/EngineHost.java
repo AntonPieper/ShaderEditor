@@ -108,6 +108,11 @@ public interface EngineHost {
 		return true;
 	}
 
+	@NonNull
+	default Weather weather() {
+		return Weather.NONE;
+	}
+
 	@Nullable
 	LifecycleOwner cameraOwner();
 

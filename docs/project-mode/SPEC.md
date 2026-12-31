@@ -319,6 +319,19 @@ What a game keeps it marks `keep` (section 5), and buttons it wants it draws its
 - `uniform vec4 coveredEdges`: how many pixels at the left, bottom, right and top edge have something lying over them, in pixels of the picture the file draws, as `touch`: `gl_FragCoord.x < coveredEdges.x` is under something in any pass, and the quality setting scales the values with the picture. It counts Android's bars while they show, a camera cutout, the keyboard, the app's bars and sheets over the picture, and what of the picture a sheet pushed off the screen; a window that is a part of the screen, as in split screen, counts what lies over that window. 0 where nothing does; an edge can be covered as far as the picture reaches, so a shader that makes room bounds it. While a sheet is dragged or moving the value stays, and it changes once the sheet rests: the picture slides with the sheet meanwhile, and a picture that stands is drawn once for the change, not once a frame. A wallpaper has what Android tells its window (the bars it keeps room for and a cutout), 0 where Android tells nothing. A host without such things gives 0; a web page gives its `env(safe-area-inset-*)` in the pixels of the picture.
 - `uniform int screenLocked`: 1 while the lock screen shows, without a permission, else 0, also where a host has none. It is told when the person unlocks, and asked again when the screen turns on or off and when the picture comes into sight.
 
+**The weather**, of the place somebody set in the app, and nothing before that. Outdoors values of a forecast, none of them measured on the phone:
+
+- `uniform float weatherTemperature`: degrees Celsius, 2 m above the ground.
+- `uniform float weatherRain`, `uniform float weatherSnow`: millimetres of water an hour. Over 10 of rain is heavy; 1 of snow is 0.7 cm of it.
+- `uniform float weatherCloudCover`: 0 clear to 1 overcast.
+- `uniform vec2 weatherWind`: metres a second, where it blows to: x east, y north.
+- `uniform highp float weatherVisibility`: metres; under 1000 is fog.
+- `uniform int weatherThunder`: 1 in a thunderstorm, else 0.
+- `uniform highp float weatherAge`: seconds since the source answered, below 86400, and -1 where there is no weather. The others read a mild, dry, clear, calm day then (15 degrees, 100000 m of sight, else 0), so a shader that never asks still looks right.
+- `uniform vec3 location`: x latitude, y longitude in degrees, z 1. The two are rounded to a tenth of a degree, as a picture may show them. Where no place is set z and x are 0, and y is the longitude at which the sun is highest at 12:00 of the time zone.
+
+An answer holds 24 hours in steps of 15 minutes; the values go in a straight line from step to step, all but `weatherThunder`, and are moved on when a minute turns. So they go on without a net until the day is over. A new one is asked for once the last is an hour old, only while a picture that reads one of the `weather` names is drawn, and by no wallpaper that saves power; after a failure again in 15 minutes. `location` alone asks nobody. The release has no network, and neither has a web page: they never have weather. Held by `WeatherSourceTest` and `WeatherKeeperTest`.
+
 **The time zone.** `uniform int utcOffset` is the seconds local time is ahead of UTC, summer time included, negative west of it; `date.w - utcOffset` is the seconds since midnight UTC (below 0 or from 86400 where UTC has another day). It changes with `date`, also when the person changes the zone while the shader runs.
 
 ## 4. Image and sampler semantics
@@ -506,7 +519,8 @@ Restart, successful activation of a new project revision, changed render-target 
 
 - in every frame: `time`, `runtime`, `subsecond`, `ftime`, `frame`, `timeDelta`, `frameRate`, the camera, the microphone, what the phone plays, the motion sensors, `lastNotificationTime`, and on OpenGL ES 2.0 any read of a previous picture;
 - when a second turns: `second` with `time`; `daytime` and `utcOffset` with the clock on the wall; `mediaVolume`, which Android does not announce, is looked up then. `date` too where only its year, month and day are read (`date.xyz` or fewer, by name): its last component goes on in every frame with its fraction;
-- when it is told: the touch, a list of touches (3.2.1; the frame with its rows is followed by one without), `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`, `screenTurn`, `screenLocked`, `coveredEdges`, `windowOrigin`, `windowMoved`;
+- when a minute turns, while a place is set, and when an answer comes or the place changes: the `weather` names;
+- when it is told: the touch, a list of touches (3.2.1; the frame with its rows is followed by one without), `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`, `screenTurn`, `screenLocked`, `coveredEdges`, `windowOrigin`, `windowMoved`, `location` (a new time zone, which it goes by without a place, shows in the next frame that is drawn for something else);
 - never while it runs: `resolution`, `pictureResolution`, `wallpaperMode`, `mipLevel`, `startRandom`.
 
 A move of the window of a world (section 5) wakes every file that reads a picture that moved, at any depth, whatever uniforms it reads, and frames come until the window is where it is to be.

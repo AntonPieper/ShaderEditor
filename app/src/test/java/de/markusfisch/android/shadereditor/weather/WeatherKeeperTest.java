@@ -1,0 +1,299 @@
+package de.markusfisch.android.shadereditor.weather;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Queue;
+
+public class WeatherKeeperTest {
+	private static final long MINUTE = 60000L;
+	private static final long HOUR = 60 * MINUTE;
+	private static final Town TOKYO = new Town("Tokyo", "Japan",
+			35.6895, 139.6917);
+	private static final Town SUVA = new Town("Suva", "Fiji", -18.14, 178.44);
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+
+	// What waits for the keeper's thread.
+	private final Queue<Runnable> work = new ArrayDeque<>();
+	private final List<Town> asked = new ArrayList<>();
+	private File file;
+	private WeatherKeeper keeper;
+	// At the beginning of a step.
+	private long now = 1_798_752_600_000L;
+	// Null where there is no net.
+	private String answer = new Answers(97).all("temperature_2m", "3")
+			.toString();
+	private int told;
+	// Runs while the service is asked.
+	private Runnable meanwhile = () -> {
+	};
+
+	@Before
+	public void open() throws IOException {
+		file = new File(folder.getRoot(), "weather");
+		keeper = keeper();
+		keeper.watch(() -> ++told);
+	}
+
+	private WeatherKeeper keeper() {
+		var made = new WeatherKeeper(file, town -> {
+			asked.add(town);
+			meanwhile.run();
+			if (answer == null) {
+				throw new IOException("no net");
+			}
+			return answer;
+		}, work::add, () -> now);
+		run();
+		return made;
+	}
+
+	private void run() {
+		while (!work.isEmpty()) {
+			work.remove().run();
+		}
+	}
+
+	// As a picture does that is drawn now.
+	private void draw() {
+		keeper.wanted(now);
+		run();
+	}
+
+	private Float temperature() {
+		var at = keeper.at(now);
+		return at != null ? at.temperature() : null;
+	}
+
+	@Test
+	public void nothingIsAskedBeforeAPlaceIsSet() {
+		draw();
+		assertEquals(List.of(), asked);
+		assertNull(keeper.place());
+		assertNull(temperature());
+		assertFalse(file.exists());
+	}
+
+	@Test
+	public void onlyWhatIsRoundedIsKnownOfAPlace() {
+		keeper.setTown(TOKYO);
+		draw();
+		assertEquals(35.7, asked.get(0).latitude(), 0);
+		assertEquals(139.7, asked.get(0).longitude(), 0);
+		assertEquals(35.7f, keeper.place().latitude(), 0f);
+		assertEquals("0.0", "" + new Town("", "", -.04, 0).latitude());
+		assertEquals(180.0, new Town("", "", 0, 179.97).longitude(), 0);
+		assertEquals(-180.0, new Town("", "", 0, -179.97).longitude(), 0);
+	}
+
+	// Two pictures at once, the app's and the wallpaper's, ask once, and
+	// then once an hour.
+	@Test
+	public void howeverManyReadItOneAsksOnceAnHour() {
+		keeper.setTown(TOKYO);
+		keeper.wanted(now);
+		keeper.wanted(now);
+		run();
+		assertEquals(1, asked.size());
+		assertEquals(3f, temperature(), 0f);
+		for (int i = 1; i < 60; ++i) {
+			now += MINUTE;
+			draw();
+		}
+		assertEquals(1, asked.size());
+		assertEquals(59 * 60f, keeper.at(now).age(), 0f);
+		now += MINUTE;
+		draw();
+		assertEquals(2, asked.size());
+		assertEquals(0f, keeper.at(now).age(), 0f);
+	}
+
+	@Test
+	public void aDayWithoutANetHasWeatherAndTheNextHasNone() {
+		keeper.setTown(TOKYO);
+		draw();
+		answer = null;
+		now += 24 * HOUR - 1;
+		draw();
+		assertEquals(3f, temperature(), 0f);
+		assertTrue(keeper.at(now).age() < 86400f);
+		now += 1;
+		assertNull(temperature());
+		assertNotNull("the place stays", keeper.place());
+	}
+
+	// 429 is one, too: whoever does not answer is left alone for a while.
+	@Test
+	public void afterAFailureItAsksAgainInAQuarterOfAnHour() {
+		keeper.setTown(TOKYO);
+		answer = null;
+		draw();
+		now += 15 * MINUTE - 1;
+		draw();
+		assertEquals(1, asked.size());
+		now += 1;
+		answer = "<html>";
+		draw();
+		assertEquals(2, asked.size());
+		assertNull(temperature());
+	}
+
+	@Test
+	public void aBrokenAnswerLeavesTheLastOne() {
+		keeper.setTown(TOKYO);
+		draw();
+		answer = "{\"error\":true}";
+		now += HOUR;
+		draw();
+		assertEquals(2, asked.size());
+		assertEquals(3600f, keeper.at(now).age(), 0f);
+		keeper = keeper();
+		assertEquals(3f, temperature(), 0f);
+	}
+
+	@Test
+	public void aClockThatWasSetBackAsksAgain() {
+		keeper.setTown(TOKYO);
+		draw();
+		now -= 10 * MINUTE;
+		draw();
+		assertEquals(1, asked.size());
+		assertEquals(0f, keeper.at(now).age(), 0f);
+		now -= 48 * HOUR;
+		assertNull(temperature());
+		draw();
+		assertEquals(2, asked.size());
+		assertEquals(3f, temperature(), 0f);
+	}
+
+	// The steps begin with the quarter of an hour the answer came in.
+	@Test
+	public void anAnswerIsReadFromTheStepItCameIn() {
+		answer = new Answers(97).with("temperature_2m",
+				"0,15,30" + ",30".repeat(94)).toString();
+		now += 5 * MINUTE;
+		keeper.setTown(TOKYO);
+		draw();
+		assertEquals(5f, temperature(), 1e-4f);
+		now += 15 * MINUTE;
+		assertEquals(20f, temperature(), 1e-4f);
+	}
+
+	@Test
+	public void theLastAnswerIsThereWhenTheAppStartsAgain() {
+		keeper.setTown(TOKYO);
+		draw();
+		now += 30 * MINUTE;
+		keeper = keeper();
+		assertEquals(TOKYO, keeper.town());
+		assertEquals(1800f, keeper.at(now).age(), 0f);
+		draw();
+		assertEquals(1, asked.size());
+	}
+
+	@Test
+	public void aPlaceWithoutAnAnswerYetIsKeptToo() {
+		keeper.setTown(TOKYO);
+		run();
+		keeper = keeper();
+		assertEquals(TOKYO, keeper.town());
+		assertNull(temperature());
+	}
+
+	@Test
+	public void turnedOffNothingOfItStays() {
+		keeper.setTown(TOKYO);
+		draw();
+		told = 0;
+		keeper.setTown(null);
+		run();
+		assertEquals(1, told);
+		assertNull(keeper.place());
+		assertNull(temperature());
+		assertEquals(0, folder.getRoot().list().length);
+	}
+
+	// The answer for the place before is not taken for this one's.
+	@Test
+	public void anotherPlaceSetWhileItAsksIsAskedForNext() {
+		keeper.watch(() -> keeper.wanted(now));
+		meanwhile = () -> {
+			meanwhile = () -> {
+			};
+			keeper.setTown(SUVA);
+		};
+		keeper.setTown(TOKYO);
+		run();
+		assertEquals(List.of(TOKYO, SUVA), asked);
+		assertEquals(SUVA, keeper.town());
+		assertEquals(3f, temperature(), 0f);
+		assertEquals(SUVA, keeper().town());
+	}
+
+	@Test
+	public void turnedOffWhileItAsksNothingIsWritten() {
+		keeper.setTown(TOKYO);
+		meanwhile = () -> keeper.setTown(null);
+		draw();
+		assertEquals(List.of(TOKYO), asked);
+		assertNull(temperature());
+		assertFalse(file.exists());
+	}
+
+	@Test
+	public void turnedOffBeforeItIsSentNothingIsSent() {
+		keeper.setTown(TOKYO);
+		run();
+		keeper.wanted(now);
+		keeper.setTown(null);
+		run();
+		assertEquals(List.of(), asked);
+	}
+
+	// And at once, not a quarter of an hour later.
+	@Test
+	public void movedBeforeItIsSentOnlyTheNewPlaceIsSent() {
+		keeper.watch(() -> keeper.wanted(now));
+		keeper.setTown(TOKYO);
+		keeper.setTown(SUVA);
+		run();
+		assertEquals(List.of(SUVA), asked);
+		assertEquals(3f, temperature(), 0f);
+	}
+
+	@Test
+	public void anAnswerThatIsNoWholeDayIsAskedForAgain() {
+		keeper.setTown(TOKYO);
+		draw();
+		answer = new Answers(1).toString();
+		now += HOUR;
+		draw();
+		assertEquals("the last one goes on", 3f, temperature(), 0f);
+		now += 15 * MINUTE;
+		draw();
+		assertEquals(3, asked.size());
+	}
+
+	@Test
+	public void aFileThatIsNotWholeIsNone() throws IOException {
+		try (var out = new java.io.FileWriter(file)) {
+			out.write("Tokyo\nJapan\n35.7");
+		}
+		assertNull(keeper().town());
+	}
+}

@@ -41,7 +41,10 @@ public class ChangeTest {
 			Change.SENSED, Set.of("light", "pressure", "proximity"),
 			Change.TOLD, Set.of("nightMode", "notificationCount", "screenTurn", "battery",
 					"powerConnected", "screenLocked", "coveredEdges",
-					"windowOrigin", "windowMoved"),
+					"windowOrigin", "windowMoved", "location", "weatherAge",
+					"weatherTemperature", "weatherRain", "weatherSnow",
+					"weatherCloudCover", "weatherWind", "weatherVisibility",
+					"weatherThunder"),
 			Change.BUILD, Set.of("resolution", "mipLevel", "soundRate",
 					"startRandom", "pictureResolution", "wallpaperMode",
 					// Its binding says that it is a past.

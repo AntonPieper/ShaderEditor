@@ -196,6 +196,15 @@
 	<string name="is_wallpaper">Работает ли шейдер как живые обои: 1 или 0</string>
 	<string name="utc_offset">На сколько секунд местное время опережает UTC, с учётом летнего времени</string>
 	<string name="lock_screen">1, пока показан экран блокировки, иначе 0</string>
+	<string name="weather_age">Секунды с ответа о погоде; -1, пока её нет</string>
+	<string name="weather_temperature">Температура воздуха в °C; 15 без погоды</string>
+	<string name="weather_rain">Дождь в мм в час; больше 10 — сильный</string>
+	<string name="weather_snow">Снег в мм воды в час; 1 мм — это 0,7 см снега</string>
+	<string name="weather_cloud_cover">Облачность, от 0 (ясно) до 1 (пасмурно)</string>
+	<string name="weather_wind">Ветер в м/с, куда он дует: x на восток, y на север</string>
+	<string name="weather_visibility">Видимость в метрах; меньше 1000 — туман</string>
+	<string name="weather_thunder">1 в грозу, иначе 0</string>
+	<string name="location">Место, для которого погода: x широта, y долгота в градусах, до десятой; z 1, если оно задано, иначе 0. Его может выдать снимок экрана</string>
 	<string name="covered">Пиксели изображения, поверх которых что-то лежит: слева, снизу, справа, сверху</string>
 	<string name="media_volume_level">Громкость мультимедиа от 0.0 до 1.0</string>
 	<string name="microphone_amplitude">Амплитуда сигнала микрофона от 0.0 до 1.0</string>
