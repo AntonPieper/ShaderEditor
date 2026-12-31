@@ -619,7 +619,9 @@ public final class ProjectFileManager {
 				holds.release(project);
 				return;
 			}
-			waiting(project, path, is -> listener.onAsked(key, is, () ->
+			// Before it is asked whether the text waits: an update may end
+			// while this reads, and nothing may come between that and the load.
+			listener.onAsked(key, path, () -> waiting(project, path, is ->
 					project.load(is, ProjectStore.UNKNOWN, problem ->
 							prepare(project, is, () -> loaded(key, project,
 									is, single, tapped, quality, made, failed,
