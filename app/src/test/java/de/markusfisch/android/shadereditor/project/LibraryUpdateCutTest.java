@@ -262,6 +262,14 @@ public class LibraryUpdateCutTest {
 		assertEquals(1, clashes.size());
 		assertEquals("fft.frag", clashes.get(0).file());
 		assertTrue(clashes.get(0).open() > 0);
+		// Only the control is asked about: kept, it chooses nothing, which
+		// the sheet says (library_news_spectrum).
+		String yours = new String(clashes.get(0).merged(),
+				StandardCharsets.UTF_8).replaceAll("(?m)^<<<<<<<.*\n", "")
+				.replaceAll("(?ms)^(\\|{7}|={7}).*?^>>>>>>>.*?\n", "");
+		assertTrue(yours, yours.contains("LISTEN_TO = 1"));
+		assertTrue(yours, yours.contains("windowed(rawMicrophone"));
+		assertFalse(yours, yours.contains("rawPlayback"));
 	}
 
 	private static String now(String file) throws IOException {

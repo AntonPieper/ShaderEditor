@@ -198,18 +198,7 @@ public class ExamplesTest {
 	@Test
 	public void aShaderReadsTheSourcesItIncludesAndNoOther()
 			throws IOException {
-		File project = temp.newFolder();
-		for (String name : new String[]{"spectrum", "fft"}) {
-			File lib = new File(project, "lib/" + name);
-			assertTrue(lib.mkdirs());
-			for (File file : new File(folder().getParentFile(),
-					"libraries/" + name).listFiles(file -> file.isFile() &&
-					!file.getName().endsWith(".json") &&
-					!file.getName().equals("main.frag"))) {
-				Files.copy(file.toPath(),
-						new File(lib, file.getName()).toPath());
-			}
-		}
+		File project = withSpectrum();
 		Files.write(new File(project, "Song.frag").toPath(),
 				"void main() { gl_FragColor = vec4(0.0); }\n"
 						.getBytes(StandardCharsets.UTF_8));
@@ -266,6 +255,67 @@ public class ExamplesTest {
 			" + playbackNoteAt(0.5) + playbackBeatNow()",
 			" + soundNoteAt(0.5) + soundBeatNow()"};
 
+	// Through a pass, and an include of an include: none is drawn twice.
+	@Test
+	public void sourcesIncludedInSeveralFilesAreDrawnOnce()
+			throws IOException {
+		for (boolean es3 : new boolean[]{false, true}) {
+			File project = withSpectrum();
+			String head = es3 ? "#version 300 es\n" +
+					"precision mediump float;\nout vec4 color;\n"
+					: "precision mediump float;\n";
+			String out = es3 ? "color" : "gl_FragColor";
+			assertTrue(new File(project, "deep").mkdirs());
+			String[][] files = {
+					{"Song.frag", "void main() { gl_FragColor = vec4(0.0); }\n"},
+					{"deep/b.glsl", "#include <spectrum/playback.glsl>\n" +
+							"#include <spectrum/sound.glsl>\n"},
+					{"deep/a.glsl", "#include \"b.glsl\"\nvec4 both() { " +
+							"return playbackBeatNow() + soundNoteAt(0.1); }\n"},
+					{"Pass.frag", head + "#pragma se pass size=64x64\n" +
+							"#include \"deep/a.glsl\"\n" +
+							"#include <spectrum/spectrum.glsl>\n" +
+							"void main() { " + out +
+							" = both() + noteAt(0.2); }\n"},
+					{"main.frag", head + "#pragma se sound \"Song.frag\"\n" +
+							"#pragma se input \"Pass.frag\"\n" +
+							"uniform sampler2D pic;\n" +
+							"#include <spectrum/playback.glsl>\n" +
+							"void main() { " + out +
+							" = playbackNoteAt(0.3) + " +
+							(es3 ? "texture" : "texture2D") +
+							"(pic, vec2(0.5)); }\n"}};
+			for (String[] file : files) {
+				Files.write(new File(project, file[0]).toPath(),
+						file[1].getBytes(StandardCharsets.UTF_8));
+			}
+			Preparation preparation = Preparation.prepare(
+					new DirectoryProjectFiles(project),
+					ProjectPath.of("main.frag"), ProjectLimits.DEFAULT,
+					BuiltinNames.ALL);
+			assertEquals(List.of(), preparation.diagnostics());
+			// Three of each source, Pass and the picture.
+			assertEquals(11, preparation.plan().passes().size());
+		}
+	}
+
+	// A project with a copy of spectrum and what it needs.
+	private File withSpectrum() throws IOException {
+		File project = temp.newFolder();
+		for (String name : new String[]{"spectrum", "fft"}) {
+			File lib = new File(project, "lib/" + name);
+			assertTrue(lib.mkdirs());
+			for (File file : new File(folder().getParentFile(),
+					"libraries/" + name).listFiles(file -> file.isFile() &&
+					!file.getName().endsWith(".json") &&
+					!file.getName().equals("main.frag"))) {
+				Files.copy(file.toPath(),
+						new File(lib, file.getName()).toPath());
+			}
+		}
+		return project;
+	}
+
 	// Each starts as it did, by what it includes.
 	@Test
 	public void tunnelHearsThePhoneAndSpectrogramTheMicrophone() {
@@ -284,14 +334,6 @@ public class ExamplesTest {
 				}
 			}
 			assertEquals(example[0], Set.of(example[1]), read);
-			for (Control control : PassGraph.discover(
-					new CapturedFiles(new DirectoryProjectFiles(folder()),
-							ProjectLimits.DEFAULT), ProjectPath.of(
-							"Touch & tilt/" + example[0] + "/main.frag"),
-					ProjectLimits.DEFAULT, BuiltinNames.ALL).controls) {
-				assertTrue(control.constant(),
-						!control.constant().equals("LISTEN_TO"));
-			}
 		}
 	}
 

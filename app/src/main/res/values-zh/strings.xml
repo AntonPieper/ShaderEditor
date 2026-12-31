@@ -830,7 +830,7 @@
 	<string name="passes_reads">读取</string>
 	<string name="passes_microphone">麦克风</string>
 	<string name="passes_playback">播放中的声音</string>
-	<string name="playback_why">此着色器显示手机正在播放的声音。为此 Android 会请求麦克风权限；麦克风不会被使用，也不会录音。</string>
+	<string name="playback_why">此着色器读取手机正在播放的声音。为此 Android 会请求麦克风权限，因为两者共用一个权限；读取手机播放的声音不使用麦克风，也不会录音。</string>
 	<string name="passes_sound">声音</string>
 	<string name="sound_new">新建声音</string>
 	<string name="sound_open">打开声音</string>
@@ -841,6 +841,8 @@
 	<string name="microphone_notes_rationale">每个音符的响度，由低到高，来自 spectrum 库</string>
 	<string name="microphone_samples">采样</string>
 	<string name="microphone_samples_rationale">最新的 2048 个声音采样，原样提供</string>
+	<string name="playback_notes_rationale">手机播放的声音（来自任何应用）中每个音符的响度，由低到高，来自 spectrum 库</string>
+	<string name="playback_samples_rationale">手机播放的声音（来自任何应用）的最新 2048 个采样，原样提供</string>
 	<string name="passes_read_by">被读取</string>
 	<string name="passes_itself_last">自身，上一帧</string>
 	<string name="passes_last_chip">%1$s，上一帧</string>
@@ -1194,7 +1196,7 @@
 	<string name="library_versions">作者 %1$s · 版本 %2$d → 版本 %3$d</string>
 	<string name="library_base_unknown">无法判断你在版本 %1$d 之后改动了什么：这些改动不会带入新版本</string>
 	<string name="library_news_drag">drag 现在自带通道：只需 include 和 dragged()。你原有的 input 行仍然有效。自己编写的通道请 include drag/read.glsl。</string>
-	<string name="library_news_spectrum">spectrum 现在为每个声源提供各自的名称，“调整”中不再有“Listen to”：noteAt()、beatNow()、notes.frag 和 beat.frag 听麦克风。如果此着色器原来听的是手机播放的声音，请 include spectrum/playback.glsl 并使用 playbackNoteAt() 和 playbackBeatNow()，或读取 notes-playback.frag 和 beat-playback.frag。</string>
+	<string name="library_news_spectrum">spectrum 现在为每个声源提供各自的名称，“调整”中不再有“Listen to”：noteAt()、beatNow()、notes.frag 和 beat.frag 听麦克风。如果此着色器原来听的是手机播放的声音，请 include spectrum/playback.glsl 并使用 playbackNoteAt() 和 playbackBeatNow()，或读取 notes-playback.frag 和 beat-playback.frag。fft.frag 中你自己的 LISTEN_TO 即使保留也不再起作用。</string>
 	<string name="library_look_update">检查更新</string>
 	<string name="library_update">更新 %1$s</string>
 	<string name="library_update_now">更新</string>
@@ -1525,6 +1527,7 @@
 	<string name="said_add_to_shader">请把 %1$s 添加到使用此文件的着色器</string>
 	<string name="said_library_own_file">%1$s 是该库自己的文件；请把它添加到另一个着色器</string>
 	<string name="said_copy_lacks">%1$s 不存在；lib/%2$s 保持原样；请重命名 lib/%2$s，然后重新添加库</string>
+	<string name="said_copy_older">%1$s 不存在：lib/%2$s 是版本 %3$s；请在文件夹 lib/%2$s 中点按“检查更新”，然后重新添加</string>
 	<string name="said_include_cannot_say">include 无法写出“%1$s”；请重命名</string>
 	<string name="said_needs_added">%1$s 需要 %2$s。请打开 %1$s，在其中添加 %2$s，然后添加 %1$s</string>
 	<string name="said_needs_first">%1$s 需要 %2$s。请打开 %3$s，先在其中添加 %2$s</string>

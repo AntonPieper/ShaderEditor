@@ -510,8 +510,14 @@ public final class LibraryAdding {
 					throw new Refused(Said.of(Said.Kind.LIBRARY_OWN_FILE,
 							file.getFileName()));
 				} else if (kept && !files.exists(path)) {
-					throw new Refused(Said.of(Said.Kind.COPY_LACKS,
-							path.toString(), folder));
+					List<Older> older = new ArrayList<>();
+					older(one, into, older);
+					// An update brings it, and the shader's lines stay right.
+					throw new Refused(older.isEmpty()
+							? Said.of(Said.Kind.COPY_LACKS, path.toString(),
+									folder)
+							: Said.of(Said.Kind.COPY_OLDER, path.toString(),
+									folder, older.get(0).has()));
 				}
 				includes.add(folder + "/" + include);
 				owed.addAll(owed(one.files(), include, folder));

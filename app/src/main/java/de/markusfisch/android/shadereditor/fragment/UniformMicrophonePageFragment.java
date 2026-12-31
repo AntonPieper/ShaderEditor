@@ -100,13 +100,16 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 		folder.open(null, new FolderInputs.Listener() {
 			@Override
 			public void onFound(@NonNull List<ProjectPath> files) {
+				boolean played = HostDirective.PLAYBACK.equals(word);
 				rows.add(row(NOTES_ROW, getString(R.string.microphone_notes),
-						unable != null ? unable : getString(
-								R.string.microphone_notes_rationale),
+						unable != null ? unable : getString(played
+								? R.string.playback_notes_rationale
+								: R.string.microphone_notes_rationale),
 						unable != null));
 				rows.add(row(SAMPLES_ROW,
-						getString(R.string.microphone_samples), getString(
-								R.string.microphone_samples_rationale), false));
+						getString(R.string.microphone_samples), getString(played
+								? R.string.playback_samples_rationale
+								: R.string.microphone_samples_rationale), false));
 				none.setVisibility(View.GONE);
 				adapter.notifyDataSetChanged();
 			}

@@ -199,6 +199,10 @@ public class UpdatingLibraryDialogsTest {
 	@Test
 	public void anUpdateOfSpectrumSaysWhatItsNamesHear() {
 		String news = activity.getString(R.string.library_news_spectrum);
+		for (String name : List.of("LISTEN_TO", "spectrum/playback.glsl",
+				"notes-playback.frag")) {
+			assertTrue(name, news.contains(name));
+		}
 		for (int had = 3; had <= 5; ++had) {
 			LibraryUpdateSheet.show(activity, new LibraryUpdate.Compared(COPY,
 					ProjectPath.of("spectrum"), compared.manifest(),
