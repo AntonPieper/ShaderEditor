@@ -24,6 +24,7 @@ import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AutoCompleteTextView;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.core.widget.NestedScrollView;
@@ -273,8 +274,9 @@ public class PhotoSheetTest extends DrawerOnScreen {
 	public void lyingThePictureIsWholeAboveTheButtons() throws Exception {
 		open(SHADER, 4096);
 		pick(TEXTURES, "a.png", photo(400, 400, Bitmap.CompressFormat.PNG));
+		ImageView picture = (ImageView) find(R.id.photo_picture);
+		Screens.until("the picture", () -> picture.getDrawable() != null);
 		draw("lying");
-		View picture = find(R.id.photo_picture);
 		View scroll = picture;
 		while (!(scroll instanceof NestedScrollView)) {
 			scroll = (View) scroll.getParent();
