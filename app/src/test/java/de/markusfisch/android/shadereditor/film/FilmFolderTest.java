@@ -5,55 +5,64 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Context;
+
+import androidx.core.content.FileProvider;
+
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 
+import de.markusfisch.android.shadereditor.BuildConfig;
+
 // That half a film of an ended process goes: StateSharingTest.
 @RunWith(RobolectricTestRunner.class)
 public class FilmFolderTest {
-	@Rule
-	public final TemporaryFolder kept = new TemporaryFolder();
-	@Rule
-	public final TemporaryFolder cache = new TemporaryFolder();
-
-	private FilmFolder folder;
+	private final Context app = RuntimeEnvironment.getApplication();
+	private final FilmFolder folder =
+			FilmFolder.in(app.getFilesDir(), "Waves", 1);
 
 	@Before
 	public void make() throws IOException {
-		folder = FilmFolder.in(kept.getRoot(), cache.getRoot(), "Waves", 1);
 		assertTrue(folder.making().getParentFile().mkdirs());
 		Files.write(folder.making().toPath(), new byte[]{1, 2, 3});
 	}
 
+	private static void empty(File folder) {
+		for (File file : folder.listFiles()) {
+			if (file.isDirectory()) {
+				empty(file);
+			}
+			file.delete();
+		}
+	}
+
 	// Android empties the cache when the storage is low, also under who
-	// writes there (seen on Android 16, 30 Dec. 2026).
+	// writes there (seen on Android 16, 30 Dec. 2026), and 8 s after a film
+	// was handed on, with the share sheet open (31 Dec.).
 	@Test
-	public void theCacheMayBeEmptiedWhileItIsMade() throws IOException {
-		assertEquals(0, cache.getRoot().list().length);
+	public void theCacheMayBeEmptiedUnderWhoGotIt() throws IOException {
+		empty(app.getCacheDir());
 		assertTrue(folder.keep());
-		assertArrayEquals(new byte[]{1, 2, 3},
-				Files.readAllBytes(folder.film().toPath()));
-		assertEquals(new File(cache.getRoot(), "share/1/Waves.mp4"),
-				folder.film());
-		assertNothingHalf();
+		assertFalse(folder.making().exists());
+		var uri = FileProvider.getUriForFile(app,
+				BuildConfig.APPLICATION_ID + ".share", folder.film());
+		assertEquals("Waves.mp4", uri.getLastPathSegment());
+		empty(app.getCacheDir());
+		try (var in = app.getContentResolver().openInputStream(uri)) {
+			assertArrayEquals(new byte[]{1, 2, 3}, in.readAllBytes());
+		}
 	}
 
 	@Test
 	public void ofOneThatIsNoneNothingStays() {
 		folder.remove();
-		assertNothingHalf();
 		assertFalse(folder.film().getParentFile().exists());
-	}
-
-	private void assertNothingHalf() {
-		assertEquals(0, FilmFolder.halves(kept.getRoot()).list().length);
 	}
 }

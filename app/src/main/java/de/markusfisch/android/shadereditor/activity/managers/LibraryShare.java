@@ -787,7 +787,7 @@ final class LibraryShare {
 		navigation.shareArchive(uri(zip), says, more);
 	}
 
-	/** Share film, which lies where the pictures do. */
+	/** Share film, of film/FilmFolder. */
 	void shareFilm(@NonNull File film) {
 		navigation.shareFilm(uri(film));
 	}

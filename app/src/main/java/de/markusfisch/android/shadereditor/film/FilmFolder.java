@@ -7,37 +7,29 @@ import androidx.annotation.NonNull;
 import java.io.File;
 
 /**
- * Where a film lies: once it is whole, in a folder of its own among what is
- * shared (project/Sharing), which goes after a day. While it is made it lies
- * outside of the cache, as Android empties that when the storage is low,
- * also under who writes; there it goes at the next start if the process
- * ended (project/Leftovers).
+ * Where a film lies, in a folder of its own that goes after a day, or at the
+ * next start where the process ended while it was made (project/Leftovers).
+ * Outside of the cache, as Android empties that when the storage is low, also
+ * under who writes, and under who was handed the film: unlike a picture it
+ * cannot be made again. In no backup (service/SavedStatesAgent).
  */
 public record FilmFolder(@NonNull File film, @NonNull File making) {
-	/**
-	 * kept: the app's folder that is in no backup; cache: the app's; name:
-	 * of the shader, without an ending.
-	 */
-	public static FilmFolder in(@NonNull File kept, @NonNull File cache,
-			@NonNull String name, long time) {
-		var folder = String.valueOf(time);
-		return new FilmFolder(new File(new File(new File(cache, "share"),
-				folder), name + ".mp4"),
-				new File(new File(halves(kept), folder),
-						Process.myPid() + ".part"));
+	/** files: the app's; name: of the shader, without an ending. */
+	public static FilmFolder in(@NonNull File files, @NonNull String name,
+			long time) {
+		var folder = new File(films(files), String.valueOf(time));
+		return new FilmFolder(new File(folder, name + ".mp4"),
+				new File(folder, Process.myPid() + ".part"));
 	}
 
-	/** The folders of the films that are being made. */
-	public static File halves(@NonNull File kept) {
-		return new File(kept, "film");
+	/** The folders of all films, as res/xml/share_paths.xml has it. */
+	public static File films(@NonNull File files) {
+		return new File(files, "film");
 	}
 
-	/** Put the film that is whole among what is shared. */
+	/** The film is whole. */
 	boolean keep() {
-		film.getParentFile().mkdirs();
-		boolean kept = making.renameTo(film);
-		remove();
-		return kept;
+		return making.renameTo(film);
 	}
 
 	/** Leave nothing of a film that is none. */

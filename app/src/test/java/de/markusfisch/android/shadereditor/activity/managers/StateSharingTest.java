@@ -656,8 +656,8 @@ public class StateSharingTest {
 		var app = RuntimeEnvironment.getApplication();
 		File cache = app.getCacheDir();
 		File old = new File(cache, "share/1000");
-		File half = new File(app.getNoBackupFilesDir(), "film/2000");
-		File made = new File(app.getNoBackupFilesDir(), "film/3000");
+		File half = new File(app.getFilesDir(), "film/2000");
+		File made = new File(app.getFilesDir(), "film/3000");
 		File fresh = new File(cache, "share/2000");
 		File unzip = new File(cache, "unzip/x-0");
 		for (File each : new File[]{old, fresh, unzip}) {

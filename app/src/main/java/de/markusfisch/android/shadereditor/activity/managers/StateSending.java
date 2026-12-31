@@ -63,7 +63,7 @@ final class StateSending {
 		front = this;
 		var app = activity.getApplicationContext();
 		BESIDE.execute(() -> Leftovers.sweep(projects, app.getCacheDir(),
-				app.getNoBackupFilesDir()));
+				app.getFilesDir()));
 		activity.getLifecycle().addObserver(new DefaultLifecycleObserver() {
 			@Override
 			public void onStart(@NonNull LifecycleOwner owner) {

@@ -27,6 +27,7 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.Sharing;
 
 /**
  * Records what a view shows and what its sound gives the loudspeaker as an
@@ -242,8 +243,9 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	}
 
 	private void openEncoders() throws IOException {
-		folder = FilmFolder.in(context.getNoBackupFilesDir(),
-				context.getCacheDir(), name, System.currentTimeMillis());
+		long time = System.currentTimeMillis();
+		Sharing.sweep(FilmFolder.films(context.getFilesDir()), time);
+		folder = FilmFolder.in(context.getFilesDir(), name, time);
 		folder.making().getParentFile().mkdirs();
 		if (space() < 2 * SPACE) {
 			throw new IOException("no space");
