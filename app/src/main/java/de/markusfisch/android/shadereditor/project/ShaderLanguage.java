@@ -137,6 +137,15 @@ public enum ShaderLanguage {
 		return listed != null ? listed : GLSL;
 	}
 
+	// Names no table lists that are not a shader's, whatever else is: a
+	// licence, a sound and a picture.
+	static boolean holdsNoShader(String name) {
+		String lower = name.toLowerCase(Locale.ROOT);
+		return lower.equals("license") || lower.endsWith(".wav") ||
+				lower.endsWith(".mp3") || lower.endsWith(".ogg") ||
+				FileKind.hint(name, null) == FileKind.PICTURE;
+	}
+
 	// Whether an input without as= reads the file as text; every other
 	// place that names a file takes GLSL.
 	static boolean textByDefault(String name) {

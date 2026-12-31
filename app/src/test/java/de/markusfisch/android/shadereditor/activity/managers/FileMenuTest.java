@@ -278,6 +278,28 @@ public class FileMenuTest extends DrawerOnScreen {
 		return null;
 	}
 
+	// A name no table lists is usually a shader's, but not these.
+	@Test
+	public void aLicenceAndASoundAreNotOfferedToRun() throws IOException {
+		start();
+		file("Water/Pond/main.frag", TEXT, 3);
+		file("Water/Pond/LICENSE", "MIT\n", 2);
+		file("Water/Pond/tone.wav", "RIFF", 2);
+		file("Water/Pond/waves", TEXT, 2);
+		enter("Water");
+		shown("Pond").performClick();
+		work();
+		for (String name : new String[]{"LICENSE", "tone.wav"}) {
+			tab(name).performLongClick();
+			assertFalse(name + entries(),
+					entries().contains("Run this file"));
+			menu().dismiss();
+		}
+		tab("waves").performLongClick();
+		assertTrue(entries().toString(),
+				entries().contains("Run this file"));
+	}
+
 	@Test
 	public void theMenuGoesWithItsFile() throws IOException {
 		pond();

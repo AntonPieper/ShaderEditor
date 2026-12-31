@@ -79,7 +79,6 @@ import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
-import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -1025,7 +1024,8 @@ public class NavigationDrawer implements ShaderList {
 
 	// The menu of a file in the row: what choose does with it, in choose's
 	// words. Where nothing can be changed, as with an example or a shader
-	// of somebody else, only the copy of the whole shader is left.
+	// of somebody else, only Run this file and the copy of the whole shader
+	// are left.
 	@NonNull
 	private List<List<Act>> fileActs(@NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull RowFiles.Can can,
@@ -1038,7 +1038,7 @@ public class NavigationDrawer implements ShaderList {
 			file.add(Act.goOn(activity, can.copy() != null,
 					() -> host.onCompareLibrary(key, waits.toString())));
 		}
-		if (RowFiles.runs(project, path)) {
+		if (project.offersRun(path)) {
 			file.add(Act.runThisFile(activity,
 					() -> project.runThisFile(path)));
 		}
