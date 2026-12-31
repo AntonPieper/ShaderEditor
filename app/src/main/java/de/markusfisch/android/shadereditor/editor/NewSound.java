@@ -25,17 +25,18 @@ public final class NewSound {
 	 */
 	public static HostDirective in(String text, ProjectPath running) {
 		PreprocessorScan.Directive pragma = find(PreprocessorScan.scan(
-				SourceText.lines(text), running), running);
+				SourceText.lines(text), running));
 		return pragma != null ? parse(pragma, running) : null;
 	}
 
-	static PreprocessorScan.Directive find(PreprocessorScan scan,
-			ProjectPath file) {
+	// Also with a quote that is not closed, of which no command is read.
+	private static final Pattern LINE = Pattern.compile(
+			"\\s*se\\s+sound(?=[\\s\"]|$)");
+
+	static PreprocessorScan.Directive find(PreprocessorScan scan) {
 		for (PreprocessorScan.Directive pragma : scan.directives()) {
 			if (pragma.kind() == PreprocessorScan.Kind.PRAGMA &&
-					HostDirective.isHostPragma(pragma.argument()) &&
-					parse(pragma, file).command() ==
-							HostDirective.Command.SOUND) {
+					LINE.matcher(pragma.argument()).lookingAt()) {
 				return pragma;
 			}
 		}
@@ -133,7 +134,7 @@ public final class NewSound {
 	// Where the se sound line of text starts and ends, or null.
 	private static int[] lineIn(String text, ProjectPath running) {
 		PreprocessorScan.Directive pragma = find(PreprocessorScan.scan(
-				Arrays.asList(text.split("\n", -1)), running), running);
+				Arrays.asList(text.split("\n", -1)), running));
 		if (pragma == null) {
 			return null;
 		}
