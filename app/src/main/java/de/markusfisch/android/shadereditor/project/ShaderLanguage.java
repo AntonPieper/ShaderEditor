@@ -141,9 +141,17 @@ public enum ShaderLanguage {
 	// licence, a sound and a picture.
 	static boolean holdsNoShader(String name) {
 		String lower = name.toLowerCase(Locale.ROOT);
-		return lower.equals("license") || lower.endsWith(".wav") ||
-				lower.endsWith(".mp3") || lower.endsWith(".ogg") ||
+		return lower.equals("license") || isSoundName(name) ||
 				FileKind.hint(name, null) == FileKind.PICTURE;
+	}
+
+	// Whether a file of this name is meant as a sound; what it is, its bytes
+	// say.
+	static boolean isSoundName(String name) {
+		String lower = name.toLowerCase(Locale.ROOT);
+		return lower.endsWith(".wav") || lower.endsWith(".mp3") ||
+				lower.endsWith(".ogg") || lower.endsWith(".m4a") ||
+				lower.endsWith(".flac");
 	}
 
 	// Whether an input without as= reads the file as text; every other
