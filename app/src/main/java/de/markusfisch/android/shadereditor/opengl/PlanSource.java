@@ -187,7 +187,7 @@ record PlanSource(
 		}
 		if (!declaration.isEmpty()) {
 			// After every #extension, which no declaration may precede.
-			after = declarationLine(scan, head);
+			after = scan.behindExtensions(head);
 		}
 		return CompiledSource.of(source, scan, head, sourceMap, after,
 				declaration, lines);
@@ -277,34 +277,6 @@ record PlanSource(
 			}
 		}
 		return false;
-	}
-
-	// The 1-based line after head and the last #extension, or after the
-	// #endif that closes the outermost conditional around it, so the
-	// declaration is never left out; at the end of that directive, past a
-	// comment or a backslash continuation from it, so it is not swallowed.
-	static int declarationLine(@NonNull PreprocessorScan scan, int head) {
-		int after = head;
-		var directives = scan.directives();
-		for (int i = 0; i < directives.size(); ++i) {
-			var directive = directives.get(i);
-			if (directive.kind() != PreprocessorScan.Kind.EXTENSION) {
-				continue;
-			}
-			int line = directive.end();
-			if (directive.depth() > 0) {
-				for (int j = i + 1; j < directives.size(); ++j) {
-					var closing = directives.get(j);
-					if (closing.kind() == PreprocessorScan.Kind.ENDIF &&
-							closing.depth() == 0) {
-						line = closing.end();
-						break;
-					}
-				}
-			}
-			after = Math.max(after, line);
-		}
-		return after;
 	}
 
 	// The digits and dots a #define gives the period, or null.

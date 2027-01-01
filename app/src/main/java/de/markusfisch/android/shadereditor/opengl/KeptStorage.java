@@ -21,11 +21,17 @@ public final class KeptStorage implements Keep.Storage {
 
 		@NonNull
 		ProjectPath path();
+
+		// Any thread. Of a copy, asked anew each time.
+		default boolean writes() {
+			return true;
+		}
 	}
 
 	@NonNull
 	private final Shader source;
 	private boolean readOnly;
+	private boolean copy;
 	// It goes with the file by itself, also while the engine still draws a
 	// deleted one.
 	private KeptStore.Open shader;
@@ -41,15 +47,29 @@ public final class KeptStorage implements Keep.Storage {
 		return storage;
 	}
 
+	/** Of a copy beside the library; see Keep.Storage.isCopy(). */
+	public static KeptStorage ofCopy(@NonNull Shader source) {
+		var storage = new KeptStorage(source);
+		storage.copy = true;
+		return storage;
+	}
+
 	@Override
 	public boolean isReadOnly() {
-		return readOnly;
+		return readOnly || !source.writes();
+	}
+
+	@Override
+	public boolean isCopy() {
+		return copy;
 	}
 
 	@NonNull
 	@Override
 	public Keep.Storage onlyRead() {
-		return readOnly(source);
+		var storage = readOnly(source);
+		storage.copy = copy;
+		return storage;
 	}
 
 	// Any thread.
@@ -88,7 +108,8 @@ public final class KeptStorage implements Keep.Storage {
 			@NonNull Map<String, KeptStore.Value> values,
 			@NonNull KeptStore.Bytes bytes,
 			@NonNull KeptStore.Since since) throws IOException {
-		return store().write(shader, values, bytes, since);
+		// Nobody goes back in a copy.
+		return store().write(shader, values, bytes, copy ? null : since);
 	}
 
 	@Override

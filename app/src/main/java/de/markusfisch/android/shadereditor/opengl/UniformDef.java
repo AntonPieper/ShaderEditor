@@ -234,6 +234,11 @@ public class UniformDef {
 				type.getKeyword();
 	}
 
+	// Whether it is a whole number that passes 32767.
+	boolean isLongNumber() {
+		return type != GlslType.FLOAT && getTypeWords().startsWith("highp ");
+	}
+
 	@NonNull
 	public String getDeclarator() {
 		return arrayLength > 0 ? name + "[" + arrayLength + "]" : name;

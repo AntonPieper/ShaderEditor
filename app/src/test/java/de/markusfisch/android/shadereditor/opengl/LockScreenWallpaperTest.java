@@ -37,6 +37,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
+import org.robolectric.annotation.RealObject;
 import org.robolectric.shadows.ShadowWallpaperManager;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
@@ -88,6 +89,10 @@ public class LockScreenWallpaperTest {
 	public static class Unbound {
 		static int screens;
 		static boolean preview;
+		// The one engine that is for the lock screen alone, or null.
+		static Object lockOnly;
+		@RealObject
+		private WallpaperService.Engine engine;
 
 		@Implementation
 		protected boolean isPreview() {
@@ -96,7 +101,7 @@ public class LockScreenWallpaperTest {
 
 		@Implementation(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 		protected int getWallpaperFlags() {
-			return screens;
+			return engine == lockOnly ? LOCK : screens;
 		}
 
 		@Implementation(minSdk = Build.VERSION_CODES.O_MR1)

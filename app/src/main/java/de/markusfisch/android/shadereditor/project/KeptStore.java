@@ -218,6 +218,8 @@ public final class KeptStore implements PictureStore.Follower {
 			}
 			Kept own = read(place, file(LIST, running(place)));
 			Kept common = read(place, COMMON);
+			// A copy's own list has what is shared too, and is the newer.
+			common.values.keySet().removeAll(own.values.keySet());
 			own.values.putAll(common.values);
 			return new Kept(own.values, own.damaged || common.damaged);
 		}
@@ -570,7 +572,11 @@ public final class KeptStore implements PictureStore.Follower {
 		return write(shader, values, bytes, Since.nothing());
 	}
 
-	/** since: what the earlier pictures are to say of the one before. */
+	/**
+	 * since: what the earlier pictures are to say of the one before, null of a
+	 * wallpaper's copy: that has none, nor states, so what is shared is in the
+	 * one list and of the same moment.
+	 */
 	public Map<String, Value> write(Open shader, Map<String, Value> values,
 			Bytes bytes, Since since) throws IOException {
 		// One at a time, as a world has many: who reads one, such as the
@@ -593,6 +599,14 @@ public final class KeptStore implements PictureStore.Follower {
 			File place = make(shader);
 			if (place == null) {
 				return null;
+			}
+			if (since == null) {
+				var all = write(place, file(LIST, running(place)), values,
+						bytes);
+				if (new File(place, COMMON).delete()) {
+					clean(place);
+				}
+				return all;
 			}
 			Map<String, Value> common = part(values, true);
 			// Else there is none to replace.

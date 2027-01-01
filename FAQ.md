@@ -283,7 +283,10 @@ have separate, temporary runtimes which reset when a shader is loaded.
 An abrupt process termination can lose time since the last save.
 
 This preserves animation time, not backbuffer contents, random values, or
-sensor input. As with `time`, floating-point precision decreases over time;
+sensor input. Where your shaders are files, a wallpaper also goes on with what
+it marks `keep=yes`, with the `runtime` of that moment, after a restart too.
+It is saved less often, so the last seconds, for a large picture minutes, can
+be lost. **Update wallpaper** sets it back to the state in the editor. As with `time`, floating-point precision decreases over time;
 use high precision where supported.
 
 ## How does backbuffer work?
