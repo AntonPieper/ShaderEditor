@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.hardware.AbstractListener;
 import de.markusfisch.android.shadereditor.hardware.InputLog;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -1695,8 +1696,9 @@ public final class ShaderEngine {
 		// Once for every program the frame draws.
 		synchronized (played != null ? played.log : sources) {
 			sources.update(now);
-			for (int i = 0; played != null && i < sources.ears.size(); ++i) {
-				played.log.seen(sources.ears.get(i), now);
+			for (var ear : played != null ? sources.ears
+					: List.<AbstractListener>of()) {
+				played.log.seen(ear, now);
 			}
 		}
 		builtins.again = film;
