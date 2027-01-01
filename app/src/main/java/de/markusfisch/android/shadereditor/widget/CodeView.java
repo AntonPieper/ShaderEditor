@@ -171,6 +171,12 @@ public class CodeView extends View {
 		/** Whether its uses can be listed, and renamed there. */
 		boolean listsUses();
 
+		/** Whether nothing uses it, as the code shows in grey. */
+		boolean unused();
+
+		/** Take an unused one out; whether it can, without doing it for !now. */
+		boolean remove(boolean now);
+
 		/** Explain it (Ctrl+Q). */
 		void lookUp();
 

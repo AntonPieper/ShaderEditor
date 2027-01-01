@@ -812,6 +812,8 @@
 	<string name="docs_previous_kind">Welches Bild ein Eingang liest</string>
 	<string name="docs_previous">Das Bild davor, in der kleinsten Wiederholung, die der Leser und die genannte Datei teilen: bei der eigenen Datei der Lauf, bei einer Datei ihrer Schleife der Durchgang, sonst der Frame.</string>
 	<string name="a11y_rename_name">%1$s umbenennen</string>
+	<string name="a11y_remove_name">%1$s entfernen</string>
+	<string name="a11y_unused">%1$s, ungenutzt</string>
 	<string name="a11y_and">%1$s und %2$s</string>
 	<string name="docs_builtin_uniform">Eingebautes Uniform</string>
 	<string name="docs_not_declared">In dieser Datei noch nicht deklariert, der Shader kann es also nicht lesen.</string>
@@ -1164,6 +1166,8 @@
 	<string name="uses_guess">%1$s, außer das Gerät entscheidet ein #if anders</string>
 	<string name="uses_or_built_in">%1$s oder eingebaut</string>
 	<string name="uses_untold">Unklar, was %1$s hier meint</string>
+	<string name="unused_name">%1$s wird nirgends benutzt</string>
+	<string name="unused_removed">%1$s entfernt: nirgends benutzt</string>
 	<string name="uses_unbuilt">Was die Stellen meinen, ist erst klar, wenn die Dateien des Shaders zusammenpassen.</string>
 	<string name="a11y_use_meaning">%1$s. %2$s</string>
 	<string name="rename_not_compiled">Nichts angehakt: %1$s in %2$s wird nicht kompiliert.</string>

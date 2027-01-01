@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
+import android.view.View;
+import com.google.android.material.snackbar.Snackbar;
+
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AddUniform;
 import de.markusfisch.android.shadereditor.editor.NewSound;
@@ -21,6 +24,7 @@ import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.DimmedLines;
+import de.markusfisch.android.shadereditor.editor.GreyNames;
 import de.markusfisch.android.shadereditor.editor.EditCommands;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
@@ -196,6 +200,10 @@ final class CodeViewSourceEditor {
 	private LineStyles styles;
 	private LineMarks marks;
 	private DimmedLines dimmed;
+	private GreyNames grey;
+	// Says what Remove took out, with Undo, until the next edit.
+	@Nullable
+	private Snackbar removed;
 	// The OpenGL ES major of the dimmed lines, and whether an edit made
 	// some stale, which is asked about once the edit is done.
 	private int language;
@@ -423,6 +431,12 @@ final class CodeViewSourceEditor {
 				}
 
 				@Override
+				public boolean unused(int offset) {
+					return grey.at(offset >= 0 ? offset
+							: document.selection().start()) != null;
+				}
+
+				@Override
 				public void refocus(boolean keyboard) {
 					docs.refocus(keyboard);
 				}
@@ -549,6 +563,7 @@ final class CodeViewSourceEditor {
 		LineStyles before = styles;
 		styles = new LineStyles(document, syntax, LineStyles.BUDGET);
 		styles.setDimmed(dimmed);
+		styles.setGrey(grey);
 		dressFor(syntax);
 		view.setStyles(styles);
 		view.setRowFix(syntax == GLSL ? fixes : null);
@@ -989,6 +1004,66 @@ final class CodeViewSourceEditor {
 		view.invalidate();
 	}
 
+	/** Take the names of the file shown that nothing uses, as of text. */
+	public void setUnused(@NonNull Text text,
+			@NonNull List<BuiltTrees.Unused> names) {
+		List<GreyNames.Name> found = new ArrayList<>();
+		for (BuiltTrees.Unused name : names) {
+			BuiltTrees.Place at = name.at();
+			// As in placed: not behind a pasted BOM.
+			if (text.line(at.line()).regionMatches(0, at.code(), 0, at.end())) {
+				found.add(new GreyNames.Name(at.code().substring(at.start(),
+						at.end()), text.lineStart(at.line()) + at.start(),
+						name.from(), name.to(), false));
+			}
+		}
+		grey.set(text, found);
+		view.invalidate();
+		complete();
+	}
+
+	// The unused name at the caret that can be taken out, or null.
+	@Nullable
+	private GreyNames.Name removable() {
+		GreyNames.Name name = document.isReadOnly() ? null
+				: grey.at(document.selection().head());
+		return name != null && name.from() >= 0 ? name : null;
+	}
+
+	// Nothing where it cannot go anymore.
+	private void removeUnused() {
+		GreyNames.Name name = removable();
+		Document edited = document;
+		if (name == null || view.drops() ||
+				!edited.replace(name.from(), name.to(), Text.EMPTY)) {
+			return;
+		}
+		view.bringCaretIntoView();
+		removed = Message.make(view, view.getContext().getString(
+				R.string.unused_removed, name.word()), Snackbar.LENGTH_LONG)
+				.setAction(R.string.undo, v -> {
+					if (document == edited) {
+						undo();
+					}
+				});
+		Message.keepClear(removed, view, bottom -> {
+			// The tuning bar's cover is its own.
+			View tuning = view.getRootView().findViewById(R.id.tuning_bar);
+			if (tuning == null || !tuning.isShown()) {
+				view.setCover(bottom);
+			}
+		});
+		Message.hold(removed);
+	}
+
+	// Its Undo would take back another edit.
+	private void dismissRemoved() {
+		if (removed != null) {
+			Message.dismiss(removed);
+			removed = null;
+		}
+	}
+
 	/**
 	 * The last build no longer holds for the other files it read:
 	 * forget where it placed errors; the lines it did not compile stay
@@ -997,6 +1072,7 @@ final class CodeViewSourceEditor {
 	public void forgetBuilt() {
 		located = null;
 		builtText = null;
+		grey.unsure();
 		if (dimmed.allStale()) {
 			askOff();
 		}
@@ -1133,6 +1209,8 @@ final class CodeViewSourceEditor {
 		staleLines = false;
 		dimmed = new DimmedLines(document, () -> staleLines = true);
 		styles.setDimmed(dimmed);
+		grey = new GreyNames(document);
+		styles.setGrey(grey);
 		view.setDocument(document, styles, marks);
 		view.setRowFix(syntax == GLSL ? fixes : null);
 		document.addListener(documentListener);
@@ -1173,12 +1251,17 @@ final class CodeViewSourceEditor {
 		styles.close();
 		marks.close();
 		dimmed.close();
+		grey.close();
+		dismissRemoved();
 	}
 
 	private void updated() {
 		values.updated(document);
 		if (staleLines) {
 			askOff();
+		}
+		if (grey.reveal()) {
+			view.invalidate();
 		}
 		boolean edited = document.revision() != revision;
 		// The number to tune first: the strip shows it, not the call.
@@ -1187,6 +1270,7 @@ final class CodeViewSourceEditor {
 		if (!edited) {
 			return;
 		}
+		dismissRemoved();
 		revision = document.revision();
 		if (listener != null) {
 			listener.onTextModified();
@@ -1442,7 +1526,13 @@ final class CodeViewSourceEditor {
 	private NameView.Name name(@NonNull LexedLine line, int column,
 			int lineStart) {
 		String word = nameAt(line, column, lineStart);
-		return word != null ? docs.name(word, tooLarge(false)) : null;
+		NameView.Name name = word != null
+				? docs.name(word, tooLarge(false)) : null;
+		return name == null || removable() == null ? name
+				: new NameView.Name(word, name.form(), name.spoken(),
+				name.open(), view.getContext().getString(R.string.nav_remove),
+				R.drawable.ic_delete, view.getContext().getString(
+				R.string.a11y_remove_name, word), this::removeUnused);
 	}
 
 	// The word of that name, or null.
@@ -1533,6 +1623,21 @@ final class CodeViewSourceEditor {
 		public boolean listsUses() {
 			String word = name();
 			return word != null && docs.listsUses(word);
+		}
+
+		@Override
+		public boolean unused() {
+			return name() != null &&
+					grey.at(document.selection().head()) != null;
+		}
+
+		@Override
+		public boolean remove(boolean now) {
+			boolean can = name() != null && removable() != null;
+			if (can && now) {
+				removeUnused();
+			}
+			return can;
 		}
 
 		@Override

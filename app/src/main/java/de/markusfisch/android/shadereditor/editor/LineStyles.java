@@ -60,6 +60,7 @@ public final class LineStyles {
 	};
 	private Map<String, Style> names = Collections.emptyMap();
 	private DimmedLines dimmed;
+	private GreyNames grey;
 	// The state every line ends in, with a gap at the last edit.
 	private byte[] states;
 	private int gapStart;
@@ -115,15 +116,17 @@ public final class LineStyles {
 	}
 
 	// A stale line has the colours of its old start state; a dimmed line is one
-	// run in the colour of comments.
+	// run in the colour of comments, which the names nothing uses have too.
 	public Runs runs(int n) {
 		String line = document.text().line(n);
 		int key = startState(n) | (n < lines - 1 ? BREAK_FOLLOWS : 0) |
 				(dimmed != null && dimmed.isOff(n) ? DIMMED : 0);
 		int slot = (System.identityHashCode(line) * 31 + key) & (CACHE - 1);
 		Runs runs = cache[slot];
-		if (runs == null || runs.line.text() != line || runs.key != key) {
-			runs = lex(line, key);
+		int[] greys = grey != null ? grey.columns(n) : null;
+		if (runs == null || runs.line.text() != line || runs.key != key ||
+				!Arrays.equals(runs.greys, greys)) {
+			runs = lex(line, key, greys);
 			put(slot, runs);
 		}
 		runs.frame = frame;
@@ -140,6 +143,11 @@ public final class LineStyles {
 	// The lines drawn as comments are, or none for null.
 	public void setDimmed(DimmedLines dimmed) {
 		this.dimmed = dimmed;
+	}
+
+	// The names drawn as comments are, or none for null.
+	public void setGrey(GreyNames grey) {
+		this.grey = grey;
 	}
 
 	// The colours of identifiers by spelling. names must not change
@@ -270,7 +278,7 @@ public final class LineStyles {
 		}
 	}
 
-	private Runs lex(String line, int key) {
+	private Runs lex(String line, int key, int[] greys) {
 		LexedLine lexed = LexedLine.of(syntax, line,
 				(key & BREAK_FOLLOWS) != 0, key & 0xff, tokens);
 		runs = new int[lexed.size() * 3];
@@ -285,7 +293,8 @@ public final class LineStyles {
 							tokens.style(j));
 				}
 			} else {
-				addRun(line, lexed.start(i), lexed.end(i), style);
+				addRun(line, lexed.start(i), lexed.end(i),
+						isGrey(greys, lexed.start(i)) ? Style.COMMENT : style);
 			}
 		}
 		if (dimmed && size > 0) {
@@ -293,9 +302,18 @@ public final class LineStyles {
 			runs[2] = Style.COMMENT.ordinal();
 			size = 3;
 		}
-		Runs result = new Runs(lexed, key, Arrays.copyOf(runs, size));
+		Runs result = new Runs(lexed, key, Arrays.copyOf(runs, size), greys);
 		runs = null;
 		return result;
+	}
+
+	private static boolean isGrey(int[] greys, int start) {
+		for (int i = 0; greys != null && i < greys.length; i += 2) {
+			if (greys[i] == start) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void addRun(String line, int start, int end, Style style) {
@@ -374,9 +392,11 @@ public final class LineStyles {
 		private final LexedLine line;
 		private final int key;
 		private final int[] runs;
+		private final int[] greys;
 		private int frame;
 
-		private Runs(LexedLine line, int key, int[] runs) {
+		private Runs(LexedLine line, int key, int[] runs, int[] greys) {
+			this.greys = greys;
 			this.line = line;
 			this.key = key;
 			this.runs = runs;

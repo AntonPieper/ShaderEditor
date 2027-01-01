@@ -188,6 +188,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				info.addAction(new AccessibilityAction(R.id.name_value,
 						context.getString(R.string.a11y_value_of, name)));
 			}
+			if (names.remove(false)) {
+				info.addAction(new AccessibilityAction(R.id.name_remove,
+						context.getString(R.string.a11y_remove_name, name)));
+			}
 			if (names.listsUses()) {
 				info.addAction(new AccessibilityAction(R.id.name_uses,
 						context.getString(R.string.a11y_uses_of, name)));
@@ -225,6 +229,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		String band = view.caretLineBand();
 		if (band != null) {
 			line += ", " + band;
+		}
+		if (name != null && names.unused()) {
+			line += ", " + host.getContext().getString(R.string.a11y_unused,
+					name);
 		}
 		String hint = view.docs().hint();
 		if (hint != null) {
@@ -498,6 +506,9 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				names.uses(action == R.id.name_rename);
 			}
 			return true;
+		} else if (action == R.id.name_remove) {
+			CodeView.Names names = view.names();
+			return names != null && names.remove(true);
 		} else if (action == R.id.name_value) {
 			CodeView.Names names = view.names();
 			if (names == null ||

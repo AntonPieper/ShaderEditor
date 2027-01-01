@@ -774,6 +774,8 @@
 	<string name="docs_previous_kind">輸入讀取哪一幅畫面</string>
 	<string name="docs_previous">之前的畫面，以讀取方和所指檔案共有的最小重複為準：對自身檔案是上一次執行，對同一迴圈中的檔案是上一輪，對其他檔案是上一影格。</string>
 	<string name="a11y_rename_name">重新命名 %1$s</string>
+	<string name="a11y_remove_name">移除 %1$s</string>
+	<string name="a11y_unused">%1$s，未使用</string>
 	<string name="a11y_and">%1$s 和 %2$s</string>
 	<string name="docs_builtin_uniform">內建 uniform</string>
 	<string name="docs_not_declared">此檔案中尚未宣告，著色器無法讀取。</string>
@@ -1114,6 +1116,8 @@
 	<string name="uses_guess">%1$s，除非裝置對某個 #if 另作決定</string>
 	<string name="uses_or_built_in">%1$s，或內建的</string>
 	<string name="uses_untold">無法判斷此處 %1$s 指什麼</string>
+	<string name="unused_name">沒有任何地方使用 %1$s</string>
+	<string name="unused_removed">已移除 %1$s：沒有任何地方使用</string>
 	<string name="uses_unbuilt">著色器的檔案組合正確後才能判斷這些位置的含義。</string>
 	<string name="a11y_use_meaning">%1$s。%2$s</string>
 	<string name="rename_not_compiled">未勾選任何項目：%2$s 中的 %1$s 不會編譯。</string>
