@@ -446,6 +446,12 @@ public class ExamplesTest {
 			if (main.isFile()) {
 				examples.append(text(main));
 			}
+			// So is its demo.
+			File demo = new File(library.getParentFile().getParentFile(),
+					"library-demos/" + library.getName() + "/main.frag");
+			if (demo.isFile()) {
+				examples.append(text(demo));
+			}
 			// And its passes call its functions.
 			for (File part : library.listFiles()) {
 				if (part.getName().endsWith(".frag")) {
@@ -456,10 +462,10 @@ public class ExamplesTest {
 		for (File file : files) {
 			// Library functions may call each other.
 			examples.append(text(file).replaceAll(
-					"(?m)^\\w+\\s+\\w+\\s*\\(", ""));
+					"(?m)^(?:highp\\s+)?\\w+\\s+\\w+\\s*\\(", ""));
 		}
 		Pattern function = Pattern.compile(
-				"^\\w+\\s+(\\w+)\\s*\\(", Pattern.MULTILINE);
+				"^(?:highp\\s+)?\\w+\\s+(\\w+)\\s*\\(", Pattern.MULTILINE);
 		Pattern impure = Pattern.compile(
 				"\\buniform\\b|\\bprecision\\b|#\\s*version|#\\s*pragma|" +
 						"\\btexture(2D|Cube)?\\s*\\(");
