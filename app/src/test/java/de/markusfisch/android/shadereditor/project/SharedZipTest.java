@@ -511,6 +511,20 @@ public class SharedZipTest {
 		assertEquals(1, records());
 	}
 
+	// The friend took back what the user had changed, on purpose.
+	@Test
+	public void anAnswerWithTheFirstTextIsAnAnswer() throws Exception {
+		share("Walk");
+		write("Walk/main.frag", change("one", "9.0"));
+		share("Walk");
+		Unzip zip = answer("Walk", Map.of());
+		ZipFound found = find(zip);
+		assertEquals(State.CHANGES, found.update().files().get("main.frag"));
+		update(zip, found);
+		assertEquals(MAIN, text("Walk/main.frag"));
+		assertTrue(find(zip).same());
+	}
+
 	// Both have the file of the one they were made from, and its id.
 	@Test
 	public void twoChangedByHandFromOneAreNotOfEachOther() throws Exception {

@@ -343,12 +343,12 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 
 	/**
 	 * The record of the folder of files, whose facts are in store, that this
-	 * ZIP is of, or null. Of several folders that of the same ZIP, then of
-	 * the one this names first, whatever it is called, then of the latest,
-	 * then the one unpacked last; of its records the one of the same ZIP,
-	 * then the newest this names, else one without files: whatever differs
-	 * is the user's to decide. A ZIP that says nothing of itself is of the
-	 * last its folder received.
+	 * ZIP is of, or null. Of several that of this very ZIP, then the one it
+	 * names first, whatever it is called, then one with the same files, then
+	 * the latest, then the one unpacked last. Where it names none and none
+	 * has the same files, one without files: whatever differs is the user's
+	 * to decide. A ZIP that says nothing of itself is of the last its folder
+	 * received.
 	 */
 	ZipRecord find(PictureStore store, ProjectFiles files)
 			throws IOException {
@@ -372,16 +372,8 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 			all = shared;
 		}
 		ZipRecord best = nearest(all, store, files);
-		if (best == null || age(best) == Age.SAME) {
-			return best;
-		}
-		for (File file : of(store.folder(), best.folder)) {
-			ZipRecord record = read(file);
-			if (record != null && record.isNamed(ids)) {
-				return record.in(best.folder);
-			}
-		}
-		return new ZipRecord(best.folder, best.zip, best.newest,
+		return best == null || best.isNamed(ids) || age(best) == Age.SAME
+				? best : new ZipRecord(best.folder, best.zip, best.newest,
 				best.unpacked, Map.of(), Map.of(), List.of());
 	}
 
@@ -407,15 +399,16 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 	private boolean isNearer(ZipRecord one, ZipRecord other) {
 		boolean same = age(one) == Age.SAME;
 		int nearer = named(one) - named(other);
-		return same != (age(other) == Age.SAME) ? same
-				: nearer != 0 ? nearer < 0
+		return nearer != 0 ? nearer < 0
+				: same != (age(other) == Age.SAME) ? same
 				: one.newest != other.newest ? one.newest > other.newest
 				: one.unpacked > other.unpacked;
 	}
 
-	// Where this names record.
+	// Where this names record, before all where record is of this very ZIP.
 	private int named(ZipRecord record) {
-		return record.isNamed(ids) ? ids.indexOf(record.ids.get(0))
+		return record.ids.equals(ids) && age(record) == Age.SAME ? -1
+				: record.isNamed(ids) ? ids.indexOf(record.ids.get(0))
 				: ids.size();
 	}
 
