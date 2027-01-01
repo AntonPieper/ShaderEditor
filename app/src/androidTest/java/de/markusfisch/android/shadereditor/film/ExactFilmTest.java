@@ -88,12 +88,13 @@ public class ExactFilmTest {
 			"}", "");
 	private static final String TONE = String.join("\n", "#version 300 es",
 			"precision highp float;",
-			"uniform int soundPosition;",
-			"uniform float soundRate;",
+			"precision highp int;",
+			"uniform highp int soundPosition;",
+			"uniform highp int soundRate;",
 			"out vec4 color;",
 			"void main() {",
 			"	int at = soundPosition + int(gl_FragCoord.x);",
-			"	float t = float(at % int(soundRate)) / soundRate;",
+			"	float t = float(at % soundRate) / float(soundRate);",
 			"	color = vec4(vec2(0.5 * sin(6.2831853 * 440.0 * t)), 0.0, 1.0);",
 			"}", "");
 
@@ -379,7 +380,11 @@ public class ExactFilmTest {
 		return all;
 	}
 
-	// The longest silence in ms after the first 50, and how long it is.
+	// The longest silence in ms within the film, and how long its sound is.
+	// Without the first 25 ms: the block of AAC before the first in the file
+	// is left out as the encoder's lead, and without it the first decodes to
+	// about 10 ms of nothing; Android 16's begins at 16 ms besides. Nor what
+	// fills the last block behind the end of the film.
 	private double[] sound(String name, File film) throws IOException {
 		long[] at = new long[4];
 		boolean has = decode(film, "audio/", (codec, index, info) -> {
@@ -392,10 +397,13 @@ public class ExactFilmTest {
 					.asShortBuffer();
 			at[3] = rate;
 			for (int i = 0; i < samples.limit(); i += channels, ++at[0]) {
+				long micros = info.presentationTimeUs +
+						i / channels * 1000000L / rate;
 				boolean silent = Math.abs(samples.get(i)) < 300;
-				at[1] = silent && at[0] > rate / 20 ? at[1] + 1 : 0;
+				at[1] = silent && micros >= 25000 &&
+						micros < SECONDS * 1000000L ? at[1] + 1 : 0;
 				if (at[1] == rate / 200) {
-					say(name + " is silent from ms " + at[0] * 1000 / rate);
+					say(name + " was silent for 5 ms at ms " + micros / 1000);
 				}
 				at[2] = Math.max(at[2], at[1]);
 			}
