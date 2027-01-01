@@ -255,7 +255,11 @@ final class OpenedFiles {
 			}
 			for (int i = in.readInt(); i > 0; --i) {
 				ProjectPath path = ProjectPath.of(in.readUTF());
-				int[] scroll = new int[in.readInt()];
+				int size = in.readInt();
+				if (size != 0 && size < 3 || size > in.available() / 4) {
+					throw new IOException("Damaged");
+				}
+				int[] scroll = new int[size];
 				for (int j = 0; j < scroll.length; ++j) {
 					scroll[j] = in.readInt();
 				}
@@ -270,7 +274,7 @@ final class OpenedFiles {
 			}
 			return opened;
 		} catch (IOException e) {
-			// Cut off: none of it can be trusted.
+			// Cut off or damaged: none of it can be trusted.
 			return new OpenedFiles();
 		}
 	}
