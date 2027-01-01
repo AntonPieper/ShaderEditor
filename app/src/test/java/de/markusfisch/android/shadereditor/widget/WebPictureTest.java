@@ -304,6 +304,51 @@ public class WebPictureTest {
 		assertEquals(List.of("rain.frag"), opened);
 	}
 
+	// The button a screen reader and keys reach by itself.
+	@Test
+	public void oneThatIsALinkAndFailsOffersBothTheLinkAndAnotherTry() {
+		show("[![Rain](" + RAIN + ")](rain.frag)\n");
+		assertEquals(View.GONE, follow().getVisibility());
+		tap(0);
+		untilWords("rain.png is not there any more");
+		assertEquals(View.VISIBLE, follow().getVisibility());
+		assertEquals("Open rain.frag", follow().getText().toString());
+		assertTrue(follow().isFocusable());
+		assertTrue(follow().getMinHeight() >= 96);
+		follow().performClick();
+		assertEquals(List.of("rain.frag"), opened);
+		CountDownLatch release = new CountDownLatch(1);
+		held(release);
+		tap(0);
+		assertEquals("Rain\n" + RAIN + "\nLoading the picture…", words(0));
+		assertEquals(View.GONE, follow().getVisibility());
+		release.countDown();
+		untilPicture();
+		assertEquals(View.GONE, follow().getVisibility());
+		assertEquals(1, opened.size());
+	}
+
+	@Test
+	public void oneThatIsNoLinkAndFailsOffersNone() {
+		fails("rain.png is not there any more");
+		assertEquals(View.GONE, follow().getVisibility());
+	}
+
+	@Test
+	public void theButtonLiesUnderTheWordsOfTheRow() {
+		show("[![Rain](" + RAIN + ")](https://b.test/" +
+				"a-long-way/".repeat(20) + ")\n");
+		tap(0);
+		untilWords("rain.png is not there any more");
+		Screens.until("it is laid out", () -> follow().getHeight() > 0);
+		TextView named = (TextView) row(0).getChildAt(1);
+		assertTrue(follow().getTop() >= named.getTop() +
+				named.getTotalPaddingTop() + named.getLayout().getHeight());
+		assertEquals(row(0).getHeight(), follow().getBottom());
+		assertTrue(follow().getRight() <= row(0).getWidth());
+		assertEquals(1, follow().getLineCount());
+	}
+
 	@Test
 	public void withoutThePermissionATapOpensTheBrowser() {
 		Shadows.shadowOf(RuntimeEnvironment.getApplication())
@@ -364,6 +409,10 @@ public class WebPictureTest {
 		RecyclerView.ViewHolder holder =
 				page.findViewHolderForAdapterPosition(at);
 		return (ViewGroup) holder.itemView;
+	}
+
+	private TextView follow() {
+		return (TextView) row(0).getChildAt(2);
 	}
 
 	private ImageView image(int at) {

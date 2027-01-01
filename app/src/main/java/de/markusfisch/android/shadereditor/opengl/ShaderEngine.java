@@ -408,6 +408,9 @@ public final class ShaderEngine {
 	private long lastPictures;
 	private long lastFacts;
 	private final PassTimer timer;
+	// Null but for a wallpaper.
+	@Nullable
+	private volatile FrameCount count;
 	// GL thread: reads what the shader keeps (keep=yes), when it began to
 	// last, and whether anything came since that may have changed it, so a
 	// picture that rests is not drawn for looking alone.
@@ -559,6 +562,8 @@ public final class ShaderEngine {
 		this.builder = builder;
 		this.host = host;
 		this.device = device;
+		inputs.clockRate = host.clockRate();
+		inputs.random = host::startRandom;
 		renderPipeline = new ShaderRenderPipeline(device, host.thumbnailWidth());
 		timer = new PassTimer(device);
 		look = new KeepLook(device);
@@ -579,6 +584,11 @@ public final class ShaderEngine {
 	// something else silences it: see Listener.onSilenced().
 	public void setAudible(boolean audible) {
 		sound.setAudible(audible);
+	}
+
+	/** Any thread. What setAudible() was told, unless it was silenced since. */
+	public boolean isAudible() {
+		return sound.isAudible();
 	}
 
 	/** Any thread. The song that sounds, or would; null for none. */
@@ -603,6 +613,18 @@ public final class ShaderEngine {
 	public void setStands(boolean stands) {
 		this.stands = stands;
 		requestRender();
+	}
+
+	/** Before it draws: count the pictures from now on, for Ran. */
+	public void startCounts() {
+		count = new FrameCount();
+	}
+
+	/** Any thread. What was counted since this was asked last, or null. */
+	@Nullable
+	public long[] takeCounts() {
+		var count = this.count;
+		return count != null ? count.take(host.nanoTime()) : null;
 	}
 
 	// Any thread, for a host that changes the size by itself. With it the
@@ -714,6 +736,32 @@ public final class ShaderEngine {
 			return null;
 		}
 		return new Drawn(offer.unheard());
+	}
+
+	/**
+	 * Any thread. Sets what draws, or drew last, on another engine, which
+	 * starts it anew as it is now: its controls, its speed, what is tried.
+	 * What it keeps is read and not written. Null where nothing drew.
+	 */
+	@Nullable
+	public Consumer<ShaderEngine> again() {
+		var offer = shaders.drew();
+		if (offer == null) {
+			return null;
+		}
+		var keep = offer.picture() instanceof Keep.Holder holder
+				? holder.keep().onlyRead() : null;
+		Object picture = keep == null ? new Object()
+				: (Keep.Holder) () -> keep;
+		var same = new Offer(offer.shader().unheard(), picture, 0,
+				offer.reporting(), picture, new Object());
+		float speed = this.speed;
+		var tried = sources.triedNext;
+		return other -> {
+			other.setSpeed(speed);
+			other.tryOut(tried);
+			other.shaders.offer(same, null);
+		};
 	}
 
 	// GL thread, before another state of keep is gone to, or one is copied:
@@ -1275,6 +1323,22 @@ public final class ShaderEngine {
 		}
 	}
 
+	// GL thread, for a host whose clock waits for the picture: draws the
+	// frame once its sound is made, and waits for the GPU, so that what comes
+	// back from it comes with the same frame every time. False where nothing
+	// draws and nothing is built, or the sound broke off.
+	boolean drawExactly() throws InterruptedException {
+		boolean sounds = awaitSound();
+		drawFrame();
+		device.finish();
+		return sounds && (shaders.current() != null || isMaking());
+	}
+
+	// As EngineSound.awaitMade().
+	boolean awaitSound() throws InterruptedException {
+		return sound.awaitMade();
+	}
+
 	/** GL thread. */
 	public void setFrameTaker(@Nullable FrameTaker taker) {
 		frameTaker = taker;
@@ -1563,7 +1627,9 @@ public final class ShaderEngine {
 			timer.stop();
 		}
 		boolean watched = watcher != null;
-		boolean timed = watched && draw == Playback.Draw.FRAME;
+		var count = this.count;
+		boolean timed = (watched || count != null) &&
+				draw == Playback.Draw.FRAME;
 		build.timeWith(timed ? timer : null);
 		if (timed) {
 			timer.start(build.passes().size(), now, rests && forTimes);
@@ -1578,6 +1644,18 @@ public final class ShaderEngine {
 		// What is kept is looked at once more: no frame comes for it.
 		stirred |= cameToRest;
 		rests = rests();
+		if (count != null && draw == Playback.Draw.FRAME) {
+			if (swap == Playback.Swap.NEW) {
+				// Of the shader before, while this one was made.
+				count.take(now);
+				// Refused under that one, it is asked anew for this.
+				timer.stop();
+			}
+			count.drew(now, rests, stands, frameLimit);
+			if (count.wantsTimes()) {
+				count.time(build.times(timer).sum());
+			}
+		}
 		tellValue(build);
 		if (timed) {
 			timer.finish();
@@ -1637,7 +1715,7 @@ public final class ShaderEngine {
 				sameUntil = next;
 				again = build.owes();
 			}
-			boolean waiting = timer.isWaiting();
+			boolean waiting = watched && timer.isWaiting();
 			forTimes = !again && (waiting || unseen < next);
 			pacer.onFrameDue(again || waiting ? now : Math.min(unseen, next));
 		}
@@ -2774,7 +2852,9 @@ public final class ShaderEngine {
 			inspector.release();
 			inspector = null;
 		}
-		timer.stop();
+		if (count == null) {
+			timer.stop();
+		}
 	}
 
 	private boolean takeStep() {

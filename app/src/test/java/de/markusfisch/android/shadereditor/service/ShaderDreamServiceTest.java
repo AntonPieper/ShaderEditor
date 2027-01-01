@@ -325,7 +325,7 @@ public class ShaderDreamServiceTest {
 			throws IOException {
 		install(RED);
 		var wallpaper = projects.wallpaper();
-		wallpaper.saveRuntime(wallpaper.current(), 5);
+		wallpaper.saveRuntime(wallpaper.current(), 5, null);
 		dream();
 		shows(RED);
 		assertEquals(5, startsAt());

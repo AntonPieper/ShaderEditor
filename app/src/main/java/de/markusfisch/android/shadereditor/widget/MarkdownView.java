@@ -22,6 +22,7 @@ import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextPaint;
+import android.text.TextUtils;
 import android.text.method.LinkMovementMethod;
 import android.text.style.BackgroundColorSpan;
 import android.text.style.ClickableSpan;
@@ -33,6 +34,7 @@ import android.util.AttributeSet;
 import android.util.DisplayMetrics;
 import android.util.LruCache;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -52,6 +54,7 @@ import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.shape.MaterialShapeDrawable;
 import com.google.android.material.shape.ShapeAppearanceModel;
@@ -566,6 +569,7 @@ public final class MarkdownView extends RecyclerView {
 	private void bindPicture(@NonNull ViewGroup row, @NonNull Block block) {
 		ImageView image = (ImageView) row.getChildAt(0);
 		TextView named = (TextView) row.getChildAt(1);
+		TextView follow = (TextView) row.getChildAt(2);
 		String path = block.source().path();
 		boolean web = block.source().web();
 		Bitmap bitmap = pictures.get(path);
@@ -576,6 +580,18 @@ public final class MarkdownView extends RecyclerView {
 		}
 		image.setVisibility(bitmap != null ? VISIBLE : GONE);
 		named.setVisibility(byName ? VISIBLE : GONE);
+		// A tap tries again, which leaves the link to a button of its own.
+		boolean follows = byName && web && block.link() != null &&
+				failed.containsKey(path) && !COMING.contains(path) &&
+				!reading.contains(path) && !unreadable.contains(path);
+		follow.setVisibility(follows ? VISIBLE : GONE);
+		if (follows) {
+			follow.setText(getContext().getString(
+					R.string.a11y_reference_open, block.link().path()));
+			follow.setOnClickListener(v -> go(block.link()));
+		}
+		named.setPadding(named.getPaddingLeft(), named.getPaddingTop(),
+				named.getPaddingRight(), Math.round((follows ? 48 : 8) * dp));
 		row.setOnClickListener(v -> tapPicture(block));
 		row.setClickable(byName || block.link() != null);
 		String alt = block.text().text();
@@ -695,7 +711,7 @@ public final class MarkdownView extends RecyclerView {
 		TextView named = new TextView(context);
 		style(named, com.google.android.material.R.attr.textAppearanceBodyLarge);
 		named.setMinHeight(Math.round(56 * dp));
-		named.setGravity(android.view.Gravity.CENTER_VERTICAL);
+		named.setGravity(Gravity.CENTER_VERTICAL);
 		int pad = Math.round(16 * dp);
 		named.setPadding(pad, Math.round(8 * dp), pad, Math.round(8 * dp));
 		named.setCompoundDrawablePadding(pad);
@@ -714,6 +730,18 @@ public final class MarkdownView extends RecyclerView {
 		row.addView(named, new ViewGroup.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT,
 				ViewGroup.LayoutParams.WRAP_CONTENT));
+		// At the foot of the box, under its words.
+		MaterialButton follow = new MaterialButton(context, null,
+				androidx.appcompat.R.attr.borderlessButtonStyle);
+		follow.setMaxLines(1);
+		follow.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+		follow.setMinHeight(Math.round(48 * dp));
+		FrameLayout.LayoutParams foot = new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT,
+				ViewGroup.LayoutParams.WRAP_CONTENT,
+				Gravity.BOTTOM | Gravity.START);
+		foot.setMarginStart(Math.round(44 * dp));
+		row.addView(follow, foot);
 		row.setForeground(AppCompatResources.getDrawable(context, resolve(
 				android.R.attr.selectableItemBackground)));
 		return row;

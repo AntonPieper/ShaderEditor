@@ -14,12 +14,14 @@ import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
+import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
+import de.markusfisch.android.shadereditor.project.Ran;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -103,13 +105,19 @@ final class WallpaperSnapshotLoader {
 		return shown;
 	}
 
-	// Saves the runtime of the snapshot that view shows, if it does.
+	// Saves the runtime of the snapshot that view shows, if it does, and what
+	// it counted.
 	void saveRuntime(@Nullable ShaderView view) {
 		WallpaperSnapshots.Snapshot of = last;
 		long nanos = view != null ? view.getRuntimeNanos() : -1;
+		long[] counts = view != null ? view.getEngine().takeCounts() : null;
 		if (of != null && nanos >= 0) {
+			if (BuildConfig.DEBUG && counts != null) {
+				Log.d(TAG, "ran " + new Ran(of.origin(),
+						of.entry().toString(), 0, counts));
+			}
 			LOADER.execute(() -> host.snapshots(context.getFilesDir())
-					.saveRuntime(of, nanos));
+					.saveRuntime(of, nanos, counts));
 		}
 	}
 

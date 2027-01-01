@@ -11,6 +11,7 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 import androidx.lifecycle.LifecycleOwner;
 
 import java.util.List;
@@ -18,6 +19,7 @@ import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.Preparation;
 
 // An engine on a fake device, and shaders with a past to draw in it.
@@ -252,6 +254,26 @@ abstract class StateFixture {
 					throw new UnsupportedOperationException();
 				}
 				return context;
+			}
+
+			// Without a context a phone that plays nothing, but has a rate.
+			@NonNull
+			@Override
+			public SoundPlayer.Opener speaker() {
+				return context != null ? EngineHost.super.speaker()
+						: new SoundPlayer.Opener() {
+					@Override
+					public int rate() {
+						return 48000;
+					}
+
+					@Nullable
+					@Override
+					public SoundPlayer.Speaker open(
+							@NonNull Consumer<SoundPlayer.Loss> lost) {
+						return null;
+					}
+				};
 			}
 
 			@Override

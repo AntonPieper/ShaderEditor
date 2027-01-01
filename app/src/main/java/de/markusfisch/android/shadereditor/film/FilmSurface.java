@@ -14,7 +14,7 @@ import android.view.Surface;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 
 // Hands the frames of the screen to the encoder. The thread that draws only
 // copies the frame, at the film's size; a thread of its own, in a context
@@ -41,8 +41,8 @@ final class FilmSurface {
 	private final EGLSurface film;
 	private final FilmSize size;
 	private final Copy[] copies = new Copy[COPIES];
-	private final ConcurrentLinkedQueue<Copy> free =
-			new ConcurrentLinkedQueue<>();
+	private final LinkedBlockingQueue<Copy> free =
+			new LinkedBlockingQueue<>();
 	private final HandlerThread thread = new HandlerThread("FilmFrames");
 	private final Handler handler;
 
@@ -138,9 +138,17 @@ final class FilmSurface {
 	// Before the screen's frame is swapped away. Nothing without room.
 	void copy(long nanos) {
 		var copy = free.poll();
-		if (copy == null) {
-			return;
+		if (copy != null) {
+			copy(copy, nanos);
 		}
+	}
+
+	// The same, which waits for room.
+	void copyAll(long nanos) throws InterruptedException {
+		copy(free.take(), nanos);
+	}
+
+	private void copy(@NonNull Copy copy, long nanos) {
 		await(copy);
 		blit(0, copy.toDraw[0], size.left(), size.bottom(), size.right(),
 				size.top(), GLES30.GL_LINEAR);

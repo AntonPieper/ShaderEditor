@@ -16,6 +16,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.Ran;
+
 /**
  * The app's backup: everything in its data folder, but in the cloud nothing
  * that shaders keep and no repository's .git, and of the rest what Android
@@ -103,7 +105,9 @@ public class SavedStatesAgent extends BackupAgent {
 
 	private static void add(File file, boolean transfer, List<File> kept) {
 		// Films lie there for a day, until somebody took them.
-		if (file.getPath().endsWith("/files/film")) {
+		// How the wallpapers ran is of this phone.
+		if (file.getPath().endsWith("/files/film") ||
+				file.getName().equals(Ran.FILE)) {
 			return;
 		}
 		if (!transfer && (file.getPath().endsWith("/files/library/kept") ||

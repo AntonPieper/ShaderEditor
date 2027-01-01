@@ -570,12 +570,12 @@ public class WallpaperSnapshotsTest {
 		install(library, snapshots, "a/Dawn.frag");
 		WallpaperSnapshots.Snapshot running = snapshots.current();
 		assertEquals(0, snapshots.runtimeNanos(running));
-		snapshots.saveRuntime(running, 5);
+		snapshots.saveRuntime(running, 5, null);
 
 		assertTrue(library.kept().follow(move("a/Dawn.frag", "a/Dusk.frag")));
 		assertEquals(5, snapshots.runtimeNanos(snapshots.current()));
 		// The engine that runs knows the old name only.
-		snapshots.saveRuntime(running, 6);
+		snapshots.saveRuntime(running, 6, null);
 		assertEquals(6, snapshots.runtimeNanos(snapshots.current()));
 		assertTrue(library.kept().follow(move("a", "b/c")));
 		assertEquals(6, snapshots.runtimeNanos(snapshots.current()));
@@ -598,7 +598,7 @@ public class WallpaperSnapshotsTest {
 		running = snapshots.current();
 		assertTrue(library.kept().follow(move("Noon.frag", null)));
 		// Its copy still runs, and a new file of its name has none of it.
-		snapshots.saveRuntime(running, 7);
+		snapshots.saveRuntime(running, 7, null);
 		assertEquals(7, snapshots.runtimeNanos(snapshots.current()));
 		install(library, snapshots, "Noon.frag");
 		assertEquals(0, snapshots.runtimeNanos(snapshots.current()));
@@ -610,15 +610,15 @@ public class WallpaperSnapshotsTest {
 		WallpaperSnapshots snapshots = snapshots();
 		install(library, snapshots, "Dawn.frag");
 		WallpaperSnapshots.Snapshot dawn = snapshots.current();
-		snapshots.saveRuntime(dawn, 9);
-		snapshots.saveRuntime(dawn, 3);
+		snapshots.saveRuntime(dawn, 9, null);
+		snapshots.saveRuntime(dawn, 3, null);
 		assertEquals(9, snapshots.runtimeNanos(dawn));
 		// Saved as it is changed, and by nobody who is two copies behind.
 		install(library, snapshots, "Dusk.frag");
-		snapshots.saveRuntime(dawn, 10);
+		snapshots.saveRuntime(dawn, 10, null);
 		assertEquals(10, snapshots.runtimeNanos(dawn));
 		install(library, snapshots, "Noon.frag");
-		snapshots.saveRuntime(dawn, 11);
+		snapshots.saveRuntime(dawn, 11, null);
 		assertEquals(10, snapshots.runtimeNanos(dawn));
 	}
 
@@ -632,7 +632,7 @@ public class WallpaperSnapshotsTest {
 			assertNull(snapshots.install(prepare(library, "Dawn.frag"),
 					path("Dawn.frag"), 1f, 0, null, null, OwnNumbers.NONE));
 			assertEquals(0, snapshots.runtimeNanos(snapshots.current()));
-			snapshots.saveRuntime(snapshots.current(), 4);
+			snapshots.saveRuntime(snapshots.current(), 4, null);
 			assertEquals(4, snapshots().runtimeNanos(snapshots.current()));
 		}
 		// The screensaver's has the same number, and is another.
@@ -653,7 +653,7 @@ public class WallpaperSnapshotsTest {
 		WallpaperSnapshots snapshots = snapshots();
 		install(library, snapshots, "Dawn.frag");
 		WallpaperSnapshots.Snapshot dawn = snapshots.current();
-		snapshots.saveRuntime(dawn, 8);
+		snapshots.saveRuntime(dawn, 8, null);
 		File[] places = new File(temp.getRoot(), "files/wallpaper/runtimes")
 				.listFiles();
 		assertEquals(1, places.length);
@@ -662,12 +662,106 @@ public class WallpaperSnapshotsTest {
 				"99999999999999999999\n", "\0\0\0\n", "8\n8\n"}) {
 			write(file, damaged);
 			assertEquals(damaged, 0, snapshots.runtimeNanos(dawn));
-			snapshots.saveRuntime(dawn, 8);
+			snapshots.saveRuntime(dawn, 8, null);
 			assertEquals(damaged, 8, snapshots.runtimeNanos(dawn));
 		}
 		assertTrue(file.delete() && file.mkdirs());
 		assertEquals(0, snapshots.runtimeNanos(dawn));
-		snapshots.saveRuntime(dawn, 9);
+		snapshots.saveRuntime(dawn, 9, null);
+	}
+
+	private static long[] counts(long seen, long pictures) {
+		long[] counts = new long[Ran.COUNTS];
+		counts[Ran.SEEN] = seen;
+		counts[Ran.PICTURES] = pictures;
+		return counts;
+	}
+
+	// The record of a file's place, when it was written last.
+	private File ranOf(String path) {
+		return new File(new ShaderPlaces(new File(temp.getRoot(),
+				"files/wallpaper/runtimes"), null).place(path(path)),
+				Ran.FILE);
+	}
+
+	@Test
+	public void theLastEightThatRanTheNewestFirst() throws IOException {
+		Library library = library();
+		WallpaperSnapshots snapshots = snapshots();
+		assertEquals(List.of(), snapshots.ran());
+		for (int i = 0; i < 10; ++i) {
+			install(library, snapshots, "S" + i + ".frag");
+			snapshots.saveRuntime(snapshots.current(), 1, counts(i, 1));
+			assertTrue(ranOf("S" + i + ".frag").setLastModified(
+					1_000_000L + i * 10_000L));
+		}
+		// An old one again is the newest, and what was not drawn is none.
+		install(library, snapshots, "S0.frag");
+		snapshots.saveRuntime(snapshots.current(), 2, counts(50, 2));
+		install(library, snapshots, "S1.frag");
+		snapshots.saveRuntime(snapshots.current(), 2, counts(0, 0));
+		List<String> names = new ArrayList<>();
+		for (Ran ran : snapshots.ran()) {
+			names.add(ran.origin().toString());
+		}
+		assertEquals(List.of("S0.frag", "S9.frag", "S8.frag", "S7.frag",
+				"S6.frag", "S5.frag", "S4.frag", "S3.frag"), names);
+		// Of the copy set last alone.
+		assertEquals(50, snapshots.ran().get(0).counts()[Ran.SEEN]);
+	}
+
+	@Test
+	public void howItRanFollowsARenameAndGoesWithTheFile()
+			throws IOException {
+		Library library = library();
+		WallpaperSnapshots snapshots = snapshots();
+		install(library, snapshots, "Dawn.frag");
+		WallpaperSnapshots.Snapshot dawn = snapshots.current();
+		snapshots.saveRuntime(dawn, 1, counts(3, 1));
+		assertTrue(library.kept().follow(move("Dawn.frag", "Dusk.frag")));
+		snapshots.saveRuntime(dawn, 2, counts(4, 1));
+		assertEquals(1, snapshots.ran().size());
+		assertEquals(path("Dusk.frag"), snapshots.ran().get(0).origin());
+		assertEquals(7, snapshots.ran().get(0).counts()[Ran.SEEN]);
+		assertTrue(library.kept().follow(move("Dusk.frag", null)));
+		assertEquals(List.of(), snapshots.ran());
+		// Its copy still runs.
+		snapshots.saveRuntime(dawn, 3, counts(5, 1));
+		assertNull(snapshots.ran().get(0).origin());
+		assertEquals("Dawn.frag", snapshots.ran().get(0).name());
+	}
+
+	@Test
+	public void aRecordCutShortOrOfAnotherVersionIsLeftOut()
+			throws IOException {
+		Library library = library();
+		WallpaperSnapshots snapshots = snapshots();
+		install(library, snapshots, "Dawn.frag");
+		WallpaperSnapshots.Snapshot dawn = snapshots.current();
+		snapshots.saveRuntime(dawn, 1, counts(1234, 56));
+		File file = ranOf("Dawn.frag");
+		String whole = new String(Files.readAllBytes(file.toPath()),
+				StandardCharsets.UTF_8);
+		for (int length = 0; length < whole.length(); ++length) {
+			write(file, whole.substring(0, length));
+			assertEquals(List.of(), snapshots.ran());
+		}
+		for (String other : new String[]{"2" + whole.substring(1),
+				whole.replace("1234", "12x4"), whole + "more\n"}) {
+			write(file, other);
+			assertEquals(List.of(), snapshots.ran());
+		}
+		// It starts anew.
+		snapshots.saveRuntime(dawn, 2, counts(5, 1));
+		assertEquals(5, snapshots.ran().get(0).counts()[Ran.SEEN]);
+		// More or fewer counts are of an app that counts more or less.
+		for (String other : new String[]{" 7 8 9\n", "\n"}) {
+			String[] lines = whole.split("\n");
+			write(file, lines[0] + "\n" + lines[1] + "\n" + lines[2] +
+					"\n1234 56 0 0 0" + other);
+			assertEquals(1234, snapshots.ran().get(0).counts()[Ran.SEEN]);
+			assertEquals(56, snapshots.ran().get(0).counts()[Ran.PICTURES]);
+		}
 	}
 
 	// No manifest is nothing to follow; one that cannot be read is not
