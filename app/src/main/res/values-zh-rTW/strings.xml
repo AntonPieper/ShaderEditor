@@ -1132,6 +1132,8 @@
 	<string name="share_as_code">程式碼</string>
 	<string name="share_as_zip">ZIP 檔案</string>
 	<string name="share_as_picture">圖片</string>
+	<string name="share_as_values">精確數值</string>
+	<string name="share_values_for">供其他程式使用</string>
 	<string name="share_as_film">影片</string>
 	<string name="share_with_song">含 %1$s · %2$s MB</string>
 	<string name="share_film_from">從 %1$s 開始，配 %2$s</string>
@@ -1550,6 +1552,7 @@
 	<string name="said_not_followed">%1$s 現在是 %2$s，但 %3$s 未能跟著改名（%4$s），%2$s 也未能改回：%5$s</string>
 	<string name="said_folder_closed">資料夾已關閉</string>
 	<string name="said_out_of_memory">記憶體放不下</string>
+	<string name="said_values_not_read">無法在此裝置上讀回數值</string>
 	<string name="said_nothing_created">無法在此資料夾中建立內容</string>
 	<string name="said_not_open_in_editor">未在編輯器中開啟</string>
 	<string name="said_not_a_shader">%1$s 不是著色器</string>

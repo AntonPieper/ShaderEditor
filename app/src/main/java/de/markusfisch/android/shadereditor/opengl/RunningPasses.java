@@ -163,6 +163,19 @@ public record RunningPasses(@NonNull List<Row> rows) {
 		return null;
 	}
 
+	/** The out variable at location of file, null where it has one only. */
+	@Nullable
+	String outputName(@NonNull ProjectPath file, int location) {
+		for (var row : rows) {
+			for (var output : row.outputs) {
+				if (row.file.equals(file) && output.location() == location) {
+					return output.name();
+				}
+			}
+		}
+		return null;
+	}
+
 	/** The most frames a second the running file asks for, 0 for any. */
 	public int fps() {
 		var output = output();

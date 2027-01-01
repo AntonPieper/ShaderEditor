@@ -141,6 +141,11 @@ public class NavigationManager {
 		shareFile(uri, "image/png", null, null);
 	}
 
+	/** The same of exact numbers, which are for no app of photos. */
+	public void shareValues(@NonNull Uri uri) {
+		shareFile(uri, "application/octet-stream", null, null);
+	}
+
 	/** The same of a film. */
 	public void shareFilm(@NonNull Uri uri) {
 		shareFile(uri, "video/mp4", null, null);
