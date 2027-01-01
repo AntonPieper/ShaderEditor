@@ -4,6 +4,7 @@ import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -289,6 +290,16 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		}
 
 		@Override
+		public void copy(ProjectPath path, OutputStream out)
+				throws IOException {
+			if (isText(path)) {
+				ProjectStore.super.copy(path, out);
+			} else {
+				stored.copy(path, out);
+			}
+		}
+
+		@Override
 		public Offers offers(ProjectPath path) {
 			return isText(path)
 					? new Offers(true, false, false, false, false)
@@ -328,6 +339,11 @@ public final class WaitingUpdates implements FileTexts.Kept {
 			return isText(path)
 					? ProjectStore.super.write(path, source, expectedRevision)
 					: stored.write(path, source, expectedRevision);
+		}
+
+		@Override
+		public boolean replaces() {
+			return stored.replaces();
 		}
 
 		@Override

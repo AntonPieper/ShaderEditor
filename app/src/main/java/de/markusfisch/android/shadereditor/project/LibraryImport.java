@@ -2,7 +2,6 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -38,12 +37,7 @@ final class LibraryImport {
 	 */
 	record Staged(ProjectPath path, File file, long modified) {
 		void writeTo(OutputStream out) throws IOException {
-			try (InputStream in = new FileInputStream(file)) {
-				byte[] buffer = new byte[8192];
-				for (int n; (n = in.read(buffer)) > -1; ) {
-					out.write(buffer, 0, n);
-				}
-			}
+			DirectoryProjectFiles.copy(file, out);
 		}
 	}
 

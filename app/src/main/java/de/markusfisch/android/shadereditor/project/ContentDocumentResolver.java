@@ -187,6 +187,16 @@ public final class ContentDocumentResolver implements DocumentResolver {
 	}
 
 	@Override
+	public void copy(String id, OutputStream out) throws IOException {
+		try (InputStream in = resolver.openInputStream(uri(id))) {
+			if (in == null) {
+				throw new FileNotFoundException(id);
+			}
+			DirectoryProjectFiles.copy(in, out);
+		}
+	}
+
+	@Override
 	public byte[] head(String id, int count) throws IOException {
 		try (InputStream in = resolver.openInputStream(uri(id))) {
 			if (in == null) {

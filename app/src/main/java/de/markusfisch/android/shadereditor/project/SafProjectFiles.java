@@ -5,6 +5,7 @@ import android.provider.DocumentsContract;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.util.Deque;
@@ -117,13 +118,9 @@ public final class SafProjectFiles implements ProjectStore {
 		return read(path, Long.MAX_VALUE);
 	}
 
-	// Read only up to the largest text a document may have: a larger file
-	// was never read whole, so no revision a caller expects can be its own.
 	static boolean isAt(DocumentResolver resolver, String id,
 			String revision) throws IOException {
-		byte[] bytes = resolver.read(id,
-				de.markusfisch.android.shadereditor.editor.Document.MAX_BYTES);
-		return bytes != null && ProjectFiles.revision(bytes).equals(revision);
+		return resolver.revision(id).equals(revision);
 	}
 
 	@Override
@@ -168,6 +165,16 @@ public final class SafProjectFiles implements ProjectStore {
 		} catch (IOException | RuntimeException e) {
 			return null;
 		}
+	}
+
+	@Override
+	public void copy(ProjectPath path, OutputStream out) throws IOException {
+		Document file = document(path);
+		if (file == null) {
+			throw new StoreProblem(Refusal.ABSENT, Said.Kind.NOTHING_THERE,
+					path.toString());
+		}
+		resolver.copy(file.id(), out);
 	}
 
 	@Override
@@ -228,6 +235,16 @@ public final class SafProjectFiles implements ProjectStore {
 	@Override
 	public Change write(ProjectPath path, byte[] bytes,
 			String expectedRevision) {
+		return write(path, out -> out.write(bytes), expectedRevision);
+	}
+
+	// A source that throws may leave part of it, as a provider that does.
+	@Override
+	public Change write(ProjectPath path, Source source,
+			String expectedRevision) {
+		MessageDigest digest = ProjectFiles.sha256();
+		Source bytes = out -> source.writeTo(
+				new DigestOutputStream(out, digest));
 		try {
 			Document root = changeableRoot();
 			String[] segments = StoreProblem.segments(path);
@@ -261,7 +278,7 @@ public final class SafProjectFiles implements ProjectStore {
 					throw e;
 				}
 			}
-			return new Done(ProjectFiles.revision(bytes));
+			return new Done(ProjectFiles.revision(digest));
 		} catch (IOException | RuntimeException e) {
 			// They may be what was wrong: the next look sees what is there.
 			forgetListings();
@@ -699,7 +716,7 @@ public final class SafProjectFiles implements ProjectStore {
 
 	// When that fails, the document may hold part of them, which the
 	// problem thrown tells.
-	static void write(DocumentResolver resolver, String id, byte[] bytes,
+	static void write(DocumentResolver resolver, String id, Source bytes,
 			Said lostAccess) throws StoreProblem {
 		try {
 			resolver.write(id, bytes);

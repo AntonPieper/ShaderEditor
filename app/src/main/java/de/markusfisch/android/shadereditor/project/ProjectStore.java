@@ -237,6 +237,14 @@ public interface ProjectStore extends ProjectFiles {
 		return unsupported();
 	}
 
+	/**
+	 * Whether a file is replaced in one step, so that a process that ends
+	 * never leaves a part of one.
+	 */
+	default boolean replaces() {
+		return false;
+	}
+
 	// To a path that is not taken.
 	default Change rename(ProjectPath from, ProjectPath to) {
 		return unsupported();
