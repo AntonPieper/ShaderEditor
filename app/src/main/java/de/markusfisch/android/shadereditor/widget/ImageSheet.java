@@ -24,6 +24,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.InsertTexture;
 
 /**
  * An image of a folder in a sheet: its name, where it is and what uses
@@ -44,6 +45,7 @@ public final class ImageSheet {
 	private final BottomSheetDialog dialog;
 	private final ImageView picture;
 	private final TextView info;
+	private final TextView code;
 
 	/**
 	 * @param where    the folder and, when the running shader reads
@@ -74,7 +76,7 @@ public final class ImageSheet {
 		picture.setClipToOutline(true);
 		info = view.findViewById(R.id.image_info);
 		TextView says = view.findViewById(R.id.image_insert_says);
-		TextView code = view.findViewById(R.id.image_insert_lines);
+		code = view.findViewById(R.id.image_insert_lines);
 		View insert = view.findViewById(R.id.image_insert);
 		if (into != null) {
 			says.setText(context.getString(R.string.nav_insert_adds, into));
@@ -135,9 +137,14 @@ public final class ImageSheet {
 
 	/**
 	 * Shows the image, read, with what is said of it, like
-	 * "256 × 256 · PNG · 86 KB". A tiny image keeps crisp pixels.
+	 * "256 × 256 · PNG · 86 KB". A tiny image keeps crisp pixels. One of
+	 * whole numbers is read by other lines.
 	 */
-	public void setImage(@NonNull Bitmap bitmap, @NonNull String said) {
+	public void setImage(@NonNull Bitmap bitmap, @NonNull String said,
+			boolean whole) {
+		if (whole) {
+			code.setText(InsertTexture.whole(code.getText().toString()));
+		}
 		BitmapDrawable drawable = new BitmapDrawable(
 				picture.getResources(), bitmap);
 		float density = picture.getResources().getDisplayMetrics().density;

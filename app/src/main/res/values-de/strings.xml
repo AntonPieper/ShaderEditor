@@ -1934,7 +1934,7 @@
 	<string name="said_song_not_smaller">Das Lied konnte nicht verkleinert werden; schließe andere Apps, die abspielen oder aufnehmen, und versuche es erneut</string>
 	<string name="said_decode_no_memory">%1$s kann nicht dekodiert werden, es passt nicht in den Speicher</string>
 	<string name="said_decode_failed_says">%1$s kann nicht dekodiert werden: %2$s</string>
-	<string name="said_not_an_image">%1$s kann nicht dekodiert werden, es ist kein PNG- oder JPEG-Bild</string>
+	<string name="said_not_an_image">%1$s kann nicht dekodiert werden, es ist kein PNG-, JPEG- oder OpenEXR-Bild</string>
 	<string name="said_exr_broken">%1$s ist keine vollständige OpenEXR-Datei: sie ist abgeschnitten oder beschädigt</string>
 	<string name="said_exr_kind">%1$s ist eine OpenEXR-Datei einer Art, die nicht gelesen wird (%2$s); speichere sie als einen Teil in Zeilen (scan lines), mit ZIP oder ohne Kompression</string>
 	<string name="said_exr_channels">%1$s hat die Kanäle %2$s; speichere sie mit R, RG, RGB, RGBA oder einem einzigen, alle vom selben Typ und in voller Größe</string>

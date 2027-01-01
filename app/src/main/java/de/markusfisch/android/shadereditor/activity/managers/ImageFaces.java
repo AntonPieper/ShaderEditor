@@ -25,8 +25,10 @@ import java.util.HashSet;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.graphics.ProjectPicture;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.ImageDecode;
+import de.markusfisch.android.shadereditor.opengl.ExrFile;
 import de.markusfisch.android.shadereditor.opengl.ImageOrientation;
 import de.markusfisch.android.shadereditor.project.DocumentResolver;
 import de.markusfisch.android.shadereditor.project.FileKind;
@@ -50,14 +52,17 @@ import de.markusfisch.android.shadereditor.project.SafProjectFiles;
  * up to about {@link #KEPT} bytes. Call it on the main thread.
  */
 public final class ImageFaces {
-	/** An image's face, its format and its size in pixels. */
+	/**
+	 * An image's face, its format, its size in pixels and whether it holds
+	 * whole numbers.
+	 */
 	public record Small(@NonNull Bitmap bitmap, @NonNull String format, int width,
-			int height) {
+			int height, boolean whole) {
 	}
 
 	/** An image as its sheet shows it, with what is said of it. */
 	record Large(@NonNull Bitmap bitmap, @NonNull String format, int width,
-			int height, long bytes) {
+			int height, long bytes, boolean whole) {
 	}
 
 	// What a face is drawn with, in pixels and colours.
@@ -70,7 +75,7 @@ public final class ImageFaces {
 	/** What the pictures kept may take, in bytes: about a hundred. */
 	static final int KEPT = 4 << 20;
 	// Enough of the start of an image to know its size.
-	private static final int HEAD = 64 * 1024;
+	static final int HEAD = 64 * 1024;
 	// An image larger than this is not read to make a small picture.
 	private static final long LARGEST = 16L << 20;
 	// The key of the sheet's read: one at a time.
@@ -212,7 +217,8 @@ public final class ImageFaces {
 		return bitmap != null
 				? new Small(face(bitmap, frame), format,
 						swap ? bounds.outHeight : bounds.outWidth,
-						swap ? bounds.outWidth : bounds.outHeight)
+						swap ? bounds.outWidth : bounds.outHeight,
+						ExrFile.isWhole(head))
 				: null;
 	}
 
@@ -263,7 +269,7 @@ public final class ImageFaces {
 				? new Large(bitmap, format,
 						swap ? bounds.outHeight : bounds.outWidth,
 						swap ? bounds.outWidth : bounds.outHeight,
-						bytes.length)
+						bytes.length, ExrFile.isWhole(bytes))
 				: null;
 	}
 
@@ -284,7 +290,7 @@ public final class ImageFaces {
 	private static BitmapFactory.Options bounds(@NonNull byte[] bytes) {
 		BitmapFactory.Options bounds = new BitmapFactory.Options();
 		bounds.inJustDecodeBounds = true;
-		BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+		ProjectPicture.decode(bytes, bounds);
 		return bounds;
 	}
 
@@ -297,8 +303,13 @@ public final class ImageFaces {
 		BitmapFactory.Options options = new BitmapFactory.Options();
 		options.inSampleSize = plan.sample();
 		if (plan.whole(bounds.outWidth, bounds.outHeight)) {
-			return BitmapFactory.decodeByteArray(bytes, 0, bytes.length,
-					options);
+			return ProjectPicture.decode(bytes, options);
+		} else if (FileKind.EXR.equals(FileKind.picture(bytes))) {
+			Bitmap all = ProjectPicture.decode(bytes, options);
+			return all == null ? null : Bitmap.createBitmap(all,
+					plan.left() / plan.sample(), plan.top() / plan.sample(),
+					Math.max(1, (plan.right() - plan.left()) / plan.sample()),
+					Math.max(1, (plan.bottom() - plan.top()) / plan.sample()));
 		}
 		@SuppressWarnings("deprecation")
 		BitmapRegionDecoder region = BitmapRegionDecoder.newInstance(bytes,

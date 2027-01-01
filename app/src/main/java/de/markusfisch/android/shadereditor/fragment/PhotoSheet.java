@@ -37,6 +37,8 @@ import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Photo;
+import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.legacy.LegacySamplerSettings;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
@@ -258,6 +260,8 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 		}
 		boolean ready = model.photo != null;
 		boolean busy = model.isAdding();
+		// Exact numbers stay what they are: nothing is cut or made smaller.
+		around &= !ready || model.photo.exact == null;
 		visible(view, R.id.photo_progress,
 				busy || !ready && model.problem == null);
 		visible(view, R.id.photo_picture, ready);
@@ -277,7 +281,8 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 			name = suggest();
 			// In place of another it is read as that one was.
 			LegacySamplerSettings read = LegacySamplerSettings.of(
-					sampler != null ? AttachInput.sampling(model.text, sampler)
+					model.photo.exact != null ? RenderPlan.Sampling.PASS
+							: sampler != null ? AttachInput.sampling(model.text, sampler)
 							: RenderPlan.Sampling.IMAGE);
 			sampling = new String[]{read.minShortcut(), read.magShortcut(),
 					read.wrapSShortcut(), read.wrapTShortcut()};
@@ -304,7 +309,9 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 	}
 
 	private void renderChoices(View view, Photo.Plan plan, boolean busy) {
-		visible(view, R.id.photo_kind, sampler == null && isPanorama());
+		boolean exact = model.photo.exact != null;
+		visible(view, R.id.photo_kind, sampler == null && !exact &&
+				isPanorama());
 		MaterialButtonToggleGroup kind = view.findViewById(R.id.photo_kind);
 		kind.check(around ? R.id.photo_around : R.id.photo_flat);
 		for (int id : new int[]{R.id.photo_flat, R.id.photo_around}) {
@@ -312,7 +319,8 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 			button.setIconResource(button.isChecked() ? R.drawable.ic_check
 					: 0);
 		}
-		visible(view, R.id.photo_crop, !around);
+		visible(view, R.id.photo_crop, !around && !exact);
+		visible(view, R.id.photo_size_layout, !exact);
 		String taken = getString(cut == null ? R.string.photo_whole
 				: shape.words);
 		text(view, R.id.photo_cropped, taken);
@@ -376,6 +384,7 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 		return switch (type) {
 			case "jpeg" -> "JPG";
 			case "png" -> "PNG";
+			case FileKind.EXR -> type;
 			default -> getString(R.string.photo_becomes_png,
 					type.startsWith("hei") ? "HEIC"
 							: type.equals("webp") ? "WebP"
@@ -428,13 +437,16 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 	}
 
 	private void answer() {
-		RenderPlan.Sampling image = RenderPlan.Sampling.IMAGE;
+		Format exact = model.photo.exact;
+		RenderPlan.Sampling image = exact != null ? RenderPlan.Sampling.PASS
+				: RenderPlan.Sampling.IMAGE;
 		InsertTexture.Lines lines = InsertTexture.of(model.edited.toString(),
 				model.added.toString(), around,
 				sampler != null ? sampler : name,
 				LegacySamplerSettings.TEXTURE.withShortcuts(sampling[0],
 						sampling[1], sampling[2], sampling[3])
-						.options(image, !around || sampler != null));
+						.options(image, !around || sampler != null))
+				.ofWhole(exact != null && exact.whole);
 		if (requireActivity() instanceof AddUniformActivity activity &&
 				!activity.isFinishing()) {
 			activity.answer(new Intent()

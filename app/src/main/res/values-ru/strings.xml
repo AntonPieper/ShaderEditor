@@ -2018,7 +2018,7 @@
 	<string name="said_song_not_smaller">Не удалось уменьшить песню; закройте другие приложения, которые воспроизводят или записывают звук, и повторите попытку</string>
 	<string name="said_decode_no_memory">Не удаётся декодировать %1$s: не помещается в память</string>
 	<string name="said_decode_failed_says">Не удаётся декодировать %1$s: %2$s</string>
-	<string name="said_not_an_image">Не удаётся декодировать %1$s: это не PNG и не JPEG</string>
+	<string name="said_not_an_image">Не удаётся декодировать %1$s: это не PNG, не JPEG и не OpenEXR</string>
 	<string name="said_exr_broken">%1$s не целый файл OpenEXR: он обрезан или повреждён</string>
 	<string name="said_exr_kind">%1$s: такой вид файла OpenEXR не читается (%2$s); сохраните его одной частью по строкам (scan lines), со сжатием ZIP или без сжатия</string>
 	<string name="said_exr_channels">Каналы в %1$s: %2$s; сохраните R, RG, RGB, RGBA или один канал, все одного типа и полного размера</string>

@@ -27,7 +27,11 @@ import java.io.OutputStream;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.graphics.BitmapEditor;
+import de.markusfisch.android.shadereditor.graphics.PictureSize;
+import de.markusfisch.android.shadereditor.graphics.ProjectPicture;
+import de.markusfisch.android.shadereditor.opengl.ExrFile;
 import de.markusfisch.android.shadereditor.opengl.ImageOrientation;
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Refusal;
 
 /**
@@ -40,7 +44,8 @@ import de.markusfisch.android.shadereditor.project.ProjectStore.Refusal;
  * any other, gets its pixels written anew, a JPEG's as a JPEG, since
  * it has lost what a PNG of several times its size would keep, any
  * other's as a PNG. One in another colour space than sRGB, as phones take
- * them, is written anew in sRGB, from Android 8. Everything here reads
+ * them, is written anew in sRGB, from Android 8. An OpenEXR file is taken
+ * as it is, whatever the wish: its numbers are exact. Everything here reads
  * files: use it off the main thread. What fails is an IOException that
  * {@link StoreProblem#said(IOException)} words.
  */
@@ -91,8 +96,10 @@ public final class Photo implements Closeable {
 	// Decoded at a time: two copies of it, 16 MB, are held for a moment.
 	private static final int PART = 1 << 21;
 	private static final int QUALITY = 95;
+	// The least pixels of the longer side of a file of numbers, seen small.
+	private static final int EXACT_SEEN = 512;
 	private static final Pattern ENDING = Pattern.compile(
-			"(?i)\\.(jpe?g|png|webp|hei[cf]|avif|gif|bmp)$");
+			"(?i)\\.(jpe?g|png|webp|hei[cf]|avif|gif|bmp|exr)$");
 	// What a camera or a picker calls a picture.
 	private static final Pattern SAYS_NOTHING = Pattern.compile("(?i)[^\\p{L}]*" +
 			"((img|image|pxl|dsc|dscn|dscf|mg|mvimg|pano|photo)" +
@@ -107,6 +114,9 @@ public final class Photo implements Closeable {
 	// Whether its colours become sRGB's.
 	private final boolean converted;
 
+	/** What holds its numbers where it is an OpenEXR file, else null. */
+	@Nullable
+	public final Format exact;
 	/** The size as it is seen. */
 	public final int width;
 	public final int height;
@@ -153,27 +163,39 @@ public final class Photo implements Closeable {
 	private Photo(File file, @Nullable String name) throws IOException {
 		this.file = file;
 		stem = stem(name);
+		byte[] bytes = bytes(file);
+		String format = FileKind.picture(bytes);
 		BitmapFactory.Options bounds = new BitmapFactory.Options();
 		bounds.inJustDecodeBounds = true;
-		BitmapFactory.decodeFile(file.getPath(), bounds);
+		if (FileKind.EXR.equals(format)) {
+			try {
+				ExrFile numbers = ExrFile.of(bytes);
+				exact = numbers.format;
+				bounds.outWidth = numbers.width;
+				bounds.outHeight = numbers.height;
+			} catch (ExrFile.Refused e) {
+				throw failed(e.said(name != null ? name : stem));
+			}
+		} else {
+			exact = null;
+			BitmapFactory.decodeFile(file.getPath(), bounds);
+		}
 		storedWidth = bounds.outWidth;
 		storedHeight = bounds.outHeight;
-		mime = bounds.outMimeType;
+		mime = exact != null ? "image/" + format : bounds.outMimeType;
 		if (storedWidth < 1 || storedHeight < 1) {
 			throw failed(Said.of(Said.Kind.NOT_AN_IMAGE,
 					name != null ? name : stem));
 		}
-		byte[] bytes = bytes(file);
-		String format = FileKind.picture(bytes);
 		jpeg = "JPEG".equals(format);
 		orientation = format != null ? ImageOrientation.of(bytes)
 				: turn(file);
 		CleanPicture clean = CleanPicture.of(bytes);
-		kept = clean != null;
+		kept = clean != null || exact != null;
 		// One channel is no colour, but a height or a mask.
 		converted = hasOtherColors(bounds) &&
 				(clean == null || !clean.gray);
-		if (kept) {
+		if (clean != null) {
 			try (OutputStream out = new FileOutputStream(file)) {
 				clean.writeTo(out, orientation);
 			}
@@ -190,6 +212,10 @@ public final class Photo implements Closeable {
 	 */
 	@NonNull
 	public Plan plan(@NonNull Wish wish, int maxTexture) {
+		if (exact != null) {
+			return new Plan(orientation, new Rect(0, 0, width, height), false,
+					width, height, false, true);
+		}
 		int turned = ImageOrientation.turned(orientation, wish.turn());
 		boolean across = wish.turn() % 180 != 0;
 		Rect cut = cut(wish.cut(), across ? height : width,
@@ -270,7 +296,7 @@ public final class Photo implements Closeable {
 		cancel.throwIfCanceled();
 		AppTextures.Placed placed = AppTextures.place(target,
 				AppTextures.FOLDER.toString(),
-				stem + (jpeg ? ".jpg" : ".png"),
+				stem + (exact != null ? ".exr" : jpeg ? ".jpg" : ".png"),
 				stem.equals("photo") ? "" : " ", made);
 		if (placed.path() == null) {
 			throw failed(placed.problem());
@@ -290,6 +316,15 @@ public final class Photo implements Closeable {
 	@NonNull
 	public Bitmap preview(@NonNull Plan plan,
 			@NonNull CancellationSignal cancel) throws IOException {
+		if (exact != null) {
+			try {
+				return ProjectPicture.of(ExrFile.of(bytes(file)),
+						PictureSize.sample(Math.max(width, height),
+								EXACT_SEEN));
+			} catch (ExrFile.Refused e) {
+				throw failed(e.said(stem));
+			}
+		}
 		return draw(plan, true, cancel);
 	}
 

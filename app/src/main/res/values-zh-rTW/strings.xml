@@ -1873,7 +1873,7 @@
 	<string name="said_song_not_smaller">無法縮小這首歌曲；請關閉其他正在播放或錄音的應用程式，然後再試一次</string>
 	<string name="said_decode_no_memory">無法解碼 %1$s，記憶體放不下</string>
 	<string name="said_decode_failed_says">無法解碼 %1$s：%2$s</string>
-	<string name="said_not_an_image">無法解碼 %1$s，它不是 PNG 或 JPEG 圖片</string>
+	<string name="said_not_an_image">無法解碼 %1$s，它不是 PNG、JPEG 或 OpenEXR 圖片</string>
 	<string name="said_exr_broken">%1$s 不是完整的 OpenEXR 檔案：它被截斷或已損毀</string>
 	<string name="said_exr_kind">%1$s 是無法讀取的 OpenEXR 檔案類型（%2$s）；請儲存為單一部分的掃描線（scan lines）格式，使用 ZIP 壓縮或不壓縮</string>
 	<string name="said_exr_channels">%1$s 的通道為 %2$s；請只儲存 R、RG、RGB、RGBA 或單一通道，類型須相同且為完整尺寸</string>

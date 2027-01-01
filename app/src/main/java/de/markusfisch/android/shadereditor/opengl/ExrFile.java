@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -79,6 +80,16 @@ public final class ExrFile {
 		} catch (RuntimeException e) {
 			// It ends, or a number in it is none that can be there.
 			throw broken();
+		}
+	}
+
+	/** Whether the file that starts so is one of whole numbers. */
+	public static boolean isWhole(@NonNull byte[] head) {
+		try {
+			return FileKind.EXR.equals(FileKind.picture(head)) &&
+					of(head).format.whole;
+		} catch (Refused e) {
+			return false;
 		}
 	}
 
@@ -248,6 +259,61 @@ public final class ExrFile {
 		}
 		out.position(0);
 		return out;
+	}
+
+	/**
+	 * Every step-th pixel as an opaque colour of 8 bits a channel, the
+	 * upper row first: from 0 to 1, and of whole numbers the lowest 8 bits,
+	 * as the passes sheet shows a pass.
+	 */
+	@NonNull
+	public int[] colors(int step) throws Refused {
+		checkBlocks();
+		int wide = Math.max(1, width / step);
+		int high = Math.max(1, height / step);
+		var colors = new int[wide * high];
+		var inflater = new Inflater();
+		try {
+			ByteBuffer block = null;
+			for (int i = 0, was = -1; i < high; ++i) {
+				int y = i * step;
+				if (y / rows != was) {
+					was = y / rows;
+					block = ByteBuffer.wrap(block(was, inflater))
+							.order(ByteOrder.LITTLE_ENDIAN);
+				}
+				for (int x = 0; x < wide; ++x) {
+					int color = 0xff000000;
+					for (int c = 0; c < places.length; ++c) {
+						int at = y % rows * row +
+								(c * width + x * step) * bytes;
+						color |= places[c] == 3 ? 0
+								: color(block, at) << 16 - 8 * places[c];
+					}
+					colors[i * wide + x] = color;
+				}
+			}
+		} finally {
+			inflater.end();
+		}
+		return colors;
+	}
+
+	private int color(@NonNull ByteBuffer block, int at) {
+		if (format.whole) {
+			return block.getInt(at) & 0xff;
+		}
+		float value;
+		if (bytes == 4) {
+			value = block.getFloat(at);
+		} else {
+			int half = block.getShort(at);
+			// What is no number, or below 0, is 0; above 1 all are 1.
+			value = half < 0 || half > 0x7c00 ? 0 : half >= 0x3c00 ? 1
+					: half < 0x400 ? half * 0x1p-24f
+					: Float.intBitsToFloat((half << 13) + (112 << 23));
+		}
+		return value > 0 ? (int) (Math.min(1, value) * 255 + .5f) : 0;
 	}
 
 	private int rowsOf(int block) {

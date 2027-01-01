@@ -246,8 +246,10 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		if (inputs.already().contains(path)) {
 			return;
 		}
+		ImageFaces.Small face = faces.get(path.toString());
 		InsertTexture.Lines lines = InsertTexture.of(inputs.text(),
-				inputs.edited().toString(), path.toString());
+				inputs.edited().toString(), path.toString())
+				.ofWhole(face != null && face.whole());
 		if (requireActivity() instanceof AddUniformActivity activity) {
 			activity.answer(new Intent().putExtra(
 					AddUniformActivity.STATEMENT, lines.statement())

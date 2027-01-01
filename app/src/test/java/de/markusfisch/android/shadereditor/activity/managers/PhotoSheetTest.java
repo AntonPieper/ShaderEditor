@@ -106,6 +106,27 @@ public class PhotoSheetTest extends DrawerOnScreen {
 	}
 
 	@Test
+	public void exactNumbersComeInWithoutACropOrASize() throws Exception {
+		byte[] file = de.markusfisch.android.shadereditor.opengl.ExrFileTest
+				.library().get("zip-uint-R");
+		open(SHADER, 4096);
+		pick(TEXTURES, "ids.exr", file);
+		shows(R.id.photo_info, "21 × 37 · OpenEXR");
+		shows(R.id.photo_name, "ids");
+		for (int id : new int[]{R.id.photo_crop, R.id.photo_kind,
+				R.id.photo_size_layout, R.id.photo_note}) {
+			assertEquals(View.GONE, find(id).getVisibility());
+		}
+		draw("exact");
+		add();
+		assertEquals("#pragma se input \"textures/ids.exr\"\n" +
+				"uniform highp usampler2D ids;\n" + SHADER, text());
+		org.junit.Assert.assertArrayEquals(file, java.nio.file.Files
+				.readAllBytes(new File(library, "textures/ids.exr").toPath()));
+		assertNothingCached();
+	}
+
+	@Test
 	public void aNameThatSaysNothingIsPhotoAndNumbered() throws Exception {
 		open("uniform float photo;\n" + SHADER, 4096);
 		pick(TEXTURES, "IMG_20261231_141500.jpg",

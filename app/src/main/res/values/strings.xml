@@ -1932,7 +1932,7 @@
 	<string name="said_song_not_smaller">The song could not be made smaller; close other apps that play or record, and try again</string>
 	<string name="said_decode_no_memory">Cannot decode %1$s, it does not fit into memory</string>
 	<string name="said_decode_failed_says">Cannot decode %1$s: %2$s</string>
-	<string name="said_not_an_image">Cannot decode %1$s, it is not a PNG or JPEG image</string>
+	<string name="said_not_an_image">Cannot decode %1$s, it is not a PNG, JPEG or OpenEXR image</string>
 	<string name="said_exr_broken">%1$s is not a whole OpenEXR file: it is cut off or damaged</string>
 	<string name="said_exr_kind">%1$s is an OpenEXR file of a kind that is not read (%2$s); save it as one part in scan lines, with ZIP or no compression</string>
 	<string name="said_exr_channels">%1$s has the channels %2$s; save it with R, RG, RGB, RGBA or a single one, all of one type and of full size</string>

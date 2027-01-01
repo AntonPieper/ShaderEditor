@@ -32,6 +32,16 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
 public final class InsertTexture {
 	/** The lines to add, and the name of the sampler they declare. */
 	public record Lines(String statement, String name) {
+		/** The same where the image holds whole numbers, if it does. */
+		public Lines ofWhole(boolean whole) {
+			return whole ? new Lines(whole(statement), name) : this;
+		}
+	}
+
+	/** The statement of an image that holds whole numbers. */
+	public static String whole(String statement) {
+		return statement.replace("\nuniform sampler2D ",
+				"\nuniform highp usampler2D ");
 	}
 
 	/**
