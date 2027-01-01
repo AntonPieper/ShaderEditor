@@ -239,10 +239,13 @@ public class AddUniformActivity extends AbstractContentActivity {
 		// Android knows no type of an OpenEXR file, so it cannot be chosen
 		// among the pictures: an entry of its own chooses among all files,
 		// with the icon of what opens. Such a file is no cubemap.
-		pickImage(pickPhotoLauncher, around ? null : new LabeledIntent(
-				new Intent(Intent.ACTION_OPEN_DOCUMENT)
-						.addCategory(Intent.CATEGORY_OPENABLE)
-						.setType("*/*"),
+		Intent all = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+				.addCategory(Intent.CATEGORY_OPENABLE)
+				.setType("*/*");
+		// The chooser of Android 6 finds no app for a LabeledIntent that
+		// names none: what it asks the system is garbled by the label.
+		all.setComponent(all.resolveActivity(getPackageManager()));
+		pickImage(pickPhotoLauncher, around ? null : new LabeledIntent(all,
 				getPackageName(), R.string.photo_exact, 0));
 	}
 

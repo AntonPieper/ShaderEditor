@@ -151,7 +151,32 @@ public class PhotoSheetTest extends DrawerOnScreen {
 			assertEquals("*/*", exact.getType());
 			assertEquals("OpenEXR", screen.getString(
 					exact.getLabelResource()));
+			// None here that could be named: the chooser looks itself.
+			assertNull(exact.getComponent());
 		}
+	}
+
+	// Else the chooser of Android 6 leaves the entry out.
+	@Test
+	public void theEntryForOpenExrNamesTheAppThatOpensIt() throws Exception {
+		open(SHADER, 4096);
+		page = screens.build(AddUniformActivity.class, request.intent)
+				.setup();
+		var files = new android.content.ComponentName("files", "files.Open");
+		var packages = Shadows.shadowOf(page.get().getPackageManager());
+		packages.addActivityIfNotPresent(files);
+		var filter = new android.content.IntentFilter(
+				Intent.ACTION_OPEN_DOCUMENT);
+		filter.addCategory(Intent.CATEGORY_DEFAULT);
+		filter.addCategory(Intent.CATEGORY_OPENABLE);
+		filter.addDataType("*/*");
+		packages.addIntentFilterForActivity(files, filter);
+		page.get().startPickPhoto(false);
+		var exact = (Intent) Shadows.shadowOf(page.get())
+				.getNextStartedActivityForResult().intent
+				.getParcelableArrayExtra(Intent.EXTRA_INITIAL_INTENTS)[0];
+		assertEquals(files, exact.getComponent());
+		assertEquals("*/*", exact.getType());
 	}
 
 	// Without highp GLSL may round what it reads.
