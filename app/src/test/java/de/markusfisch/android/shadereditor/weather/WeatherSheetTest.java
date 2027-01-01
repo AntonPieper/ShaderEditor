@@ -9,7 +9,10 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.Manifest;
 import android.app.Application;
+import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.location.LocationManager;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -106,7 +109,7 @@ public class WeatherSheetTest {
 						}
 						return known.get(name);
 					}
-				}, Runnable::run, System::currentTimeMillis);
+				}, () -> null, Runnable::run, System::currentTimeMillis);
 		ReflectionHelpers.setStaticField(WeatherKeeper.class, "keeper",
 				keeper);
 	}
@@ -331,7 +334,7 @@ public class WeatherSheetTest {
 		keeper.setTown(SPRINGE);
 		var jobs = new ArrayList<Runnable>();
 		keeper = new WeatherKeeper(new File(folder.getRoot(), "weather"),
-				null, jobs::add, System::currentTimeMillis);
+				null, null, jobs::add, System::currentTimeMillis);
 		ReflectionHelpers.setStaticField(WeatherKeeper.class, "keeper", keeper);
 		openSheet();
 		jobs.forEach(Runnable::run);
@@ -378,5 +381,74 @@ public class WeatherSheetTest {
 		assertTrue("its state is on a view TalkBack does not stop at",
 				place.isFocusable() || ViewCompat
 						.isScreenReaderFocusable(place));
+	}
+
+	private void answer(boolean allowed) {
+		var asked = shadowOf(screen.get()).getLastRequestedPermission();
+		assertEquals(List.of(Manifest.permission.ACCESS_COARSE_LOCATION),
+				List.of(asked.requestedPermissions));
+		screen.get().onRequestPermissionsResult(asked.requestCode,
+				asked.requestedPermissions, new int[]{allowed
+						? PackageManager.PERMISSION_GRANTED
+						: PackageManager.PERMISSION_DENIED});
+		idle();
+	}
+
+	@Test
+	public void refusedATownIsTheOtherWay() {
+		openSheet();
+		assertTrue(shows(R.id.weather_phone));
+		assertNull(shadowOf(screen.get()).getLastRequestedPermission());
+		view(R.id.weather_phone).performClick();
+		answer(false);
+		assertNotNull("a town is the other way", sheet());
+		assertNull(keeper.town());
+		assertEquals(app.getString(R.string.weather_phone_refused),
+				text(sheet().requireView(), R.id.weather_status));
+	}
+
+	@Test
+	public void allowedThePhonesPlaceIsSet() {
+		openSheet();
+		view(R.id.weather_phone).performClick();
+		answer(true);
+		assertNull(sheet());
+		assertTrue(keeper.town().isPhone());
+		assertEquals("This phone's place",
+				row("weather_place").getSummary().toString());
+	}
+
+	@Test
+	public void thePhonesPlaceIsMarkedWhereItIsSet() {
+		keeper.setTown(Town.PHONE);
+		openSheet();
+		assertFalse(shows(R.id.weather_place));
+		View phone = view(R.id.weather_phone);
+		assertEquals("This phone's place", text(phone, R.id.town_name));
+		assertEquals(View.VISIBLE,
+				phone.findViewById(R.id.town_set).getVisibility());
+		assertEquals("On", String.valueOf(
+				ViewCompat.getStateDescription(phone)));
+		type("S");
+		assertFalse(shows(R.id.weather_phone));
+		type("");
+		keeper.setTown(SPRINGE);
+		idle();
+		assertTrue(shows(R.id.weather_place));
+		assertEquals(View.GONE,
+				phone.findViewById(R.id.town_set).getVisibility());
+	}
+
+	// Allowed, but Location is switched off in Android.
+	@Test
+	public void withLocationOffTheSheetSaysSo() {
+		shadowOf((LocationManager) app.getSystemService(
+				Context.LOCATION_SERVICE))
+				.setLocationEnabled(false);
+		openSheet();
+		view(R.id.weather_phone).performClick();
+		answer(true);
+		assertNotNull("it closes as if all were well", sheet());
+		assertTrue(shows(R.id.weather_status));
 	}
 }

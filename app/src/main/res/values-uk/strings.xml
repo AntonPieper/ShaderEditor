@@ -211,6 +211,8 @@
 	<string name="weather_town">Місто</string>
 	<string name="weather_set_place">Задати місце</string>
 	<string name="weather_offer">Цей шейдер показує погоду</string>
+	<string name="weather_phone">Місце цього телефона</string>
+	<string name="weather_phone_refused">Android не повідомляє застосунку, де телефон. Введіть місто або ввімкніть геолокацію в налаштуваннях Android і дозвольте її застосунку</string>
 	<string name="weather_no_town">Міста з такою назвою немає</string>
 	<string name="weather_search_failed">Пошук міста не відповідає. Перевірте з’єднання</string>
 	<string name="weather_server">Сервер</string>
@@ -1977,6 +1979,7 @@
 	<string name="said_asks_vec4">#pragma se input %1$s потребує в наступному рядку uniform vec4, а не \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s — назва вбудованої uniform-змінної, назвіть цю інакше</string>
 	<string name="said_weather_no_place">Місце не задано, тому тут читається сухий, тихий день</string>
+	<string name="said_weather_no_phone">Телефон не повідомляє, де він, тому тут читається сухий, тихий день</string>
 	<string name="said_weather_no_answer">Служба погоди не відповідає, тому тут читається сухий, тихий день</string>
 	<string name="said_weather_old">Немає погоди з %1$s, тому тут читається сухий, тихий день</string>
 	<string name="said_no_sensor">Тут немає датчика %1$s: %2$s дорівнює -1</string>

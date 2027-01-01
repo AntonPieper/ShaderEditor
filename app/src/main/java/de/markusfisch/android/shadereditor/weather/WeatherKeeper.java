@@ -45,6 +45,13 @@ public final class WeatherKeeper implements Weather {
 		List<Town> towns(String name, String language) throws IOException;
 	}
 
+	/** Where the phone is. Runs on the keeper's executor. */
+	interface Phone {
+		/** Null where nobody says it. */
+		@Nullable
+		Town find();
+	}
+
 	/** The clock on the wall, in ms. */
 	interface Clock {
 		long now();
@@ -53,6 +60,7 @@ public final class WeatherKeeper implements Weather {
 	private static final long FRESH_MS = 60 * 60 * 1000L;
 	private static final long AGAIN_MS = 15 * 60 * 1000L;
 	private static final long DAY_MS = 24 * FRESH_MS;
+	private static final long READS_MS = 2 * 60 * 1000L;
 	private static final long NEVER = Long.MIN_VALUE / 2;
 
 	private static WeatherKeeper keeper;
@@ -63,6 +71,7 @@ public final class WeatherKeeper implements Weather {
 
 	private final File file;
 	private final Service service;
+	private final Phone phone;
 	private final Executor executor;
 	private final Clock clock;
 	private final Set<Runnable> watchers = new CopyOnWriteArraySet<>();
@@ -78,6 +87,11 @@ public final class WeatherKeeper implements Weather {
 	// Whether the last try had no answer.
 	private volatile boolean failed;
 	private long triedAt = NEVER;
+	// Whether the phone was last not found, and when it was looked for.
+	private volatile boolean lost;
+	private long soughtAt = NEVER;
+	// When a picture last read the weather, which it does each minute.
+	private long readAt = NEVER;
 
 	/** The app's, or none where it has no way to the network. */
 	@NonNull
@@ -101,6 +115,7 @@ public final class WeatherKeeper implements Weather {
 					new File(app.getNoBackupFilesDir(), "weather"),
 					new OpenMeteo(ShaderEditorApp.preferences::getWeatherServer,
 							root -> new Site(root, null, null, trust)),
+					new PhonePlace(app),
 					Executors.newSingleThreadExecutor(),
 					System::currentTimeMillis);
 		}
@@ -108,9 +123,11 @@ public final class WeatherKeeper implements Weather {
 	}
 
 	/** executor runs one thing after the other. */
-	WeatherKeeper(File file, Service service, Executor executor, Clock clock) {
+	WeatherKeeper(File file, Service service, Phone phone, Executor executor,
+			Clock clock) {
 		this.file = file;
 		this.service = service;
+		this.phone = phone;
 		this.executor = executor;
 		this.clock = clock;
 		executor.execute(this::load);
@@ -123,13 +140,18 @@ public final class WeatherKeeper implements Weather {
 		return now != null ? now.town : null;
 	}
 
-	/** Null turns the weather off: nothing of it stays. */
+	/** Null turns the weather off: nothing of it stays, from now on. */
 	public void setTown(@Nullable Town town) {
 		synchronized (this) {
 			chosen = true;
 			kept = town != null ? new Kept(town, 0, "", null) : null;
-			triedAt = NEVER;
-			failed = false;
+			triedAt = soughtAt = NEVER;
+			failed = lost = false;
+			if (town == null) {
+				// Not after what the executor still waits for.
+				file.delete();
+				part().delete();
+			}
 		}
 		executor.execute(this::save);
 		tell();
@@ -142,8 +164,8 @@ public final class WeatherKeeper implements Weather {
 	public void tryAgain() {
 		synchronized (this) {
 			again = true;
-			triedAt = NEVER;
-			failed = false;
+			triedAt = soughtAt = NEVER;
+			failed = lost = false;
 		}
 		tell();
 	}
@@ -164,8 +186,10 @@ public final class WeatherKeeper implements Weather {
 		var now = kept;
 		if (now == null) {
 			return read ? Said.of(Said.Kind.WEATHER_NO_PLACE) : null;
-		} else if (!failed || at(millis) != null) {
+		} else if (!failed && !lost || at(millis) != null) {
 			return null;
+		} else if (lost) {
+			return Said.of(Said.Kind.WEATHER_NO_PHONE);
 		}
 		return now.forecast == null
 				? Said.of(Said.Kind.WEATHER_NO_ANSWER)
@@ -178,7 +202,7 @@ public final class WeatherKeeper implements Weather {
 	@Override
 	public Place place() {
 		var town = town();
-		return town != null
+		return town != null && town.isKnown()
 				? new Place((float) town.latitude(), (float) town.longitude())
 				: null;
 	}
@@ -202,22 +226,36 @@ public final class WeatherKeeper implements Weather {
 	}
 
 	@Override
-	public void wanted(long millis) {
+	public void wanted(long millis, boolean weather) {
 		Town town;
+		boolean due;
 		synchronized (this) {
-			// A clock that was set back makes neither of the two last.
-			if (kept == null || asking ||
-					Math.abs(millis - triedAt) < AGAIN_MS ||
-					!again && kept.forecast != null &&
-							Math.abs(millis - kept.at) < FRESH_MS) {
+			if (weather) {
+				readAt = millis;
+			}
+			if (kept == null || asking) {
+				return;
+			}
+			town = kept.town;
+			// A clock that was set back makes none of the three last.
+			due = weather && Math.abs(millis - triedAt) >= AGAIN_MS &&
+					(again || kept.forecast == null ||
+							Math.abs(millis - kept.at) >= FRESH_MS);
+			// Where the weather is read too, the phone is looked for with it.
+			if (!due && !(town.isPhone() &&
+					Math.abs(millis - readAt) >= READS_MS &&
+					Math.abs(millis - soughtAt) >=
+					(lost || !town.isKnown() ? AGAIN_MS : FRESH_MS))) {
 				return;
 			}
 			asking = true;
-			again = false;
-			triedAt = millis;
-			town = kept.town;
+			soughtAt = millis;
+			if (due) {
+				again = false;
+				triedAt = millis;
+			}
 		}
-		executor.execute(() -> ask(town));
+		executor.execute(() -> ask(town, due));
 	}
 
 	@NonNull
@@ -229,11 +267,25 @@ public final class WeatherKeeper implements Weather {
 		return () -> watchers.remove(watcher);
 	}
 
-	private void ask(Town town) {
+	// Whether the choice is the one that was asked for.
+	private boolean isStill(Town asked) {
+		var town = town();
+		return asked.equals(town) ||
+				town != null && town.isPhone() && asked.isPhone();
+	}
+
+	// For the weather, or only for where the phone is. Where nobody says
+	// that, the last weather goes on.
+	private void ask(Town asked, boolean weather) {
+		Town town = asked;
 		Kept answer = null;
 		try {
 			// Turned off or moved while this waited, the place stays here.
-			if (town.equals(town())) {
+			if (isStill(asked) && asked.isPhone()) {
+				town = phone.find();
+			}
+			// Looking takes a while.
+			if (weather && town != null && isStill(asked)) {
 				String text = service.forecast(town);
 				var forecast = Forecast.of(text);
 				if (!forecast.isWhole()) {
@@ -244,17 +296,27 @@ public final class WeatherKeeper implements Weather {
 		} catch (IOException e) {
 			// The last answer goes on.
 		} finally {
-			boolean still;
+			boolean changed;
 			synchronized (this) {
 				asking = false;
-				still = kept != null && kept.town.equals(town);
-				if (still && answer != null) {
-					kept = answer;
+				var was = kept;
+				if (isStill(asked)) {
+					lost = town == null;
+					if (answer != null) {
+						kept = answer;
+					} else if (town != null && !town.equals(was.town)) {
+						// The weather of where it was goes on until the next.
+						kept = new Kept(town, was.at, was.text, was.forecast);
+						again = true;
+					}
+					if (weather) {
+						failed = answer == null;
+						again |= failed;
+					}
 				}
-				failed = still && answer == null;
-				again |= failed;
+				changed = kept != was;
 			}
-			if (still && answer != null) {
+			if (changed) {
 				save();
 			}
 			// Also who waits for the weather of another place set meanwhile.
@@ -301,24 +363,43 @@ public final class WeatherKeeper implements Weather {
 		}
 	}
 
-	// On the executor. What cannot be written is asked for again.
+	// What is written, until it is whole.
+	private File part() {
+		return new File(file.getPath() + ".tmp");
+	}
+
+	// On the executor. What cannot be written is asked for again. Turned
+	// off meanwhile, neither of the two files is there afterwards.
 	private void save() {
-		var now = kept;
-		if (now == null) {
-			file.delete();
-			return;
+		Kept now;
+		var part = part();
+		FileOutputStream opened;
+		synchronized (this) {
+			now = kept;
+			if (now == null) {
+				return;
+			}
+			try {
+				opened = new FileOutputStream(part);
+			} catch (IOException e) {
+				return;
+			}
 		}
 		var town = now.town;
-		var whole = new File(file.getPath() + ".tmp");
-		try (var out = new FileOutputStream(whole)) {
+		boolean whole = true;
+		try (var out = opened) {
 			out.write((town.name() + "\n" + town.region() + "\n" +
 					town.latitude() + "\n" + town.longitude() + "\n" +
 					now.at + "\n" + now.text)
 					.getBytes(StandardCharsets.UTF_8));
 		} catch (IOException e) {
-			whole.delete();
-			return;
+			whole = false;
 		}
-		whole.renameTo(file);
+		synchronized (this) {
+			// Another choice is saved next.
+			if (!whole || kept != now || !part.renameTo(file)) {
+				part.delete();
+			}
+		}
 	}
 }
