@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
@@ -135,6 +137,18 @@ public interface ProjectFiles {
 	 */
 	default String digest(ProjectPath path) {
 		return read(path) instanceof Content file ? file.revision() : null;
+	}
+
+	/**
+	 * Write the file at path to out. A store that reads a stream never holds
+	 * all of it.
+	 */
+	default void copy(ProjectPath path, OutputStream out) throws IOException {
+		if (!(read(path) instanceof Content file)) {
+			throw new StoreProblem(ProjectStore.Refusal.FAILED,
+					Said.Kind.NOT_READ, path.toString());
+		}
+		out.write(file.bytes());
 	}
 
 	/** The file text is saved as; its lines are shared. */

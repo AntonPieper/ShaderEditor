@@ -147,6 +147,29 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		}
 	}
 
+	@Override
+	public void copy(ProjectPath path, OutputStream out) throws IOException {
+		File file = find(path);
+		if (file == null) {
+			throw new StoreProblem(Refusal.ABSENT, Said.Kind.NOTHING_THERE,
+					path.toString());
+		}
+		copy(file, out);
+	}
+
+	static void copy(File file, OutputStream out) throws IOException {
+		try (InputStream in = new FileInputStream(file)) {
+			copy(in, out);
+		}
+	}
+
+	static void copy(InputStream in, OutputStream out) throws IOException {
+		byte[] buffer = new byte[8192];
+		for (int n; (n = in.read(buffer)) > -1; ) {
+			out.write(buffer, 0, n);
+		}
+	}
+
 	static byte[] head(InputStream in, int count) throws IOException {
 		byte[] head = new byte[count];
 		int total = 0;

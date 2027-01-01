@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.List;
 
 /**
@@ -43,6 +44,11 @@ public interface DocumentResolver {
 	/** The {@link ProjectFiles#revision} of what it holds, of any size. */
 	default String revision(String id) throws IOException {
 		return ProjectFiles.revision(read(id));
+	}
+
+	/** All of it to out, of any size. */
+	default void copy(String id, OutputStream out) throws IOException {
+		out.write(read(id));
 	}
 
 	default byte[] head(String id, int count) throws IOException {

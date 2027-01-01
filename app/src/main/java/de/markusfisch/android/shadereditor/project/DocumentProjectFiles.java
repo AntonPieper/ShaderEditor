@@ -130,7 +130,7 @@ public final class DocumentProjectFiles implements ProjectStore {
 						? Said.Kind.FILE_EXISTS
 						: Said.Kind.FILE_CHANGED));
 			}
-			SafProjectFiles.write(resolver, id, bytes, LOST);
+			SafProjectFiles.write(resolver, id, out -> out.write(bytes), LOST);
 			return new Done(ProjectFiles.revision(bytes));
 		} catch (IOException | RuntimeException e) {
 			return SafProjectFiles.refused(e, LOST);
