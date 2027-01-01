@@ -13,18 +13,12 @@ import java.util.Map;
 // battery said in between.
 final class LivePicture {
 	// One that is drawn again, or with part below 1 one that nobody saw, that
-	// far on the way to next from before. That is next too, but earlier. The
-	// first of a film is one from itself, to begin with, and nothing of it
-	// stays either.
+	// far on the way to next from before. That is next too, but earlier.
 	record Again(@NonNull LivePicture before, @NonNull LivePicture next,
 			float part) {
 		long nanos() {
 			return before.nanos + Math.round(
 					(next.nanos - before.nanos) * (double) part);
-		}
-
-		boolean stays() {
-			return !isBetween() && before != next;
 		}
 
 		boolean isBetween() {

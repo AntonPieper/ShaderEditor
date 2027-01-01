@@ -61,6 +61,7 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		SHADER
 	}
 
+	public static final long LONGEST = FilmTimes.LONGEST;
 	private static final String AVC = MediaFormat.MIMETYPE_VIDEO_AVC;
 	private static final String AAC = MediaFormat.MIMETYPE_AUDIO_AAC;
 	private static final int SOUND_BITS = 192000;
@@ -89,6 +90,9 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	private final long whole;
 	private final Runnable end;
 	private final Listener listener;
+	// Before open(): the film whose sound this has too, as it is there.
+	@Nullable
+	File soundOf;
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final HandlerThread thread = new HandlerThread("Film");
 	private final Handler handler;
@@ -557,7 +561,7 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 			}
 			track.index = muxer.addTrack(format);
 			if (video.index >= 0 && (audio == null || audio.index >= 0)) {
-				muxer.start();
+				startMuxer();
 				muxing = true;
 				drain(video);
 				if (audio != null) {
@@ -570,6 +574,37 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		public void onError(@NonNull MediaCodec codec,
 				@NonNull MediaCodec.CodecException e) {
 			finish(true);
+		}
+	}
+
+	private void startMuxer() {
+		var from = new MediaExtractor();
+		try {
+			if (soundOf != null) {
+				from.setDataSource(soundOf.getPath());
+			}
+			int to = -1;
+			for (int i = 0; soundOf != null && i < from.getTrackCount(); ++i) {
+				var format = from.getTrackFormat(i);
+				if (AAC.equals(format.getString(MediaFormat.KEY_MIME))) {
+					from.selectTrack(i);
+					to = muxer.addTrack(format);
+				}
+			}
+			muxer.start();
+			var bytes = ByteBuffer.allocate(1 << 16);
+			var info = new MediaCodec.BufferInfo();
+			for (int size; to >= 0 &&
+					(size = from.readSampleData(bytes, 0)) >= 0; ) {
+				info.set(0, size, from.getSampleTime(),
+						MediaCodec.BUFFER_FLAG_KEY_FRAME);
+				muxer.writeSampleData(to, bytes, info);
+				from.advance();
+			}
+		} catch (IOException e) {
+			throw new IllegalStateException(e);
+		} finally {
+			from.release();
 		}
 	}
 

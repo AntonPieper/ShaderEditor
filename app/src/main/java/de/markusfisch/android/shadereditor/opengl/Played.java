@@ -10,7 +10,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.hardware.InputLog;
 
 /**
- * A shader as it was after one picture, what each picture after it was drawn
+ * A shader as it was before one picture, what that and each after it was drawn
  * with, and all that came in meanwhile, each thing at its own time: for an
  * ExactRun that draws the same pictures again, and others between two that
  * are far apart. In memory alone. See ShaderEngine.play().
@@ -22,8 +22,9 @@ public final class Played {
 	@NonNull
 	final InputLog log;
 	private final EngineHost host;
-	// The first is the one it begins behind. Guarded by this.
+	// Guarded by this.
 	private final List<LivePicture> pictures = new ArrayList<>();
+	private boolean cut;
 	// By the clock on the wall, less that of the pictures.
 	private volatile long wall;
 	@Nullable
@@ -73,11 +74,10 @@ public final class Played {
 	@Nullable
 	synchronized LivePicture picture(@NonNull FrameInputs frame, long nanos,
 			boolean goesOn) {
-		if (!goesOn && !pictures.isEmpty()) {
-			log.end();
-			return null;
+		if (!goesOn) {
+			cut();
 		}
-		return log.holds(nanos) ? new LivePicture(frame, nanos) : null;
+		return goesOn && log.holds(nanos) ? new LivePicture(frame, nanos) : null;
 	}
 
 	// Once it was drawn.
@@ -87,13 +87,30 @@ public final class Played {
 		}
 	}
 
+	// Any thread. Here it ends, though the shader goes on otherwise.
+	synchronized void cut() {
+		cut = true;
+		log.end();
+	}
+
+	/**
+	 * Any thread, once it ended. Whether there is a gap: again() has one
+	 * between two that one saw, from 1.5 / fps s on (50 ms at 30). Else the
+	 * film of the screen is the film; also where this is not all one saw (a
+	 * new shader, a Restart, a control moved), and where ShaderEngine.play()
+	 * gives none: with world=, count= or the camera.
+	 */
+	public synchronized boolean lacks(int fps) {
+		return !cut && again(fps).size() > pictures.size() + 1;
+	}
+
 	/** Any thread. Ends it: how many pictures its film has, see again(). */
 	public int pictures(int fps) {
 		log.end();
 		return Math.max(0, again(fps).size() - 1);
 	}
 
-	// The one it begins behind, then each that one saw, at its time, and
+	// One to begin with, of which nothing stays, then each that one saw, at its time, and
 	// before it as many others, evenly, as fps a second lack there.
 	@NonNull
 	synchronized List<LivePicture.Again> again(int fps) {
@@ -101,6 +118,9 @@ public final class Played {
 		for (int i = 0; i < pictures.size(); ++i) {
 			var next = pictures.get(i);
 			var before = pictures.get(Math.max(0, i - 1));
+			if (i == 0) {
+				all.add(new LivePicture.Again(next, next, 0));
+			}
 			int parts = (int) Math.max(1, Math.round(
 					(next.nanos - before.nanos) * (double) fps / 1e9));
 			for (int p = 1; p <= parts; ++p) {

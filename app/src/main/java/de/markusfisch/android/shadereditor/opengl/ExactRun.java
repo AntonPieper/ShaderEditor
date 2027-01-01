@@ -80,7 +80,7 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 	private Played played;
 	@Nullable
 	private InputLog.Replay replay;
-	// Of what was played: the picture before the first, then each.
+	// As Played.again().
 	@NonNull
 	private List<LivePicture.Again> again = List.of();
 	// Since the first picture.

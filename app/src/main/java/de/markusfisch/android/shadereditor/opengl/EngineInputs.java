@@ -581,7 +581,6 @@ final class EngineInputs {
 			next.places = places;
 			next.placed.set(in.placed);
 			in.scale(next, (int) next.width, (int) next.height);
-			in.timeDelta = what.stays() ? in.timeDelta : 0;
 			return in;
 		}
 		var before = what.before().in;

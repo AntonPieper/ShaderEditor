@@ -7,6 +7,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
+import java.io.File;
+
 import de.markusfisch.android.shadereditor.opengl.EngineHost;
 import de.markusfisch.android.shadereditor.opengl.ExactRun;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
@@ -43,18 +45,20 @@ public final class ExactFilm {
 	 * @param all    how many pictures it has
 	 * @param rate   of its sound, 0 for none
 	 * @param shader see ShaderEngine.again()
+	 * @param sound  the film that has its sound, null to make it
 	 */
 	@Nullable
 	public static ExactRun start(@NonNull EngineHost host,
 			@NonNull String name, @NonNull ExactRun run, int all, int width,
 			int height, int rate, @NonNull Consumer<ShaderEngine> shader,
-			@NonNull Listener listener) {
-		var film = Film.of(width, height, rate, run.fps(),
+			@Nullable File sound, @NonNull Listener listener) {
+		var film = Film.of(width, height, sound != null ? 0 : rate, run.fps(),
 				run.lasts(all), host.context(), name, run::end,
 				listener);
 		if (film == null) {
 			return null;
 		}
+		film.soundOf = sound;
 		var main = new Handler(Looper.getMainLooper());
 		film.open(() -> new Thread(() -> {
 			ExactRun.End end;

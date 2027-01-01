@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -33,6 +34,7 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -478,6 +480,58 @@ public class WarmUpThreadsTest {
 			draws();
 			assertEquals(1, ended.times);
 		}
+	}
+
+	// fps 0: no gap is one.
+	@Test
+	public void aFilmWithoutAGapIsTheOneOfTheScreen() throws IOException {
+		endsWithTheFilmOfTheScreen(0);
+	}
+
+	// Here as there is no context to draw it in.
+	@Test
+	public void whereTheSmoothFilmFailsTheOneOfTheScreenStays()
+			throws IOException {
+		endsWithTheFilmOfTheScreen(10000);
+	}
+
+	private void endsWithTheFilmOfTheScreen(int fps) throws IOException {
+		plays();
+		Encoders.onAsked = () -> {
+		};
+		Encoders.all = new MediaCodecInfo[]{avc()};
+		view.layout(0, 0, 320, 640);
+		var ended = new Ended();
+		assertTrue(view.startSmoothFilm("film", fps, ended));
+		Film film = ReflectionHelpers.getField(view, "film");
+		AtomicReference<Played> its = ReflectionHelpers.getField(view,
+				"played");
+		onMain("it plays", () -> its.get() != null &&
+				its.get().again(10000).size() > 10);
+		var played = its.get();
+		assertEquals(fps > 0, played.lacks(fps));
+		// Only the test says how that one ends, whose encoder is none here.
+		ReflectionHelpers.setField(film, "over", true);
+		view.endFilm();
+		var ending = new CountDownLatch(1);
+		view.queueEvent(ending::countDown);
+		until("nothing is written down", () -> ending.getCount() == 0);
+		var whole = new File(RuntimeEnvironment.getApplication()
+				.getFilesDir(), "whole/film.mp4");
+		assertTrue(whole.getParentFile().mkdirs());
+		Files.write(whole.toPath(), new byte[]{1, 2, 3});
+		Film.Listener listener = ReflectionHelpers.getField(film, "listener");
+		listener.onEnded(whole, null);
+		// At once without a gap.
+		assertEquals(fps > 0 ? 0 : 1, ended.times);
+		onMain("it ends", () -> ended.times > 0);
+		assertEquals(whole, ended.film);
+		assertNull(ended.problem);
+		assertArrayEquals(new byte[]{1, 2, 3},
+				Files.readAllBytes(whole.toPath()));
+		assertTrue(isForgotten(played));
+		draws();
+		assertEquals(1, ended.times);
 	}
 
 	private static MediaCodecInfo avc() {

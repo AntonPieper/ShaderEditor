@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -94,7 +95,7 @@ public class PlayedTest extends StateFixture {
 
 	private final Painter screen = new Painter();
 	private Painter films = new Painter();
-	// Of each picture one saw after the first: when, what, and its draws.
+	// Of each picture one saw: when, what, and its draws.
 	private final List<Long> times = new ArrayList<>();
 	private final List<Long> saw = new ArrayList<>();
 	private final List<Map<String, String>> live = new ArrayList<>();
@@ -127,8 +128,12 @@ public class PlayedTest extends StateFixture {
 			now += SECOND / 4;
 		}
 		from = now;
+		screen.draws.clear();
 		played = engine.play(longest);
 		assertNotNull(played);
+		times.add(0L);
+		saw.add(screen.shown);
+		live.add(uniforms(screen));
 		for (int lasts : lasting) {
 			long begins = now;
 			for (long ms = 1; ms <= lasts; ++ms) {
@@ -162,14 +167,13 @@ public class PlayedTest extends StateFixture {
 		said.clear();
 		films.draws.clear();
 		int all = played.pictures(fps);
-		long first = played.again(fps).get(1).nanos() - from;
 		var run = new ExactRun(host(), played, fps);
 		var engine = new ShaderEngine(run, films);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
 		var end = run.run(engine, all, (number, nanos) -> {
-			filmed.put(first + nanos, films.shown);
-			said.put(first + nanos, uniforms(films));
+			filmed.put(nanos, films.shown);
+			said.put(nanos, uniforms(films));
 			seen.run();
 			films.draws.clear();
 			return true;
@@ -409,15 +413,15 @@ public class PlayedTest extends StateFixture {
 						1e-4);
 			}
 			// It took as long as since the one saw before it.
-			assertEquals(saw + 3 + 1, of(is, "frame")[0], 0);
-			long since = picture.getKey() - (saw == 0 ? 0
-					: times.get(saw - 1));
+			assertEquals(saw + 3, of(is, "frame")[0], 0);
+			long since = saw == 0 ? SECOND / 4
+					: picture.getKey() - times.get(saw - 1);
 			assertEquals(since / 1e9, of(is, "timeDelta")[0], 1e-4);
 			saw += times.contains(picture.getKey()) ? 1 : 0;
 			before = time;
 			last = picture.getKey();
 		}
-		assertEquals(9 + 9 + 12, said.size());
+		assertEquals(1 + 9 + 9 + 12, said.size());
 	}
 
 	// What comes late, or hangs on what the GPU said some frames before, is
@@ -482,6 +486,38 @@ public class PlayedTest extends StateFixture {
 		assertEquals(0, rows());
 		assertNull(played.shader);
 		assertEquals(0, played.pictures(FPS));
+	}
+
+	// Then the film of the screen has all one saw.
+	@Test
+	public void withoutAGapNothingLacks() {
+		play(touched(), NOTHING, 33, 17, 49, 33);
+		assertFalse(played.lacks(FPS));
+		// More than was filmed.
+		assertTrue(played.lacks(60));
+		for (int i = 0; i < 2; ++i) {
+			times.clear();
+			play(touched(), NOTHING, 33, 51, 33);
+			assertTrue(played.lacks(FPS));
+		}
+	}
+
+	// It would not be all of what one saw, or not as one saw it.
+	@Test
+	public void onePlayedOtherwiseFromSomewhereOnLacksNothing() {
+		for (Runnable other : List.<Runnable>of(
+				() -> engine.restart(false, false),
+				() -> engine.applyTuning(),
+				() -> engine.setPlan(touched(), 1f, "main.frag", null))) {
+			play(touched(), ms -> {
+				if (ms == 700) {
+					other.run();
+				}
+			}, 300, 300, 300, 300);
+			assertFalse(played.lacks(FPS));
+		}
+		play(touched(), NOTHING, 300, 300);
+		assertTrue(played.lacks(FPS));
 	}
 
 	// A new shader, or a Restart: the film is of what was before.
@@ -577,7 +613,7 @@ public class PlayedTest extends StateFixture {
 				assertEquals(live.get(k).get(name),
 						said.get(times.get(k)).get(name));
 			}
-			assertEquals(320 * 48,
+			assertEquals(k == 0 ? 0 : 320 * 48,
 					of(live.get(k), "playbackSampleCount")[0], 768);
 		}
 		for (var picture : said.entrySet()) {

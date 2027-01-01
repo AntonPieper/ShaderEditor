@@ -368,6 +368,13 @@ public class ShaderView extends GLSurfaceView {
 	 */
 	public boolean startFilm(@NonNull String name,
 			@NonNull Film.Listener listener) {
+		return startFilm(name, listener, () -> {
+		});
+	}
+
+	// begun: on the GL thread, before its first picture.
+	private boolean startFilm(@NonNull String name,
+			@NonNull Film.Listener listener, @NonNull Runnable begun) {
 		if (film != null || !surface || engine.glesVersion() < 3) {
 			return false;
 		}
@@ -385,6 +392,7 @@ public class ShaderView extends GLSurfaceView {
 		film.open(() -> queueEvent(() -> {
 			if (film.begin()) {
 				engine.setFrameTaker(film);
+				begun.run();
 				requestRender();
 			}
 		}));
@@ -419,8 +427,65 @@ public class ShaderView extends GLSurfaceView {
 			if (film.wantsLast(now)) {
 				engine.drawFrame();
 			}
+			engine.stopPlaying();
 			film.end(now);
 		});
+	}
+
+	/**
+	 * As startFilm(), until endFilm(); then, where Played.lacks() pictures at
+	 * fps a second, draw it with those between, as startExactFilm() does,
+	 * and with the same sound. The listener gets the one or the other, once:
+	 * the first also where the second is given up or fails.
+	 */
+	public boolean startSmoothFilm(@NonNull String name, int fps,
+			@NonNull ExactFilm.Listener listener) {
+		var mine = new Played[1];
+		return startFilm(name, new ExactFilm.Listener() {
+			// The first, while the second is drawn.
+			private File whole;
+
+			@Override
+			public void onPicture(int drawn, int all) {
+				listener.onPicture(drawn, all);
+			}
+
+			@Override
+			public void onBegun() {
+				if (whole == null) {
+					listener.onBegun();
+				}
+			}
+
+			@Override
+			public void onEnded(@Nullable File film,
+					@Nullable Film.Problem problem) {
+				var its = mine[0];
+				// Else it was dropped, or this is the second.
+				if (its != null && played.compareAndSet(its, null)) {
+					whole = film;
+					if (film != null && its.lacks(fps) && film(name,
+							new ExactRun(host, its, fps), its.pictures(fps),
+							engine -> {
+							}, its::forget, film, this)) {
+						return;
+					}
+					its.forget();
+				} else if (whole != null && film != null) {
+					whole.delete();
+					whole.getParentFile().delete();
+				}
+				listener.onEnded(film != null ? film : whole,
+						whole != null ? null : problem);
+			}
+		}, () -> setPlayed(mine[0] = engine.play(Film.LONGEST)));
+	}
+
+	private void setPlayed(@Nullable Played its) {
+		var old = played.getAndSet(its);
+		if (old != null) {
+			old.forget();
+		}
 	}
 
 	/**
@@ -435,7 +500,7 @@ public class ShaderView extends GLSurfaceView {
 		return shader != null && film(name, new ExactRun(host, shot.start(),
 				shot.fps(), shot.day()), shot.seconds() * shot.fps(), shader,
 				() -> {
-				}, listener);
+				}, null, listener);
 	}
 
 	/**
@@ -451,7 +516,7 @@ public class ShaderView extends GLSurfaceView {
 		boolean runs = surface && resumed;
 		queueEvent(() -> {
 			var its = runs ? engine.play(seconds * 1000000000L) : null;
-			played.set(its);
+			setPlayed(its);
 			main.post(() -> begun.accept(its != null));
 		});
 	}
@@ -460,12 +525,7 @@ public class ShaderView extends GLSurfaceView {
 	public void dropPlay() {
 		engine.stopPlaying();
 		// Behind one that only begins.
-		queueEvent(() -> {
-			var its = played.getAndSet(null);
-			if (its != null) {
-				its.forget();
-			}
-		});
+		queueEvent(() -> setPlayed(null));
 	}
 
 	/**
@@ -482,7 +542,7 @@ public class ShaderView extends GLSurfaceView {
 		int all = its.pictures(fps);
 		if (all > 0 && film(name, new ExactRun(host, its, fps), all,
 				engine -> {
-				}, its::forget, listener)) {
+				}, its::forget, null, listener)) {
 			return true;
 		}
 		its.forget();
@@ -492,7 +552,7 @@ public class ShaderView extends GLSurfaceView {
 	// over: run as the film is whole or given up, not where this is false.
 	private boolean film(@NonNull String name, @NonNull ExactRun run, int all,
 			@NonNull Consumer<ShaderEngine> shader, @NonNull Runnable over,
-			@NonNull ExactFilm.Listener listener) {
+			@Nullable File sound, @NonNull ExactFilm.Listener listener) {
 		if (film != null || exact != null || !surface || !resumed ||
 				engine.glesVersion() < 3) {
 			return false;
@@ -505,7 +565,7 @@ public class ShaderView extends GLSurfaceView {
 		letGo();
 		var its = new ExactRun[1];
 		exact = its[0] = ExactFilm.start(host, name, run, all, getWidth(),
-				getHeight(), rate, shader,
+				getHeight(), rate, shader, sound,
 				new ExactFilm.Listener() {
 			@Override
 			public void onPicture(int drawn, int all) {
