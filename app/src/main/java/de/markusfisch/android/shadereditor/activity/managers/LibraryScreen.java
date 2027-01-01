@@ -1313,14 +1313,25 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public boolean toFileBefore() {
-		ProjectFile file = files.file();
-		ProjectPath before = file != null && file == open
-				? file.getProject().before(file.getPath())
-				: null;
+		ProjectPath before = before();
 		if (before != null) {
 			files.switchTo(before);
 		}
 		return before != null;
+	}
+
+	@Override
+	public String fileBefore() {
+		ProjectPath before = before();
+		return before != null ? before.getFileName() : null;
+	}
+
+	@Nullable
+	private ProjectPath before() {
+		ProjectFile file = files.file();
+		return file != null && file == open
+				? file.getProject().before(file.getPath())
+				: null;
 	}
 
 	@Override

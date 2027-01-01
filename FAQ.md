@@ -323,6 +323,32 @@ If pasted code contains `mainImage()`, ShaderEditor automatically converts commo
 
 A wrapper `main()` is generated automatically.
 
+## Which keys does the editor know?
+
+With a hardware keyboard, on Android 7 and later, **Meta+/** shows the keys that
+work right now.
+
+| Key | Does |
+|---|---|
+| Ctrl+S | Save |
+| Ctrl+Tab | Back to the file looked at before |
+| Ctrl+F | Find |
+| Ctrl+H | Replace |
+| Ctrl+G | Go to a name or line |
+| Ctrl+Z | Undo |
+| Ctrl+Shift+Z, Ctrl+Y | Redo |
+| Ctrl+/ | Comment out or in |
+| Alt+Up, Alt+Down | Move lines up or down |
+| F12 | Definition of the name at the caret |
+| Shift+F12 | Uses of the name at the caret |
+| F2 | Rename the name at the caret |
+| Ctrl+Q | Look up the word at the caret |
+| Alt+Left | Back to where the last jump came from |
+| Alt+Enter | The first fix of the caret's line |
+
+Where your shaders are not files, there are only Ctrl+S, Ctrl+Z, Redo, Ctrl+Q
+and Alt+Enter.
+
 ## How do I import or export shaders?
 
 Use **Settings → Import/Export Database** to back up and restore entire shader collection, including textures.

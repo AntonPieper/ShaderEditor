@@ -1193,6 +1193,12 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		return codeShown.shown();
 	}
 
+	/** The view of the code, in sight or not; null before there is one. */
+	@Nullable
+	public CodeView codeView() {
+		return editor != null ? editor.getView() : null;
+	}
+
 	/** Whether nothing is open, so that no picture runs behind. */
 	public boolean isCovered() {
 		return codeShown.covered();
