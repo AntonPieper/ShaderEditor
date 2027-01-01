@@ -44,6 +44,9 @@ final class FrameRateReport {
 	private long frames;
 	private long next;
 	private int told;
+	// Where the two seconds began that steady() is of.
+	private long[] since;
+	private float steady;
 
 	void setRefreshRate(float refreshRate) {
 		this.refreshRate = refreshRate;
@@ -58,6 +61,13 @@ final class FrameRateReport {
 		told = NOTHING;
 	}
 
+	// Once after every two seconds: the rate of all their frames; else 0.
+	float steady() {
+		float rate = steady;
+		steady = 0;
+		return rate;
+	}
+
 	// A frame drawn while playing.
 	int frame(long now) {
 		if (!warm) {
@@ -66,9 +76,14 @@ final class FrameRateReport {
 		}
 		++frames;
 		if (marks.isEmpty()) {
-			marks.add(new long[]{now, frames});
+			since = new long[]{now, frames};
+			marks.add(since);
 			next = now + TELL_EVERY_NS;
 			return NOTHING;
+		}
+		if (now - since[0] >= 2 * OVER_NS) {
+			steady = (frames - since[1]) * NS_PER_SECOND / (now - since[0]);
+			since = new long[]{now, frames};
 		}
 		if (now <= next) {
 			return NOTHING;

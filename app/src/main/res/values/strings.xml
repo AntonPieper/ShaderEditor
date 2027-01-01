@@ -51,7 +51,7 @@
 	<string name="ran_hours">%d\u00a0h</string>
 	<string name="ran_minutes">%d\u00a0min</string>
 	<string name="save_battery">Save battery</string>
-	<string name="save_battery_summary">Stop on low battery or Battery Saver</string>
+	<string name="save_battery_summary">Draw only a third of the frames on low battery or in Battery Saver</string>
 	<string name="screensaver">Screensaver</string>
 	<string name="same_as_wallpaper">Always same as wallpaper</string>
 	<string name="same_as_wallpaper_named">Same as wallpaper: %s</string>

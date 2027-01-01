@@ -58,6 +58,7 @@ import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
+import de.markusfisch.android.shadereditor.receiver.LowPower;
 
 public class ShaderView extends GLSurfaceView {
 	// Diagnostics at the lines of the stored text, not the converted one.
@@ -99,6 +100,8 @@ public class ShaderView extends GLSurfaceView {
 	// What shaders set as text, and plans set without a picture, are
 	// revisions of: one that fails keeps what is shown.
 	public static final Object ONE_PICTURE = new Object();
+	// Of two seconds each, so that a few stalls are none of its own.
+	private static final int MISSES = 5;
 	private static final ExecutorService PREPARER =
 			Executors.newSingleThreadExecutor(runnable -> {
 				var thread = new Thread(runnable, "ShaderPreparer");
@@ -143,6 +146,16 @@ public class ShaderView extends GLSurfaceView {
 	private int fileLimit;
 	// What the host allows at most, 0 for any.
 	private int mostFrames;
+	private boolean saves;
+	// Frames a second of what moves while nothing is saved, 0 for unknown,
+	// and what the limit is a third of. Unknown, that is set once while it
+	// saves: the quickest of MISSES rates in a row that missed the limit.
+	private float full;
+	private float reached;
+	private int misses;
+	private float quickest;
+	// What all that came to, and the engine was told.
+	private int limit;
 	// Whether frames come only when one is due (ShaderEngine.Pacer).
 	private boolean rests;
 	// When the next frame of the limit is due.
@@ -180,11 +193,13 @@ public class ShaderView extends GLSurfaceView {
 	private final Choreographer.FrameCallback pace = frameTimeNanos -> {
 		if (pacing) {
 			requestRender();
-			due = Pace.next(due, frameTimeNanos, limit());
+			due = Pace.next(due, frameTimeNanos, limit);
 			if (rests) {
 				pacing = false;
 			} else {
 				schedulePace();
+				// The screen's own rate may be another now.
+				limitChanged();
 			}
 		}
 	};
@@ -321,7 +336,8 @@ public class ShaderView extends GLSurfaceView {
 		engine.onHidden();
 		resumed = false;
 		endStill();
-		applyRenderMode();
+		// In sight again it may run as before.
+		setReached(full);
 	}
 
 	@Override
@@ -423,7 +439,7 @@ public class ShaderView extends GLSurfaceView {
 		engine.setSoundTap(null);
 		queueEvent(() -> {
 			engine.setFrameTaker(null);
-			long now = System.nanoTime();
+			long now = now();
 			if (film.wantsLast(now)) {
 				engine.drawFrame();
 			}
@@ -666,26 +682,47 @@ public class ShaderView extends GLSurfaceView {
 
 	/** Never draw more frames a second than most, whatever is chosen. */
 	public void setMostFrames(int most) {
-		int before = limit();
 		mostFrames = most;
-		limitChanged(before);
+		limitChanged();
+	}
+
+	/**
+	 * To save power, draw a third of the frames a second that are drawn else
+	 * while the picture moves. One that rests goes on as ever.
+	 */
+	public void setSaves(boolean saves) {
+		this.saves = saves;
+		engine.setSaves(saves);
+		if (saves) {
+			limitChanged();
+		} else {
+			setReached(full);
+		}
+	}
+
+	/** What is set next ran so many frames a second before, 0 for unknown. */
+	public void setReached(float perSecond) {
+		full = reached = perSecond;
+		misses = 0;
+		limitChanged();
 	}
 
 	private void setPace(int user, int file, boolean rests) {
-		int before = limit();
 		frameRateLimit = user;
 		fileLimit = file;
 		this.rests = rests;
-		limitChanged(before);
+		limitChanged();
 	}
 
-	private void limitChanged(int before) {
-		if (limit() != before) {
+	private void limitChanged() {
+		int now = limit();
+		if (now != limit) {
+			limit = now;
 			// The rate it tells was of the limit before.
-			engine.paceChanged(limit());
+			engine.paceChanged(limit);
 			// Paced again from now: the frame that waits may be far away.
 			stopPacing();
-			due = System.nanoTime();
+			due = now();
 			// The frame that waited may have been for a change.
 			drawOnChange();
 		}
@@ -699,7 +736,7 @@ public class ShaderView extends GLSurfaceView {
 		if (!rests || !isPlaying()) {
 			return;
 		}
-		if (limit() == 0) {
+		if (limit == 0) {
 			requestRender();
 		} else if (!pacing) {
 			pacing = true;
@@ -709,7 +746,7 @@ public class ShaderView extends GLSurfaceView {
 
 	// Main thread. One that is not over waits in place of the one before.
 	private void drawAt(long at) {
-		long wait = at - System.nanoTime();
+		long wait = at - now();
 		if (wait <= 0) {
 			drawOnChange();
 			return;
@@ -719,6 +756,11 @@ public class ShaderView extends GLSurfaceView {
 			// Not before: the second must have turned.
 			main.postDelayed(frameDue, (wait + 999999L) / 1000000L);
 		}
+	}
+
+	// The clock of the display's frames.
+	protected long now() {
+		return System.nanoTime();
 	}
 
 	private boolean isPlaying() {
@@ -735,9 +777,11 @@ public class ShaderView extends GLSurfaceView {
 
 	private int limit() {
 		int limit = limit(frameRateLimit, fileLimit);
-		return mostFrames > 0 && (limit == 0 || limit > mostFrames)
-				? mostFrames
-				: limit;
+		if (mostFrames > 0 && (limit == 0 || limit > mostFrames)) {
+			limit = mostFrames;
+		}
+		return !saves || rests ? limit
+				: LowPower.third(limit, reached, host.refreshRate());
 	}
 
 	@Override
@@ -967,6 +1011,7 @@ public class ShaderView extends GLSurfaceView {
 		if (engine.goesOn(owner, quality)) {
 			return;
 		}
+		setReached(0);
 		// Thumbnails and quality changes from now on are of this shader.
 		int request = engine.request();
 		// Converting reads the textures it names from the database.
@@ -1037,7 +1082,7 @@ public class ShaderView extends GLSurfaceView {
 	public void yieldTo(boolean moves, int fps) {
 		cover.hold(moves);
 		boolean yields = moves && (this.yields ||
-				isSlow(fps, limit()));
+				isSlow(fps, limit));
 		if (this.yields != yields) {
 			this.yields = yields;
 			applyStop();
@@ -1088,7 +1133,6 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	private void applyRenderMode() {
-		int limit = limit();
 		super.setRenderMode(renderMode(stopped() || !resumed, limit,
 				requestedRenderMode, rests));
 		if (rests && isPlaying()) {
@@ -1103,7 +1147,7 @@ public class ShaderView extends GLSurfaceView {
 		} else if (!pacing) {
 			pacing = true;
 			requestRender();
-			long now = System.nanoTime();
+			long now = now();
 			due = Pace.next(now, now, limit);
 			schedulePace();
 		}
@@ -1138,7 +1182,7 @@ public class ShaderView extends GLSurfaceView {
 	// a 60 Hz frame, early, as display frames do not come exactly evenly.
 	private void schedulePace() {
 		Choreographer.getInstance().postFrameCallbackDelayed(pace, Math.max(0,
-				(due - 4000000L - System.nanoTime()) / 1000000L));
+				(due - 4000000L - now()) / 1000000L));
 	}
 
 	public void setFit(@Nullable Fit fit) {
@@ -1311,7 +1355,29 @@ public class ShaderView extends GLSurfaceView {
 			public void onFrameDue(long at) {
 				main.post(() -> drawAt(at));
 			}
+
+			@Override
+			public void onSteady(float perSecond, int held, int of) {
+				main.post(() -> {
+					if (of == engine.requested() && held == limit) {
+						ran(perSecond);
+					}
+					limitChanged();
+				});
+			}
 		});
+	}
+
+	// Main thread. What it came to under the limit in two seconds.
+	private void ran(float perSecond) {
+		if (!saves) {
+			// Only up, as a slow moment is not what it can do.
+			full = reached = Math.max(full, perSecond);
+		} else if (reached == 0) {
+			misses = perSecond < limit * .9f ? misses + 1 : 0;
+			quickest = misses > 1 ? Math.max(quickest, perSecond) : perSecond;
+			reached = misses < MISSES ? 0 : quickest;
+		}
 	}
 
 	// GL thread. As GLSurfaceView's own, but during warmUp(), as the picture

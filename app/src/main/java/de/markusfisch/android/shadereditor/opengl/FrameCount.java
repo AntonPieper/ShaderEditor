@@ -23,10 +23,9 @@ final class FrameCount {
 		return taken;
 	}
 
-	// GL thread, after a picture was drawn. stands: the host draws only what
-	// rests, to save power. That begins with a picture, so that no time of
-	// it is counted.
-	synchronized void drew(long now, boolean rests, boolean stands,
+	// GL thread, after a picture was drawn. saves: the host saves power, and
+	// only what rests is counted.
+	synchronized void drew(long now, boolean rests, boolean saves,
 			int limit) {
 		if (runs) {
 			counts[Ran.SEEN] += now - last;
@@ -35,11 +34,13 @@ final class FrameCount {
 				++counts[Ran.MOVED];
 			}
 		}
-		runs = rests || !stands;
+		runs = rests || !saves;
 		moves = !rests;
 		last = now;
-		counts[Ran.PICTURES] += runs ? 1 : 0;
-		counts[Ran.LIMIT] = limit;
+		if (runs) {
+			++counts[Ran.PICTURES];
+			counts[Ran.LIMIT] = limit;
+		}
 	}
 
 	// GL thread. About once a second, as what it costs may change.

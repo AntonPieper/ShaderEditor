@@ -257,6 +257,11 @@ public final class ShaderEngine {
 		// is due at at, of EngineHost.nanoTime(), or as soon as the limits
 		// allow once that is over; Long.MAX_VALUE when nothing is due.
 		void onFrameDue(long at);
+
+		// Called on the GL thread after every two seconds of a picture that
+		// moved and was held to limit, 0 for none; of: its requested().
+		default void onSteady(float perSecond, int limit, int of) {
+		}
 	}
 
 	private record Reported(@NonNull ShaderSwap.Revision<Offer> revision,
@@ -392,6 +397,7 @@ public final class ShaderEngine {
 	private float pacedSpeed = 1f;
 	private int pacedFps;
 	private volatile boolean stands;
+	private volatile boolean saves;
 	private volatile boolean goesOnOverResize;
 	// GL thread: what the sources that rest were told of stands and paused.
 	private boolean wasStands;
@@ -621,6 +627,12 @@ public final class ShaderEngine {
 	public void setStands(boolean stands) {
 		this.stands = stands;
 		requestRender();
+	}
+
+	// Any thread. The host allows fewer pictures to save power, which say
+	// nothing of how the shader runs.
+	public void setSaves(boolean saves) {
+		this.saves = saves;
 	}
 
 	/** Before it draws: count the pictures from now on, for Ran. */
@@ -1778,7 +1790,7 @@ public final class ShaderEngine {
 				// Refused under that one, it is asked anew for this.
 				timer.stop();
 			}
-			count.drew(now, rests, stands, frameLimit);
+			count.drew(now, rests, stands || saves, frameLimit);
 			if (count.wantsTimes()) {
 				count.time(build.times(timer).sum());
 			}
@@ -1824,6 +1836,11 @@ public final class ShaderEngine {
 				? rate.frame(now)
 				: rate.paused(inputs.frameRate()));
 		var pacer = this.pacer;
+		float steady = rate.steady();
+		// Under a limit set meanwhile, it is of the one before.
+		if (steady > 0 && pacer != null && !paceChanged.get()) {
+			pacer.onSteady(steady, frameLimit, revision.number());
+		}
 		if (rests && !paused && pacer != null) {
 			// Once more where this frame is not the whole answer: to settle,
 			// for a pass that was not due, as mouse.w is positive only in

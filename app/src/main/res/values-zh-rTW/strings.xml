@@ -48,7 +48,7 @@
 	<string name="ran_hours">%d\u00a0小時</string>
 	<string name="ran_minutes">%d\u00a0分鐘</string>
 	<string name="save_battery">省電模式</string>
-	<string name="save_battery_summary">電量低或開啟省電模式時停止渲染</string>
+	<string name="save_battery_summary">電量低或開啟省電模式時僅渲染三分之一的影格</string>
 	<string name="screensaver">螢幕保護程式</string>
 	<string name="same_as_wallpaper">一律與桌布相同</string>
 	<string name="same_as_wallpaper_named">與桌布相同：%s</string>

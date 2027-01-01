@@ -51,7 +51,7 @@
 	<string name="ran_hours">%d\u00a0ч</string>
 	<string name="ran_minutes">%d\u00a0мин</string>
 	<string name="save_battery">Экономить батарею</string>
-	<string name="save_battery_summary">Остановить при низком заряде или экономии батареи</string>
+	<string name="save_battery_summary">При низком заряде или экономии батареи рисовать только треть кадров</string>
 	<string name="screensaver">Заставка</string>
 	<string name="same_as_wallpaper">Всегда как на обоях</string>
 	<string name="same_as_wallpaper_named">Как на обоях: %s</string>

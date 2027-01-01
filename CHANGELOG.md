@@ -1,6 +1,7 @@
 # Change Log
 
 ## Unreleased
+* Draw only a third of the wallpaper's frames on low battery or in Battery Saver instead of stopping it
 * Let the colours of the phone follow the wallpaper's shader (Android 8.1 and newer)
 * Offer the app on Google Play to devices without a back camera, a microphone or a touchscreen
 * Hide the extra keys beside a hardware keyboard, too, if "Auto hide extra keys" is on

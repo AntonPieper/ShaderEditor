@@ -186,6 +186,7 @@ final class WallpaperSnapshotLoader {
 			Preparation preparation = prepared;
 			long runtimeNanos = snapshot != null
 					? host.runtimeNanos(context.getFilesDir(), snapshot) : 0;
+			float rate = snapshot != null ? snapshots.perSecond(snapshot) : 0;
 			// Without a snapshot, the shader of the database, read here as well.
 			DataRecords.Shader shader = snapshot == null
 					? host.getWallpaperShader()
@@ -214,7 +215,7 @@ final class WallpaperSnapshotLoader {
 				} else {
 					host.saveRuntime();
 					shown = true;
-					give(view, snapshot, preparation, runtimeNanos);
+					give(view, snapshot, preparation, runtimeNanos, rate);
 					view.setFrameRateLimit(snapshot.frameRateLimit());
 					view.getEngine().setSpeed(snapshot.speed());
 					given = snapshot;
@@ -233,10 +234,11 @@ final class WallpaperSnapshotLoader {
 	// in the editor.
 	private void give(@NonNull ShaderView view,
 			@NonNull WallpaperSnapshots.Snapshot snapshot,
-			@NonNull Preparation preparation, long runtimeNanos) {
+			@NonNull Preparation preparation, long runtimeNanos, float rate) {
 		boolean goesOn = last != null && last.setAs().equals(
 				snapshot.setAs());
 		last = snapshot;
+		view.setReached(rate);
 		if (goesOn) {
 			if (picture instanceof StartedSnapshot started) {
 				started.goOn(snapshot);

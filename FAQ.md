@@ -38,8 +38,9 @@ while it is touched, and costs next to nothing in between; the app then says
 second. A shader that reads its previous frame is drawn in every frame. A pass
 that reads only `resolution`, such as a painted background, is drawn once.
 
-When **Save battery** is enabled, a shader that is drawn in every frame stands still
-on low battery to reduce power use further. One drawn only on change goes on.
+When **Save battery** is enabled, a wallpaper that moves is drawn a third as often as
+otherwise on low battery or in Battery Saver: 20 times a second instead of 60, 5 instead
+of 15, but never held below 5. One drawn only on change goes on as ever.
 
 ## What do the two lines under **Update wallpaper** say?
 

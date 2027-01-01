@@ -50,7 +50,7 @@
 	<string name="ran_hours">%d\u00a0Std.</string>
 	<string name="ran_minutes">%d\u00a0Min.</string>
 	<string name="save_battery">Akku sparen</string>
-	<string name="save_battery_summary">Bei niedrigem Akku oder im Energiesparmodus anhalten</string>
+	<string name="save_battery_summary">Bei niedrigem Akku oder im Energiesparmodus nur ein Drittel der Bilder zeichnen</string>
 	<string name="screensaver">Bildschirmschoner</string>
 	<string name="same_as_wallpaper">Immer wie das Hintergrundbild</string>
 	<string name="same_as_wallpaper_named">Wie das Hintergrundbild: %s</string>

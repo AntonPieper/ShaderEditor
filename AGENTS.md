@@ -81,13 +81,13 @@ This document captures how the app is structured today so you can change it conf
 - `PreviewActivity` (`activity/PreviewActivity.java:1`) runs shaders fullscreen when the user prefers manual runs. Its static `RenderStatus` object transports FPS/errors/thumbnail data back to `MainActivity`.
 
 ### 4.5 Wallpaper & services
-- `ShaderWallpaperService` (`service/ShaderWallpaperService.java:1`) hosts a `GLSurfaceView` inside a live wallpaper engine. It listens for preference changes (`Preferences.WALLPAPER_SHADER`, `SAVE_BATTERY`), enforces low-power render modes when the receiver marks the battery low, and reuses `ShaderView`/`ShaderEngine`. Where a copy is installed for the lock screen (`Projects.lockScreen()`), a second view on the same surface shows it, chosen by `LockWatch` (`docs/project-mode/FILES.md`, "The lock screen"), the one of the process (`ShaderEditorApp.lockWatch`), which also decides `screenLocked`: locked from the dark on, whatever the lock's delay.
+- `ShaderWallpaperService` (`service/ShaderWallpaperService.java:1`) hosts a `GLSurfaceView` inside a live wallpaper engine. It listens for preference changes (`Preferences.WALLPAPER_SHADER`, `SAVE_BATTERY`), draws fewer frames when the receiver marks the battery low, and reuses `ShaderView`/`ShaderEngine`. Where a copy is installed for the lock screen (`Projects.lockScreen()`), a second view on the same surface shows it, chosen by `LockWatch` (`docs/project-mode/FILES.md`, "The lock screen"), the one of the process (`ShaderEditorApp.lockWatch`), which also decides `screenLocked`: locked from the dark on, whatever the lock's delay.
 - Which shader runs on which screen (project mode): `service/LiveWallpaper` asks Android what it shows, `project/Copies` is what was installed, `navigation/Shown` what follows from both; `WallpaperScreens` sets it at the shader, `LibraryChoice` in the settings (`docs/project-mode/UX.md` 8). How a copy ran is `project/Ran`, said in the sheet by `widget/RanWords`; `LiveWallpaper.RAN` tells when it was kept.
 - `WallpaperControlsActivity` (project mode) is what Android opens as the wallpaper's settings: the panel of its controls, over the installed copy, or `PreferencesActivity` where there are none. The debug `xml/wallpaper.xml` names it, the release's `PreferencesActivity`.
 - `ShaderDreamService` (`service/ShaderDreamService.java:1`) is Android's screensaver: the wallpaper's shader in a `ShaderView`, loaded by the wallpaper's `WallpaperSnapshotLoader`, read-only (`docs/project-mode/FILES.md`, "The screensaver").
 - `NotificationService` (`service/NotificationService.java:1`) is a notification listener. Its static getters feed `SystemSources.Notifications`, which provides the uniforms `notificationCount` and `lastNotificationTime`. It prompts the user to enable the listener when needed.
 - App icons: every icon is an `<activity-alias>` of `StartActivity` in the manifest with `ICON_NAME` meta-data, exactly one enabled; `AppIcons` lists them and `choose` enables the new entry before it disables the others, so the app is never without one. `.activity.SplashActivity` is the default alias and keeps its name for old home screens. A new icon is an alias, its layers (`mipmap-anydpi-v26/ic_launcher_<id>.xml`, `mipmap-*/ic_launcher_<id>.*`) and its `icon_<id>` name in every language; `AppIconsTest` checks the manifest. Released aliases stay.
-- `BatteryLevelReceiver` (`receiver/BatteryLevelReceiver.java:1`) toggles low-power mode and power-connected flags and updates wallpaper render modes.
+- `BatteryLevelReceiver` (`receiver/BatteryLevelReceiver.java:1`) toggles low-power mode and power-connected flags and updates how often the wallpaper and the screensaver draw.
 
 ---
 
@@ -147,7 +147,7 @@ This document captures how the app is structured today so you can change it conf
 - Microphone input (`hardware/MicInputListener.java:1`) samples amplitudes via `AudioRecord`. RECORD_AUDIO permission must already be granted (no custom request flow here).
 - Notifications require the Notification Listener permission; `NotificationService.requirePermissions()` prompts with a dialog.
 - Media volume uniforms query `AudioManager` each frame.
-- Battery events rely on `BatteryLevelReceiver`, coupled with the `save_battery` preference to switch `GLSurfaceView` render modes.
+- Battery events rely on `BatteryLevelReceiver`, coupled with the `save_battery` preference to draw a third of the frames.
 
 ---
 
@@ -190,7 +190,7 @@ This document captures how the app is structured today so you can change it conf
   - For live preview (`ShaderView`), errors are surfaced through the UI (Snackbar + `ErrorListModal`).
   - For manual runs (`PreviewActivity`), error info is stored in `PreviewActivity.renderStatus.infoLog`.
 - Use `adb shell dumpsys meminfo ...` or `make meminfo` to inspect memory usage; `make glxinfo` dumps gfx stats.
-- Wallpapers should be tested both with `save_battery` enabled/disabled and while toggling device charging state to verify render mode switching.
+- Wallpapers should be tested both with `save_battery` enabled/disabled and while toggling device charging state to verify that the frame rate follows.
 - Verify notification uniforms by granting the listener permission via the system dialog triggered in `NotificationService`.
 
 ---
@@ -222,7 +222,7 @@ This document captures how the app is structured today so you can change it conf
 - Mind multi-window: `PreviewActivity` is marked `singleInstance` and may run adjacent to `MainActivity` if `RUN_MODE` is set accordingly.
 - Keep GLSL sources ASCII-only to avoid compiler crashes (`PlanSource.removeNonAscii()` already enforces this).
 - When touching layout/system bar behavior, update `SystemBarMetrics` to maintain consistent inset handling.
-- For wallpaper-specific bugs, remember the engine uses `GLSurfaceView.RENDERMODE_WHEN_DIRTY` when on low battery; test both render modes.
+- For wallpaper-specific bugs, remember that on low battery it draws a third of the frames a second it reaches otherwise (`LowPower.third`, `ShaderView.setSaves`); test both.
 - Always recycle/release bitmaps and textures (see `TextureViewFragment` and `BitmapEditor`) to avoid spikes.
 
 With this map you should be able to navigate the project quickly, understand the impact of a change, and know where to plug new functionality in. Refer back whenever you need to chase a flow—from GLSL compilation, to sensor wiring, to persistence, to the UI. Happy hacking!

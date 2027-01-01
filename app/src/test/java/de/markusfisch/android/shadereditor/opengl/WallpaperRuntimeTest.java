@@ -40,6 +40,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.WallpaperControlsActivityTest;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryLooks;
@@ -54,6 +55,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Ran;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
@@ -558,7 +560,7 @@ public class WallpaperRuntimeTest {
 	}
 
 	@Test
-	public void whatSaveBatteryStoppedCountsNeitherWay()
+	public void whatSaveBatterySlowsDownCountsNeitherWay()
 			throws IOException {
 		for (String text : new String[]{TEXT, STILL}) {
 			boolean moves = text.equals(TEXT);
@@ -566,13 +568,10 @@ public class WallpaperRuntimeTest {
 			var wallpaper = new Wallpaper();
 			wallpaper.show();
 			draw(wallpaper.home(), 121, 60);
-			ShaderWallpaperService.setRenderMode(
-					ShaderView.RENDERMODE_WHEN_DIRTY);
-			// As it is asked for one.
-			draw(wallpaper.home(), 2, 60);
+			saves(true);
+			draw(wallpaper.home(), moves ? 200 : 2, 20);
 			now += 3600 * SECOND;
-			ShaderWallpaperService.setRenderMode(
-					ShaderView.RENDERMODE_CONTINUOUSLY);
+			saves(false);
 			draw(wallpaper.home(), 121, 60);
 			wallpaper.hide();
 			wallpaper.end();
@@ -581,12 +580,51 @@ public class WallpaperRuntimeTest {
 					// What rests is drawn as ever, so its hour counts.
 					assertEquals(ran.toString(), moves ? 4 : 3604,
 							ran.counts()[Ran.SEEN] / 1e9, .1);
-					// One picture more, in the moment it is stopped.
+					// One picture more, in the moment it begins to save.
 					assertEquals(ran.toString(), moves ? 60 : -1,
 							ran.perSecond(), .3);
 				}
 			}
 		}
+	}
+
+	// Each of its own copy, also in a new process; another copy is unknown
+	// and counts as quick as the screen.
+	@Test
+	public void toSavePowerItDrawsAThirdOfWhatItRan() throws IOException {
+		set(Copies.On.BOTH, POND, TEXT);
+		set(Copies.On.LOCK, POND, TEXT);
+		var first = new Wallpaper();
+		first.show();
+		draw(first.home(), 181, 45);
+		first.hide();
+		locked(true);
+		first.show();
+		draw(first.lock(), 121, 30);
+		first.hide();
+		first.end();
+		saves(true);
+		var second = new Wallpaper();
+		assertEquals(15, limit(second.home()));
+		assertEquals(10, limit(second.lock()));
+		saves(false);
+		assertEquals(0, limit(second.home()));
+		saves(true);
+		// A turned value goes on in the same copy.
+		turn(.25);
+		assertEquals(15, limit(second.home()));
+		set(Copies.On.BOTH, POND, TEXT + "// edited\n");
+		assertEquals(20, limit(second.home()));
+	}
+
+	private static int limit(ShaderView view) {
+		return ReflectionHelpers.callInstanceMethod(ShaderView.class, view,
+				"limit");
+	}
+
+	private static void saves(boolean saves) {
+		ShaderEditorApp.preferences.setBatterySaver(saves);
+		BatteryLevelReceiver.updateFrameRate();
 	}
 
 	private static final String KEEPS = """
@@ -638,6 +676,28 @@ public class WallpaperRuntimeTest {
 		worldIs(third.home(), 4);
 		assertEquals("the runtime goes on, as ever", 40,
 				runs(third.home(), 0), 0);
+	}
+
+	// A new process knows both: the world, and the rate a third is of.
+	@Test
+	public void toSavePowerItsWorldGoesOnToo() throws Exception {
+		set(Copies.On.BOTH, POND, KEEPS);
+		var first = new Wallpaper();
+		first.show();
+		worldIs(first.home(), 1);
+		draw(first.home(), 901, 45);
+		leave(first);
+		assertEquals(1, world(projects.wallpaper()));
+		saves(true);
+		for (int pixel = 2; pixel < 4; ++pixel) {
+			var next = new Wallpaper();
+			assertEquals(15, limit(next.home()));
+			next.show();
+			worldIs(next.home(), pixel);
+			draw(next.home(), 301, 15);
+			leave(next);
+			assertEquals(pixel, world(projects.wallpaper()));
+		}
 	}
 
 	@Test
@@ -770,6 +830,8 @@ public class WallpaperRuntimeTest {
 		if (view.getEngine().takeCounts() != null) {
 			engine.startCounts();
 		}
+		// As its view told the one before.
+		engine.setSaves(ShaderEditorApp.preferences.isLowPowerMode());
 		engine.setListener(ReflectionHelpers.getField(view.getEngine(),
 				"listener"));
 		ReflectionHelpers.setField(view, "engine", engine);
