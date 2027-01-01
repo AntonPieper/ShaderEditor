@@ -2027,6 +2027,7 @@
 	<string name="said_one_loop_line">每個檔案只能有一個 #pragma se loop，一個檔案只屬於一個迴圈；請合併到第 %1$s 行的那個</string>
 	<string name="said_format_tried_half">format=%1$s 需要能繪製到半精度浮點紋理的裝置，此裝置不行：它宣告支援 %2$s，但繪製到這種紋理失敗；請使用 format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s 需要能繪製到 32 位元浮點紋理的裝置，此裝置不行：它宣告支援 %2$s，但繪製到這種紋理失敗；請使用 format=%3$s</string>
+	<string name="said_endless_loop">此迴圈永不結束，因此不會執行：它的條件必須變為假，或者用 break 跳出迴圈</string>
 	<string name="said_no_entry_point">沒有定義 %1$s，因此無法執行</string>
 	<string name="said_no_pass_size">%1$s 沒有定義 %2$s，因此不是通道，沒有尺寸</string>
 	<string name="said_link_sized">%1$s:%2$s 尺寸取自 %3$s</string>

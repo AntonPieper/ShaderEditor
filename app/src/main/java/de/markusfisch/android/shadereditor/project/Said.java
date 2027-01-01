@@ -976,6 +976,8 @@ public record Said(Kind kind, List<Object> values) {
 				"but drawing into a 32-bit float texture failed; use " +
 				"format=%3$s"),
 		NO_ENTRY_POINT("defines no %1$s, so it cannot run"),
+		ENDLESS_LOOP("This loop never ends, so nothing runs: its condition " +
+				"has to become false, or a break has to leave it"),
 		NO_PASS_SIZE("%1$s defines no %2$s, so it is no pass and has no size"),
 		LINK_SIZED("%1$s:%2$s is sized as %3$s"),
 		LINK_STARTS("%1$s:%2$s starts as %3$s"),

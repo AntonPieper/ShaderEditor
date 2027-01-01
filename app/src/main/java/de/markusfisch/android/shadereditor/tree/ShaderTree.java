@@ -480,6 +480,15 @@ public final class ShaderTree {
 	}
 
 	/**
+	 * Where the loops stand that main comes to and that surely never end
+	 * (EndlessLoops). None where anything is broken or in doubt.
+	 */
+	public List<Integer> endlessLoops() {
+		return isBroken() || readInDoubt() ? List.of()
+				: new EndlessLoops(pieces).find(starts);
+	}
+
+	/**
 	 * Where the first ERROR or MISSING node stands: the first token an
 	 * ERROR skips, or the empty range behind the token before a MISSING
 	 * node. Null for none and where the place cannot be trusted

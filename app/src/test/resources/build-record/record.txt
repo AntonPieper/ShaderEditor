@@ -333,8 +333,8 @@ definition/m08_if_statement_scope.frag@project 2444c60ec7393056
 definition/m08_if_statement_scope.frag@database 430931723b9882aa
 definition/m09_switch.frag@project 744ca29a25cd7dd5
 definition/m09_switch.frag@database 57bdecc4f3db48bc
-definition/m10_do_while.frag@project 9801b1f01c9c7680
-definition/m10_do_while.frag@database 72e33110c058bdc7
+definition/m10_do_while.frag@project d4fba58c7d7ecc23
+definition/m10_do_while.frag@database 384de2083006da04
 definition/m11_self_init.frag@project 45e72f23c3d170e4
 definition/m11_self_init.frag@database 50fc17b0939c635d
 definition/m12_declarator_list.frag@project 82ce91d062297e54

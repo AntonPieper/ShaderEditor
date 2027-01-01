@@ -622,6 +622,7 @@ public final class SaidWords {
 			case FORMAT_TRIED_HALF -> R.string.said_format_tried_half;
 			case FORMAT_TRIED_FLOAT -> R.string.said_format_tried_float;
 			case NO_ENTRY_POINT -> R.string.said_no_entry_point;
+			case ENDLESS_LOOP -> R.string.said_endless_loop;
 			case NO_PASS_SIZE -> R.string.said_no_pass_size;
 			case LINK_SIZED -> R.string.said_link_sized;
 			case LINK_STARTS -> R.string.said_link_starts;

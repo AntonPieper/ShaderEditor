@@ -2089,6 +2089,7 @@
 	<string name="said_one_loop_line">Nur ein #pragma se loop je Datei, eine Datei ist in einer Schleife; führe es in das in Zeile %1$s zusammen</string>
 	<string name="said_format_tried_half">format=%1$s braucht ein Gerät, das in Half-Float-Texturen zeichnet, was dieses nicht kann: Es nennt %2$s, aber das Zeichnen in eine solche Textur schlug fehl; nimm format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s braucht ein Gerät, das in 32-Bit-Float-Texturen zeichnet, was dieses nicht kann: Es nennt %2$s, aber das Zeichnen in eine solche Textur schlug fehl; nimm format=%3$s</string>
+	<string name="said_endless_loop">Diese Schleife endet nie, deshalb läuft nichts: Ihre Bedingung muss falsch werden, oder ein break muss sie verlassen</string>
 	<string name="said_no_entry_point">definiert kein %1$s und kann deshalb nicht laufen</string>
 	<string name="said_no_pass_size">%1$s definiert kein %2$s, ist also kein Pass und hat keine Größe</string>
 	<string name="said_link_sized">%1$s:%2$s hat die Größe von %3$s</string>

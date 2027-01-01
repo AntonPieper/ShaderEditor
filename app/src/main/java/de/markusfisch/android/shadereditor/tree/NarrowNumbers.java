@@ -37,7 +37,7 @@ final class NarrowNumbers {
 		if (numbers.narrow.isEmpty()) {
 			return found;
 		}
-		var never = UnsetGlobals.neverRun(pieces, means);
+		var never = UnsetGlobals.neverRun(pieces, means, null);
 		for (int k = 0; k < pieces.length; ++k) {
 			Nodes nodes = pieces[k].nodes;
 			for (int n = 1; n < nodes.size; ++n) {
