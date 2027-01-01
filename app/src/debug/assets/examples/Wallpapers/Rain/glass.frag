@@ -20,7 +20,7 @@ uniform vec2 resolution; // size of this pass's picture in pixels
 // cars behind the glass too.
 #pragma se control "Fall speed" min=0.4 max=3.0
 uniform float time;
-uniform int frame; // how often this pass was drawn; 0 after a turn, too
+uniform highp int frame; // how often this pass was drawn; 0 after a turn, too
 uniform int pointerCount; // fingers on the screen now, 0..10
 uniform vec3 pointers[10]; // x, y in pixels of this picture, and pressure
 

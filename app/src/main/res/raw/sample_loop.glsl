@@ -11,7 +11,7 @@ uniform vec2 resolution; // size of the surface in pixels
 uniform float ftime; // -1..1, once every FTIME_PERIOD seconds
 uniform int second; // whole seconds since load
 uniform float subsecond; // 0..1, the fraction of the current second
-uniform int frame; // frames drawn since load, starting at 0
+uniform highp int frame; // frames drawn since load, starting at 0
 uniform float startRandom; // 0..1, new on every load
 
 // A ring with one hand and a fading sweep behind it;

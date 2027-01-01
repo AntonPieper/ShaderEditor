@@ -25,7 +25,7 @@ const float CRUISE = 0.16; // how fast it likes to swim, short sides a second
 uniform vec2 resolution; // 32, 32
 uniform float time; // seconds since load
 uniform float timeDelta; // seconds since the frame before
-uniform int frame; // frames drawn since load
+uniform highp int frame; // frames drawn since load
 uniform int pointerCount; // fingers on the screen, 0..10
 uniform vec3 pointers[10]; // where they are, in pixels of this pass
 

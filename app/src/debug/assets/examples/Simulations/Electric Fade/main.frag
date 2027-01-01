@@ -27,7 +27,7 @@ uniform sampler2D before;
 
 uniform vec2 resolution; // size of the picture in cells
 uniform float time; // seconds since load
-uniform int frame; // steps since the start, from 0
+uniform highp int frame; // steps since the start, from 0
 uniform int pointerCount; // fingers on the screen now, 0..10
 uniform vec3 pointers[10]; // x, y in cells, and pressure
 
