@@ -9,8 +9,8 @@ import java.util.Arrays;
 import java.util.List;
 
 // GL thread. Times the passes with the GPU's own timer while a host
-// watches them: a query around each draw of a pass, in about one frame of
-// EVERY, read when the GPU answered and never waited for.
+// watches them or a wallpaper counts: a query around each draw of a pass,
+// in about one frame of EVERY, read when it is answered, never waited for.
 //
 // Some devices have a timer that answers nonsense, so its values decide
 // and no list of GPUs: the times are believed as long as most of the last
@@ -60,6 +60,8 @@ final class PassTimer {
 	private final GlDevice device;
 	private final ArrayDeque<Integer> free = new ArrayDeque<>();
 	private final ArrayDeque<Round> waiting = new ArrayDeque<>();
+	// Those just answered; kept, as a wallpaper is timed for hours.
+	private final List<Round> ready = new ArrayList<>();
 	// Of the frame being drawn; null while none of its passes was timed.
 	@Nullable
 	private Round round;
@@ -123,7 +125,10 @@ final class PassTimer {
 		}
 		untimed = false;
 		int at = frames++ % KEPT;
-		drew[at] = new boolean[passes];
+		if (drew[at] == null || drew[at].length != passes) {
+			drew[at] = new boolean[passes];
+		}
+		Arrays.fill(drew[at], false);
 		began[at] = now;
 		counting = true;
 	}
@@ -314,7 +319,7 @@ final class PassTimer {
 	}
 
 	private void take() {
-		var ready = new ArrayList<Round>();
+		ready.clear();
 		while (!waiting.isEmpty() && isAnswered(waiting.peek())) {
 			ready.add(waiting.poll());
 		}

@@ -408,6 +408,9 @@ public final class ShaderEngine {
 	private long lastPictures;
 	private long lastFacts;
 	private final PassTimer timer;
+	// Null but for a wallpaper.
+	@Nullable
+	private volatile FrameCount count;
 	// GL thread: reads what the shader keeps (keep=yes), when it began to
 	// last, and whether anything came since that may have changed it, so a
 	// picture that rests is not drawn for looking alone.
@@ -610,6 +613,18 @@ public final class ShaderEngine {
 	public void setStands(boolean stands) {
 		this.stands = stands;
 		requestRender();
+	}
+
+	/** Before it draws: count the pictures from now on, for Ran. */
+	public void startCounts() {
+		count = new FrameCount();
+	}
+
+	/** Any thread. What was counted since this was asked last, or null. */
+	@Nullable
+	public long[] takeCounts() {
+		var count = this.count;
+		return count != null ? count.take(host.nanoTime()) : null;
 	}
 
 	// Any thread, for a host that changes the size by itself. With it the
@@ -1612,7 +1627,9 @@ public final class ShaderEngine {
 			timer.stop();
 		}
 		boolean watched = watcher != null;
-		boolean timed = watched && draw == Playback.Draw.FRAME;
+		var count = this.count;
+		boolean timed = (watched || count != null) &&
+				draw == Playback.Draw.FRAME;
 		build.timeWith(timed ? timer : null);
 		if (timed) {
 			timer.start(build.passes().size(), now, rests && forTimes);
@@ -1627,6 +1644,18 @@ public final class ShaderEngine {
 		// What is kept is looked at once more: no frame comes for it.
 		stirred |= cameToRest;
 		rests = rests();
+		if (count != null && draw == Playback.Draw.FRAME) {
+			if (swap == Playback.Swap.NEW) {
+				// Of the shader before, while this one was made.
+				count.take(now);
+				// Refused under that one, it is asked anew for this.
+				timer.stop();
+			}
+			count.drew(now, rests, stands, frameLimit);
+			if (count.wantsTimes()) {
+				count.time(build.times(timer).sum());
+			}
+		}
 		tellValue(build);
 		if (timed) {
 			timer.finish();
@@ -1686,7 +1715,7 @@ public final class ShaderEngine {
 				sameUntil = next;
 				again = build.owes();
 			}
-			boolean waiting = timer.isWaiting();
+			boolean waiting = watched && timer.isWaiting();
 			forTimes = !again && (waiting || unseen < next);
 			pacer.onFrameDue(again || waiting ? now : Math.min(unseen, next));
 		}
@@ -2823,7 +2852,9 @@ public final class ShaderEngine {
 			inspector.release();
 			inspector = null;
 		}
-		timer.stop();
+		if (count == null) {
+			timer.stop();
+		}
 	}
 
 	private boolean takeStep() {
