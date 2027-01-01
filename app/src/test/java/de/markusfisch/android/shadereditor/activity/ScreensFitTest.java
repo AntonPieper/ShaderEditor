@@ -338,8 +338,9 @@ public class ScreensFitTest {
 		WEATHER_TRIED(at -> {
 			Consumer<Set<String>> reads = ReflectionHelpers.getField(
 					ReflectionHelpers.getField(at.screen.get(),
-							"shaderViewManager"), "weatherListener");
-			reads.accept(Set.of("weatherTemperature", "weatherRain",
+							"shaderViewManager"), "triableListener");
+			reads.accept(Set.of("date", "screenLocked",
+					"weatherTemperature", "weatherRain",
 					"weatherSnow", "weatherCloudCover", "weatherWind",
 					"weatherVisibility", "weatherThunder"));
 			State.FULL_SCREEN_ADJUST.way.go(at);

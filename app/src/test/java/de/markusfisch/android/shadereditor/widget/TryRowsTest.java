@@ -3,17 +3,20 @@ package de.markusfisch.android.shadereditor.widget;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.graphics.Rect;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -38,25 +41,31 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.opengl.Tried;
 import de.markusfisch.android.shadereditor.opengl.Weather;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
 
-// Other weather than the one outside, from the panel of the controls.
+// Another hour, a locked phone and other weather than the one outside, from
+// the panel of the controls.
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp",
 		sdk = {23, 35})
-public class WeatherRowTest {
+public class TryRowsTest {
 	private static final int NOW = 0;
 	private static final int RAIN = 1;
 	private static final int STORM = 4;
 
+	private static final Control KNOB = new Control(
+			ProjectPath.of("main.frag"), 1, 2, "X", "X", Control.Kind.FLOAT,
+			0, 1, List.of(), List.of(.3), null, null);
+
 	@Rule
 	public final Screens screens = new Screens();
 
-	private final WeatherRow.Tried tried = new WeatherRow.Tried();
-	private final List<Weather.Now> shown = new ArrayList<>();
+	private final Trying tried = new Trying();
+	private final List<Tried> shown = new ArrayList<>();
 	private ControlPanel panel;
 	private List<Control> controls = List.of();
 	private Adjusting adjusts;
@@ -65,14 +74,14 @@ public class WeatherRowTest {
 	public void open() {
 		tried.of("a");
 		panel = panel();
-		panel.showWeather(Set.of("weatherRain", "weatherWind"));
+		reads(Set.of("weatherRain", "weatherWind"));
 	}
 
 	@Test
 	public void onlyAShaderThatReadsWeatherHasTheRow() {
 		View row = panel.findViewById(R.id.control_weather);
 		assertEquals(View.VISIBLE, row.getVisibility());
-		panel.showWeather(Set.of());
+		reads(Set.of());
 		assertEquals(View.GONE, row.getVisibility());
 	}
 
@@ -127,23 +136,23 @@ public class WeatherRowTest {
 	@Test
 	public void itLastsOverATurnAndNotOverAnotherShader() {
 		chip(RAIN).performClick();
-		assertFalse(tried.of("a"));
+		tried.of("a");
 		panel = panel();
-		panel.showWeather(Set.of("weatherRain"));
+		reads(Set.of("weatherRain"));
 		assertTrue(chip(RAIN).isChecked());
 		assertEquals(1, sliders(panel).size());
 
-		assertTrue(tried.of("b"));
-		assertNull(tried.now());
+		tried.of("b");
+		assertSame(Tried.NONE, tried.now());
 		// Nor is it there again with the first.
 		tried.of("a");
-		assertNull(tried.now());
+		assertSame(Tried.NONE, tried.now());
 	}
 
 	// Higher than the panel may be, they scroll; none is out of reach.
 	@Test
 	public void allSevenValuesShowAndScroll() {
-		panel.showWeather(Set.of("weatherTemperature", "weatherRain",
+		reads(Set.of("weatherTemperature", "weatherRain",
 				"weatherSnow", "weatherCloudCover", "weatherWind",
 				"weatherVisibility", "weatherThunder"));
 		chip(RAIN).performClick();
@@ -159,7 +168,7 @@ public class WeatherRowTest {
 	// 100 km of sight, which fog leaves no room for on a slider.
 	@Test
 	public void theEndOfTheSightIsAClearDay() {
-		panel.showWeather(Set.of("weatherVisibility"));
+		reads(Set.of("weatherVisibility"));
 		chip(RAIN).performClick();
 		idle();
 		Slider sight = sliders(panel).get(0);
@@ -176,12 +185,10 @@ public class WeatherRowTest {
 
 	@Test
 	public void afterAResetWeatherIsWhatResetAllTakes() {
-		var knob = new Control(ProjectPath.of("main.frag"), 1, 2, "X", "X",
-				Control.Kind.FLOAT, 0, 1, List.of(), List.of(.3), null, null);
-		controls = List.of(knob);
+		controls = List.of(KNOB);
 		panel = panel();
-		panel.showWeather(Set.of("weatherRain"));
-		adjusts.choose(knob, new double[]{.8});
+		reads(Set.of("weatherRain"));
+		adjusts.choose(KNOB, new double[]{.8});
 		Button reset = panel.findViewById(R.id.control_reset);
 		reset.performClick();
 		assertEquals("Undo reset", reset.getText().toString());
@@ -191,6 +198,155 @@ public class WeatherRowTest {
 		assertNull(last());
 	}
 
+	@Test
+	public void eachRowIsThereWhereItIsReadAndTheLineAboveControlsOnly() {
+		assertEquals(View.GONE, hour().getVisibility());
+		assertEquals(View.GONE, lock().getVisibility());
+		assertEquals(View.GONE, view(R.id.control_try_end).getVisibility());
+		reads(Set.of("daytime"));
+		assertEquals(View.VISIBLE, hour().getVisibility());
+		assertEquals(View.GONE, view(R.id.control_weather).getVisibility());
+		reads(Set.of("screenLocked"));
+		assertEquals(View.GONE, hour().getVisibility());
+		assertEquals(View.VISIBLE, lock().getVisibility());
+		reads(Set.of());
+		assertEquals(View.GONE, view(R.id.control_try).getVisibility());
+		controls = List.of(KNOB);
+		panel = panel();
+		reads(Set.of("date"));
+		assertEquals(View.VISIBLE, view(R.id.control_try_end).getVisibility());
+	}
+
+	@Test
+	public void theHourIsSaidAsATimeAndGoesBackAtItsName() {
+		reads(Set.of("date"));
+		assertEquals("Now", hourSays());
+		assertTrue(spoken().startsWith("Hour"));
+		int to = far();
+		hourTo(to);
+		String time = Trying.time(panel.getContext(), to,
+				System.currentTimeMillis());
+		assertEquals(time, hourSays());
+		assertTrue(spoken(), Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+				spoken().equals("Hour, " + time));
+		assertTrue(shown.get(shown.size() - 1).moved() != 0);
+		assertTrue(view(R.id.control_reset).isEnabled());
+		name(hour()).performClick();
+		assertEquals("Now", hourSays());
+		assertSame(Tried.NONE, shown.get(shown.size() - 1));
+		assertFalse(view(R.id.control_reset).isEnabled());
+	}
+
+	@Test
+	public void lockedGoesBackByUnlockedItsNameAndResetAll() {
+		reads(Set.of("screenLocked", "daytime"));
+		View[] ways = {lockChip(0), name(lock()),
+				view(R.id.control_reset)};
+		for (View way : ways) {
+			lockChip(1).performClick();
+			assertTrue(shown.get(shown.size() - 1).locked());
+			way.performClick();
+			assertSame(Tried.NONE, shown.get(shown.size() - 1));
+			assertTrue(lockChip(0).isChecked());
+		}
+	}
+
+	@Test
+	public void whileOneDragsOnlyThatRowStays() {
+		controls = List.of(KNOB);
+		panel = panel();
+		reads(Set.of("date", "weatherRain"));
+		panel.drag(hour());
+		assertEquals(View.VISIBLE, hour().getVisibility());
+		assertEquals("not read", View.GONE, lock().getVisibility());
+		assertEquals(View.INVISIBLE, ((ViewGroup) view(R.id.control_try))
+				.getChildAt(0).getVisibility());
+		assertEquals(View.INVISIBLE, chip(NOW).getParent() instanceof View v
+				? v.getVisibility() : -1);
+		assertEquals(View.INVISIBLE, view(R.id.control_try_end)
+				.getVisibility());
+		panel.drag(null);
+		assertEquals(View.VISIBLE, view(R.id.control_try_end).getVisibility());
+		assertEquals(View.GONE, lock().getVisibility());
+		assertEquals(View.VISIBLE, view(R.id.control_weather_kinds)
+				.getVisibility());
+	}
+
+	// It is there again with the line that reads it.
+	@Test
+	public void anEditThatStopsReadingTheHourEndsIt() {
+		reads(Set.of("date", "screenLocked"));
+		hourTo(far());
+		lockChip(1).performClick();
+		reads(Set.of("screenLocked"));
+		assertEquals(Tried.of(null, 0, true), tried.now());
+		assertEquals("tried: Locked", tried.said(panel.getContext()));
+		reads(Set.of());
+		assertFalse(tried.isTried());
+		assertNull(tried.said(panel.getContext()));
+		assertFalse(view(R.id.control_reset).isEnabled());
+		reads(Set.of("date", "screenLocked"));
+		assertEquals("2 tried", tried.said(panel.getContext()));
+	}
+
+	private void reads(Set<String> names) {
+		tried.setReads(names);
+		panel.showTries();
+		idle();
+	}
+
+	private View view(int id) {
+		return panel.findViewById(id);
+	}
+
+	private View hour() {
+		return ((ViewGroup) view(R.id.control_try)).getChildAt(1);
+	}
+
+	private View lock() {
+		return ((ViewGroup) view(R.id.control_try)).getChildAt(2);
+	}
+
+	private Chip lockChip(int index) {
+		return (Chip) ((ViewGroup) ((ViewGroup) lock()).getChildAt(1))
+				.getChildAt(index);
+	}
+
+	private static View name(View row) {
+		return ((ViewGroup) ((ViewGroup) row).getChildAt(0)).getChildAt(0);
+	}
+
+	private String hourSays() {
+		return ((TextView) view(R.id.control_hour_value)).getText()
+				.toString();
+	}
+
+	private String spoken() {
+		var node = AccessibilityNodeInfoCompat.wrap(
+				view(R.id.control_hour_slider).getAccessibilityNodeProvider()
+						.createAccessibilityNodeInfo(0));
+		return String.valueOf(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+				? node.getStateDescription() : node.getContentDescription());
+	}
+
+	// Far from now at any time of the day.
+	private static int far() {
+		return (Trying.stepAt(System.currentTimeMillis()) + 100) %
+				Trying.STEPS;
+	}
+
+	private void hourTo(int step) {
+		var to = new Bundle();
+		to.putFloat(AccessibilityNodeInfoCompat
+				.ACTION_ARGUMENT_PROGRESS_VALUE, step);
+		var thumb = view(R.id.control_hour_slider)
+				.getAccessibilityNodeProvider();
+		thumb.createAccessibilityNodeInfo(0);
+		assertTrue(thumb.performAction(0,
+				android.R.id.accessibilityActionSetProgress, to));
+		idle();
+	}
+
 	private ControlPanel panel() {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
@@ -198,7 +354,7 @@ public class WeatherRowTest {
 		var panel = (ControlPanel) LayoutInflater.from(activity)
 				.inflate(R.layout.control_panel, null);
 		activity.setContentView(panel);
-		panel.setWeather(tried, shown::add);
+		panel.setTrying(tried, shown::add);
 		var adjusting = new Adjusting(new Adjusting.Host() {
 			@Override
 			public void build(@NonNull Map<Control.Key, double[]> values,
@@ -233,7 +389,7 @@ public class WeatherRowTest {
 	}
 
 	private Weather.Now last() {
-		return shown.get(shown.size() - 1);
+		return shown.get(shown.size() - 1).weather();
 	}
 
 	private Chip chip(int kind) {
@@ -246,7 +402,8 @@ public class WeatherRowTest {
 		if (view instanceof Slider slider) {
 			all.add(slider);
 		} else if (view instanceof ViewGroup group &&
-				group.getId() != R.id.control_song_row) {
+				group.getId() != R.id.control_song_row &&
+				group.getVisibility() != View.GONE) {
 			for (int i = 0; i < group.getChildCount(); ++i) {
 				all.addAll(sliders(group.getChildAt(i)));
 			}

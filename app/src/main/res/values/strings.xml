@@ -235,6 +235,13 @@
 	<string name="weather_server_message">The address of another server that runs Open-Meteo. Empty for Open-Meteo.com. Towns are always looked up there</string>
 	<string name="weather_server_https">Only https://, without a name, password, ? or #</string>
 	<string name="weather_note">The town you search for, the place rounded to about 10 km and your internet address go to the weather service. Weather by <a href="https://open-meteo.com/">Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</string>
+	<string name="try_only">Only to try</string>
+	<string name="try_hour">Hour</string>
+	<string name="try_lock">Lock</string>
+	<string name="try_unlocked">Unlocked</string>
+	<string name="try_locked">Locked</string>
+	<string name="tried">tried: %1$s</string>
+	<string name="tried_several">%1$d tried</string>
 	<string name="weather_now">Now</string>
 	<string name="weather_name_rain">Rain</string>
 	<string name="weather_name_snow">Snow</string>

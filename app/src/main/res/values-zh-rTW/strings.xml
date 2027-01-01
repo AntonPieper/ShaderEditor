@@ -227,6 +227,13 @@
 	<string name="weather_server_message">另一台執行 Open-Meteo 的伺服器的位址。留空則使用 Open-Meteo.com。城市一律在那裡查詢</string>
 	<string name="weather_server_https">只能是 https://，不含使用者名稱、密碼、? 或 #</string>
 	<string name="weather_note">你搜尋的城市、精確到約 10 公里的地點以及你的網際網路位址會傳送給天氣服務。天氣資料來自 <a href="https://open-meteo.com/">Open-Meteo.com</a>，<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</string>
+	<string name="try_only">僅供試用</string>
+	<string name="try_hour">時間</string>
+	<string name="try_lock">鎖定</string>
+	<string name="try_unlocked">未鎖定</string>
+	<string name="try_locked">已鎖定</string>
+	<string name="tried">試用：%1$s</string>
+	<string name="tried_several">試用 %1$d 項</string>
 	<string name="weather_now">現在</string>
 	<string name="weather_name_rain">雨</string>
 	<string name="weather_name_snow">雪</string>

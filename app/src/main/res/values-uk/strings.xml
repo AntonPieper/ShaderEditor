@@ -235,6 +235,13 @@
 	<string name="weather_server_message">Адреса іншого сервера, на якому працює Open-Meteo. Порожньо — Open-Meteo.com. Міста завжди шукаються там</string>
 	<string name="weather_server_https">Лише https://, без імені, пароля, ? і #</string>
 	<string name="weather_note">Місто, яке ви шукаєте, місце, округлене приблизно до 10 км, і ваша інтернет-адреса передаються службі погоди. Погода: <a href="https://open-meteo.com/">Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</string>
+	<string name="try_only">Лише для спроби</string>
+	<string name="try_hour">Час</string>
+	<string name="try_lock">Екран</string>
+	<string name="try_unlocked">Відкритий</string>
+	<string name="try_locked">Заблокований</string>
+	<string name="tried">спроба: %1$s</string>
+	<string name="tried_several">спроб: %1$d</string>
 	<string name="weather_now">Зараз</string>
 	<string name="weather_name_rain">Дощ</string>
 	<string name="weather_name_snow">Сніг</string>

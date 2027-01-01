@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.os.Build;
 import android.util.AttributeSet;
 
@@ -8,6 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.slider.Slider;
 
 /**
@@ -16,6 +19,10 @@ import com.google.android.material.slider.Slider;
  * not visible keeps it from being a second stop.
  */
 public class SpokenSlider extends Slider {
+	private float ringAt;
+	@Nullable
+	private Paint ring;
+
 	SpokenSlider(@NonNull Context context) {
 		super(context);
 	}
@@ -37,6 +44,32 @@ public class SpokenSlider extends Slider {
 			ViewCompat.setStateDescription(this, whole);
 		} else {
 			setContentDescription(name);
+		}
+	}
+
+	/** Have a ring above at, where the value is that one goes back to. */
+	void setRing(float at) {
+		ringAt = at;
+		if (ring == null) {
+			ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+			ring.setStyle(Paint.Style.STROKE);
+			ring.setStrokeWidth(1.5f * getResources().getDisplayMetrics()
+					.density);
+			ring.setColor(MaterialColors.getColor(this,
+					com.google.android.material.R.attr.colorOnSurface));
+		}
+		invalidate();
+	}
+
+	@Override
+	protected void onDraw(@NonNull Canvas canvas) {
+		super.onDraw(canvas);
+		if (ring != null) {
+			float density = getResources().getDisplayMetrics().density;
+			canvas.drawCircle(getTrackSidePadding() + ringAt / getValueTo() *
+							getTrackWidth(),
+					getHeight() / 2f - getTrackHeight() / 2f - 8 * density,
+					3 * density, ring);
 		}
 	}
 }

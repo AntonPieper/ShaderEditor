@@ -101,7 +101,7 @@ public class WeatherSourceTest {
 			}
 
 			@Override
-			public void onWeather(@NonNull Set<String> names) {
+			public void onTriable(@NonNull Set<String> names) {
 				reads = names;
 			}
 
@@ -142,7 +142,8 @@ public class WeatherSourceTest {
 		assertEquals(1, told.size());
 
 		sky.wanted.clear();
-		engine.tryWeather(new Weather.Now(0, 10, 4, 0, 1, 6, 0, 8000, false));
+		engine.tryOut(Tried.of(new Weather.Now(0, 10, 4, 0, 1, 6, 0, 8000,
+				false), 0, false));
 		frame(0);
 		assertEquals(4f, uniforms().get("weatherRain")[0], 0f);
 		assertEquals("nothing is missing", 0, told.size());
@@ -151,7 +152,7 @@ public class WeatherSourceTest {
 		assertEquals(4f, uniforms().get("weatherRain")[0], 0f);
 		assertEquals(0, sky.wanted.size());
 
-		engine.tryWeather(null);
+		engine.tryOut(Tried.NONE);
 		frame(0);
 		assertEquals(0f, uniforms().get("weatherRain")[0], 0f);
 		assertEquals(1, told.size());

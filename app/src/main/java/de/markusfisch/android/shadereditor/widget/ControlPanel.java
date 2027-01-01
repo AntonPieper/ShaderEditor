@@ -2,8 +2,6 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
 import android.content.res.Configuration;
-import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -40,10 +38,9 @@ import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.opengl.Weather;
+import de.markusfisch.android.shadereditor.opengl.Tried;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
 
@@ -84,7 +81,7 @@ public final class ControlPanel extends LinearLayout {
 	private View soundRow;
 	private SoundChip sound;
 	private SongRow song;
-	private WeatherRow weather;
+	private TryRows tries;
 	private Button reset;
 	@Nullable
 	private Drawable background;
@@ -108,7 +105,7 @@ public final class ControlPanel extends LinearLayout {
 		soundRow = findViewById(R.id.control_sound_row);
 		sound = findViewById(R.id.control_sound);
 		song = new SongRow(this);
-		weather = new WeatherRow(this);
+		tries = new TryRows(this);
 		scroll = findViewById(R.id.control_rows);
 		footer = findViewById(R.id.control_footer);
 		reset = findViewById(R.id.control_reset);
@@ -117,7 +114,7 @@ public final class ControlPanel extends LinearLayout {
 				adjusting.undoReset();
 			} else if (adjusting != null) {
 				adjusting.resetAll();
-				weather.choose(0);
+				tries.end();
 			}
 			showValues();
 		});
@@ -173,14 +170,15 @@ public final class ControlPanel extends LinearLayout {
 	}
 
 	/** Take what is tried with the shader, and who draws with it. */
-	public void setWeather(@NonNull WeatherRow.Tried tried,
-			@NonNull Consumer<Weather.Now> shows) {
-		weather.set(tried, shows);
+	public void setTrying(@NonNull Trying tried,
+			@NonNull Consumer<Tried> shows) {
+		tries.set(tried, shows);
 	}
 
-	/** Take which uniforms of the weather the shader reads, or none. */
-	public void showWeather(@NonNull Set<String> reads) {
-		weather.setReads(reads);
+	/** Show what there is to try, which became another. */
+	public void showTries() {
+		tries.show();
+		showValues();
 	}
 
 	/**
@@ -204,7 +202,9 @@ public final class ControlPanel extends LinearLayout {
 			rows.add(row);
 			list.addView(row.view);
 		}
-		weather.show();
+		findViewById(R.id.control_try_end).setVisibility(
+				rows.isEmpty() ? GONE : VISIBLE);
+		tries.show();
 		showValues();
 		song.setOpen(true);
 		setVisibility(VISIBLE);
@@ -274,11 +274,111 @@ public final class ControlPanel extends LinearLayout {
 		return getResources().getConfiguration().fontScale >= NAMES_ABOVE;
 	}
 
-	void forgetReset() {
-		if (adjusting != null) {
+	boolean isDragging() {
+		return dragging;
+	}
+
+	/** What is tried is another: that is what Reset all takes then. */
+	void triedOther() {
+		if (adjusting != null && tries.isTried()) {
 			adjusting.forgetReset();
-			showValues();
 		}
+		showValues();
+	}
+
+	/** A name as a row has it; reset: its arrow was tapped. */
+	@NonNull
+	TextView name(@StringRes int text, @NonNull Runnable reset) {
+		return name(getContext().getText(text), reset);
+	}
+
+	@NonNull
+	private TextView name(@NonNull CharSequence text,
+			@NonNull Runnable reset) {
+		TextView name = (TextView) LayoutInflater.from(getContext()).inflate(
+				R.layout.control_name, this, false);
+		name.setText(text);
+		name.setOnClickListener(v -> reset.run());
+		return name;
+	}
+
+	/** A row of name and value, one above the other in a large font. */
+	@NonNull
+	LinearLayout row(@NonNull TextView name, @NonNull View value) {
+		Context context = getContext();
+		boolean above = namesAbove();
+		LinearLayout view = new LinearLayout(context);
+		view.setOrientation(above ? VERTICAL : HORIZONTAL);
+		view.setGravity(above ? Gravity.NO_GRAVITY : Gravity.CENTER_VERTICAL);
+		view.setMinimumHeight(dp(ROW));
+		view.setPaddingRelative(dp(8), 0, dp(8), 0);
+		if (above) {
+			view.addView(name, new LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT,
+					ViewGroup.LayoutParams.WRAP_CONTENT));
+		} else {
+			// The controls align; the arrow sits right beside the name.
+			// Beside the first line of a tall control: as high as an
+			// ordinary row, at its top.
+			FrameLayout column = new FrameLayout(context);
+			column.setMinimumHeight(dp(ROW));
+			column.addView(name, new FrameLayout.LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT,
+					ViewGroup.LayoutParams.WRAP_CONTENT,
+					Gravity.CENTER_VERTICAL | Gravity.START));
+			LayoutParams top = new LayoutParams(dp(96),
+					ViewGroup.LayoutParams.WRAP_CONTENT);
+			top.gravity = Gravity.TOP;
+			view.addView(column, top);
+		}
+		view.addView(value, new LayoutParams(above
+				? ViewGroup.LayoutParams.MATCH_PARENT
+				: 0, ViewGroup.LayoutParams.WRAP_CONTENT, above ? 0 : 1));
+		return view;
+	}
+
+	/** While a finger has its slider, only row stays. */
+	@NonNull
+	Slider.OnSliderTouchListener drags(@NonNull View row) {
+		return new Slider.OnSliderTouchListener() {
+			@Override
+			public void onStartTrackingTouch(@NonNull Slider s) {
+				drag(row);
+			}
+
+			@Override
+			public void onStopTrackingTouch(@NonNull Slider s) {
+				drag(null);
+			}
+		};
+	}
+
+	/** Give name the arrow that resets it, or take it away. */
+	void showReset(@NonNull TextView name, boolean changed) {
+		// The name says it once; changed, a tap on it resets.
+		Drawable arrow = changed
+				? AppCompatResources.getDrawable(getContext(),
+				R.drawable.ic_history)
+				: null;
+		if (arrow != null) {
+			arrow = arrow.mutate();
+			arrow.setBounds(0, 0, dp(18), dp(18));
+			arrow.setTint(MaterialColors.getColor(name,
+					androidx.appcompat.R.attr.colorPrimary));
+		}
+		name.setCompoundDrawablesRelative(null, null, arrow, null);
+		name.setClickable(changed);
+		// What holds a focus keeps it: after its reset the name stays,
+		// or the focus would jump to the top of the screen.
+		name.setFocusable(changed || name.isFocused());
+		name.setContentDescription(changed
+				? getContext().getString(R.string.controls_reset,
+				name.getText())
+				: null);
+		name.setImportantForAccessibility(
+				changed || name.isAccessibilityFocused()
+				? IMPORTANT_FOR_ACCESSIBILITY_YES
+				: IMPORTANT_FOR_ACCESSIBILITY_NO);
 	}
 
 	private boolean isLandscape() {
@@ -312,7 +412,7 @@ public final class ControlPanel extends LinearLayout {
 				? R.string.controls_undo_reset
 				: R.string.controls_reset_all);
 		reset.setEnabled(now.canUndoReset() || now.anyChanged() ||
-				weather.isTried());
+				tries.isTried());
 	}
 
 	// While a finger drags, only its row stays; when it lifts, it is kept.
@@ -329,12 +429,9 @@ public final class ControlPanel extends LinearLayout {
 		}
 		scroll.setVerticalScrollBarEnabled(!dragging);
 		for (Row row : rows) {
-			row.view.setVisibility(dragged == null || row.view == dragged
-					? VISIBLE
-					: INVISIBLE);
-			row.view.setBackground(row.view == dragged ? card() : null);
+			aside(row.view, dragged);
 		}
-		weather.drag(dragged);
+		aside(findViewById(R.id.control_try), dragged);
 		if (soundRow.getVisibility() != GONE) {
 			soundRow.setVisibility(dragged == null ? VISIBLE : INVISIBLE);
 		}
@@ -343,6 +440,21 @@ public final class ControlPanel extends LinearLayout {
 		if (!dragging && adjusting != null) {
 			adjusting.rest();
 			showValues();
+		}
+	}
+
+	// Of a row that is there only dragged stays, or all for null; of those
+	// to try each by itself.
+	private void aside(@NonNull View row, @Nullable View dragged) {
+		if (row.getId() == R.id.control_try ||
+				row.getId() == R.id.control_weather) {
+			for (int i = 0; i < ((ViewGroup) row).getChildCount(); ++i) {
+				aside(((ViewGroup) row).getChildAt(i), dragged);
+			}
+		} else if (row.getVisibility() != GONE) {
+			row.setVisibility(dragged == null || row == dragged
+					? VISIBLE : INVISIBLE);
+			row.setBackground(row == dragged ? card() : null);
 		}
 	}
 
@@ -359,7 +471,7 @@ public final class ControlPanel extends LinearLayout {
 		showValues();
 	}
 
-	Drawable card() {
+	private Drawable card() {
 		GradientDrawable card = new GradientDrawable();
 		card.setColor(ContextCompat.getColor(getContext(),
 				R.color.se_level_bar));
@@ -440,35 +552,7 @@ public final class ControlPanel extends LinearLayout {
 		Row(@NonNull Control control) {
 			this.control = control;
 			Context context = getContext();
-			boolean above = namesAbove();
-			view = new LinearLayout(context);
-			view.setOrientation(above ? VERTICAL : HORIZONTAL);
-			view.setGravity(above ? Gravity.NO_GRAVITY : Gravity.CENTER_VERTICAL);
-			view.setMinimumHeight(dp(ROW));
-			view.setPaddingRelative(dp(8), 0, dp(8), 0);
-			name = (TextView) LayoutInflater.from(context).inflate(
-					R.layout.control_name, view, false);
-			name.setText(control.name());
-			name.setOnClickListener(v -> reset());
-			if (above) {
-				view.addView(name, new LayoutParams(
-						ViewGroup.LayoutParams.WRAP_CONTENT,
-						ViewGroup.LayoutParams.WRAP_CONTENT));
-			} else {
-				// The controls align; the arrow sits right beside the name.
-				// Beside the first line of a tall control: as high as an
-				// ordinary row, at its top.
-				FrameLayout column = new FrameLayout(context);
-				column.setMinimumHeight(dp(ROW));
-				column.addView(name, new FrameLayout.LayoutParams(
-						ViewGroup.LayoutParams.WRAP_CONTENT,
-						ViewGroup.LayoutParams.WRAP_CONTENT,
-						Gravity.CENTER_VERTICAL | Gravity.START));
-				LayoutParams top = new LayoutParams(dp(96),
-						ViewGroup.LayoutParams.WRAP_CONTENT);
-				top.gravity = Gravity.TOP;
-				view.addView(column, top);
-			}
+			name = name(control.name(), this::reset);
 			View value = switch (control.kind()) {
 				case CHOICE -> choices = choices();
 				case COLOUR -> colour = new ColourControl(context,
@@ -491,9 +575,10 @@ public final class ControlPanel extends LinearLayout {
 				});
 				default -> slider = slider();
 			};
-			view.addView(value, new LayoutParams(above
-					? ViewGroup.LayoutParams.MATCH_PARENT
-					: 0, ViewGroup.LayoutParams.WRAP_CONTENT, above ? 0 : 1));
+			view = ControlPanel.this.row(name, value);
+			if (slider != null) {
+				slider.addOnSliderTouchListener(drags(view));
+			}
 			ViewCompat.addAccessibilityAction(value, context.getString(
 					R.string.controls_reset, control.name()), (v, args) -> {
 				reset();
@@ -512,7 +597,7 @@ public final class ControlPanel extends LinearLayout {
 			double[] value = adjusting.value(control);
 			if (changed == null || changed != adjusting.isChanged(control)) {
 				changed = adjusting.isChanged(control);
-				showChanged(changed);
+				showReset(name, changed);
 			}
 			if (choices != null) {
 				choices.check(choices.getChildAt((int) value[0]).getId());
@@ -535,33 +620,6 @@ public final class ControlPanel extends LinearLayout {
 				slider.say(spoken(control, value[0], changed, authors),
 						control.name() + (changed ? ", " + authors : ""));
 			}
-		}
-
-		private void showChanged(boolean changed) {
-			// The name says it once; changed, a tap on it resets.
-			Drawable arrow = changed
-					? AppCompatResources.getDrawable(getContext(),
-					R.drawable.ic_history)
-					: null;
-			if (arrow != null) {
-				arrow = arrow.mutate();
-				arrow.setBounds(0, 0, dp(18), dp(18));
-				arrow.setTint(MaterialColors.getColor(name,
-						androidx.appcompat.R.attr.colorPrimary));
-			}
-			name.setCompoundDrawablesRelative(null, null, arrow, null);
-			name.setClickable(changed);
-			// What holds a focus keeps it: after its reset the name stays,
-			// or the focus would jump to the top of the screen.
-			name.setFocusable(changed || name.isFocused());
-			name.setContentDescription(changed
-					? getContext().getString(R.string.controls_reset,
-					control.name())
-					: null);
-			name.setImportantForAccessibility(
-					changed || name.isAccessibilityFocused()
-					? IMPORTANT_FOR_ACCESSIBILITY_YES
-					: IMPORTANT_FOR_ACCESSIBILITY_NO);
 		}
 
 		private MaterialButtonToggleGroup choices() {
@@ -591,8 +649,8 @@ public final class ControlPanel extends LinearLayout {
 		}
 
 		private SpokenSlider slider() {
-			float author = position(control, control.author().get(0));
-			AuthorSlider slider = new AuthorSlider(getContext(), author);
+			SpokenSlider slider = new SpokenSlider(getContext());
+			slider.setRing(position(control, control.author().get(0)));
 			slider.setValueTo(position(control, control.max()));
 			if (steps(control)) {
 				slider.setStepSize(1);
@@ -607,44 +665,7 @@ public final class ControlPanel extends LinearLayout {
 							valueAt(control, v, dragging)}, !dragging);
 				}
 			});
-			slider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
-				@Override
-				public void onStartTrackingTouch(@NonNull Slider s) {
-					drag(view);
-				}
-
-				@Override
-				public void onStopTrackingTouch(@NonNull Slider s) {
-					drag(null);
-				}
-			});
 			return slider;
-		}
-	}
-
-	/** A slider with a ring above where the author's value is. */
-	private static final class AuthorSlider extends SpokenSlider {
-		private final float author;
-		private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-		AuthorSlider(@NonNull Context context, float author) {
-			super(context);
-			this.author = author;
-			ring.setStyle(Paint.Style.STROKE);
-			ring.setStrokeWidth(1.5f * getResources().getDisplayMetrics()
-					.density);
-			ring.setColor(MaterialColors.getColor(this,
-					com.google.android.material.R.attr.colorOnSurface));
-		}
-
-		@Override
-		protected void onDraw(@NonNull Canvas canvas) {
-			super.onDraw(canvas);
-			float density = getResources().getDisplayMetrics().density;
-			canvas.drawCircle(getTrackSidePadding() + author / getValueTo() *
-							getTrackWidth(),
-					getHeight() / 2f - getTrackHeight() / 2f - 8 * density,
-					3 * density, ring);
 		}
 	}
 
@@ -688,13 +709,14 @@ public final class ControlPanel extends LinearLayout {
 					slider > 0 ? slider : lowest));
 		}
 
-		// Those of the weather count one by one: together they are higher
+		// Those to try count one by one: together they are higher
 		// than the panel may be.
 		private static void addRows(@NonNull ViewGroup in,
 				@NonNull List<View> rows) {
 			for (int i = 0; i < in.getChildCount(); ++i) {
 				View row = in.getChildAt(i);
-				if (row.getId() == R.id.control_weather &&
+				if ((row.getId() == R.id.control_try ||
+						row.getId() == R.id.control_weather) &&
 						row.getVisibility() != GONE) {
 					addRows((ViewGroup) row, rows);
 				} else if (row.getVisibility() != GONE) {

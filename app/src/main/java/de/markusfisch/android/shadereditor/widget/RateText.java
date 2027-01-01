@@ -27,6 +27,8 @@ public final class RateText extends AppCompatTextView {
 	private String said;
 	@Nullable
 	private String after;
+	@Nullable
+	private String tried;
 	// The width last offered to the text, 0 before any.
 	private int room;
 
@@ -53,6 +55,14 @@ public final class RateText extends AppCompatTextView {
 		fit();
 	}
 
+	/**
+	 * Show after the next text what is tried, null for nothing. Where both
+	 * do not fit whole it stands alone: nothing else says it.
+	 */
+	public void setTried(@Nullable String tried) {
+		this.tried = tried;
+	}
+
 	@Override
 	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
 		room = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED
@@ -65,12 +75,13 @@ public final class RateText extends AppCompatTextView {
 	}
 
 	private void fit() {
+		String after = tried != null ? tried : this.after;
 		String both = after != null ? head + " \u00b7 " + after : null;
 		boolean fits = both != null &&
 				(room == 0 || getPaint().measureText(both) <= room);
 		// A rate left out changes nothing that is read.
 		rate = running && (after == null || fits);
-		CharSequence text = fits ? both : head;
+		CharSequence text = fits ? both : tried != null ? tried : head;
 		if (!text.toString().contentEquals(getText())) {
 			setText(text);
 		}

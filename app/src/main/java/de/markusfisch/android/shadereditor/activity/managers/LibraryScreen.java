@@ -105,7 +105,7 @@ import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.SongRow;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
-import de.markusfisch.android.shadereditor.widget.WeatherRow;
+import de.markusfisch.android.shadereditor.widget.Trying;
 
 /**
  * The main screen where the shaders are files: of the library, of other
@@ -341,10 +341,9 @@ public final class LibraryScreen implements ShaderScreen {
 	private ControlPanel controlPanel;
 	private boolean codeBeforeAdjusting;
 	// Whether the panel has something of what runs besides its controls: a
-	// song that plays here, or weather to try.
+	// song that plays here, or something to try.
 	private boolean bare;
-	private Set<String> weather = Set.of();
-	private WeatherRow.Tried tried;
+	private Trying tried;
 	private final ChoosingSong choosingSong;
 	// A turn closed it: it opens again once the controls are known.
 	private boolean adjusts;
@@ -952,14 +951,17 @@ public final class LibraryScreen implements ShaderScreen {
 				(shader, name) -> addSong(shader.toString(), name));
 		controlPanel.setSong(new SongHost());
 		frame.setOnSong(this::besidesChanged);
-		tried = new ViewModelProvider(activity).get(WeatherRow.Tried.class);
-		controlPanel.setWeather(tried, shaderViewManager::tryWeather);
-		shaderViewManager.setWeatherListener(reads -> {
-			if (!reads.equals(weather)) {
-				weather = reads;
-				controlPanel.showWeather(reads);
-				besidesChanged();
+		tried = new ViewModelProvider(activity).get(Trying.class);
+		controlPanel.setTrying(tried, shaderViewManager::tryOut);
+		// Before a screen made anew draws what was tried in the last.
+		shaderViewManager.tryOut(tried.now());
+		shaderViewManager.setTriableListener(reads -> {
+			if (tried.setReads(reads)) {
+				controlPanel.showTries();
+				shaderViewManager.tryOut(tried.now());
 			}
+			besidesChanged();
+			tellAdjust(adjusting.isOpen());
 		});
 		// Without it a texture of the app is declared and never supplied.
 		shaderManager.setBringing(this::bring);
@@ -2867,7 +2869,7 @@ public final class LibraryScreen implements ShaderScreen {
 		adjusting.open();
 		showPanel();
 		backAdjusts.setEnabled(true);
-		frame.setAdjust(true, true, adjusting.anyChanged());
+		tellAdjust(true);
 	}
 
 	private void showPanel() {
@@ -2885,7 +2887,7 @@ public final class LibraryScreen implements ShaderScreen {
 		adjusts = activity.isChangingConfigurations();
 		boolean changed = adjusting.close();
 		hideAdjust();
-		frame.setAdjust(true, false, adjusting.anyChanged());
+		tellAdjust(false);
 		// Once ever it says what stays, where a message can be seen.
 		if (changed && !adjusts && !frame.fullScreen().isActive() &&
 				ShaderEditorApp.preferences.firstKeptControls()) {
@@ -2895,18 +2897,23 @@ public final class LibraryScreen implements ShaderScreen {
 		return true;
 	}
 
-	// A song and the weather have a place in the panel, also without a
+	private void tellAdjust(boolean open) {
+		frame.setAdjust(bare || !adjusting.controls().isEmpty(), open,
+				adjusting.anyChanged() || tried.isTried());
+		frame.setTried(tried.said(activity));
+	}
+
+	// A song and what can be tried have a place in the panel, also without a
 	// control.
 	private void besidesChanged() {
-		boolean now = shaderViewManager.song() != null || !weather.isEmpty();
+		boolean now = shaderViewManager.song() != null || tried.isOffered();
 		if (now != bare) {
 			bare = now;
 			adjusting.setBare(now);
 			if (!now && adjusting.controls().isEmpty()) {
 				closeAdjust();
 			}
-			frame.setAdjust(now || !adjusting.controls().isEmpty(),
-					adjusting.isOpen(), adjusting.anyChanged());
+			tellAdjust(adjusting.isOpen());
 		}
 		if (now && adjustsOf != null) {
 			adjusts = false;
@@ -2938,11 +2945,9 @@ public final class LibraryScreen implements ShaderScreen {
 							: file.getProject().name());
 		}
 		if (runs) {
-			if (tried.of(new Adjusting.Shader(key, shader))) {
-				controlPanel.showWeather(weather);
-			}
-			// Also to the engine of a screen made anew.
-			shaderViewManager.tryWeather(tried.now());
+			tried.of(new Adjusting.Shader(key, shader));
+			controlPanel.showTries();
+			shaderViewManager.tryOut(tried.now());
 			controls = guard.offered(key, shader.toString(), controls);
 		}
 		Adjusting before = adjusting;
@@ -2955,8 +2960,7 @@ public final class LibraryScreen implements ShaderScreen {
 			controlPanel.close();
 			showPanel();
 		}
-		frame.setAdjust(bare || !controls.isEmpty(), adjusting.isOpen(),
-				adjusting.anyChanged());
+		tellAdjust(adjusting.isOpen());
 		if (adjusts && runs) {
 			var now = new Adjusting.Shader(key, shader);
 			if (bare || !controls.isEmpty()) {

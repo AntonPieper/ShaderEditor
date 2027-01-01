@@ -27,6 +27,8 @@ final class BarLine {
 	@Nullable
 	private String rate;
 	@Nullable
+	private String tried;
+	@Nullable
 	private String runsElsewhere;
 	@Nullable
 	private CharSequence notice;
@@ -63,6 +65,12 @@ final class BarLine {
 
 	void setRate(@Nullable String rate) {
 		this.rate = rate;
+		show();
+	}
+
+	/** Take the words for what is tried with it, null for nothing. */
+	void setTried(@Nullable String tried) {
+		this.tried = tried;
 		show();
 	}
 
@@ -114,9 +122,11 @@ final class BarLine {
 		boolean named = runsElsewhere != null && !tapped && line == own;
 		String after = named && !unseen ? rate : null;
 		boolean ofFile = !says && !builds && (stuck || line == own);
+		boolean ofPicture = line != null && !says && !stuck && !builds &&
+				!fails && !unseen && (paused || line == rate);
 		sheet.setLine(line, tapped && ofFile ? null : line,
 				named ? view.getContext().getString(R.string.a11y_bar_running,
-						runsElsewhere) : null, after,
+						runsElsewhere) : null, after, ofPicture ? tried : null,
 				(fails || stuck) && !says && !builds
 				? ContextCompat.getColor(view.getContext(), R.color.se_warning)
 				: MaterialColors.getColor(view, com.google.android.material
