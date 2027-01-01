@@ -199,6 +199,31 @@ public class TryRowsTest {
 	}
 
 	@Test
+	public void undoResetBringsBackWhatWasTriedToo() {
+		controls = List.of(KNOB);
+		panel = panel();
+		reads(Set.of("weatherRain", "date", "screenLocked"));
+		adjusts.choose(KNOB, new double[]{.8});
+		chip(RAIN).performClick();
+		int to = far();
+		hourTo(to);
+		((ViewGroup) lock().findViewById(R.id.control_locks)).getChildAt(1)
+				.performClick();
+		Tried before = shown.get(shown.size() - 1);
+		Button reset = panel.findViewById(R.id.control_reset);
+		reset.performClick();
+		assertNull(last());
+		reset.performClick();
+		Tried after = shown.get(shown.size() - 1);
+		assertTrue(after.locked());
+		assertEquals(before.moved(), after.moved());
+		assertEquals(before.weather().rain(), after.weather().rain(), 0);
+		assertTrue(chip(RAIN).isChecked());
+		assertEquals(Trying.time(panel.getContext(), to,
+				System.currentTimeMillis()), hourSays());
+	}
+
+	@Test
 	public void eachRowIsThereWhereItIsReadAndTheLineAboveControlsOnly() {
 		assertEquals(View.GONE, hour().getVisibility());
 		assertEquals(View.GONE, lock().getVisibility());
