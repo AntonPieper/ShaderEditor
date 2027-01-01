@@ -1850,6 +1850,13 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
+	private void showConflict() {
+		frame.fullScreen().end();
+		frame.closeTop();
+		closeAdjust();
+		showCode();
+	}
+
 	@Override
 	public void addUniform() {
 		if (open.hasText()) {
@@ -2702,10 +2709,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void onDecide() {
-						frame.fullScreen().end();
-						frame.closeTop();
-						closeAdjust();
-						showCode();
+						showConflict();
 					}
 
 					@Override
@@ -3034,6 +3038,11 @@ public final class LibraryScreen implements ShaderScreen {
 			@Override
 			public void onLeaving() {
 				describing.keep();
+			}
+
+			@Override
+			public void onDecide() {
+				showConflict();
 			}
 
 			@Override

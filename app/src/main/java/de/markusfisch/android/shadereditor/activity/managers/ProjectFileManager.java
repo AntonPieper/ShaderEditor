@@ -136,6 +136,10 @@ public final class ProjectFileManager {
 		default void onBuilds() {
 		}
 
+		// A conflict is to be seen in the code: what lies over it goes.
+		default void onDecide() {
+		}
+
 		// Whether something lies over the code and what is at its foot.
 		default boolean isCodeCovered() {
 			return false;
