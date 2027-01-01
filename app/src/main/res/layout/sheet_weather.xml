@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Whose weather shaders read. While a town is typed the towns found take
+	the place of what is set. -->
+<androidx.core.widget.NestedScrollView
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content">
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical"
+		android:paddingBottom="@dimen/se_margin_screen">
+
+		<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content" />
+
+		<TextView
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginBottom="8dp"
+			android:accessibilityHeading="true"
+			android:text="@string/weather_for_shaders"
+			android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+		<include
+			android:id="@+id/weather_place"
+			layout="@layout/row_town" />
+
+		<com.google.android.material.textfield.TextInputLayout
+			android:id="@+id/weather_town_layout"
+			style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginVertical="8dp"
+			app:hintEnabled="false"
+			app:startIconContentDescription="@null"
+			app:startIconDrawable="@drawable/ic_search">
+
+			<com.google.android.material.textfield.TextInputEditText
+				android:id="@+id/weather_town"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:hint="@string/weather_town"
+				android:imeOptions="actionDone|flagNoExtractUi|flagNoPersonalizedLearning"
+				android:importantForAutofill="no"
+				android:inputType="textCapWords|textNoSuggestions"
+				android:maxLength="100"
+				android:minHeight="@dimen/se_tap_target"
+				android:singleLine="true"
+				android:textAppearance="?attr/textAppearanceBodyLarge" />
+		</com.google.android.material.textfield.TextInputLayout>
+
+		<TextView
+			android:id="@+id/weather_status"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:accessibilityLiveRegion="polite"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurface"
+			android:visibility="gone" />
+
+		<LinearLayout
+			android:id="@+id/weather_towns"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:orientation="vertical" />
+
+		<TextView
+			android:id="@+id/weather_note"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginTop="8dp"
+			android:text="@string/weather_note"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant" />
+
+		<Button
+			android:id="@+id/weather_off"
+			style="?attr/borderlessButtonStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="12dp"
+			android:layout_marginTop="8dp"
+			android:minHeight="@dimen/se_tap_target"
+			android:text="@string/turn_off" />
+	</LinearLayout>
+</androidx.core.widget.NestedScrollView>
