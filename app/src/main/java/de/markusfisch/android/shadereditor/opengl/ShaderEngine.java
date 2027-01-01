@@ -88,6 +88,11 @@ public final class ShaderEngine {
 		default void onSound(boolean has) {
 		}
 
+		// Called on the GL thread for every build that starts to draw: the
+		// uniforms of the weather it reads, by their names.
+		default void onWeather(@NonNull Set<String> names) {
+		}
+
 		// Called on the GL thread once a Restart was made: whether what the
 		// shader kept (keep=yes) is an earlier picture, and undoRestart() brings
 		// it back.
@@ -924,6 +929,14 @@ public final class ShaderEngine {
 			steps.incrementAndGet();
 			requestRender();
 		}
+	}
+
+	// Any thread. The picture and the sound read now in place of the weather
+	// outside, until this is null.
+	public void tryWeather(@Nullable Weather.Now now) {
+		sources.tried = now;
+		sound.tryWeather(now);
+		changed(Change.TOLD);
 	}
 
 	public int maxTextureSize() {
@@ -1882,6 +1895,7 @@ public final class ShaderEngine {
 		}
 		tellOrientation(build.orientation());
 		tellSound();
+		tellWeather(build);
 		if (sources.takeWarned()) {
 			report(shaders.currentRevision(), diagnostics());
 		}
@@ -2501,6 +2515,14 @@ public final class ShaderEngine {
 	}
 
 	// GL thread.
+	private void tellWeather(@NonNull PlanRuntime build) {
+		var listener = this.listener;
+		if (listener != null && activeBuiltins != null) {
+			listener.onWeather(activeBuiltins.weather(build));
+		}
+	}
+
+	// GL thread.
 	private void tellSound() {
 		var listener = this.listener;
 		var runs = sound.runs();
@@ -2632,6 +2654,7 @@ public final class ShaderEngine {
 		// Before they start: what rests opens nothing new.
 		sources.rest(stands, paused);
 		activeBuiltins = new ActiveBuiltins(device, build, sources);
+		tellWeather(build);
 		wasStands = stands;
 		wasSourcesPaused = paused;
 		sources.rest(stands, paused);

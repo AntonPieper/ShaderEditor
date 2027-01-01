@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A value of the weather that is tried. Large words go above the slider,
+	see WeatherRow. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/weather_row"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:gravity="center_vertical"
+	android:minHeight="52dp"
+	android:paddingHorizontal="8dp">
+
+	<LinearLayout
+		android:id="@+id/weather_named"
+		android:layout_width="0dp"
+		android:layout_height="wrap_content"
+		android:layout_weight="1"
+		android:gravity="center_vertical">
+
+		<de.markusfisch.android.shadereditor.widget.WholeWordsTextView
+			android:id="@+id/weather_name"
+			android:layout_width="96dp"
+			android:layout_height="wrap_content"
+			android:importantForAccessibility="no"
+			android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
+
+		<de.markusfisch.android.shadereditor.widget.SpokenSlider
+			android:id="@+id/weather_slider"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_weight="1"
+			android:saveEnabled="false"
+			app:labelBehavior="gone"
+			app:tickVisible="false"
+			app:trackStopIndicatorSize="0dp" />
+	</LinearLayout>
+
+	<TextView
+		android:id="@+id/weather_value"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:gravity="end"
+		android:importantForAccessibility="no"
+		android:textAppearance="?attr/textAppearanceBodyMedium" />
+</LinearLayout>

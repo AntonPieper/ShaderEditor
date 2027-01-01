@@ -351,6 +351,11 @@ final class SoundMaker extends BlockMaker {
 		return true;
 	}
 
+	// Any thread.
+	void tryWeather(@Nullable Weather.Now now) {
+		sources.tried = now;
+	}
+
 	private void startSources() {
 		builtins = new ActiveBuiltins(device, current, sources);
 		synchronized (this) {
