@@ -1,0 +1,483 @@
+package de.markusfisch.android.shadereditor.film;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Intent;
+import android.media.Image;
+import android.media.MediaCodec;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.util.Log;
+import android.view.WindowManager;
+
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import de.markusfisch.android.shadereditor.activity.PreferencesActivity;
+import de.markusfisch.android.shadereditor.opengl.ExactRun;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.ProjectLimits;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.ShaderView;
+
+/**
+ * The same shader as today's film and as one drawn picture by picture, on a
+ * device: real EGL, encoders and files. The numbers go to the log, tag
+ * ExactFilm, and with the films to the folder exact-film of the app's
+ * external files.
+ */
+public class ExactFilmTest {
+	private static final String TAG = "ExactFilm";
+	private static final int SECONDS = 5;
+	private static final int FPS = 30;
+	private static final int BITS = 9;
+	// Long enough for the slowest emulator; then it fails.
+	private static final int MINUTES = 6;
+	private static final ExactRun.Start START = new ExactRun.Start(
+			5000000000L, 1799280000000L, .25f);
+
+	// Writes the number of its frame as black and white fields along the
+	// middle, and takes its time for the rest.
+	private static final String HEAVY = String.join("\n", "#version 300 es",
+			"precision highp float;",
+			"#pragma se sound \"tone.frag\"",
+			"uniform vec2 resolution;",
+			"uniform float time;",
+			"uniform int frame;",
+			"out vec4 color;",
+			"void main() {",
+			"	vec2 uv = gl_FragCoord.xy / resolution;",
+			"	float sum = 0.0;",
+			"	for (int i = 0; i < 1500; ++i) {",
+			"		sum += sin(uv.x * float(i) + time + sum);",
+			"	}",
+			"	color = vec4(0.5 + 0.5 * sin(sum * 0.01 + uv.yxx * 6.0), 1.0);",
+			"	if (abs(uv.y - 0.5) < 0.1) {",
+			"		int bit = frame >> int(uv.x * " + BITS + ".0) & 1;",
+			"		color = vec4(vec3(float(bit)), 1.0);",
+			"	}",
+			"}", "");
+	private static final String TONE = String.join("\n", "#version 300 es",
+			"precision highp float;",
+			"uniform int soundPosition;",
+			"uniform float soundRate;",
+			"out vec4 color;",
+			"void main() {",
+			"	int at = soundPosition + int(gl_FragCoord.x);",
+			"	float t = float(at % int(soundRate)) / soundRate;",
+			"	color = vec4(vec2(0.5 * sin(6.2831853 * 440.0 * t)), 0.0, 1.0);",
+			"}", "");
+
+	private record Ended(File film, Film.Problem problem) {
+	}
+
+	private record Picture(long micros, int number, long sum, byte[] some) {
+	}
+
+	private final Instrumentation instrumentation =
+			InstrumentationRegistry.getInstrumentation();
+	private final File folder = new File(instrumentation.getTargetContext()
+			.getExternalFilesDir(null), "exact-film");
+	private Activity activity;
+	private ShaderView view;
+	private final AtomicReference<CountDownLatch> drew =
+			new AtomicReference<>();
+
+	@Before
+	public void show() {
+		folder.mkdirs();
+		activity = instrumentation.startActivitySync(new Intent(
+				instrumentation.getTargetContext(), PreferencesActivity.class)
+				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+		instrumentation.runOnMainSync(() -> {
+			activity.getWindow().addFlags(
+					WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+			view = new ShaderView(activity);
+			view.getEngine().setListener(new ShaderEngine.Listener() {
+				@Override
+				public void onDiagnostics(List<de.markusfisch.android
+						.shadereditor.project.ProjectDiagnostic> all) {
+					if (!all.isEmpty()) {
+						say("said " + all);
+					}
+				}
+
+				@Override
+				public void onFramesPerSecond(int fps) {
+				}
+
+				@Override
+				public void onSettled(int request, boolean drew) {
+					ExactFilmTest.this.drew.get().countDown();
+				}
+			});
+			activity.setContentView(view);
+		});
+	}
+
+	@After
+	public void close() {
+		instrumentation.runOnMainSync(() -> {
+			view.onPause();
+			activity.finish();
+		});
+	}
+
+	private void say(String line) {
+		Log.i(TAG, line);
+		try (var file = new FileWriter(new File(folder, "numbers.txt"),
+				true)) {
+			file.write(line + "\n");
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private static void await(CountDownLatch latch)
+			throws InterruptedException {
+		assertTrue(latch.await(MINUTES, TimeUnit.MINUTES));
+	}
+
+	// Sets it and waits until it drew.
+	private Preparation set(ProjectFiles files) throws InterruptedException {
+		var made = Preparation.prepare(files,
+				ProjectPath.parse("main.frag").value(), ProjectLimits.DEFAULT,
+				UniformTable.builtins());
+		assertNotNull("" + made.diagnostics(), made.plan());
+		var latch = new CountDownLatch(1);
+		drew.set(latch);
+		instrumentation.runOnMainSync(() -> {
+			view.getEngine().setPlan(made, 1f, "picture", null);
+			view.getEngine().setAudible(true);
+		});
+		await(latch);
+		// Until its sound is known, which today's film needs at its start.
+		var until = System.nanoTime() + 10000000000L;
+		while (made.plan().sound() != null &&
+				view.getEngine().tapRate() == 0 &&
+				System.nanoTime() < until) {
+			Thread.sleep(20);
+		}
+		return made;
+	}
+
+	private static ProjectFiles heavy() {
+		var files = Map.of("main.frag", HEAVY, "tone.frag", TONE);
+		return path -> {
+			var text = files.get(path.toString());
+			return text == null ? null : new ProjectFiles.Content(
+					text.getBytes(StandardCharsets.UTF_8), path.toString());
+		};
+	}
+
+	private ProjectFiles example(String name) {
+		var assets = instrumentation.getTargetContext().getAssets();
+		return path -> {
+			try (var in = assets.open("examples/" + name + "/" + path)) {
+				var all = new ByteArrayOutputStream();
+				copy(in, all);
+				return new ProjectFiles.Content(all.toByteArray(),
+						path.toString());
+			} catch (IOException e) {
+				return null;
+			}
+		};
+	}
+
+	private static void copy(InputStream in, OutputStream out)
+			throws IOException {
+		var some = new byte[1 << 16];
+		for (int n; (n = in.read(some)) > 0; ) {
+			out.write(some, 0, n);
+		}
+	}
+
+	private File today(String name) throws Exception {
+		var begun = new CountDownLatch(1);
+		var ended = new CountDownLatch(1);
+		var end = new AtomicReference<Ended>();
+		instrumentation.runOnMainSync(() -> assertTrue(view.startFilm(name,
+				new Film.Listener() {
+					@Override
+					public void onBegun() {
+						begun.countDown();
+					}
+
+					@Override
+					public void onEnded(File film, Film.Problem problem) {
+						end.set(new Ended(film, problem));
+						ended.countDown();
+					}
+				})));
+		await(begun);
+		// The film of the screen is as long as somebody films.
+		Thread.sleep(SECONDS * 1000);
+		instrumentation.runOnMainSync(view::endFilm);
+		await(ended);
+		return kept(end.get(), name);
+	}
+
+	private Ended exact(String name, int endAt) throws Exception {
+		var ended = new CountDownLatch(1);
+		var end = new AtomicReference<Ended>();
+		long from = System.nanoTime();
+		instrumentation.runOnMainSync(() -> assertTrue(view.startExactFilm(
+				name, new ExactFilm.Shot(FPS, SECONDS, 1, START),
+				new ExactFilm.Listener() {
+					@Override
+					public void onPicture(int drawn, int all) {
+						if (drawn == endAt) {
+							view.endExactFilm();
+						}
+					}
+
+					@Override
+					public void onBegun() {
+					}
+
+					@Override
+					public void onEnded(File film, Film.Problem problem) {
+						end.set(new Ended(film, problem));
+						ended.countDown();
+					}
+				})));
+		await(ended);
+		say(name + " took ms " + (System.nanoTime() - from) / 1000000 +
+				", problem " + end.get().problem);
+		return end.get();
+	}
+
+	private File kept(Ended ended, String name) throws IOException {
+		assertNull(ended.problem);
+		var copy = new File(folder, name + ".mp4");
+		try (var in = new FileInputStream(ended.film);
+				var out = new FileOutputStream(copy)) {
+			copy(in, out);
+		}
+		return copy;
+	}
+
+	private interface Taker {
+		void take(MediaCodec codec, int index, MediaCodec.BufferInfo info);
+	}
+
+	// Everything the track of kind decodes to.
+	private static boolean decode(File film, String kind, Taker taker)
+			throws IOException {
+		var extractor = new MediaExtractor();
+		extractor.setDataSource(film.getPath());
+		MediaFormat format = null;
+		for (int i = 0; i < extractor.getTrackCount(); ++i) {
+			var its = extractor.getTrackFormat(i);
+			if (its.getString(MediaFormat.KEY_MIME).startsWith(kind)) {
+				extractor.selectTrack(i);
+				format = its;
+			}
+		}
+		if (format == null) {
+			extractor.release();
+			return false;
+		}
+		var codec = MediaCodec.createDecoderByType(
+				format.getString(MediaFormat.KEY_MIME));
+		codec.configure(format, null, null, 0);
+		codec.start();
+		var info = new MediaCodec.BufferInfo();
+		boolean given = false;
+		while ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) == 0) {
+			int in = given ? -1 : codec.dequeueInputBuffer(10000);
+			if (in >= 0) {
+				int size = extractor.readSampleData(codec.getInputBuffer(in),
+						0);
+				given = size < 0;
+				codec.queueInputBuffer(in, 0, Math.max(0, size),
+						Math.max(0, extractor.getSampleTime()),
+						given ? MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
+				extractor.advance();
+			}
+			int out = codec.dequeueOutputBuffer(info, 10000);
+			if (out >= 0) {
+				if (info.size > 0) {
+					taker.take(codec, out, info);
+				}
+				codec.releaseOutputBuffer(out, false);
+			}
+		}
+		codec.release();
+		extractor.release();
+		return true;
+	}
+
+	private List<Picture> pictures(String name, File film)
+			throws IOException {
+		var all = new ArrayList<Picture>();
+		decode(film, "video/", (codec, index, info) -> {
+			Image image = codec.getOutputImage(index);
+			var plane = image.getPlanes()[0];
+			ByteBuffer bytes = plane.getBuffer();
+			int width = image.getCropRect().width();
+			int height = image.getCropRect().height();
+			int number = 0;
+			for (int bit = 0; bit < BITS; ++bit) {
+				int x = (2 * bit + 1) * width / (2 * BITS);
+				number |= (bytes.get(height / 2 * plane.getRowStride() +
+						x * plane.getPixelStride()) & 0xff) > 128
+						? 1 << bit : 0;
+			}
+			long sum = 0;
+			var some = new byte[64 * 64];
+			var row = new byte[width];
+			for (int y = 0; y < height; ++y) {
+				bytes.position(y * plane.getRowStride());
+				bytes.get(row);
+				sum = sum * 31 + Arrays.hashCode(row);
+			}
+			for (int i = 0; i < some.length; ++i) {
+				some[i] = bytes.get((i / 64 * height / 64) *
+						plane.getRowStride() + i % 64 * width / 64);
+			}
+			all.add(new Picture(info.presentationTimeUs, number, sum, some));
+			image.close();
+		});
+		long longest = 0;
+		for (int i = 1; i < all.size(); ++i) {
+			longest = Math.max(longest, all.get(i).micros -
+					all.get(i - 1).micros);
+		}
+		say(name + " pictures " + all.size() + ", last at us " +
+				all.get(all.size() - 1).micros + ", longest step us " +
+				longest);
+		return all;
+	}
+
+	// The longest silence in ms after the first 50, and how long it is.
+	private double[] sound(String name, File film) throws IOException {
+		long[] at = new long[4];
+		boolean has = decode(film, "audio/", (codec, index, info) -> {
+			var format = codec.getOutputFormat();
+			int rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+			int channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+			var bytes = codec.getOutputBuffer(index);
+			bytes.position(info.offset).limit(info.offset + info.size);
+			var samples = bytes.order(java.nio.ByteOrder.nativeOrder())
+					.asShortBuffer();
+			at[3] = rate;
+			for (int i = 0; i < samples.limit(); i += channels, ++at[0]) {
+				boolean silent = Math.abs(samples.get(i)) < 300;
+				at[1] = silent && at[0] > rate / 20 ? at[1] + 1 : 0;
+				if (at[1] == rate / 200) {
+					say(name + " is silent from ms " + at[0] * 1000 / rate);
+				}
+				at[2] = Math.max(at[2], at[1]);
+			}
+		});
+		var result = has ? new double[]{at[2] * 1000. / at[3],
+				at[0] * 1000. / at[3]} : new double[]{-1, 0};
+		say(name + " longest silence ms " + result[0] + ", sound ms " +
+				result[1]);
+		return result;
+	}
+
+	private static void assertTimes(List<Picture> all) {
+		assertEquals(SECONDS * FPS, all.size());
+		for (int i = 0; i < all.size(); ++i) {
+			assertEquals(i * 1e6 / FPS, all.get(i).micros, 100);
+		}
+	}
+
+	@Test
+	public void aHeavyShaderWithATone() throws Exception {
+		set(heavy());
+		var before = today("heavy-today");
+		pictures("heavy-today", before);
+		sound("heavy-today", before);
+		var first = kept(exact("heavy-exact", -1), "heavy-exact");
+		var second = kept(exact("heavy-exact-again", -1),
+				"heavy-exact-again");
+		var all = pictures("heavy-exact", first);
+		var same = pictures("heavy-exact-again", second);
+		var sound = sound("heavy-exact", first);
+		int equal = 0;
+		int most = 0;
+		for (int i = 0; i < Math.min(all.size(), same.size()); ++i) {
+			equal += all.get(i).sum == same.get(i).sum ? 1 : 0;
+			for (int j = 0; j < all.get(i).some.length; ++j) {
+				most = Math.max(most, Math.abs((all.get(i).some[j] & 0xff) -
+						(same.get(i).some[j] & 0xff)));
+			}
+		}
+		say("two runs: equal pictures " + equal + " of " + all.size() +
+				", furthest apart " + most + " of 255");
+		assertTimes(all);
+		for (int i = 0; i < all.size(); ++i) {
+			assertEquals(i, all.get(i).number);
+		}
+		assertTrue(sound[0] < 5);
+		assertEquals(SECONDS * 1000, sound[1], 50);
+	}
+
+	// Nobody plays it: in this film it is silent.
+	@Test
+	public void harp() throws Exception {
+		set(example("Touch & tilt/Harp"));
+		var before = today("harp-today");
+		pictures("harp-today", before);
+		sound("harp-today", before);
+		var film = kept(exact("harp-exact", -1), "harp-exact");
+		assertTimes(pictures("harp-exact", film));
+		sound("harp-exact", film);
+	}
+
+	// What ran goes on where it was, after a film that is given up.
+	@Test
+	public void whatRanGoesOn() throws Exception {
+		var made = set(heavy());
+		var engine = view.getEngine();
+		long before = engine.getRuntimeNanos(made);
+		long from = System.nanoTime();
+		var ended = exact("given-up", 20);
+		assertNull(ended.film);
+		assertNull(ended.problem);
+		long away = System.nanoTime() - from;
+		long after = engine.getRuntimeNanos(made);
+		say("runtime ms before " + before / 1000000 + ", after " +
+				after / 1000000 + ", away " + away / 1000000);
+		assertTrue(after >= before && after - before < away / 2);
+		var until = System.nanoTime() + MINUTES * 60000000000L;
+		while (engine.getRuntimeNanos(made) <= after + 1000000000L) {
+			assertTrue(System.nanoTime() < until);
+			Thread.sleep(20);
+		}
+		assertTrue(engine.isAudible());
+		say("it runs on");
+	}
+}
