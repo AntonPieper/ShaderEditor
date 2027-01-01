@@ -36,6 +36,7 @@ final class MoveDatabase implements LibraryMove.Source {
 	// Shaders whose row cannot be read now, and why listing fails.
 	final java.util.Set<Long> unreadable = new java.util.HashSet<>();
 	String unlistable;
+	long id;
 	int conversions;
 	int reads;
 
@@ -43,6 +44,11 @@ final class MoveDatabase implements LibraryMove.Source {
 		rows.add(new Row(id, title, text, 1f, id * DAY,
 				Pictures.png((int) id + 10)));
 		return this;
+	}
+
+	@Override
+	public long id() {
+		return id;
 	}
 
 	@Override

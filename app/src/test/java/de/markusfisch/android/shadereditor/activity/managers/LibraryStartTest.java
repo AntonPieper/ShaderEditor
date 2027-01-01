@@ -25,6 +25,11 @@ public class LibraryStartTest {
 		List<LibraryMove.Failed> rows = LibraryStart.rows(
 				new LibraryMove.Source() {
 					@Override
+					public long id() {
+						return 0;
+					}
+
+					@Override
 					public List<LibraryMove.Shader> shaders() {
 						return shaders;
 					}
@@ -58,6 +63,11 @@ public class LibraryStartTest {
 	@Test
 	public void anUnreadableDatabaseListsNone() {
 		assertTrue(LibraryStart.rows(new LibraryMove.Source() {
+			@Override
+			public long id() {
+				return 0;
+			}
+
 			@Override
 			public List<LibraryMove.Shader> shaders() {
 				throw new IllegalStateException("disk I/O error");

@@ -37,6 +37,11 @@ public final class DatabaseBackup implements LibraryMove.Source {
 		this.reserved = reserved;
 	}
 
+	@Override
+	public long id() {
+		return dataSource.id();
+	}
+
 	// No text and no thumbnail is read to list them.
 	@Override
 	public List<LibraryMove.Shader> shaders() {
