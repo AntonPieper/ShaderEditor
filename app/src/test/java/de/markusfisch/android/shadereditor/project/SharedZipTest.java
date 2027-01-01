@@ -569,20 +569,21 @@ public class SharedZipTest {
 	@Test
 	public void whereItWasSharedTheLastReceivedIsNotTheBase()
 			throws Exception {
-		write("Walk/main.frag", change("one", "9.0"));
-		share("Walk");
+		unpackTide();
+		write("Tide/main.frag", change("one", "9.0"));
+		share("Tide");
 		for (int i = 0; i < 9; ++i) {
-			Unzip next = answer("Walk", Map.of("Walk/main.frag",
+			Unzip next = answer("Tide", Map.of("Tide/main.frag",
 					change("one", "9.0").replace("5.0", "5." + i)));
 			ZipFound found = find(next);
 			if (!found.same()) {
-				write("Walk/main.frag", change("one", "9.0"));
+				write("Tide/main.frag", change("one", "9.0"));
 				update(next, find(next));
 			}
 		}
 		from = "0123456789abcdef".repeat(2);
-		assertEquals("main.frag", find(answer("Walk", Map.of(
-				"Walk/main.frag", change("two", "7.0")))).open().file());
+		assertEquals("main.frag", find(answer("Tide", Map.of(
+				"Tide/main.frag", change("two", "7.0")))).open().file());
 	}
 
 	// As any hidden file, and then it says nothing.
