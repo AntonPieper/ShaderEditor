@@ -56,8 +56,8 @@ public class WarmUpThreadsTest {
 			org.robolectric.shadows.ShadowSurfaceView {
 	}
 
-	// Android 6 asks GL for the renderer, and only once in a process how many
-	// contexts there may be; a test before this one may have had it asked.
+	// Android 6 asks GL for the renderer, and Android how many contexts there
+	// may be.
 	@Implements(className = "android.opengl.GLSurfaceView$GLThreadManager",
 			isInAndroidSdk = false)
 	public static class Driver {
@@ -121,6 +121,10 @@ public class WarmUpThreadsTest {
 	private volatile int error = EGL10.EGL_SUCCESS;
 	private volatile boolean refuseUnseen;
 
+	// The process's own. It may be older than the shadows here, and hold the
+	// GL thread of a test before, so each test gets another.
+	private Object manager;
+
 	private final Gpu gpu = new Gpu();
 	private ShaderView view;
 	private ShaderEngine engine;
@@ -157,7 +161,11 @@ public class WarmUpThreadsTest {
 	}
 
 	@Before
-	public void start() {
+	public void start() throws ClassNotFoundException {
+		manager = ReflectionHelpers.getStaticField(
+				android.opengl.GLSurfaceView.class, "sGLThreadManager");
+		manager(ReflectionHelpers.callConstructor(Class.forName(
+				"android.opengl.GLSurfaceView$GLThreadManager")));
 		FakeEgl.egl = (EGL10) Proxy.newProxyInstance(
 				EGL10.class.getClassLoader(), new Class<?>[]{EGL11.class},
 				(proxy, method, args) -> egl(method, args));
@@ -219,6 +227,12 @@ public class WarmUpThreadsTest {
 		gpu.ready = true;
 		ReflectionHelpers.callInstanceMethod(ReflectionHelpers.getField(view,
 				"mGLThread"), "requestExitAndWait");
+		manager(manager);
+	}
+
+	private static void manager(Object manager) {
+		ReflectionHelpers.setStaticField(android.opengl.GLSurfaceView.class,
+				"sGLThreadManager", manager);
 	}
 
 	private void surface() {
