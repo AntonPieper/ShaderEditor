@@ -506,7 +506,8 @@
 	<string name="zip_values_stay">ваши значения останутся</string>
 	<string name="zip_stays_deleted">останется удалённым</string>
 	<string name="zip_both">Изменено вами и в ZIP</string>
-	<string name="zip_both_beside">Пока этот ZIP можно распаковать только в новую папку. Ваш %1$s останется как есть.</string>
+	<string name="zip_both_beside">Эти имена отличаются от имён в ZIP только регистром букв, поэтому его можно распаковать только в новую папку. Ваш %1$s останется как есть.</string>
+	<string name="zip_open_again">Откройте ZIP ещё раз, чтобы продолжить. То, что вы решили, до тех пор сохранится.</string>
 	<string name="zip_brings">Из ZIP</string>
 	<plurals name="zip_changed">
 		<item quantity="one">изменится %d файл</item>

@@ -555,22 +555,54 @@ public class NavigationDrawer implements ShaderList {
 			}
 
 			@Override
-			public void onUpdated(@NonNull ZipFound found, boolean open) {
-				holds.look(found.key(), opened -> {
+			public void onDecide(@NonNull ZipFound found,
+					@NonNull ProjectPath text) {
+				String key = found.key();
+				holds.look(key, opened -> {
 					OpenProject project = opened.project();
 					if (project == null) {
 						return;
+					}
+					List<ProjectPath> texts = new ArrayList<>();
+					for (HalfUpdate.Clash clash : found.clashes()) {
+						if (clash.isText()) {
+							texts.add(found.text(clash));
+						}
+					}
+					if (found.runs() != null) {
+						project.runThisFile(found.runs());
+					}
+					UpdatingLibrary.reload(project, texts, () -> {
+						holds.release(project);
+						reread(key);
+						decide(key, text);
+					});
+				});
+			}
+
+			@Override
+			public void onUpdated(@NonNull String key,
+					@NonNull ProjectPath folder, @Nullable ProjectPath runs,
+					boolean open) {
+				holds.look(key, opened -> {
+					OpenProject project = opened.project();
+					if (project == null) {
+						return;
+					}
+					// What was decided in the editor is over.
+					project.forgetUpdate(folder);
+					if (!open) {
+						leaveUpdate(key, folder);
 					}
 					project.refresh(read -> {
 						holds.release(project);
 						host.onPicture();
 						lookAgain();
-						reread(found.key());
-						if (open && found.runs() == null) {
-							onUnpacked(found.key(), found.folder());
+						reread(key);
+						if (open && runs == null) {
+							onUnpacked(key, folder);
 						} else if (open) {
-							host.onOpenFile(found.key(), found.runs(), false,
-									null, null);
+							host.onOpenFile(key, runs, false, null, null);
 							close();
 						}
 					});
@@ -999,6 +1031,11 @@ public class NavigationDrawer implements ShaderList {
 	/** Decide the conflicts of the file at path of key, of an update. */
 	void decide(@NonNull String key, @NonNull ProjectPath path) {
 		updateMerge.edit(key, path);
+	}
+
+	/** Show what the ZIP that waits for folder of key does, once more. */
+	void goOnWithZip(@NonNull String key, @NonNull ProjectPath folder) {
+		zips.goOn(key, folder);
 	}
 
 	/** The update of copy goes: the file of it in the editor does too. */

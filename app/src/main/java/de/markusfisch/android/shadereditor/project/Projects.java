@@ -690,9 +690,7 @@ public final class Projects {
 			Updated updated = guarded(() -> {
 				ZipFound now = found(zip, builtins);
 				if (now == null || !shown.shows(now)) {
-					return new Updated(now, now != null ? now.why() : Said.of(
-							Said.Kind.CHANGED_SINCE,
-							shown.folder().toString()), null);
+					return changed(shown, now);
 				}
 				File dir = new File(updates(), Process.myPid() + "-" +
 						updates++);
@@ -717,6 +715,45 @@ public final class Projects {
 			}, e -> new Updated(shown, said(e), null));
 			main.post(() -> done.done(updated));
 		});
+	}
+
+	/**
+	 * Get the texts ready in which the user decides what shown asks, or, where
+	 * choice is not null, take that side of clash. done gets what the update
+	 * would do now, or why not.
+	 */
+	public void decide(Unzip zip, ZipFound shown, HalfUpdate.Clash clash,
+			HalfUpdate.Choice choice, Builtins builtins,
+			Callback<Updated> done) {
+		QUEUE.execute(() -> {
+			Updated decided = guarded(() -> {
+				ZipFound now = found(zip, builtins);
+				// Of two sides tapped quickly the second counts as well.
+				if (now == null || (choice == null ? !shown.shows(now)
+						: !now.key().equals(shown.key()) ||
+						!now.folder().equals(shown.folder()) ||
+						!now.has(clash))) {
+					return changed(shown, now);
+				}
+				try {
+					ProjectStore files = files(now.key());
+					now.update().half().write(files, now.clashes());
+					if (choice != null) {
+						HalfUpdate.choose(files, now.folder(), clash.file(),
+								clash.yours(), choice);
+					}
+					return new Updated(found(zip, builtins), null, null);
+				} catch (LibraryAdding.Refused e) {
+					return new Updated(now, e.said(), null);
+				}
+			}, e -> new Updated(shown, said(e), null));
+			main.post(() -> done.done(decided));
+		});
+	}
+
+	private static Updated changed(ZipFound shown, ZipFound now) {
+		return new Updated(now, now != null ? now.why() : Said.of(
+				Said.Kind.CHANGED_SINCE, shown.folder().toString()), null);
 	}
 
 	/** Take updated back, which ends it; done gets why not, or null. */

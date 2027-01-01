@@ -271,6 +271,7 @@ final class UpdateMerge implements FileMerge {
 	public Side theirs() {
 		return new Side(shown.isOwn()
 				? activity.getString(R.string.library_side)
+				: shown.isZip() ? activity.getString(R.string.zip_side)
 				: activity.getString(R.string.library_version,
 						shown.version()), shown.isOwn()
 				? R.drawable.ic_book_2 : R.drawable.ic_package, "", cut(shown.theirs()));
