@@ -303,7 +303,7 @@ public class LibraryUpdateCutTest {
 	public void anotherTextOfTheLibraryIsTheUsersToo() throws Exception {
 		open("noise", 1);
 		String old = all().get("noise/noise.glsl");
-		open("noise", 2);
+		open("noise", 3);
 		write(copy() + "/noise.glsl", old);
 		LibraryUpdate.Compared compared = compare(texts());
 		assertEquals(Set.of("noise.glsl"), compared.yours());

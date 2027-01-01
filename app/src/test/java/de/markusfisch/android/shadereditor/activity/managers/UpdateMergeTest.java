@@ -228,7 +228,7 @@ public class UpdateMergeTest {
 			throws IOException {
 		decide();
 		assertEquals("Conflict 1 of 1", said(R.id.merge_bar_state));
-		assertEquals("Version 2", said(R.id.merge_bar_theirs));
+		assertEquals("Version 3", said(R.id.merge_bar_theirs));
 		assertEquals("nothing is decided yet", MINE, read(FILE));
 		press(R.id.merge_bar_yours);
 		assertFalse(code().getDocument().text().toString().contains("<<<"));
