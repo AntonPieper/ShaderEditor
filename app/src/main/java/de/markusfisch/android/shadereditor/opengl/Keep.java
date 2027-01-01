@@ -155,6 +155,11 @@ public final class Keep {
 			return false;
 		}
 
+		@NonNull
+		default Storage onlyRead() {
+			throw new UnsupportedOperationException();
+		}
+
 		// Any thread. Whether a world may grow.
 		default boolean hasRoom() {
 			return true;
@@ -348,6 +353,12 @@ public final class Keep {
 
 	static void later(@NonNull Runnable work) {
 		DISK.execute(work);
+	}
+
+	/** The same of the storage, and nothing is written to it. */
+	@NonNull
+	public Keep onlyRead() {
+		return new Keep(storage.onlyRead());
 	}
 
 	// A build will ask for it, until done().

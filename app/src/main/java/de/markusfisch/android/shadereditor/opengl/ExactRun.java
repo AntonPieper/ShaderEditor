@@ -1,0 +1,317 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import android.content.Context;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.os.Process;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
+import androidx.lifecycle.LifecycleOwner;
+
+import java.util.HashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+
+import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
+import de.markusfisch.android.shadereditor.hardware.Song;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
+
+/**
+ * Draws a shader picture by picture, off the screen: an engine of its own
+ * whose every clock stands while a picture is made,
+ * however long that takes. No finger touches it, sensors stay as they are at
+ * the start, and it hears nothing. Once.
+ */
+public final class ExactRun implements EngineHost, SoundPlayer.Opener {
+	/**
+	 * What two runs have in common that are to be the same: System.nanoTime()
+	 * and the clock on the wall at the first picture, and startRandom.
+	 */
+	public record Start(long nanos, long millis, float random) {
+	}
+
+	public enum End {
+		WHOLE,
+		/** By end(), or by who takes the pictures. */
+		ENDED,
+		/** It reads the camera. */
+		CAMERA,
+		/** The context was lost. */
+		LOST,
+		/** The shader does not draw. */
+		BROKEN
+	}
+
+	public interface Taker {
+		/**
+		 * The picture number, from 0, is on the surface, nanos after the
+		 * first. False to end.
+		 */
+		boolean take(int number, long nanos) throws InterruptedException;
+	}
+
+	// One that says nothing is no reason to wait for ever.
+	private static final int SENSOR_MILLIS = 1000;
+	// So often a smoothed sensor is told its first reading, to say that.
+	private static final int SMOOTH = 64;
+
+	private final EngineHost host;
+	private final Start start;
+	private final int fps;
+	private final double day;
+	// A permit when the engine asks for a frame.
+	private final Semaphore asked = new Semaphore(0);
+	// Since the first picture.
+	private volatile long nanos;
+	private volatile boolean camera;
+	private volatile boolean over;
+
+	/**
+	 * @param host what is outside of the picture
+	 * @param fps  pictures a second
+	 * @param day  how many times as fast as time the clock on the wall goes
+	 */
+	public ExactRun(@NonNull EngineHost host, @NonNull Start start, int fps,
+			double day) {
+		this.host = host;
+		this.start = start;
+		this.fps = fps;
+		this.day = day;
+	}
+
+	/**
+	 * Draws count pictures of what set hands the engine, on a thread without
+	 * a context. In take() the picture's is current.
+	 */
+	@NonNull
+	public End run(int width, int height, @NonNull Consumer<ShaderEngine> set,
+			int count, @NonNull Taker taker) throws InterruptedException {
+		return run(new SoundContext.Egl(width, height,
+						Process.THREAD_PRIORITY_DEFAULT),
+				new ShaderEngine(this), width, height, set, count, taker);
+	}
+
+	@NonNull
+	End run(@NonNull SoundContext.Egl context, @NonNull ShaderEngine engine,
+			int width, int height, @NonNull Consumer<ShaderEngine> set,
+			int count, @NonNull Taker taker) throws InterruptedException {
+		try {
+			if (context.open() < 3) {
+				return End.BROKEN;
+			}
+			engine.onContextCreated(3);
+			engine.onSurfaceChanged(width, height);
+			set.accept(engine);
+			var end = run(engine, count, (number, nanos) ->
+					context.isCurrent() && taker.take(number, nanos));
+			return over || end == End.WHOLE || context.isCurrent() ? end
+					: End.LOST;
+		} finally {
+			end();
+			context.close();
+			engine.onDetached();
+		}
+	}
+
+	@NonNull
+	End run(@NonNull ShaderEngine engine, int count, @NonNull Taker taker)
+			throws InterruptedException {
+		engine.setRenderRequester(asked::release);
+		for (int i = 0; i < count; ++i) {
+			goTo(i);
+			boolean cold = true;
+			while (cold) {
+				asked.drainPermits();
+				boolean draws = engine.drawExactly();
+				if (over || camera || !draws) {
+					return over ? End.ENDED : camera ? End.CAMERA : End.BROKEN;
+				}
+				cold = engine.isCold();
+				if (cold) {
+					asked.acquire();
+				}
+			}
+			if (!taker.take(i, nanos)) {
+				return End.ENDED;
+			}
+		}
+		return End.WHOLE;
+	}
+
+	/** Any thread. It stops before its next picture. */
+	public void end() {
+		over = true;
+		asked.release();
+	}
+
+	void goTo(long picture) {
+		nanos = nanos(picture, fps);
+	}
+
+	/** When a picture is shown. */
+	public static long nanos(long picture, int fps) {
+		return (picture * 1000000000L + fps / 2) / fps;
+	}
+
+	@Override
+	public long nanoTime() {
+		return start.nanos + nanos;
+	}
+
+	@NonNull
+	@Override
+	public WallClock wallClock() {
+		return () -> start.millis + (long) (nanos / 1e6 * day);
+	}
+
+	@Override
+	public float startRandom() {
+		return start.random;
+	}
+
+	@Override
+	public float clockRate() {
+		return fps;
+	}
+
+	@Override
+	public float refreshRate() {
+		return fps;
+	}
+
+	@NonNull
+	@Override
+	public SoundPlayer.Opener speaker() {
+		return this;
+	}
+
+	@Override
+	public int rate() {
+		return host.speaker().rate();
+	}
+
+	@Nullable
+	@Override
+	public SoundPlayer.Speaker open(
+			@NonNull Consumer<SoundPlayer.Loss> lost) {
+		return null;
+	}
+
+	// Each sensor says its first reading alone, before register() returns.
+	@NonNull
+	@Override
+	public SensorRegistry sensors() {
+		var phone = host.sensors();
+		var firsts = new HashMap<SensorEventListener, SensorEventListener>();
+		return new SensorRegistry() {
+			@Override
+			public boolean register(@NonNull SensorEventListener listener,
+					int sensorType, int period) {
+				var came = new CountDownLatch(1);
+				var first = new SensorEventListener() {
+					@Override
+					public void onSensorChanged(SensorEvent event) {
+						int times = came.getCount() == 0 ? 0
+								: period == STEADY ? SMOOTH : 1;
+						for (int i = 0; i < times; ++i) {
+							listener.onSensorChanged(event);
+						}
+						came.countDown();
+					}
+
+					@Override
+					public void onAccuracyChanged(Sensor sensor, int accuracy) {
+					}
+				};
+				if (!phone.register(first, sensorType, period)) {
+					return false;
+				}
+				firsts.put(listener, first);
+				try {
+					came.await(SENSOR_MILLIS, TimeUnit.MILLISECONDS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+				return true;
+			}
+
+			@Override
+			public void unregister(@NonNull SensorEventListener listener) {
+				phone.unregister(firsts.remove(listener));
+			}
+
+			@Nullable
+			@Override
+			public Found find(@NonNull String word) {
+				return phone.find(word);
+			}
+		};
+	}
+
+	// Only who reads the camera asks.
+	@Nullable
+	@Override
+	public LifecycleOwner cameraOwner() {
+		camera = true;
+		return null;
+	}
+
+	@Override
+	public boolean hasMicrophone() {
+		return false;
+	}
+
+	@Override
+	public boolean hasPlayback() {
+		return false;
+	}
+
+	@Override
+	public boolean onPermissionNeeded(@NonNull String permission,
+			@NonNull Runnable granted, @NonNull Runnable denied) {
+		return false;
+	}
+
+	@Override
+	public boolean onNotificationAccessNeeded() {
+		return false;
+	}
+
+	@NonNull
+	@Override
+	public Context context() {
+		return host.context();
+	}
+
+	@NonNull
+	@Override
+	public Song.Opener songs() {
+		return host.songs();
+	}
+
+	@Override
+	public int soundRate() {
+		return host.soundRate();
+	}
+
+	@NonNull
+	@Override
+	public Weather weather() {
+		return host.weather();
+	}
+
+	@Override
+	public int screenTurn() {
+		return host.screenTurn();
+	}
+
+	@NonNull
+	@Override
+	public int[] covered() {
+		return host.covered();
+	}
+}

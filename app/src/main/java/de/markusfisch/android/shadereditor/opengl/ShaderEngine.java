@@ -550,6 +550,8 @@ public final class ShaderEngine {
 		this.builder = builder;
 		this.host = host;
 		this.device = device;
+		inputs.clockRate = host.clockRate();
+		inputs.random = host::startRandom;
 		renderPipeline = new ShaderRenderPipeline(device, host.thumbnailWidth());
 		timer = new PassTimer(device);
 		look = new KeepLook(device);
@@ -1262,6 +1264,16 @@ public final class ShaderEngine {
 		if (frameTaker != null) {
 			frameTaker.frame(now, sound.place());
 		}
+	}
+
+	// GL thread, for a host whose clock waits for the picture: draws the
+	// frame and waits for the GPU, so that what comes back from it comes with
+	// the same frame every time. False where nothing draws and nothing is
+	// built.
+	boolean drawExactly() {
+		drawFrame();
+		device.finish();
+		return shaders.current() != null || isMaking();
 	}
 
 	/** GL thread. */
