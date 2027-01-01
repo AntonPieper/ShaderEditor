@@ -568,6 +568,29 @@ public class LockScreenWallpaperTest {
 	}
 
 	@Test
+	public void aTurnInTheMidstOfItIsDrawnAtTheNewSize() throws IOException {
+		both();
+		wallpaper();
+		var engine = drawing(lock(), lockGpu);
+		engine.onHidden();
+		settled(home());
+		renderer(lock()).onSurfaceChanged(null, 8, 4);
+		renderer(lock()).onDrawFrame(null);
+		assertTrue(warms(lock()));
+		renderer(lock()).onSurfaceChanged(null, 4, 8);
+		renderer(lock()).onDrawFrame(null);
+		shadowOf(Looper.getMainLooper()).idle();
+		assertFalse(warms(lock()));
+		int programs = lockGpu.programs.size();
+		screenOffAndOn();
+		assertRuns(lock(), home());
+		renderer(lock()).onSurfaceChanged(null, 4, 8);
+		renderer(lock()).onDrawFrame(null);
+		assertTrue(lockGpu.draws.size() > 0);
+		assertEquals(programs, lockGpu.programs.size());
+	}
+
+	@Test
 	public void outOfSightNothingIsMadeReady() throws IOException {
 		both();
 		wallpaper();

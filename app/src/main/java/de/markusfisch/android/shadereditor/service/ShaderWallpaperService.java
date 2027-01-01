@@ -444,16 +444,17 @@ public class ShaderWallpaperService extends WallpaperService {
 			// it, so that the first change compiles nothing either. Not to
 			// save power, nor where this engine never changes.
 			void warmUp() {
-				int screens = screens();
 				if (view == null || !visible || front.getEngine().isCold() ||
-						screens == WallpaperManager.FLAG_LOCK ||
-						screens == WallpaperManager.FLAG_SYSTEM ||
 						BatteryLevelReceiver.renderMode() ==
 								ShaderView.RENDERMODE_WHEN_DIRTY) {
 					return;
 				}
-				(front == view ? ShaderWallpaperEngine.this.view : view)
-						.warmUp();
+				int screens = screens();
+				if (screens != WallpaperManager.FLAG_LOCK &&
+						screens != WallpaperManager.FLAG_SYSTEM) {
+					(front == view ? ShaderWallpaperEngine.this.view : view)
+							.warmUp();
+				}
 			}
 
 			void drop() {
