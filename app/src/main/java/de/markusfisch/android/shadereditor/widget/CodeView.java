@@ -99,7 +99,6 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.syntax.DocEdit;
-import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 // Shows a Document: the lines on screen in the colours of its LineStyles, their
@@ -1131,7 +1130,7 @@ public class CodeView extends View {
 
 	// Whether line is one of a page, which shows in the place of its lines.
 	boolean hides(int line) {
-		return docs.hiding(line) != null || isFolded(line);
+		return docs.hiding(line) != null || folds.hiding(line) != null;
 	}
 
 	// How wide such a page of document is, 0 before the first size.
@@ -1216,11 +1215,6 @@ public class CodeView extends View {
 	/** Whether functions fold at the number of their first line. */
 	public void setFoldsFunctions(boolean foldsFunctions) {
 		folds.setOn(foldsFunctions);
-	}
-
-	// Whether a folded function hides line.
-	boolean isFolded(int line) {
-		return folds.hiding(line) != null;
 	}
 
 	// The line whose message shows, or is about to, or -1.
@@ -1995,7 +1989,7 @@ public class CodeView extends View {
 	// Where the view was left in this document. Before its first size the
 	// range of the text is not known: it waits for that.
 	public void restoreScroll(@NonNull int[] scroll) {
-		if (styles.syntax() == GlslSyntax.INSTANCE) {
+		if (styles.syntax().hasFunctions()) {
 			folds.restore(scroll, 3);
 		}
 		// The same lines, also where the text has another size now, as
@@ -4891,7 +4885,7 @@ public class CodeView extends View {
 			int at = offset - text.lineStart(doc.from());
 			x = scrollX + textLeft + (which == SelectionHandles.START
 					? page.startOf(at) : page.endOf(at));
-		} else if (which >= 0 && doc == null && !isFolded(n)) {
+		} else if (which >= 0 && doc == null && folds.hiding(n) == null) {
 			LineLayout layout = layoutOf(n);
 			int i = offset - text.lineStart(n);
 			x = textLeft + (which == SelectionHandles.START
@@ -5180,8 +5174,8 @@ public class CodeView extends View {
 			float distance = Math.abs(lineTop(n) +
 					appearance.lineHeight / 2f - at);
 			FunctionFolds.Fold fold = folds.at(n);
-			if (distance <= reach && !isFolded(n) && (marks != null &&
-					marks.severity(n) != null ||
+			if (distance <= reach && folds.hiding(n) == null && (
+					marks != null && marks.severity(n) != null ||
 					fold != null && !fold.failing)) {
 				reach = distance;
 				found = n;

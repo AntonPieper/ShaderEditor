@@ -669,7 +669,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				unit != AccessibleText.Unit.WORD) {
 			// Back over a folded function, its line is read whole.
 			int line = text.lineOf(head);
-			head = view.isFolded(line) ? text.lineStart(
+			head = view.folds().hiding(line) != null ? text.lineStart(
 					view.folds().over(line, false)) : head;
 		}
 		view.selectForAccessibility(extend ? selection.anchor() : head, head,
@@ -736,8 +736,8 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		}
 		// A caret is not set in what is folded, but beyond it.
 		view.selectForAccessibility(window.start() + start,
-				window.start() + end, start != end || !view.isFolded(
-						document.text().lineOf(window.start() + end)));
+				window.start() + end, start != end || view.folds().hiding(
+						document.text().lineOf(window.start() + end)) == null);
 		return true;
 	}
 

@@ -957,7 +957,7 @@ final class RenderedDocs implements Document.Folds {
 	LineBlocks.Block rendered(int index) {
 		return blocks != null && index < blocks.size() &&
 				!blocks.get(index).isOpen() &&
-				!view.isFolded(blocks.get(index).from())
+				view.folds().hiding(blocks.get(index).from()) == null
 				? blocks.get(index) : null;
 	}
 

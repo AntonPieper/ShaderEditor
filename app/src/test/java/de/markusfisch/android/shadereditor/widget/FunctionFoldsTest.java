@@ -103,6 +103,10 @@ public class FunctionFoldsTest {
 		settle();
 	}
 
+	private boolean isFolded(int line) {
+		return view.folds().hiding(line) != null;
+	}
+
 	private void draw() {
 		view.computeScroll();
 		view.draw(new Canvas(Bitmap.createBitmap(600, 800,
@@ -168,7 +172,7 @@ public class FunctionFoldsTest {
 	private List<Integer> shown() {
 		List<Integer> shown = new ArrayList<>();
 		for (int i = 0; i < document.text().lineCount(); ++i) {
-			if (!view.isFolded(i)) {
+			if (!isFolded(i)) {
 				shown.add(i);
 			}
 		}
@@ -208,7 +212,7 @@ public class FunctionFoldsTest {
 		tap(view.textLeft(15) + 1, view.lineTop(1) + view.getLineHeight() / 2f);
 		assertEquals(document.text().lineStart(1),
 				document.selection().head());
-		assertTrue(view.isFolded(2));
+		assertTrue(isFolded(2));
 	}
 
 	@Test
@@ -225,7 +229,7 @@ public class FunctionFoldsTest {
 		assertEquals(6, document.text().lineOf(document.selection().head()));
 		key(KeyEvent.KEYCODE_DPAD_UP);
 		assertEquals(1, document.text().lineOf(document.selection().head()));
-		assertTrue(view.isFolded(2));
+		assertTrue(isFolded(2));
 	}
 
 	@Test
@@ -234,7 +238,7 @@ public class FunctionFoldsTest {
 		caret(end(4));
 		tapNumber(1);
 		assertEquals(end(1), document.selection().head());
-		assertTrue(view.isFolded(4));
+		assertTrue(isFolded(4));
 	}
 
 	@Test
@@ -269,7 +273,7 @@ public class FunctionFoldsTest {
 		caret(document.text().lineStart(1));
 		key(KeyEvent.KEYCODE_DEL);
 		assertEquals(14, document.text().lineCount());
-		assertTrue(view.isFolded(12));
+		assertTrue(isFolded(12));
 		show(CODE);
 		tapNumber(1);
 		talkBack();
@@ -290,10 +294,10 @@ public class FunctionFoldsTest {
 		keyboard.setComposingText("ab", 1);
 		settle();
 		tapNumber(1);
-		assertTrue(view.isFolded(4));
+		assertTrue(isFolded(4));
 		keyboard.setComposingText("abc", 1);
 		assertTrue(document.text().line(4).contains("abc"));
-		assertFalse(view.isFolded(4));
+		assertFalse(isFolded(4));
 	}
 
 	@Test
@@ -301,7 +305,7 @@ public class FunctionFoldsTest {
 		show(CODE);
 		tapNumber(1);
 		document.replace(end(3), end(3), Text.of(" "));
-		assertFalse(view.isFolded(3));
+		assertFalse(isFolded(3));
 	}
 
 	@Test
@@ -311,7 +315,7 @@ public class FunctionFoldsTest {
 		caret(end(1));
 		key(KeyEvent.KEYCODE_DEL);
 		assertEquals("float f(float x) ", document.text().line(1));
-		assertFalse(view.isFolded(2));
+		assertFalse(isFolded(2));
 	}
 
 	@Test
@@ -320,10 +324,10 @@ public class FunctionFoldsTest {
 		tapNumber(1);
 		int at = document.text().lineStart(1);
 		document.replace(at, at, Text.of("\n"));
-		assertTrue(view.isFolded(3));
+		assertTrue(isFolded(3));
 		at = document.text().lineStart(2);
 		document.replace(at, at, Text.of("//"));
-		assertFalse(view.isFolded(3));
+		assertFalse(isFolded(3));
 	}
 
 	@Test
@@ -333,7 +337,7 @@ public class FunctionFoldsTest {
 		view.setStyles(new LineStyles(document, MarkdownSyntax.INSTANCE,
 				LineStyles.BUDGET));
 		settle();
-		assertFalse(view.isFolded(2));
+		assertFalse(isFolded(2));
 		assertEquals(0, view.foldsAll());
 	}
 
@@ -407,10 +411,10 @@ public class FunctionFoldsTest {
 					float right, float height) {
 			}
 		});
-		assertFalse(view.isFolded(4));
-		assertTrue(view.isFolded(8));
+		assertFalse(isFolded(4));
+		assertTrue(isFolded(8));
 		tapNumber(1);
-		assertFalse(view.isFolded(4));
+		assertFalse(isFolded(4));
 	}
 
 	@Test
@@ -420,15 +424,15 @@ public class FunctionFoldsTest {
 				ProjectDiagnostic.Severity.WARNING, "a", null, 4)));
 		view.marksChanged();
 		tapNumber(1);
-		assertTrue("a warning alone may be hidden", view.isFolded(3));
+		assertTrue("a warning alone may be hidden", isFolded(3));
 		tapNumber(1);
 		tapNumber(3);
 		assertEquals(3, marks.open());
 		tapNumber(1);
-		assertFalse(view.isFolded(3));
+		assertFalse(isFolded(3));
 		tapNumber(3);
 		tapNumber(1);
-		assertTrue(view.isFolded(3));
+		assertTrue(isFolded(3));
 	}
 
 	@Test
@@ -480,23 +484,23 @@ public class FunctionFoldsTest {
 		int[] left = view.scroll();
 		show(CODE);
 		view.restoreScroll(left);
-		assertTrue(view.isFolded(2) && view.isFolded(8));
+		assertTrue(isFolded(2) && isFolded(8));
 		assertArrayEquals("before it is read", left, view.scroll());
 		settle();
 		assertEquals(List.of(0, 1, 6, 7, 12, 13, 14), shown());
 		// Changed elsewhere: what has the same text at the same lines.
 		show(CODE.replace("p * x", "x * p"));
 		view.restoreScroll(left);
-		assertTrue(view.isFolded(2));
-		assertFalse(view.isFolded(8));
+		assertTrue(isFolded(2));
+		assertFalse(isFolded(8));
 		show("float a;");
 		view.restoreScroll(left);
-		assertFalse(view.isFolded(0));
+		assertFalse(isFolded(0));
 		show(CODE);
 		caret(end(4));
 		view.restoreScroll(left);
-		assertFalse("the caret is in it", view.isFolded(4));
-		assertTrue(view.isFolded(8));
+		assertFalse("the caret is in it", isFolded(4));
+		assertTrue(isFolded(8));
 	}
 
 	private AccessibilityNodeInfoCompat node() {
@@ -518,7 +522,7 @@ public class FunctionFoldsTest {
 		show(code);
 		caret(document.text().lineStart(1));
 		assertTrue(view.performAccessibilityAction(R.id.fold, null));
-		assertTrue(view.isFolded(2));
+		assertTrue(isFolded(2));
 		assertEquals("Line 2 of 15, folded, 4 lines",
 				node().getStateDescription().toString());
 		String said = node().getText().toString();
@@ -527,7 +531,7 @@ public class FunctionFoldsTest {
 		assertTrue(said, said.endsWith("  \n"));
 		assertEquals("as long as the text", end(6), said.length());
 		assertTrue(view.performAccessibilityAction(R.id.fold, null));
-		assertFalse(view.isFolded(2));
+		assertFalse(isFolded(2));
 		caret(0);
 		assertFalse(view.performAccessibilityAction(R.id.fold, null));
 	}
@@ -555,7 +559,7 @@ public class FunctionFoldsTest {
 				AccessibilityNodeInfoCompat.ACTION_SET_SELECTION, in));
 		assertEquals(document.text().lineStart(6),
 				document.selection().head());
-		assertTrue(view.isFolded(3));
+		assertTrue(isFolded(3));
 	}
 
 	@Test
@@ -599,10 +603,10 @@ public class FunctionFoldsTest {
 		show(CODE);
 		tapNumber(1);
 		caret(end(4));
-		assertFalse(view.isFolded(4));
+		assertFalse(isFolded(4));
 		caret(0);
 		settle();
-		assertFalse(view.isFolded(4));
+		assertFalse(isFolded(4));
 	}
 
 	@Test
@@ -613,7 +617,7 @@ public class FunctionFoldsTest {
 		tapNumber(1);
 		document.undo();
 		assertEquals(CODE, document.text().toString());
-		assertFalse(view.isFolded(4));
+		assertFalse(isFolded(4));
 	}
 
 	@Test
@@ -623,9 +627,9 @@ public class FunctionFoldsTest {
 		marks.set(document.revision(), List.of(new ProjectDiagnostic(
 				ProjectDiagnostic.Severity.ERROR, "a", null, 4)));
 		view.marksChanged();
-		assertFalse(view.isFolded(3));
+		assertFalse(isFolded(3));
 		tapNumber(1);
-		assertFalse(view.isFolded(3));
+		assertFalse(isFolded(3));
 	}
 
 	@Test
@@ -634,7 +638,7 @@ public class FunctionFoldsTest {
 		tapNumber(7);
 		document.replace(end(0), end(0), Text.of("\nvec3 a = "));
 		settle();
-		assertTrue(view.isFolded(9));
+		assertTrue(isFolded(9));
 		document.replace(end(5), end(5), Text.of("\n/* open"));
 		settle();
 		assertEquals(CODE.length() + 18, document.text().length());
@@ -645,7 +649,7 @@ public class FunctionFoldsTest {
 		show(CODE);
 		tapNumber(1);
 		document.replace(end(5) - 1, end(5), Text.EMPTY);
-		assertFalse(view.isFolded(3));
+		assertFalse(isFolded(3));
 	}
 
 	@Test
@@ -654,7 +658,7 @@ public class FunctionFoldsTest {
 		tapNumber(7);
 		caret(end(12));
 		document.replace(end(11), end(11) + 1, Text.EMPTY);
-		assertFalse(view.isFolded(11));
+		assertFalse(isFolded(11));
 	}
 
 	@Test
@@ -746,7 +750,7 @@ public class FunctionFoldsTest {
 					}
 					default -> {
 						int line = document.text().lineOf(head);
-						boolean beside = head > 0 && view.isFolded(
+						boolean beside = head > 0 && isFolded(
 								document.text().lineOf(head - 1));
 						boolean page = view.docs().hiding(line) != null ||
 								head > 0 && view.docs().hiding(document.text()
@@ -799,12 +803,12 @@ public class FunctionFoldsTest {
 	private void check(String at) {
 		Text text = document.text();
 		int line = text.lineOf(document.selection().head());
-		assertTrue(at + " the caret shows", !view.isFolded(line) ||
+		assertTrue(at + " the caret shows", !isFolded(line) ||
 				document.selection().head() == text.length());
 		float top = view.textTop();
 		for (int n = 0; n < text.lineCount(); ++n) {
 			LineBlocks.Block page = view.docs().hiding(n);
-			if (view.isFolded(n)) {
+			if (isFolded(n)) {
 				assertEquals(at + " " + n, view.lineTop(n - 1),
 						view.lineTop(n), .01f);
 				continue;
