@@ -147,9 +147,8 @@ final class TypingTools {
 		}
 		Context context = row.getContext();
 		if (edits.canFind()) {
-			acts.add(new Act(context.getText(byName ? R.string.find
-					: R.string.find_or_go_to), R.drawable.ic_search,
-					edits::onFind));
+			acts.add(new Act(context.getText(R.string.find),
+					R.drawable.ic_search, edits::onFind));
 		}
 		acts.add(byName ? acts.size() : 0, new Act(
 				context.getText(R.string.add_uniform), R.drawable.ic_add,
@@ -159,6 +158,10 @@ final class TypingTools {
 		if (describes != 0) {
 			acts.add(1, new Act(context.getText(describes),
 					R.drawable.ic_edit, edits::onDescribe));
+		}
+		if (edits.canGoTo()) {
+			acts.add(byName ? acts.size() : 0,
+					Act.goTo(context, edits::onGoTo));
 		}
 		if (back != null) {
 			acts.add(byName ? acts.size() : 0, back);

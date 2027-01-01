@@ -2811,6 +2811,12 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onGoTo() {
+						showCode();
+						editorFragment.goTo();
+					}
+
+					@Override
 					public void onSaveCopyOfOpen(int before,
 							@Nullable String failed) {
 						if (open instanceof ProjectFile file) {

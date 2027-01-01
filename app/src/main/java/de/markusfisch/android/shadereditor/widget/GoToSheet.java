@@ -21,7 +21,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -42,23 +42,27 @@ import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 
 /**
  * Go to, in a sheet above the keyboard: one field over the declarations
- * of the file and of the files it includes. A name narrows the list, a
- * number goes to that line, and Enter takes the first row.
+ * of the file, its functions first, and of the files it includes. A name
+ * narrows the list, the best match first, a number goes to that line, and
+ * Enter takes the first row.
  */
 public final class GoToSheet {
 	public interface Go {
 		void go(@NonNull Row row);
 	}
 
-	// A declaration, an included file's path over its declarations, or a
-	// line. file is null for this one; line is from 0, -1 when not known.
+	// A declaration, a heading over some of the file's or over an included
+	// file's, which is its path, or a line. file is null for this one; line
+	// is from 0, -1 when not known.
 	public record Row(@NonNull Kind kind, @Nullable String file,
 			@NonNull String name, @NonNull String parameters, int line) {
 		public enum Kind {DECLARATION, HEADING, LINE}
 	}
 
-	// Under this height the sheet is low, see compact.
+	// Under this height the sheet is low, see compact; from this width on
+	// a low one has its rows in two columns.
 	private static final int LOW_DP = 300;
+	private static final int WIDE_DP = 480;
 
 	private final BottomSheetDialog dialog;
 	private final Adapter adapter;
@@ -66,11 +70,12 @@ public final class GoToSheet {
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
 	public GoToSheet(@NonNull Context context, @NonNull List<Row> outline,
-			@NonNull Text text, @NonNull Typeface font, @NonNull Go go) {
+			@NonNull String folder, @NonNull Text text, @NonNull Typeface font,
+			@NonNull Go go) {
 		View view = LayoutInflater.from(context).inflate(R.layout.sheet_go_to,
 				null);
 		dialog = new BottomSheetDialog(context);
-		adapter = new Adapter(font, MaterialColors.getColor(view,
+		adapter = new Adapter(font, folder, MaterialColors.getColor(view,
 				androidx.appcompat.R.attr.colorPrimary),
 				MaterialColors.getColor(view, com.google.android.material.R
 						.attr.colorOnSurfaceVariant), row -> {
@@ -78,7 +83,8 @@ public final class GoToSheet {
 			go.go(row);
 		});
 		RecyclerView list = view.findViewById(R.id.go_to_list);
-		list.setLayoutManager(new LinearLayoutManager(context));
+		GridLayoutManager columns = new GridLayoutManager(context, 1);
+		list.setLayoutManager(columns);
 		list.setAdapter(adapter);
 		EditText field = view.findViewById(R.id.go_to_field);
 		field.addTextChangedListener(new TextWatcher() {
@@ -96,6 +102,7 @@ public final class GoToSheet {
 			public void afterTextChanged(Editable s) {
 				adapter.show(narrow(outline, s.toString(), text),
 						s.toString().trim());
+				list.scrollToPosition(0);
 			}
 		});
 		field.setOnEditorActionListener((v, action, event) -> {
@@ -133,13 +140,20 @@ public final class GoToSheet {
 		// What the sheet has above the keyboard is what is left of its height
 		// once the window or the sheet has made room for it, on any Android:
 		// a window that is low there gives up the handle, the gap and the
-		// paddings, and 8 dp of the field, so that a row shows.
+		// paddings, 8 dp of the field and the headings, so that rows show.
 		boolean[] low = new boolean[1];
+		compact(false, handle, field, list, density);
 		view.addOnLayoutChangeListener((v, left, t, right, bottom, oldLeft,
 				oldTop, oldRight, oldBottom) -> {
 			// Without the gap it got for being low, or it would take turns.
-			low[0] = bottom - t - (low[0] ? gap : 0) < LOW_DP * density;
-			compact(low[0], handle, field, list, density);
+			boolean now = bottom - t - (low[0] ? gap : 0) < LOW_DP * density;
+			if (now != low[0]) {
+				low[0] = now;
+				compact(now, handle, field, list, density);
+				adapter.setLow(now);
+			}
+			columns.setSpanCount(low[0] && right - left >= WIDE_DP * density
+					? 2 : 1);
 		});
 		dialog.setOnShowListener(d -> {
 			View sheet = (View) view.getParent();
@@ -167,8 +181,7 @@ public final class GoToSheet {
 			@NonNull EditText field, @NonNull RecyclerView list,
 			float density) {
 		handle.setVisibility(low ? View.GONE : View.VISIBLE);
-		field.getLayoutParams().height = Math.round((low ? 40 : 48) *
-				density);
+		field.setMinHeight(Math.round((low ? 40 : 48) * density));
 		ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams)
 				list.getLayoutParams();
 		params.topMargin = Math.round((low ? 0 : 8) * density);
@@ -185,51 +198,78 @@ public final class GoToSheet {
 	}
 
 	// The file's declarations as the programs that compile it see them
-	// where scope tells, else as known tells; then each included file's,
-	// paths in order. A macro that stands for nothing, as an include
-	// guard, is not listed.
+	// where scope tells, else as known tells, under headings: functions,
+	// values, types; then each included file's, paths in order, in the same
+	// order. A macro that stands for nothing, as an include guard, is not
+	// listed.
 	@NonNull
 	public static List<Row> outline(@NonNull Knowledge known,
 			@NonNull Text text, @NonNull Knowledge.Scope scope,
-			@NonNull String folder) {
+			@NonNull String folder, @NonNull String... headings) {
 		List<Row> rows = new ArrayList<>();
+		List<List<Row>> own = groups();
 		List<Knowledge.Symbol> compiled = scope.compiled();
 		for (Knowledge.Symbol symbol : compiled != null ? compiled
 				: known.symbols()) {
 			if (!isFlag(symbol)) {
-				rows.add(row(symbol.in(null), compiled != null
+				own.get(group(symbol)).add(row(symbol.in(null), compiled != null
 						? scope.line(symbol)
 						: text.lineOf(Math.max(0, Math.min(symbol.start(),
 								text.length())))));
 			}
 		}
-		Map<String, List<Row>> files = new TreeMap<>();
+		for (int i = 0; i < own.size(); ++i) {
+			if (!own.get(i).isEmpty()) {
+				rows.add(new Row(Row.Kind.HEADING, null, headings[i], "", -1));
+				rows.addAll(own.get(i));
+			}
+		}
+		Map<String, List<List<Row>>> files = new TreeMap<>();
 		for (Knowledge.Symbol symbol : scope.declarations()) {
 			if (symbol.file() == null || isFlag(symbol)) {
 				continue;
 			}
-			List<Row> declared = files.get(symbol.file());
+			List<List<Row>> declared = files.get(symbol.file());
 			if (declared == null) {
-				declared = new ArrayList<>();
+				declared = groups();
 				files.put(symbol.file(), declared);
 			}
-			declared.add(row(symbol, scope.line(symbol)));
+			declared.get(group(symbol)).add(row(symbol, scope.line(symbol)));
 		}
-		for (Map.Entry<String, List<Row>> file : files.entrySet()) {
-			String path = file.getKey();
-			rows.add(new Row(Row.Kind.HEADING, path, path.startsWith(folder)
-					? path.substring(folder.length())
-					: path, "", -1));
-			List<Row> declared = file.getValue();
-			Collections.sort(declared, (a, b) -> Integer.compare(a.line(),
-					b.line()));
-			rows.addAll(declared);
+		for (Map.Entry<String, List<List<Row>>> file : files.entrySet()) {
+			rows.add(new Row(Row.Kind.HEADING, file.getKey(),
+					inFolder(file.getKey(), folder), "", -1));
+			for (List<Row> group : file.getValue()) {
+				Collections.sort(group, (a, b) -> Integer.compare(a.line(),
+						b.line()));
+				rows.addAll(group);
+			}
 		}
 		return rows;
 	}
 
-	// A number gives its one line; else, in each file, names that start
-	// with typed come before those that contain it, in any case.
+	// For functions, values and types, as group tells.
+	@NonNull
+	private static List<List<Row>> groups() {
+		return List.of(new ArrayList<>(), new ArrayList<>(),
+				new ArrayList<>());
+	}
+
+	private static int group(@NonNull Knowledge.Symbol symbol) {
+		return isCalled(symbol) ? 0
+				: symbol.kind() == Knowledge.Kind.TYPE ? 2 : 1;
+	}
+
+	@NonNull
+	private static String inFolder(@NonNull String path,
+			@NonNull String folder) {
+		return path.startsWith(folder) ? path.substring(folder.length())
+				: path;
+	}
+
+	// A number gives its one line; else of all files the name that is
+	// typed, then those that start with it, then those that contain it, in
+	// any case, without headings.
 	@NonNull
 	public static List<Row> narrow(@NonNull List<Row> outline,
 			@NonNull String typed, @NonNull Text text) {
@@ -247,38 +287,36 @@ public final class GoToSheet {
 		List<Row> rows = new ArrayList<>();
 		List<Row> starting = new ArrayList<>();
 		List<Row> containing = new ArrayList<>();
-		Row heading = null;
-		for (int i = 0, size = outline.size(); i <= size; ++i) {
-			Row row = i < size ? outline.get(i) : null;
-			if (row == null || row.kind() == Row.Kind.HEADING) {
-				if (!starting.isEmpty() || !containing.isEmpty()) {
-					if (heading != null) {
-						rows.add(heading);
-					}
-					rows.addAll(starting);
-					rows.addAll(containing);
-				}
-				starting.clear();
-				containing.clear();
-				heading = row;
-				continue;
-			}
-			int at = row.name().toLowerCase(Locale.ROOT).indexOf(query);
-			if (at == 0) {
+		for (Row row : withoutHeadings(outline)) {
+			String name = row.name().toLowerCase(Locale.ROOT);
+			if (name.equals(query)) {
+				rows.add(row);
+			} else if (name.startsWith(query)) {
 				starting.add(row);
-			} else if (at > 0) {
+			} else if (name.contains(query)) {
 				containing.add(row);
 			}
 		}
+		rows.addAll(starting);
+		rows.addAll(containing);
 		return rows;
+	}
+
+	@NonNull
+	private static List<Row> withoutHeadings(@NonNull List<Row> rows) {
+		List<Row> left = new ArrayList<>();
+		for (Row row : rows) {
+			if (row.kind() != Row.Kind.HEADING) {
+				left.add(row);
+			}
+		}
+		return left;
 	}
 
 	@NonNull
 	private static Row row(@NonNull Knowledge.Symbol symbol, int line) {
 		String parameters = "";
-		boolean function = symbol.kind() == Knowledge.Kind.FUNCTION;
-		if (function || (symbol.kind() == Knowledge.Kind.MACRO &&
-				symbol.detail().contains(symbol.name() + "("))) {
+		if (isCalled(symbol)) {
 			StringBuilder sb = new StringBuilder("(");
 			for (Knowledge.Symbol part : symbol.parts()) {
 				if (sb.length() > 1) {
@@ -290,6 +328,13 @@ public final class GoToSheet {
 		}
 		return new Row(Row.Kind.DECLARATION, symbol.file(), symbol.name(),
 				parameters, line);
+	}
+
+	// A function, or a macro that takes something.
+	private static boolean isCalled(@NonNull Knowledge.Symbol symbol) {
+		return symbol.kind() == Knowledge.Kind.FUNCTION ||
+				(symbol.kind() == Knowledge.Kind.MACRO &&
+						symbol.detail().contains(symbol.name() + "("));
 	}
 
 	// A macro that stands for nothing.
@@ -310,17 +355,22 @@ public final class GoToSheet {
 	private static final class Adapter
 			extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 		private final Typeface font;
+		private final String folder;
 		private final int typedColor;
 		private final int dimColor;
 		private final Go go;
 		@NonNull
+		private List<Row> all = Collections.emptyList();
+		@NonNull
 		private List<Row> rows = Collections.emptyList();
+		private boolean low;
 		@NonNull
 		private String typed = "";
 
-		private Adapter(@NonNull Typeface font, int typedColor, int dimColor,
-				@NonNull Go go) {
+		private Adapter(@NonNull Typeface font, @NonNull String folder,
+				int typedColor, int dimColor, @NonNull Go go) {
 			this.font = font;
+			this.folder = folder;
 			this.typedColor = typedColor;
 			this.dimColor = dimColor;
 			this.go = go;
@@ -328,9 +378,23 @@ public final class GoToSheet {
 
 		@SuppressLint("NotifyDataSetChanged")
 		private void show(@NonNull List<Row> rows, @NonNull String typed) {
-			this.rows = rows;
+			all = rows;
+			this.rows = low ? withoutHeadings(rows) : rows;
 			this.typed = typed;
 			notifyDataSetChanged();
+		}
+
+		// A low window has no room for headings.
+		private void setLow(boolean low) {
+			this.low = low;
+			show(all, typed);
+		}
+
+		// The file of a row no heading tells it of, or "".
+		@NonNull
+		private String file(@NonNull Row row) {
+			return row.file() != null && (low || !typed.isEmpty())
+					? inFolder(row.file(), folder) : "";
 		}
 
 		@Nullable
@@ -396,21 +460,25 @@ public final class GoToSheet {
 				name.setText(spans(row));
 				line.setText(String.valueOf(row.line() + 1));
 			}
-			// The name, then its line in words.
+			// The name, then its line in words, then its file.
+			String file = file(row);
 			view.setContentDescription(isLine || row.line() < 0
 					? null
 					: row.name() + row.parameters() + ", " +
 					context.getString(R.string.go_to_line_row,
-							row.line() + 1));
+							row.line() + 1) +
+					(file.isEmpty() ? "" : ", " + file));
 			view.setOnClickListener(v -> go.go(row));
 		}
 
-		// The name, the part typed in the accent, then the parameters
-		// dimmed.
+		// The name, the part typed in the accent, then the parameters and
+		// below them the file dimmed.
 		@NonNull
 		private CharSequence spans(@NonNull Row row) {
 			String name = row.name();
-			SpannableString s = new SpannableString(name + row.parameters());
+			String file = file(row);
+			SpannableString s = new SpannableString(name + row.parameters() +
+					(file.isEmpty() ? "" : "\n" + file));
 			int at = typed.isEmpty()
 					? -1
 					: name.toLowerCase(Locale.ROOT).indexOf(
@@ -419,7 +487,7 @@ public final class GoToSheet {
 				s.setSpan(new ForegroundColorSpan(typedColor), at,
 						at + typed.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			}
-			if (!row.parameters().isEmpty()) {
+			if (s.length() > name.length()) {
 				s.setSpan(new ForegroundColorSpan(dimColor), name.length(),
 						s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			}

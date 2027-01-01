@@ -28,7 +28,7 @@ a line with its text. -->
 		android:layout_weight="1"
 		android:ellipsize="end"
 		android:maxLines="2"
-		android:paddingVertical="4dp"
+		android:paddingVertical="3dp"
 		android:textColor="?attr/colorOnSurface"
 		android:textSize="14sp" />
 

@@ -1167,7 +1167,6 @@
 	<string name="nav_delete_changed">Змінені й видаляються в теперішньому вигляді, з усім, що там записано: %s</string>
 	<string name="conflict_others">Збережений файл змінено, а тут є незбережений текст: %s</string>
 	<string name="nav_changed_outside">змінено</string>
-	<string name="find_or_go_to">Знайти або до рядка</string>
 	<string name="find">Знайти</string>
 	<string name="find_hint">Знайти</string>
 	<string name="find_close">Закрити пошук</string>
@@ -1184,6 +1183,9 @@
 	<string name="go_to">Перейти</string>
 	<string name="go_to_hint">Назва або рядок</string>
 	<string name="go_to_line_row">Рядок %1$d</string>
+	<string name="go_to_functions">Функції</string>
+	<string name="go_to_values">Значення</string>
+	<string name="go_to_types">Типи</string>
 	<string name="back_to_line">Ряд. %1$d</string>
 	<string name="a11y_back_to_line">Назад до рядка %1$d</string>
 	<string name="a11y_landed">Рядок %1$d: %2$s</string>
