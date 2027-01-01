@@ -36,13 +36,14 @@ public final class EditorLanguage {
 	}
 
 	// Text of its own defines what a shader in language starts at, or it
-	// is Shadertoy's form: run, its error offers to convert it.
+	// is Shadertoy's form or twigl's: run, its error offers to convert it.
 	static boolean runnable(ShaderLanguage language, Text text) {
 		if (language != ShaderLanguage.GLSL) {
 			return false;
 		}
 		ShaderTree tree = ShaderTree.read(text.toString());
-		return tree.definesMain() || tree.definesMainImage();
+		return tree.definesMain() || tree.definesMainImage() ||
+				Twigl.of(text.toString()) != null;
 	}
 
 	/**

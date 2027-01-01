@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
@@ -13,6 +14,7 @@ import de.markusfisch.android.shadereditor.editor.AddPrecision;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Twigl;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ShaderToySource;
@@ -20,8 +22,8 @@ import de.markusfisch.android.shadereditor.widget.ShaderToySource;
 /**
  * The fixes of a row that change the file as a whole, each one undo step:
  * Convert from Shadertoy for the row that says a file is its form, as the
- * Shaders do by themselves, and Add precision for the row that says a
- * float has none.
+ * Shaders do by themselves, Convert from twigl likewise, and Add precision
+ * for the row that says a float has none.
  */
 final class WholeFileFixes implements CodeView.RowFix {
 	@NonNull
@@ -49,6 +51,10 @@ final class WholeFileFixes implements CodeView.RowFix {
 			fixes.add(CodeView.Fix.of(
 					context.getString(R.string.fix_convert_shadertoy)));
 		}
+		if (twigl(messages, text) != null) {
+			fixes.add(CodeView.Fix.of(
+					context.getString(R.string.fix_convert_twigl)));
+		}
 		if (precision(messages, text)) {
 			fixes.add(CodeView.Fix.of(
 					context.getString(R.string.fix_add_precision)));
@@ -60,8 +66,12 @@ final class WholeFileFixes implements CodeView.RowFix {
 	@Override
 	public void apply(int line, @NonNull List<String> messages, int index) {
 		String text = host.document().text().toString();
+		Twigl twigl = twigl(messages, text);
 		if (convert(messages, text) && index-- == 0) {
 			convert(messages);
+		} else if (twigl != null && index-- == 0) {
+			ShaderToySource.replace(host.document(), twigl.text(),
+					twigl.code());
 		} else if (precision(messages, text) && index-- == 0) {
 			AddPrecision.apply(host.document());
 		} else {
@@ -76,6 +86,14 @@ final class WholeFileFixes implements CodeView.RowFix {
 		return (messages.contains(ProjectDiagnostic.SHADERTOY_FORM) ||
 				messages.contains(ProjectDiagnostic.SHADERTOY_PASS)) &&
 				ShaderToySource.needsConversion(text);
+	}
+
+	// Likewise: the text converted, or null.
+	@Nullable
+	static Twigl twigl(@NonNull List<String> messages,
+			@NonNull String text) {
+		return Collections.disjoint(messages, ProjectDiagnostic.TWIGL_FORMS)
+				? null : Twigl.of(text);
 	}
 
 	// With the Common tab beside the file, once that is read; not over a

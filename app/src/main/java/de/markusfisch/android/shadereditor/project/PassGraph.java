@@ -188,8 +188,14 @@ final class PassGraph {
 			ProjectLimits limits,
 			Builtins builtins) {
 		PassGraph graph = new PassGraph(files, entry, limits, builtins);
+		Twigl twigl = graph.entry.source != null && files.read(
+				graph.entry.file) instanceof ProjectFiles.Content content
+				? Twigl.of(SourceText.decode(content.bytes())) : null;
 		if (graph.entry.source == null) {
 			graph.error(graph.entry.file, 0, about(graph.entry.problem));
+		} else if (twigl != null) {
+			graph.error(graph.entry.file, twigl.line(), Said.of(twigl.sound()
+					? Said.Kind.TWIGL_SOUND : Said.Kind.TWIGL_FORM));
 		} else if (!graph.entry.entryPoint) {
 			int line = graph.entry.source.shaderToyLine();
 			graph.error(graph.entry.file, line, line > 0

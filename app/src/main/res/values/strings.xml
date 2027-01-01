@@ -881,6 +881,7 @@
 	<string name="fix_create">Create</string>
 	<string name="fix_insert_semicolon">Insert \';\'</string>
 	<string name="fix_convert_shadertoy">Convert from Shadertoy</string>
+	<string name="fix_convert_twigl">Convert from twigl</string>
 	<string name="fix_add_precision">Add precision</string>
 	<string name="file_not_in_folder">Not in this folder</string>
 	<string name="rename_also">Also change %1$s</string>
@@ -1520,6 +1521,8 @@
 	<string name="said_missing_semicolon">\';\' is missing after \'%1$s\'</string>
 	<string name="said_shadertoy_form">Shadertoy\'s form: this defines mainImage, not main</string>
 	<string name="said_shadertoy_pass">Shadertoy\'s form: this pass defines mainImage, not main</string>
+	<string name="said_twigl_form">twigl\'s short form, which has to be converted to run</string>
+	<string name="said_twigl_sound">twigl\'s short form, which has to be converted to run; its sound s is not carried over and reads 0</string>
 	<string name="said_camera_permission">The camera permission is missing</string>
 	<string name="said_camera_ask">The camera permission is missing; run this shader in the app once to allow it</string>
 	<string name="said_no_camera">The camera is not available here</string>
