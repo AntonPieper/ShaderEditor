@@ -2155,6 +2155,7 @@
 	<string name="said_one_loop_line">Лише один #pragma se loop на файл, файл входить в один цикл; об’єднайте з тим, що в рядку %1$s</string>
 	<string name="said_format_tried_half">format=%1$s потребує пристрою, що малює в half-float-текстури, а цей не може: він заявляє %2$s, але малювання в таку текстуру не вдалося; використовуйте format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s потребує пристрою, що малює в текстури 32-bit float, а цей не може: він заявляє %2$s, але малювання в таку текстуру не вдалося; використовуйте format=%3$s</string>
+	<string name="said_endless_loop">Цей цикл ніколи не закінчується, тому нічого не запускається: його умова має стати хибною, або з нього має виводити break</string>
 	<string name="said_no_entry_point">не визначає %1$s і тому не може працювати</string>
 	<string name="said_no_pass_size">%1$s не визначає %2$s, тож це не прохід і розміру в нього немає</string>
 	<string name="said_link_sized">%1$s:%2$s бере розмір %3$s</string>

@@ -2010,6 +2010,7 @@
 	<string name="said_one_loop_line">每个文件只能有一个 #pragma se loop，一个文件只属于一个循环；请合并到第 %1$s 行的那个</string>
 	<string name="said_format_tried_half">format=%1$s 需要能绘制到半精度浮点纹理的设备，此设备不行：它声明支持 %2$s，但绘制到这种纹理失败；请使用 format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s 需要能绘制到 32 位浮点纹理的设备，此设备不行：它声明支持 %2$s，但绘制到这种纹理失败；请使用 format=%3$s</string>
+	<string name="said_endless_loop">此循环永不结束，因此不会运行：它的条件必须变为假，或者用 break 跳出循环</string>
 	<string name="said_no_entry_point">没有定义 %1$s，因此无法运行</string>
 	<string name="said_no_pass_size">%1$s 没有定义 %2$s，因此不是通道，没有尺寸</string>
 	<string name="said_link_sized">%1$s:%2$s 尺寸取自 %3$s</string>

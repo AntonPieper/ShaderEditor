@@ -82,7 +82,7 @@ final class UnsetGlobals {
 			return List.of();
 		}
 		var outs = outParameters(pieces);
-		BitSet[] never = neverRun(pieces, means);
+		BitSet[] never = neverRun(pieces, means, null);
 		for (int k = 0; k < pieces.length; ++k) {
 			Piece piece = pieces[k];
 			for (int i = 0; i < piece.tokens.size; ++i) {
@@ -110,8 +110,9 @@ final class UnsetGlobals {
 
 	// For each piece, its tokens in functions that main never calls, as
 	// those of a library that is included but not used, or of an overload
-	// no call is sure to mean.
-	private static BitSet[] neverRun(Piece[] pieces, Meanings means) {
+	// no call is sure to mean. off: for each piece, those a caller knows no
+	// run comes to, or null.
+	static BitSet[] neverRun(Piece[] pieces, Meanings means, BitSet[] off) {
 		var never = new BitSet[pieces.length];
 		// By head: piece, first and end token of its body.
 		var bodies = new HashMap<Meanings.Declared, int[]>();
@@ -147,12 +148,15 @@ final class UnsetGlobals {
 		while (!called.isEmpty()) {
 			int[] body = called.remove(called.size() - 1);
 			never[body[0]].clear(body[1], body[2]);
+			if (off != null) {
+				never[body[0]].or(off[body[0]]);
+			}
 			for (int q = body[1]; q < body[2]; ++q) {
 				var meant = means.declared[body[0]][q];
 				// Several heads where the count does not tell which is
 				// meant, which is doubt: none is come to.
-				if (meant == null || meant.kind != Meanings.Declared.FUNCTION ||
-						meant.heads != null) {
+				if (never[body[0]].get(q) || meant == null ||
+						meant.kind != Meanings.Declared.FUNCTION || meant.heads != null) {
 					continue;
 				}
 				int[] next = bodies.remove(meant.definition != null
@@ -192,7 +196,7 @@ final class UnsetGlobals {
 	}
 
 	// "name:index" of every parameter that any head of name writes.
-	private static Set<String> outParameters(Piece[] pieces) {
+	static Set<String> outParameters(Piece[] pieces) {
 		var outs = new HashSet<String>();
 		for (Piece piece : pieces) {
 			Names names = piece.names;
@@ -223,7 +227,7 @@ final class UnsetGlobals {
 	}
 
 	// Whether the use at token i may give the variable a value.
-	private static boolean writes(Piece piece, int i, Set<String> outs) {
+	static boolean writes(Piece piece, int i, Set<String> outs) {
 		CompiledTokens tokens = piece.tokens;
 		// From the name to all of the place: fields, elements, parentheses.
 		int from = i;
@@ -283,7 +287,7 @@ final class UnsetGlobals {
 		return false;
 	}
 
-	private static int symbol(CompiledTokens tokens, int i) {
+	static int symbol(CompiledTokens tokens, int i) {
 		return i >= 0 && i < tokens.size ? tokens.symbol[i] : -1;
 	}
 }
