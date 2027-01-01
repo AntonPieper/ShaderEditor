@@ -47,7 +47,7 @@ public final class WordLine {
 	 */
 	static final Set<String> NEVER = new HashSet<>(Arrays.asList(
 			"noise", "color", "pack", "sdf", "digits", "text", "march",
-			"drag", "fft", "spectrum", "sense", "was"));
+			"drag", "fft", "spectrum", "sense", "was", "look"));
 
 	private final Map<String, Word> bySpelling = new HashMap<>();
 	private final Map<String, Word> byPlain = new HashMap<>();

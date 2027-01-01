@@ -5,6 +5,7 @@
 - [drag](drag/) A value to drag with a finger; it stays where you leave it.
 - [fft](fft/) Take a picture or numbers apart into waves, as for a wide blur.
 - [glow](glow/) Let what is bright shine over its surroundings.
+- [look](look/) Look around: one finger moves the picture, two zoom.
 - [march](march/) Light and shade 3D solids; you write map, how far they are.
 - [noise](noise/) Random numbers and soft noise, for clouds and grain.
 - [pack](pack/) Keep a number in two channels of a picture, far finer than in one.
