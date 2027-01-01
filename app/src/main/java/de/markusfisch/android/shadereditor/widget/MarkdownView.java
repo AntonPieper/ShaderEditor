@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -42,6 +43,7 @@ import android.widget.Toast;
 import androidx.annotation.AttrRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
@@ -55,6 +57,7 @@ import com.google.android.material.shape.MaterialShapeDrawable;
 import com.google.android.material.shape.ShapeAppearanceModel;
 
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -131,6 +134,10 @@ public final class MarkdownView extends RecyclerView {
 			return bytes.length;
 		}
 	};
+	// The addresses on their way, and the pages on a screen to tell when one
+	// came; both used on the main thread.
+	private static final Set<String> COMING = new HashSet<>();
+	private static final Set<MarkdownView> PAGES = new HashSet<>();
 	// Made at the first tap.
 	private static Site site;
 
@@ -144,7 +151,6 @@ public final class MarkdownView extends RecyclerView {
 	};
 	private final Set<String> unreadable = new HashSet<>();
 	private final Set<String> reading = new HashSet<>();
-	private final Set<String> loading = new HashSet<>();
 	// Why web pictures did not load, by address.
 	private final Map<String, String> failed = new HashMap<>();
 	private final float dp = getResources().getDisplayMetrics().density;
@@ -189,11 +195,13 @@ public final class MarkdownView extends RecyclerView {
 	protected void onAttachedToWindow() {
 		super.onAttachedToWindow();
 		gone = false;
+		PAGES.add(this);
 	}
 
 	@Override
 	protected void onDetachedFromWindow() {
 		gone = true;
+		PAGES.remove(this);
 		super.onDetachedFromWindow();
 	}
 
@@ -282,61 +290,83 @@ public final class MarkdownView extends RecyclerView {
 		} else if (LOADED.get(path) != null) {
 			// By a page that was left before it came.
 			read(path, true);
-		} else if (loading.add(path)) {
-			load(path, address);
+		} else if (COMING.add(path)) {
+			load(getContext().getApplicationContext().getResources(), path,
+					address);
 		}
 	}
 
-	private void load(@NonNull String path, @NonNull URI address) {
-		Context app = getContext().getApplicationContext();
+	// Goes on without the page, whose context it does not keep: the pages
+	// shown when it ends are told, as the one after a turn of the phone.
+	private static void load(@NonNull Resources resources,
+			@NonNull String path, @NonNull URI address) {
 		if (site == null) {
-			site = new Site(null, null, null, new SiteTrust(app.getResources()));
+			site = new Site(null, null, null, new SiteTrust(resources));
 		}
 		Site from = site;
-		failed.remove(path);
-		showPicture(path, true);
-		announceForAccessibility(app.getString(R.string.photo_loading));
+		tell(path, R.string.photo_loading);
 		LOADING.execute(() -> {
 			byte[] bytes = null;
 			int why = R.string.nav_other_failed;
 			try {
 				bytes = from.fromAnywhere(address, PICTURE_LIMIT);
 			} catch (Site.Failure e) {
-				why = SaidWords.why(e);
+				// One that is only slow has a connection, and is whole.
+				if (!(e.getCause() instanceof SocketTimeoutException)) {
+					why = SaidWords.why(e);
+				}
 			} catch (RuntimeException | OutOfMemoryError e) {
 				// An address no connection can be made of, or no room.
 			}
 			byte[] loaded = bytes;
 			int said = why;
-			main.post(() -> {
-				loading.remove(path);
+			new Handler(Looper.getMainLooper()).post(() -> {
+				COMING.remove(path);
 				if (loaded != null) {
 					LOADED.put(path, loaded);
-					read(path, true);
-					return;
 				}
-				String name = Uri.parse(path).getLastPathSegment();
-				String words = getContext().getString(said,
-						name != null ? name : address.getHost());
-				failed.put(path, words);
-				showPicture(path, true);
-				if (!gone) {
-					announceForAccessibility(words);
-				}
+				tell(path, loaded != null ? 0 : said);
 			});
 		});
 	}
 
+	// said: that it loads, why it did not, or 0 where it is in LOADED.
+	private static void tell(@NonNull String path, @StringRes int said) {
+		for (MarkdownView page : PAGES) {
+			if (!page.showPicture(path, true)) {
+				continue;
+			}
+			page.failed.remove(path);
+			if (said == 0) {
+				page.read(path, true);
+				continue;
+			}
+			// As it is encoded: decoded it could turn or part the words.
+			URI address = URI.create(URI.create(path).toASCIIString());
+			String name = address.getRawPath();
+			name = name.substring(name.lastIndexOf('/') + 1);
+			String words = page.getContext().getString(said,
+					name.isEmpty() ? address.getHost() : name);
+			if (!COMING.contains(path)) {
+				page.failed.put(path, words);
+			}
+			page.announceForAccessibility(words);
+		}
+	}
+
 	// Only its rows: others would bind and read again. One of the web
 	// changes in place, under the finger or the screen reader's focus.
-	private void showPicture(@NonNull String path, boolean web) {
+	private boolean showPicture(@NonNull String path, boolean web) {
+		boolean has = false;
 		for (int i = 0; i < blocks.size(); ++i) {
 			Target source = blocks.get(i).source();
 			if (source != null && source.web() == web &&
 					source.path().equals(path)) {
 				rows.notifyItemChanged(i, web ? path : null);
+				has = true;
 			}
 		}
+		return has;
 	}
 
 	private void go(@NonNull Target target) {
@@ -561,7 +591,7 @@ public final class MarkdownView extends RecyclerView {
 			image.setContentDescription(alt.isEmpty() ? path : alt);
 		} else if (byName) {
 			String state = !web ? null
-					: loading.contains(path) || reading.contains(path)
+					: COMING.contains(path) || reading.contains(path)
 					? getContext().getString(R.string.photo_loading)
 					: unreadable.contains(path)
 					? getContext().getString(R.string.markdown_picture_unknown)
@@ -616,6 +646,10 @@ public final class MarkdownView extends RecyclerView {
 			Bitmap read = bitmap;
 			main.post(() -> {
 				reading.remove(path);
+				if (web && read == null) {
+					// The server may have the picture the next time.
+					LOADED.remove(path);
+				}
 				// One of a page left is read again if a row asks for it.
 				if (read != null && from == files) {
 					pictures.put(path, read);

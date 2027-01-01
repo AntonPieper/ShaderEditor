@@ -9,6 +9,7 @@ import android.Manifest;
 import android.app.Application;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.os.Looper;
 import android.util.LruCache;
 import android.view.View;
 import android.view.ViewGroup;
@@ -34,13 +35,18 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.community.TestServer;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -68,6 +74,8 @@ public class WebPictureTest {
 				server.site(null));
 		ReflectionHelpers.<LruCache<?, ?>>getStaticField(MarkdownView.class,
 				"LOADED").evictAll();
+		ReflectionHelpers.<Set<?>>getStaticField(MarkdownView.class,
+				"COMING").clear();
 		Shadows.shadowOf(RuntimeEnvironment.getApplication())
 				.grantPermissions(Manifest.permission.INTERNET);
 	}
@@ -179,13 +187,98 @@ public class WebPictureTest {
 		show(PAGE);
 		tap(0);
 		MarkdownView left = page;
-		((ViewGroup) left.getParent()).removeView(left);
-		left.clear();
+		leave();
 		release.countDown();
 		Screens.until("it came", () -> loaded().get(RAIN) != null);
-		assertEquals(0, left.getAdapter().getItemCount());
+		assertFalse(ReflectionHelpers.<Set<?>>getStaticField(
+				MarkdownView.class, "PAGES").contains(left));
+	}
+
+	@Test
+	public void aPageLeftBeforeItsPictureIsDecodedDecodesNone() {
+		CountDownLatch release = new CountDownLatch(1);
+		ExecutorService reading = ReflectionHelpers.getStaticField(
+				MarkdownView.class, "READING");
+		reading.execute(() -> {
+			try {
+				release.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		serve("/a.test/rain.png", png());
+		show(PAGE);
+		tap(0);
+		Screens.until("it came", () -> loaded().get(RAIN) != null);
+		MarkdownView left = page;
+		leave();
+		release.countDown();
+		Screens.finish(reading);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		assertEquals(0, ReflectionHelpers.<LruCache<?, ?>>getField(left,
 				"pictures").size());
+	}
+
+	@Test
+	public void aPageTurnedOrOpenedAgainWhileItLoadsSaysSoAndShowsIt() {
+		CountDownLatch release = new CountDownLatch(1);
+		held(release);
+		show(PAGE);
+		tap(0);
+		leave();
+		show(PAGE);
+		assertEquals("Rain\n" + RAIN + "\nLoading the picture…", words(0));
+		tap(0);
+		release.countDown();
+		untilPicture();
+		assertEquals(1, server.seen().size());
+	}
+
+	@Test
+	public void aFailureIsNotSaidOverAnotherPage() {
+		CountDownLatch release = new CountDownLatch(1);
+		server.on("/a.test/rain.png", TestServer.after(release,
+				new CountDownLatch(1),
+				e -> TestServer.reply(e, 404, new byte[0])));
+		show(PAGE);
+		tap(0);
+		page.clear();
+		release.countDown();
+		Screens.until("it ended", () -> ReflectionHelpers.<Set<?>>getStaticField(
+				MarkdownView.class, "COMING").isEmpty());
+		assertTrue(ReflectionHelpers.<Map<?, ?>>getField(page, "failed")
+				.isEmpty());
+	}
+
+	@Test
+	public void aWrongAnswerIsNotKept() {
+		server.on("/a.test/rain.png", "<html>busy</html>");
+		show(PAGE);
+		tap(0);
+		untilWords("This picture cannot be shown here");
+		leave();
+		serve("/a.test/rain.png", png());
+		show(PAGE);
+		assertEquals("Rain\n" + RAIN, words(0));
+		tap(0);
+		untilPicture();
+	}
+
+	@Test
+	public void oneThatIsOnlySlowDoesNotSayThereIsNoConnection() {
+		ReflectionHelpers.setField(ReflectionHelpers.getStaticField(
+				MarkdownView.class, "site"), "opener", (Site.Opener) url -> {
+			throw new SocketTimeoutException();
+		});
+		fails("rain.png cannot be loaded right now");
+	}
+
+	@Test
+	public void theNameInTheWordsIsAsTheAddressHasIt() {
+		show("![Rain](https://a.test/in%0Aagain%E2%80%AE)\n");
+		tap(0);
+		Screens.until("it failed", () -> words(0).endsWith(
+				"\nin%0Aagain%E2%80%AE is not there any more"));
 	}
 
 	@Test
@@ -227,6 +320,11 @@ public class WebPictureTest {
 		tap(0);
 		assertEquals("http://a.test/rain.png", browser());
 		assertTrue(server.seen().isEmpty());
+	}
+
+	// As a turn of the phone or the sheet's end does.
+	private void leave() {
+		((ViewGroup) page.getParent()).removeView(page);
 	}
 
 	private void fails(String why) {
@@ -273,7 +371,7 @@ public class WebPictureTest {
 	}
 
 	private String words(int at) {
-		Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		View named = row(at).getChildAt(1);
 		return named.getVisibility() == View.VISIBLE
 				? ((TextView) named).getText().toString() : "";

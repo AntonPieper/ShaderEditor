@@ -249,9 +249,19 @@ public final class Site {
 		final String key;
 		final List<Request> waiters = new ArrayList<>();
 		volatile boolean aborted;
+		volatile HttpURLConnection connection;
 
 		Flight(String key) {
 			this.key = key;
+		}
+
+		// Ends it also where it waits for an answer.
+		void end() {
+			aborted = true;
+			HttpURLConnection c = connection;
+			if (c != null) {
+				c.disconnect();
+			}
 		}
 	}
 
@@ -260,6 +270,10 @@ public final class Site {
 
 	// Each connection has the system's own timeouts for nothing; ours.
 	static final int TIMEOUT_MS = 10_000;
+	// A picture's server may be slow, and so may the net: each step has
+	// longer, and the whole as long as 8 MB take at 14 KB a second.
+	static final int SLOW_MS = 30_000;
+	static final int WHOLE_MS = 600_000;
 	private static final ScheduledThreadPoolExecutor ALARMS = alarms();
 	// A redirect inside the site, such as a folder gaining its slash.
 	private static final int REDIRECTS = 5;
@@ -360,21 +374,30 @@ public final class Site {
 	 * the caller's thread. Nothing is kept, and the app is not named.
 	 */
 	public byte[] answer(URI url, int limit) throws Failure {
-		return answer(url, limit, false);
+		return answer(url, limit, false, new Flight(""));
 	}
 
 	/**
 	 * As {@link #answer}, from any host and with redirects to any other, but
-	 * each of them https: the root, which may be null, does not count.
+	 * each of them https: the root, which may be null, does not count. One
+	 * that took too long has a SocketTimeoutException as its cause.
 	 */
 	public byte[] fromAnywhere(URI url, int limit) throws Failure {
-		return answer(url, limit, true);
+		Flight flight = new Flight("");
+		Runnable cancel = alarm.set(WHOLE_MS, flight::end);
+		try {
+			return answer(url, limit, true, flight);
+		} catch (Failure e) {
+			throw !flight.aborted ? e : new Failure(Failure.Why.OFFLINE,
+					"not whole in time", new SocketTimeoutException());
+		} finally {
+			cancel.run();
+		}
 	}
 
-	private byte[] answer(URI url, int limit, boolean anywhere)
-			throws Failure {
-		Download d = download(url, limit, null, new Flight(""), ANYBODY,
-				anywhere);
+	private byte[] answer(URI url, int limit, boolean anywhere,
+			Flight flight) throws Failure {
+		Download d = download(url, limit, null, flight, ANYBODY, anywhere);
 		if (d.status != 200) {
 			Failure failure = new Failure(Failure.Why.STATUS, d.status,
 					"the server answered " + d.status, null, false);
@@ -903,6 +926,7 @@ public final class Site {
 	private Download download(URI url, int limit, String etag, Flight abort,
 			String agent, boolean anywhere) throws Failure {
 		URI current = url;
+		int timeout = anywhere ? SLOW_MS : TIMEOUT_MS;
 		for (int hops = 0; hops <= REDIRECTS; ++hops) {
 			if (abort.aborted) {
 				throw new Failure(Failure.Why.OFFLINE, "cancelled", null);
@@ -916,14 +940,15 @@ public final class Site {
 			HttpURLConnection c = null;
 			try {
 				c = opener.open(current.toURL());
+				abort.connection = c;
 				c.setInstanceFollowRedirects(false);
-				c.setConnectTimeout(TIMEOUT_MS);
-				c.setReadTimeout(TIMEOUT_MS);
+				c.setConnectTimeout(timeout);
+				c.setReadTimeout(timeout);
 				c.setRequestProperty("User-Agent", agent);
 				if (etag != null && !etag.isEmpty()) {
 					c.setRequestProperty("If-None-Match", etag);
 				}
-				connect(c);
+				connect(c, timeout);
 				int status = c.getResponseCode();
 				answered = true;
 				if (status >= 300 && status < 400 && status != 304) {
@@ -968,9 +993,9 @@ public final class Site {
 	// Whichever comes first, the limit or the connection, decides; a
 	// connection the limit beat is none, whatever connect() made of being
 	// cut off.
-	private void connect(HttpURLConnection c) throws IOException {
+	private void connect(HttpURLConnection c, int timeout) throws IOException {
 		AtomicBoolean decided = new AtomicBoolean();
-		Runnable cancel = alarm.set(TIMEOUT_MS, () -> {
+		Runnable cancel = alarm.set(timeout, () -> {
 			if (decided.compareAndSet(false, true)) {
 				c.disconnect();
 			}
