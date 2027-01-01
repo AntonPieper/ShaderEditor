@@ -22,13 +22,16 @@ public final class AddUniform {
 	private static final Pattern PRECISION = Pattern.compile(
 			"^\\s*precision\\b.*");
 
+	private static final Pattern PRECISE = Pattern.compile(
+			"^uniform +(?:lowp|mediump|highp) +");
+
 	private AddUniform() {
 	}
 
 	/**
 	 * What adding statement to text does: the line that declares the
 	 * same uniform, from removeStart to removeEnd (empty when there is
-	 * none), goes, then inserted is put at insertAt of the text left.
+	 * none), goes, then inserted, with what stood behind it, is put at insertAt of the text left.
 	 */
 	public record Change(int removeStart, int removeEnd, int insertAt,
 			String inserted) {
@@ -88,23 +91,51 @@ public final class AddUniform {
 	/** What adding statement to text does; see the class. */
 	public static Change change(String text, String statement) {
 		// A uniform in a comment is not the one declared.
-		Matcher m = sameUniform(statement).matcher(
-				PreprocessorScan.code(text));
+		String code = PreprocessorScan.code(text);
+		Matcher m = sameUniform(statement).matcher(code);
+		String line = statement;
 		int removeStart = 0;
 		int removeEnd = 0;
 		if (m.find()) {
 			removeStart = m.start();
 			removeEnd = m.end();
+			int semicolon = code.indexOf(';', removeStart);
+			if (statement.endsWith(";") && semicolon > -1 &&
+					semicolon < removeEnd) {
+				removeEnd = endOfComment(text, semicolon + 1, removeEnd);
+				String behind = text.substring(semicolon + 1, removeEnd)
+						.replaceAll("\\s+$", "");
+				// A sampler's were its settings, and the statement has none.
+				if (!statement.contains("sampler") ||
+						!behind.trim().startsWith("///")) {
+					line += behind;
+				}
+			}
 			text = text.substring(0, removeStart) + text.substring(removeEnd);
 		}
 		Place place = place(text);
 		String inserted = place.afterLine()
-				? "\n" + statement
-				: statement + "\n";
+				? "\n" + line
+				: line + "\n";
 		if (place.afterEndif()) {
 			inserted = "\n" + inserted;
 		}
 		return new Change(removeStart, removeEnd, place.offset(), inserted);
+	}
+
+	// The end of the line that ends at end, or, where a block comment begun
+	// behind from goes on, of the line in which that closes.
+	private static int endOfComment(String text, int from, int end) {
+		String behind = text.substring(from, end);
+		int opens = behind.lastIndexOf("/*");
+		int slashes = behind.indexOf("//");
+		if (opens < 0 || behind.indexOf("*/", opens + 2) > -1 ||
+				slashes > -1 && slashes < opens) {
+			return end;
+		}
+		int closes = text.indexOf("*/", end);
+		int line = closes < 0 ? -1 : text.indexOf('\n', closes);
+		return line < 0 ? text.length() : line + 1;
 	}
 
 	/**
@@ -207,17 +238,22 @@ public final class AddUniform {
 	 * words as they are, whatever characters a file name has, any run
 	 * of blanks between them, and the name a whole word, so that
 	 * "uniform float time;" never takes "uniform float timeScale;".
+	 * A precision in either counts as nothing: it is the same uniform.
 	 */
 	public static Pattern sameUniform(String statement) {
 		int p = statement.indexOf(';');
 		String head = p > -1 ? statement.substring(0, p) : statement;
 		StringBuilder regex = new StringBuilder("^(");
-		String[] words = head.split(" ", -1);
+		String[] words = PRECISE.matcher(head).replaceFirst("uniform ")
+				.split(" ", -1);
 		for (int i = 0; i < words.length; ++i) {
 			if (i > 0) {
 				regex.append("[ \\t]+");
 			}
 			regex.append(Pattern.quote(words[i]));
+			if (i == 0 && words[i].equals("uniform")) {
+				regex.append("(?:[ \\t]+(?:lowp|mediump|highp))?");
+			}
 		}
 		return Pattern.compile(regex.append(
 						"(?![A-Za-z0-9_]).*(?:\\n|$))").toString(),
