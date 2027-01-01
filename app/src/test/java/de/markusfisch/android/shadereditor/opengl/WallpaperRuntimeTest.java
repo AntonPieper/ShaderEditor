@@ -843,6 +843,8 @@ public class WallpaperRuntimeTest {
 		if (view.getEngine().takeCounts() != null) {
 			engine.startCounts();
 		}
+		// As its view told the one before.
+		engine.setSaves(ShaderEditorApp.preferences.isLowPowerMode());
 		engine.setListener(ReflectionHelpers.getField(view.getEngine(),
 				"listener"));
 		ReflectionHelpers.setField(view, "engine", engine);
