@@ -14,6 +14,7 @@ import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
+import java.security.KeyStoreException;
 import java.security.PrivateKey;
 import java.security.Signature;
 import java.security.UnrecoverableKeyException;
@@ -62,12 +63,6 @@ final class PhoneKey implements Identity {
 		} catch (UnrecoverableKeyException | InvalidKeyException e) {
 			// Lost with what protected it: a new one takes its place.
 		}
-		// Before there was one for all, each repository had its own.
-		for (String alias : Collections.list(store.aliases())) {
-			if (alias.startsWith("git ") && !alias.equals(Logins.ALIAS)) {
-				store.deleteEntry(alias);
-			}
-		}
 		KeyPairGenerator maker = KeyPairGenerator.getInstance(
 				KeyProperties.KEY_ALGORITHM_EC, STORE);
 		maker.initialize(new KeyGenParameterSpec.Builder(ALIAS,
@@ -77,6 +72,16 @@ final class PhoneKey implements Identity {
 				.setDigests(KeyProperties.DIGEST_SHA256)
 				.build());
 		PrivateKey secret = maker.generateKeyPair().getPrivate();
+		// Before there was one for all, each repository had its own.
+		for (String alias : Collections.list(store.aliases())) {
+			if (alias.startsWith("git ") && !alias.equals(Logins.ALIAS)) {
+				try {
+					store.deleteEntry(alias);
+				} catch (KeyStoreException e) {
+					// Nobody uses it any more.
+				}
+			}
+		}
 		return new PhoneKey(secret, store.getCertificate(ALIAS), true);
 	}
 

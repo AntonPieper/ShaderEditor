@@ -224,6 +224,16 @@ public class SshTest {
 	}
 
 	@Test
+	public void anOldKeyThatCannotBeDeletedStopsNoNewOne() throws Exception {
+		FakeKeyStore.KEYS.put("git github.com/anna/sky", server.key);
+		FakeKeyStore.KEYS.put("git github.com/anna/sea", server.key);
+		FakeKeyStore.stuck = "git github.com/anna/sky";
+		assertEquals(PhoneKey.of().line(), PhoneKey.of().line());
+		assertEquals(Set.of(PhoneKey.ALIAS, FakeKeyStore.stuck),
+				FakeKeyStore.KEYS.keySet());
+	}
+
+	@Test
 	public void twoAtOnceMakeOneKey() throws Exception {
 		ExecutorService both = Executors.newFixedThreadPool(2);
 		try {

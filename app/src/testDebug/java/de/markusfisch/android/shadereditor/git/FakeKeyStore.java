@@ -11,6 +11,7 @@ import java.security.Key;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.KeyPairGeneratorSpi;
+import java.security.KeyStoreException;
 import java.security.KeyStoreSpi;
 import java.security.Provider;
 import java.security.PublicKey;
@@ -36,12 +37,15 @@ public final class FakeKeyStore extends ExternalResource {
 	// Without its private half, a key is lost.
 	static final Map<String, KeyPair> KEYS = new ConcurrentHashMap<>();
 	static final Map<String, SecretKey> SECRETS = new ConcurrentHashMap<>();
+	// One that cannot be deleted.
+	static volatile String stuck;
 	private static final String NAME = "AndroidKeyStore";
 
 	@Override
 	protected void before() {
 		KEYS.clear();
 		SECRETS.clear();
+		stuck = null;
 		Security.addProvider(new Provider(NAME, 1, "for tests") {
 			@Override
 			public Service getService(String type, String algorithm) {
@@ -208,7 +212,10 @@ public final class FakeKeyStore extends ExternalResource {
 		}
 
 		@Override
-		public void engineDeleteEntry(String alias) {
+		public void engineDeleteEntry(String alias) throws KeyStoreException {
+			if (alias.equals(stuck)) {
+				throw new KeyStoreException();
+			}
 			KEYS.remove(alias);
 			SECRETS.remove(alias);
 		}
