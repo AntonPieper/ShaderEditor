@@ -91,8 +91,37 @@ public class ExactFacesTest {
 		assertNull(large(Arrays.copyOf(good, 40)));
 	}
 
+	@Test
+	public void ofOneTooLargeToReadTheSheetSaysWhatItsHeadTells()
+			throws Exception {
+		byte[] head = Arrays.copyOf(ExrFileTest.library().get("zip-uint-R"),
+				400);
+		var large = large(new ProjectFiles() {
+			@Override
+			public Read read(ProjectPath path) {
+				return new Failed(TOO_LARGE);
+			}
+
+			@Override
+			public byte[] head(ProjectPath path, int count) {
+				return head;
+			}
+		});
+		assertNull(large.bitmap());
+		assertEquals("OpenEXR", large.format());
+		assertEquals(21, large.width());
+		assertEquals(37, large.height());
+		assertTrue(large.whole());
+		// Of no picture nothing is said.
+		assertNull(large(path -> new ProjectFiles.Failed(
+				ProjectFiles.TOO_LARGE)));
+	}
+
 	private static ImageFaces.Large large(byte[] file) {
-		ProjectFiles files = path -> new ProjectFiles.Content(file, "1");
+		return large(path -> new ProjectFiles.Content(file, "1"));
+	}
+
+	private static ImageFaces.Large large(ProjectFiles files) {
 		return ReflectionHelpers.callStaticMethod(ImageFaces.class, "large",
 				ClassParameter.from(ProjectFiles.class, files),
 				ClassParameter.from(ProjectPath.class,

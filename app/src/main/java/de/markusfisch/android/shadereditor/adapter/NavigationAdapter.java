@@ -1965,10 +1965,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				bitmap = images.image(row);
 				if (bitmap == null) {
 					ask(row);
-				} else {
-					String said = images.spoken(row);
-					spoken = said != null ? said : spoken;
 				}
+				// One too large for a picture still has a size.
+				String said = images.spoken(row);
+				spoken = said != null ? said : spoken;
 			}
 			// What the row is, said with its name and line.
 			this.picture.setImportantForAccessibility(spoken != null
