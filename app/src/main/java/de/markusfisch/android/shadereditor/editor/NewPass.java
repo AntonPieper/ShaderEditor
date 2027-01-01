@@ -25,9 +25,9 @@ public final class NewPass {
 		int version = beside > 0 ? beside : CompiledSource.version(scan);
 		boolean es3 = version >= 300;
 		String head = (es3
-				? "#version " + version + " es\n\nprecision highp float;\n"
+				? "#version " + version + " es\n\nprecision highp float;\nprecision highp int;\n"
 				: "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n" +
-						"#else\nprecision mediump float;\n#endif\n") +
+						"precision highp int;\n#else\nprecision mediump float;\n#endif\n") +
 				"\nuniform vec2 resolution;\n\n";
 		String main = (es3 ? "\n\nout vec4 fragColor;" : "") +
 				"\n\nvoid main(void) {\n" +

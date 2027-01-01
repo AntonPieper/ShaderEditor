@@ -37,6 +37,22 @@ public class WarningToTellTest {
 				List.of(), w -> w.equals(A)));
 	}
 
+	@Test
+	public void theReleaseOnlyMarksWholeNumbersWithoutHighp() {
+		for (Said said : List.of(
+				Said.of(Said.Kind.LONG_HIGHP, "frame", "main.frag"),
+				Said.of(Said.Kind.NARROW_HIGHP, "h", ""))) {
+			var warning = new ProjectDiagnostic(Severity.WARNING, said, null, 7);
+			assertNull(ProjectDiagnostic.firstToTell(List.of(warning),
+					List.of(), w -> w.isQuiet(false)));
+			assertEquals(warning, ProjectDiagnostic.firstToTell(
+					List.of(warning), List.of(), w -> w.isQuiet(true)));
+			// Beside another one, that one has the bar.
+			assertEquals(A, ProjectDiagnostic.firstToTell(
+					List.of(warning, A), List.of(), w -> w.isQuiet(false)));
+		}
+	}
+
 	private static ProjectDiagnostic warning(int line) {
 		return new ProjectDiagnostic(Severity.WARNING, "w", null, line);
 	}

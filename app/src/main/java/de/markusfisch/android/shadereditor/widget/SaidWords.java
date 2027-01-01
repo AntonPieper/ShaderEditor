@@ -416,6 +416,8 @@ public final class SaidWords {
 			case NO_COMPUTE -> R.string.said_no_compute;
 			case NO_MULTISAMPLE -> R.string.said_no_multisample;
 			case FTIME_NOT_NUMBER -> R.string.said_ftime_not_number;
+			case LONG_HIGHP -> R.string.said_long_highp;
+			case NARROW_HIGHP -> R.string.said_narrow_highp;
 			case FRAME_HIGHP -> R.string.said_frame_highp;
 			case WHOLE_BACKBUFFER -> R.string.said_whole_backbuffer;
 			case PLAIN_BACKBUFFER -> R.string.said_plain_backbuffer;

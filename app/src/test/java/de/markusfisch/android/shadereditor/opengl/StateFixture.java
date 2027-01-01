@@ -64,7 +64,7 @@ abstract class StateFixture {
 	@NonNull
 	Preparation sim(@NonNull String head) {
 		return prepare("main.frag", lines("#pragma se input \"sim.frag\"",
-						"uniform sampler2D sim;", "uniform int frame;",
+						"uniform sampler2D sim;", "uniform highp int frame;",
 						"void main() { gl_FragColor = texture2D(sim, vec2(0.0))" +
 								" * float(frame); }"),
 				"sim.frag", past(head));
@@ -77,7 +77,7 @@ abstract class StateFixture {
 				"uniform vec3 state;",
 				"uniform float startRandom;",
 				"uniform float time;",
-				"uniform int frame;",
+				"uniform highp int frame;",
 				"void main() { gl_FragColor = texture2D(self, vec2(0.0))" +
 						" + vec4(startRandom + time + float(frame)); }");
 	}

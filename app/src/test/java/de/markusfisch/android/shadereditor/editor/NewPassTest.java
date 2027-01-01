@@ -27,6 +27,7 @@ public class NewPassTest {
 		assertEquals("""
 				#ifdef GL_FRAGMENT_PRECISION_HIGH
 				precision highp float;
+				precision highp int;
 				#else
 				precision mediump float;
 				#endif
@@ -71,6 +72,7 @@ public class NewPassTest {
 				#version 300 es
 
 				precision highp float;
+				precision highp int;
 
 				uniform vec2 resolution;
 

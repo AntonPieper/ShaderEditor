@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 
+import de.markusfisch.android.shadereditor.editor.AddPrecision;
 import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
@@ -234,11 +235,21 @@ public final class BuiltTrees implements BuiltLines {
 		return built;
 	}
 
+	private boolean isVertex(Program program) {
+		for (int[] stage : stages) {
+			if (programs.get(stage[1]) == program) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// A warning for every global a program reads that nothing gives a value
 	// (ShaderTree.unsetGlobals), at its declaration and each once; sentence
-	// takes its name and its zero. Null once not wanted, which is asked
-	// before every program.
-	List<ProjectDiagnostic> unsetGlobals(String sentence,
+	// takes its name and its zero. And one where a fragment shader needs more
+	// bits of a whole number than it may have (ShaderTree.narrowNumbers).
+	// Null once not wanted, which is asked before every program.
+	List<ProjectDiagnostic> warnings(String sentence,
 			OpenProject.Wanted wanted) {
 		List<ProjectDiagnostic> found = new ArrayList<>();
 		for (Program program : programs) {
@@ -252,6 +263,22 @@ public final class BuiltTrees implements BuiltLines {
 							ProjectDiagnostic.Severity.WARNING,
 							String.format(Locale.ROOT, sentence,
 									global.name(), global.zero()),
+							at.file(), at.line() + 1));
+				}
+			}
+			// A vertex shader has all the bits.
+			List<ShaderTree.Narrow> numbers = isVertex(program) ? List.of()
+					: program.tree.narrowNumbers();
+			boolean cured = !numbers.isEmpty() &&
+					AddPrecision.takesInt(program.plan.lines());
+			for (ShaderTree.Narrow number : numbers) {
+				Place at = program.place(number.at(), number.at());
+				if (at != null) {
+					found.add(new ProjectDiagnostic(
+							ProjectDiagnostic.Severity.WARNING,
+							Said.of(Said.Kind.NARROW_HIGHP, number.name(),
+									number.byHand() || !cured ? ""
+											: program.plan.file().toString()),
 							at.file(), at.line() + 1));
 				}
 			}

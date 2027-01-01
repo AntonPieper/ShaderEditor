@@ -1203,7 +1203,8 @@ public class WorldTest {
 	// GLSL ES 3.00, 4.5.4: a whole number is mediump in a fragment shader.
 	@Test
 	public void aPlaceBeyond16BitsNeedsHighp() {
-		var both = "uniform ivec2 windowOrigin;\nuniform ivec2 windowMoved;";
+		var both = "uniform ivec2 windowOrigin;\nuniform ivec2 windowMoved;" +
+				"\nvec2 at() { return vec2(windowOrigin + windowMoved); }";
 		var engine = touched("", "32768x64", both);
 		assertEquals(engine.diagnostics.toString(), 2,
 				engine.diagnostics.size());
