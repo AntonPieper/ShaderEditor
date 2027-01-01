@@ -25,7 +25,6 @@ import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
-import de.markusfisch.android.shadereditor.receiver.LowPower;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 /**
@@ -71,13 +70,9 @@ public class ShaderDreamService extends DreamService
 
 	public static void updateFrameRate() {
 		if (shown != null && shown.view != null) {
-			shown.view.setMostFrames(mostFrames());
+			shown.view.setSaves(
+					ShaderEditorApp.preferences.isLowPowerMode());
 		}
-	}
-
-	private static int mostFrames() {
-		return LowPower.mostFrames(
-				ShaderEditorApp.preferences.isLowPowerMode(), MOST_FRAMES);
 	}
 
 	@Override
@@ -91,7 +86,8 @@ public class ShaderDreamService extends DreamService
 		// the first touch to bring it back instead of ending the dream.
 		view.setSystemUiVisibility(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
 				View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-		view.setMostFrames(mostFrames());
+		view.setMostFrames(MOST_FRAMES);
+		view.setSaves(ShaderEditorApp.preferences.isLowPowerMode());
 		view.getEngine().setListener(new ShaderEngine.Listener() {
 			@Override
 			public void onDiagnostics(

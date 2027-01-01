@@ -218,8 +218,10 @@ public class LockScreenWallpaperTest {
 		assertEquals(12, limit(lock()));
 		ShaderEditorApp.preferences.setBatterySaver(true);
 		BatteryLevelReceiver.updateFrameRate();
-		assertEquals(20, limit(home()));
-		assertEquals(12, limit(lock()));
+		home().setReached(24);
+		lock().setReached(12);
+		assertEquals(8, limit(home()));
+		assertEquals(5, limit(lock()));
 	}
 
 	// Told by Android while it is in sight; nothing is built for it.
@@ -232,6 +234,7 @@ public class LockScreenWallpaperTest {
 		wallpaper.onVisibilityChanged(true);
 		engine.drawFrame();
 		int programs = homeGpu.programs.size();
+		home().setReached(60);
 		assertEquals(0, limit(home()));
 		battery(true, BatteryManager.BATTERY_STATUS_DISCHARGING);
 		assertEquals(20, limit(home()));

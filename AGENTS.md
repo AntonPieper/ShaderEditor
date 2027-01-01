@@ -222,7 +222,7 @@ This document captures how the app is structured today so you can change it conf
 - Mind multi-window: `PreviewActivity` is marked `singleInstance` and may run adjacent to `MainActivity` if `RUN_MODE` is set accordingly.
 - Keep GLSL sources ASCII-only to avoid compiler crashes (`PlanSource.removeNonAscii()` already enforces this).
 - When touching layout/system bar behavior, update `SystemBarMetrics` to maintain consistent inset handling.
-- For wallpaper-specific bugs, remember that it draws at most 20 frames a second on low battery (`LowPower.mostFrames`); test both.
+- For wallpaper-specific bugs, remember that on low battery it draws a third of the frames a second it reaches otherwise (`LowPower.third`, `ShaderView.setSaves`); test both.
 - Always recycle/release bitmaps and textures (see `TextureViewFragment` and `BitmapEditor`) to avoid spikes.
 
 With this map you should be able to navigate the project quickly, understand the impact of a change, and know where to plug new functionality in. Refer back whenever you need to chase a flow—from GLSL compilation, to sensor wiring, to persistence, to the UI. Happy hacking!

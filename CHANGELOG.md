@@ -1,7 +1,7 @@
 # Change Log
 
 ## Unreleased
-* Draw the wallpaper slower on low battery or in Battery Saver instead of stopping it
+* Draw only a third of the wallpaper's frames on low battery or in Battery Saver instead of stopping it
 * Let the colours of the phone follow the wallpaper's shader (Android 8.1 and newer)
 * Hide the extra keys beside a hardware keyboard, too, if "Auto hide extra keys" is on
 

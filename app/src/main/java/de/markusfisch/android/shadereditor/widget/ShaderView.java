@@ -57,6 +57,7 @@ import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
+import de.markusfisch.android.shadereditor.receiver.LowPower;
 
 public class ShaderView extends GLSurfaceView {
 	// Diagnostics at the lines of the stored text, not the converted one.
@@ -140,9 +141,15 @@ public class ShaderView extends GLSurfaceView {
 	// and what the file that runs says.
 	private int frameRateLimit;
 	private int fileLimit;
-	// What the host allows at most of a picture that moves, 0 for any. One
-	// that rests costs next to nothing, and follows a swipe as ever.
+	// What the host allows at most, 0 for any.
 	private int mostFrames;
+	private boolean saves;
+	// Frames a second of what moves while nothing is saved, 0 for unknown,
+	// and what it came to since, where it missed even a third of that.
+	private float full;
+	private float reached;
+	// What all that came to, and the engine was told.
+	private int limit;
 	// Whether frames come only when one is due (ShaderEngine.Pacer).
 	private boolean rests;
 	// When the next frame of the limit is due.
@@ -178,11 +185,13 @@ public class ShaderView extends GLSurfaceView {
 	private final Choreographer.FrameCallback pace = frameTimeNanos -> {
 		if (pacing) {
 			requestRender();
-			due = Pace.next(due, frameTimeNanos, limit());
+			due = Pace.next(due, frameTimeNanos, limit);
 			if (rests) {
 				pacing = false;
 			} else {
 				schedulePace();
+				// The screen's own rate may be another now.
+				limitChanged();
 			}
 		}
 	};
@@ -318,7 +327,8 @@ public class ShaderView extends GLSurfaceView {
 		engine.onHidden();
 		resumed = false;
 		endStill();
-		applyRenderMode();
+		// In sight again it may run as before.
+		setReached(full);
 	}
 
 	@Override
@@ -536,28 +546,43 @@ public class ShaderView extends GLSurfaceView {
 		setPace(Math.max(0, limit), fileLimit, rests);
 	}
 
-	/**
-	 * Never draw more frames a second than most, whatever is chosen, while
-	 * the picture moves.
-	 */
+	/** Never draw more frames a second than most, whatever is chosen. */
 	public void setMostFrames(int most) {
-		int before = limit();
 		mostFrames = most;
-		limitChanged(before);
+		limitChanged();
+	}
+
+	/**
+	 * To save power, draw a third of the frames a second that are drawn else
+	 * while the picture moves; where nobody knows how many these are, all for
+	 * two seconds. One that rests costs next to nothing and goes on as ever.
+	 */
+	public void setSaves(boolean saves) {
+		reached = saves ? reached : full;
+		this.saves = saves;
+		engine.setSaves(saves);
+		limitChanged();
+	}
+
+	/** What is set next ran so many frames a second before, 0 for unknown. */
+	public void setReached(float perSecond) {
+		full = reached = perSecond;
+		limitChanged();
 	}
 
 	private void setPace(int user, int file, boolean rests) {
-		int before = limit();
 		frameRateLimit = user;
 		fileLimit = file;
 		this.rests = rests;
-		limitChanged(before);
+		limitChanged();
 	}
 
-	private void limitChanged(int before) {
-		if (limit() != before) {
+	private void limitChanged() {
+		int now = limit();
+		if (now != limit) {
+			limit = now;
 			// The rate it tells was of the limit before.
-			engine.paceChanged(limit());
+			engine.paceChanged(limit);
 			// Paced again from now: the frame that waits may be far away.
 			stopPacing();
 			due = now();
@@ -574,7 +599,7 @@ public class ShaderView extends GLSurfaceView {
 		if (!rests || !isPlaying()) {
 			return;
 		}
-		if (limit() == 0) {
+		if (limit == 0) {
 			requestRender();
 		} else if (!pacing) {
 			pacing = true;
@@ -597,7 +622,7 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	// The clock of the display's frames.
-	long now() {
+	protected long now() {
 		return System.nanoTime();
 	}
 
@@ -615,9 +640,11 @@ public class ShaderView extends GLSurfaceView {
 
 	private int limit() {
 		int limit = limit(frameRateLimit, fileLimit);
-		return mostFrames > 0 && !rests && (limit == 0 || limit > mostFrames)
-				? mostFrames
-				: limit;
+		if (mostFrames > 0 && (limit == 0 || limit > mostFrames)) {
+			limit = mostFrames;
+		}
+		return !saves || rests || reached == 0 ? limit
+				: LowPower.third(limit, reached, host.refreshRate());
 	}
 
 	@Override
@@ -847,6 +874,7 @@ public class ShaderView extends GLSurfaceView {
 		if (engine.goesOn(owner, quality)) {
 			return;
 		}
+		setReached(0);
 		// Thumbnails and quality changes from now on are of this shader.
 		int request = engine.request();
 		// Converting reads the textures it names from the database.
@@ -917,7 +945,7 @@ public class ShaderView extends GLSurfaceView {
 	public void yieldTo(boolean moves, int fps) {
 		cover.hold(moves);
 		boolean yields = moves && (this.yields ||
-				isSlow(fps, limit()));
+				isSlow(fps, limit));
 		if (this.yields != yields) {
 			this.yields = yields;
 			applyStop();
@@ -968,7 +996,6 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	private void applyRenderMode() {
-		int limit = limit();
 		super.setRenderMode(renderMode(stopped() || !resumed, limit,
 				requestedRenderMode, rests));
 		if (rests && isPlaying()) {
@@ -1190,6 +1217,18 @@ public class ShaderView extends GLSurfaceView {
 			@Override
 			public void onFrameDue(long at) {
 				main.post(() -> drawAt(at));
+			}
+
+			@Override
+			public void onSteady(float perSecond, int limit) {
+				main.post(() -> {
+					// Only down: one on time does not tell what it could do.
+					if (saves && (full == 0 || perSecond < limit * .9f)) {
+						full = full == 0 ? perSecond : full;
+						reached = perSecond;
+						limitChanged();
+					}
+				});
 			}
 		});
 	}

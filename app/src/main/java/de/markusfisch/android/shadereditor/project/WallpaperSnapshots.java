@@ -154,6 +154,13 @@ public final class WallpaperSnapshots {
 		}
 	}
 
+	/** Pictures a second the copy of reached while it moved, 0 for unknown. */
+	public float perSecond(Snapshot of) {
+		Ran ran = Ran.read(of.origin() != null
+				? runtimes(root).place(of.origin()) : root, null, copy(of));
+		return ran != null ? Math.max(0, ran.perSecond()) : 0;
+	}
+
 	/** How the last eight of this screen ran, the newest first. */
 	public List<Ran> ran() {
 		List<Ran> all = new ArrayList<>();

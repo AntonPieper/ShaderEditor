@@ -255,6 +255,11 @@ public final class ShaderEngine {
 		// is due at at, of EngineHost.nanoTime(), or as soon as the limits
 		// allow once that is over; Long.MAX_VALUE when nothing is due.
 		void onFrameDue(long at);
+
+		// Called on the GL thread after every two seconds of a picture that
+		// moved and was held to limit, 0 for none.
+		default void onSteady(float perSecond, int limit) {
+		}
 	}
 
 	private record Reported(@NonNull ShaderSwap.Revision<Offer> revision,
@@ -1704,6 +1709,12 @@ public final class ShaderEngine {
 				? rate.frame(now)
 				: rate.paused(inputs.frameRate()));
 		var pacer = this.pacer;
+		float steady = rate.steady();
+		// Not of a shader that another is to replace.
+		if (steady > 0 && pacer != null && making == null &&
+				!shaders.hasNext()) {
+			pacer.onSteady(steady, frameLimit);
+		}
 		if (rests && !paused && pacer != null) {
 			// Once more where this frame is not the whole answer: to settle,
 			// for a pass that was not due, as mouse.w is positive only in

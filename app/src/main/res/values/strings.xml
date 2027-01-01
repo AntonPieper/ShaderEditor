@@ -45,7 +45,7 @@
 	<!-- PreferencesFragment -->
 	<string name="wallpaper">Wallpaper</string>
 	<string name="save_battery">Save battery</string>
-	<string name="save_battery_summary">Fewer frames per second on low battery or in Battery Saver</string>
+	<string name="save_battery_summary">Draw only a third of the frames on low battery or in Battery Saver</string>
 	<string name="screensaver">Screensaver</string>
 	<string name="same_as_wallpaper">Always same as wallpaper</string>
 	<string name="same_as_wallpaper_named">Same as wallpaper: %s</string>

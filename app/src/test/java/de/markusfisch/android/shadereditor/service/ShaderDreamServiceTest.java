@@ -246,7 +246,10 @@ public class ShaderDreamServiceTest {
 	public void drawsFewerWhileBatterySaverIsOn() {
 		dream();
 		saver(true);
-		assertEquals(20, limit());
+		// Until two seconds tell what it reaches.
+		assertEquals(30, limit());
+		dream.view().setReached(60);
+		assertEquals(10, limit());
 		saver(false);
 		assertEquals(30, limit());
 	}

@@ -42,7 +42,6 @@ import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
-import de.markusfisch.android.shadereditor.receiver.LowPower;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 public class ShaderWallpaperService extends WallpaperService {
@@ -380,8 +379,9 @@ public class ShaderWallpaperService extends WallpaperService {
 		}
 
 		private void updateFrameRate() {
-			each(ShaderWallpaperView::updateFrameRate);
-			if (ShaderEditorApp.preferences.isLowPowerMode()) {
+			boolean saves = ShaderEditorApp.preferences.isLowPowerMode();
+			each(view -> view.setSaves(saves));
+			if (saves) {
 				each(ShaderView::endWarmUp);
 			}
 			lock.warmUp();
@@ -620,13 +620,7 @@ public class ShaderWallpaperService extends WallpaperService {
 
 			public ShaderWallpaperView() {
 				super(new WallpaperContext());
-				updateFrameRate();
-			}
-
-			void updateFrameRate() {
-				boolean saves = ShaderEditorApp.preferences.isLowPowerMode();
-				setMostFrames(LowPower.mostFrames(saves, 0));
-				getEngine().setSaves(saves);
+				setSaves(ShaderEditorApp.preferences.isLowPowerMode());
 			}
 
 			// Main thread, once. Draws after onResume() only.

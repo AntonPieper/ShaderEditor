@@ -45,7 +45,7 @@
 	<!-- PreferencesFragment -->
 	<string name="wallpaper">Шпалери</string>
 	<string name="save_battery">Економія батареї</string>
-	<string name="save_battery_summary">Менше кадрів за секунду при низькому заряді або економії батареї</string>
+	<string name="save_battery_summary">При низькому заряді або економії батареї малювати лише третину кадрів</string>
 	<string name="screensaver">Заставка</string>
 	<string name="same_as_wallpaper">Завжди як на шпалерах</string>
 	<string name="same_as_wallpaper_named">Як на шпалерах: %s</string>

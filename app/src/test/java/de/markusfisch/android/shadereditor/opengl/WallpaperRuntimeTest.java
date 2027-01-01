@@ -576,6 +576,39 @@ public class WallpaperRuntimeTest {
 		}
 	}
 
+	// Each of its own copy, also in a new process; another copy is unknown.
+	@Test
+	public void toSavePowerItDrawsAThirdOfWhatItRan() throws IOException {
+		set(Copies.On.BOTH, POND, TEXT);
+		set(Copies.On.LOCK, POND, TEXT);
+		var first = new Wallpaper();
+		first.show();
+		draw(first.home(), 241, 60);
+		first.hide();
+		locked(true);
+		first.show();
+		draw(first.lock(), 121, 30);
+		first.hide();
+		first.end();
+		saves(true);
+		var second = new Wallpaper();
+		assertEquals(20, limit(second.home()));
+		assertEquals(10, limit(second.lock()));
+		saves(false);
+		assertEquals(0, limit(second.home()));
+		saves(true);
+		// A turned value goes on in the same copy.
+		turn(.25);
+		assertEquals(20, limit(second.home()));
+		set(Copies.On.BOTH, POND, TEXT + "// edited\n");
+		assertEquals(0, limit(second.home()));
+	}
+
+	private static int limit(ShaderView view) {
+		return ReflectionHelpers.callInstanceMethod(ShaderView.class, view,
+				"limit");
+	}
+
 	private static void saves(boolean saves) {
 		ShaderEditorApp.preferences.setBatterySaver(saves);
 		BatteryLevelReceiver.updateFrameRate();
