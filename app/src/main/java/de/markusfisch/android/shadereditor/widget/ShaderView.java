@@ -554,8 +554,7 @@ public class ShaderView extends GLSurfaceView {
 
 	/**
 	 * To save power, draw a third of the frames a second that are drawn else
-	 * while the picture moves; where nobody knows how many these are, all for
-	 * two seconds. One that rests costs next to nothing and goes on as ever.
+	 * while the picture moves. One that rests goes on as ever.
 	 */
 	public void setSaves(boolean saves) {
 		reached = saves ? reached : full;
@@ -643,7 +642,7 @@ public class ShaderView extends GLSurfaceView {
 		if (mostFrames > 0 && (limit == 0 || limit > mostFrames)) {
 			limit = mostFrames;
 		}
-		return !saves || rests || reached == 0 ? limit
+		return !saves || rests ? limit
 				: LowPower.third(limit, reached, host.refreshRate());
 	}
 
@@ -1220,14 +1219,15 @@ public class ShaderView extends GLSurfaceView {
 			}
 
 			@Override
-			public void onSteady(float perSecond, int limit) {
+			public void onSteady(float perSecond, int limit, int of) {
 				main.post(() -> {
-					// Only down: one on time does not tell what it could do.
-					if (saves && (full == 0 || perSecond < limit * .9f)) {
-						full = full == 0 ? perSecond : full;
-						reached = perSecond;
-						limitChanged();
-					}
+					// In full only up, as a slow moment is not what it can do;
+					// saving only down, as one on time tells nothing.
+					boolean its = of == engine.requested();
+					full = its && !saves ? Math.max(full, perSecond) : full;
+					reached = !saves ? full
+							: its && perSecond < limit * .9f ? perSecond : reached;
+					limitChanged();
 				});
 			}
 		});

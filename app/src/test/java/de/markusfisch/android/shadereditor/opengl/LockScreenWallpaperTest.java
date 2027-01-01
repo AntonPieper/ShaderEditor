@@ -218,8 +218,6 @@ public class LockScreenWallpaperTest {
 		assertEquals(12, limit(lock()));
 		ShaderEditorApp.preferences.setBatterySaver(true);
 		BatteryLevelReceiver.updateFrameRate();
-		home().setReached(24);
-		lock().setReached(12);
 		assertEquals(8, limit(home()));
 		assertEquals(5, limit(lock()));
 	}
@@ -234,7 +232,6 @@ public class LockScreenWallpaperTest {
 		wallpaper.onVisibilityChanged(true);
 		engine.drawFrame();
 		int programs = homeGpu.programs.size();
-		home().setReached(60);
 		assertEquals(0, limit(home()));
 		battery(true, BatteryManager.BATTERY_STATUS_DISCHARGING);
 		assertEquals(20, limit(home()));

@@ -598,14 +598,15 @@ public class WallpaperRuntimeTest {
 		}
 	}
 
-	// Each of its own copy, also in a new process; another copy is unknown.
+	// Each of its own copy, also in a new process; another copy is unknown
+	// and counts as quick as the screen.
 	@Test
 	public void toSavePowerItDrawsAThirdOfWhatItRan() throws IOException {
 		set(Copies.On.BOTH, POND, TEXT);
 		set(Copies.On.LOCK, POND, TEXT);
 		var first = new Wallpaper();
 		first.show();
-		draw(first.home(), 241, 60);
+		draw(first.home(), 181, 45);
 		first.hide();
 		locked(true);
 		first.show();
@@ -614,16 +615,16 @@ public class WallpaperRuntimeTest {
 		first.end();
 		saves(true);
 		var second = new Wallpaper();
-		assertEquals(20, limit(second.home()));
+		assertEquals(15, limit(second.home()));
 		assertEquals(10, limit(second.lock()));
 		saves(false);
 		assertEquals(0, limit(second.home()));
 		saves(true);
 		// A turned value goes on in the same copy.
 		turn(.25);
-		assertEquals(20, limit(second.home()));
+		assertEquals(15, limit(second.home()));
 		set(Copies.On.BOTH, POND, TEXT + "// edited\n");
-		assertEquals(0, limit(second.home()));
+		assertEquals(20, limit(second.home()));
 	}
 
 	private static int limit(ShaderView view) {

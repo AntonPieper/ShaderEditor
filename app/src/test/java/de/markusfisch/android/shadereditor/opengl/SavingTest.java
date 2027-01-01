@@ -111,8 +111,7 @@ public class SavingTest {
 			in(3);
 			assertEquals(name, row[3], in(60), row[3] * .01 + 1);
 			save(true);
-			// Nobody knows yet.
-			in(cost > 1000 ? 5 : 3);
+			in(3);
 			assertEquals(name + " saving", row[4], in(60),
 					row[4] * .01 + 1);
 			save(false);
@@ -127,6 +126,7 @@ public class SavingTest {
 		view.setPlan(prepare("main.frag", lines("uniform vec2 touch;",
 				"void main() { gl_FragColor = touch.xyxy; }")), 1f,
 				ShaderView.ONE_PICTURE, 0L);
+		view.setReached(60);
 		save(true);
 		in(1);
 		assertEquals(0, in(60));
@@ -139,33 +139,74 @@ public class SavingTest {
 		assertEquals(60, drawn, 1);
 	}
 
+	// The third is of what the screen shows, until it misses that.
 	@Test
-	public void unknownItRunsInFullForTwoSecondsOnce() {
+	public void unknownItSavesFromTheFirstPicture() {
 		save(true);
 		show(0, 0);
-		assertEquals(125, in(2), 2);
-		in(1);
-		assertEquals(200, in(10), 2);
-		view.onPause();
-		view.onResume();
 		assertEquals(40, in(2), 2);
-		save(false);
+		cost = 64;
+		in(5);
+		assertEquals(50, in(10), 1);
+		// Known, it does not have to miss first.
+		show(0, 15);
 		in(1);
+		assertEquals(50, in(10), 1);
+	}
+
+	// A start, or the picker that closes over it.
+	@Test
+	public void aSlowStartIsNotWhatItReaches() {
 		save(true);
-		assertEquals(40, in(2), 2);
+		cost = 64;
+		show(0, 0);
+		in(3);
+		cost = 0;
+		for (int i = 0; i < 3; ++i) {
+			view.onPause();
+			view.onResume();
+			in(1);
+			assertEquals(200, in(10), 2);
+			save(false);
+			in(5);
+			save(true);
+		}
 	}
 
 	@Test
-	public void knownItSavesFromTheFirstPicture() {
+	public void quickerThanItRanBeforeItCountsAsThat() {
+		show(0, 15);
+		in(10);
 		save(true);
-		show(0, 58.7f);
 		in(1);
 		assertEquals(200, in(10), 2);
-		// Another, slower one is not taken for it.
-		cost = 32;
-		show(0, 0);
-		in(3);
-		assertEquals(100, in(10), 2);
+		save(false);
+		cost = 64;
+		in(10);
+		cost = 0;
+		save(true);
+		in(1);
+		assertEquals(200, in(10), 2);
+	}
+
+	@Test
+	public void theRateOfTheOneBeforeIsNotTheNewOnes() {
+		show(0, 15);
+		in(1);
+		int before = engine.requested();
+		ShaderEngine.Pacer pacer = ReflectionHelpers.getField(engine,
+				"pacer");
+		// On its way as another is set, and while that is made.
+		pacer.onSteady(60, 0, before);
+		show(0, 15);
+		pacer.onSteady(60, 0, before);
+		save(true);
+		in(1);
+		assertEquals(50, in(10), 1);
+		// Nor what a file ran is that of a shader of the database.
+		view.setShader("void main() {}", 1f);
+		assertEquals(20, ReflectionHelpers.<Integer>callInstanceMethod(
+				ShaderView.class, view, "limit").intValue());
 	}
 
 	@Test
@@ -185,6 +226,15 @@ public class SavingTest {
 		assertEquals(50, in(10), 1);
 		cost = 10;
 		assertEquals(300, in(60), 2);
+		// A short time at the charger, too short to tell a rate.
+		save(false);
+		save(true);
+		in(1);
+		assertEquals(200, in(10), 2);
+		cost = 112;
+		in(5);
+		assertEquals(50, in(10), 1);
+		cost = 10;
 		view.onPause();
 		view.onResume();
 		in(1);

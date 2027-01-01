@@ -31,7 +31,8 @@ public class LowPowerTest {
 	public void aThirdThatTheScreenShowsEvenly() {
 		// limit, reached, the screen's Hz -> pictures a second
 		float[][] rows = {
-				{0, 60, 60, 20}, {0, 58.7f, 60, 20}, {0, 120, 120, 40},
+				{0, 60, 60, 20}, {0, 0, 120, 40}, {30, 0, 60, 10},
+				{0, 58.7f, 60, 20}, {0, 120, 120, 40},
 				{0, 90, 90, 30}, {0, 119.9f, 59.95f, 20},
 				// 16 would be shown for 4, 4, 4 and 3 frames.
 				{0, 48, 60, 15}, {0, 52, 60, 20}, {0, 30, 60, 10},
