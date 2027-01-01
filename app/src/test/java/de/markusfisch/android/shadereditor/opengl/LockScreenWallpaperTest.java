@@ -578,12 +578,7 @@ public class LockScreenWallpaperTest {
 	@Test
 	public void oursOnTheLockScreenAloneIsActive() {
 		assertFalse(ShaderWallpaperService.isActive(app));
-		shadowOf(app).grantPermissions(
-				"android.permission.SET_WALLPAPER_COMPONENT");
-		ReflectionHelpers.callInstanceMethod(
-				WallpaperManager.getInstance(app), "setWallpaperComponent",
-				ClassParameter.from(ComponentName.class, new ComponentName(
-						app, ShaderWallpaperService.class)));
+		setOurs();
 		Manager.shows = LOCK;
 		assertTrue(ShaderWallpaperService.isActive(app));
 		// So that the home screen can still be asked for.
@@ -592,6 +587,15 @@ public class LockScreenWallpaperTest {
 		assertFalse(ShaderWallpaperService.isActive(app));
 		Manager.shows = HOME;
 		assertTrue(ShaderWallpaperService.isAtHome(app));
+	}
+
+	private void setOurs() {
+		shadowOf(app).grantPermissions(
+				"android.permission.SET_WALLPAPER_COMPONENT");
+		ReflectionHelpers.callInstanceMethod(
+				WallpaperManager.getInstance(app), "setWallpaperComponent",
+				ClassParameter.from(ComponentName.class, new ComponentName(
+						app, ShaderWallpaperService.class)));
 	}
 
 	@Test
@@ -718,6 +722,31 @@ public class LockScreenWallpaperTest {
 		wallpaper();
 		settled(home());
 		assertFalse(warms(lock()));
+	}
+
+	// Once a process ended, Android 16 tells of one of the two it shows, and
+	// of none that it does not show.
+	@Test
+	public void anEngineThatRunsIsShownAlsoWhereAndroidForgotIt()
+			throws IOException {
+		setOurs();
+		int[] both = {HOME, LOCK};
+		for (int i = 0; i < 2; ++i) {
+			Unbound.screens = both[i];
+			Manager.shows = both[1 - i];
+			assertEquals(i == 1, ShaderWallpaperService.isAtHome(app));
+			wallpaper();
+			assertTrue(ShaderWallpaperService.isAtHome(app));
+			Manager.shows = 0;
+			assertEquals(i == 0, ShaderWallpaperService.isAtHome(app));
+			assertTrue(ShaderWallpaperService.isActive(app));
+			Unbound.preview = true;
+			assertFalse(ShaderWallpaperService.isActive(app));
+			Unbound.preview = false;
+			wallpaper.onDestroy();
+			wallpaper = null;
+			assertFalse(ShaderWallpaperService.isActive(app));
+		}
 	}
 
 	// Each time while the other one is being made ready.

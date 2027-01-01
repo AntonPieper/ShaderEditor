@@ -53,8 +53,7 @@ public final class LiveWallpaper {
 				? home
 				: Build.VERSION.SDK_INT >=
 						Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-						ShaderWallpaperService.isOurs(context, manager
-								.getWallpaperInfo(WallpaperManager.FLAG_LOCK));
+						ShaderWallpaperService.isOnLock(context);
 		return ours ? Lock.OURS : Lock.OTHER;
 	}
 
