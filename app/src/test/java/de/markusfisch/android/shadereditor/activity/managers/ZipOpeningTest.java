@@ -467,7 +467,7 @@ public class ZipOpeningTest {
 		awaitFolder();
 	}
 
-	// It is shown at once where to, whatever the other app takes to answer,
+	// It is shown where to, whatever the other app takes to send the ZIP,
 	// and the ZIP shared last is the one asked about.
 	@Test
 	public void aSlowZipIsAskedAboutAtOnceAndNotInPlaceOfTheNext() {
@@ -483,9 +483,9 @@ public class ZipOpeningTest {
 			return new ByteArrayInputStream(new Zips()
 					.add("Slow/main.frag", "void main() {}").end());
 		});
-		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		try {
-			assertEquals("Unpack slow.zip", title());
+			until("the chooser is there, before the ZIP is read",
+					() -> "Unpack slow.zip".equals(title()));
 
 			share(tide());
 			awaitChooser();

@@ -485,6 +485,30 @@
 	<string name="nav_unpacking_files">Wird entpackt… %1$d / %2$d</string>
 	<string name="nav_not_unpacked">%1$s wurde nicht entpackt: %2$s</string>
 	<string name="nav_unpack_waits">%1$s wird noch entpackt</string>
+	<string name="zip_other">%1$s gibt es schon und ist ein anderer Shader</string>
+	<string name="zip_older_title">Ältere Version von %1$s?</string>
+	<string name="zip_times">ZIP: %1$s\nAuf dem Handy: %2$s</string>
+	<string name="zip_take_older">Ältere nehmen</string>
+	<string name="zip_nothing_yours">Du hast nichts geändert</string>
+	<string name="zip_yours">Von dir geändert</string>
+	<string name="zip_values_stay">deine Werte bleiben</string>
+	<string name="zip_stays_deleted">bleibt gelöscht</string>
+	<string name="zip_both">Von dir und in der ZIP geändert</string>
+	<string name="zip_both_beside">Diese ZIP geht vorerst nur in einen neuen Ordner. Dein %1$s bleibt, wie es ist.</string>
+	<string name="zip_brings">Aus der ZIP</string>
+	<plurals name="zip_changed">
+		<item quantity="one">%d Datei ändert sich</item>
+		<item quantity="other">%d Dateien ändern sich</item>
+	</plurals>
+	<plurals name="zip_new">
+		<item quantity="one">%d ist neu</item>
+		<item quantity="other">%d sind neu</item>
+	</plurals>
+	<plurals name="zip_goes">
+		<item quantity="one">%d fällt weg</item>
+		<item quantity="other">%d fallen weg</item>
+	</plurals>
+	<string name="zip_new_folder">Als neuer Ordner…</string>
 	<string name="nav_pop_up_menu">Kontextmenü</string>
 	<string name="nav_single_file">einzelne Datei</string>
 	<string name="nav_cannot_pick">Keine App auf diesem Gerät kann Dateien auswählen</string>

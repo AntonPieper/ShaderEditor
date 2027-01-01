@@ -436,8 +436,10 @@ public final class LibraryUpdateSheet {
 		return path.toString().replace("/", " / ");
 	}
 
-	private void row(@NonNull LinearLayout rows, int icon,
+	@NonNull
+	static TextView row(@NonNull LinearLayout rows, int icon,
 			@NonNull CharSequence text) {
+		Context context = rows.getContext();
 		TextView row = (TextView) LayoutInflater.from(context).inflate(
 				R.layout.row_library_update, rows, false);
 		row.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
@@ -448,10 +450,11 @@ public final class LibraryUpdateSheet {
 							R.color.se_warning));
 		}
 		rows.addView(row);
+		return row;
 	}
 
 	@NonNull
-	private static CharSequence lines(@NonNull String text,
+	static CharSequence lines(@NonNull String text,
 			@NonNull String below) {
 		return LibrarySheet.lines(new SpannableStringBuilder(), text, below);
 	}

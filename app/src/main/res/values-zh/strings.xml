@@ -460,6 +460,27 @@
 	<string name="nav_unpacking_files">正在解压… %1$d / %2$d</string>
 	<string name="nav_not_unpacked">无法解压 %1$s：%2$s</string>
 	<string name="nav_unpack_waits">%1$s 仍在解压</string>
+	<string name="zip_other">已有 %1$s，且是另一个着色器</string>
+	<string name="zip_older_title">%1$s 的旧版本？</string>
+	<string name="zip_times">ZIP：%1$s\n手机上：%2$s</string>
+	<string name="zip_take_older">使用旧版本</string>
+	<string name="zip_nothing_yours">你没有改动</string>
+	<string name="zip_yours">你的改动</string>
+	<string name="zip_values_stay">保留你的数值</string>
+	<string name="zip_stays_deleted">保持删除</string>
+	<string name="zip_both">你和 ZIP 都改动了</string>
+	<string name="zip_both_beside">此 ZIP 目前只能放入新文件夹。你的 %1$s 保持原样。</string>
+	<string name="zip_brings">来自 ZIP</string>
+	<plurals name="zip_changed">
+		<item quantity="other">%d 个文件有更改</item>
+	</plurals>
+	<plurals name="zip_new">
+		<item quantity="other">%d 个新增</item>
+	</plurals>
+	<plurals name="zip_goes">
+		<item quantity="other">%d 个移除</item>
+	</plurals>
+	<string name="zip_new_folder">放入新文件夹…</string>
 	<string name="nav_pop_up_menu">弹出菜单</string>
 	<string name="nav_single_file">单个文件</string>
 	<string name="nav_cannot_pick">此设备上没有可选择文件的应用</string>

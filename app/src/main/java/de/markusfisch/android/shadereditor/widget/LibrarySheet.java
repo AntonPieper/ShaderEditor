@@ -358,7 +358,7 @@ public final class LibrarySheet {
 	}
 
 	// inside: what ends at the bottom of the sheet.
-	private static void stand(@NonNull BottomSheetDialog dialog,
+	static void stand(@NonNull BottomSheetDialog dialog,
 			@NonNull View view, @NonNull View inside,
 			@NonNull String title) {
 		int bottom = inside.getPaddingBottom();

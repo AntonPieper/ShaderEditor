@@ -203,7 +203,9 @@ public class StateSharingTest {
 		send(file);
 		ZipOpening opening = StateWorld.field(StateWorld.field(
 				world.library(), "drawer"), "zips");
-		until(opening::isChoosing);
+		// The ZIP is looked into, and its name looked up, on threads no round
+		// waits for.
+		world.until(opening::isChoosing);
 	}
 
 	@Test
