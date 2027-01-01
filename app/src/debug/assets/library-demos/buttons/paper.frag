@@ -10,7 +10,7 @@ uniform sampler2D before;
 #pragma se input "hand.frag"
 uniform sampler2D hand;
 #include "layout.glsl"
-uniform int frame;
+uniform highp int frame;
 
 void main(void) {
 	float side = min(resolution.x, resolution.y);
