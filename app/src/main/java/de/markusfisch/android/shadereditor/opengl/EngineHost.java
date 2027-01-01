@@ -157,6 +157,16 @@ public interface EngineHost {
 		return false;
 	}
 
+	// The frames nanoTime() makes a second, 0 where they are to be counted.
+	default float clockRate() {
+		return 0;
+	}
+
+	// What startRandom is from the next start on.
+	default float startRandom() {
+		return (float) Math.random();
+	}
+
 	// The frames the screen shows a second.
 	default float refreshRate() {
 		return 60f;

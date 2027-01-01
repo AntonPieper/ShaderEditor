@@ -559,6 +559,8 @@ public final class ShaderEngine {
 		this.builder = builder;
 		this.host = host;
 		this.device = device;
+		inputs.clockRate = host.clockRate();
+		inputs.random = host::startRandom;
 		renderPipeline = new ShaderRenderPipeline(device, host.thumbnailWidth());
 		timer = new PassTimer(device);
 		look = new KeepLook(device);
@@ -579,6 +581,11 @@ public final class ShaderEngine {
 	// something else silences it: see Listener.onSilenced().
 	public void setAudible(boolean audible) {
 		sound.setAudible(audible);
+	}
+
+	/** Any thread. What setAudible() was told, unless it was silenced since. */
+	public boolean isAudible() {
+		return sound.isAudible();
 	}
 
 	/** Any thread. The song that sounds, or would; null for none. */
@@ -714,6 +721,32 @@ public final class ShaderEngine {
 			return null;
 		}
 		return new Drawn(offer.unheard());
+	}
+
+	/**
+	 * Any thread. Sets what draws, or drew last, on another engine, which
+	 * starts it anew as it is now: its controls, its speed, what is tried.
+	 * What it keeps is read and not written. Null where nothing drew.
+	 */
+	@Nullable
+	public Consumer<ShaderEngine> again() {
+		var offer = shaders.drew();
+		if (offer == null) {
+			return null;
+		}
+		var keep = offer.picture() instanceof Keep.Holder holder
+				? holder.keep().onlyRead() : null;
+		Object picture = keep == null ? new Object()
+				: (Keep.Holder) () -> keep;
+		var same = new Offer(offer.shader().unheard(), picture, 0,
+				offer.reporting(), picture, new Object());
+		float speed = this.speed;
+		var tried = sources.triedNext;
+		return other -> {
+			other.setSpeed(speed);
+			other.tryOut(tried);
+			other.shaders.offer(same, null);
+		};
 	}
 
 	// GL thread, before another state of keep is gone to, or one is copied:
@@ -1273,6 +1306,22 @@ public final class ShaderEngine {
 		if (frameTaker != null) {
 			frameTaker.frame(now, sound.place());
 		}
+	}
+
+	// GL thread, for a host whose clock waits for the picture: draws the
+	// frame once its sound is made, and waits for the GPU, so that what comes
+	// back from it comes with the same frame every time. False where nothing
+	// draws and nothing is built, or the sound broke off.
+	boolean drawExactly() throws InterruptedException {
+		boolean sounds = awaitSound();
+		drawFrame();
+		device.finish();
+		return sounds && (shaders.current() != null || isMaking());
+	}
+
+	// As EngineSound.awaitMade().
+	boolean awaitSound() throws InterruptedException {
+		return sound.awaitMade();
 	}
 
 	/** GL thread. */
