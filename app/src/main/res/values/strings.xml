@@ -499,7 +499,7 @@
 	<string name="zip_times">ZIP: %1$s\nOn this phone: %2$s</string>
 	<string name="zip_take_older">Take the older one</string>
 	<string name="zip_nothing_yours">You changed nothing</string>
-	<string name="zip_yours">Changed here</string>
+	<string name="zip_yours">Stays here</string>
 	<string name="zip_values_stay">your values stay</string>
 	<string name="zip_stays_deleted">stays deleted</string>
 	<string name="zip_both">Changed here and in the ZIP</string>

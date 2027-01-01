@@ -875,7 +875,7 @@ public class ZipUpdatingTest {
 		Files.writeString(file("main.frag").toPath(), MAIN + "\n\n// mine\n");
 		share(newer());
 		awaitQuestion();
-		assertTrue(says(), says().contains("Changed here\nmain.frag\n" +
+		assertTrue(says(), says().contains("Stays here\nmain.frag\n" +
 				"changes, what was changed here stays in\n"));
 		update();
 		assertEquals(NEWER + "\n\n// mine\n", text("main.frag"));
@@ -1150,7 +1150,7 @@ public class ZipUpdatingTest {
 		type("// typed\n");
 		share(newer());
 		awaitQuestion();
-		assertTrue(says(), says().contains("Changed here"));
+		assertTrue(says(), says().contains("Stays here\nmain.frag\n"));
 		assertEquals(MAIN + "// typed\n", text("main.frag"));
 	}
 
@@ -1160,7 +1160,7 @@ public class ZipUpdatingTest {
 		Files.writeString(file("own.glsl").toPath(), "own\n");
 		share(newer());
 		awaitQuestion();
-		assertTrue(says(), says().contains("Changed here\nown.glsl\n" +
+		assertTrue(says(), says().contains("Stays here\nown.glsl\n" +
 				"stays as it is here\nsea.glsl\n" +
 				"stays as it is here\n"));
 		update();
@@ -1174,7 +1174,7 @@ public class ZipUpdatingTest {
 		assertTrue(file("sea.glsl").delete());
 		share(newer());
 		awaitQuestion();
-		assertTrue(says(), says().contains("Changed here\nsea.glsl\n" +
+		assertTrue(says(), says().contains("Stays here\nsea.glsl\n" +
 				"stays deleted\n"));
 		update();
 		assertFalse(file("sea.glsl").exists());
@@ -1731,10 +1731,9 @@ public class ZipUpdatingTest {
 	}
 
 	// Changed by hand three times and opened each time, nobody wrote here.
-	private void changedThreeTimes(String nothing, String here)
+	private void changedThreeTimes(String stays, String here)
 			throws Exception {
 		makeWalk();
-		assertTrue(walk("Other.frag").delete());
 		byte[] zip = shareWalk(false);
 		String before = WALK;
 		for (String text : new String[]{with("red", "0.5"),
@@ -1742,11 +1741,12 @@ public class ZipUpdatingTest {
 			undone = before;
 			zip = onTheMac(zip, text);
 			String says = ask(zip);
-			assertTrue(says, says.contains(nothing + "\n"));
+			assertTrue(says, says.contains(stays));
 			assertFalse(says, says.contains(here));
 			assertEquals(before, read(walk("main.frag")));
 			take();
 			assertEquals(text, read(walk("main.frag")));
+			assertEquals(MAIN, read(walk("Other.frag")));
 			before = text;
 		}
 		undo();
@@ -1759,14 +1759,16 @@ public class ZipUpdatingTest {
 
 	@Test
 	public void oneChangedByHandThreeTimesAsksNothing() throws Exception {
-		changedThreeTimes("You changed nothing", "Changed here");
+		changedThreeTimes("Stays here\nOther.frag\nstays as it is here\n" +
+				"From the ZIP\n", "Changed here");
 	}
 
 	@Test
 	@Config(qualifiers = "de")
 	public void oneChangedByHandThreeTimesAsksNothingInGerman()
 			throws Exception {
-		changedThreeTimes("Du hast nichts geändert", "Hier geändert");
+		changedThreeTimes("Bleibt hier\nOther.frag\n" +
+				"bleibt, wie sie hier ist\nAus der ZIP\n", "Hier geändert");
 	}
 
 	private void changedInBetween(String both, String merged, String decide)
@@ -1794,7 +1796,7 @@ public class ZipUpdatingTest {
 
 	@Test
 	public void aLineChangedHereInBetweenIsNotLost() throws Exception {
-		changedInBetween("Changed here and in the ZIP", "Changed here\n" +
+		changedInBetween("Changed here and in the ZIP", "Stays here\n" +
 				"main.frag\nchanges, what was changed here stays in\n",
 				"Decide");
 	}
@@ -1803,7 +1805,7 @@ public class ZipUpdatingTest {
 	@Config(qualifiers = "de")
 	public void aLineChangedHereInBetweenIsNotLostInGerman()
 			throws Exception {
-		changedInBetween("Hier und in der ZIP geändert", "Hier geändert\n" +
+		changedInBetween("Hier und in der ZIP geändert", "Bleibt hier\n" +
 				"main.frag\nändert sich, was hier geändert wurde, " +
 				"bleibt drin\n", "Entscheiden");
 	}
@@ -1813,7 +1815,7 @@ public class ZipUpdatingTest {
 		byte[] full = shareWalk(true);
 		byte[] part = onTheMac(shareWalk(false), with("red", "0.5"));
 		String says = ask(part);
-		assertTrue(says, says.contains("Other.frag\n" + stays + "\n"));
+		assertTrue(says, says.contains(stays));
 		assertFalse(says, says.contains(goes));
 		in(R.id.library_cancel).performClick();
 		until("it is put away", () -> job() == null);
@@ -1841,7 +1843,7 @@ public class ZipUpdatingTest {
 		in(R.id.library_cancel).performClick();
 		until("it is put away", () -> job() == null);
 		says = ask(part);
-		assertTrue(says, says.contains("Other.frag\n" + stays + "\n"));
+		assertTrue(says, says.contains(stays));
 		assertFalse(says, says.contains(goes));
 		take();
 		assertEquals(with("red", "0.5"), read(walk("main.frag")));
@@ -1850,14 +1852,15 @@ public class ZipUpdatingTest {
 
 	@Test
 	public void aFileNotTickedStaysHereAndWithAFriend() throws Exception {
-		notTicked("stays as it is here", "1 goes");
+		notTicked("Stays here\nOther.frag\nstays as it is here\n", "1 goes");
 	}
 
 	@Test
 	@Config(qualifiers = "de")
 	public void aFileNotTickedStaysHereAndWithAFriendInGerman()
 			throws Exception {
-		notTicked("bleibt, wie sie hier ist", "1 fällt weg");
+		notTicked("Bleibt hier\nOther.frag\nbleibt, wie sie hier ist\n",
+				"1 fällt weg");
 	}
 
 	private void backToTheFirst(String older, String takes)

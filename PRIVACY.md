@@ -51,6 +51,11 @@ to, sees the picture's address and your internet address, as with every
 picture on the web; not the app, the page or anything of yours. The picture
 stays in memory and is never saved.
 
+Debug builds put a small hidden file, `.shadereditor-from`, into a shader you
+share as a ZIP, with random numbers, a checksum of the files and whether some
+were left out: they name neither you nor your phone, but who has two such ZIPs
+can see that they have a common origin and about how many sharings lie between.
+
 Debug builds have Git. A token or a password you sign in with over HTTPS
 stays on the device, encrypted with a key of Android's key store and left
 out of backups. It is sent only to the host you gave it for, to clone,

@@ -148,11 +148,26 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		return true;
 	}
 
+	/** Take it away again, and what it was passed on as, see keepBeside. */
+	boolean undo(File state) {
+		boolean gone = true;
+		for (File file : of(state, folder)) {
+			String name = file.getName();
+			gone &= name.endsWith(SHARED) || !name.contains(time(unpacked)) &&
+					!name.contains(time(unpacked - 1)) ||
+					StateFile.remove(file);
+		}
+		return gone;
+	}
+
+	private static String time(long time) {
+		return String.format(Locale.ROOT, "-%016x-", time);
+	}
+
 	/** Its name has the time, so that they are in order unread. */
 	File beside(File state) {
-		return new File(file(state, folder).getPath() + String.format(
-				Locale.ROOT, "-%016x-%s", unpacked, ids.isEmpty() ||
-						ids.get(0).equals(ZipOrigin.CHANGED)
+		return new File(file(state, folder).getPath() + time(unpacked) +
+				(ids.isEmpty() || ids.get(0).equals(ZipOrigin.CHANGED)
 						? name(zip + files) : ids.get(0)));
 	}
 
@@ -190,7 +205,7 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 			ZipRecord record = read(file);
 			if (record != null) {
 				records.add(record);
-				came = record.ids.contains(ZipOrigin.PART) &&
+				came |= record.ids.contains(ZipOrigin.PART) &&
 						!file.getName().endsWith(SHARED);
 			}
 		}
@@ -367,7 +382,7 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		if (last != null && (same ? last.unpacked > best.unpacked
 				// Else it is another friend's, or misses words of the user's.
 				: (last.isNamed(ids) || !(best.isNamed(ids) &&
-						last.isNamed(last.ids)) && (sent == null ||
+						last.isNewTo(ids)) && (sent == null ||
 						ids.contains(sent.getName().split("-")[2]))) &&
 						last.isAsCame(files.walk()))) {
 			return last;
@@ -375,6 +390,12 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		return same || best.isNamed(ids) ? best : new ZipRecord(best.folder,
 				best.zip, best.newest, best.unpacked, Map.of(), Map.of(),
 				List.of());
+	}
+
+	// Whether who made the ZIP of by did not have what this was made from.
+	private boolean isNewTo(List<String> by) {
+		int first = ids.indexOf(ZipOrigin.CHANGED) + 1;
+		return first >= ids.size() || !by.contains(ids.get(first));
 	}
 
 	// Whether nobody wrote in its files since.

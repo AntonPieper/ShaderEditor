@@ -762,6 +762,128 @@ public class SharedZipTest {
 		}
 	}
 
+	// A friend's ZIP is taken and the folder passed on, then Undo takes all of
+	// it back: the same ZIP and the friend's next are new again.
+	@Test
+	public void afterUndoOfOneThatWasPassedOnItIsNotUpToDate()
+			throws Exception {
+		for (boolean app : new boolean[]{false, true}) {
+			setUpWalk();
+			File zip = share("Walk");
+			Library mine = library;
+			library = new Library(temp.newFolder(), temp.newFolder());
+			unpack(read(zip));
+			write("Walk/main.frag", change("one", "9.0"));
+			File theirs = pack("Walk", "Walk");
+			String made = from;
+			library = mine;
+			from = says(zip);
+			Unzip answer = app ? read(theirs) : answer("Walk", Map.of(
+					"Walk/main.frag", change("one", "9.0")));
+			String says = app ? made : from;
+			ZipWriting writing = update(answer, find(answer));
+			share("Walk");
+			assertNull(writing.undo(library.files(), library.store()));
+			assertEquals(MAIN, text("Walk/main.frag"));
+			for (String to : new String[]{"9.0", "8.0"}) {
+				from = says;
+				ZipFound found = find(answer("Walk", Map.of("Walk/main.frag",
+						change("one", to))));
+				assertFalse(found.same());
+				assertFalse(found.older());
+				assertEquals(Map.of("main.frag", State.CHANGES),
+						found.update().files());
+			}
+		}
+	}
+
+	// A friend has the whole first ZIP and then one without a file that came
+	// later, the user's or another friend's: theirs says that it lacks some.
+	@Test
+	public void aFileNotTickedLaterStaysWhereTheFirstWasWhole()
+			throws Exception {
+		for (boolean own : new boolean[]{true, false}) {
+			setUpWalk();
+			File first = share("Walk");
+			assertFalse(from.contains("part"));
+			Library mine = library;
+			Library friend = library = new Library(temp.newFolder(),
+					temp.newFolder());
+			unpack(read(first));
+			library = mine;
+			if (own) {
+				write("Walk/more.txt", "my words\n");
+				first = pack(sharing("Walk/main.frag"), "Walk",
+						List.of("Walk/more.txt"));
+				keep(first);
+			}
+			library = new Library(temp.newFolder(), temp.newFolder());
+			unpack(read(first));
+			write("Walk/more.txt", "my words\n");
+			write("Walk/main.frag", change("one", "2.0"));
+			Unzip answer = read(pack(sharing("Walk/main.frag"), "Walk",
+					List.of("Walk/more.txt")));
+			library = mine;
+			update(answer, find(answer));
+			File part = share("Walk");
+			assertTrue(from.endsWith("\npart\n"));
+
+			library = friend;
+			update(read(part), find(read(part)));
+			write("Walk/main.frag", change("one", "3.0"));
+			File theirs = share("Walk");
+			assertTrue(from.endsWith("\npart\n"));
+			library = mine;
+			ZipFound found = find(read(theirs));
+			assertEquals(Map.of("main.frag", State.CHANGES, "more.txt",
+					State.KEPT), found.update().files());
+			update(read(theirs), found);
+			assertEquals("my words\n", text("Walk/more.txt"));
+		}
+	}
+
+	// The app ended before it was kept what was shared, or it went with a
+	// state, which is never kept. It came back in one ZIP; another is made
+	// from the first and does not know of it.
+	@Test
+	public void wordsThatWentOutWithoutARecordStay() throws Exception {
+		for (boolean state : new boolean[]{false, true}) {
+			setUpWalk();
+			File first = share("Walk");
+			write("Walk/main.frag", change("one", "9.0"));
+			pack("Walk", "Walk");
+			if (state) {
+				from = null;
+			}
+			String both = change("one", "9.0").replace("5.0", "8.0");
+			Unzip answer = answer("Walk", Map.of("Walk/main.frag", both));
+			if (state) {
+				// As the user decides for the ZIP's, which has their word.
+				write("Walk/main.frag", both);
+				assertTrue(answer.record().in(path("Walk")).keepBeside(
+						library.store().folder(), false));
+			} else {
+				update(answer, find(answer));
+			}
+			assertEquals(both, text("Walk/main.frag"));
+			from = says(first);
+			Unzip other = answer("Walk", Map.of("Walk/main.frag",
+					change("three", "7.0")));
+			ZipFound found = find(other);
+			assertEquals(State.MERGED, found.update().files().get(
+					"main.frag"));
+			update(other, found);
+			assertEquals(both.replace("3.0", "7.0"), text("Walk/main.frag"));
+		}
+	}
+
+	// A library of its own, with a shader of two files.
+	private void setUpWalk() throws IOException {
+		library = new Library(temp.newFolder(), temp.newFolder());
+		write("Walk/main.frag", MAIN);
+		write("Walk/sea.glsl", SEA);
+	}
+
 	private static String change(String name, String to) {
 		return MAIN.replaceFirst("(float " + name + " = )[0-9.]+", "$1" + to);
 	}
@@ -818,6 +940,7 @@ public class SharedZipTest {
 	}
 
 	private void keep(File zip) throws IOException {
+		later();
 		File staging = temp.newFolder();
 		Unzip read = new Unzip(staging);
 		read.readShared(zip);
@@ -852,6 +975,7 @@ public class SharedZipTest {
 
 	private Unzip zip(String name, long time, Map<String, String> files)
 			throws IOException {
+		later();
 		List<String> contents = new ArrayList<>();
 		for (Map.Entry<String, String> file : new TreeMap<>(files)
 				.entrySet()) {
@@ -865,10 +989,20 @@ public class SharedZipTest {
 	}
 
 	private Unzip read(File zip) throws IOException {
+		later();
 		Unzip unzip = new Unzip(temp.newFolder());
 		assertNull(unzip.read(new ByteArrayInputStream(Files.readAllBytes(
 				zip.toPath())), zip.getName(), "Untitled"));
 		return unzip;
+	}
+
+	// Records are in the order of their time, and one passed on is kept as of
+	// the millisecond before.
+	private static void later() {
+		long now = System.currentTimeMillis();
+		while (System.currentTimeMillis() < now + 2) {
+			Thread.yield();
+		}
 	}
 
 	private ZipFound find(Unzip zip) throws IOException {

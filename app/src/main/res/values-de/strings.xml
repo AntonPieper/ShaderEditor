@@ -496,7 +496,7 @@
 	<string name="zip_times">ZIP: %1$s\nAuf dem Handy: %2$s</string>
 	<string name="zip_take_older">Ältere nehmen</string>
 	<string name="zip_nothing_yours">Du hast nichts geändert</string>
-	<string name="zip_yours">Hier geändert</string>
+	<string name="zip_yours">Bleibt hier</string>
 	<string name="zip_values_stay">deine Werte bleiben</string>
 	<string name="zip_stays_deleted">bleibt gelöscht</string>
 	<string name="zip_both">Hier und in der ZIP geändert</string>

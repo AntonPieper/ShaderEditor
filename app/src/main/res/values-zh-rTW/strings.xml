@@ -471,7 +471,7 @@
 	<string name="zip_times">ZIP：%1$s\n手機上：%2$s</string>
 	<string name="zip_take_older">使用舊版本</string>
 	<string name="zip_nothing_yours">你沒有改動</string>
-	<string name="zip_yours">這裡的改動</string>
+	<string name="zip_yours">保留在這裡</string>
 	<string name="zip_values_stay">保留你的數值</string>
 	<string name="zip_stays_deleted">維持刪除</string>
 	<string name="zip_both">這裡和 ZIP 都改動了</string>

@@ -353,7 +353,7 @@ final class ZipWriting {
 			// Beside the one before, which another ZIP may be made from.
 			ZipRecord record = ZipRecord.read(record(false));
 			if (why == null && (record == null || !(back
-					? StateFile.remove(record.in(folder).beside(store.folder()))
+					? record.in(folder).undo(store.folder())
 					: record.in(folder).keepBeside(store.folder(), false)))) {
 				why = full().said();
 			}

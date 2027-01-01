@@ -82,6 +82,11 @@ public class SharedZipModelTest {
 	private record Sent(Text text, String says, Sent was) {
 	}
 
+	// What an Undo brings back, and takes away again.
+	private record Undo(Text text, ZipRecord last, Set<String> acts,
+			ZipRecord record) {
+	}
+
 	private final class Person {
 		final Library library;
 		Text text;
@@ -94,6 +99,10 @@ public class SharedZipModelTest {
 		// Each line and file they changed in any way, or decided.
 		final Set<String> acts = new HashSet<>();
 		long time = 1000;
+		// Of the last update, until they type.
+		Undo undo;
+		// Whether what it brought was shared since.
+		boolean passed;
 
 		Person(boolean writes) throws IOException {
 			this.writes = writes;
@@ -137,6 +146,11 @@ public class SharedZipModelTest {
 	private int untrueSame;
 	private int untrueChanged;
 	private int leftGone;
+	// Rows under "Stays here" for a file that nobody changed, as it only was
+	// not ticked, and those whose file does not stay.
+	private int leftStays;
+	private int untrueStays;
+	private int undos;
 	// Words of the user's that go by what is called an older version.
 	private int olderLost;
 	private int olders;
@@ -205,7 +219,25 @@ public class SharedZipModelTest {
 		}
 	}
 
-	private Sent send(Person person, boolean ticked) throws IOException {
+	// Not by a ZIP of before: it is as if nothing had come.
+	private void undo(Person person) {
+		Undo undo = person.undo;
+		person.undo = null;
+		assertTrue(undo.record.undo(person.library.store().folder()));
+		person.text = undo.text;
+		if (person.passed) {
+			// An answer to what they shared may know more than is here now.
+			person.text.known.add(++events);
+		}
+		person.last = undo.last;
+		person.acts.clear();
+		person.acts.addAll(undo.acts);
+		++undos;
+	}
+
+	// kept: whether the app got to its record of what was shared.
+	private Sent send(Person person, boolean ticked, boolean kept)
+			throws IOException {
 		person.store();
 		Text text = new Text(person.text);
 		if (!ticked && text.more != null) {
@@ -231,9 +263,12 @@ public class SharedZipModelTest {
 			text.known.clear();
 			text.known.addAll(was);
 		}
-		new ZipRecord(WALK, record.zip(), record.newest(), person.time,
-				record.files(), record.texts(), record.ids())
-				.keepBeside(person.library.store().folder(), true);
+		person.passed = true;
+		if (kept) {
+			new ZipRecord(WALK, record.zip(), record.newest(), person.time,
+					record.files(), record.texts(), record.ids())
+					.keepBeside(person.library.store().folder(), true);
+		}
 		try (ZipFile file = new ZipFile(zip)) {
 			for (ZipEntry entry : Collections.list(file.entries())) {
 				if (entry.getName().endsWith(ZipOrigin.FILE)) {
@@ -316,6 +351,24 @@ public class SharedZipModelTest {
 			++leftGone;
 			tell("a file not ticked goes", person, sent);
 		}
+		if (isHere(update, "more.txt") && sent.text.left.contains(mine.more)) {
+			++leftStays;
+		}
+		Map<String, byte[]> after = update.merged().files();
+		byte[] stays = after.get("more.txt");
+		if (stays != null && ZipUpdate.isWhole(stays)) {
+			// In neither ZIP, so it is not read.
+			stays = bytes(mine.more);
+		}
+		if (update.merged().clashes().isEmpty() &&
+				(isHere(update, "main.frag") && Arrays.equals(after.get(
+						"main.frag"), sent.text.bytes()) ||
+						isHere(update, "more.txt") && (!Arrays.equals(stays,
+								bytes(mine.more)) || Arrays.equals(stays,
+								bytes(sent.text.more))))) {
+			++untrueStays;
+			tell("stays " + update.files(), person, sent);
+		}
 		if (older) {
 			++olders;
 		} else if (!zip.ids().isEmpty() && person.last != null &&
@@ -335,6 +388,7 @@ public class SharedZipModelTest {
 					null)
 					? 1 : 0;
 		}
+		Set<String> acts = new HashSet<>(person.acts);
 		Text merged = new Text(mine);
 		merged.known.addAll(sent.text.known);
 		if (older || loses) {
@@ -399,9 +453,15 @@ public class SharedZipModelTest {
 				++undone;
 			}
 		}
+		person.undo = new Undo(mine, person.last, acts, record);
+		person.passed = false;
 		person.text = merged;
 		assertTrue(record.keepBeside(state, false));
 		person.last = record;
+	}
+
+	private static byte[] bytes(String text) {
+		return text == null ? null : text.getBytes(StandardCharsets.UTF_8);
 	}
 
 	private static boolean isHere(ZipUpdate update, String file) {
@@ -502,7 +562,8 @@ public class SharedZipModelTest {
 			double silent) throws Exception {
 		answers = asked = lost = undone = unknown = silentAnswers =
 				silentLost = beforeLost = untouched = othersLost =
-				untrueSame = untrueChanged = leftGone = olderLost = olders = 0;
+				untrueSame = untrueChanged = leftGone = olderLost = olders =
+				undos = leftStays = untrueStays = 0;
 		first = null;
 		for (int seed = 0; seed < runs; ++seed) {
 			Random random = new Random(seed);
@@ -522,7 +583,10 @@ public class SharedZipModelTest {
 			for (int step = 0; step < 50; ++step) {
 				Person person = people.get(random.nextInt(4));
 				int what = random.nextInt(10);
-				if (what < 4 && person.text != null && person.writes) {
+				if (person.undo != null && random.nextInt(6) == 0) {
+					undo(person);
+				} else if (what < 4 && person.text != null && person.writes) {
+					person.undo = null;
 					Set<String> was = new HashSet<>(person.text.lines);
 					was.add(person.text.more);
 					if (random.nextDouble() < copies && !seen.isEmpty()) {
@@ -550,14 +614,18 @@ public class SharedZipModelTest {
 					person.acts.addAll(is);
 				} else if (what < 7 && person.text != null) {
 					Sent one;
+					// One with a state says nothing and has no record.
+					boolean state = false;
 					if (random.nextDouble() < byHand && !sent.isEmpty()) {
 						// One of the last again and again, its file left in.
 						one = byHand(random, sent.get(Math.max(0, sent.size() -
 								1 - random.nextInt(2))), values);
 					} else {
-						one = send(person, random.nextInt(3) > 0);
+						state = random.nextInt(10) == 0;
+						one = send(person, random.nextInt(3) > 0, !state &&
+								random.nextInt(10) > 0);
 					}
-					if (random.nextDouble() < silent) {
+					if (state || random.nextDouble() < silent) {
 						// Nor does it say that a file was not ticked.
 						Text text = new Text(one.text);
 						text.deleted.addAll(text.left);
@@ -581,8 +649,10 @@ public class SharedZipModelTest {
 				" of " + silentAnswers + " without, before " + beforeLost +
 				", others' " + othersLost + " of " + untouched +
 				" untouched, untrue: up to date " + untrueSame +
-				", changed " + untrueChanged + ", not ticked and gone " +
-				leftGone + ", older " + olders + " of them lost " + olderLost;
+				", changed " + untrueChanged + ", stays " + untrueStays +
+				" (not ticked " + leftStays + ")" + ", not ticked and gone " +
+				leftGone + ", older " + olders + " of them lost " + olderLost +
+				", undone by Undo " + undos;
 	}
 
 	@Test
@@ -595,7 +665,8 @@ public class SharedZipModelTest {
 				String said = run(runs, 0, copies, kind[0], kind[1]);
 				System.out.println(said + (first != null ? "\n" + first : ""));
 				failed += lost - silentLost + untrueSame + untrueChanged +
-						leftGone + Math.max(0, silentLost - beforeLost);
+						untrueStays + leftGone +
+						Math.max(0, silentLost - beforeLost);
 			}
 		}
 		assertEquals(0, failed);

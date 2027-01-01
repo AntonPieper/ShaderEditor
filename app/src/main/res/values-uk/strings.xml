@@ -508,7 +508,7 @@
 	<string name="zip_times">ZIP: %1$s\nНа телефоні: %2$s</string>
 	<string name="zip_take_older">Взяти старішу</string>
 	<string name="zip_nothing_yours">Ви нічого не змінювали</string>
-	<string name="zip_yours">Змінено тут</string>
+	<string name="zip_yours">Залишається тут</string>
 	<string name="zip_values_stay">ваші значення залишаться</string>
 	<string name="zip_stays_deleted">залишиться видаленим</string>
 	<string name="zip_both">Змінено тут і в ZIP</string>
