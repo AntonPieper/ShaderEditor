@@ -171,9 +171,13 @@ public class WallpaperGoesOnTest {
 		var first = home.load();
 		assertFalse(first.goesOn());
 
+		home.view.setReached(15);
 		turn(Map.of(SIZE, new double[]{.25}, SPEED, new double[]{1.5}));
 		var turned = home.load();
 		assertTrue(turned.goesOn());
+		// How quick it is with that is not known yet.
+		assertEquals(0f, ReflectionHelpers.<Float>getField(home.view,
+				"full"), 0f);
 		assertSame(first.picture(), turned.picture());
 		assertEquals(PLAIN.replace("0.5;", "0.25;"), turned.text());
 		assertEquals(1.5f, ReflectionHelpers.<Float>getField(

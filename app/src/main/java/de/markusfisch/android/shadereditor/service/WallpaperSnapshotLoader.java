@@ -238,6 +238,7 @@ final class WallpaperSnapshotLoader {
 		boolean goesOn = last != null && last.setAs().equals(
 				snapshot.setAs());
 		last = snapshot;
+		view.setReached(rate);
 		if (goesOn) {
 			if (picture instanceof StartedSnapshot started) {
 				started.goOn(snapshot);
@@ -249,7 +250,6 @@ final class WallpaperSnapshotLoader {
 		Keep.Holder started = StartedSnapshot.of(snapshot, preparation,
 				host);
 		picture = started != null ? started : ShaderView.ONE_PICTURE;
-		view.setReached(rate);
 		view.setPlan(preparation, snapshot.quality(), picture, runtimeNanos);
 	}
 

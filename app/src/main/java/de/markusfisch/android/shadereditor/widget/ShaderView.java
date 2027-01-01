@@ -99,6 +99,8 @@ public class ShaderView extends GLSurfaceView {
 	// What shaders set as text, and plans set without a picture, are
 	// revisions of: one that fails keeps what is shown.
 	public static final Object ONE_PICTURE = new Object();
+	// Of two seconds each, so that a few stalls are none of its own.
+	private static final int MISSES = 5;
 	private static final ExecutorService PREPARER =
 			Executors.newSingleThreadExecutor(runnable -> {
 				var thread = new Thread(runnable, "ShaderPreparer");
@@ -145,9 +147,12 @@ public class ShaderView extends GLSurfaceView {
 	private int mostFrames;
 	private boolean saves;
 	// Frames a second of what moves while nothing is saved, 0 for unknown,
-	// and what it came to since, where it missed even a third of that.
+	// and what the limit is a third of. Unknown, that is set once while it
+	// saves: the quickest of MISSES rates in a row that missed the limit.
 	private float full;
 	private float reached;
+	private int misses;
+	private float quickest;
 	// What all that came to, and the engine was told.
 	private int limit;
 	// Whether frames come only when one is due (ShaderEngine.Pacer).
@@ -557,15 +562,19 @@ public class ShaderView extends GLSurfaceView {
 	 * while the picture moves. One that rests goes on as ever.
 	 */
 	public void setSaves(boolean saves) {
-		reached = saves ? reached : full;
 		this.saves = saves;
 		engine.setSaves(saves);
-		limitChanged();
+		if (saves) {
+			limitChanged();
+		} else {
+			setReached(full);
+		}
 	}
 
 	/** What is set next ran so many frames a second before, 0 for unknown. */
 	public void setReached(float perSecond) {
 		full = reached = perSecond;
+		misses = 0;
 		limitChanged();
 	}
 
@@ -1219,18 +1228,27 @@ public class ShaderView extends GLSurfaceView {
 			}
 
 			@Override
-			public void onSteady(float perSecond, int limit, int of) {
+			public void onSteady(float perSecond, int held, int of) {
 				main.post(() -> {
-					// In full only up, as a slow moment is not what it can do;
-					// saving only down, as one on time tells nothing.
-					boolean its = of == engine.requested();
-					full = its && !saves ? Math.max(full, perSecond) : full;
-					reached = !saves ? full
-							: its && perSecond < limit * .9f ? perSecond : reached;
+					if (of == engine.requested() && held == limit) {
+						ran(perSecond);
+					}
 					limitChanged();
 				});
 			}
 		});
+	}
+
+	// Main thread. What it came to under the limit in two seconds.
+	private void ran(float perSecond) {
+		if (!saves) {
+			// Only up, as a slow moment is not what it can do.
+			full = reached = Math.max(full, perSecond);
+		} else if (reached == 0) {
+			misses = perSecond < limit * .9f ? misses + 1 : 0;
+			quickest = misses > 1 ? Math.max(quickest, perSecond) : perSecond;
+			reached = misses < MISSES ? 0 : quickest;
+		}
 	}
 
 	// GL thread. As GLSurfaceView's own, but during warmUp(), as the picture

@@ -146,7 +146,7 @@ public class SavingTest {
 		show(0, 0);
 		assertEquals(40, in(2), 2);
 		cost = 64;
-		in(5);
+		in(12);
 		assertEquals(50, in(10), 1);
 		// Known, it does not have to miss first.
 		show(0, 15);
@@ -211,34 +211,111 @@ public class SavingTest {
 				ShaderView.class, view, "limit").intValue());
 	}
 
+	// Whatever it misses while it saves: known, a third stays a third.
 	@Test
-	public void itGoesDownOnlyWhereItMissesEvenAThird() {
-		cost = 10;
+	public void aKnownRateIsNotLoweredWhileItSaves() {
 		save(true);
 		show(0, 60);
 		in(3);
-		assertEquals(200, in(10), 2);
-		cost = 30;
-		assertEquals(200, in(10), 2);
-		cost = 10;
-		assertEquals(200, in(10), 2);
-		// 9 a second are all it can do.
+		for (int i = 0; i < 3; ++i) {
+			stall(300);
+			assertEquals(200, in(10), 2);
+			in(120);
+		}
+		// 9 a second are all it can do for a while.
 		cost = 112;
-		in(5);
-		assertEquals(50, in(10), 1);
+		assertEquals(89, in(10), 2);
+		in(60);
 		cost = 10;
-		assertEquals(300, in(60), 2);
+		in(1);
+		assertEquals(200, in(10), 2);
+	}
+
+	@Test
+	public void stallsDoNotLowerAnUnknownRate() {
+		save(true);
+		show(0, 0);
+		// Before its first rate, as a slow compile.
+		in(1);
+		stall(3000);
+		assertEquals(200, in(10), 2);
+		for (int i = 0; i < 6; ++i) {
+			stall(300);
+			assertEquals(200, in(10), 2);
+			in(120);
+		}
+		// Some in a row, as a screen recording starts.
+		for (int i = 0; i < 4; ++i) {
+			stall(500);
+			in(2);
+		}
+		in(1);
+		assertEquals(200, in(10), 2);
+	}
+
+	// Once, by what it came to at 20, and not again by what that led to.
+	@Test
+	public void aLastingMissLowersAnUnknownRateOnce() {
+		screen(120);
+		save(true);
+		show(0, 0);
+		// 30 a second of the 40 asked for.
+		cost = 32;
+		in(13);
+		assertEquals(100, in(10), 4);
+		for (int i = 0; i < 20; ++i) {
+			stall(600);
+			in(1);
+		}
+		assertEquals(100, in(10), 4);
+		// 12 a second end at 5.
+		screen(60);
+		cost = 80;
+		show(0, 0);
+		in(13);
+		assertEquals(50, in(10), 1);
+		in(60);
+		assertEquals(50, in(10), 1);
 		// A short time at the charger, too short to tell a rate.
+		cost = 10;
 		save(false);
 		save(true);
 		in(1);
 		assertEquals(200, in(10), 2);
-		cost = 112;
-		in(5);
-		assertEquals(50, in(10), 1);
-		cost = 10;
-		view.onPause();
-		view.onResume();
+	}
+
+	@Test
+	public void theTimeOutOfSightIsInNoRate() {
+		// Before its rate is known, and while it saves.
+		show(0, 0);
+		in(1);
+		away();
+		frame();
+		frame();
+		save(true);
+		in(1);
+		assertEquals(200, in(10), 2);
+		show(0, 0);
+		for (int i = 0; i < 8; ++i) {
+			in(1);
+			away();
+		}
+		in(1);
+		assertEquals(200, in(10), 2);
+	}
+
+	// Measured to save power, told after the charger came.
+	@Test
+	public void aRateOfAnotherLimitIsNotItsOwn() {
+		save(true);
+		show(0, 0);
+		in(1);
+		ShaderEngine.Pacer pacer = ReflectionHelpers.getField(engine,
+				"pacer");
+		pacer.onSteady(20, 20, engine.requested());
+		save(false);
+		in(1);
+		save(true);
 		in(1);
 		assertEquals(200, in(10), 2);
 	}
@@ -297,6 +374,20 @@ public class SavingTest {
 				"void main() { gl_FragColor = vec4(time * timeDelta); }",
 				// Another text, else it goes on.
 				"// " + clock())), 1f, ShaderView.ONE_PICTURE, 0L);
+	}
+
+	// The process stands still, or a picture takes that long.
+	private void stall(int millis) {
+		busyUntil = SystemClock.uptimeMillis() + millis;
+		while (SystemClock.uptimeMillis() < busyUntil) {
+			frame();
+		}
+	}
+
+	private void away() {
+		view.onPause();
+		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1));
+		view.onResume();
 	}
 
 	private void save(boolean saves) {

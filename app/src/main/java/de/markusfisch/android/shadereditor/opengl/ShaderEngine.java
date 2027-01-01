@@ -1717,7 +1717,8 @@ public final class ShaderEngine {
 				: rate.paused(inputs.frameRate()));
 		var pacer = this.pacer;
 		float steady = rate.steady();
-		if (steady > 0 && pacer != null) {
+		// Under a limit set meanwhile, it is of the one before.
+		if (steady > 0 && pacer != null && !paceChanged.get()) {
 			pacer.onSteady(steady, frameLimit, revision.number());
 		}
 		if (rests && !paused && pacer != null) {
@@ -2112,8 +2113,9 @@ public final class ShaderEngine {
 			// frame: the kept state is dropped with the next one, which
 			// comes also where the picture rests.
 			requestRender();
-			// The time away is no frame's.
+			// The time away is no frame's, and in no rate.
 			timer.pause();
+			rate.start();
 			if (tunedHidden) {
 				applyTuning();
 			}
