@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -248,6 +249,33 @@ public class FunctionFoldsTest {
 		assertEquals(CODE, document.text().toString());
 		show("float a;");
 		assertEquals(0, view.foldsAll());
+	}
+
+	@Test
+	public void itStaysFoldedWhereTheFileWasLeft() {
+		show(CODE);
+		tapNumber(1);
+		tapNumber(7);
+		int[] left = view.scroll();
+		show(CODE);
+		view.restoreScroll(left);
+		assertTrue(view.isFolded(2) && view.isFolded(8));
+		assertArrayEquals("before it is read", left, view.scroll());
+		settle();
+		assertEquals(List.of(0, 1, 6, 7, 12, 13, 14), shown());
+		// Changed elsewhere: what has the same text at the same lines.
+		show(CODE.replace("p * x", "x * p"));
+		view.restoreScroll(left);
+		assertTrue(view.isFolded(2));
+		assertFalse(view.isFolded(8));
+		show("float a;");
+		view.restoreScroll(left);
+		assertFalse(view.isFolded(0));
+		show(CODE);
+		caret(end(4));
+		view.restoreScroll(left);
+		assertFalse("the caret is in it", view.isFolded(4));
+		assertTrue(view.isFolded(8));
 	}
 
 	private AccessibilityNodeInfoCompat node() {

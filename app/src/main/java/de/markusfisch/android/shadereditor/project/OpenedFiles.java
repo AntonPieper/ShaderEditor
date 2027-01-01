@@ -27,7 +27,7 @@ final class OpenedFiles {
 	// Files whose scroll is kept.
 	private static final int MOST_KEPT = 200;
 	// Of what encode writes.
-	private static final int MAGIC = 0x53454f32;
+	private static final int MAGIC = 0x53454f33;
 
 	// What a deleted file had: at its index in the rows of others, own the
 	// row it had as a shader.
@@ -225,9 +225,10 @@ final class OpenedFiles {
 			for (Map.Entry<ProjectPath, int[]> file : files.entrySet()) {
 				int[] scroll = file.getValue();
 				out.writeUTF(file.getKey().toString());
-				out.writeInt(scroll != null ? scroll[0] : 0);
-				out.writeInt(scroll != null ? scroll[1] : -1);
-				out.writeInt(scroll != null ? scroll[2] : 0);
+				out.writeInt(scroll != null ? scroll.length : 0);
+				for (int i = 0; scroll != null && i < scroll.length; ++i) {
+					out.writeInt(scroll[i]);
+				}
 			}
 			for (Map.Entry<ProjectPath, List<ProjectPath>> row :
 					rows.entrySet()) {
@@ -254,8 +255,11 @@ final class OpenedFiles {
 			}
 			for (int i = in.readInt(); i > 0; --i) {
 				ProjectPath path = ProjectPath.of(in.readUTF());
-				int[] scroll = {in.readInt(), in.readInt(), in.readInt()};
-				opened.files.put(path, scroll[1] < 0 ? null : scroll);
+				int[] scroll = new int[in.readInt()];
+				for (int j = 0; j < scroll.length; ++j) {
+					scroll[j] = in.readInt();
+				}
+				opened.files.put(path, scroll.length == 0 ? null : scroll);
 			}
 			while (in.available() > 0) {
 				List<ProjectPath> row = new ArrayList<>();

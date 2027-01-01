@@ -1994,6 +1994,7 @@ public class CodeView extends View {
 	// Where the view was left in this document. Before its first size the
 	// range of the text is not known: it waits for that.
 	public void restoreScroll(@NonNull int[] scroll) {
+		folds.restore(scroll, 3);
 		// The same lines, also where the text has another size now, as
 		// after a change of the font scale.
 		int left = scroll[2] >> 1;
@@ -2018,15 +2019,19 @@ public class CodeView extends View {
 	// x, y as if every line were as high as the others and, in one number,
 	// whether the caret's line is in sight there (bit 0) and the height of
 	// a line x and y were measured with (the rest), also while a scroll
-	// waits for the first size.
+	// waits for the first size. Behind them the folded functions.
 	@NonNull
 	public int[] scroll() {
+		return folds.kept(place());
+	}
+
+	private int[] place() {
 		if (scrollWhenLaidOut != null) {
-			return scrollWhenLaidOut.clone();
+			return scrollWhenLaidOut;
 		}
 		if (restored != null && restoredRevision == document.revision() &&
 				restoredSelection.equals(document.selection())) {
-			return restored.clone();
+			return restored;
 		}
 		boolean seen = caretIntoViewWhenLaidOut || document != null &&
 				caretInSight(getHeight());

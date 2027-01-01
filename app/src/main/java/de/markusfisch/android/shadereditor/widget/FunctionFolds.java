@@ -75,6 +75,49 @@ final class FunctionFolds implements Document.Folds {
 		}
 	}
 
+	// place and, for each folded function, its first line, its last and a
+	// hash of its text, for restore.
+	int[] kept(int[] place) {
+		int count = place.length;
+		int[] kept = Arrays.copyOf(place, count + 3 * folds.size());
+		for (Fold fold : folds) {
+			if (fold.closed) {
+				kept[count++] = fold.from;
+				kept[count++] = fold.to;
+				kept[count++] = hash(fold.from, fold.to);
+			}
+		}
+		return Arrays.copyOf(kept, count);
+	}
+
+	private int hash(int from, int to) {
+		int hash = 0;
+		for (int n = from; n <= to; ++n) {
+			hash = 31 * hash + document.text().line(n).hashCode();
+		}
+		return hash;
+	}
+
+	// Folds what kept says from at on again, before the text is read: what
+	// has another text now stays open, as does what the caret is in.
+	void restore(int[] kept, int at) {
+		if (!on) {
+			return;
+		}
+		folds = new ArrayList<>();
+		for (int i = at; i < kept.length; i += 3) {
+			Fold fold = new Fold(kept[i], kept[i + 1]);
+			if (fold.to < document.text().lineCount() &&
+					hash(fold.from, fold.to) == kept[i + 2]) {
+				fold.closed = !holdsSelection(fold);
+				folds.add(fold);
+			}
+		}
+		fail();
+		hide();
+		view.foldsChanged();
+	}
+
 	// The text was read. A folded function that is not found while the text
 	// around it is broken stays as it is, unless what it hides was edited.
 	void read(@NonNull Analysis analysis) {
