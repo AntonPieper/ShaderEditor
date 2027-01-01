@@ -129,6 +129,14 @@ public interface ProjectFiles {
 				: null;
 	}
 
+	/**
+	 * The revision of the file at path, or null when there is none or it
+	 * cannot be read. A store that reads a stream never holds all of it.
+	 */
+	default String digest(ProjectPath path) {
+		return read(path) instanceof Content file ? file.revision() : null;
+	}
+
 	/** The file text is saved as; its lines are shared. */
 	static Content content(Text text) {
 		byte[] bytes = TextBytes.of(text, Integer.MAX_VALUE);

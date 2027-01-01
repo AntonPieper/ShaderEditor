@@ -458,7 +458,7 @@ public class ZipRecordTest {
 				"One/sky.png", "\0p");
 	}
 
-	private static byte[] zip(long time, String... files)
+	static byte[] zip(long time, String... files)
 			throws IOException {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (ZipOutputStream zip = new ZipOutputStream(bytes)) {

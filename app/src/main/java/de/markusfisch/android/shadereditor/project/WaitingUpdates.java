@@ -283,6 +283,12 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		}
 
 		@Override
+		public String digest(ProjectPath path) {
+			return isText(path) ? ProjectStore.super.digest(path)
+					: stored.digest(path);
+		}
+
+		@Override
 		public Offers offers(ProjectPath path) {
 			return isText(path)
 					? new Offers(true, false, false, false, false)
