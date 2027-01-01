@@ -52,8 +52,8 @@ public final class Message {
 	}
 
 	/**
-	 * Show bar, which has an action, for ten seconds, and no other by
-	 * itself until it goes or the user acts.
+	 * Show bar, which has an action or must be read, for ten seconds, and no
+	 * other by itself until it goes or the user acts.
 	 */
 	public static void hold(@NonNull Snackbar bar) {
 		held = new WeakReference<>(bar);

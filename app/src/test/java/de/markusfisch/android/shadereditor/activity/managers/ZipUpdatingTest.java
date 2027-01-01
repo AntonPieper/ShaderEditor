@@ -76,6 +76,8 @@ public class ZipUpdatingTest {
 
 	private final Uri uri = Uri.parse("content://mail/7/tide.zip");
 	private ActivityController<MainActivity> screen;
+	// The drawer closed after lateFile held the shader back.
+	private boolean codeSeen;
 
 	@Before
 	public void start() throws IOException {
@@ -629,6 +631,72 @@ public class ZipUpdatingTest {
 		share(zip(5, "main.frag", MAIN, "sea.glsl", "s\n", "old.glsl", "o\n"));
 		until("it is told", () -> message() != null && job() == null);
 		assertEquals("Low tide is up to date", message());
+	}
+
+	// What is said has to be read, also where the shader takes long to open.
+	@Test
+	public void whatIsUpToDateIsToldWhileItIsStillRead() throws IOException {
+		CountDownLatch[] go = lateFile();
+		share(zip(5, "main.frag", MAIN, "sea.glsl", "s\n", "old.glsl", "o\n"));
+		try {
+			untilClosed();
+			assertEquals("Low tide is up to date", message());
+		} finally {
+			go[0].countDown();
+		}
+		awaitOpen();
+		assertEquals("Low tide is up to date", message());
+	}
+
+	@Test
+	public void aTouchWhileTheShaderIsStillReadLeavesUndo()
+			throws IOException {
+		CountDownLatch[] go = lateFile();
+		share(newer());
+		awaitQuestion();
+		in(R.id.library_apply).performClick();
+		try {
+			untilClosed();
+			assertEquals("Updated Low tide", message());
+		} finally {
+			go[0].countDown();
+		}
+		awaitOpen();
+		undo();
+		until("it is taken back", () -> MAIN.equals(text("main.frag")));
+	}
+
+	// The queue stands from the moment the shader is to be opened, and the
+	// screen is touched, until the latch is counted down.
+	private CountDownLatch[] lateFile() {
+		CountDownLatch[] go = {null};
+		Object drawer = ReflectionHelpers.getField(ReflectionHelpers.getField(
+				screen.get(), "screen"), "drawer");
+		Object host = ReflectionHelpers.getField(drawer, "host");
+		Object late = Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[]{NavigationDrawer.Host.class},
+				(proxy, method, args) -> {
+					if (method.getName().equals("onOpenFile")) {
+						go[0] = hold();
+						screen.get().onUserInteraction();
+					}
+					Object done = method.invoke(host, args);
+					codeSeen |= go[0] != null &&
+							method.getName().equals("onClosed");
+					return done;
+				});
+		ReflectionHelpers.setField(drawer, "host", late);
+		// The one its constructor gave to what answers a ZIP.
+		ReflectionHelpers.setField(ReflectionHelpers.getField(
+				ReflectionHelpers.getStaticField(ZipOpening.class, "front"),
+				"host"), "val$host", late);
+		return go;
+	}
+
+	private void untilClosed() {
+		until("the code is seen", () -> codeSeen);
+		assertFalse("it is still read", open() != null && open().getPath()
+				.toString().equals("Low tide/main.frag"));
 	}
 
 	private void secondShader() throws IOException {
