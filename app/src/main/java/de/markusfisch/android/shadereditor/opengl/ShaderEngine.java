@@ -677,6 +677,12 @@ public final class ShaderEngine {
 		limitPicture(255, false);
 	}
 
+	// GL thread, after a frame. Whether what was set last is still built or
+	// waits for its images; a frame is asked for once it goes on.
+	public boolean isMaking() {
+		return making != null || shaders.hasNext();
+	}
+
 	// Main thread, right after leaveScreen() by the next screen: whether
 	// what was set last drew, or will not.
 	public boolean isSettled() {

@@ -710,6 +710,8 @@ public class LockScreenWallpaperTest {
 		oneForBoth(BY_LOCK);
 		keyguard(true);
 		command(APPEARING);
+		home().getEngine().drawFrame();
+		assertEquals(1f, last("screenLocked"), 0);
 		dark();
 		assertFalse(runs(home()));
 	}
@@ -736,6 +738,108 @@ public class LockScreenWallpaperTest {
 		assertTrue(home().isStill());
 		wallpaper.onVisibilityChanged(true);
 		assertRuns(home(), lock());
+	}
+
+	// Lockdown with the screen on: the command alone tells of the keyguard.
+	@Test
+	public void keyguardComingInSightIsTheLockForOneShaderToo()
+			throws IOException {
+		secure(true);
+		oneForBoth(BY_LOCK);
+		keyguard(true);
+		command(APPEARING);
+		home().getEngine().drawFrame();
+		assertEquals(1f, last("screenLocked"), 0);
+	}
+
+	// As above, the dark comes before another frame does.
+	@Test
+	public void afterThatTheDarkShowsTheLock() throws IOException {
+		secure(true);
+		oneForBoth(BY_LOCK);
+		keyguard(true);
+		command(APPEARING);
+		home().getEngine().drawFrame();
+		dark();
+		if (home().isStill()) {
+			drawn(home());
+		}
+		assertEquals(1f, last("screenLocked"), 0);
+	}
+
+	// Woken by a finger: the keyguard goes, USER_PRESENT comes later.
+	@Test
+	public void goingAwayIsUnlockedForOneShaderToo()
+			throws IOException {
+		secure(true);
+		oneForBoth(BY_LOCK);
+		dark();
+		drawn(home());
+		keyguard(true);
+		power(true);
+		command(WAKING_UP);
+		command(GOING_AWAY);
+		if (home().isStill()) {
+			drawn(home());
+		}
+		assertEquals(0f, last("screenLocked"), 0);
+		wallpaper.onVisibilityChanged(true);
+		home().getEngine().drawFrame();
+		assertEquals(0f, last("screenLocked"), 0);
+	}
+
+	// No PIN, and the shader came after the keyguard was seen.
+	@Test
+	public void aShaderSetAfterTheKeyguardWasSeenKnowsIt()
+			throws IOException {
+		install(projects.wallpaper(), BY_LOCK, 0);
+		keyguard(true);
+		wallpaper();
+		keyguard(false);
+		tell(Intent.ACTION_USER_PRESENT);
+		drawing(home(), homeGpu);
+		surface();
+		wallpaper.onVisibilityChanged(true);
+		home().getEngine().drawFrame();
+		dark();
+		drawn(home());
+		assertEquals(1f, last("screenLocked"), 0);
+	}
+
+	// On a phone programs are built beside the GL thread: the frames until
+	// then are empty, and none of them is the one.
+	@Test
+	public void aCopyNotBuiltYetIsWaitedForInTheDark()
+			throws IOException {
+		secure(true);
+		install(projects.wallpaper(), BY_LOCK, 0);
+		install(projects.lockScreen(), BY_LOCK, 0);
+		wallpaper();
+		var builds = new ArrayList<Runnable>();
+		var engine = new ShaderEngine(ReflectionHelpers.getField(lock(),
+				"host"), lockGpu, (link, version, over) -> builds.add(() -> {
+			link.run(false);
+			over.run();
+		}));
+		ReflectionHelpers.setField(lock(), "engine", engine);
+		engine.setPlan((Preparation) ReflectionHelpers.getField(lock(),
+				"runtimeOwner"), 1f, ShaderView.ONE_PICTURE, null);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		engine.onHidden();
+		surface();
+		wallpaper.onVisibilityChanged(true);
+		dark();
+		assertSame(lock(), front());
+		var renderer = ReflectionHelpers.<GLSurfaceView.Renderer>getField(
+				lock(), "mRenderer");
+		renderer.onDrawFrame(null);
+		shadowOf(Looper.getMainLooper()).idle();
+		assertEquals(0, drawn(lockGpu).size());
+		assertTrue(lock().isStill());
+		builds.get(0).run();
+		drawn(lock());
+		assertEquals(1f, last(lockGpu, "screenLocked"), 0);
 	}
 
 	// In sight on a surface, with a first frame drawn.
@@ -820,10 +924,9 @@ public class LockScreenWallpaperTest {
 	private void lockedOnASurface() {
 		surface();
 		keyguard(true);
-		ReflectionHelpers.callInstanceMethod(ReflectionHelpers.getField(
-				ReflectionHelpers.getField(wallpaper, "lock"), "watch"),
-				"told", ClassParameter.from(String.class,
-						Intent.ACTION_SCREEN_OFF));
+		// Before the main thread goes on.
+		ShaderEditorApp.lockWatch.onReceive(app,
+				new Intent(Intent.ACTION_SCREEN_OFF));
 	}
 
 	private void keyguard(boolean locked) {

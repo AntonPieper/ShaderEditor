@@ -88,27 +88,27 @@ public class TimeAndLockTest {
 		sources.setOnChange(change -> ++changes[0]);
 		keyguard(true);
 		var lock = sources.start(SystemSources.LockScreen.KEY);
-		assertEquals(true, lock.locked);
+		assertEquals(true, lock.locked());
 
 		// The keyguard may still say locked while it goes.
 		send(Intent.ACTION_USER_PRESENT);
-		assertEquals(false, lock.locked);
+		assertEquals(false, lock.locked());
 		assertEquals(1, changes[0]);
 
 		send(Intent.ACTION_SCREEN_OFF);
-		assertEquals(true, lock.locked);
+		assertEquals(true, lock.locked());
 		keyguard(false);
 		send(Intent.ACTION_SCREEN_ON);
-		assertEquals(false, lock.locked);
+		assertEquals(false, lock.locked());
 
 		keyguard(true);
 		sources.comeBack(false, false, false);
-		assertEquals(true, lock.locked);
+		assertEquals(true, lock.locked());
 		assertEquals(4, changes[0]);
 
 		sources.stop();
 		send(Intent.ACTION_USER_PRESENT);
-		assertEquals(true, lock.locked);
+		assertEquals(true, lock.locked());
 	}
 
 	private static void keyguard(boolean locked) {

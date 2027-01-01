@@ -131,6 +131,8 @@ public class ShaderWallpaperService extends WallpaperService {
 		private boolean visible;
 		// Whether the picture on the surface is of a locked phone.
 		private boolean shownLocked;
+		private final LockWatch watch = ShaderEditorApp.lockWatch;
+		private final Runnable follows = this::follow;
 		private float offsetX;
 		private float offsetY;
 		private Insets covered = Insets.NONE;
@@ -160,8 +162,7 @@ public class ShaderWallpaperService extends WallpaperService {
 			view = new ShaderWallpaperView();
 			view.begin(snapshots);
 			front = view;
-			lock.watch = new LockWatch(ShaderWallpaperService.this,
-					this::follow);
+			watch.add(follows);
 			lock.load();
 			setShader();
 		}
@@ -176,7 +177,7 @@ public class ShaderWallpaperService extends WallpaperService {
 			if (view != null) {
 				visible = false;
 				pauseFront();
-				lock.watch.end();
+				watch.remove(follows);
 				lock.drop();
 				view.destroy();
 				view = null;
@@ -219,13 +220,13 @@ public class ShaderWallpaperService extends WallpaperService {
 			if (visible) {
 				lifecycle.setCurrentState(Lifecycle.State.STARTED);
 				this.visible = true;
-				lock.watch.look();
+				watch.look();
 				front.onResume();
 			} else {
 				this.visible = false;
 				pauseFront();
 				lifecycle.setCurrentState(Lifecycle.State.CREATED);
-				lock.watch.look();
+				watch.look();
 			}
 		}
 
@@ -239,11 +240,12 @@ public class ShaderWallpaperService extends WallpaperService {
 		// Whatever may have locked or unlocked the phone. Out of sight
 		// nothing is drawn by itself, and Android shows what is on the
 		// surface: on the always-on display, and as the screen comes on.
-		private void follow(boolean locked) {
-			if (view == null || visible && lock.watch.isDark()) {
+		private void follow() {
+			if (view == null || visible && watch.isDark()) {
 				// Out of sight in a moment, where this is asked again.
 				return;
 			}
+			boolean locked = watch.isLocked();
 			boolean changed = shownLocked != locked;
 			shownLocked = locked;
 			if (!choose() && changed && !visible &&
@@ -291,9 +293,7 @@ public class ShaderWallpaperService extends WallpaperService {
 		@Override
 		public Bundle onCommand(String action, int x, int y, int z,
 				Bundle extras, boolean resultRequested) {
-			if (lock.watch != null) {
-				lock.watch.told(action);
-			}
+			watch.told(action);
 			return super.onCommand(action, x, y, z, extras, resultRequested);
 		}
 
@@ -433,8 +433,6 @@ public class ShaderWallpaperService extends WallpaperService {
 							this);
 			@Nullable
 			private ShaderWallpaperView view;
-			// From onCreate() on.
-			private LockWatch watch;
 
 			// Android's preview is of the home screen.
 			void load() {

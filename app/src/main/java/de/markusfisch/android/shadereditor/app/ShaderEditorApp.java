@@ -13,8 +13,10 @@ import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
+import de.markusfisch.android.shadereditor.service.LockWatch;
 
 public class ShaderEditorApp extends Application {
+	public static LockWatch lockWatch;
 	public static final Preferences preferences = new Preferences();
 
 	private static final BatteryLevelReceiver batteryLevelReceiver = new BatteryLevelReceiver();
@@ -22,6 +24,7 @@ public class ShaderEditorApp extends Application {
 	@Override
 	public void onCreate() {
 		super.onCreate();
+		lockWatch = new LockWatch(this);
 		Room.keepFor(Thread.currentThread());
 
 		if (BuildConfig.DEBUG) {

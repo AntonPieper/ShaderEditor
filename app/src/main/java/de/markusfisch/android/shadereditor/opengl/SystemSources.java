@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
@@ -138,28 +139,37 @@ final class SystemSources {
 	static final class LockScreen implements UniformSource {
 		static final Key<LockScreen> KEY = LockScreen::new;
 
-		volatile boolean locked;
-		private LockWatch watch;
+		private final LockWatch watch = ShaderEditorApp.lockWatch;
+		// What a frame was asked for last.
+		private volatile boolean told;
+		private Runnable changed;
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
-			watch = new LockWatch(host.context(), now -> {
-				if (locked != now) {
-					locked = now;
+			changed = () -> {
+				boolean now = locked();
+				if (told != now) {
+					told = now;
 					sources.changed();
 				}
-			});
-			locked = watch.isLocked();
+			};
+			watch.add(changed);
+			told = locked();
 		}
 
 		@Override
 		public void stop() {
-			watch.end();
+			watch.remove(changed);
 		}
 
 		@Override
 		public void retry() {
-			watch.look();
+			watch.ask();
+			changed.run();
+		}
+
+		boolean locked() {
+			return watch.isLocked();
 		}
 	}
 

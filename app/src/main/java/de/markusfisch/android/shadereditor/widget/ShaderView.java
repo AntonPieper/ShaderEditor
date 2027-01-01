@@ -1000,7 +1000,7 @@ public class ShaderView extends GLSurfaceView {
 			@Override
 			public void onDrawFrame(GL10 gl) {
 				engine.drawFrame();
-				if (still) {
+				if (still && !engine.isMaking()) {
 					// Pausing waits until this frame is on the surface.
 					main.post(stillDrawn);
 				}
