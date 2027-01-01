@@ -469,8 +469,8 @@ public record Said(Kind kind, List<Object> values) {
 				"code is kept in %2$s and is not run."),
 		TOY_VOLUME_TAB("The %1$s tab draws a volume texture, which the app cannot do. " +
 				"Its code is kept in %2$s and is not run."),
-		TOY_SOUND_TAB("The %1$s tab makes sound, which the app does not do. Its code " +
-				"is kept in %2$s and is not run."),
+		TOY_SOUND_TAB("The %1$s tab makes sound, which the import does not carry over. " +
+				"Its code is kept in %2$s and is not run."),
 		TOY_OTHER_TAB("The tab %1$s is of a kind the import does not know. Its code " +
 				"is kept in %2$s and is not run."),
 		TOY_OWN_MAIN("%1$s defines main itself, so it was kept as it is, without " +
@@ -489,10 +489,10 @@ public record Said(Kind kind, List<Object> values) {
 				"black: no key is down."),
 		TOY_WEBCAM("%1$s read the webcam, which the import does not attach the " +
 				"app's camera to. It reads black."),
-		TOY_MIC("%1$s read the microphone, which the app does not turn into a " +
-				"picture. It reads black."),
-		TOY_MUSIC("%1$s read music%2$s, which the app does not turn into a " +
-				"picture. It reads black."),
+		TOY_MIC("%1$s read the microphone, which the import does not attach the " +
+				"app's microphone to. It reads black."),
+		TOY_MUSIC("%1$s read music%2$s, which is not part of the shader. It reads " +
+				"black."),
 		TOY_VIDEO("%1$s read a video%2$s, which the app does not play. It reads " +
 				"black."),
 		TOY_BUFFER("%1$s read a buffer, which this shader does not have. It reads " +

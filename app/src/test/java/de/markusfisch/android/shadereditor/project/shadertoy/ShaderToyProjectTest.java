@@ -204,21 +204,22 @@ public class ShaderToyProjectTest {
 		assertEquals(List.of(
 				"The Cube A tab draws a cubemap, which the app cannot do. " +
 						"Its code is kept in cubeA.glsl and is not run.",
-				"The Sound tab makes sound, which the app does not do. " +
-						"Its code is kept in sound.glsl and is not run.",
+				"The Sound tab makes sound, which the import does not " +
+						"carry over. Its code is kept in sound.glsl and " +
+						"is not run.",
 				"bufferA.frag: iChannel0 read the keyboard, which the " +
 						"app does not have. It reads black: no key is down.",
 				"bufferA.frag: iChannel1 read the webcam, which the " +
 						"import does not attach the app's camera to. It " +
 						"reads black.",
 				"bufferA.frag: iChannel2 read the microphone, which the " +
-						"app does not turn into a picture. It reads black.",
-				"bufferB.frag: iChannel0 read music (/media/a/tune.mp3), " +
-						"which the app does not turn into a picture. It " +
+						"import does not attach the app's microphone to. It " +
 						"reads black.",
+				"bufferB.frag: iChannel0 read music (/media/a/tune.mp3), " +
+						"which is not part of the shader. It reads black.",
 				"bufferB.frag: iChannel1 read music " +
-						"(https://soundcloud.com/example/tune), which the " +
-						"app does not turn into a picture. It reads black.",
+						"(https://soundcloud.com/example/tune), which is not " +
+						"part of the shader. It reads black.",
 				"bufferB.frag: iChannel2 read a video " +
 						"(/media/a/clip.webm), which the app does not " +
 						"play. It reads black.",

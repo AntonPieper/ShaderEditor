@@ -1778,7 +1778,7 @@
 	<string name="said_toy_no_channel">%1$s 的一个输入没有指定 0 到 3 的通道，已略去。</string>
 	<string name="said_toy_cubemap_tab">%1$s 标签页绘制立方体贴图，应用无法做到。代码保存在 %2$s 中，不会运行。</string>
 	<string name="said_toy_volume_tab">%1$s 标签页绘制三维纹理，应用无法做到。代码保存在 %2$s 中，不会运行。</string>
-	<string name="said_toy_sound_tab">%1$s 标签页生成声音，应用不支持。代码保存在 %2$s 中，不会运行。</string>
+	<string name="said_toy_sound_tab">%1$s 标签页生成声音，导入时不会带过来。代码保存在 %2$s 中，不会运行。</string>
 	<string name="said_toy_other_tab">导入功能不认识标签页 %1$s 的类型。代码保存在 %2$s 中，不会运行。</string>
 	<string name="said_toy_own_main">%1$s 自己定义了 main，因此保持原样，没有 ShaderToy 的输入。</string>
 	<string name="said_toy_texture">%1$s 原本读取 ShaderToy 的纹理%2$s，它不属于着色器。在你附加图片之前读到黑色；方法见文件。</string>
@@ -1787,8 +1787,8 @@
 	<string name="said_toy_volume">%1$s 原本读取 ShaderToy 的三维纹理%2$s，应用无法加载。读到黑色。</string>
 	<string name="said_toy_keyboard">%1$s 原本读取键盘，应用中没有。读到黑色：没有任何键按下。</string>
 	<string name="said_toy_webcam">%1$s 原本读取网络摄像头，导入时不会接上应用的相机。读到黑色。</string>
-	<string name="said_toy_mic">%1$s 原本读取麦克风，应用不会把它转成图像。读到黑色。</string>
-	<string name="said_toy_music">%1$s 原本读取音乐%2$s，应用不会把它转成图像。读到黑色。</string>
+	<string name="said_toy_mic">%1$s 原本读取麦克风，导入时不会接上应用的麦克风。读到黑色。</string>
+	<string name="said_toy_music">%1$s 原本读取音乐%2$s，它不属于着色器。读到黑色。</string>
 	<string name="said_toy_video">%1$s 原本读取视频%2$s，应用不播放它。读到黑色。</string>
 	<string name="said_toy_buffer">%1$s 原本读取一个缓冲区，这个着色器没有它。读到黑色。</string>
 	<string name="said_toy_kind">%1$s 原本读取类型为 \"%2$s\" 的内容，导入功能不认识。读到黑色。</string>

@@ -7,7 +7,7 @@ Status: design for the offline import decided on 2026-11-15. Nothing here uses t
 - **What you can do.** Get a shader out of ShaderToy yourself, as JSON, and hand it to the app: share it, open the file with the app, or paste it. The app makes a folder in the library with one file per tab, wired as passes, and opens it.
 - **What it becomes.** Image is `main.frag`. Buffer A to D are `bufferA.frag` to `bufferD.frag`. Common is `common.glsl`, included by every pass. The author's code is not edited: the import puts its lines above it, as ShaderToy does.
 - **What it is honest about.** Whatever cannot be carried over is named three times: in a dialog right after the import, in the folder's `README.md`, and in a comment at the line. Nothing is replaced by a guess. A missing texture reads black and says so.
-- **What is not supported.** ShaderToy's own pictures, cubemaps, volumes, music and videos (the app does not ship or fetch them), the keyboard, the webcam, the microphone, sound output, cubemap passes.
+- **What is not supported.** ShaderToy's own pictures, cubemaps, volumes, music and videos (the app does not ship or fetch them), the keyboard, cubemap and volume passes. The webcam, the microphone and the Sound tab are not carried over: the app has a camera, a microphone and sounds of its own, which the import does not attach or write.
 - **Pasting or sharing a single tab** writes what the import writes for a tab; a channel is not connected until a tap says what it reads.
 - **Frame time.** `iTimeDelta` and `iFrameRate` are two builtins of the app, `timeDelta` and `frameRate`, with ShaderToy's rules; every shader may use them.
 - **Checked against the site itself.** The mapping was read in the script ShaderToy's own pages run, in a browser, without a login or a key (2026-11-15). Section 7 says what that covered and what is still unverified.
@@ -120,7 +120,7 @@ One pass may read the same buffer once with nearest and once with linear. The im
 
 **Site:** buffers are `RGBA32F`, the size of the picture, and both pictures of each are cleared to (0, 0, 0, 0) before frame 0. There are at most four of them. When the picture's size changes, the site keeps what a buffer held; the app starts every buffer again (SPEC 7).
 
-- **Format: `#pragma se output format=rgba16f` on every buffer.** 16-bit float is the widest the app has. The alternative, 8 bits, would silently break every shader that keeps positions, speeds or negative numbers in a buffer, which is most of them. On a device that cannot draw into half-float pictures the engine refuses the build and names the fix: "format=rgba16f needs … which this device does not have; use format=rgba8". The user can then decide; the import does not decide for them.
+- **Format: `#pragma se output format=rgba16f` on every buffer.** The app also has `rgba32f`, which the import does not write: it cannot be read with `filter=linear` or mipmaps and needs `EXT_color_buffer_float` (SPEC 5). The other alternative, 8 bits, would silently break every shader that keeps positions, speeds or negative numbers in a buffer, which is most of them. On a device that cannot draw into half-float pictures the engine refuses the build and names the fix: "format=rgba16f needs … which this device does not have; use format=rgba8". The user can then decide; the import does not decide for them.
 - **16 against 32 bits** is not detected. A shader that packs data into the bits of a float, or counts above 2048 in one, can differ. The README of every import with buffers says this in one line.
 - **Size:** the default, the size of the picture. Equal.
 - **Start: `initial="empty.frag"`**, a file that draws (0, 0, 0, 0), on every buffer whose earlier frame someone reads. The app's own start is (0, 0, 0, 1), and shaders test the alpha of a buffer to see whether they have run before. A buffer whose earlier frame nobody reads gets no `initial`, as that would be a warning of the engine.
@@ -217,8 +217,8 @@ Every warning starts with the file and the channel: "bufferA.frag: iChannel1 rea
 | a volume | `sampler3D` | "a volume texture of ShaderToy (…), which the app cannot load. It reads black." |
 | the keyboard | `sampler2D` | "the keyboard, which the app does not have. It reads black: no key is down." |
 | the webcam | `sampler2D` | "the webcam, which the import does not attach the app's camera to. It reads black." |
-| the microphone | `sampler2D` | "the microphone, which the app does not turn into a picture. It reads black." |
-| music, a music stream | `sampler2D` | "music (…), which the app does not turn into a picture. It reads black." |
+| the microphone | `sampler2D` | "the microphone, which the import does not attach the app's microphone to. It reads black." |
+| music, a music stream | `sampler2D` | "music (…), which is not part of the shader. It reads black." |
 | a video | `sampler2D` | "a video (…), which the app does not play. It reads black." |
 | Cube A | `samplerCube` | "Cube A, a pass that draws a cubemap, which the app cannot do. It reads black." |
 | a buffer the shader lacks | `sampler2D` | "a buffer, which this shader does not have. It reads black." |
@@ -229,7 +229,7 @@ A texture's settings go into the prepared line: `mipmap` becomes `mipmap=linear`
 
 The other warnings, word for word:
 
-- "The Sound tab makes sound, which the app does not do. Its code is kept in sound.glsl and is not run."
+- "The Sound tab makes sound, which the import does not carry over. Its code is kept in sound.glsl and is not run."
 - "The Cube A tab draws a cubemap, which the app cannot do. Its code is kept in cubeA.glsl and is not run."
 - "The Volume A tab draws a volume texture, which the app cannot do. Its code is kept in volumeA.glsl and is not run."
 - "main.frag defines main itself, so it was kept as it is, without ShaderToy's inputs."
@@ -330,10 +330,10 @@ Such a picture starts as (0, 0, 0, 1), not ShaderToy's (0, 0, 0, 0): another sta
 | Anything over the network: open by link, search, browse | Decided: wait for the operators (key, limits, media) |
 | ShaderToy's textures, cubemaps, volumes, music, videos | Licence unknown; not shipped, not fetched |
 | The tab form | Needs the New sheet |
-| Sound output, cubemap and volume passes | The engine has none of them |
-| Keyboard, webcam, microphone, music, video as inputs | Not built: the keyboard does not exist on a phone, the camera is another kind of sampler here, the app has no sound picture |
-| Mipmaps of buffers | Not in the format (SPEC 4) |
-| 32-bit float buffers | The app has 16-bit |
+| The Sound tab | The app has sounds (`#pragma se sound`); the import does not make one of `mainSound` |
+| Cubemap and volume passes | The engine has none of them |
+| Keyboard, webcam, microphone, music, video as inputs | A phone has no keyboard; the camera is another kind of sampler here; the app's microphone and songs are not attached by the import; no video files |
+| 32-bit float buffers | Written as `rgba16f` (section 3) |
 | A buffer that keeps its content when the picture's size changes | The engine starts every history again on a new size (SPEC 7) |
 | `st_assert`, the `iCh0` structs | Rare; they fail to compile with the compiler's message |
 | Converting a tab pasted into a file of a folder | Unchanged rule (UX 8): files of a port are not rewritten one by one |

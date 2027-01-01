@@ -121,14 +121,15 @@ public class ShaderToyChannelTest {
 						"the webcam, which the import does not attach " +
 								"the app's camera to. It reads black."},
 				{"mic", "", "sampler2D",
-						"the microphone, which the app does not turn " +
-								"into a picture. It reads black."},
+						"the microphone, which the import does not " +
+								"attach the app's microphone to. It reads " +
+								"black."},
 				{"music", "/a.mp3", "sampler2D",
-						"music (/a.mp3), which the app does not turn " +
-								"into a picture. It reads black."},
+						"music (/a.mp3), which is not part of the " +
+								"shader. It reads black."},
 				{"musicstream", "", "sampler2D",
-						"music, which the app does not turn into a " +
-								"picture. It reads black."},
+						"music, which is not part of the shader. It " +
+								"reads black."},
 				{"video", "/a.webm", "sampler2D",
 						"a video (/a.webm), which the app does not play. " +
 								"It reads black."},
