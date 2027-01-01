@@ -520,6 +520,13 @@ public record Said(Kind kind, List<Object> values) {
 		NO_MULTISAMPLE("The app has no multisample textures"),
 		FTIME_NOT_NUMBER("FTIME_PERIOD %1$s is not a number; the period is 3 " +
 				"seconds"),
+		// These four have as their last value the file that a line at its
+		// top cures, empty where the text itself says mediump or leaves the
+		// line no place.
+		LONG_HIGHP("%1$s passes 32767, and without highp it may be 16 bits " +
+				"on a phone and wrap; declare it uniform highp int %1$s;"),
+		NARROW_HIGHP("%1$s needs more than 16 bits here, and without highp " +
+				"it may have only 16 on a phone; declare it highp"),
 		FRAME_HIGHP("frame counts the runs of this pass, %1$s in each frame, " +
 				"and without highp it may be 16 bits and wrap after %2$s " +
 				"seconds; declare it uniform highp int frame;"),
@@ -1431,6 +1438,24 @@ public record Said(Kind kind, List<Object> values) {
 	@Override
 	public String toString() {
 		return english();
+	}
+
+	/**
+	 * The path of the file whose top "precision highp int;" cures this, or
+	 * null where it is of something else or cured otherwise.
+	 */
+	public String highpFile() {
+		String file = lacksHighp()
+				? String.valueOf(values.get(values.size() - 1)) : "";
+		return file.isEmpty() ? null : file;
+	}
+
+	/** Whether this is of a whole number that may have only 16 bits. */
+	public boolean lacksHighp() {
+		return switch (kind) {
+			case LONG_HIGHP, NARROW_HIGHP, FRAME_HIGHP, WORLD_HIGHP -> true;
+			default -> false;
+		};
 	}
 
 	/** Whether this sentence of a manifest names its own next step. */

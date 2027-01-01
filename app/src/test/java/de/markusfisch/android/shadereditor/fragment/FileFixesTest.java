@@ -32,6 +32,7 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -114,6 +115,87 @@ public class FileFixesTest {
 						return null;
 					}
 				}, null).fixes(0, List.of(said.english())).get(0).spoken();
+	}
+
+	// In the file that is built, also from a row of one it includes.
+	@Test
+	public void aWholeNumberWithoutHighpGetsItInTheFileThatIsBuilt() {
+		ProjectPath main = ProjectPath.of("Trail/main.frag");
+		ProjectPath hash = ProjectPath.of("Trail/lib/hash.glsl");
+		String text = "#version 300 es\nprecision highp float;\n\n" +
+				"#include \"lib/hash.glsl\"\n";
+		String cured = text.replace("float;\n",
+				"float;\nprecision highp int;\n");
+		Said said = Said.of(Said.Kind.NARROW_HIGHP, "h", main.toString());
+		for (ProjectPath shown : List.of(main, hash)) {
+			Document built = new Document(Text.of(text));
+			Document other = new Document(Text.of("uint h;\n"));
+			List<Object> opened = new ArrayList<>();
+			FileFixes fixes = highp(said, shown, main, built,
+					shown == main ? built : other, opened);
+			assertEquals("Add precision highp int",
+					fixes.ofWarning(said.english()).get(0).spoken());
+			assertEquals(shown == main,
+					fixes.applyToWarning(said.english(), 0));
+			assertEquals(cured, built.text().toString());
+			assertEquals("uint h;\n", other.text().toString());
+			assertEquals(shown == main ? List.of() : List.of(main), opened);
+			// The row stays until the next build.
+			assertEquals(List.of(), fixes.ofWarning(said.english()));
+			built.undo();
+			assertEquals(text, built.text().toString());
+		}
+		// Too low it cures nothing above it, and without a place none does.
+		Document low = new Document(Text.of("#version 300 es\nuint h;\n" +
+				"precision highp int;\n"));
+		assertEquals(1, highp(said, main, main, low, low, new ArrayList<>())
+				.ofWarning(said.english()).size());
+		Document none = new Document(Text.of("uniform int h;\n" +
+				"#extension GL_OES_x : enable\n"));
+		assertEquals(List.of(), highp(said, main, main, none, none,
+				new ArrayList<>()).ofWarning(said.english()));
+		// Written mediump by hand, the line would not change it.
+		Said byHand = Said.of(Said.Kind.NARROW_HIGHP, "h", "");
+		Document built = new Document(Text.of(text));
+		assertEquals(List.of(), highp(byHand, main, main, built, built,
+				new ArrayList<>()).ofWarning(byHand.english()));
+	}
+
+	private static FileFixes highp(Said said, ProjectPath shown,
+			ProjectPath main, Document built, Document document,
+			List<Object> opened) {
+		FileLinks links = (FileLinks) Proxy.newProxyInstance(
+				FileLinks.class.getClassLoader(), new Class<?>[]{FileLinks.class},
+				(proxy, method, args) -> switch (method.getName()) {
+					case "file" -> shown;
+					case "document" -> args[0].equals(main) ? built : null;
+					case "load" -> {
+						((FileTexts.Callback<?>) args[1]).done(null);
+						yield null;
+					}
+					case "open" -> {
+						opened.add(args[0]);
+						yield null;
+					}
+					default -> null;
+				});
+		return new FileFixes(RuntimeEnvironment.getApplication(),
+				new FileFixes.Host() {
+					@Override
+					public FileLinks links() {
+						return links;
+					}
+
+					@Override
+					public Said said(String message) {
+						return said;
+					}
+
+					@Override
+					public Document document() {
+						return document;
+					}
+				}, null);
 	}
 
 	@Test

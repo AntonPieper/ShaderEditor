@@ -53,7 +53,7 @@ public class BuiltTreesTest {
 	public void anEditReadsOnlyTheChangedProgramAgain() {
 		BuiltTrees before = BuiltTrees.of(List.of(program("a.frag", "1.0"),
 				program("b.frag", "1.0")), null);
-		assertEquals(2, before.unsetGlobals("%1$s", () -> true).size());
+		assertEquals(2, before.warnings("%1$s", () -> true).size());
 		BuiltTrees after = BuiltTrees.of(List.of(program("a.frag", "1.0"),
 				program("b.frag", "2.0")), before);
 		assertSame(before.programs.get(0).tree().unsetGlobals(),
@@ -62,7 +62,7 @@ public class BuiltTreesTest {
 				after.programs.get(1).tree().unsetGlobals());
 		// Asked before each program.
 		int[] asked = {0};
-		assertNull(after.unsetGlobals("%1$s", () -> ++asked[0] < 2));
+		assertNull(after.warnings("%1$s", () -> ++asked[0] < 2));
 		assertEquals(2, asked[0]);
 	}
 
