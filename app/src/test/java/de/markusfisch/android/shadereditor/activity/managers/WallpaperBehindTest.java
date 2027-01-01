@@ -297,8 +297,16 @@ public class WallpaperBehindTest {
 	}
 
 	private void set() {
+		Projects projects = StateWorld.field(StateWorld.field(
+				world.library(), "looks"), "projects");
+		var before = projects.wallpaper().current();
 		world.library().updateWallpaper();
-		world.until(() -> world.library().isWallpaper());
+		// The copy is another: whether Android shows it is not asked here.
+		world.until(() -> {
+			var now = projects.wallpaper().current();
+			return now != null && (before == null ||
+					!now.folder().equals(before.folder()));
+		});
 		world.work();
 		if (bar() != null) {
 			bar().dismiss();
