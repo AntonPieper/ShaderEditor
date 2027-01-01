@@ -211,12 +211,12 @@ final class WallpaperSnapshotLoader {
 	}
 
 	// One turned in the panel over the wallpaper goes on from what runs, as
-	// in the editor; if nothing of it drew yet, it starts as any.
+	// in the editor.
 	private void give(@NonNull ShaderView view,
 			@NonNull WallpaperSnapshots.Snapshot snapshot,
 			@NonNull Preparation preparation, long runtimeNanos) {
 		boolean goesOn = last != null && last.setAs().equals(
-				snapshot.setAs()) && view.getRuntimeNanos() >= 0;
+				snapshot.setAs());
 		last = snapshot;
 		if (goesOn) {
 			if (picture instanceof StartedSnapshot started) {

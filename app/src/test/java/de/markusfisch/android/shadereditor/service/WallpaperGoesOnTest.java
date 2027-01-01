@@ -99,12 +99,6 @@ public class WallpaperGoesOnTest {
 			super.setPlan(preparation, quality, picture, runtimeNanos);
 		}
 
-		// As if all that it was given drew.
-		@Override
-		public long getRuntimeNanos() {
-			return given.isEmpty() ? -1 : 0;
-		}
-
 		@Override
 		public void continuePlan(@NonNull Preparation preparation,
 				float quality, @NonNull Object picture,

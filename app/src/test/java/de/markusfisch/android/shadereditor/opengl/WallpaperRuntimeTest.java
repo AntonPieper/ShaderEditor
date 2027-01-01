@@ -86,11 +86,14 @@ public class WallpaperRuntimeTest {
 
 		// Given its copy anew once it can draw.
 		ShaderView lock() {
-			ShaderView lock = ReflectionHelpers.getField(
-					ReflectionHelpers.getField(engine, "lock"), "view");
+			Object its = ReflectionHelpers.getField(engine, "lock");
+			ShaderView lock = ReflectionHelpers.getField(its, "view");
 			if (!(ReflectionHelpers.getField(lock.getEngine(), "device")
 					instanceof FakeGlDevice)) {
 				drawOnFake(lock);
+				// The engine on the fake was given nothing yet.
+				ReflectionHelpers.callInstanceMethod(ReflectionHelpers
+						.getField(its, "loader"), "onDatabaseShader");
 				ShaderWallpaperService.lockScreenChanged();
 				loaded();
 			}
@@ -300,6 +303,54 @@ public class WallpaperRuntimeTest {
 		runs(home, 1);
 		wallpaper.hide();
 		assertEquals(10, runs(new Wallpaper().home(), 0), 0);
+	}
+
+	@Test
+	public void aLostContextLosesNothing() throws IOException {
+		lost(0, true);
+	}
+
+	@Test
+	public void norDoesItAfterATurnedValue() throws IOException {
+		lost(1, true);
+	}
+
+	@Test
+	public void norAfterTwoInARow() throws IOException {
+		lost(2, true);
+	}
+
+	// Turned out of sight, and built only in the new context.
+	@Test
+	public void norAfterTwoThatNeverDrew() throws IOException {
+		lost(2, false);
+	}
+
+	private void lost(int turns, boolean drawn) throws IOException {
+		set(Copies.On.BOTH, POND, TEXT);
+		var wallpaper = new Wallpaper();
+		var home = wallpaper.home();
+		wallpaper.show();
+		runs(home, 0);
+		int ran = (int) runs(home, 10);
+		for (int i = 1; i <= turns; ++i) {
+			turn(i * .25);
+			if (drawn) {
+				ran += 2;
+				assertEquals(ran, runs(home, 2), 0);
+			}
+		}
+		wallpaper.hide();
+		home.getEngine().onContextCreated(3);
+		home.getEngine().onSurfaceChanged(8, 4);
+		wallpaper.show();
+		assertEquals(ran, runs(home, 0), 0);
+		assertEquals(ran + 30, runs(home, 30), 0);
+		// The next one goes on too.
+		turn(.75);
+		assertEquals(ran + 31, runs(home, 1), 0);
+		wallpaper.hide();
+		assertEquals(ran + 31, runs(new Wallpaper().home(), 0), 0);
 	}
 
 	// One more frame of view, seconds after the one before; its runtime.
