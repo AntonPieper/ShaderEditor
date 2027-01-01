@@ -1139,6 +1139,14 @@
 	<string name="replace_all_short">All</string>
 	<string name="a11y_replace_all">Replace all</string>
 	<string name="go_to">Go to</string>
+	<string name="fold_all">Fold all</string>
+	<string name="unfold_all">Unfold all</string>
+	<string name="fold">Fold</string>
+	<string name="unfold">Unfold</string>
+	<plurals name="a11y_folded">
+		<item quantity="one">folded, %1$d line</item>
+		<item quantity="other">folded, %1$d lines</item>
+	</plurals>
 	<string name="go_to_hint">Name or line</string>
 	<string name="go_to_line_row">Line %1$d</string>
 	<string name="go_to_functions">Functions</string>

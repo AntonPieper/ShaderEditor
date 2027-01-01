@@ -1085,6 +1085,13 @@
 	<string name="replace_all_short">全部</string>
 	<string name="a11y_replace_all">全部取代</string>
 	<string name="go_to">前往</string>
+	<string name="fold_all">全部摺疊</string>
+	<string name="unfold_all">全部展開</string>
+	<string name="fold">摺疊</string>
+	<string name="unfold">展開</string>
+	<plurals name="a11y_folded">
+		<item quantity="other">已摺疊，%1$d 行</item>
+	</plurals>
 	<string name="go_to_hint">名稱或行號</string>
 	<string name="go_to_line_row">第 %1$d 行</string>
 	<string name="go_to_functions">函式</string>

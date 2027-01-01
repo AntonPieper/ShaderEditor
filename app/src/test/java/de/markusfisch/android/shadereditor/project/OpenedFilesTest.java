@@ -1,10 +1,12 @@
 package de.markusfisch.android.shadereditor.project;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -85,6 +87,29 @@ public class OpenedFilesTest {
 		look("a.glsl");
 		files.follow(new Journal.Move(path("a.glsl"), MAIN));
 		assertEquals(paths("main.frag"), files.row(MAIN));
+	}
+
+	@Test
+	public void aPlaceIsReadAgainWithWhatIsFoldedThere() {
+		int[] place = {3, 400, 85, 1, 5, -7, 7, 11, 1 << 30};
+		look("main.frag", "a.glsl");
+		files.keep(path("a.glsl"), place);
+		OpenedFiles read = OpenedFiles.read(files.encode());
+		assertArrayEquals(place, read.scroll(path("a.glsl")));
+		assertNull(read.scroll(MAIN));
+		assertEquals(files.row(MAIN), read.row(MAIN));
+	}
+
+	@Test
+	public void aPlaceOfNoPossibleSizeIsDamage() {
+		files.keep(MAIN, new int[]{3, 400, 85});
+		for (int size : new int[]{-1, Integer.MIN_VALUE, 1, 2, 4,
+				Integer.MAX_VALUE}) {
+			byte[] bytes = files.encode();
+			// Behind two numbers and the name with its length.
+			ByteBuffer.wrap(bytes).putInt(10 + "main.frag".length(), size);
+			assertNull("" + size, OpenedFiles.read(bytes).scroll(MAIN));
+		}
 	}
 
 	private void look(String... names) {

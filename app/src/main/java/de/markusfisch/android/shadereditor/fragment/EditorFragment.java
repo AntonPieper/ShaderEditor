@@ -197,6 +197,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		code.setWritesDocs(true);
 		// The released app keeps its keys and menus.
 		if (getResources().getBoolean(R.bool.project_mode)) {
+			code.setFoldsFunctions(true);
 			code.setOnLines(() -> {
 				if (linesListener != null) {
 					linesListener.accept(code);

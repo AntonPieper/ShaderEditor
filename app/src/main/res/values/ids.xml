@@ -18,6 +18,9 @@
 	<!-- The code view's accessibility action that opens the file the caret's
 		line names. -->
 	<item name="open_link" type="id" />
+	<!-- And the one that folds the function of the caret's line, or opens
+		it. -->
+	<item name="fold" type="id" />
 	<!-- The code view's accessibility action that fixes the caret's line. -->
 	<item name="row_fix" type="id" />
 	<item name="row_fix_2" type="id" />

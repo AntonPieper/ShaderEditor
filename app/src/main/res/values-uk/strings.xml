@@ -1188,6 +1188,16 @@
 	<string name="replace_all_short">Усі</string>
 	<string name="a11y_replace_all">Замінити всі</string>
 	<string name="go_to">Перейти</string>
+	<string name="fold_all">Згорнути все</string>
+	<string name="unfold_all">Розгорнути все</string>
+	<string name="fold">Згорнути</string>
+	<string name="unfold">Розгорнути</string>
+	<plurals name="a11y_folded">
+		<item quantity="one">згорнуто, %1$d рядок</item>
+		<item quantity="few">згорнуто, %1$d рядки</item>
+		<item quantity="many">згорнуто, %1$d рядків</item>
+		<item quantity="other">згорнуто, %1$d рядка</item>
+	</plurals>
 	<string name="go_to_hint">Назва або рядок</string>
 	<string name="go_to_line_row">Рядок %1$d</string>
 	<string name="go_to_functions">Функції</string>
