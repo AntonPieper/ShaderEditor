@@ -1184,6 +1184,9 @@
 	<string name="go_to">Перейти</string>
 	<string name="fold_all">Згорнути все</string>
 	<string name="unfold_all">Розгорнути все</string>
+	<string name="fold">Згорнути</string>
+	<string name="unfold">Розгорнути</string>
+	<string name="a11y_folded">згорнуто, рядків: %1$d</string>
 	<string name="go_to_hint">Назва або рядок</string>
 	<string name="go_to_line_row">Рядок %1$d</string>
 	<string name="back_to_line">Ряд. %1$d</string>

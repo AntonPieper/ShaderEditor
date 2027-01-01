@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.os.Bundle;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
@@ -17,6 +18,7 @@ import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -246,6 +248,79 @@ public class FunctionFoldsTest {
 		assertEquals(CODE, document.text().toString());
 		show("float a;");
 		assertEquals(0, view.foldsAll());
+	}
+
+	private AccessibilityNodeInfoCompat node() {
+		return AccessibilityNodeInfoCompat.wrap(
+				view.createAccessibilityNodeInfo());
+	}
+
+	private boolean byLine(int action) {
+		Bundle line = new Bundle();
+		line.putInt(AccessibilityNodeInfoCompat
+						.ACTION_ARGUMENT_MOVEMENT_GRANULARITY_INT,
+				AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_LINE);
+		return view.performAccessibilityAction(action, line);
+	}
+
+	@Test
+	public void aServiceFoldsAndOpensAndHearsNothingOfWhatIsFolded() {
+		String code = CODE.replace("x += 1.;", "x += 1. + 2. + 3.;");
+		show(code);
+		caret(document.text().lineStart(1));
+		assertTrue(view.performAccessibilityAction(R.id.fold, null));
+		assertTrue(view.isFolded(2));
+		assertEquals("Line 2 of 15, folded, 4 lines",
+				node().getStateDescription().toString());
+		String said = node().getText().toString();
+		assertTrue(said, said.startsWith("uniform float time;\n" +
+				"float f(float x) { folded, 4 lines  "));
+		assertTrue(said, said.endsWith("  \n"));
+		assertEquals("as long as the text", end(6), said.length());
+		assertTrue(view.performAccessibilityAction(R.id.fold, null));
+		assertFalse(view.isFolded(2));
+		caret(0);
+		assertFalse(view.performAccessibilityAction(R.id.fold, null));
+	}
+
+	@Test
+	public void aServiceMovesOverWhatIsFolded() {
+		show(CODE);
+		tapNumber(1);
+		caret(document.text().lineStart(1));
+		assertTrue(byLine(AccessibilityNodeInfoCompat
+				.ACTION_NEXT_AT_MOVEMENT_GRANULARITY));
+		assertEquals(document.text().lineStart(6),
+				document.selection().head());
+		assertTrue(byLine(AccessibilityNodeInfoCompat
+				.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY));
+		assertEquals(document.text().lineStart(1),
+				document.selection().head());
+		// As TalkBack sets a caret by the text of the node.
+		Bundle in = new Bundle();
+		for (String at : new String[]{"ACTION_ARGUMENT_SELECTION_START_INT",
+				"ACTION_ARGUMENT_SELECTION_END_INT"}) {
+			in.putInt(at, document.text().lineStart(3));
+		}
+		assertTrue(view.performAccessibilityAction(
+				AccessibilityNodeInfoCompat.ACTION_SET_SELECTION, in));
+		assertEquals(document.text().lineStart(6),
+				document.selection().head());
+		assertTrue(view.isFolded(3));
+	}
+
+	@Test
+	public void aServiceThatSetsTheTextNeverWritesOverWhatIsFolded() {
+		show(CODE);
+		tapNumber(1);
+		caret(document.text().lineStart(1));
+		Bundle text = new Bundle();
+		text.putCharSequence(AccessibilityNodeInfoCompat
+				.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, node().getText());
+		assertFalse(view.performAccessibilityAction(
+				AccessibilityNodeInfoCompat.ACTION_SET_TEXT, text));
+		assertEquals(CODE, document.text().toString());
+		assertEquals(15, shown().size());
 	}
 
 	@Test

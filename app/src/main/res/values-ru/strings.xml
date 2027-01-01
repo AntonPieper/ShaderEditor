@@ -1184,6 +1184,9 @@
 	<string name="go_to">Перейти</string>
 	<string name="fold_all">Свернуть всё</string>
 	<string name="unfold_all">Развернуть всё</string>
+	<string name="fold">Свернуть</string>
+	<string name="unfold">Развернуть</string>
+	<string name="a11y_folded">свёрнуто, строк: %1$d</string>
 	<string name="go_to_hint">Имя или строка</string>
 	<string name="go_to_line_row">Строка %1$d</string>
 	<string name="back_to_line">Стр. %1$d</string>

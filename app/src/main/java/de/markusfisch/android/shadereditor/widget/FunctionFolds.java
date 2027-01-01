@@ -386,6 +386,31 @@ final class FunctionFolds implements Document.Folds {
 				: in != null ? new Document.Selection(to, to) : null;
 	}
 
+	// What a service reads from from to to, as long as the text there: in the
+	// place of what is folded the words for it, and blanks.
+	String said(Text text, int from, int to) {
+		StringBuilder said = new StringBuilder(text.substring(from, to));
+		for (Fold fold : text == document.text() ? folds : List.<Fold>of()) {
+			int start = endOf(fold.from);
+			int first = Math.max(from, start);
+			int last = Math.min(to, endOf(fold.to));
+			if (fold.closed && first < last) {
+				String words = " " + words(fold);
+				words = last - start < words.length() ? "" : words;
+				for (int i = first; i < last; ++i) {
+					said.setCharAt(i - from, i - start < words.length()
+							? words.charAt(i - start) : ' ');
+				}
+			}
+		}
+		return said.toString();
+	}
+
+	String words(Fold fold) {
+		return view.getContext().getString(fold.closed ? R.string.a11y_folded
+				: R.string.a11y_lines, fold.to - fold.from);
+	}
+
 	private int endOf(int line) {
 		return document.text().lineStart(line) +
 				document.text().line(line).length();

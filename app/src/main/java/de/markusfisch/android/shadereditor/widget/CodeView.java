@@ -1235,6 +1235,27 @@ public class CodeView extends View {
 		showHiddenCaret();
 	}
 
+	// For a service, as the next three: the function that starts in the
+	// caret's line and can be folded or opened, or null.
+	@Nullable
+	FunctionFolds.Fold caretLineFold() {
+		FunctionFolds.Fold fold = folds.at(caretLine());
+		return fold == null || fold.failing ? null : fold;
+	}
+
+	boolean toggleCaretLineFold() {
+		FunctionFolds.Fold fold = caretLineFold();
+		if (fold != null) {
+			toggleFold(fold);
+			announceForAccessibility(folds.words(fold));
+		}
+		return fold != null;
+	}
+
+	FunctionFolds folds() {
+		return folds;
+	}
+
 	/** What toggleFolds does, in words, or 0 where nothing folds. */
 	@StringRes
 	public int foldsAll() {
@@ -1250,6 +1271,7 @@ public class CodeView extends View {
 	void foldsChanged() {
 		// The place it was left at is not this one any more.
 		restored = null;
+		accessibility.foldsChanged();
 		drawAnew();
 	}
 
@@ -3834,7 +3856,16 @@ public class CodeView extends View {
 			int from = offset + i - text.lineStart(n);
 			int length = text.line(n).length();
 			int count = Math.min(out.length - i, length - from + 1);
-			if (isFolded(n)) {
+			FunctionFolds.Fold fold = folds.hiding(n);
+			if (fold != null) {
+				// At what stands for it.
+				float start = foldLeft(fold.from, layoutOf(fold.from)) + dx;
+				float top = lineTop(n) + dy;
+				RectF at = new RectF(start, top, start + foldWidth(
+						text.line(fold.from)), top + appearance.lineHeight);
+				boolean seen = at.bottom > location[1] + insets.top &&
+						at.top < location[1] + getHeight() - insets.bottom;
+				Arrays.fill(out, i, i + count, seen ? at : null);
 				i += count;
 				continue;
 			}

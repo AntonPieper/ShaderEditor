@@ -1081,6 +1081,9 @@
 	<string name="go_to">前往</string>
 	<string name="fold_all">全部摺疊</string>
 	<string name="unfold_all">全部展開</string>
+	<string name="fold">摺疊</string>
+	<string name="unfold">展開</string>
+	<string name="a11y_folded">已摺疊，%1$d 行</string>
 	<string name="go_to_hint">名稱或行號</string>
 	<string name="go_to_line_row">第 %1$d 行</string>
 	<string name="back_to_line">第 %1$d 行</string>

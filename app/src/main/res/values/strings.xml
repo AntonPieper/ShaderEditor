@@ -1135,6 +1135,9 @@
 	<string name="go_to">Go to</string>
 	<string name="fold_all">Fold all</string>
 	<string name="unfold_all">Unfold all</string>
+	<string name="fold">Fold</string>
+	<string name="unfold">Unfold</string>
+	<string name="a11y_folded">folded, %1$d lines</string>
 	<string name="go_to_hint">Name or line</string>
 	<string name="go_to_line_row">Line %1$d</string>
 	<string name="back_to_line">Line %1$d</string>
