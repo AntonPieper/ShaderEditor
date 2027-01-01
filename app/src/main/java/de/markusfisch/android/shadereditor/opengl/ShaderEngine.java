@@ -91,8 +91,8 @@ public final class ShaderEngine {
 		}
 
 		// Called on the GL thread for every build that starts to draw: the
-		// uniforms of the weather it reads, by their names.
-		default void onWeather(@NonNull Set<String> names) {
+		// uniforms it reads that tryOut() can stand in for, by their names.
+		default void onTriable(@NonNull Set<String> names) {
 		}
 
 		// Called on the GL thread once a Restart was made: whether what the
@@ -138,8 +138,9 @@ public final class ShaderEngine {
 
 		// Called on the GL thread right after onPictures(), at most once
 		// a second, and after every frame drawn while paused: facts of
-		// every row of passes(), in their order.
-		default void onFacts(@NonNull List<PassFacts> facts) {
+		// every row of passes(), in their order, and what they take.
+		default void onFacts(@NonNull List<PassFacts> facts,
+				@NonNull PassMemory memory) {
 		}
 
 		// Called on the GL thread at most once a second, and for a frame
@@ -959,12 +960,20 @@ public final class ShaderEngine {
 		return readsLock;
 	}
 
-	// Any thread. The picture and the sound read now in place of the weather
-	// outside, until this is null.
-	public void tryWeather(@Nullable Weather.Now now) {
-		sources.tried = now;
-		sound.tryWeather(now);
+	// Any thread. The picture and the sound read tried in place of what is
+	// so, until this is NONE.
+	public void tryOut(@NonNull Tried tried) {
+		if (!sources.tryOut(tried)) {
+			return;
+		}
+		sound.tryOut(tried);
 		changed(Change.TOLD);
+		// A shader may read the clock alone.
+		changed(Change.CLOCK_SECOND);
+		if (paused) {
+			againAsked.set(true);
+			requestRender();
+		}
 	}
 
 	public int maxTextureSize() {
@@ -2020,7 +2029,7 @@ public final class ShaderEngine {
 		}
 		tellOrientation(build.orientation());
 		tellSound();
-		tellWeather(build);
+		tellTriable(build);
 		if (sources.takeWarned()) {
 			report(shaders.currentRevision(), diagnostics());
 		}
@@ -2662,10 +2671,10 @@ public final class ShaderEngine {
 	}
 
 	// GL thread.
-	private void tellWeather(@NonNull PlanRuntime build) {
+	private void tellTriable(@NonNull PlanRuntime build) {
 		var listener = this.listener;
 		if (listener != null && activeBuiltins != null) {
-			listener.onWeather(activeBuiltins.weather(build));
+			listener.onTriable(activeBuiltins.triable(build));
 		}
 	}
 
@@ -2737,7 +2746,8 @@ public final class ShaderEngine {
 				now - lastFacts >= FACT_INTERVAL_NS) {
 			lastFacts = now;
 			watching.facts(watcher, inspector.facts(build.running(), now,
-					formats.glesVersion() >= 3, shown, shownLocation));
+					formats.glesVersion() >= 3, shown, shownLocation),
+					build.memory());
 		}
 		if (!fresh && !first && now - lastTimes < FACT_INTERVAL_NS) {
 			return timer.isAvailable()
@@ -2803,7 +2813,7 @@ public final class ShaderEngine {
 		sources.rest(stands, paused);
 		activeBuiltins = new ActiveBuiltins(device, build, sources);
 		readsLock = sources.get(SystemSources.LockScreen.KEY) != null;
-		tellWeather(build);
+		tellTriable(build);
 		wasStands = stands;
 		wasSourcesPaused = paused;
 		sources.rest(stands, paused);

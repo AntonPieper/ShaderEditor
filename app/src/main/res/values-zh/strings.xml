@@ -227,6 +227,13 @@
 	<string name="weather_server_message">另一台运行 Open-Meteo 的服务器的地址。留空则使用 Open-Meteo.com。城市始终在那里查找</string>
 	<string name="weather_server_https">只能是 https://，不含用户名、密码、? 或 #</string>
 	<string name="weather_note">你搜索的城市、精确到约 10 公里的地点以及你的互联网地址会发送给天气服务。天气数据来自 <a href="https://open-meteo.com/">Open-Meteo.com</a>，<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</string>
+	<string name="try_only">仅供试用</string>
+	<string name="try_hour">时间</string>
+	<string name="try_lock">锁屏</string>
+	<string name="try_unlocked">未锁定</string>
+	<string name="try_locked">已锁定</string>
+	<string name="tried">试用：%1$s</string>
+	<string name="tried_several">试用 %1$d 项</string>
 	<string name="weather_now">现在</string>
 	<string name="weather_name_rain">雨</string>
 	<string name="weather_name_snow">雪</string>
@@ -899,6 +906,8 @@
 	<string name="passes_gpu_of">%1$s / %2$s ms</string>
 	<string name="passes_gpu_of_spoken">%1$s 毫秒，每帧可用 %2$s 毫秒</string>
 	<string name="passes_gpu_unavailable">此手机上不可用</string>
+	<string name="passes_memory_label">内存</string>
+	<string name="passes_memory_about">约 %1$s</string>
 	<string name="passes_time">%1$s ms</string>
 	<string name="passes_time_spoken">每帧 %1$s 毫秒</string>
 	<string name="passes_time_none">当前未绘制</string>

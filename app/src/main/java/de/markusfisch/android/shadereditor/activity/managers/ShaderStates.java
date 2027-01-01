@@ -406,7 +406,8 @@ public final class ShaderStates {
 	private void shoot(@NonNull Keep keep, @NonNull KeptStore store,
 			@NonNull KeptStore.Open open) {
 		ProjectFile file = this.open.get();
-		if (file != null && file.getProject().tries(file.getPath())) {
+		if (view.tries() || file != null &&
+				file.getProject().tries(file.getPath())) {
 			// What is drawn is no state of it.
 			return;
 		}

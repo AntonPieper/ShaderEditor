@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -14,7 +15,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.InputType;
+import android.text.SpannableString;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
 import android.transition.AutoTransition;
 import android.transition.TransitionManager;
 import android.view.Gravity;
@@ -74,8 +77,10 @@ import java.util.Objects;
 import java.util.TreeSet;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.managers.SizeWords;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.PassFacts;
+import de.markusfisch.android.shadereditor.opengl.PassMemory;
 import de.markusfisch.android.shadereditor.opengl.PassPicture;
 import de.markusfisch.android.shadereditor.opengl.PassTimes;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
@@ -577,6 +582,10 @@ public final class PassesSheet {
 	// What all passes cost the GPU, of the time there is for a frame.
 	private final View gpuLine;
 	private final TextView gpuText;
+	// What the textures take, as it was told last.
+	private final View memoryLine;
+	private final TextView memoryText;
+	private PassMemory memory = PassMemory.NONE;
 	private final float[] qualityValues;
 	// What the steps call them.
 	private final String[] qualityNames;
@@ -768,6 +777,9 @@ public final class PassesSheet {
 		// One stop for a screen reader, as the quality's line.
 		ViewCompat.setScreenReaderFocusable(gpuLine, true);
 		gpuText = sheet.findViewById(R.id.passes_gpu_time);
+		memoryLine = sheet.findViewById(R.id.passes_memory);
+		ViewCompat.setScreenReaderFocusable(memoryLine, true);
+		memoryText = sheet.findViewById(R.id.passes_memory_sum);
 		limits = sheet.findViewById(R.id.passes_limits);
 		limits.setOnStep(step -> keepLimit(offered.get(step)),
 				this::typeLimit);
@@ -824,6 +836,7 @@ public final class PassesSheet {
 		bar.setOnPass(this::showRow);
 		// As wide as the bar right under it.
 		gpuLine.setOnTouchListener((v, event) -> bar.onTouchEvent(event));
+		memoryLine.setOnTouchListener((v, event) -> bar.onTouchEvent(event));
 		scroll = sheet.findViewById(R.id.passes_scroll);
 		list = sheet.findViewById(R.id.passes_list);
 		if (behavior != null) {
@@ -1233,7 +1246,7 @@ public final class PassesSheet {
 	private void showBelow(float pulled) {
 		float alpha = !hasBelow ? 1f
 				: Math.max(0f, Math.min(1f, pulled * 4));
-		for (View view : new View[]{gpuLine, bar, list}) {
+		for (View view : new View[]{gpuLine, memoryLine, bar, list}) {
 			view.setAlpha(alpha);
 		}
 	}
@@ -1266,6 +1279,7 @@ public final class PassesSheet {
 		scroll.scrollTo(0, 0);
 		place();
 		colors.clear();
+		memory = PassMemory.NONE;
 		set(state.withOpen(true).withTapped(false).withPasses(view.passes())
 				.withTimes(PassTimes.NONE)
 				.withQuality(view.getQuality())
@@ -1599,13 +1613,19 @@ public final class PassesSheet {
 				}
 
 				@Override
-				public void onFacts(@NonNull List<PassFacts> facts) {
+				public void onFacts(@NonNull List<PassFacts> facts,
+						@NonNull PassMemory told) {
 					var kept = new HashMap<ProjectPath, PassFacts>();
 					for (var f : facts) {
 						kept.put(f.file(), copy(f));
 					}
 					handler.post(() -> {
 						if (watching == token) {
+							if (!told.equals(memory)) {
+								memory = told;
+								renderMemory();
+								sayAlso();
+							}
 							set(state.withFacts(kept));
 						}
 					});
@@ -1769,6 +1789,7 @@ public final class PassesSheet {
 				runs != seen.runs() ||
 				state.mostFrames() != seen.mostFrames()) {
 			renderGpuTime();
+			renderMemory();
 		}
 		// A build makes a new list, so that most frames compare nothing.
 		boolean read = false;
@@ -1910,6 +1931,31 @@ public final class PassesSheet {
 		gpuLine.setContentDescription(known ? label + ", " + spoken : label);
 	}
 
+	// "Memory about 182 MB": "about", as only the driver knows all of it.
+	private void renderMemory() {
+		memoryLine.setVisibility(state.runs() ? View.VISIBLE : View.GONE);
+		String text = memory.sum() == 0 ? null
+				: activity.getString(R.string.passes_memory_about,
+				SizeWords.of(activity, memory.sum()));
+		say(memoryText, text);
+		memoryLine.setContentDescription(joined(activity.getString(
+				R.string.passes_memory_label), ", ", text));
+	}
+
+	// What the textures of file take, in one line, null under 0.1 MB.
+	@Nullable
+	private String memoryOf(@NonNull ProjectPath file) {
+		Long bytes = memory.files().get(file);
+		return bytes != null && bytes >= 100_000
+				? SizeWords.of(activity, bytes).replace(' ', '\u00a0') : null;
+	}
+
+	@NonNull
+	private String megabytes(@NonNull String number) {
+		return activity.getString(R.string.nav_size_megabytes, number)
+				.replace(' ', '\u00a0');
+	}
+
 	// What the limit, or the screen where that is slower, leaves a frame.
 	private long frameNanos() {
 		return PassFactLine.frameNanos(state.mostFrames(),
@@ -1976,19 +2022,30 @@ public final class PassesSheet {
 
 	// A text that stays is not set again, which would lay the sheet out each
 	// time the times are told.
-	private static void say(@NonNull TextView view, @Nullable String text) {
+	private static void say(@NonNull TextView view,
+			@Nullable CharSequence text) {
 		if (!TextUtils.equals(text != null ? text : "", view.getText())) {
 			view.setText(text);
 		}
 	}
 
-	// What the pass costs a frame, under its size; returns how it is spoken,
+	// What a row says of the pass's cost: its time, its second line with the
+	// memory and without, and the widths of the widest time alone and with
+	// the memory in one line, 0 where there is no time.
+	private record Costs(@NonNull String time, boolean known,
+			@Nullable String memory, @Nullable CharSequence line,
+			@Nullable String bare, int alone, int width) {
+	}
+
+	// What the pass costs a frame, under its size, and the memory it takes,
+	// in its second line after what that says; returns how both are spoken,
 	// or null while nothing is known. No time on a first frame, nor on any
 	// row where this device cannot tell; a dash for a pass that was drawn
 	// and that it cannot tell of.
 	@Nullable
-	private String renderTime(@NonNull View row, @NonNull ProjectPath file,
-			boolean firstFrame) {
+	private String renderCosts(@NonNull View row, @NonNull ProjectPath file,
+			boolean firstFrame, @Nullable String more, boolean error) {
+		FittingLinearLayout column = row.findViewById(R.id.pass_column);
 		TextView time = row.findViewById(R.id.pass_time);
 		View size = row.findViewById(R.id.pass_size);
 		boolean timed = state.times.available() && !firstFrame;
@@ -1996,23 +2053,113 @@ public final class PassesSheet {
 		// The size makes room for it; alone it is level with the name.
 		int gap = timed ? Math.round(4 * dp) : 0;
 		size.setPadding(0, gap, 0, timed ? time.getLineHeight() + gap : 0);
-		Long cost = state.times.costs().get(file);
-		time.setVisibility(!timed ? View.GONE
-				: cost != null ? View.VISIBLE : View.INVISIBLE);
+		time.setVisibility(timed ? View.VISIBLE : View.GONE);
+		Long cost = timed ? state.times.costs().get(file) : null;
 		long nanos = cost != null ? cost : 0;
 		boolean unknown = nanos == PassTimes.UNKNOWN;
 		String text = unknown ? "\u2013" : PassFactLine.millis(nanos);
-		say(time, unknown ? text
-				: activity.getString(R.string.passes_time, text));
+		String takes = error ? null : memoryOf(file);
+		String widest = activity.getString(R.string.passes_time,
+				PassFactLine.millis(1));
+		int alone = !timed ? 0 : Math.round(14 * dp +
+				time.getPaint().measureText(widest));
+		int width = !timed ? 0 : Math.round(14 * dp + time.getPaint()
+				.measureText(widest + " \u00b7 " + megabytes("000")));
+		column.setTag(new Costs(unknown ? text
+				: activity.getString(R.string.passes_time, text), cost != null,
+				takes, error ? more : withMemory(more, takes), more,
+				alone, width));
+		if (column.getMinimumWidth() != width) {
+			column.setMinimumWidth(width);
+		}
+		sayCosts(column, width > 0 && isJoined(column));
 		row.findViewById(R.id.pass_end).setVisibility(
 				timed || size.getVisibility() != View.GONE
 						? View.VISIBLE : View.GONE);
-		time.setTextColor(activity.getColorStateList(nanos > 0
+		if (column.isLaidOut()) {
+			// Another text as high as the last one is not laid out anew.
+			fitLine(column);
+		}
+		time.setTextColor(activity.getColorStateList(nanos > 0 || cost == null
 				? R.color.pass_name : R.color.pass_line));
-		return !timed || cost == null ? null
+		String spoken = cost == null ? null
 				: unknown ? activity.getString(R.string.passes_time_unknown)
 				: nanos == 0 ? activity.getString(R.string.passes_time_none)
 				: activity.getString(R.string.passes_time_spoken, text);
+		return joined(spoken, ", ", takes);
+	}
+
+	// The second line with the memory; its place, unseen, until it is told,
+	// and beside a time also of a pass that takes next to none.
+	@Nullable
+	private CharSequence withMemory(@Nullable String more,
+			@Nullable String takes) {
+		if (takes != null || memory.sum() != 0 && !state.times.available()) {
+			return joined(more, " \u00b7 ", takes);
+		}
+		var kept = new SpannableString(joined(more, " \u00b7 ",
+				megabytes("00")));
+		kept.setSpan(new ForegroundColorSpan(Color.TRANSPARENT),
+				more != null ? more.length() : 0, kept.length(), 0);
+		return kept;
+	}
+
+	private static boolean isJoined(@NonNull View column) {
+		return column.getTag(R.id.pass_time) == Boolean.TRUE;
+	}
+
+	// The memory in the second line, or joined to the time, which saves a
+	// line where that is below the name.
+	private static void sayCosts(@NonNull View column, boolean join) {
+		var costs = (Costs) column.getTag();
+		column.setTag(R.id.pass_time, join);
+		TextView time = column.findViewById(R.id.pass_time);
+		boolean alone = join && !costs.known() && costs.memory() != null;
+		say(time, alone ? costs.memory() : join
+				? joined(costs.time(), " \u00b7 ", costs.memory()) : costs.time());
+		if (costs.width() > 0) {
+			time.setVisibility(costs.known() || alone
+					? View.VISIBLE : View.INVISIBLE);
+		}
+		TextView line = column.findViewById(R.id.pass_line);
+		boolean left = !join && costs.bare() != null &&
+				column.getTag(R.id.pass_line) == Boolean.TRUE;
+		CharSequence says = join || left ? costs.bare() : costs.line();
+		say(line, says);
+		line.setVisibility(says != null ? View.VISIBLE : View.GONE);
+		TextView facts = column.findViewById(R.id.pass_facts);
+		var shown = (String) facts.getTag(
+				left ? R.id.pass_facts : R.id.pass_line);
+		say(facts, shown);
+		facts.setVisibility(shown != null ? View.VISIBLE : View.GONE);
+	}
+
+	// The memory is not worth a line more: where it does not fit after what
+	// the second line says, only the facts of the pass grown have it, the
+	// spoken text and the sum. A first frame, with nothing at its end, says
+	// the same all the time.
+	private static boolean fitLine(@NonNull FittingLinearLayout column) {
+		if (!(column.getTag() instanceof Costs costs) || isJoined(column) ||
+				costs.bare() == null) {
+			return false;
+		}
+		TextView line = column.findViewById(R.id.pass_line);
+		boolean bare = column.findViewById(R.id.pass_end).getVisibility() !=
+				View.GONE && line.getPaint().measureText(
+				costs.line().toString()) > line.getMeasuredWidth() -
+				line.getCompoundPaddingLeft() - line.getCompoundPaddingRight();
+		if (bare == (column.getTag(R.id.pass_line) == Boolean.TRUE)) {
+			return false;
+		}
+		column.setTag(R.id.pass_line, bare);
+		sayCosts(column, false);
+		return true;
+	}
+
+	@Nullable
+	private static String joined(@Nullable String a, @NonNull String with,
+			@Nullable String b) {
+		return a == null ? b : b == null ? a : a + with + b;
 	}
 
 	// The rows of what draws, and the rail beside them.
@@ -2060,7 +2207,7 @@ public final class PassesSheet {
 				picture.getLayoutParams().height = size;
 			}
 			((FittingLinearLayout) view.findViewById(R.id.pass_column))
-					.setFits(PassesSheet::fitSize);
+					.setFits(PassesSheet::fitSize, PassesSheet::fitLine);
 			ViewCompat.setAccessibilityDelegate(
 					view.findViewById(R.id.pass_size),
 					new AccessibilityDelegateCompat() {
@@ -2141,18 +2288,6 @@ public final class PassesSheet {
 			picture.setImageResource(file.image()
 					? R.drawable.ic_image
 					: R.drawable.ic_code);
-			// Read as one item: its file, what it is, and its role.
-			String kind = activity.getString(file.image()
-					? R.string.nav_kind_image
-					: file.kind() == FileRole.Kind.INCLUDE
-					? R.string.nav_kind_include
-					: file.kind() == FileRole.Kind.VERTEX ||
-					file.kind() == FileRole.Kind.SOUND
-					? R.string.nav_kind_shader
-					: R.string.nav_kind_file);
-			row.setContentDescription(file.role() != null
-					? TextUtils.join(", ", List.of(name, kind, file.role()))
-					: TextUtils.join(", ", List.of(name, kind)));
 			row.setOnClickListener(v -> {
 				close();
 				if (file.image()) {
@@ -2175,6 +2310,32 @@ public final class PassesSheet {
 				allAlso = true;
 				renderAlso();
 			});
+		}
+		sayAlso();
+	}
+
+	// What each of those files is and takes, into the rows that are there:
+	// a finger or a screen reader may be on one.
+	private void sayAlso() {
+		int shown = also.getChildCount() == 0 ? 0
+				: AlsoReads.shown(alsoFiles.size(), allAlso);
+		for (int i = 0; i < shown; ++i) {
+			var file = alsoFiles.get(i);
+			View row = also.getChildAt(i + 1);
+			String takes = memoryOf(file.path());
+			say(row.findViewById(R.id.navigation_detail),
+					joined(file.role(), " \u00b7 ", takes));
+			// Read as one item: its file, what it is, and its role.
+			String kind = activity.getString(file.image()
+					? R.string.nav_kind_image
+					: file.kind() == FileRole.Kind.INCLUDE
+					? R.string.nav_kind_include
+					: file.kind() == FileRole.Kind.VERTEX ||
+					file.kind() == FileRole.Kind.SOUND
+					? R.string.nav_kind_shader
+					: R.string.nav_kind_file);
+			row.setContentDescription(joined(joined(file.path() + ", " + kind,
+					", ", file.role()), ", ", takes));
 		}
 	}
 
@@ -2448,8 +2609,6 @@ public final class PassesSheet {
 				}
 			}
 			TextView line = view.findViewById(R.id.pass_line);
-			say(line, more);
-			line.setVisibility(more != null ? View.VISIBLE : View.GONE);
 			boolean error = problem != null &&
 					problem.severity() == ProjectDiagnostic.Severity.ERROR;
 			// Setting none again would lay it out again.
@@ -2471,8 +2630,10 @@ public final class PassesSheet {
 					? PassFactLine.shown(facts, state.paused, words)
 					: null;
 			TextView factsLine = view.findViewById(R.id.pass_facts);
-			say(factsLine, shown);
-			factsLine.setVisibility(shown != null ? View.VISIBLE : View.GONE);
+			// Without the memory, and with it where the second line has no room.
+			factsLine.setTag(R.id.pass_line, shown);
+			factsLine.setTag(R.id.pass_facts, grown && !error
+					? joined(shown, " \u00b7 ", memoryOf(row.file())) : shown);
 			view.findViewById(R.id.pass_actions).setVisibility(grown
 					? View.VISIBLE
 					: View.GONE);
@@ -2497,8 +2658,8 @@ public final class PassesSheet {
 			renderSizeChip(view.findViewById(R.id.pass_size), row, size,
 					PassFactLine.hasSizeChip(writable, error,
 							row.kind() == RunningPasses.Kind.FIRST_FRAME));
-			String time = renderTime(view, file,
-					row.kind() == RunningPasses.Kind.FIRST_FRAME);
+			String time = renderCosts(view, file,
+					row.kind() == RunningPasses.Kind.FIRST_FRAME, more, error);
 			markTime(view, parts != null ? parts.slots()[r] : FrameParts.NONE);
 			boolean fitted = state.fit != null && state.fit.file().equals(file);
 			Chip fit = view.findViewById(R.id.pass_fit);
@@ -2563,12 +2724,26 @@ public final class PassesSheet {
 			end.setTag(R.id.pass_end, end.getLayoutParams());
 		}
 		var beside = (LinearLayout.LayoutParams) end.getTag(R.id.pass_end);
-		float own = end.getMeasuredWidth() + beside.getMarginStart();
-		float room = name.getMeasuredWidth() + (below ? 0 : own);
+		// Not by the time told or what is joined to it: the row would move as
+		// they change, or stand as it came there.
+		float own = Math.max(sized ? size.getMeasuredWidth() : 0,
+				((Costs) column.getTag()).alone()) + beside.getMarginStart();
+		// Not by the name, whose width may be that of a measuring before.
+		View runs = column.findViewById(R.id.pass_runs);
+		float room = header.getMeasuredWidth() - runs.getMeasuredWidth() -
+				((ViewGroup.MarginLayoutParams) runs.getLayoutParams())
+						.getMarginStart();
 		float needed = name.getPaint().measureText(whole) +
 				name.getCompoundPaddingLeft() + name.getCompoundPaddingRight();
 		boolean goesBelow = PassFactLine.sizeBelow(needed, room - own, room);
 		boolean placed = placeTime(size, time, sized, goesBelow);
+		int width = ((Costs) column.getTag()).width();
+		boolean join = goesBelow && width > 0 &&
+				width <= column.getMeasuredWidth();
+		if (join != isJoined(column)) {
+			sayCosts(column, join);
+			placed = true;
+		}
 		if (goesBelow == below) {
 			return placed;
 		}

@@ -41,7 +41,7 @@ import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.SongPlace;
 import de.markusfisch.android.shadereditor.opengl.ValueAsk;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
-import de.markusfisch.android.shadereditor.opengl.Weather;
+import de.markusfisch.android.shadereditor.opengl.Tried;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -150,8 +150,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	@Nullable
 	private volatile SoundListener soundListener;
 	@Nullable
-	private Consumer<Set<String>> weatherListener;
-	private boolean triesWeather;
+	private Consumer<Set<String>> triableListener;
+	private boolean tries;
 	// Told that what runs begins anew; returns whether the Undo of the
 	// Restart before is still offered.
 	@Nullable
@@ -534,20 +534,20 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.getEngine().setAudible(audible);
 	}
 
-	/** Take who is told which uniforms of the weather what runs reads. */
-	void setWeatherListener(@NonNull Consumer<Set<String>> listener) {
-		weatherListener = listener;
+	/** See {@link ShaderEngine.Listener#onTriable}. */
+	void setTriableListener(@NonNull Consumer<Set<String>> listener) {
+		triableListener = listener;
 	}
 
-	/** Whether what is drawn shows other weather than the one outside. */
-	boolean triesWeather() {
-		return triesWeather;
+	/** Whether what is drawn is only tried. */
+	boolean tries() {
+		return tries;
 	}
 
-	/** See {@link ShaderEngine#tryWeather}. */
-	void tryWeather(@Nullable Weather.Now now) {
-		triesWeather = now != null;
-		shaderView.getEngine().tryWeather(now);
+	/** See {@link ShaderEngine#tryOut}. */
+	void tryOut(@NonNull Tried tried) {
+		tries = tried != Tried.NONE;
+		shaderView.getEngine().tryOut(tried);
 	}
 
 	/** See {@link ShaderEngine#song}. */
@@ -1077,10 +1077,10 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			}
 
 			@Override
-			public void onWeather(@NonNull Set<String> names) {
+			public void onTriable(@NonNull Set<String> names) {
 				mainHandler.post(() -> {
-					if (weatherListener != null) {
-						weatherListener.accept(names);
+					if (triableListener != null) {
+						triableListener.accept(names);
 					}
 				});
 			}

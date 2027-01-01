@@ -143,9 +143,11 @@ final class SystemSources {
 		// What a frame was asked for last.
 		private volatile boolean told;
 		private Runnable changed;
+		private UniformSources sources;
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
+			this.sources = sources;
 			changed = () -> {
 				boolean now = locked();
 				if (told != now) {
@@ -169,7 +171,7 @@ final class SystemSources {
 		}
 
 		boolean locked() {
-			return watch.isLocked();
+			return sources.tried.locked() || watch.isLocked();
 		}
 	}
 
@@ -289,6 +291,8 @@ final class SystemSources {
 		// The host's, or a test's.
 		@Nullable
 		private WallClock wall;
+		@Nullable
+		private UniformSources sources;
 		// The second the calendar was last asked about.
 		private long asked = -1;
 
@@ -298,6 +302,7 @@ final class SystemSources {
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
+			this.sources = sources;
 			if (wall == null) {
 				wall = host.wallClock();
 			}
@@ -311,7 +316,10 @@ final class SystemSources {
 		// hand moves then.
 		@Override
 		public void update(long now) {
-			long millis = wall.millis();
+			// Moved here, not in the host's: that also says how old a
+			// notification and the weather are.
+			long millis = wall.millis() +
+					(sources != null ? sources.tried.moved() : 0);
 			if (millis / 1000 != asked) {
 				asked = millis / 1000;
 				var date = wall.date(millis);

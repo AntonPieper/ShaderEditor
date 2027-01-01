@@ -78,12 +78,12 @@ final class PassWatching {
 
 	// GL thread. False when watcher no longer watches.
 	boolean facts(@NonNull ShaderEngine.PassWatcher watcher,
-			@NonNull List<PassFacts> facts) {
+			@NonNull List<PassFacts> facts, @NonNull PassMemory memory) {
 		synchronized (lock) {
 			if (this.watcher != watcher) {
 				return false;
 			}
-			watcher.onFacts(facts);
+			watcher.onFacts(facts, memory);
 			return true;
 		}
 	}

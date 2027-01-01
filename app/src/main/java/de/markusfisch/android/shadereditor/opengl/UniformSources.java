@@ -54,9 +54,11 @@ final class UniformSources {
 	// What rest() was told last, for what starts later.
 	boolean stands;
 	boolean paused;
-	// Any thread: read in place of the weather outside, null for that one.
-	@Nullable
-	volatile Weather.Now tried;
+	// Read in place of what is so, one answer for all of a frame.
+	@NonNull
+	volatile Tried tried = Tried.NONE;
+	@NonNull
+	private volatile Tried triedNext = Tried.NONE;
 	// The host is out of sight: all that Android asks for readings rests.
 	boolean hidden;
 	// A camera has its first picture or failed: a frame shows it.
@@ -386,7 +388,15 @@ final class UniformSources {
 		this.renderHeight = renderHeight;
 	}
 
+	// Any thread. From the next frame on; false where it is as before.
+	boolean tryOut(@NonNull Tried tried) {
+		boolean other = !tried.equals(triedNext);
+		triedNext = tried;
+		return other;
+	}
+
 	void update(long now) {
+		tried = triedNext;
 		if (allowed) {
 			allowed = false;
 			rest(listening, hidden || stands || paused);
