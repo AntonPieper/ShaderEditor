@@ -430,10 +430,12 @@ public final class ShaderTree {
 
 	/**
 	 * A name nothing uses, from start to end of the text. namesake: places
-	 * spelled like it mean another declaration.
+	 * spelled like it mean another declaration. What is from from to to can
+	 * be taken out: its declaration, or the name of a #define for its line;
+	 * from is -1 where that would change more.
 	 */
 	public record Unused(String name, Kind kind, boolean namesake, int start,
-			int end) {
+			int end, int from, int to) {
 		public enum Kind {UNIFORM, INPUT, FUNCTION, LOCAL, GLOBAL, DEFINE, STRUCT}
 	}
 

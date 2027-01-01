@@ -13,6 +13,7 @@ import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.editor.Room;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.tree.OneText;
@@ -259,17 +260,25 @@ public final class BuiltTrees implements BuiltLines {
 		return ProjectDiagnostic.distinct(found);
 	}
 
-	/** A name of a file that nothing uses, where it is declared. */
+	/**
+	 * A name of a file that nothing uses, where it is declared. What is from
+	 * from to to of the file's text can be taken out, with its lines where
+	 * nothing else is in them; from is -1 where the name cannot go.
+	 */
 	public record Unused(Place at, ShaderTree.Unused.Kind kind,
-			boolean namesake) {
+			boolean namesake, int from, int to) {
 	}
 
 	/**
-	 * The names of file, whose text is lines, that no program it starts
+	 * The names of file, which has text, that no program it starts
 	 * uses (ShaderTree.unusedNames). None for a file that is included, as
 	 * what it has is for others, or whose program lacks something.
 	 */
-	public List<Unused> unusedNames(ProjectPath file, List<String> lines) {
+	public List<Unused> unusedNames(ProjectPath file, Text text) {
+		List<String> lines = new ArrayList<>();
+		for (int i = 0; i < text.lineCount(); ++i) {
+			lines.add(text.line(i));
+		}
 		PreprocessorScan scan = null;
 		List<Unused> unused = null;
 		for (int p = 0; p < programs.size(); ++p) {
@@ -299,7 +308,9 @@ public final class BuiltTrees implements BuiltLines {
 						isBelowPragma(scan, at.line())) {
 					continue;
 				}
-				found.add(new Unused(at, name.kind(), name.namesake()));
+				int[] goes = goes(program, name, scan, text, file);
+				found.add(new Unused(at, name.kind(), name.namesake(), goes[0],
+						goes[1]));
 			}
 			if (unused == null) {
 				unused = found;
@@ -308,6 +319,63 @@ public final class BuiltTrees implements BuiltLines {
 			}
 		}
 		return unused != null ? unused : List.of();
+	}
+
+	// From where to where name can be taken out of text, or -1 and -1.
+	private static int[] goes(Program program, ShaderTree.Unused name,
+			PreprocessorScan scan, Text text, ProjectPath file) {
+		int[] stays = {-1, -1};
+		Place from = name.from() < 0 ? null
+				: program.place(name.from(), name.from() + 1);
+		Place to = from == null ? null
+				: program.place(name.to() - 1, name.to());
+		if (to == null || !from.file().equals(file) ||
+				!to.file().equals(file)) {
+			return stays;
+		}
+		boolean define = name.kind() == ShaderTree.Unused.Kind.DEFINE;
+		int first = from.line();
+		int last = to.line();
+		for (PreprocessorScan.Directive directive : scan.directives()) {
+			if (directive.line() <= last + 1 && directive.end() > first) {
+				if (!define) {
+					// An #if or an #include in it is more than the name.
+					return stays;
+				}
+				first = directive.line() - 1;
+				last = directive.end() - 1;
+			}
+		}
+		// A backslash joins the lines around.
+		if (first > 0 && text.line(first - 1).endsWith("\\") ||
+				text.line(last).endsWith("\\")) {
+			return stays;
+		}
+		String behind = scan.code().get(last).substring(define
+				? scan.code().get(last).length() : to.end());
+		if (!define && !(text.line(first).substring(0, from.start()).isBlank() &&
+				behind.isBlank() && !scan.openComments().get(last))) {
+			return new int[]{text.lineStart(first) + from.start(),
+					text.lineStart(last) + to.end()};
+		}
+		// What is said of a function right above it goes with it, but not
+		// what the file starts with.
+		int top = first;
+		while (name.kind() == ShaderTree.Unused.Kind.FUNCTION && top > 0 &&
+				scan.code().get(top - 1).isBlank() &&
+				!text.line(top - 1).isBlank()) {
+			--top;
+		}
+		first = top > 0 ? top : first;
+		// One of two empty lines goes too.
+		if (last + 2 < text.lineCount() && text.line(last + 1).isBlank() &&
+				(first == 0 || text.line(first - 1).isBlank())) {
+			++last;
+		}
+		return last + 1 < text.lineCount()
+				? new int[]{text.lineStart(first), text.lineStart(last + 1)}
+				: new int[]{Math.max(0, text.lineStart(first) - 1),
+				text.length()};
 	}
 
 	// An input written in one of a pass's two shaders is that of both.

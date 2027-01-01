@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.tree.OneText;
 
 public class BuiltTreesTest {
@@ -365,7 +366,7 @@ public class BuiltTreesTest {
 		StringBuilder names = new StringBuilder();
 		for (BuiltTrees.Unused name : BuiltTrees.of(Preparation.programs(all,
 				path("main.frag"), ProjectLimits.DEFAULT, BuiltinNames.ALL),
-				null).unusedNames(path(file), List.of(text.split("\n")))) {
+				null).unusedNames(path(file), Text.of(text))) {
 			names.append(name.at().spelled()).append(':')
 					.append(name.at().line() + 1).append(' ');
 		}

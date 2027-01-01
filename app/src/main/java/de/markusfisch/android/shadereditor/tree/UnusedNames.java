@@ -13,6 +13,10 @@ import java.util.Set;
 // arm that is off, a macro's text, a directive or an argument a macro drops,
 // and every call, counts for all declarations spelled like it.
 final class UnusedNames {
+	// The functions of the language that write to an argument.
+	private static final Set<String> WRITES = Set.of("modf", "frexp",
+			"uaddCarry", "usubBorrow", "umulExtended", "imulExtended");
+
 	private UnusedNames() {
 	}
 
@@ -72,6 +76,18 @@ final class UnusedNames {
 			}
 		}
 		named.or(spelled);
+		// By symbol: functions with one head, and with more.
+		var heads = new BitSet();
+		var several = new BitSet();
+		for (Piece piece : pieces) {
+			Names names = piece.names;
+			for (int s = 0; s < names.size; ++s) {
+				if (names.step[s] == Names.FUNCTION && names.a[s] >= 0) {
+					int symbol = piece.tokens.symbol[names.a[s]];
+					(heads.get(symbol) ? several : heads).set(symbol);
+				}
+			}
+		}
 		var unused = new ArrayList<ShaderTree.Unused>();
 		for (int k = 0; k < pieces.length; ++k) {
 			Piece piece = pieces[k];
@@ -79,7 +95,8 @@ final class UnusedNames {
 				if (macro.bodyAt() >= 0 && !spelled.get(macro.name()) &&
 						macro.name() != Words.FTIME_PERIOD) {
 					add(piece, macro.nameAt(), ShaderTree.Unused.Kind.DEFINE,
-							named, starts[k], unused);
+							named, starts[k], macro.nameAt(), macro.nameAt(),
+							unused);
 				}
 			}
 			Names names = piece.names;
@@ -98,8 +115,13 @@ final class UnusedNames {
 				items = items != null ? items : items(piece);
 				var kind = kind(piece, means.declared[k][token], items[token]);
 				if (kind != null) {
-					add(piece, piece.tokens.raw[token], kind, named, starts[k],
-							unused);
+					int item = items[token];
+					boolean goes = canGo(piece, means.declared[k], item, kind) &&
+							!several.get(piece.tokens.symbol[token]);
+					int[] raw = piece.tokens.raw;
+					add(piece, raw[token], kind, named, starts[k],
+							goes ? raw[piece.nodes.first[item]] : -1,
+							goes ? raw[piece.nodes.end[item] - 1] : -1, unused);
 				}
 			}
 		}
@@ -107,11 +129,77 @@ final class UnusedNames {
 	}
 
 	private static void add(Piece piece, int raw, ShaderTree.Unused.Kind kind,
-			BitSet named, int start, List<ShaderTree.Unused> unused) {
+			BitSet named, int start, int first, int last,
+			List<ShaderTree.Unused> unused) {
 		int symbol = piece.raw.symbol[raw];
 		unused.add(new ShaderTree.Unused(piece.symbols.name(symbol), kind,
 				named.get(symbol), start + piece.raw.start[raw],
-				start + piece.raw.end[raw]));
+				start + piece.raw.end[raw],
+				first < 0 ? -1 : start + piece.raw.start[first],
+				last < 0 ? -1 : start + piece.raw.end[last]));
+	}
+
+	// Whether the node item, which declares an unused name, can be taken out
+	// and nothing else changes: written as it is compiled, for this name
+	// alone, a whole statement of a block, and its value does nothing.
+	private static boolean canGo(Piece piece, Meanings.Declared[] means,
+			int item, ShaderTree.Unused.Kind kind) {
+		if (item < 0 || piece.nodes.kind[item] == Nodes.STRUCT) {
+			return false;
+		}
+		CompiledTokens tokens = piece.tokens;
+		int first = piece.nodes.first[item];
+		int end = piece.nodes.end[item];
+		if (tokens.via[first] >= 0 || tokens.via[end - 1] >= 0) {
+			return false;
+		} else if (kind == ShaderTree.Unused.Kind.FUNCTION) {
+			return true;
+		} else if (tokens.symbol[end - 1] != Words.SEMICOLON) {
+			// A condition.
+			return false;
+		} else if (kind == ShaderTree.Unused.Kind.STRUCT) {
+			return tokens.symbol[end - 2] == Words.RIGHT_BRACE;
+		} else if (kind == ShaderTree.Unused.Kind.LOCAL) {
+			// Not the body of an if, the only statement behind a label, nor
+			// in the head of a for.
+			int before = first > 0 ? tokens.symbol[first - 1] : -1;
+			if (before != Words.LEFT_BRACE && before != Words.RIGHT_BRACE &&
+					before != Words.SEMICOLON) {
+				return false;
+			}
+		}
+		int depth = 0;
+		for (int i = first; i < end; ++i) {
+			String word = piece.spelling(i);
+			switch (word) {
+				case "(", "[", "{" -> ++depth;
+				case ")", "]", "}" -> --depth;
+				case "struct", "++", "--" -> {
+					return false;
+				}
+				case "," -> {
+					if (depth == 0) {
+						return false;
+					}
+				}
+				case "=", "==", "<=", ">=", "!=" -> {
+					if (depth > 0 && word.equals("=")) {
+						return false;
+					}
+				}
+				default -> {
+					boolean called = i + 1 < end &&
+							tokens.symbol[i + 1] == Words.LEFT_PAREN;
+					if (word.endsWith("=") || called && (WRITES.contains(word) ||
+							word.startsWith("image") || word.startsWith("atomic") ||
+							means[i] != null && means[i] != Meanings.LANGUAGE &&
+									means[i].kind != Meanings.Declared.STRUCT)) {
+						return false;
+					}
+				}
+			}
+		}
+		return true;
 	}
 
 	// For each token of piece the innermost node of those that declare, or
