@@ -190,7 +190,7 @@ public final class TestServer implements AutoCloseable {
 	}
 
 	/** A handler that tells it arrived, waits for the latch, then runs answer. */
-	static Answer after(CountDownLatch release, CountDownLatch arrived,
+	public static Answer after(CountDownLatch release, CountDownLatch arrived,
 			Answer answer) {
 		return e -> {
 			arrived.countDown();
@@ -211,6 +211,19 @@ public final class TestServer implements AutoCloseable {
 			e.getResponseBody().write(body);
 			e.getResponseBody().flush();
 		}
+		e.close();
+	}
+
+	public static void redirect(Exchange e, String to) throws IOException {
+		e.getResponseHeaders().add("Location", to);
+		reply(e, 302, new byte[0]);
+	}
+
+	/** The first half of body, which was to be whole. */
+	public static void cut(Exchange e, byte[] body) throws IOException {
+		e.sendResponseHeaders(200, body.length);
+		e.getResponseBody().write(body, 0, body.length / 2);
+		e.getResponseBody().flush();
 		e.close();
 	}
 

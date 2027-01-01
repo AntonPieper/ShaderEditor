@@ -1279,6 +1279,7 @@
 	<string name="markdown_cut">Показано лише перші 64 КБ.</string>
 	<string name="markdown_empty">Цей файл порожній.</string>
 	<string name="markdown_picture">Зображення</string>
+	<string name="markdown_picture_unknown">Це зображення не можна показати тут</string>
 	<string name="markdown_show_rendered">Показати оформленим</string>
 	<string name="markdown_show_text">Показати текстом</string>
 	<string name="share_missing">Поділитися без того, чого бракує?</string>

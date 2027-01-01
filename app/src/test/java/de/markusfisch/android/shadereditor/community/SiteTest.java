@@ -238,6 +238,72 @@ public class SiteTest {
 		assertEquals(Site.Failure.Why.OFFLINE, stored.got.offline().why());
 	}
 
+	// The limit for the whole of a picture, which goes off at the test's word
+	// once the server has the request.
+	private void endsAtTheLimit(TestServer.Answer slow) throws Exception {
+		CountDownLatch arrived = new CountDownLatch(1);
+		server.on("/b.test/a.png", e -> {
+			arrived.countDown();
+			slow.answer(e);
+		});
+		Runnable[] whole = {null};
+		Site anywhere = new Site(null, null, null, server.opener(),
+				(ms, run) -> {
+					if (ms == Site.WHOLE_MS) {
+						whole[0] = run;
+					}
+					return () -> {
+					};
+				});
+		var picture = pool.submit(() -> anywhere.fromAnywhere(
+				URI.create("https://b.test/a.png"), 8 << 20));
+		assertTrue(arrived.await(30, TimeUnit.SECONDS));
+		whole[0].run();
+		try {
+			picture.get(30, TimeUnit.SECONDS);
+			throw new AssertionError("it came");
+		} catch (java.util.concurrent.ExecutionException e) {
+			assertTrue(e.getCause().getCause()
+					instanceof java.net.SocketTimeoutException);
+			// Not by the limit of one read.
+			assertEquals("not whole in time", e.getCause().getMessage());
+		}
+		assertEquals(Site.SLOW_MS,
+				server.connections().get(0).getReadTimeout());
+	}
+
+	@Test
+	public void aPictureThatOnlyDripsEnds() throws Exception {
+		endsAtTheLimit(e -> {
+			e.sendResponseHeaders(200, 8 << 20);
+			while (true) {
+				e.getResponseBody().write(1);
+				Thread.yield();
+			}
+		});
+	}
+
+	@Test
+	public void aPictureWhoseServerNeverAnswersEnds() throws Exception {
+		CountDownLatch never = new CountDownLatch(1);
+		endsAtTheLimit(TestServer.after(never, new CountDownLatch(1), e -> {
+		}));
+		never.countDown();
+	}
+
+	@Test
+	public void anAnswerBelowTheRootKeepsItsLimits() throws Exception {
+		server.on("/a.test/x", "1");
+		new Site(URI.create("https://a.test/"), null, null, server.opener(),
+				(ms, run) -> {
+					assertEquals(Site.TIMEOUT_MS, ms);
+					return () -> {
+					};
+				}).answer(URI.create("https://a.test/x"), 9);
+		assertEquals(Site.TIMEOUT_MS,
+				server.connections().get(0).getReadTimeout());
+	}
+
 	/** An alarm that goes off when the test says so. */
 	private static final class Alarm implements Site.Alarm {
 		final LinkedBlockingQueue<Runnable> set = new LinkedBlockingQueue<>();

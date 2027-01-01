@@ -1155,6 +1155,7 @@
 	<string name="markdown_cut">仅显示前 64 KB。</string>
 	<string name="markdown_empty">此文件为空。</string>
 	<string name="markdown_picture">图片</string>
+	<string name="markdown_picture_unknown">此图片无法在这里显示</string>
 	<string name="markdown_show_rendered">显示排版效果</string>
 	<string name="markdown_show_text">显示文本</string>
 	<string name="share_missing">不带缺失的内容分享吗？</string>
