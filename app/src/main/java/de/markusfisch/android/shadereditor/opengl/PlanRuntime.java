@@ -2424,9 +2424,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	// Whether what it draws is made of nothing but the frame's numbers and
 	// its past: not of pages from the storage, nor of turns that the GPU
-	// tells some frames late.
+	// tells some frames late, nor of tiles, which a state has all drawn.
 	boolean canDrawAgain() {
-		return window == null && turnCounts.isEmpty();
+		return window == null && turnCounts.isEmpty() &&
+				Arrays.equals(masks, new Object[masks.length]);
 	}
 
 	// GL thread, before the first frame of a play: that draws each pass, but

@@ -474,6 +474,27 @@ public class PlayedTest extends StateFixture {
 		}
 	}
 
+	// The tiles that are quiet would all be drawn in the film's first picture.
+	@Test
+	public void aPassInTilesIsNotPlayed() {
+		engine = engine();
+		show(prepare("main.frag", lines("#version 300 es",
+						"#pragma se input \"sim.frag\"",
+						"uniform sampler2D sim;", "out vec4 color;",
+						"void main() { color = texelFetch(sim, ivec2(0), 0); }"),
+				"busy.frag", lines("#version 300 es",
+						"#pragma se pass size=2x1", "out vec4 color;",
+						"uniform float time;",
+						"void main() { color = vec4(time); }"),
+				"sim.frag", lines("#version 300 es",
+						"#pragma se pass where=\"busy.frag\"",
+						"#pragma se input self frame=previous",
+						"uniform sampler2D self;", "out vec4 color;",
+						"void main() { color = " +
+								"texelFetch(self, ivec2(0), 0) + 1.; }")), 3);
+		assertNull(engine.play(longest));
+	}
+
 	// What comes late, or hangs on what the GPU said some frames before, is
 	// not the same a second time.
 	@Test

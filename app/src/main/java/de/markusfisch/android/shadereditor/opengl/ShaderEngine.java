@@ -783,7 +783,7 @@ public final class ShaderEngine {
 	 * GL thread. Writes down what the shader is, then draws a frame, and from
 	 * that on each and what comes in, for at most nanos, until stopPlaying().
 	 * Null where it cannot be drawn again: nothing plays, it reads the camera,
-	 * has world= or count=, or its past cannot be copied.
+	 * has world=, count= or where=, or its past cannot be copied.
 	 */
 	@Nullable
 	public Played play(long nanos) {
