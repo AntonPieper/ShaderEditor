@@ -146,6 +146,8 @@ final class PassGraph {
 	final List<Control> controls = new ArrayList<>();
 	/** The running shader's pass. */
 	final Node entry;
+	// The same while it is being read, where there is no entry yet.
+	private final ProjectPath running;
 	/** The pass that is a window in a world, or null, and the world's step. */
 	Node world;
 	int step;
@@ -168,6 +170,7 @@ final class PassGraph {
 		this.files = files;
 		this.limits = limits;
 		this.builtins = builtins;
+		running = entry;
 		this.entry = node(entry, false);
 	}
 
@@ -571,13 +574,16 @@ final class PassGraph {
 		}
 		List<PassOutputs.Output> outputs = busy.source.outputs();
 		int location = PassOutputs.above(outputs, 0);
+		// One number for all of the running picture leaves out its frame.
+		boolean runs = node.file.equals(running);
+		boolean due = runs && isPixel(busy, "uint");
 		if (location < 0) {
 			error(said.file(), said.line(), Said.of(Said.Kind.TILES_OUTPUTS,
 					file.toString(), PassOutputs.list(outputs)));
-		} else if (node.vertex != null) {
+		} else if (node.vertex != null && !due) {
 			error(said.file(), said.line(), Said.of(Said.Kind.TILES_VERTEX,
 					node.vertexFile.getFileName()));
-		} else if (node != entry && node.fps() > 0 &&
+		} else if (!runs && node.fps() > 0 &&
 				node.fps() != busy.fps()) {
 			// What it marks between two draws of node nobody would see.
 			error(said.file(), said.line(), Said.of(Said.Kind.TILES_FPS,
@@ -585,7 +591,7 @@ final class PassGraph {
 		}
 		location = Math.max(0, location);
 		node.inputs.add(new Edge(new HostDirective.Input(said.file(),
-				said.line(), HostDirective.TILES,
+				said.line(), due ? HostDirective.DUE : HostDirective.TILES,
 				busy.source.format(location).whole ? TextureKind.WHOLE
 						: TextureKind.FLAT, file, null, null, null, null,
 				null, null), busy, location));

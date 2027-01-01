@@ -109,6 +109,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@NonNull
 	private final TurnCount[] counts;
 	private final List<TurnCount> turnCounts = new ArrayList<>();
+	// Null where every frame of the running picture is drawn.
+	@Nullable
+	private final DueFrame due;
+	// Which passes of the frame are being drawn.
+	private int part = ALL;
+	private static final int ALL = 0;
+	private static final int FIRST = 1;
+	private static final int REST = 2;
 	// When what the passes drawn in the frames read changes.
 	private final EnumSet<Change> changes = EnumSet.noneOf(Change.class);
 	// By pass: whether it draws the same picture in every frame, as it
@@ -323,6 +331,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			until[i] = still[i] || rest != null && rest.keeps(i) ? null
 					: schedule.until(i);
 		}
+		due = glesVersion < 3 ? null : DueFrame.of(device, plan, schedule);
 		int output = plan.output();
 		var heard = plan.sound() != null ? plan.sound().reads()
 				: List.<RenderPlan.Drawn>of();
@@ -1695,7 +1704,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 				pipeline.showsAsDrawn() && shown == plan.output() &&
 				output.size().width() == frame.surfaceWidth &&
 				output.size().height() == frame.surfaceHeight;
+		part = due != null && due.hasBegun() ? REST : ALL;
 		drawPasses(pipeline, builtins, frame, how == Playback.Draw.AGAIN);
+		if (due != null) {
+			due.drew(how == Playback.Draw.FRAME ? dueNumber() : null);
+		}
+		part = ALL;
 		// Before the screen is drawn into: a tiler would load it again.
 		owes = !handOn(false);
 		var picture = output.drawn(0);
@@ -1722,6 +1736,56 @@ final class PlanRuntime implements ShaderSwap.Build {
 		drawn = true;
 		stillDrawn = true;
 		swapFrame();
+	}
+
+	// GL thread, after a frame. Whether the next may be left out.
+	boolean mayLeaveOut() {
+		return due != null && due.isQuiet() && !needsFrame() && window == null;
+	}
+
+	// GL thread, in place of draw(). Draws what goes on in every frame and
+	// whether the running picture is due in this one: then draw() draws the
+	// rest of it, with the same frame. Else it is over.
+	boolean begin(@NonNull ActiveBuiltins builtins,
+			@NonNull FrameInputs frame) {
+		part = FIRST;
+		onScreen = false;
+		drawPasses(null, builtins, frame, false);
+		part = ALL;
+		if (due.isDue(dueNumber())) {
+			return true;
+		}
+		for (int pass : schedule.frame) {
+			if (due.isFirst(pass)) {
+				targets[pass].swap();
+				continue;
+			}
+			if (clocks[pass] != null) {
+				// Its time goes on, and it is drawn once the picture is.
+				clocks[pass].advance(frame, 0);
+			}
+			if (rest != null) {
+				rest.lost(pass);
+			}
+		}
+		return false;
+	}
+
+	// GL thread. Another frame comes in place of the one begun.
+	void endBegun() {
+		if (due != null && due.hasBegun()) {
+			due.drew(null);
+			for (int pass : schedule.frame) {
+				if (due.isFirst(pass)) {
+					targets[pass].swap();
+				}
+			}
+		}
+	}
+
+	@NonNull
+	private GlTexture2D dueNumber() {
+		return targets[due.pass].drawn(due.output);
 	}
 
 	// GL thread. The next frames are timed by timer, by none with null.
@@ -1811,6 +1875,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 			@NonNull FrameInputs frame,
 			boolean again) {
 		drawnAgain = again;
+		if (part == REST) {
+			drawTurns(builtins, frame, false, false);
+			endPasses(builtins, frame);
+			return;
+		}
 		boolean redraws = again && drawn && !reset;
 		if (redraws) {
 			swapFrame();
@@ -1863,6 +1932,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 			rest.decide();
 		}
 		countTurns(redraws);
+		drawTurns(builtins, frame, again, redraws);
+		if (part == ALL) {
+			endPasses(builtins, frame);
+		}
+	}
+
+	private void drawTurns(
+			@NonNull ActiveBuiltins builtins,
+			@NonNull FrameInputs frame,
+			boolean again,
+			boolean redraws) {
 		var order = schedule.frame;
 		for (int from = 0, to; from < order.length; from = to) {
 			// The files of a loop are side by side; any other is alone.
@@ -1871,11 +1951,20 @@ final class PlanRuntime implements ShaderSwap.Build {
 					plan.passes().get(order[to])); ) {
 				++to;
 			}
+			if (part != ALL && due.isFirst(order[from]) != (part == FIRST)) {
+				continue;
+			}
 			var count = counts[order[from]];
 			drawTurns(Arrays.copyOfRange(order, from, to), count != null
 							? count.turns() : first.turns(),
 					builtins, frame, again, redraws);
 		}
+	}
+
+	// After the last pass of a frame.
+	private void endPasses(
+			@NonNull ActiveBuiltins builtins,
+			@NonNull FrameInputs frame) {
 		holds |= passFrame.listed;
 		for (var count : turnCounts) {
 			count.look(targets[count.loop.count()].drawn(
@@ -2738,6 +2827,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (var count : turnCounts) {
 			count.release();
 		}
+		if (due != null) {
+			due.release();
+		}
 		if (camera != null) {
 			device.deleteTexture(camera.texture());
 		}
@@ -2779,6 +2871,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		for (var count : turnCounts) {
 			count.discard();
+		}
+		if (due != null) {
+			due.discard();
 		}
 		if (camera != null) {
 			camera.texture().invalidate();

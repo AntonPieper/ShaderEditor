@@ -163,7 +163,16 @@ public class ShaderView extends GLSurfaceView {
 	// rests goes on when the next frame is due.
 	private final Choreographer.FrameCallback pace = frameTimeNanos -> {
 		if (pacing) {
-			requestRender();
+			if (engine.mayLeaveOut()) {
+				// Without a swap, where the picture is not drawn.
+				queueEvent(() -> {
+					if (engine.isDue()) {
+						requestRender();
+					}
+				});
+			} else {
+				requestRender();
+			}
 			due = Pace.next(due, frameTimeNanos, limit());
 			if (rests) {
 				pacing = false;

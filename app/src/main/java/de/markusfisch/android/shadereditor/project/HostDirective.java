@@ -45,6 +45,8 @@ public record HostDirective(
 	static final String TURNS_KEY = "turns";
 	/** The uniform in which a pass reads what where= names. */
 	public static final String TILES = "se_tiles";
+	// The running picture's where= of one whole number: whether it is drawn.
+	public static final String DUE = "se_due";
 	// The sources a word names.
 	/** The pass itself: what its own runs drew. */
 	public static final String SELF = "self";

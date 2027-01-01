@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.Arrays;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
@@ -296,6 +297,11 @@ final class PassSchedule {
 			if (pass.isCounted()) {
 				// Read after the frame.
 				until[pass.loop().count()] = null;
+			}
+			for (var input : pass.inputs()) {
+				if (HostDirective.DUE.equals(input.uniform())) {
+					until[input.source().pass()] = null;
+				}
 			}
 		}
 		for (var read : ofSound(plan)) {

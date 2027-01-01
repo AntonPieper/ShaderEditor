@@ -240,6 +240,12 @@ public final class ShaderEngine {
 		void onFrameDue(long at);
 	}
 
+	// Whether frames may be left out, and the frame that isDue() began.
+	private volatile boolean mayLeaveOut;
+	@Nullable
+	private PlanRuntime begun;
+	private FrameInputs begunFrame;
+
 	private record Reported(@NonNull ShaderSwap.Revision<Offer> revision,
 			@NonNull List<ProjectDiagnostic> diagnostics) {
 	}
@@ -1084,6 +1090,8 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void onSurfaceChanged(int width, int height) {
+		// The new surface has no picture yet.
+		mayLeaveOut = false;
 		// It draws again: what was taken before is of an older frame.
 		took = false;
 		captured = null;
@@ -1193,6 +1201,44 @@ public final class ShaderEngine {
 		report(shaders.currentRevision(), lost);
 		endCurrentWithoutTargets();
 		return true;
+	}
+
+	/** Any thread. Whether {@link #isDue()} may say no to a frame. */
+	public boolean mayLeaveOut() {
+		return mayLeaveOut;
+	}
+
+	/**
+	 * GL thread, in place of {@link #drawFrame()} and without its swap, while
+	 * {@link #mayLeaveOut()}: whether the next frame is to be drawn. What
+	 * goes on by itself is drawn here, and drawFrame() draws the rest.
+	 */
+	public boolean isDue() {
+		var build = shaders.current();
+		if (!mayLeaveOut || begun != null || build == null || paused ||
+				!canLeaveOut(build)) {
+			return true;
+		}
+		long now = host.nanoTime();
+		var frame = inputs.capture(Playback.Draw.FRAME, now, fTimeMax);
+		frame.soundPosition = sound.heard(Playback.Draw.FRAME,
+				soundSeconds(frame));
+		sources.update(now);
+		build.drawSame(false);
+		if (build.begin(Objects.requireNonNull(activeBuiltins), frame)) {
+			begun = build;
+			begunFrame = frame;
+			return true;
+		}
+		return false;
+	}
+
+	private boolean canLeaveOut(@NonNull PlanRuntime build) {
+		return build.mayLeaveOut() && shaders.next() == null &&
+				shaders.requested() == framed && watching.get() == null &&
+				speed == pacedSpeed && !look.isBusy() && !hidden &&
+				!restartAsked.get() && !againAsked.get() &&
+				!paceChanged.get();
 	}
 
 	private void drawNextFrame() {
@@ -1424,10 +1470,17 @@ public final class ShaderEngine {
 			watch(build, now, pauseChanged);
 			return;
 		}
-		var frame = inputs.capture(draw, now, fTimeMax);
-		frame.soundPosition = sound.heard(draw, soundSeconds(frame));
-		// Once for every program the frame draws.
-		sources.update(now);
+		var frame = begunFrame;
+		if (begun == null || begun != build || draw != Playback.Draw.FRAME) {
+			if (begun != null) {
+				begun.endBegun();
+			}
+			frame = inputs.capture(draw, now, fTimeMax);
+			frame.soundPosition = sound.heard(draw, soundSeconds(frame));
+			// Once for every program the frame draws.
+			sources.update(now);
+		}
+		begun = null;
 		// Not where something was asked for until here, which this frame may
 		// have; nor is the next, which may have it first.
 		build.drawSame(this.asks.get() == asksSeen && now < sameUntil);
@@ -1448,6 +1501,7 @@ public final class ShaderEngine {
 		}
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
+		mayLeaveOut = canLeaveOut(build);
 		build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),
 				lookView);
 		// The touch of this very frame, or one posted since, may have
@@ -2668,6 +2722,8 @@ public final class ShaderEngine {
 	// After the GL thread ended, on the host's thread: passes() is empty
 	// without a call, as the listener is called on the GL thread only.
 	private void discardContextResources() {
+		mayLeaveOut = false;
+		begun = null;
 		clearConfiguration();
 		passes = RunningPasses.NONE;
 		if (making != null) {
