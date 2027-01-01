@@ -2739,7 +2739,7 @@ public final class PassesSheet {
 		boolean placed = placeTime(size, time, sized, goesBelow);
 		int width = ((Costs) column.getTag()).width();
 		boolean join = goesBelow && width > 0 &&
-				width <= column.getMeasuredWidth();
+				width <= column.getMeasuredWidth() - column.getPaddingStart();
 		if (join != isJoined(column)) {
 			sayCosts(column, join);
 			placed = true;

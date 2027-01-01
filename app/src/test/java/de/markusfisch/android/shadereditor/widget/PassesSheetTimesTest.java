@@ -67,6 +67,7 @@ public class PassesSheetTimesTest {
 	private List<OpenProject.Used> reads = List.of();
 	private final List<PassFacts> facts = new ArrayList<>();
 	private boolean writable = true;
+	private boolean adds;
 	// A first frame nothing reads is not drawn and has no tap.
 	private String undrawn = "";
 
@@ -150,6 +151,66 @@ public class PassesSheetTimesTest {
 	@Config(qualifiers = "de-w360dp-h808dp", fontScale = 2f, sdk = 35)
 	public void noRowJumpsInTheLargestTextUpright() {
 		assertNoRowJumps();
+	}
+
+	@Test
+	@Config(qualifiers = "de-w360dp-h808dp", sdk = {23, 35})
+	public void noActionOfARowIsCut() {
+		assertNoActionIsCut();
+	}
+
+	@Test
+	@Config(qualifiers = "de-w360dp-h808dp", fontScale = 1.3f, sdk = 35)
+	public void noActionOfARowIsCutInLargerText() {
+		assertNoActionIsCut();
+	}
+
+	@Test
+	@Config(qualifiers = "ar-ldrtl-w360dp-h808dp", fontScale = 1.3f, sdk = 35)
+	public void noActionOfARowIsCutFromRightToLeft() {
+		assertNoActionIsCut();
+	}
+
+	// Fit stands first in a line there, and its outline is its left edge.
+	private void assertNoActionIsCut() {
+		adds = true;
+		open("seed.frag", "ink.frag", "main.frag");
+		facts.set(1, new PassFacts(path("ink.frag"), true, List.of(), 64, 64,
+				HostDirective.Format.RGBA16F, 32, null, new float[4],
+				new float[]{3.97f, 1, 1, 1}, false, 0));
+		tell(PassMemory.NONE);
+		row(1).performClick();
+		ShadowLooper.idleMainLooper();
+		layout();
+		ViewGroup actions = row(1).findViewById(R.id.pass_actions);
+		for (int id : new int[]{R.id.pass_open, R.id.pass_add_input,
+				R.id.pass_fit}) {
+			View action = actions.findViewById(id);
+			assertTrue(action.isShown());
+			int left = 0;
+			for (View v = action; v != row(1); v = (View) v.getParent()) {
+				left += v.getLeft();
+				ViewGroup in = (ViewGroup) v.getParent();
+				int start = in.getClipToPadding() ? in.getPaddingLeft() : 0;
+				int end = in.getWidth() - (in.getClipToPadding()
+						? in.getPaddingRight() : 0);
+				assertTrue(action + " in " + in, left >= start &&
+						left + action.getWidth() <= end);
+			}
+		}
+		// The words still stand under the name.
+		TextView open = actions.findViewById(R.id.pass_open);
+		TextView name = row(1).findViewById(R.id.pass_name);
+		int[] a = new int[2];
+		int[] b = new int[2];
+		open.getLocationInWindow(a);
+		name.getLocationInWindow(b);
+		boolean mirrored = open.getLayoutDirection() ==
+				View.LAYOUT_DIRECTION_RTL;
+		assertEquals(mirrored ? b[0] + name.getWidth()
+						: b[0], mirrored
+						? a[0] + open.getWidth() - open.getPaddingRight()
+						: a[0] + open.getPaddingLeft(), 1);
 	}
 
 	private void assertNoRowJumps() {
@@ -764,6 +825,7 @@ public class PassesSheetTimesTest {
 			case "getFrameRateLimit" -> limit;
 			case "reads" -> reads;
 			case "canResize" -> writable;
+			case "canAddInput", "canAddPass" -> adds;
 			default -> result == boolean.class ? (Object) false
 					: result == int.class ? (Object) 0
 					: result == float.class ? (Object) 1f : null;

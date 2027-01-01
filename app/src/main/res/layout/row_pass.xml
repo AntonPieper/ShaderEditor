@@ -33,9 +33,12 @@
 		android:id="@+id/pass_column"
 		android:layout_width="0dp"
 		android:layout_height="wrap_content"
-		android:layout_marginStart="16dp"
+		android:layout_marginStart="4dp"
 		android:layout_weight="1"
-		android:orientation="vertical">
+		android:clipToPadding="false"
+		android:orientation="vertical"
+		android:paddingStart="12dp"
+		android:paddingEnd="0dp">
 
 		<!-- The name and its second line, centred in 44 dp, level with the
 			size and the running mark; what the row grows by lies below, the
@@ -160,7 +163,9 @@
 			android:orientation="vertical"
 			android:visibility="gone" />
 
-		<!-- Wraps at the largest text, as the quality chips do. -->
+		<!-- Wraps at the largest text, as the quality chips do. It starts in
+			the padding of the column, so that words stand under the name:
+			outside the column its first button of a line would be cut. -->
 		<com.google.android.material.chip.ChipGroup
 			android:id="@+id/pass_actions"
 			android:layout_width="wrap_content"
