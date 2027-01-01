@@ -16,6 +16,8 @@ public final class ListWords {
 	/** What the cameras measured with each picture. */
 	public static final List<String> CAMERAS = List.of(
 			"cameraBackExposures", "cameraFrontExposures");
+	/** What goes into or out of the battery. */
+	public static final String BATTERY = "batteryReadings";
 	/** Which sensors there are; a host knows what each is to its device. */
 	public static final List<String> SENSORS = List.of("accelerometerReadings",
 			"gyroscopeReadings", "gyroscopeUncalibratedReadings", "magneticReadings",
@@ -34,6 +36,7 @@ public final class ListWords {
 		lists.addAll(SENSORS);
 		lists.add(NOTIFICATIONS);
 		lists.addAll(CAMERAS);
+		lists.add(BATTERY);
 		LISTS = List.copyOf(lists);
 	}
 
