@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
 import java.util.List;
@@ -22,7 +23,8 @@ public final class Played {
 	// The picture it begins behind, by both clocks.
 	private volatile long from;
 	private volatile long millis;
-	Consumer<ShaderEngine> shader;
+	@Nullable
+	volatile Consumer<ShaderEngine> shader;
 
 	Played(@NonNull EngineHost host, long nanos) {
 		this.host = host;
@@ -67,6 +69,12 @@ public final class Played {
 	/** Any thread. Ends it: how many pictures of so many a second it has. */
 	public int pictures(int fps) {
 		return (int) ((log.end() - from) * fps / 1000000000L);
+	}
+
+	/** Any thread, also while it is drawn: nothing of it is left. */
+	public void forget() {
+		shader = null;
+		log.forget();
 	}
 
 	// The first picture follows the one it begins behind.

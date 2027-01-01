@@ -2,6 +2,8 @@ package de.markusfisch.android.shadereditor.hardware;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
+import androidx.core.util.Supplier;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,14 +13,6 @@ import java.util.Map;
 // What fingers, sensors and the microphone said for a while, each thing with
 // when it came, to be heard again. In memory alone. Any thread.
 public final class InputLog {
-	public interface Clock {
-		long nanoTime();
-	}
-
-	public interface To {
-		void hear(@NonNull Object said);
-	}
-
 	private record Row(long at, @NonNull Object said) {
 	}
 
@@ -27,22 +21,30 @@ public final class InputLog {
 	}
 
 	private final Map<Object, Channel> channels = new HashMap<>();
-	private final Clock clock;
+	private final Supplier<Long> clock;
 	private long until;
 
 	// Nothing that comes after until is in it.
-	public InputLog(@NonNull Clock clock, long until) {
+	public InputLog(@NonNull Supplier<Long> clock, long until) {
 		this.clock = clock;
 		this.until = until;
 	}
 
 	// Returns when it ended, now or before.
 	public synchronized long end() {
-		return until = Math.min(until, clock.nanoTime());
+		return until = Math.min(until, clock.get());
+	}
+
+	// Nothing of it is left, also where it is being heard, and nothing comes.
+	public synchronized void forget() {
+		for (var channel : channels.values()) {
+			channel.rows.clear();
+		}
+		channels.clear();
 	}
 
 	long now() {
-		return clock.nanoTime();
+		return clock.get();
 	}
 
 	// state: what was so before, if anything.
@@ -60,26 +62,29 @@ public final class InputLog {
 			long at, @NonNull Object said) {
 		var channel = channels.get(key);
 		if (channel != null && channel.from == from &&
-				clock.nanoTime() <= until) {
+				clock.get() <= until) {
 			channel.rows.add(new Row(at, said));
 		}
 	}
 
-	// Once through it.
+	// Once through it, under the lock of the log.
 	public final class Replay {
-		private final Map<To, Channel> heard = new HashMap<>();
-		private final Map<To, Integer> next = new HashMap<>();
+		private final Map<Consumer<Object>, Channel> heard = new HashMap<>();
+		private final Map<Consumer<Object>, Integer> next = new HashMap<>();
 		private long until = Long.MIN_VALUE;
 
 		// It hears what was so before at once. False where none was written.
-		public synchronized boolean give(@NonNull Object key, @NonNull To to) {
-			var channel = channels.get(key);
-			if (channel != null) {
-				heard.put(to, channel);
-				next.put(to, 0);
-				go(to, channel.rows);
+		public boolean give(@NonNull Object key,
+				@NonNull Consumer<Object> to) {
+			synchronized (InputLog.this) {
+				var channel = channels.get(key);
+				if (channel != null) {
+					heard.put(to, channel);
+					next.put(to, 0);
+					go(to, channel.rows);
+				}
+				return channel != null;
 			}
-			return channel != null;
 		}
 
 		public boolean give(@NonNull AbstractListener to, int type,
@@ -88,17 +93,19 @@ public final class InputLog {
 		}
 
 		// All hear what came until then, before this returns.
-		public synchronized void goTo(long until) {
-			this.until = until;
-			for (var each : heard.entrySet()) {
-				go(each.getKey(), each.getValue().rows);
+		public void goTo(long until) {
+			synchronized (InputLog.this) {
+				this.until = until;
+				for (var each : heard.entrySet()) {
+					go(each.getKey(), each.getValue().rows);
+				}
 			}
 		}
 
-		private void go(To to, List<Row> rows) {
+		private void go(Consumer<Object> to, List<Row> rows) {
 			int i = next.get(to);
 			while (i < rows.size() && rows.get(i).at <= until) {
-				to.hear(rows.get(i++).said);
+				to.accept(rows.get(i++).said);
 			}
 			next.put(to, i);
 		}

@@ -149,7 +149,11 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 		engine.setAudible(true);
 		if (played != null) {
 			replay.give(Touch.class, said -> engine.pointer((Touch) said));
-			played.shader.accept(engine);
+			var shader = played.shader;
+			if (shader == null) {
+				return End.ENDED;
+			}
+			shader.accept(engine);
 		}
 		for (int i = 0; i < count; ++i) {
 			goTo(i);
@@ -173,6 +177,10 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 		goTo(count);
 		boolean sounds = engine.awaitSound();
 		return over ? End.ENDED : sounds ? End.WHOLE : End.BROKEN;
+	}
+
+	public int fps() {
+		return fps;
 	}
 
 	/** Any thread. It stops before its next picture. */
@@ -355,6 +363,12 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 	@Override
 	public MicInputListener.Opener microphone() {
 		return host.microphone();
+	}
+
+	@NonNull
+	@Override
+	public MicInputListener.Opener playback() {
+		return host.playback();
 	}
 
 	@Override

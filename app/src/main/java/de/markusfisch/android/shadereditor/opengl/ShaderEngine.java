@@ -785,7 +785,8 @@ public final class ShaderEngine {
 	 */
 	@Nullable
 	public Played play(long nanos) {
-		if (paused || hidden || sources.get(CameraSource.KEY) != null) {
+		if (paused || hidden || shaders.current() == null ||
+				sources.get(CameraSource.KEY) != null) {
 			return null;
 		}
 		var played = new Played(host, nanos);

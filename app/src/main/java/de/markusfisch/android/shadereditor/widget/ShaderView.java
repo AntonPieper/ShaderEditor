@@ -45,6 +45,7 @@ import de.markusfisch.android.shadereditor.opengl.ExactRun;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.Pace;
 import de.markusfisch.android.shadereditor.opengl.PassValues;
+import de.markusfisch.android.shadereditor.opengl.Played;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.ValueAsk;
 import de.markusfisch.android.shadereditor.opengl.Touch;
@@ -164,6 +165,8 @@ public class ShaderView extends GLSurfaceView {
 	// The one drawn picture by picture, for which the view is paused.
 	@Nullable
 	private ExactRun exact;
+	// What is played for a film, once the GL thread began to write it down.
+	private final AtomicReference<Played> played = new AtomicReference<>();
 	private final EdgeHold edge = new EdgeHold();
 	private final Runnable edgeTimeUp =
 			() -> handOn(edge.timeUp());
@@ -309,6 +312,7 @@ public class ShaderView extends GLSurfaceView {
 	private void pause() {
 		endWarmUp();
 		endFilm();
+		dropPlay();
 		// Queued events run before the GL thread pauses, while the last
 		// frame is still there.
 		queueEvent(engine::answerThumbnails);
@@ -330,6 +334,7 @@ public class ShaderView extends GLSurfaceView {
 	@Override
 	public void surfaceDestroyed(SurfaceHolder holder) {
 		endFilm();
+		dropPlay();
 		keepState();
 		surface = false;
 		super.surfaceDestroyed(holder);
@@ -340,6 +345,7 @@ public class ShaderView extends GLSurfaceView {
 			int h) {
 		if (w != filmWidth || h != filmHeight) {
 			endFilm();
+			dropPlay();
 		}
 		super.surfaceChanged(holder, format, w, h);
 	}
@@ -426,8 +432,69 @@ public class ShaderView extends GLSurfaceView {
 			@NonNull ExactFilm.Shot shot,
 			@NonNull ExactFilm.Listener listener) {
 		var shader = engine.again();
+		return shader != null && film(name, new ExactRun(host, shot.start(),
+				shot.fps(), shot.day()), shot.seconds() * shot.fps(), shader,
+				() -> {
+				}, listener);
+	}
+
+	/**
+	 * Write down what comes in from now on, for at most so many seconds, for
+	 * startPlayedFilm(). It is in memory alone, and gone once the view pauses
+	 * or its picture gets another size. begun hears on the main thread
+	 * whether that can be, see ShaderEngine.play().
+	 */
+	public void startPlay(int seconds, @NonNull Consumer<Boolean> begun) {
+		filmWidth = getWidth();
+		filmHeight = getHeight();
+		var engine = this.engine;
+		boolean runs = surface && resumed;
+		queueEvent(() -> {
+			var its = runs ? engine.play(seconds * 1000000000L) : null;
+			played.set(its);
+			main.post(() -> begun.accept(its != null));
+		});
+	}
+
+	/** Forget what was played, and write down no more. */
+	public void dropPlay() {
+		engine.stopPlaying();
+		// Behind one that only begins.
+		queueEvent(() -> {
+			var its = played.getAndSet(null);
+			if (its != null) {
+				its.forget();
+			}
+		});
+	}
+
+	/**
+	 * End what is played and film it picture by picture, fps a second, as
+	 * startExactFilm() does. It is forgotten however that ends.
+	 */
+	public boolean startPlayedFilm(@NonNull String name, int fps,
+			@NonNull ExactFilm.Listener listener) {
+		engine.stopPlaying();
+		var its = played.getAndSet(null);
+		if (its == null) {
+			return false;
+		}
+		int all = its.pictures(fps);
+		if (all > 0 && film(name, new ExactRun(host, its, fps), all,
+				engine -> {
+				}, its::forget, listener)) {
+			return true;
+		}
+		its.forget();
+		return false;
+	}
+
+	// over: run as the film is whole or given up, not where this is false.
+	private boolean film(@NonNull String name, @NonNull ExactRun run, int all,
+			@NonNull Consumer<ShaderEngine> shader, @NonNull Runnable over,
+			@NonNull ExactFilm.Listener listener) {
 		if (film != null || exact != null || !surface || !resumed ||
-				shader == null || engine.glesVersion() < 3) {
+				engine.glesVersion() < 3) {
 			return false;
 		}
 		boolean audible = engine.isAudible();
@@ -437,7 +504,7 @@ public class ShaderView extends GLSurfaceView {
 		pause();
 		letGo();
 		var its = new ExactRun[1];
-		exact = its[0] = ExactFilm.start(host, name, shot, getWidth(),
+		exact = its[0] = ExactFilm.start(host, name, run, all, getWidth(),
 				getHeight(), rate, shader,
 				new ExactFilm.Listener() {
 			@Override
@@ -453,6 +520,7 @@ public class ShaderView extends GLSurfaceView {
 			@Override
 			public void onEnded(@Nullable File film,
 					@Nullable Film.Problem problem) {
+				over.run();
 				if (exact == its[0]) {
 					exact = null;
 					goOn(audible);

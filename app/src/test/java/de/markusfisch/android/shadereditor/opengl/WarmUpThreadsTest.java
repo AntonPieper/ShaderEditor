@@ -4,12 +4,14 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.graphics.SurfaceTexture;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
+import android.media.MediaFormat;
 import android.os.Looper;
 import android.view.SurfaceHolder;
 
@@ -24,15 +26,21 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.annotation.RealObject;
+import org.robolectric.shadows.MediaCodecInfoBuilder;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.microedition.khronos.egl.EGL10;
 import javax.microedition.khronos.egl.EGL11;
@@ -84,10 +92,11 @@ public class WarmUpThreadsTest {
 		}
 	}
 
-	// A device without any, which notes when a film asks for one.
+	// A device with these alone, which notes when a film asks for one.
 	@Implements(MediaCodecList.class)
 	public static class Encoders {
 		static volatile Runnable onAsked;
+		static volatile MediaCodecInfo[] all = {};
 
 		@Implementation
 		protected void __constructor__(int kind) {
@@ -96,7 +105,7 @@ public class WarmUpThreadsTest {
 		@Implementation
 		protected MediaCodecInfo[] getCodecInfos() {
 			onAsked.run();
-			return new MediaCodecInfo[0];
+			return all;
 		}
 	}
 
@@ -245,6 +254,7 @@ public class WarmUpThreadsTest {
 
 	@After
 	public void end() {
+		Encoders.all = new MediaCodecInfo[0];
 		if (gpu.compiling != null) {
 			gpu.compiling.countDown();
 		}
@@ -332,6 +342,142 @@ public class WarmUpThreadsTest {
 		assertTrue(kept.get());
 		assertTrue(engine.isAudible());
 		draws();
+	}
+
+	private static final class Ended implements ExactFilm.Listener {
+		int times;
+		File film;
+		Film.Problem problem;
+
+		@Override
+		public void onPicture(int drawn, int all) {
+		}
+
+		@Override
+		public void onBegun() {
+		}
+
+		@Override
+		public void onEnded(File film, Film.Problem problem) {
+			++times;
+			this.film = film;
+			this.problem = problem;
+		}
+	}
+
+	// Plays for a moment, with a finger down.
+	private Played played() {
+		var begun = new ArrayList<Boolean>();
+		view.startPlay(60, begun::add);
+		onMain("the play begins", () -> !begun.isEmpty());
+		assertEquals(List.of(true), begun);
+		Played played = ReflectionHelpers.<AtomicReference<Played>>getField(
+				view, "played").get();
+		engine.pointer(new Touch(Touch.DOWN, new float[]{1, 1, 0}, 1, null,
+				List.of()));
+		onMain("the play has a picture", () -> played.pictures(1000) > 0);
+		assertFalse(isForgotten(played));
+		return played;
+	}
+
+	private void onMain(String what, Now done) {
+		until(what, () -> {
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			return done.is();
+		});
+	}
+
+	private static boolean isForgotten(Played played) {
+		return played.shader == null && ReflectionHelpers.<Map<?, ?>>getField(
+				played.log, "channels").isEmpty();
+	}
+
+	private void plays() {
+		surface();
+		set("");
+		view.onResume();
+		draws();
+	}
+
+	@Test
+	public void whatIsPlayedIsForgottenWhereNoFilmFollows() {
+		plays();
+		for (Runnable end : List.<Runnable>of(view::dropPlay,
+				() -> view.surfaceChanged(holder, 1, 4, 8),
+				() -> view.surfaceDestroyed(holder), view::onPause)) {
+			view.onPause();
+			surface();
+			view.onResume();
+			draws();
+			var played = played();
+			end.run();
+			until("it is forgotten", () -> isForgotten(played));
+			assertFalse(view.startPlayedFilm("film", 30, new Ended()));
+		}
+	}
+
+	@Test
+	public void withoutAnEncoderThePlayIsForgottenAndTheViewGoesOn() {
+		plays();
+		Encoders.onAsked = () -> {
+		};
+		var played = played();
+		var ended = new Ended();
+		assertFalse(view.startPlayedFilm("film", 30, ended));
+		assertTrue(isForgotten(played));
+		assertEquals(0, ended.times);
+		draws();
+	}
+
+	// Given up, no place for it, and no context to draw it in. FilmEndsTest
+	// has that each other way to end is said too.
+	@Test
+	public void howeverThePlayedFilmEndsThePlayIsForgotten()
+			throws IOException {
+		plays();
+		Encoders.onAsked = () -> {
+		};
+		Encoders.all = new MediaCodecInfo[]{avc()};
+		var films = new File(RuntimeEnvironment.getApplication()
+				.getFilesDir(), "film");
+		for (var why : new Film.Problem[]{null, Film.Problem.SPACE,
+				Film.Problem.SHADER}) {
+			var played = played();
+			var ended = new Ended();
+			if (why == Film.Problem.SPACE) {
+				// Nothing can be written below a file.
+				assertTrue(!films.exists() || films.delete());
+				assertTrue(films.createNewFile());
+			}
+			assertTrue(view.startPlayedFilm("film", 30, ended));
+			if (why == null) {
+				view.endExactFilm();
+			}
+			onMain("the film ends", () -> ended.times > 0);
+			if (why == Film.Problem.SPACE) {
+				assertTrue(films.delete());
+			}
+			assertEquals(why, ended.problem);
+			assertNull(ended.film);
+			assertTrue(isForgotten(played));
+			draws();
+			assertEquals(1, ended.times);
+		}
+	}
+
+	private static MediaCodecInfo avc() {
+		var format = MediaFormat.createVideoFormat(
+				MediaFormat.MIMETYPE_VIDEO_AVC, 1920, 1920);
+		return MediaCodecInfoBuilder.newBuilder().setName("avc")
+				.setIsEncoder(true).setCapabilities(MediaCodecInfoBuilder
+						.CodecCapabilitiesBuilder.newBuilder()
+						.setMediaFormat(format).setIsEncoder(true)
+						.setColorFormats(new int[]{MediaCodecInfo
+								.CodecCapabilities.COLOR_FormatSurface})
+						.setProfileLevels(new MediaCodecInfo
+								.CodecProfileLevel[0])
+						.build())
+				.build();
 	}
 
 	// The unseen surface fails once; the seen one is fine.
