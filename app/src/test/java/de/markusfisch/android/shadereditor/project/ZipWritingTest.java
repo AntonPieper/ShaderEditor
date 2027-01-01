@@ -26,6 +26,7 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -45,7 +46,8 @@ public class ZipWritingTest {
 				gl_FragColor = vec4(GLOW * gl_FragCoord.xy / resolution, 0, 1);
 			}
 			""";
-	private static final String NEWER = MAIN.replace("0.5", "0.25");
+	private static final String NEWER = MAIN.replace("0.5", "0.25") +
+			"// newer\n";
 	// Changed, in a new folder, gone with its folder, in another case, kept.
 	private static final String[] ONE = {"main.frag", MAIN, "sky.png", "\0p",
 			"old/gone.glsl", "g\n", "case.glsl", "c\n", "mine.glsl", "m\n",
@@ -53,6 +55,10 @@ public class ZipWritingTest {
 	private static final String[] TWO = {"main.frag", NEWER, "sky.png",
 			"\0longer", "new/one.glsl", "n\n", "Case.glsl", "c\n",
 			"mine.glsl", "m\n", "deleted.glsl", "d\n"};
+	private static final ProjectPath MAIN_FILE = path("One/main.frag");
+	// In the copies, which have the value chosen in their text.
+	private static final String HAD = MAIN.replace("0.5", "0.9");
+	private static final String HAS_NEW = NEWER.replace("0.25", "0.9");
 	private static final long ROOM = 1L << 40;
 
 	/** The process ends here. */
@@ -67,6 +73,10 @@ public class ZipWritingTest {
 	private File dir;
 	private ProjectStore files;
 	private PictureStore store;
+	private File app;
+	private ZipWriting.Wallpapers wallpapers;
+	private final List<Copies.On> told = new ArrayList<>();
+	private Said stays;
 	// Steps until the process ends, none for a negative.
 	private int left = -1;
 	// What the storage refuses to change, or null.
@@ -82,7 +92,30 @@ public class ZipWritingTest {
 		dir = new File(in, "updating");
 		assertTrue(root.isDirectory() || root.mkdirs());
 		files = changing(new DirectoryProjectFiles(root));
-		store = new Library(root, new File(in, "app")).store();
+		app = new File(in, "app");
+		store = new Library(root, app).store();
+		wallpapers = new ZipWriting.Wallpapers() {
+			@Override
+			public WallpaperSnapshots of(Copies.On on) {
+				return on == Copies.On.HOME ? WallpaperSnapshots.of(app)
+						: WallpaperSnapshots.lockScreen(app);
+			}
+
+			@Override
+			public Said install(Copies.On on, ProjectPath file) {
+				return set(on, file);
+			}
+
+			@Override
+			public void changed(Copies.On on) {
+				told.add(on);
+			}
+
+			@Override
+			public void stays(Said why) {
+				stays = why;
+			}
+		};
 		StateFile.stepped = this::step;
 	}
 
@@ -141,6 +174,268 @@ public class ZipWritingTest {
 		assertFalse(dir.exists());
 	}
 
+	// As the app does, with the values chosen.
+	private Said set(Copies.On on, ProjectPath file) {
+		Preparation preparation = Preparation.prepare(
+				new DirectoryProjectFiles(root), file, ProjectLimits.DEFAULT,
+				BuiltinNames.ALL);
+		return wallpapers.of(on).install(preparation, file, 1f, 0, file, null,
+				preparation.plan() == null ? OwnNumbers.NONE
+						: OwnNumbers.of(store, preparation.reading(
+								preparation.files()), file, true, Set.of(),
+								BuiltinNames.ALL));
+	}
+
+	private String shown(Copies.On on) {
+		WallpaperSnapshots.Snapshot is = wallpapers.of(on).current();
+		return is == null ? null : new String(((ProjectFiles.Content) is
+				.files().read(is.entry())).bytes(), StandardCharsets.UTF_8);
+	}
+
+	private ZipWriting withWallpaper(Copies.On... on) throws Exception {
+		for (Copies.On one : on) {
+			assertNull(set(one, MAIN_FILE));
+		}
+		List<Copies.On> all = List.of(on);
+		ZipWriting writing = ready(TWO);
+		writing.renew(wallpapers, new Copies(
+				all.contains(Copies.On.HOME) ? MAIN_FILE : null,
+				all.contains(Copies.On.LOCK) ? MAIN_FILE : null,
+				all.contains(Copies.On.LOCK)));
+		return writing;
+	}
+
+	@Test
+	public void theWallpaperComesAlongAndGoesBack() throws Exception {
+		begin();
+		ZipWriting writing = withWallpaper(Copies.On.HOME, Copies.On.LOCK);
+		assertNull(writing.write(files, store));
+		assertNull(writing.notRenewed);
+		for (Copies.On on : List.of(Copies.On.HOME, Copies.On.LOCK)) {
+			assertEquals("with the value", HAS_NEW, shown(on));
+		}
+		assertNull(writing.undo(files, store));
+		assertEquals(HAD, shown(Copies.On.HOME));
+		assertEquals(HAD, shown(Copies.On.LOCK));
+		assertEquals(List.of(Copies.On.HOME, Copies.On.LOCK, Copies.On.HOME,
+				Copies.On.LOCK), told);
+	}
+
+	@Test
+	public void onlyTheCopyOfThisShaderComesAlong() throws Exception {
+		begin();
+		assertTrue(files.write(path("Other.frag"), MAIN.getBytes(
+				StandardCharsets.UTF_8), null) instanceof ProjectStore.Done);
+		assertNull(set(Copies.On.HOME, path("Other.frag")));
+		assertNull(withWallpaper(Copies.On.LOCK).write(files, store));
+		assertEquals(MAIN, shown(Copies.On.HOME));
+		assertEquals(HAS_NEW, shown(Copies.On.LOCK));
+		assertEquals(List.of(Copies.On.LOCK), told);
+	}
+
+	@Test
+	public void aWallpaperSetSinceIsLeftAloneByUndo() throws Exception {
+		begin();
+		assertTrue(files.write(path("Other.frag"), MAIN.getBytes(
+				StandardCharsets.UTF_8), null) instanceof ProjectStore.Done);
+		ZipWriting writing = withWallpaper(Copies.On.HOME, Copies.On.LOCK);
+		assertNull(writing.write(files, store));
+		assertNull(set(Copies.On.HOME, path("Other.frag")));
+		assertNull(writing.undo(files, store));
+		assertEquals(MAIN, read(files, "main.frag"));
+		assertEquals(path("Other.frag"),
+				wallpapers.of(Copies.On.HOME).current().origin());
+		assertEquals(HAD, shown(Copies.On.LOCK));
+	}
+
+	// The files are the user's wish, and the old copy still draws.
+	@Test
+	public void aWallpaperThatCannotBeMadeStaysAndTheFilesAreWritten()
+			throws Exception {
+		begin();
+		assertNull(set(Copies.On.HOME, MAIN_FILE));
+		ZipWriting writing = ready("main.frag", "#include \"gone.glsl\"\n" +
+				NEWER, "sky.png", "\0p", "mine.glsl", "m\n", "deleted.glsl",
+				"d\n");
+		writing.renew(wallpapers, new Copies(MAIN_FILE, MAIN_FILE, false));
+		assertNull(writing.write(files, store));
+		assertEquals(Said.Kind.SNAPSHOT_HAS_ERRORS,
+				writing.notRenewed.kind());
+		assertEquals(HAD, shown(Copies.On.HOME));
+		assertTrue(read(files, "main.frag").endsWith(NEWER));
+		assertNull(writing.undo(files, store));
+		assertEquals(HAD, shown(Copies.On.HOME));
+		assertEquals(List.of(), told);
+	}
+
+	// After every step of the update, and of its Undo: a copy that is
+	// installed is the old or the new one, and both end with the files.
+	@Test
+	public void aProcessThatEndsAnywhereTakesTheWallpaperWithTheFiles()
+			throws Exception {
+		for (boolean back : new boolean[]{false, true}) {
+			int kills = 0;
+			for (int steps = 0; ; ++steps) {
+				open(temp.newFolder());
+				begin();
+				ZipWriting writing = withWallpaper(Copies.On.HOME,
+						Copies.On.LOCK);
+				if (back) {
+					assertNull(writing.write(files, store));
+				}
+				left = steps;
+				try {
+					assertNull(back ? writing.undo(files, store)
+							: writing.write(files, store));
+					left = -1;
+					break;
+				} catch (Killed e) {
+					++kills;
+					assertOneOfBoth();
+					left = steps % 7;
+					resumeKilled();
+					left = -1;
+					assertOneOfBoth();
+					assertNull(ZipWriting.resume(dir, stores(), wallpapers));
+				}
+				boolean isNew = read(files, "main.frag").equals(NEWER);
+				for (Copies.On on : List.of(Copies.On.HOME, Copies.On.LOCK)) {
+					assertEquals(back + " " + steps, isNew ? HAS_NEW : HAD,
+							shown(on));
+				}
+			}
+			assertTrue(String.valueOf(kills), kills > 20);
+		}
+	}
+
+	private void assertOneOfBoth() {
+		for (Copies.On on : List.of(Copies.On.HOME, Copies.On.LOCK)) {
+			assertTrue(shown(on), Set.of(HAD, HAS_NEW).contains(shown(on)));
+		}
+	}
+
+	// What the service does with a lock screen's copy the GPU refuses.
+	@Test
+	public void aLockCopyTheGpuRefusedComesBackWithUndo() throws Exception {
+		begin();
+		ZipWriting writing = withWallpaper(Copies.On.LOCK);
+		assertNull(writing.write(files, store));
+		WallpaperSnapshots lock = wallpapers.of(Copies.On.LOCK);
+		assertTrue(lock.uninstall(lock.current()));
+		assertNull(writing.undo(files, store));
+		assertEquals(MAIN, read(files, "main.frag"));
+		assertEquals(HAD, shown(Copies.On.LOCK));
+		assertEquals(List.of(Copies.On.LOCK, Copies.On.LOCK), told);
+	}
+
+	@Test
+	public void aLockCopyTheUserTookOffStaysOff() throws Exception {
+		begin();
+		ZipWriting writing = withWallpaper(Copies.On.LOCK);
+		assertNull(writing.write(files, store));
+		assertNull(wallpapers.of(Copies.On.LOCK).uninstall());
+		assertNull(writing.undo(files, store));
+		assertNull(wallpapers.of(Copies.On.LOCK).current());
+	}
+
+	@Test
+	public void undoSaysThatTheWallpaperCouldNotGoBack() throws Exception {
+		begin();
+		ZipWriting writing = withWallpaper(Copies.On.HOME);
+		assertNull(writing.write(files, store));
+		File copies = new File(app, "wallpaper");
+		assertTrue(copies.setWritable(false));
+		try {
+			assertNull(writing.undo(files, store));
+			assertEquals(MAIN, read(files, "main.frag"));
+			assertEquals(HAS_NEW, shown(Copies.On.HOME));
+			assertNotNull("nothing is said", writing.notRenewed);
+		} finally {
+			assertTrue(copies.setWritable(true));
+		}
+	}
+
+	// Undo was cut off before the wallpaper, then the folder is renamed.
+	@Test
+	public void theCopyThatComesBackKnowsWhereItsFileIsNow()
+			throws Exception {
+		begin();
+		ZipWriting writing = withWallpaper(Copies.On.HOME);
+		assertNull(writing.write(files, store));
+		for (int steps = 0; ; ++steps) {
+			left = steps;
+			try {
+				writing.undo(files, store);
+				throw new AssertionError("it was not cut off");
+			} catch (Killed e) {
+				if (read(files, "main.frag").equals(MAIN)) {
+					break;
+				}
+				left = -1;
+				assertNull(ZipWriting.resume(dir, stores(), wallpapers));
+				open(temp.newFolder());
+				begin();
+				writing = withWallpaper(Copies.On.HOME);
+				assertNull(writing.write(files, store));
+			}
+		}
+		left = -1;
+		assertEquals(HAS_NEW, shown(Copies.On.HOME));
+		assertTrue(store.follow(new Journal.Move(path("One"), path("Two"))));
+		assertTrue(files.rename(path("One"), path("Two"))
+				instanceof ProjectStore.Done);
+		assertNull(ZipWriting.resume(dir, stores(), wallpapers));
+		assertEquals(HAD, shown(Copies.On.HOME));
+		assertEquals(path("Two/main.frag"),
+				wallpapers.of(Copies.On.HOME).current().origin());
+	}
+
+	// The process ended within the writing, and the next one has no room.
+	@Test
+	public void theNextStartSaysThatTheWallpaperStayed() throws Exception {
+		cutWithWallpaper();
+		File copies = new File(app, "wallpaper");
+		assertTrue(copies.setWritable(false));
+		try {
+			assertNull(ZipWriting.resume(dir, stores(), wallpapers));
+		} finally {
+			assertTrue(copies.setWritable(true));
+		}
+		assertUpdated();
+		assertEquals(HAD, shown(Copies.On.HOME));
+		assertNotNull("nothing is said", stays);
+	}
+
+	// The process ended within the writing, and the next one set another.
+	@Test
+	public void aWallpaperSetWhileThePlanWaitsStays() throws Exception {
+		cutWithWallpaper();
+		assertNull(set(Copies.On.HOME, MAIN_FILE));
+		String set = wallpapers.of(Copies.On.HOME).current().setAs();
+		assertNull(ZipWriting.resume(dir, stores(), wallpapers));
+		assertUpdated();
+		assertEquals(set, wallpapers.of(Copies.On.HOME).current().setAs());
+		assertNull(stays);
+	}
+
+	private void cutWithWallpaper() throws Exception {
+		begin();
+		ZipWriting writing = withWallpaper(Copies.On.HOME);
+		for (left = 0; ; ) {
+			int steps = left;
+			try {
+				writing.write(files, store);
+				throw new AssertionError("it was not cut off");
+			} catch (Killed e) {
+				if (writing.isHalf()) {
+					break;
+				}
+				left = steps + 1;
+			}
+		}
+		left = -1;
+	}
+
 	@Test
 	public void theNextZipGoesFromTheOneWritten() throws Exception {
 		begin();
@@ -172,7 +467,7 @@ public class ZipWritingTest {
 				left = steps % 7;
 				resumeKilled();
 				left = -1;
-				assertNull(ZipWriting.resume(dir, stores()));
+				assertNull(ZipWriting.resume(dir, stores(), wallpapers));
 			}
 			assertFalse(dir.exists());
 			if (all().equals(before)) {
@@ -203,7 +498,7 @@ public class ZipWritingTest {
 				break;
 			} catch (Killed e) {
 				left = -1;
-				assertNull(ZipWriting.resume(dir, stores()));
+				assertNull(ZipWriting.resume(dir, stores(), wallpapers));
 			}
 			Map<String, String> is = all();
 			assertTrue("step " + steps, is.equals(before) ||
@@ -213,7 +508,7 @@ public class ZipWritingTest {
 
 	private void resumeKilled() {
 		try {
-			ZipWriting.resume(dir, stores());
+			ZipWriting.resume(dir, stores(), wallpapers);
 		} catch (Killed e) {
 			// Another one goes on.
 		}
@@ -254,7 +549,7 @@ public class ZipWritingTest {
 		assertEquals(Said.Kind.ALSO, writing.write(fails, store).kind());
 		assertTrue(writing.isHalf());
 		assertNotEquals(before, all());
-		assertNull(ZipWriting.resume(dir, stores()));
+		assertNull(ZipWriting.resume(dir, stores(), wallpapers));
 		assertEquals(before, all());
 	}
 
@@ -343,7 +638,7 @@ public class ZipWritingTest {
 		assertThrows(Killed.class, () -> cut.write(files, store));
 		left = -1;
 		Library.remove(new File(root, "One"));
-		assertNull(ZipWriting.resume(dir, stores()));
+		assertNull(ZipWriting.resume(dir, stores(), wallpapers));
 		assertFalse(new File(root, "One").exists());
 		assertFalse(dir.exists());
 	}
@@ -411,7 +706,7 @@ public class ZipWritingTest {
 		assertThrows(Killed.class, () -> writing.write(files, store));
 		assertEquals("\0lo", read(files, "sky.png"));
 		cuts[0] = false;
-		assertNull(ZipWriting.resume(dir, stores()));
+		assertNull(ZipWriting.resume(dir, stores(), wallpapers));
 		assertEquals("\0longer", read(files, "sky.png"));
 		assertEquals(NEWER, read(files, "main.frag"));
 	}
@@ -480,7 +775,7 @@ public class ZipWritingTest {
 		assertTrue(store.follow(move));
 		assertTrue(files.rename(path("One"), path("Two"))
 				instanceof ProjectStore.Done);
-		assertNull(ZipWriting.resume(dir, stores()));
+		assertNull(ZipWriting.resume(dir, stores(), wallpapers));
 		assertEquals(NEWER, Files.readString(
 				new File(root, "Two/main.frag").toPath()));
 		assertTrue(new File(root, "Two/new/one.glsl").exists());
@@ -509,7 +804,7 @@ public class ZipWritingTest {
 		Library.remove(new File(root, "One"));
 		put("main.frag", "another\n");
 		Map<String, String> before = all();
-		ZipWriting.resume(dir, stores());
+		ZipWriting.resume(dir, stores(), wallpapers);
 		assertEquals(before, all());
 	}
 
@@ -532,12 +827,12 @@ public class ZipWritingTest {
 					instanceof ProjectStore.Done);
 			left = steps % 7;
 			try {
-				ZipWriting.resume(dir, stores());
+				ZipWriting.resume(dir, stores(), wallpapers);
 			} catch (Killed e) {
 				// Another one goes on.
 			}
 			left = -1;
-			assertNull(ZipWriting.resume(dir, stores()));
+			assertNull(ZipWriting.resume(dir, stores(), wallpapers));
 			assertFalse(dir.exists());
 			boolean now = Files.readString(new File(root,
 					"Two/main.frag").toPath()).equals(NEWER);
@@ -609,7 +904,7 @@ public class ZipWritingTest {
 		assertThrows(Killed.class, () -> cut.write(files, store));
 		left = -1;
 		assertThrows(LibraryAdding.Refused.class, () -> ready(TWO));
-		assertNull(ZipWriting.resume(dir, stores()));
+		assertNull(ZipWriting.resume(dir, stores(), wallpapers));
 		assertUpdated();
 	}
 
@@ -643,7 +938,7 @@ public class ZipWritingTest {
 		left = -1;
 		assertEquals(MAIN, Files.readString(file("main.frag").toPath()));
 		write("main.frag", "");
-		ZipWriting.resume(dir, stores());
+		ZipWriting.resume(dir, stores(), wallpapers);
 		assertEquals("", Files.readString(file("main.frag").toPath()));
 	}
 
@@ -694,7 +989,7 @@ public class ZipWritingTest {
 		assertNotNull(writing.write(fails, store));
 		assertTrue(writing.isHalf());
 		writing.discard();
-		ZipWriting.resume(dir, stores());
+		ZipWriting.resume(dir, stores(), wallpapers);
 		assertEquals(before, all());
 	}
 
@@ -714,12 +1009,12 @@ public class ZipWritingTest {
 				new java.io.FileNotFoundException("ejected")}) {
 			documents.failure = away;
 			files = new SafProjectFiles(documents, documents.root.id, true);
-			assertNotNull(ZipWriting.resume(dir, stores()));
+			assertNotNull(ZipWriting.resume(dir, stores(), wallpapers));
 			assertTrue(dir.exists());
 		}
 		documents.failure = null;
 		files.forgetListings();
-		assertNull(ZipWriting.resume(dir, stores()));
+		assertNull(ZipWriting.resume(dir, stores(), wallpapers));
 		assertEquals(NEWER, read(files, "main.frag"));
 		assertEquals("\0longer", read(files, "sky.png"));
 	}
@@ -778,7 +1073,7 @@ public class ZipWritingTest {
 					break;
 				} catch (Killed e) {
 					cut[0] = -1;
-					assertNull(ZipWriting.resume(dir, stores()));
+					assertNull(ZipWriting.resume(dir, stores(), wallpapers));
 				}
 				String at = undo + " " + steps;
 				assertEquals(at, undo == 1 ? MAIN : NEWER,

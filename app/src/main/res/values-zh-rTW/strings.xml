@@ -480,6 +480,8 @@
 	<plurals name="zip_goes">
 		<item quantity="other">%d 個移除</item>
 	</plurals>
+	<string name="zip_wallpaper">同時更新桌布</string>
+	<string name="zip_updated_wallpaper">已更新 %1$s 和桌布</string>
 	<string name="zip_new_folder">放入新資料夾…</string>
 	<string name="nav_pop_up_menu">彈出式選單</string>
 	<string name="nav_single_file">單一檔案</string>
@@ -903,6 +905,8 @@
 	<string name="passes_gpu_of">%1$s / %2$s ms</string>
 	<string name="passes_gpu_of_spoken">%1$s 毫秒，每個影格可用 %2$s 毫秒</string>
 	<string name="passes_gpu_unavailable">此手機上無法使用</string>
+	<string name="passes_memory_label">記憶體</string>
+	<string name="passes_memory_about">約 %1$s</string>
 	<string name="passes_time">%1$s ms</string>
 	<string name="passes_time_spoken">每個影格 %1$s 毫秒</string>
 	<string name="passes_time_none">目前未繪製</string>

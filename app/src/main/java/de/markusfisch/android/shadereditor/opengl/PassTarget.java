@@ -51,6 +51,9 @@ final class PassTarget {
 	@NonNull
 	private final HostDirective.Format[] formats;
 	private final boolean whole;
+	// By slot: what each of its textures takes.
+	@NonNull
+	private final long[] bytes;
 	// The out variables with mipmaps, as bits; only what is read with
 	// them costs a call.
 	private int mipmaps;
@@ -107,6 +110,7 @@ final class PassTarget {
 				locations[slot++] = at;
 			}
 		}
+		bytes = new long[locations.length];
 		textures = new GlTexture2D[locations.length][count];
 		framebuffers = new GlFramebuffer[count][target.levels(size)];
 		previous = history ? 1 : 0;
@@ -138,8 +142,7 @@ final class PassTarget {
 			String message = null;
 			for (int slot = 0; slot < pass.locations.length; ++slot) {
 				var format = kinds[slot];
-				var kind = new TurnTextures.Kind(size, format, levels,
-						pass.mipmapped(slot));
+				var kind = pass.kind(slot);
 				// Its runs end in the first texture (start()).
 				int location = i == 0 ? pass.locations[slot] : -1;
 				var free = turns != null ? turns.take(kind, location) : null;
@@ -211,11 +214,35 @@ final class PassTarget {
 			}
 		}
 		for (int i = 0; i < pass.textures.length; ++i) {
+			pass.bytes[i] = PassMemory.bytes(size.width(), size.height(),
+					pass.mipmapped(i) ? Integer.SIZE : levels,
+					formats.pixelBytes(kinds[i]));
 			for (var texture : pass.textures[i]) {
 				texture.setMipmaps(levels > 1 || pass.mipmapped(i));
 			}
 		}
 		return pass;
+	}
+
+	@NonNull
+	private TurnTextures.Kind kind(int slot) {
+		return new TurnTextures.Kind(size, formats[slot], levels(),
+				mipmapped(slot));
+	}
+
+	// What its textures take, without those create() would take from turns.
+	long bytes(@NonNull TurnTextures turns) {
+		long sum = 0;
+		for (int i = 0; i < framebuffers.length; ++i) {
+			for (int slot = 0; slot < locations.length; ++slot) {
+				int location = i == 0 ? locations[slot] : -1;
+				if (turns.take(kind(slot), location) == null) {
+					turns.add(kind(slot), location, textures[slot][i]);
+					sum += bytes[slot];
+				}
+			}
+		}
+		return sum;
 	}
 
 	@NonNull

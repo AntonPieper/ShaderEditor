@@ -82,6 +82,7 @@ public record Said(Kind kind, List<Object> values) {
 		// The path, and what the storage said.
 		SNAPSHOT_NOT_COPIED("%1$s cannot be copied: %2$s"),
 		SNAPSHOT_NOT_PUBLISHED("the snapshot cannot be published"),
+		WALLPAPER_NOT_SET("The wallpaper was not set: %1$s"),
 		SNAPSHOT_NOT_REMOVED("the snapshot of the wallpaper cannot be removed"),
 		// What an input says of its file, or does not.
 		AS_VALUES("as= is glsl or text"),

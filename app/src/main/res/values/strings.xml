@@ -511,6 +511,8 @@
 		<item quantity="one">%d goes</item>
 		<item quantity="other">%d go</item>
 	</plurals>
+	<string name="zip_wallpaper">Update wallpaper too</string>
+	<string name="zip_updated_wallpaper">Updated %1$s and the wallpaper</string>
 	<string name="zip_new_folder">As a new folder…</string>
 	<string name="nav_pop_up_menu">pop-up menu</string>
 	<string name="nav_single_file">single file</string>
@@ -953,6 +955,8 @@
 	<string name="passes_gpu_of">%1$s of %2$s ms</string>
 	<string name="passes_gpu_of_spoken">%1$s of %2$s milliseconds</string>
 	<string name="passes_gpu_unavailable">not available on this phone</string>
+	<string name="passes_memory_label">Memory</string>
+	<string name="passes_memory_about">about %1$s</string>
 	<string name="passes_time">%1$s ms</string>
 	<string name="passes_time_spoken">%1$s milliseconds a frame</string>
 	<string name="passes_time_none">not drawn now</string>
