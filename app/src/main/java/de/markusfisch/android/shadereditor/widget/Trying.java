@@ -27,20 +27,27 @@ public final class Trying extends ViewModel {
 	private Object shader;
 	@NonNull
 	Set<String> reads = Set.of();
-	// What the rows show and change.
-	int step = NOW;
+	// Where the hour was put; stepNow() is where it is.
+	private int step = NOW;
 	boolean locked;
 	int kind;
 	double[] values = WeatherRow.start(0);
 	// The milliseconds from now to there.
 	private long moved;
+	// The step of the day it was put to, as the clock says it.
+	private int put;
 
-	/** Take which shader runs: what was tried with another one is over. */
-	public void of(@NonNull Object shader) {
-		if (!shader.equals(this.shader)) {
-			this.shader = shader;
-			end();
+	/**
+	 * Take which shader runs: what was tried with another one is over;
+	 * false for the same one.
+	 */
+	public boolean of(@NonNull Object shader) {
+		if (shader.equals(this.shader)) {
+			return false;
 		}
+		this.shader = shader;
+		end();
+		return true;
 	}
 
 	/** Take which uniforms that can be tried it reads; false as before. */
@@ -84,6 +91,16 @@ public final class Trying extends ViewModel {
 	void setHour(int step, long millis) {
 		this.step = step;
 		moved = step == NOW ? 0 : at(step, millis) - millis;
+		put = stepAt(millis + moved);
+	}
+
+	/**
+	 * Where the hour is at millis: it goes on from where it was put, also
+	 * from one the clocks leave out. Or NOW.
+	 */
+	int stepNow(long millis) {
+		return step == NOW ? NOW
+				: (step + stepAt(millis + moved) - put + STEPS) % STEPS;
 	}
 
 	void setKind(int kind) {
@@ -109,7 +126,8 @@ public final class Trying extends ViewModel {
 		var now = now();
 		var words = new ArrayList<String>();
 		if (now.moved() != 0) {
-			words.add(time(context, step, System.currentTimeMillis()));
+			long millis = System.currentTimeMillis();
+			words.add(time(context, stepNow(millis), millis));
 		}
 		if (now.locked()) {
 			words.add(context.getString(R.string.try_locked));

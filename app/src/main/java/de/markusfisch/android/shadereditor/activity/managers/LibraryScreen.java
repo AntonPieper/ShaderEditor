@@ -344,6 +344,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// song that plays here, or something to try.
 	private boolean bare;
 	private Trying tried;
+	private final Runnable clock = this::clockGoesOn;
 	private final ChoosingSong choosingSong;
 	// A turn closed it: it opens again once the controls are known.
 	private boolean adjusts;
@@ -754,6 +755,11 @@ public final class LibraryScreen implements ShaderScreen {
 										shaderViewListener.onOtherShader();
 									}
 									shaderViewManager.setSpeed(speed);
+									if (key != null && running != null) {
+										// Before its first frame.
+										triesOf(new Adjusting.Shader(key,
+												running));
+									}
 									// What another folder showed never stays when this fails.
 									shaderViewManager.setPlan(
 											preparation, kept, picture,
@@ -1320,10 +1326,12 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		showWaits();
 		wallpaperScreens.onResume();
+		clockGoesOn();
 	}
 
 	@Override
 	public void onPause() {
+		handler.removeCallbacks(clock);
 		describing.pause();
 		shaderManager.setResumed(false);
 		pausedTuning = files.isTuning();
@@ -2897,6 +2905,22 @@ public final class LibraryScreen implements ShaderScreen {
 		return true;
 	}
 
+	// Another shader ends what is tried. The rows stay for the same one: a
+	// finger may have one.
+	private void triesOf(@NonNull Adjusting.Shader shader) {
+		if (tried.of(shader)) {
+			controlPanel.showTries();
+			shaderViewManager.tryOut(tried.now());
+		}
+	}
+
+	// Once a minute, while the screen is in front.
+	private void clockGoesOn() {
+		controlPanel.showHour();
+		frame.setTried(tried.said(activity));
+		handler.postDelayed(clock, 60000 - System.currentTimeMillis() % 60000);
+	}
+
 	private void tellAdjust(boolean open) {
 		frame.setAdjust(bare || !adjusting.controls().isEmpty(), open,
 				adjusting.anyChanged() || tried.isTried());
@@ -2945,9 +2969,7 @@ public final class LibraryScreen implements ShaderScreen {
 							: file.getProject().name());
 		}
 		if (runs) {
-			tried.of(new Adjusting.Shader(key, shader));
-			controlPanel.showTries();
-			shaderViewManager.tryOut(tried.now());
+			triesOf(new Adjusting.Shader(key, shader));
 			controls = guard.offered(key, shader.toString(), controls);
 		}
 		Adjusting before = adjusting;

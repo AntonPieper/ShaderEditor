@@ -57,7 +57,8 @@ public final class RateText extends AppCompatTextView {
 
 	/**
 	 * Show after the next text what is tried, null for nothing. Where both
-	 * do not fit whole it stands alone: nothing else says it.
+	 * do not fit whole it stands alone: nothing else says it. Only a text
+	 * that is said otherwise, as it names a file, is cut instead.
 	 */
 	public void setTried(@Nullable String tried) {
 		this.tried = tried;
@@ -76,7 +77,13 @@ public final class RateText extends AppCompatTextView {
 
 	private void fit() {
 		String after = tried != null ? tried : this.after;
-		String both = after != null ? head + " \u00b7 " + after : null;
+		CharSequence head = this.head;
+		if (tried != null && said != null && room > 0) {
+			head = TextUtils.ellipsize(head, getPaint(), room - 1 -
+							getPaint().measureText(" \u00b7 " + tried),
+					TextUtils.TruncateAt.END);
+		}
+		String both = after != null && head.length() > 0 ? head + " \u00b7 " + after : null;
 		boolean fits = both != null &&
 				(room == 0 || getPaint().measureText(both) <= room);
 		// A rate left out changes nothing that is read.
@@ -85,7 +92,7 @@ public final class RateText extends AppCompatTextView {
 		if (!text.toString().contentEquals(getText())) {
 			setText(text);
 		}
-		String spoken = said != null && fits ? said + ", " + after : said;
+		String spoken = said != null && (fits || tried != null) ? said + ", " + after : said;
 		if (!TextUtils.equals(spoken, getContentDescription())) {
 			setContentDescription(spoken);
 		}

@@ -85,10 +85,9 @@ final class TryRows {
 	}
 
 	void end() {
-		if (tried.isTried()) {
-			tried.end();
-			tell();
-		}
+		// Also what is not read just now.
+		tried.end();
+		tell();
 		show();
 	}
 
@@ -125,10 +124,13 @@ final class TryRows {
 		weather.show();
 	}
 
-	private void showHour() {
-		int now = Trying.stepAt(System.currentTimeMillis());
-		boolean moved = tried.step != Trying.NOW;
-		int at = moved ? tried.step : now;
+	/** Show the hour as it is by now. */
+	void showHour() {
+		long millis = System.currentTimeMillis();
+		int now = Trying.stepAt(millis);
+		int step = tried.stepNow(millis);
+		boolean moved = step != Trying.NOW;
+		int at = moved ? step : now;
 		slider.setRing(now);
 		slider.setValue(at);
 		String said = said(at);
@@ -143,10 +145,10 @@ final class TryRows {
 	}
 
 	private String said(int step) {
-		return tried.step == Trying.NOW
+		long now = System.currentTimeMillis();
+		return tried.stepNow(now) == Trying.NOW
 				? view.getContext().getString(R.string.weather_now)
-				: Trying.time(view.getContext(), step,
-						System.currentTimeMillis());
+				: Trying.time(view.getContext(), step, now);
 	}
 
 	// So that the slider keeps its length: digits are of one width.

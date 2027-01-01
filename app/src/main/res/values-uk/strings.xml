@@ -238,7 +238,7 @@
 	<string name="try_only">Лише для спроби</string>
 	<string name="try_hour">Час</string>
 	<string name="try_lock">Екран</string>
-	<string name="try_unlocked">Відкритий</string>
+	<string name="try_unlocked">Розблокований</string>
 	<string name="try_locked">Заблокований</string>
 	<string name="tried">спроба: %1$s</string>
 	<string name="tried_several">спроб: %1$d</string>

@@ -77,6 +77,26 @@ public class TryingTest {
 	}
 
 	@Test
+	public void theHourGoesOnFromWhereItWasPut() {
+		TimeZone.setDefault(TimeZone.getTimeZone(BERLIN));
+		var tried = new Trying();
+		assertEquals(Trying.NOW, tried.stepNow(0));
+		long millis = ZonedDateTime.parse("2027-01-01T10:03:00+01:00")
+				.toInstant().toEpochMilli();
+		tried.setHour(23 * 12 + 6, millis);
+		assertEquals(23 * 12 + 6, tried.stepNow(millis));
+		assertEquals(23 * 12 + 7, tried.stepNow(millis + 300000));
+		assertEquals("over midnight", 6,
+				tried.stepNow(millis + 3600000));
+		// One left out stays where the slider was put, so that a key can
+		// go on below it.
+		millis = ZonedDateTime.parse("2027-03-28T12:00:00+02:00")
+				.toInstant().toEpochMilli();
+		tried.setHour(2 * 12 + 11, millis);
+		assertEquals(2 * 12 + 11, tried.stepNow(millis));
+	}
+
+	@Test
 	public void aTimeIsWrittenAsThePhoneDoes() {
 		TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
 		var app = RuntimeEnvironment.getApplication();

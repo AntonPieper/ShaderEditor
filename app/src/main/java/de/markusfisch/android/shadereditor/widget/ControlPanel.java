@@ -181,6 +181,13 @@ public final class ControlPanel extends LinearLayout {
 		showValues();
 	}
 
+	/** The clock on the wall went on, and the hour that is tried with it. */
+	public void showHour() {
+		if (!dragging) {
+			tries.showHour();
+		}
+	}
+
 	/**
 	 * Take whether the shader has a sound, and as {@link SoundChip#show}
 	 * whether it is heard. That is

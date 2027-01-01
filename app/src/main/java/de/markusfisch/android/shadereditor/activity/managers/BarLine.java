@@ -16,7 +16,8 @@ import de.markusfisch.android.shadereditor.R;
  * typed cannot be saved, that the newest build is still being made, what
  * keeps the shader from running, the rate, and only without any of these
  * what is said of the file itself. While another file runs than the one in
- * the editor, that is named instead, with the rate after it where both fit.
+ * the editor, that is named instead, with what is tried with it, or else the
+ * rate where both fit.
  */
 final class BarLine {
 	private final ShaderSheet sheet;
@@ -123,7 +124,7 @@ final class BarLine {
 		String after = named && !unseen ? rate : null;
 		boolean ofFile = !says && !builds && (stuck || line == own);
 		boolean ofPicture = line != null && !says && !stuck && !builds &&
-				!fails && !unseen && (paused || line == rate);
+				!fails && !unseen && (paused || named || line == rate);
 		sheet.setLine(line, tapped && ofFile ? null : line,
 				named ? view.getContext().getString(R.string.a11y_bar_running,
 						runsElsewhere) : null, after, ofPicture ? tried : null,
