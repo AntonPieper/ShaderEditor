@@ -60,7 +60,7 @@ public class SweepUnzipsTest {
 				Said.Kind.NO_ROOM_TO_UNPACK).begin()
 				instanceof ProjectStore.Done);
 		try {
-			projects.sweepUnzips(why -> {
+			projects.sweepUnzips(BuiltinNames.ALL, why -> {
 			});
 			boolean[] opened = {false};
 			projects.openLibrary(library -> opened[0] = true);

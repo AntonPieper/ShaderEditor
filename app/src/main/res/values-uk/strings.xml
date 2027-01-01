@@ -526,6 +526,8 @@
 		<item quantity="many">%d зникнуть</item>
 		<item quantity="other">%d зникне</item>
 	</plurals>
+	<string name="zip_wallpaper">Оновити й шпалери</string>
+	<string name="zip_updated_wallpaper">%1$s і шпалери: оновлено</string>
 	<string name="zip_new_folder">У нову папку…</string>
 	<string name="nav_pop_up_menu">спливне меню</string>
 	<string name="nav_single_file">окремий файл</string>

@@ -41,7 +41,7 @@ public class ZipFoundTest {
 		ZipFound found = new ZipFound("k", ProjectPath.of("a"), null, null,
 				List.of(), null, null, new ZipUpdate(files,
 				new LibraryThreeWay.Plan(Map.of(), Map.of(), Set.of(),
-						List.of()), Map.of(), Map.of(), Map.of(), ""));
+						List.of()), Map.of(), Map.of(), Map.of(), ""), Copies.NONE);
 		found.files(LibraryUpdate.State.KEPT);
 		assertTrue(walks[0] + " walks of 2000 files", walks[0] < 10);
 	}

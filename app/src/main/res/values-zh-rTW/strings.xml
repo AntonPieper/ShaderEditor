@@ -480,6 +480,8 @@
 	<plurals name="zip_goes">
 		<item quantity="other">%d 個移除</item>
 	</plurals>
+	<string name="zip_wallpaper">同時更新桌布</string>
+	<string name="zip_updated_wallpaper">已更新 %1$s 和桌布</string>
 	<string name="zip_new_folder">放入新資料夾…</string>
 	<string name="nav_pop_up_menu">彈出式選單</string>
 	<string name="nav_single_file">單一檔案</string>

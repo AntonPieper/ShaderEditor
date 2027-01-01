@@ -14,10 +14,11 @@ import java.util.Set;
  * @param why    why it cannot be updated; update is null then, and where the
  *               ZIP is the same
  * @param values the names of the controls that keep the value chosen
+ * @param copies the wallpaper's that are of a file of it which stays
  */
 public record ZipFound(String key, ProjectPath folder, ProjectPath runs,
 		Said why, List<String> values, ZipRecord came, ZipRecord zip,
-		ZipUpdate update) {
+		ZipUpdate update, Copies copies) {
 	/** What came says of the shader of zip, or null where none does. */
 	static ZipFound of(String key, PictureStore store, ProjectStore files,
 			ZipRecord zip, Builtins builtins) throws IOException {
@@ -49,12 +50,27 @@ public record ZipFound(String key, ProjectPath folder, ProjectPath runs,
 		OpenProject.Manifest manifest = OpenProject.manifest(folder, files);
 		return new ZipFound(key, came.folder(), ProjectManifest.mainShader(
 				folder, manifest != null ? manifest.entry() : null,
-				files::isFile), why, values, came, zip, update);
+				files::isFile), why, values, came, zip, update, Copies.NONE);
 	}
 
 	/** This, but it cannot be updated. */
 	ZipFound refused(Said why) {
-		return new ZipFound(key, folder, runs, why, values, came, zip, null);
+		return new ZipFound(key, folder, runs, why, values, came, zip, null,
+				Copies.NONE);
+	}
+
+	/** This, where all is what the wallpaper has of the library it is in. */
+	ZipFound shownBy(Copies all) {
+		return new ZipFound(key, folder, runs, why, values, came, zip, update,
+				new Copies(stays(all.home()), stays(all.lock()), all.own()));
+	}
+
+	private ProjectPath stays(ProjectPath file) {
+		String in = folder + "/";
+		return file != null && update != null &&
+				file.toString().startsWith(in) && update.files().get(
+				file.toString().substring(in.length())) !=
+				LibraryUpdate.State.GOES ? file : null;
 	}
 
 	public boolean same() {

@@ -11,10 +11,12 @@ import static de.markusfisch.android.shadereditor.Screens.until;
 import android.app.Dialog;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
 import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CheckBox;
 import android.widget.TextView;
 
 import androidx.core.util.Consumer;
@@ -30,6 +32,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
 import org.robolectric.fakes.RoboCursor;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
@@ -56,10 +59,14 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.service.TwoScreens;
 
 /** A ZIP of a shader that came in a ZIP before. */
 @RunWith(RobolectricTestRunner.class)
@@ -246,6 +253,194 @@ public class ZipUpdatingTest {
 				"o\n".equals(text("old.glsl")) && !file("new.glsl").exists());
 		until("the editor has it back", () -> MAIN.equals(
 				document().text().toString()));
+	}
+
+	private static WallpaperSnapshots.Snapshot installed(boolean lock) {
+		Projects projects = new Projects(RuntimeEnvironment.getApplication());
+		return (lock ? projects.lockScreen() : projects.wallpaper()).current();
+	}
+
+	private static String shown(boolean lock) {
+		WallpaperSnapshots.Snapshot is = installed(lock);
+		try {
+			return Files.readString(new File(is.folder(),
+					is.entry().toString()).toPath());
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	static void set(Copies.On on, String file) {
+		TwoScreens.show(TwoScreens.On.OURS, TwoScreens.On.SAME);
+		Projects projects = new Projects(RuntimeEnvironment.getApplication());
+		ProjectPath path = ProjectPath.of(file);
+		boolean[] done = {false};
+		projects.setWallpaper(on, projects.library().prepareSaved(path,
+				UniformTable.builtins()), path, 1f, 0, path, null,
+				projects.savedNumbers(UniformTable.builtins()), null,
+				why -> done[0] = why == null);
+		until("the wallpaper is set", () -> done[0]);
+	}
+
+	private static CheckBox tick() {
+		ViewGroup rows = in(R.id.library_content);
+		for (int i = 0; i < rows.getChildCount(); ++i) {
+			if (rows.getChildAt(i) instanceof CheckBox tick) {
+				return tick;
+			}
+		}
+		return null;
+	}
+
+	@Test
+	@Config(shadows = TwoScreens.class)
+	public void theWallpaperComesAlongAndOneUndoTakesBothBack()
+			throws IOException {
+		set(Copies.On.HOME, "Low tide/main.frag");
+		set(Copies.On.LOCK, "Low tide/main.frag");
+		share(newer());
+		awaitQuestion();
+		assertEquals("Update wallpaper too", tick().getText().toString());
+		assertTrue(tick().isChecked());
+		in(R.id.library_apply).performClick();
+		until("it is told", () -> "Updated Low tide and the wallpaper".equals(
+				message()));
+		assertEquals(NEWER, shown(false));
+		assertEquals(NEWER, shown(true));
+
+		// Another screen has the same Undo.
+		screen.recreate();
+		until("it is offered again", () ->
+				"Updated Low tide and the wallpaper".equals(message()));
+		undo();
+		until("the files are back", () -> MAIN.equals(text("main.frag")));
+		until("the wallpaper is back", () -> MAIN.equals(shown(false)) &&
+				MAIN.equals(shown(true)));
+	}
+
+	@Test
+	@Config(shadows = TwoScreens.class)
+	public void withoutTheTickTheWallpaperStaysAlsoAfterATurn()
+			throws IOException {
+		set(Copies.On.BOTH, "Low tide/main.frag");
+		share(newer());
+		awaitQuestion();
+		tick().performClick();
+		screen.recreate();
+		awaitQuestion();
+		assertFalse(tick().isChecked());
+		update();
+		assertEquals(NEWER, text("main.frag"));
+		assertEquals(MAIN, shown(false));
+	}
+
+	// The process ended with the sheet open.
+	@Test
+	@Config(shadows = TwoScreens.class)
+	public void theNextProcessHasTheTickAsItWas() throws IOException {
+		set(Copies.On.BOTH, "Low tide/main.frag");
+		share(newer());
+		awaitQuestion();
+		tick().performClick();
+		Bundle state = new Bundle();
+		screen.pause().stop().saveInstanceState(state);
+		screen.destroy();
+		ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
+		byte[] zip = newer();
+		Shadows.shadowOf(RuntimeEnvironment.getApplication()
+				.getContentResolver()).registerInputStreamSupplier(uri,
+				() -> new ByteArrayInputStream(zip));
+		screen = screens.build(MainActivity.class).setup(state);
+		awaitQuestion();
+		assertFalse(tick().isChecked());
+	}
+
+	@Test
+	@Config(shadows = TwoScreens.class)
+	public void anotherWallpaperHasNoTick() throws IOException {
+		Files.writeString(file("../Other.frag").toPath(), MAIN);
+		set(Copies.On.BOTH, "Other.frag");
+		share(newer());
+		awaitQuestion();
+		assertNull(tick());
+		update();
+		assertEquals("Other.frag", installed(false).origin().toString());
+	}
+
+	// It is installed, but Android shows another app's.
+	@Test
+	@Config(shadows = TwoScreens.class)
+	public void aWallpaperThatIsNotShownHasNoTick() throws IOException {
+		set(Copies.On.BOTH, "Low tide/main.frag");
+		TwoScreens.show(TwoScreens.On.OTHER, TwoScreens.On.SAME);
+		share(newer());
+		awaitQuestion();
+		assertNull(tick());
+	}
+
+	// It is set in Android's settings while the sheet waits.
+	@Test
+	@Config(shadows = TwoScreens.class)
+	public void theTickComesAndGoesWithWhatAndroidShows()
+			throws IOException {
+		set(Copies.On.BOTH, "Low tide/main.frag");
+		TwoScreens.show(TwoScreens.On.OTHER, TwoScreens.On.SAME);
+		share(newer());
+		awaitQuestion();
+		assertNull(tick());
+		backWith(TwoScreens.On.OURS);
+		assertNotNull("it would be updated unasked", tick());
+		tick().performClick();
+		backWith(TwoScreens.On.OURS);
+		assertFalse(tick().isChecked());
+		backWith(TwoScreens.On.OTHER);
+		assertNull(tick());
+	}
+
+	private void backWith(TwoScreens.On home) {
+		screen.pause().stop();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		TwoScreens.show(home, TwoScreens.On.SAME);
+		screen.restart().start().resume();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	@Test
+	@Config(shadows = TwoScreens.class)
+	public void aNewShaderWithErrorsLeavesTheWallpaperAndSaysSo()
+			throws IOException {
+		set(Copies.On.BOTH, "Low tide/main.frag");
+		share(zip(1, "main.frag", "#include \"gone.glsl\"\n" + NEWER,
+				"sea.glsl", "s\n"));
+		awaitQuestion();
+		in(R.id.library_apply).performClick();
+		until("it is told", () -> "Updated Low tide".equals(message()));
+		assertEquals(MAIN, shown(false));
+		assertTrue(text("main.frag").endsWith(NEWER));
+		TextView said = in(android.R.id.message);
+		assertTrue(said.getText().toString().startsWith(
+				"The wallpaper was not set: "));
+	}
+
+	// It was written while nobody looked, and the next ZIP came first.
+	@Test
+	@Config(shadows = TwoScreens.class)
+	public void thatTheWallpaperStayedIsSaidThoughAnotherZipComes()
+			throws IOException {
+		set(Copies.On.BOTH, "Low tide/main.frag");
+		share(zip(1, "main.frag", "#include \"gone.glsl\"\n" + NEWER,
+				"sea.glsl", "s\n"));
+		awaitQuestion();
+		in(R.id.library_apply).performClick();
+		screen.pause().stop();
+		Object job = job();
+		until("it is written", () -> ReflectionHelpers.getField(job,
+				"updated") != null);
+		share(newer());
+		TextView said = in(android.R.id.message);
+		assertNotNull("nothing is said", said);
+		assertTrue(said.getText().toString().startsWith(
+				"The wallpaper was not set: "));
 	}
 
 	// Nothing but the sheet is ever shown of it.

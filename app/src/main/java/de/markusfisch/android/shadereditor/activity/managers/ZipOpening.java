@@ -23,13 +23,16 @@ import java.util.UUID;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.project.ZipFound;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.ZipUpdateSheet;
@@ -107,6 +110,8 @@ final class ZipOpening {
 		@Nullable
 		private ZipFound found;
 		private boolean updating;
+		// Whether the wallpaper that is of it comes along.
+		private boolean wallpaper = true;
 		@Nullable
 		private Projects.Updated updated;
 		// It goes into a new folder, and what the chooser says of it.
@@ -129,6 +134,7 @@ final class ZipOpening {
 	private static final String NAME = "name";
 	private static final String CHOOSER = "chooser";
 	private static final String BESIDE = "beside";
+	private static final String WALLPAPER = "wallpaper";
 
 	@Nullable
 	private static Job job;
@@ -175,7 +181,8 @@ final class ZipOpening {
 		this.projects = projects;
 		this.host = host;
 		front = this;
-		projects.sweepUnzips(ZipOpening::stays);
+		projects.setOnWallpaper(LibraryLooks::showsInstalled);
+		projects.sweepUnzips(UniformTable.builtins(), ZipOpening::stays);
 	}
 
 	/** Go on with what the screen before had, saved in state, if any. */
@@ -188,6 +195,7 @@ final class ZipOpening {
 					!ShaderEditorApp.preferences.wasUnpacked(id)) {
 				start(uri, state.getString(NAME, ""), id);
 				job.beside = state.getBoolean(BESIDE);
+				job.wallpaper = state.getBoolean(WALLPAPER);
 			}
 			if (job != null) {
 				saved = state.getBundle(CHOOSER);
@@ -219,6 +227,7 @@ final class ZipOpening {
 		}
 		state.putBundle(CHOOSER, chosen);
 		state.putBoolean(BESIDE, job.beside);
+		state.putBoolean(WALLPAPER, job.wallpaper);
 		return state;
 	}
 
@@ -420,6 +429,7 @@ final class ZipOpening {
 			offer(job.updated);
 			if (front != null) {
 				front.undo = null;
+				front.notWallpaper(job.updated);
 			}
 		}
 		projects.discard(job.zip);
@@ -567,6 +577,9 @@ final class ZipOpening {
 				offer(of.updated);
 				offerUndo(last);
 			}
+			if (of.updated != null) {
+				notWallpaper(of.updated);
+			}
 			host.onUpdated(of.found, true);
 			return;
 		}
@@ -575,7 +588,7 @@ final class ZipOpening {
 			ZipUpdateSheet[] own = {null};
 			sheet = own[0] = new ZipUpdateSheet(activity,
 					came.folder().getFileName(), () -> update(of),
-					() -> beside(of, null), () -> {
+					() -> beside(of, null), too -> of.wallpaper = too, () -> {
 				// Cancelled, unless it was closed here or with its screen.
 				if (!destroyed && sheet == own[0] && job == of) {
 					sheet = null;
@@ -587,7 +600,15 @@ final class ZipOpening {
 			of.looks = true;
 			look(of, came);
 		}
-		sheet.show(of.found, of.updating);
+		sheet.show(of.found, of.updating, isWallpaper(of.found) ? of.wallpaper
+				: null);
+	}
+
+	// Whether Android shows a copy of it.
+	private boolean isWallpaper(@Nullable ZipFound found) {
+		Shown is = LiveWallpaper.shown(activity, found != null
+				? found.copies() : Copies.NONE);
+		return is.home() != null || is.lock() != null;
 	}
 
 	private void look(@NonNull Job of, @NonNull Projects.Came came) {
@@ -632,7 +653,8 @@ final class ZipOpening {
 
 	private void update(@NonNull Job of) {
 		ZipFound found = of.found;
-		sheet.show(found, true);
+		sheet.show(found, true, null);
+		boolean wallpaper = of.wallpaper && isWallpaper(found);
 		settle(of, found.key(), found.folder(), () -> {
 			if (of.updating || of.beside || of.updated != null ||
 					of.found != found) {
@@ -641,7 +663,8 @@ final class ZipOpening {
 			}
 			of.updating = true;
 			shown();
-			projects.update(of.zip, found, UniformTable.builtins(), done -> {
+			projects.update(of.zip, found, wallpaper,
+					UniformTable.builtins(), done -> {
 				of.updating = false;
 				if (done.writing() != null) {
 					of.updated = done;
@@ -660,7 +683,9 @@ final class ZipOpening {
 	private void offerUndo(@NonNull Projects.Updated of) {
 		ZipFound found = of.found();
 		Snackbar bar = Message.make(activity, activity.getString(
-				R.string.library_updated, found.folder().getFileName()),
+				of.wallpaper() ? R.string.zip_updated_wallpaper
+						: R.string.library_updated,
+				found.folder().getFileName()),
 				Snackbar.LENGTH_LONG);
 		undo = bar;
 		bar.setAction(R.string.undo, v -> {
@@ -680,6 +705,7 @@ final class ZipOpening {
 					if (front != null) {
 						front.host.onUpdated(found, false);
 						front.notUndone(problem);
+						front.notWallpaper(of);
 					}
 				});
 			});
@@ -701,6 +727,13 @@ final class ZipOpening {
 			}
 		});
 		Message.hold(bar);
+	}
+
+	private void notWallpaper(@NonNull Projects.Updated of) {
+		if (of.notWallpaper() != null) {
+			say(activity.getString(R.string.cannot_install_wallpaper,
+					SaidWords.of(activity, of.notWallpaper())));
+		}
 	}
 
 	private void notUndone(@Nullable Said why) {
