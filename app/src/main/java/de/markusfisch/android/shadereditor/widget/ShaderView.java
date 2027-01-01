@@ -433,10 +433,9 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	/**
-	 * As startFilm(), until endFilm(); then, where Played.lacks() pictures at
-	 * fps a second, draw it with those between, as startExactFilm() does,
-	 * and with the same sound. The listener gets the one or the other, once:
-	 * the first also where the second is given up or fails.
+	 * As startFilm(), until endFilm(). Then, where Played.lacks() pictures at
+	 * fps a second, it is drawn with those between, as in startExactFilm(), and
+	 * with its sound. The listener gets that, or the first where that fails.
 	 */
 	public boolean startSmoothFilm(@NonNull String name, int fps,
 			@NonNull ExactFilm.Listener listener) {
