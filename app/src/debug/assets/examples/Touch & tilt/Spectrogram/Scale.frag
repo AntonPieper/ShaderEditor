@@ -26,7 +26,7 @@ void main() {
 		float ten = pow(10.0, floor(log(hertz) / log(10.0)));
 		hertz = ten * (hertz < 2.0 * ten ? 1.0 : hertz < 5.0 * ten ? 2.0 : 5.0);
 		vec2 q = p - vec2(0.6 * unit, heightOf(hertz));
-		color = vec4(vec3(1.0), 0.16 * smoothstep(1.0, 0.0, abs(q.y)));
+		color = vec4(vec3(1.0), 0.16 * (1.0 - smoothstep(0.0, 1.0, abs(q.y))));
 		q -= vec2(0.425 * wholeDigits(hertz), 0.9) * unit;
 		if (hertz >= LOW) ink = unit * sdNumber(q / unit, hertz, 0);
 	} else { // 12 keys an octave

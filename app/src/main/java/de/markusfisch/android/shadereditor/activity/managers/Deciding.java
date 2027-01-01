@@ -344,14 +344,30 @@ public final class Deciding {
 
 	private void place() {
 		if (bar != null) {
-			visible(R.id.merge_bar, shows && code.isShown() &&
+			visible(R.id.merge_bar, shows && shownWithin(code) &&
 					!host.isCodeCovered());
 			// The tools over a keyboard have one of their own.
 			// Not in a row that gave way, which has no height.
 			View undo = activity.findViewById(R.id.tool_undo);
-			visible(R.id.merge_bar_undo, undoes &&
-					(undo == null || !undo.isShown() || undo.getHeight() == 0));
+			visible(R.id.merge_bar_undo, undoes && (undo == null ||
+					!shownWithin(undo) || undo.getHeight() == 0));
 		}
+	}
+
+	// As isShown(), but main_layout and what holds it are not asked: full
+	// screen hides those, the bar with them, and shows them again without a
+	// layout to follow.
+	private static boolean shownWithin(View view) {
+		while (view.getId() != R.id.main_layout) {
+			if (view.getVisibility() != View.VISIBLE) {
+				return false;
+			}
+			if (!(view.getParent() instanceof View parent)) {
+				break;
+			}
+			view = parent;
+		}
+		return true;
 	}
 
 	private int caretLine() {

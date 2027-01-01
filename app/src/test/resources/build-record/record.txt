@@ -1,4 +1,4 @@
-examples/3D/Planet/main.frag f32a1c00d205e11f
+examples/3D/Planet/main.frag 2ba3b5179647dc3c
 examples/3D/Shadow box/main.frag d34309e48d278c03
 examples/3D/Skybox/main.frag f9f0b68c9102476c
 examples/3D/Still life/main.frag 93929ad9a1d1abce
@@ -13,26 +13,26 @@ examples/Patterns/Blobs/main.frag c9f8fe03c3ef38f0
 examples/Patterns/Julia/main.frag 69a6140780a884d2
 examples/Patterns/Swirl/main.frag aa1958c2e1949f2d
 examples/Simulations/Electric Fade/main.frag 5734423ade1b5673
-examples/Simulations/Game of Life/main.frag f3e5256f275b4705
+examples/Simulations/Game of Life/main.frag 5f6c7aad2ea98a11
 examples/Simulations/Sand/main.frag 5870c2e4c8ff84a4
-examples/Simulations/Shoal/main.frag 56cd33493d122ccd
+examples/Simulations/Shoal/main.frag 80675376df83c65a
 examples/Touch & tilt/Back camera/main.frag 567b6a64709556ba
-examples/Touch & tilt/Battery/main.frag d86df75f49b7aef5
+examples/Touch & tilt/Battery/main.frag 6a4538683e17b442
 examples/Touch & tilt/Bloom/main.frag aa9a5e55c8eb4b03
 examples/Touch & tilt/Clock/main.frag f33226eea8e09e6b
 examples/Touch & tilt/Compass/main.frag c28ee340fd922034
-examples/Touch & tilt/Harp/main.frag 2edbedabf2fc2945
+examples/Touch & tilt/Harp/main.frag 7a1588e51f6d6b8c
 examples/Touch & tilt/Meters/main.frag 5aac7d7416ac3a31
-examples/Touch & tilt/Mirror/main.frag f7c14b08e1942c7b
+examples/Touch & tilt/Mirror/main.frag c50f71b5c24c44e4
 examples/Touch & tilt/Notifications/main.frag 2a9dd36c067b7064
 examples/Touch & tilt/Sound/main.frag 57e4228d8f7e974e
-examples/Touch & tilt/Spectrogram/main.frag 504e97208f78238b
-examples/Touch & tilt/Tilt/main.frag f7a7b698e6623218
+examples/Touch & tilt/Spectrogram/main.frag ef6f1e5ebedf3e77
+examples/Touch & tilt/Tilt/main.frag 5d42b94336319b65
 examples/Touch & tilt/Trails/main.frag 775b052cab5ba6d0
 examples/Touch & tilt/Tunnel/main.frag 5414e3f9f87f8041
-examples/Touch & tilt/Zen garden/main.frag 915df491fd113f85
+examples/Touch & tilt/Zen garden/main.frag 51b89ee1af67aa5d
 examples/Wallpapers/Contours/main.frag e4eaaec9ee2b7955
-examples/Wallpapers/Horizon/main.frag 667f35bb5360bd25
+examples/Wallpapers/Horizon/main.frag e9890bd0888b7c96
 examples/Wallpapers/Ink/main.frag e4250e2cd88ab82d
 examples/Wallpapers/Night city/main.frag 5cc3adc54c080d28
 examples/Wallpapers/Rain/main.frag 5623e458b9079a78
@@ -152,8 +152,8 @@ raw/first_steps.glsl@project dac7ea3899414c9e
 raw/first_steps.glsl@database 84e9005f7d9eb696
 raw/new_shader.glsl@project 8e272909379c0825
 raw/new_shader.glsl@database 2a89896cebc212d6
-raw/sample_battery.glsl@project aeacb37193fa139f
-raw/sample_battery.glsl@database f7ed3497e1012708
+raw/sample_battery.glsl@project 1512b61610949580
+raw/sample_battery.glsl@database a40725a44cf24ffd
 raw/sample_camera_back.glsl@project bfc43058cae9a727
 raw/sample_camera_back.glsl@database e970b29b3ede906d
 raw/sample_clock.glsl@project 5ab0b2846ad337b1
@@ -166,14 +166,14 @@ raw/sample_game_of_life.glsl@project 7082dab7dd8bdfdc
 raw/sample_game_of_life.glsl@database c1d99f2b65363d3f
 raw/sample_gles_300.glsl@project acfa7964ac932d93
 raw/sample_gles_300.glsl@database cdddb84659b84a74
-raw/sample_horizon.glsl@project bf728f3ba1962702
-raw/sample_horizon.glsl@database 1dfc453f309690a3
+raw/sample_horizon.glsl@project ed1609ebf39d8952
+raw/sample_horizon.glsl@database a62e7bdd49a27c19
 raw/sample_loop.glsl@project c6a32d9cd59f487b
 raw/sample_loop.glsl@database 1ce13fb17e440fe2
 raw/sample_meters.glsl@project 2e2a47e00e36119e
 raw/sample_meters.glsl@database 2e51cb84915065c7
-raw/sample_mirror.glsl@project e907a00ab79d46a1
-raw/sample_mirror.glsl@database b9e6e178d77a9e4b
+raw/sample_mirror.glsl@project 07d27bcd7ced6f8d
+raw/sample_mirror.glsl@database ec01043757f50714
 raw/sample_notifications.glsl@project fe86907892ad7039
 raw/sample_notifications.glsl@database a696341dfc4f0e99
 raw/sample_shadow_box.glsl@project 7df8e6cfc4a20355
@@ -186,10 +186,10 @@ raw/sample_swirl.glsl@project 2ce2942cfaab21b0
 raw/sample_swirl.glsl@database 1466560dcf73a09d
 raw/sample_texture.glsl@project 3f3b8509fa911a9b
 raw/sample_texture.glsl@database f7af8adc27238c90
-raw/sample_tilt.glsl@project c3fa8274b0f6fd4e
-raw/sample_tilt.glsl@database e640f4c9eaa1d4ed
-raw/sample_touch.glsl@project da0bc789a6155702
-raw/sample_touch.glsl@database cd1a052c216e33d4
+raw/sample_tilt.glsl@project 0ee7a0b389e205cf
+raw/sample_tilt.glsl@database b9067ccceaa88cc9
+raw/sample_touch.glsl@project 8dad43f7cd750885
+raw/sample_touch.glsl@database 9bed2a46f18b41a4
 raw/sample_trails.glsl@project 0e8ce661aadd8f37
 raw/sample_trails.glsl@database be093c7a9256e0cf
 shadertoy/media.json bfee2bfbcc8e14ad

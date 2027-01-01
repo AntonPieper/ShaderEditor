@@ -75,7 +75,7 @@ void main() {
 		if (i >= pointerCount) break;
 		vec2 away = p - pointers[i].xy / resolution * size;
 		float far = length(away) + 0.001;
-		push += FEAR * away / far * smoothstep(0.34, 0.0, far);
+		push += FEAR * away / far * (1.0 - smoothstep(0.0, 0.34, far));
 	}
 
 	v += push * dt;

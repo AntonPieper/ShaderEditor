@@ -14,9 +14,9 @@ void main(void) {
 	vec3 color = vec3(0.0);
 
 	for (int n = 0; n < pointerCount; ++n) {
-		color = max(color, smoothstep(
-			0.085,
+		color = max(color, 1.0 - smoothstep(
 			0.08,
+			0.085,
 			distance(uv, pointers[n].xy / mx)));
 	}
 

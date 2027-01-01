@@ -62,7 +62,7 @@ void main() {
 	int here = -1;
 	for (int i = 0; i < 4; ++i) {
 		float shadow = length(onStone(p + 0.35 * STONES[i].z * LIGHT, i));
-		color.rgb *= 1.0 - 0.55 * smoothstep(1.15, 0.75, shadow);
+		color.rgb *= 1.0 - 0.55 * (1.0 - smoothstep(0.75, 1.15, shadow));
 		here = length(onStone(p, i)) < 1.05 ? i : here;
 	}
 	if (here >= 0) {
@@ -80,7 +80,7 @@ void main() {
 	vec2 way = 2.0 * remembered(1) - 1.0;
 	vec2 at = (remembered(0) - 0.5) * GARDEN;
 	if (remembered(0).x > 0.0 && length(way) > 0.5) {
-		color.rgb *= 1.0 - 0.5 * smoothstep(0.012, -0.004, wood(p + 0.03 * LIGHT, at, way));
+		color.rgb *= 1.0 - 0.5 * (1.0 - smoothstep(-0.004, 0.012, wood(p + 0.03 * LIGHT, at, way)));
 		color.rgb = mix(color.rgb, WOOD * (0.9 + 0.3 * grain), smoothstep(px, -px, wood(p, at, way)));
 	}
 }

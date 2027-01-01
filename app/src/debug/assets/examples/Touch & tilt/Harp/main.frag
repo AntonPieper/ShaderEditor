@@ -38,10 +38,10 @@ void main() {
 	vec4 left = texelFetch(heard, ivec2(int(at), 0), 0);
 	vec4 right = texelFetch(heard, ivec2(min(int(at) + 1, STRINGS - 1), 0), 0);
 	float glow = mix(left.r, right.r, smoothstep(0.0, 1.0, fract(at)));
-	glow *= smoothstep(1.0, 0.0, abs(spot - at)); // gone a string past the ends
+	glow *= 1.0 - smoothstep(0.0, 1.0, abs(spot - at)); // gone a string past the ends
 	vec3 tint = 0.55 + 0.45 * cos(6.2831853 * (at / 14.0 + vec3(0.02, 0.22, 0.42)));
 	color = vec4(mix(vec3(0.045, 0.03, 0.06), vec3(0.10, 0.055, 0.075), uv.y), 1.0);
-	color.rgb += 0.5 * tint * glow * glow * smoothstep(1.25, 0.2, abs(2.0 * up - 1.0));
+	color.rgb += 0.5 * tint * glow * glow * (1.0 - smoothstep(0.2, 1.25, abs(2.0 * up - 1.0)));
 
 	// The string. The eye is too slow for its swing and sees where it is
 	// most of the time: at both ends of it, where it turns round.
@@ -67,6 +67,6 @@ void main() {
 	// Each just past an end of its string, in the picture's widths.
 	vec2 peg = vec2(uv.x - place(i), (uv.y - (body > foot ? high : low)) * resolution.y / resolution.x
 			- (body > foot ? 0.009 : -0.009));
-	color.rgb = mix(color.rgb, vec3(0.95, 0.80, 0.50), smoothstep(0.010, 0.008, length(peg)));
+	color.rgb = mix(color.rgb, vec3(0.95, 0.80, 0.50), 1.0 - smoothstep(0.008, 0.010, length(peg)));
 	color.rgb += (hash21(gl_FragCoord.xy) - 0.5) / 255.0; // against banding
 }

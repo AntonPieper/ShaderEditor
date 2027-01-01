@@ -66,7 +66,7 @@ void main(void) {
 	vec2 sky = p + vec2(0.04 * page, 0.0);
 	vec2 cell = floor(sky * 28.0);
 	vec2 star = (cell + 0.2 + 0.6 * vec2(hash(cell + 3.1), hash(cell + 7.7))) / 28.0;
-	color += smoothstep(0.05, -0.15, sun) * step(0.93, hash(cell)) * smoothstep(1.8 * px, 0.0, distance(sky, star)) * above;
+	color += (1.0 - smoothstep(-0.15, 0.05, sun)) * step(0.93, hash(cell)) * smoothstep(1.8 * px, 0.0, distance(sky, star)) * above;
 	vec2 orbit = vec2(-0.42 * resolution.x / unit, 0.6 * (top - ground));
 	vec2 sunAt = vec2(0.0, ground) + orbit * vec2(cos(arc), sun);
 	vec2 moonAt = vec2(0.0, ground) - orbit * vec2(cos(arc), sun);

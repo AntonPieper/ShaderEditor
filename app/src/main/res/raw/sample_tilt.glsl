@@ -48,7 +48,7 @@ void main(void) {
 	}
 
 	// A soft shadow, then the ball, lit from the top left.
-	color *= 1.0 - 0.5 * smoothstep(0.1, 0.05, distance(p, ball + vec2(0.012, -0.018)));
+	color *= 1.0 - 0.5 * (1.0 - smoothstep(0.05, 0.1, distance(p, ball + vec2(0.012, -0.018))));
 	vec2 q = (p - ball) / 0.07;
 	vec3 n = vec3(q, sqrt(max(0.0, 1.0 - dot(q, q))));
 	float light = max(0.0, dot(n, normalize(vec3(-0.4, 0.5, 0.8))));

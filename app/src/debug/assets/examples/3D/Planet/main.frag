@@ -69,7 +69,7 @@ void main() {
 	float high = ground.r - SEA; // above the sea
 	float cold = abs(2.0 * at.y - 1.0); // 0 at the equator, 1 at the poles
 	float warm = 2.4 * WARMTH - 0.35 - 1.25 * cold * cold - 0.9 * max(high, 0.0) + 0.25 * (ground.g - 0.5);
-	float ice = smoothstep(0.02, -0.03, warm);
+	float ice = 1.0 - smoothstep(-0.03, 0.02, warm);
 
 	// Light on slopes: is the land higher a little way towards the sun?
 	float rise = textureLod(map, at + vec2(0.0025, 0.0), less).r - textureLod(map, at - vec2(0.0, 0.004), less).r;
@@ -77,8 +77,8 @@ void main() {
 	vec3 paint;
 	float shine = 0.0;
 	if (high < 0.0 && ice < 0.5) {
-		paint = mix(vec3(0.03, 0.24, 0.33), vec3(0.008, 0.045, 0.14), smoothstep(0.0, -0.16, high));
-		paint = mix(vec3(0.20, 0.42, 0.40), paint, smoothstep(0.0, -0.012, high)); // surf
+		paint = mix(vec3(0.03, 0.24, 0.33), vec3(0.008, 0.045, 0.14), 1.0 - smoothstep(-0.16, 0.0, high));
+		paint = mix(vec3(0.20, 0.42, 0.40), paint, 1.0 - smoothstep(-0.012, 0.0, high)); // surf
 		shine = pow(max(dot(n, normalize(SUN + vec3(0.0, 0.0, 1.0))), 0.0), 260.0);
 	} else {
 		vec3 green = mix(vec3(0.16, 0.26, 0.07), vec3(0.04, 0.16, 0.05), ground.g);
@@ -99,9 +99,9 @@ void main() {
 	// Towns, on low land that is neither ice nor desert.
 	vec2 field = vec2(fract(at.x), at.y) * vec2(420.0, 210.0);
 	float town = step(0.70, hash21(floor(field))) * smoothstep(0.3, 0.7, ground.g);
-	town *= smoothstep(0.55, 0.1, length(fract(field) - 0.5));
+	town *= 1.0 - smoothstep(0.1, 0.55, length(fract(field) - 0.5));
 	town *= step(0.0, high) * step(high, 0.12) * (1.0 - ice) * (1.0 - cloud);
-	color.rgb += LAMPS * town * smoothstep(0.02, -0.12, dot(n, SUN));
+	color.rgb += LAMPS * town * (1.0 - smoothstep(-0.12, 0.02, dot(n, SUN)));
 	// Towards the edge one looks through more and more air; it is red where
 	// the sun is just setting.
 	float haze = pow(1.0 - n.z, 2.5);

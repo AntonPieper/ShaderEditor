@@ -36,8 +36,8 @@ void main(void) {
 		// Draw an empty pane of glass that catches the light.
 		float diagonal = uv.x * resolution.x / resolution.y + uv.y;
 		color = mix(vec3(0.07, 0.08, 0.12), vec3(0.16, 0.18, 0.25), uv.y);
-		color += 0.06 * smoothstep(0.12, 0.0, abs(diagonal - 0.9));
-		color += 0.04 * smoothstep(0.04, 0.0, abs(diagonal - 1.15));
+		color += 0.06 * (1.0 - smoothstep(0.0, 0.12, abs(diagonal - 0.9)));
+		color += 0.04 * (1.0 - smoothstep(0.0, 0.04, abs(diagonal - 1.15)));
 	}
 
 	gl_FragColor = vec4(color, 1.0);
