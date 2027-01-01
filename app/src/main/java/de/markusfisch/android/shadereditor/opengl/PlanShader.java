@@ -34,6 +34,13 @@ record PlanShader(
 				null);
 	}
 
+	// For another engine, where its uniforms are set apart from these.
+	@NonNull
+	PlanShader apart() {
+		return new PlanShader(preparation, quality, textureFix,
+				Tuning.copies(tunings), null);
+	}
+
 	// How next goes on from this: paused, the same files are not drawn
 	// again, unless values of controls may have moved.
 	@NonNull

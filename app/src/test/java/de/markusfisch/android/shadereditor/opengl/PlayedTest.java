@@ -112,6 +112,11 @@ public class PlayedTest extends StateFixture {
 	private long from;
 	// The most it writes down.
 	private long longest = 60 * SECOND;
+	// The shader's controls.
+	private List<Tuning> controls = List.of();
+	// Before the play begins.
+	private Runnable before = () -> {
+	};
 	// After each picture of the film.
 	private Runnable seen = () -> {
 	};
@@ -128,13 +133,14 @@ public class PlayedTest extends StateFixture {
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
 		assertNotNull("" + shader.diagnostics(), shader.plan());
-		engine.setPlan(shader, 1f, "main.frag", null);
+		engine.continuePlan(shader, 1f, "main.frag", controls, null);
 		for (int i = 0; i < 3; ++i) {
 			engine.drawFrame();
 			now += SECOND / 4;
 		}
 		from = now;
 		screen.draws.clear();
+		before.run();
 		played = engine.play(longest);
 		assertNotNull(played);
 		times.add(0L);
@@ -635,7 +641,6 @@ public class PlayedTest extends StateFixture {
 	public void onePlayedOtherwiseFromSomewhereOnLacksNothing() {
 		for (Runnable other : List.<Runnable>of(
 				() -> engine.restart(false, false),
-				() -> engine.applyTuning(),
 				() -> engine.setPlan(touched(), 1f, "main.frag", null))) {
 			play(touched(), ms -> {
 				if (ms == 700) {
@@ -646,6 +651,129 @@ public class PlayedTest extends StateFixture {
 		}
 		play(touched(), NOTHING, 300, 300);
 		assertTrue(played.lacks(FPS));
+	}
+
+	// A past, one that control alone wakes, one that fps= holds: a slider,
+	// a colour, a whole number.
+	private Preparation controlled() {
+		controls = List.of(new Tuning("se_control0", Tuning.Type.FLOAT, 1),
+				new Tuning("se_control1", Tuning.Type.VEC3, .25, .5, 1),
+				new Tuning("se_control2", Tuning.Type.INT, 1));
+		return prepare("main.frag", lines("#pragma se input \"sim.frag\"",
+						"uniform sampler2D sim;",
+						"#pragma se input \"calm.frag\"",
+						"uniform sampler2D calm;",
+						"#pragma se input \"slow.frag\"",
+						"uniform sampler2D slow;", "uniform float time;",
+						"void main() { gl_FragColor = vec4(se_control0); }"),
+				"sim.frag", lines("#pragma se input self frame=previous",
+						"uniform sampler2D self;", "uniform int frame;",
+						"void main() { gl_FragColor = " +
+								"vec4(se_control1, se_control0); }"),
+				"calm.frag", "void main() { gl_FragColor = " +
+						"vec4(se_control1, float(se_control2)); }",
+				"slow.frag", lines("#pragma se pass fps=2",
+						"void main() { gl_FragColor = vec4(se_control0); }"));
+	}
+
+	// Each at its ms: what the host sets; the thread that draws hears of it
+	// before the next picture, or only after that.
+	private void turn(Map<Integer, double[]> slider,
+			Map<Integer, double[]> colour, Map<Integer, double[]> number) {
+		var all = List.of(slider, colour, number);
+		var set = new boolean[1];
+		play(controlled(), ms -> {
+			for (int i = 0; i < all.size(); ++i) {
+				var value = all.get(i).get((int) ms);
+				if (value != null) {
+					controls.get(i).set(value);
+					set[0] = true;
+				}
+			}
+			// The one of 1500 is drawn before it hears of the last.
+			if (set[0] && (ms % 300 == 299 && ms != 1499 || ms == 1501)) {
+				engine.applyTuning();
+				set[0] = false;
+			}
+		}, 300, 300, 300, 300, 300, 300, 300);
+	}
+
+	private static float[] then(Map<Integer, double[]> moves, double ms) {
+		double[] last = {};
+		for (var move : new TreeMap<>(moves).entrySet()) {
+			last = move.getKey() <= ms ? move.getValue() : last;
+		}
+		var value = new float[last.length];
+		for (int i = 0; i < value.length; ++i) {
+			value[i] = (float) last[i];
+		}
+		return value;
+	}
+
+	// Once between two that one saw, twice so that neither has the first,
+	// and by a tap on reset that puts all back.
+	@Test
+	public void aControlMovedIsInTheFilmAsItWasSet() throws Exception {
+		var slider = Map.of(0, new double[]{1}, 400, new double[]{2},
+				700, new double[]{3}, 800, new double[]{4},
+				1000, new double[]{1}, 1450, new double[]{5});
+		var colour = Map.of(0, new double[]{.25, .5, 1},
+				710, new double[]{.5, .5, 1}, 820, new double[]{.5, .75, 1},
+				1000, new double[]{.25, .5, 1});
+		var number = Map.of(0, new double[]{1}, 650, new double[]{7},
+				1000, new double[]{1});
+		turn(slider, colour, number);
+		assertTrue(played.lacks(FPS));
+		// Another moves them before the film is drawn.
+		for (var control : controls) {
+			control.set(9, 9, 9);
+		}
+		film(FPS);
+		assertEquals(1 + 7 * 9, said.size());
+		assertEveryPictureOneSawIsThere();
+		// That of a pass that stands, which is not drawn.
+		var stands = Arrays.toString(then(number, 0));
+		for (var picture : said.entrySet()) {
+			double ms = picture.getKey() / 1e6;
+			stands = picture.getValue().getOrDefault("se_control2", stands);
+			if (ms > 1450 && ms <= 1500) {
+				// Nor is it in those between, or it would come and go.
+				assertEquals(1, of(picture.getValue(), "se_control0")[0], 0);
+				continue;
+			}
+			var is = picture.getValue();
+			assertEquals("" + ms, Arrays.toString(then(slider, ms)),
+					is.get("se_control0"));
+			assertEquals("" + ms, Arrays.toString(then(colour, ms)),
+					is.get("se_control1"));
+			assertEquals("" + ms, Arrays.toString(then(number, ms)), stands);
+		}
+		// Those of the screen are not the film's.
+		for (var control : controls) {
+			assertEquals(9, control.value(), 0);
+		}
+		var one = Map.copyOf(filmed);
+		films = new Painter();
+		films.extensions = device.extensions;
+		film(FPS);
+		assertEquals(one, Map.copyOf(filmed));
+	}
+
+	// The first picture is drawn before the engine hears of it.
+	@Test
+	public void aControlSetAsThePlayBeginsIsInTheNextPicture()
+			throws Exception {
+		var shader = controlled();
+		before = () -> controls.get(0).set(8);
+		play(shader, ms -> {
+			if (ms == 1) {
+				engine.applyTuning();
+			}
+		}, 300, 300);
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		assertEquals(1, of(live.get(0), "se_control0")[0], 0);
+		assertEquals(8, of(live.get(1), "se_control0")[0], 0);
 	}
 
 	// A new shader, or a Restart: the film is of what was before.

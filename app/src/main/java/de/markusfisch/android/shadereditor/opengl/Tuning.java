@@ -1,11 +1,14 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.hardware.InputLog;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
 /**
@@ -59,8 +62,10 @@ public final class Tuning {
 	final String name;
 	@NonNull
 	final Type type;
-	private volatile double value;
-	private volatile float[] parts = new float[3];
+	// One number, or the three of a VEC3; another array once it is set.
+	private volatile double[] value;
+	@Nullable
+	private volatile InputLog log;
 
 	/**
 	 * name is unused by the text; value is the number's own, so the first
@@ -68,19 +73,17 @@ public final class Tuning {
 	 * exactly; one outside its range is written with the language's
 	 * 32-bit wrap.
 	 */
-	public Tuning(@NonNull String name, @NonNull Type type, double value) {
+	public Tuning(@NonNull String name, @NonNull Type type,
+			@NonNull double... value) {
 		this.name = name;
 		this.type = type;
 		this.value = value;
 	}
 
-	/** Any thread. As {@link #set} for a VEC3. */
-	public void setColour(double r, double g, double b) {
-		parts = new float[]{(float) r, (float) g, (float) b};
-	}
-
+	@NonNull
 	float[] colour() {
-		return parts;
+		var now = value;
+		return new float[]{(float) now[0], (float) now[1], (float) now[2]};
 	}
 
 	@NonNull
@@ -94,12 +97,32 @@ public final class Tuning {
 	}
 
 	/** Any thread. The value the next applyTuning() writes. */
-	public void set(double value) {
+	public void set(@NonNull double... value) {
 		this.value = value;
+		var log = this.log;
+		if (log != null) {
+			log.add(name, this, log.now(), value);
+		}
+	}
+
+	// What was applied last, and from here on each value as it is set.
+	void writeDown(@NonNull InputLog log, @NonNull Tuning applied) {
+		this.log = log;
+		log.begin(name, this, applied.value);
+	}
+
+	// With the values of now, whatever is set later.
+	@NonNull
+	static List<Tuning> copies(@NonNull List<Tuning> tunings) {
+		var copies = new ArrayList<Tuning>();
+		for (var tuning : tunings) {
+			copies.add(new Tuning(tuning.name, tuning.type, tuning.value));
+		}
+		return copies;
 	}
 
 	double value() {
-		return value;
+		return value[0];
 	}
 
 	// The lines that declare it, highp where the fragment shader has it,

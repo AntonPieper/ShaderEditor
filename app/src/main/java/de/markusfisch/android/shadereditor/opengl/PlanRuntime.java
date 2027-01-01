@@ -49,7 +49,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	private final float quality;
 	@NonNull
-	private final List<Tuning> tunings;
+	final List<Tuning> tunings;
+	// As they were when they were applied last.
+	@NonNull
+	List<Tuning> tuned = List.of();
 	@NonNull
 	private final GlDevice device;
 	@NonNull
@@ -898,19 +901,25 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	// GL thread.
 	void applyTuning() {
+		applyTuning(Tuning.copies(tunings));
+	}
+
+	// GL thread. To the values these have.
+	void applyTuning(@NonNull List<Tuning> tuned) {
 		if (tunings.isEmpty()) {
 			return;
 		}
+		this.tuned = tuned;
 		stillDrawn = false;
 		drawAll();
 		for (var pass : passes) {
-			pass.applyTuning(tunings);
+			pass.applyTuning(tuned);
 		}
 		if (look != null) {
-			look.applyTuning(tunings);
+			look.applyTuning(tuned);
 		}
 		if (value != null) {
-			value.applyTuning(tunings);
+			value.applyTuning(tuned);
 		}
 	}
 

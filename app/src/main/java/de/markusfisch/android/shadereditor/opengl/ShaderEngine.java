@@ -763,7 +763,7 @@ public final class ShaderEngine {
 				? holder.keep().onlyRead() : null;
 		Object picture = keep == null ? new Object()
 				: (Keep.Holder) () -> keep;
-		var same = new Offer(offer.shader().unheard(), picture, 0,
+		var same = new Offer(offer.shader().apart(), picture, 0,
 				offer.reporting(), picture,
 				state != null ? state.world : new Object());
 		float speed = this.speed;
@@ -807,12 +807,21 @@ public final class ShaderEngine {
 		}
 		inputs.writeDown(played);
 		writeDown(played.log);
+		for (int i = 0; i < build.tunings.size(); ++i) {
+			build.tunings.get(i).writeDown(played.log, build.tuned.get(i));
+		}
 		drawFrame();
 		if (!played.again(1).isEmpty()) {
 			return played;
 		}
 		stopPlaying();
 		return null;
+	}
+
+	// Of what was set last.
+	@NonNull
+	List<Tuning> tunings() {
+		return shaders.latest().shader().tunings();
 	}
 
 	/** Any thread. Nothing is written down any more. */
@@ -984,10 +993,6 @@ public final class ShaderEngine {
 			// Paused, the frame drawn last shows the value, also when the
 			// pause comes before the next frame: a playing one forgets this.
 			againAsked.set(true);
-			var played = inputs.played();
-			if (played != null) {
-				played.cut();
-			}
 		}
 	}
 
@@ -1704,6 +1709,11 @@ public final class ShaderEngine {
 						swap == Playback.Swap.NONE);
 		if (film != null) {
 			build.drawAgain(!film.isBetween());
+			// Only where it was done then, as it draws what stands.
+			if (film.before().tuned != film.next().tuned) {
+				build.applyTuning(film.isBetween()
+						? Tuning.copies(build.tunings) : film.next().tuned);
+			}
 		}
 		// Not where something was asked for until here, which this frame may
 		// have; nor is the next, which may have it first.
@@ -1728,6 +1738,7 @@ public final class ShaderEngine {
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
 		if (live != null) {
+			live.tuned = build.tuned;
 			played.add(live);
 		}
 		build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),

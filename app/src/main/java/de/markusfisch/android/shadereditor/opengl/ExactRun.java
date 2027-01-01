@@ -165,6 +165,9 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 				return End.ENDED;
 			}
 			shader.accept(engine);
+			for (var tuning : engine.tunings()) {
+				replay.give(tuning.name, said -> tuning.set((double[]) said));
+			}
 		}
 		for (int i = again.isEmpty() ? 0 : -1; i < count; ++i) {
 			goTo(i);
