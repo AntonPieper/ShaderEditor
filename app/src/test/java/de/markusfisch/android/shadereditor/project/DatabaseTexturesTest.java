@@ -17,6 +17,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowBitmapFactory;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -76,6 +77,8 @@ public class DatabaseTexturesTest {
 
 	@Test
 	public void aBrokenRowFailsAlone() throws Exception {
+		// Else any bytes are an image to Robolectric's Android 6.
+		ShadowBitmapFactory.setAllowInvalidImageData(false);
 		long broken = texture("broken", 16, 24);
 		long empty = texture("empty", 8, 8);
 		texture("sky", 16, 24);
@@ -93,6 +96,10 @@ public class DatabaseTexturesTest {
 		List<LibraryMove.Failed> failed = move(library).failed();
 		assertEquals(2, failed.size());
 		assertEquals(-broken, failed.get(0).id());
+		for (LibraryMove.Failed each : failed) {
+			assertEquals(Said.of(Said.Kind.TEXTURE_UNREADABLE,
+					each.title()).english(), each.reason().english());
+		}
 		assertEquals("empty", failed.get(1).title());
 		assertEquals(Set.of("noise.png", "rgba_noise.png", "sky.png"),
 				Set.of(new File(library.folder(), "textures").list()));
