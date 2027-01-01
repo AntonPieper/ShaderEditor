@@ -130,7 +130,10 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		UNSAVED,
 		/** Changed or deleted by another app while it has unsaved text. */
 		CHANGED_OUTSIDE,
+		/** Runs as the wallpaper; the two after it where two do. */
 		WALLPAPER,
+		HOME_SCREEN,
+		LOCK_SCREEN,
 		READ_ONLY,
 		RUNNING,
 		/** One of Community that is on the phone. */

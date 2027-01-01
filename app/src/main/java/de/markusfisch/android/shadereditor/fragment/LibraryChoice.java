@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.fragment;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -9,12 +10,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.preference.Preference;
+import androidx.preference.PreferenceFragmentCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -25,9 +28,14 @@ import de.markusfisch.android.shadereditor.adapter.ShaderAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.Database;
+import de.markusfisch.android.shadereditor.graphics.PictureSize;
 import de.markusfisch.android.shadereditor.navigation.NameOrder;
+import de.markusfisch.android.shadereditor.navigation.Shown;
+import de.markusfisch.android.shadereditor.navigation.Tiles;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.preference.Preferences;
+import de.markusfisch.android.shadereditor.preference.ShaderListPreference;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.OwnNumbers;
@@ -38,14 +46,17 @@ import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceAssembly;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.project.Previews;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.service.ShaderDreamService;
+import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
+import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
- * Where the shaders are files, the settings choose the wallpaper and the
- * screensaver among the files of the library that run, and the shader new
- * ones are copied from among the files of its root, as they are saved.
- * Nothing it hears after its screen is gone does anything.
+ * Where the shaders are files, the settings choose the wallpaper, the lock
+ * screen's and the screensaver among the files of the library that run, and
+ * the shader new ones are copied from among the files of its root, as they
+ * are saved. Nothing it hears after its screen is gone does anything.
  */
 final class LibraryChoice {
 	private static final Executor READING =
@@ -70,15 +81,32 @@ final class LibraryChoice {
 		READING.execute(() -> {
 			Projects projects = projects(context);
 			String said = summary(context, projects, key, id);
+			Copies copies = projects.copies(id);
+			Shown shown = LiveWallpaper.shown(context, copies);
+			Bitmap picture = picture(context, projects,
+					isWallpaper(key) ? shown.home()
+							: isLockScreen(key) ? shown.lock() : null);
+			boolean waits = copies.own() && LiveWallpaper.isOther(context);
 			MAIN.post(() -> {
-				if (fragment.isAdded()) {
-					preference.setSummary(said);
+				if (!fragment.isAdded()) {
+					return;
+				}
+				preference.setSummary(said);
+				((ShaderListPreference) preference).setPicture(picture);
+				if (isLockScreen(key)) {
+					Preference turnOn = Objects.requireNonNull(
+							preference.getPreferenceManager().findPreference(
+									Preferences.LOCK_SCREEN_TURN_ON));
+					turnOn.setSummary(context.getString(
+							R.string.lock_screen_not_shown, said));
+					turnOn.setVisible(waits);
 				}
 			});
 			// Only a copy of its own can be behind. That is told on the queue
 			// of the projects, which no row waits for.
-			if (isScreensaver(key) && projects.screensaver().current() != null) {
-				projects.onLibrary(library -> isBehind(projects),
+			WallpaperSnapshots copy = snapshots(projects, key);
+			if (!isWallpaper(key) && copy != null && copy.current() != null) {
+				projects.onLibrary(library -> isBehind(projects, copy),
 						problem -> false, behind -> {
 							if (behind && fragment.isAdded()) {
 								preference.setSummary(context.getString(
@@ -90,6 +118,30 @@ final class LibraryChoice {
 		});
 	}
 
+	/** Have the row under the lock screen's open Android's screen. */
+	static void wire(@NonNull PreferenceFragmentCompat fragment) {
+		Preference turnOn = fragment.findPreference(
+				Preferences.LOCK_SCREEN_TURN_ON);
+		if (turnOn != null) {
+			turnOn.setOnPreferenceClickListener(preference -> {
+				LiveWallpaper.pick(fragment.requireActivity(), true);
+				return true;
+			});
+		}
+	}
+
+	// Null where there is none, and at a large font, as in the lists.
+	@Nullable
+	private static Bitmap picture(@NonNull Context context,
+			@NonNull Projects projects, @Nullable ProjectPath file) {
+		Previews.Picture picture = file == null || Tiles.isLarge(
+				context.getResources().getConfiguration().fontScale) ? null
+				: projects.library().previews().get(file);
+		return picture == null ? null : PictureSize.decode(picture.png(),
+				context.getResources().getDimensionPixelSize(
+						R.dimen.se_thumbnail));
+	}
+
 	// What runs, or is copied from. Off the main thread.
 	@NonNull
 	private static String summary(@NonNull Context context,
@@ -97,8 +149,10 @@ final class LibraryChoice {
 		String name = name(context, projects, key, id);
 		if (name != null) {
 			return name;
-		} else if (!isScreensaver(key)) {
+		} else if (snapshots(projects, key) == null || isWallpaper(key)) {
 			return context.getString(R.string.no_shader_selected);
+		} else if (isLockScreen(key) && LiveWallpaper.isOther(context)) {
+			return context.getString(R.string.lock_screen_other);
 		}
 		String wallpaper = name(context, projects,
 				Preferences.WALLPAPER_SHADER, id);
@@ -137,10 +191,11 @@ final class LibraryChoice {
 				: context.getString(R.string.wallpaper_of_deleted_file);
 	}
 
-	// Whether the screensaver's file is no longer what was copied of it.
-	private static boolean isBehind(@NonNull Projects projects) {
+	// Whether the file of copies is no longer what was copied of it.
+	private static boolean isBehind(@NonNull Projects projects,
+			@NonNull WallpaperSnapshots copies) {
 		Library library = projects.library();
-		WallpaperSnapshots.Snapshot copy = projects.screensaver().current();
+		WallpaperSnapshots.Snapshot copy = copies.current();
 		ProjectPath file = copy != null
 				? library.wallpaperFile(copy, 0)
 				: null;
@@ -154,7 +209,7 @@ final class LibraryChoice {
 		for (SourceAssembly.Dependency used : saved.uses()) {
 			paths.add(used.path());
 		}
-		return projects.screensaver().differs(saved, paths, file,
+		return copies.differs(saved, paths, file,
 				projects.savedNumbers(UniformTable.builtins())).reads();
 	}
 
@@ -189,6 +244,8 @@ final class LibraryChoice {
 		new MaterialAlertDialogBuilder(context)
 				.setTitle(isWallpaper(key)
 						? R.string.wallpaper
+						: isLockScreen(key)
+						? R.string.the_lock_screen
 						: isScreensaver(key)
 						? R.string.screensaver
 						: R.string.default_new_shader)
@@ -196,16 +253,17 @@ final class LibraryChoice {
 						(dialog, which) -> {
 							dialog.dismiss();
 							ProjectPath path = choice.paths().get(which);
-							if (!isWallpaper(key) && !isScreensaver(key)) {
+							WallpaperSnapshots to = snapshots(projects, key);
+							if (to == null) {
 								projects.setTemplate(path, problem ->
 										told(fragment, problem,
 												R.string.library_not_kept,
 												changed));
 							} else if (path == null) {
-								projects.clearScreensaver(problem ->
-										told(fragment, problem,
-												R.string.cannot_set_screensaver,
-												changed));
+								projects.removeCopy(to, problem -> {
+									ShaderWallpaperService.lockScreenChanged();
+									told(fragment, problem, cannot(key), changed);
+								});
 							} else {
 								install(fragment, projects, key, path, changed);
 							}
@@ -214,30 +272,49 @@ final class LibraryChoice {
 				.show();
 	}
 
-	// Build the file as it is saved and have the wallpaper, or the
-	// screensaver, show it.
+	private static int cannot(@NonNull String key) {
+		return isWallpaper(key) ? R.string.cannot_install_wallpaper
+				: isLockScreen(key) ? R.string.cannot_set_lock_screen
+				: R.string.cannot_set_screensaver;
+	}
+
+	// Build the file as it is saved and have the wallpaper, the lock screen
+	// or the screensaver show it.
 	private static void install(@NonNull Fragment fragment,
 			@NonNull Projects projects, @NonNull String key,
 			@NonNull ProjectPath path, @NonNull Runnable changed) {
+		Context context = fragment.requireContext().getApplicationContext();
 		Library library = projects.library();
-		boolean wallpaper = isWallpaper(key);
+		Copies.On on = isWallpaper(key) ? Copies.On.HOME
+				: LibraryLooks.first(context, Copies.On.LOCK);
 		READING.execute(() -> {
-			WallpaperSnapshots to = snapshots(projects, key);
 			Preparation preparation = library.prepareSaved(path,
 					UniformTable.builtins());
 			float quality = library.settings().quality(path);
 			int limit = library.settings().frameRateLimit(path);
 			OwnNumbers.Source numbers =
 					projects.savedNumbers(UniformTable.builtins());
-			MAIN.post(() -> projects.setCopy(to, preparation, path, quality,
-					limit, numbers, problem -> {
-						if (wallpaper && problem == null) {
-							LibraryLooks.showsInstalled();
-						}
-						told(fragment, problem, wallpaper
-								? R.string.cannot_install_wallpaper
-								: R.string.cannot_set_screensaver, changed);
-					}));
+			MAIN.post(() -> {
+				if (isScreensaver(key)) {
+					projects.setCopy(projects.screensaver(), preparation, path,
+							quality, limit, numbers, problem -> told(fragment,
+									problem, cannot(key), changed));
+					return;
+				}
+				projects.setWallpaper(on, preparation, path, quality, limit,
+						path, null, numbers, null, problem -> {
+							if (problem == null) {
+								LibraryLooks.showsInstalled(on);
+							}
+							told(fragment, problem, cannot(key), changed);
+							if (problem == null && isLockScreen(key) &&
+									fragment.isAdded() &&
+									LiveWallpaper.isOther(context)) {
+								LiveWallpaper.pick(fragment.requireActivity(),
+										true);
+							}
+						});
+			});
 		});
 	}
 
@@ -249,7 +326,7 @@ final class LibraryChoice {
 			return;
 		}
 		if (problem != null) {
-			de.markusfisch.android.shadereditor.widget.Message.show(activity,
+			Message.show(activity,
 					fragment.getString(message,
 							SaidWords.of(activity, problem)));
 		}
@@ -273,12 +350,17 @@ final class LibraryChoice {
 		return Preferences.SCREENSAVER_SHADER.equals(key);
 	}
 
+	private static boolean isLockScreen(@Nullable String key) {
+		return Preferences.LOCK_SCREEN_SHADER.equals(key);
+	}
+
 	// Where what key chooses is installed; null for the template of new
 	// shaders.
 	@Nullable
 	private static WallpaperSnapshots snapshots(@NonNull Projects projects,
 			@NonNull String key) {
 		return isWallpaper(key) ? projects.wallpaper()
+				: isLockScreen(key) ? projects.lockScreen()
 				: isScreensaver(key) ? projects.screensaver() : null;
 	}
 
@@ -299,28 +381,29 @@ final class LibraryChoice {
 				: null;
 	}
 
-	// The files of the root; for the wallpaper and the screensaver the
-	// files of every folder that run, by their paths; each from A to Z.
-	// The choice of none, or of the wallpaper's, first where that can be
-	// chosen. Off the main thread.
+	// The files of the root; for the wallpaper, the lock screen and the
+	// screensaver the files of every folder that run, by their paths; each
+	// from A to Z. The choice of none, or of the wallpaper's, first where
+	// that can be chosen. Off the main thread.
 	@NonNull
 	private static Choice read(@NonNull Context context,
 			@NonNull Projects projects, @NonNull String key, long id) {
 		Library library = projects.library();
 		ProjectPath chosen = chosen(context, projects, key, id);
-		boolean screensaver = isScreensaver(key);
-		boolean runnable = screensaver || isWallpaper(key);
+		WallpaperSnapshots copies = snapshots(projects, key);
+		boolean runnable = copies != null;
+		boolean follows = runnable && !isWallpaper(key);
 		List<ProjectPath> paths = new ArrayList<>();
 		List<DataRecords.ShaderInfo> rows = new ArrayList<>();
-		if (screensaver || !runnable) {
+		if (follows || !runnable) {
 			paths.add(null);
 			rows.add(new DataRecords.ShaderInfo(
-					screensaver ? ShaderAdapter.NO_PICTURE : 0,
-					context.getString(screensaver ? R.string.same_as_wallpaper
+					follows ? ShaderAdapter.NO_PICTURE : 0,
+					context.getString(follows ? R.string.same_as_wallpaper
 							: R.string.no_shader_selected), null, null));
 		}
-		int at = isWallpaper(key) || screensaver &&
-				projects.screensaver().current() != null ? -1 : 0;
+		int at = isWallpaper(key) || follows && copies.current() != null
+				? -1 : 0;
 		Previews previews = library.previews();
 		for (Library.RootFile file : NameOrder.sort(runnable
 				? library.runnableFiles()

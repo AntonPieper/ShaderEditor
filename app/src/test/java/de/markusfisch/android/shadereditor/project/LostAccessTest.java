@@ -44,7 +44,8 @@ public class LostAccessTest {
 		var files = ZipProjectFiles.of(new Zips()
 				.add("main.frag", "void main() {}").end());
 		Said[] told = {null};
-		projects.setWallpaper(Preparation.prepare(files, main,
+		projects.setWallpaper(Copies.On.BOTH,
+				Preparation.prepare(files, main,
 				ProjectLimits.DEFAULT, UniformTable.builtins()), main, 1f, 0,
 				null, "a", (read, entry) -> {
 					throw new SecurityException("Permission Denial");

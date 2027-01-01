@@ -48,6 +48,11 @@ public class WallpaperBehindTest {
 		protected static boolean isActive(Context context) {
 			return ours;
 		}
+
+		@Implementation
+		protected static boolean isAtHome(Context context) {
+			return ours;
+		}
 	}
 
 	private static final String CONTROL = "#pragma se control min=0 max=1\n" +
@@ -277,7 +282,8 @@ public class WallpaperBehindTest {
 		Projects projects = StateWorld.field(StateWorld.field(
 				world.library(), "looks"), "projects");
 		boolean[] done = {false};
-		projects.turnWallpaper(projects.wallpaper().current(), Map.of(
+		projects.turnWallpaper(projects.wallpaper(),
+				projects.wallpaper().current(), Map.of(
 				new Control.Key(ProjectPath.of("Pond/main.frag"), "SIZE"),
 				new double[]{value}), UniformTable.builtins(), problem -> {
 			assertNull(problem);
@@ -292,8 +298,16 @@ public class WallpaperBehindTest {
 	}
 
 	private void set() {
+		Projects projects = StateWorld.field(StateWorld.field(
+				world.library(), "looks"), "projects");
+		var before = projects.wallpaper().current();
 		world.library().updateWallpaper();
-		world.until(() -> world.library().isWallpaper());
+		// The copy is another: whether Android shows it is not asked here.
+		world.until(() -> {
+			var now = projects.wallpaper().current();
+			return now != null && (before == null ||
+					!now.folder().equals(before.folder()));
+		});
 		world.work();
 		if (bar() != null) {
 			bar().dismiss();

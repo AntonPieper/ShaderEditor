@@ -67,6 +67,7 @@ import de.markusfisch.android.shadereditor.project.AppTextures;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Others;
+import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
@@ -82,6 +83,7 @@ import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.SongPlace;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.opengl.ValueAsk;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.PassLine;
@@ -183,6 +185,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private LibraryStart libraryStart;
 	@Nullable
 	private LibraryLooks looks;
+	private WallpaperScreens wallpaperScreens;
 	@Nullable
 	private LibraryAdd libraryAdd;
 	private AddingLibrary addingLibrary;
@@ -687,6 +690,10 @@ public final class LibraryScreen implements ShaderScreen {
 						R.string.library_not_kept,
 						SaidWords.of(activity, problem))),
 				model.tuned());
+		// Where ours is shown already, Android's preview does not come, and
+		// nothing else asks the sheet again.
+		wallpaperScreens = new WallpaperScreens(activity, holds.projects(),
+				looks, host::showWallpaper, () -> frame.changed());
 		shaderViewManager.setDrawingListener(drawn ->
 				handler.post(() -> setDrawing(drawn)));
 		guard = new RunGuard(new RunGuard.Store() {
@@ -1302,6 +1309,7 @@ public final class LibraryScreen implements ShaderScreen {
 			Message.show(activity, untold);
 		}
 		showWaits();
+		wallpaperScreens.onResume();
 	}
 
 	@Override
@@ -1535,9 +1543,8 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public boolean isWallpaper() {
-		return open instanceof ProjectFile file
-				? looks.isWallpaper(files.key(),
-						file.getProject().running())
+		ProjectPath running = runningOfLibrary();
+		return running != null ? running.equals(shown().home())
 				: open.isWallpaper();
 	}
 
@@ -2777,19 +2784,23 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onWallpaper(@NonNull View button,
+							@NonNull Projects.Whole whole,
+							@NonNull Runnable taken) {
+						wallpaperScreens.ask(button, whole.zip() == null
+								? whole.key() : null, whole.entry(),
+								(on, again) -> {
+							taken.run();
+							written(() -> looks.setWallpaper(on, whole,
+									problem -> wallpaperScreens.isSet(on, again,
+											whole.name(), problem)));
+						});
+					}
+
+					@Override
 					public void onWhole(@NonNull OpenItem.Action action,
 							@NonNull Projects.Whole whole) {
 						switch (action) {
-							case WALLPAPER -> written(() -> looks.setWallpaper(
-									whole, problem -> {
-								if (problem != null) {
-									Message.show(activity, activity.getString(
-											R.string.cannot_install_wallpaper,
-											problem));
-								} else {
-									host.showWallpaper();
-								}
-							}));
 							case SAVE_COPY -> libraryAdd.saveWhole(whole);
 							case SHARE -> share.share(whole);
 							default -> {
@@ -3144,7 +3155,7 @@ public final class LibraryScreen implements ShaderScreen {
 			// The file the wallpaper shows may have a new name, or be back.
 			@Override
 			public void onFilesMoved() {
-				looks.onLibrary();
+				looks.lookAgain(() -> frame.changed());
 			}
 
 			@Override
@@ -3474,23 +3485,9 @@ public final class LibraryScreen implements ShaderScreen {
 	// A file of a folder, or a shader that was not moved while a file may
 	// be the wallpaper.
 	private void updateFileWallpaper() {
-		if (open instanceof ProjectFile file) {
-			// What the editor shows, as one build.
-			String key = files.key();
-			written(() -> looks.setWallpaper(key, file.getProject(),
-					file.getQuality(), problem -> {
-						if (problem != null) {
-							Message.show(activity, activity.getString(
-									R.string.cannot_install_wallpaper,
-									problem));
-						} else {
-							typed = false;
-							// Where ours is shown already, Android's preview does
-							// not come, and nothing else asks the sheet again.
-							frame.changed();
-							host.showWallpaper();
-						}
-					}));
+		if (open instanceof ProjectFile) {
+			wallpaperScreens.ask(activity.findViewById(R.id.sheet_wallpaper),
+					files.key(), running(), this::setFileWallpaper);
 			return;
 		}
 		OpenItem item = open;
@@ -3502,6 +3499,42 @@ public final class LibraryScreen implements ShaderScreen {
 				host.showWallpaper();
 			}
 		});
+	}
+
+	void useOnLockScreen() {
+		setFileWallpaper(Copies.On.LOCK, false);
+	}
+
+	private void setFileWallpaper(@NonNull Copies.On on, boolean again) {
+		ProjectPath running = running();
+		if (!(open instanceof ProjectFile file) || running == null) {
+			return;
+		}
+		// What the editor shows, as one build.
+		String key = files.key();
+		written(() -> looks.setWallpaper(on, key, file.getProject(),
+				file.getQuality(), problem -> {
+					typed &= problem != null;
+					wallpaperScreens.isSet(on, again, file.called(running),
+							problem);
+				}));
+	}
+
+	@Nullable
+	private ProjectPath running() {
+		return open instanceof ProjectFile file
+				? file.getProject().running() : null;
+	}
+
+	/** What runs, where it is a file of the library. */
+	@Nullable
+	ProjectPath runningOfLibrary() {
+		return looks.known(files.key(), running());
+	}
+
+	@NonNull
+	Shown shown() {
+		return looks.shown();
 	}
 
 	// No file in place of the one that was open.

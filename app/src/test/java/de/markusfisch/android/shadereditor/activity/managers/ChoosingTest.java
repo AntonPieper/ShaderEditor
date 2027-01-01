@@ -14,8 +14,10 @@ import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
@@ -55,10 +57,17 @@ import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.OwnNumbers;
+import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
+import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
+import de.markusfisch.android.shadereditor.service.TwoScreens;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 // One, ten and three hundred chosen in the list of all shaders, and what
@@ -383,6 +392,79 @@ public class ChoosingTest extends DrawerOnScreen {
 		on(controller.recreate());
 		turned.countDown();
 		Screens.until("it goes", () -> !there("Box/s0.frag"));
+	}
+
+	// One goes the way of the open shader: no question while one runs on
+	// both, and while two do, the button asks before the choosing ends.
+	@Test
+	@Config(shadows = TwoScreens.class)
+	public void wallpaperAsksForWhichScreenWhileTwoRun() throws IOException {
+		TwoScreens.show(TwoScreens.On.OURS, TwoScreens.On.SAME);
+		in(3);
+		Projects projects = new Projects(screen);
+		choose("s0.frag");
+		assertEquals("Box/s0.frag", entry(projects.wallpaper()));
+		assertNull(projects.lockScreen().current());
+		assertFalse(view(R.id.choosing_foot).isShown());
+
+		boolean[] done = {false};
+		projects.setCopy(projects.lockScreen(), Preparation.prepare(
+				new DirectoryProjectFiles(library),
+				ProjectPath.of("Box/s1.frag"), ProjectLimits.DEFAULT,
+				UniformTable.builtins()), ProjectPath.of("Box/s1.frag"), 1f, 0,
+				(read, entry) -> OwnNumbers.NONE, problem -> {
+					assertNull(problem);
+					done[0] = true;
+				});
+		Screens.until("the lock screen's", () -> done[0]);
+		controller.pause().resume();
+		work();
+
+		choose("s2.frag");
+		assertEquals("Box/s0.frag", entry(projects.wallpaper()));
+		assertTrue(view(R.id.choosing_foot).isShown());
+		var popup = Shadows.shadowOf(RuntimeEnvironment.getApplication())
+				.getLatestPopupWindow();
+		assertTrue(popup.isShowing());
+		var list = list(popup.getContentView());
+		list.performItemClick(null, 1, 1);
+		work();
+		Screens.until("installed", () -> "Box/s2.frag".equals(
+				entry(projects.lockScreen())));
+		assertEquals("Box/s0.frag", entry(projects.wallpaper()));
+		work();
+		assertFalse(view(R.id.choosing_foot).isShown());
+
+		// The one of the lock screen is renewed there, and nothing is asked.
+		var before = projects.lockScreen().current().folder();
+		choose("s2.frag");
+		Screens.until("installed", () -> !before.equals(
+				projects.lockScreen().current().folder()));
+		assertEquals("Box/s0.frag", entry(projects.wallpaper()));
+	}
+
+	private void choose(String name) {
+		hold(name);
+		press(R.id.choosing_wallpaper);
+		work();
+	}
+
+	private static String entry(WallpaperSnapshots of) {
+		return of.current() == null ? null : of.current().origin().toString();
+	}
+
+	private static ListView list(View in) {
+		if (in instanceof ListView list) {
+			return list;
+		} else if (in instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				ListView list = list(group.getChildAt(i));
+				if (list != null) {
+					return list;
+				}
+			}
+		}
+		return null;
 	}
 
 	// Holds the storage until what is returned is counted down.

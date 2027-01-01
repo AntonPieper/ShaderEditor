@@ -1,21 +1,31 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.pm.PackageManager;
+import android.graphics.drawable.Drawable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ImageSpan;
+import android.util.TypedValue;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.util.Consumer;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
@@ -181,20 +191,63 @@ public final class OpenShader implements SheetContent.Subject {
 			return null;
 		}
 		String from = screen.wallpaperFrom();
-		boolean update = actions.isWallpaper();
-		return new Act(from == null
-				? activity.getString(update
-						? R.string.update_wallpaper
-						: R.string.set_as_wallpaper)
-				: activity.getString(update
-						? R.string.update_wallpaper_from
-						: R.string.set_file_as_wallpaper, from),
+		return new Act(activity.getString(from == null
+				? word(R.string.update_lock_screen, R.string.update_wallpaper,
+						R.string.set_as_wallpaper)
+				: word(R.string.update_lock_screen_from,
+						R.string.update_wallpaper_from,
+						R.string.set_file_as_wallpaper), from),
 				R.drawable.ic_wallpaper, actions::wallpaper);
 	}
 
+	// One of the three: what runs is on the lock screen alone, at home, or
+	// neither.
+	private int word(int onLock, int atHome, int neither) {
+		ProjectPath running = screen.runningOfLibrary();
+		Shown shown = screen.shown();
+		if (running == null) {
+			return file() == null && actions.isWallpaper() ? atHome : neither;
+		}
+		return running.equals(shown.onlyLocked()) ? onLock
+				: running.equals(shown.home()) ? atHome : neither;
+	}
+
+	@NonNull
 	@Override
-	public boolean updatesWallpaper() {
-		return actions.isWallpaper();
+	public CharSequence wallpaperWord() {
+		CharSequence word = activity.getText(word(R.string.update_lock_screen,
+				R.string.update_wallpaper, R.string.wallpaper));
+		if (file() == null ||
+				screen.shown().on(screen.runningOfLibrary()) != null) {
+			return word;
+		}
+		// It asks for which screen.
+		Drawable arrow = Objects.requireNonNull(AppCompatResources.getDrawable(
+				activity, R.drawable.ic_arrow_drop_down)).mutate();
+		// As large as the text grows, in the middle of its line and no higher.
+		float sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1f,
+				activity.getResources().getDisplayMetrics());
+		arrow.setBounds(Math.round(-4 * sp), Math.round(-2 * sp),
+				Math.round(12 * sp), Math.round(14 * sp));
+		arrow.setTint(MaterialColors.getColor(activity,
+				com.google.android.material.R.attr.colorOnSurface, 0));
+		return new SpannableStringBuilder(word).append('\u00a0').append(
+				"\u00a0", new ImageSpan(arrow),
+				Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+	}
+
+	@NonNull
+	private List<Act> theLockScreen() {
+		ProjectPath running = screen.runningOfLibrary();
+		if (file() == null || wallpaper() == null || running != null &&
+				running.equals(screen.shown().lock())) {
+			return List.of();
+		}
+		String from = screen.wallpaperFrom();
+		return List.of(new Act(activity.getString(from == null
+				? R.string.use_on_lock_screen
+				: R.string.use_file_on_lock_screen, from),
+				R.drawable.ic_wallpaper, screen::useOnLockScreen));
 	}
 
 	// The button says that it renews what is there: under it stands only
@@ -226,6 +279,7 @@ public final class OpenShader implements SheetContent.Subject {
 		List<List<Act>> groups = new ArrayList<>();
 		add(groups, theErrors());
 		add(groups, theFile());
+		add(groups, theLockScreen());
 		add(groups, theText());
 		add(groups, thePicture());
 		ProjectFile file = file();

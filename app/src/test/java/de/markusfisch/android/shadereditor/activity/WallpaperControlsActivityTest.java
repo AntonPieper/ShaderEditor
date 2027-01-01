@@ -2,10 +2,12 @@ package de.markusfisch.android.shadereditor.activity;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.util.ReflectionHelpers.ClassParameter.from;
 
+import android.app.Activity;
 import android.app.Application;
 import android.content.Intent;
 import android.content.res.Resources;
@@ -46,12 +48,14 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Control;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
 
@@ -405,6 +409,30 @@ public class WallpaperControlsActivityTest {
 	}
 
 	@Test
+	public void fromThePreviewOfTheLockScreenThePanelIsOfItsCopy()
+			throws IOException {
+		wallpaper(TEXT);
+		install();
+		File home = projects.wallpaper().current().folder();
+		projects.setCopy(projects.lockScreen(), prepare(), MAIN, 1f, 0,
+				projects.savedNumbers(UniformTable.builtins()),
+				problem -> assertNull(problem));
+		Screens.until("installed", () ->
+				projects.lockScreen().current() != null);
+		File lock = projects.lockScreen().current().folder();
+		LiveWallpaper.pick(screens.build(Activity.class).setup().get(), true);
+		try {
+			open();
+			move(1, 0.75);
+			done();
+			assertEquals(home, projects.wallpaper().current().folder());
+			assertNotEquals(lock, projects.lockScreen().current().folder());
+		} finally {
+			LiveWallpaper.picked();
+		}
+	}
+
+	@Test
 	public void theReleaseOpensSettings() throws IOException {
 		wallpaper(TEXT);
 		install();
@@ -478,7 +506,8 @@ public class WallpaperControlsActivityTest {
 
 	private void install() {
 		boolean[] done = {false};
-		projects.setWallpaper(prepare(), MAIN, .5f, 30, MAIN, null,
+		projects.setWallpaper(Copies.On.BOTH,
+				prepare(), MAIN, .5f, 30, MAIN, null,
 				projects.savedNumbers(UniformTable.builtins()), null,
 				problem -> {
 			assertNull(problem);

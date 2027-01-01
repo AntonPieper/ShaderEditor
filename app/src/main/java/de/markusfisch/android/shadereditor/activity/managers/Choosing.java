@@ -54,7 +54,14 @@ import de.markusfisch.android.shadereditor.widget.SheetPage;
  */
 final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	interface Host {
-		/** Do action, the wallpaper, a copy or sharing, with whole. */
+		/**
+		 * Make whole the wallpaper; button may ask on which screen first,
+		 * and taken runs once that is known.
+		 */
+		void wallpaper(@NonNull View button, @NonNull Projects.Whole whole,
+				@NonNull Runnable taken);
+
+		/** Do action, a copy or sharing, with whole. */
 		void whole(@NonNull OpenItem.Action action,
 				@NonNull Projects.Whole whole);
 
@@ -502,10 +509,8 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		Chosen.Entry one = chosen.one();
 		List<Chosen.Entry> all = chosen.all();
 		switch (button) {
-			case WALLPAPER -> fetch(all, wholes -> {
-				end();
-				host.whole(OpenItem.Action.WALLPAPER, wholes.get(0));
-			});
+			case WALLPAPER -> fetch(all, wholes -> host.wallpaper(
+					foot.getChildAt(WALLPAPER), wholes.get(0), this::end));
 			case SHARE -> {
 				if (one == null) {
 					List<ProjectPath> paths = chosen.paths();

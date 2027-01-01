@@ -406,7 +406,9 @@ public class LatestTest {
 	private static FolderListing.Facts facts(Holdings holdings,
 			String special, Set<String> unsaved) {
 		return new FolderListing.Facts(ROOT,
-				Reading.started(), Map.of(), special, null, null,
+				Reading.started(), Map.of(), special == null ? null
+						: new Shown(ProjectPath.of(special), null, false),
+				null, null,
 				List.of(), List.of(), null, (key, name) -> true, true,
 				Set.of(""), Set.of(), unsaved, Set.of(), Set.of(),
 				unsaved, List.of(), List.of(), holdings);

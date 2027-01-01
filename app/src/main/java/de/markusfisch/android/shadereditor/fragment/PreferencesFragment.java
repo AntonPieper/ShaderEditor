@@ -66,6 +66,7 @@ import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.service.ShaderDreamService;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 public class PreferencesFragment
@@ -219,6 +220,7 @@ public class PreferencesFragment
 		wireImportExport();
 		wireFirstSteps();
 		ScreensaverRows.wire(this);
+		LibraryChoice.wire(this);
 		WeatherRows.wire(this);
 		if (state == null &&
 				getActivity() instanceof ScreensaverSettingsActivity) {
@@ -250,6 +252,7 @@ public class PreferencesFragment
 	@Override
 	public void onResume() {
 		super.onResume();
+		LiveWallpaper.picked();
 		SharedPreferences preferences = getPreferenceScreen().getSharedPreferences();
 		if (preferences != null) {
 			preferences.registerOnSharedPreferenceChangeListener(this);
@@ -284,10 +287,12 @@ public class PreferencesFragment
 			requireActivity().recreate();
 		}
 
-		// The screensaver's row names the wallpaper's shader.
+		// These rows name the wallpaper's shader.
 		if (Preferences.WALLPAPER_SHADER.equals(key)) {
 			setSummary(Objects.requireNonNull(
 					findPreference(Preferences.SCREENSAVER_SHADER)));
+			setSummary(Objects.requireNonNull(
+					findPreference(Preferences.LOCK_SCREEN_SHADER)));
 		}
 
 		if (Preferences.SAVE_BATTERY.equals(key)) {

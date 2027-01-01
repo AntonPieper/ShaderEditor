@@ -8,6 +8,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.view.Gravity;
+import android.text.Layout;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -452,8 +453,8 @@ final class SheetPath {
 		for (int i = row.getChildCount(); shown > 1 && i-- > 0; ) {
 			var button = (MaterialButton)
 					row.getChildAt(i);
-			float needs = button.getPaint().measureText(
-					button.getText().toString()) + button.getIconSize() +
+			float needs = Layout.getDesiredWidth(button.getText(),
+					button.getPaint()) + button.getIconSize() +
 					button.getIconPadding() + button.getPaddingLeft() +
 					button.getPaddingRight();
 			below |= needs > row.getMeasuredWidth() / 2f -

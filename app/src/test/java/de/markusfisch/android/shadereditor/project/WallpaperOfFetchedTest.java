@@ -45,7 +45,8 @@ public class WallpaperOfFetchedTest {
 		values.put(NAME, KeptStore.Value.of(new byte[32]));
 		kept.write(kept.open(MAIN), values, value -> new byte[32]);
 		boolean[] done = {false};
-		projects.setWallpaper(whole, 1f, 0, UniformTable.builtins(),
+		projects.setWallpaper(Copies.On.BOTH,
+				whole, 1f, 0, UniformTable.builtins(),
 				problem -> {
 					assertNull(problem);
 					done[0] = true;

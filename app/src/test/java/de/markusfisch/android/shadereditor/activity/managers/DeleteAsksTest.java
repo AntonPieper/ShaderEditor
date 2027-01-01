@@ -27,10 +27,10 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
-import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.io.File;
 import java.io.IOException;
@@ -50,6 +50,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.service.TwoScreens;
 
 // Delete of one file goes without a question only where it is known that
 // nobody reads it, and waits for that without losing what was asked.
@@ -331,24 +332,58 @@ public class DeleteAsksTest {
 	}
 
 	@Test(timeout = 60000)
+	@Config(shadows = TwoScreens.class)
 	public void theWallpaper() throws Exception {
-		write("Sun/wall.frag", "void main() {}\n");
-		var app = RuntimeEnvironment.getApplication();
-		File snapshots = new File(app.getFilesDir(), "wallpaper");
-		new File(snapshots, "1").mkdirs();
-		java.nio.file.Files.write(new File(snapshots, "current").toPath(),
-				"1\n1\nmain.frag\nSun/wall.frag\n\n0\n1\n1\n"
-						.getBytes(StandardCharsets.UTF_8));
-		Shadows.shadowOf(app).grantPermissions(
-				"android.permission.SET_WALLPAPER_COMPONENT");
-		ReflectionHelpers.callInstanceMethod(
-				android.app.WallpaperManager.getInstance(app),
-				"setWallpaperComponent", ClassParameter.from(
-						android.content.ComponentName.class,
-						new android.content.ComponentName(app,
-								de.markusfisch.android.shadereditor.service
-										.ShaderWallpaperService.class)));
+		installed("wallpaper", "Sun/wall.frag");
+		TwoScreens.show(TwoScreens.On.OURS, TwoScreens.On.SAME);
 		asksFor("Sun/wall.frag");
+		assertSays(R.string.delete_is_wallpaper, true);
+		assertSays(R.string.delete_is_lock_screen, false);
+	}
+
+	@Test(timeout = 60000)
+	@Config(shadows = TwoScreens.class)
+	public void theLockScreensOwn() throws Exception {
+		installed("wallpaper", "Sun/wall.frag");
+		installed("lockscreen", "Sun/locked.frag");
+		TwoScreens.show(TwoScreens.On.OURS, TwoScreens.On.SAME);
+		asksFor("Sun/locked.frag");
+		assertSays(R.string.delete_is_lock_screen, true);
+		assertSays(R.string.delete_is_wallpaper, false);
+
+		ShadowDialog.reset();
+		actions.delete(key, project, List.of(path("Sun/locked.frag"),
+				path("Sun/wall.frag")), "2", false);
+		until("the question", () -> ShadowDialog.getLatestDialog() != null);
+		until("both", () -> said(latest()).contains(text(
+				R.string.delete_has_lock_screen)) && said(latest()).contains(
+				text(R.string.delete_has_wallpaper)));
+	}
+
+	// Its copy is there, and Android shows another picture.
+	@Test(timeout = 60000)
+	@Config(shadows = TwoScreens.class)
+	public void whatTheLockScreenDoesNotShowIsNotAsked() throws Exception {
+		installed("lockscreen", "Sun/locked.frag");
+		TwoScreens.show(TwoScreens.On.OURS, TwoScreens.On.OTHER);
+		gone("Sun/locked.frag");
+		assertNull(read("Sun/locked.frag"));
+	}
+
+	private void assertSays(int text, boolean says) {
+		until("the question", () -> says ==
+				said(latest()).contains(text(text)));
+	}
+
+	// path runs as what is kept in the folder name.
+	private void installed(String name, String path) throws IOException {
+		write(path, "void main() {}\n");
+		File snapshots = new File(RuntimeEnvironment.getApplication()
+				.getFilesDir(), name);
+		assertTrue(new File(snapshots, "1").mkdirs());
+		java.nio.file.Files.write(new File(snapshots, "current").toPath(),
+				("1\n1\nmain.frag\n" + path + "\n\n0\n1\n1\n")
+						.getBytes(StandardCharsets.UTF_8));
 	}
 
 	private void awaitOffer() {

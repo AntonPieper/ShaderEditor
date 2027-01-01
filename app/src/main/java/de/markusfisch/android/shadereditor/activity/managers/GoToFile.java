@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.navigation.TagWords;
 import de.markusfisch.android.shadereditor.navigation.Tags;
 import de.markusfisch.android.shadereditor.navigation.WordLine;
@@ -629,11 +630,11 @@ final class GoToFile {
 				walk.read.addAndGet(kept.size());
 			}
 			FolderSource.LOOKS.execute(() -> {
-				ProjectPath wallpaper = looks.wallpaper();
+				Shown wallpaper = looks.wallpaper();
 				// Asked for up to 200 rows before the first name is shown.
 				FolderSource.Looks pictures = looks.listed();
 				Finding.Root root = new Finding.Root(id, key, unsaved, outside,
-						passes, wallpaper != null ? wallpaper.toString() : null,
+						passes, wallpaper,
 						item -> FolderSource.picture(pictures, item), explore,
 						here, project.noProject() == null);
 				List<OpenProject.Item> items = new ArrayList<>();
