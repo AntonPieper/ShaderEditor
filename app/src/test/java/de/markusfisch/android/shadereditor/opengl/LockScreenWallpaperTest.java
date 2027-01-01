@@ -45,6 +45,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -259,6 +261,7 @@ public class LockScreenWallpaperTest {
 	public void lockedOutOfSightItDrawsOneFrameAndRests() throws IOException {
 		both();
 		wallpaper();
+		drawing(lock(), lockGpu).onHidden();
 		wallpaper.onVisibilityChanged(true);
 		assertFalse(lock().isStill());
 		wallpaper.onVisibilityChanged(false);
@@ -600,11 +603,11 @@ public class LockScreenWallpaperTest {
 			oneForBoth(BY_LOCK);
 			assertEquals(0f, last("screenLocked"), 0);
 			float time = last("time");
-			int draws = homeGpu.draws.size();
+			int draws = drawn(homeGpu).size();
 			dark();
 			assertTrue(home().isStill());
 			drawn(home());
-			assertEquals(draws + 1, homeGpu.draws.size());
+			assertEquals(draws + 1, drawn(homeGpu).size());
 			assertEquals(1f, last("screenLocked"), 0);
 			assertTrue(last("time") > time && last("time") < time + .2f);
 			keyguard(true);
@@ -612,6 +615,7 @@ public class LockScreenWallpaperTest {
 			assertFalse(runs(home()));
 			light();
 			assertTrue(runs(home()));
+			home().getEngine().drawFrame();
 			assertFalse(sensorsRest(home()));
 			wallpaper.onDestroy();
 		}
@@ -717,7 +721,7 @@ public class LockScreenWallpaperTest {
 		install(projects.wallpaper(), BY_LOCK, 0);
 		install(projects.lockScreen(), BY_LOCK, 0);
 		wallpaper();
-		drawing(lock(), lockGpu);
+		drawing(lock(), lockGpu).onHidden();
 		surface();
 		wallpaper.onVisibilityChanged(true);
 		assertRuns(home(), lock());
@@ -725,8 +729,7 @@ public class LockScreenWallpaperTest {
 		assertSame(lock(), front());
 		assertFalse(runs(home()));
 		drawn(lock());
-		assertEquals(1f, lockGpu.draws.get(lockGpu.draws.size() - 1)
-				.uniforms().get("screenLocked")[0], 0);
+		assertEquals(1f, last(lockGpu, "screenLocked"), 0);
 		power(true);
 		command(WAKING_UP);
 		assertSame(home(), front());
@@ -747,8 +750,23 @@ public class LockScreenWallpaperTest {
 	}
 
 	private float last(String uniform) {
-		return homeGpu.draws.get(homeGpu.draws.size() - 1).uniforms()
-				.get(uniform)[0];
+		return last(homeGpu, uniform);
+	}
+
+	private static float last(FakeGlDevice gpu, String uniform) {
+		var drawn = drawn(gpu);
+		return drawn.get(drawn.size() - 1).uniforms().get(uniform)[0];
+	}
+
+	// The draws of BY_LOCK, without those that only show its picture.
+	private static List<FakeGlDevice.Draw> drawn(FakeGlDevice gpu) {
+		var drawn = new ArrayList<FakeGlDevice.Draw>();
+		for (var draw : gpu.draws) {
+			if (draw.uniforms().containsKey("screenLocked")) {
+				drawn.add(draw);
+			}
+		}
+		return drawn;
 	}
 
 	// The frame in the dark comes, and view rests again.
@@ -762,13 +780,8 @@ public class LockScreenWallpaperTest {
 	}
 
 	private static boolean sensorsRest(ShaderView view) {
-		if (!ReflectionHelpers.<Boolean>getField(view.getEngine(),
-				"hidden")) {
-			return ReflectionHelpers.getField(ReflectionHelpers.getField(
-					view.getEngine(), "sources"), "hidden");
-		}
-		view.getEngine().drawFrame();
-		return sensorsRest(view);
+		return ReflectionHelpers.getField(ReflectionHelpers.getField(
+				view.getEngine(), "sources"), "hidden");
 	}
 
 	private void dark() {
