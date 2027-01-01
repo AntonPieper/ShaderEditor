@@ -48,6 +48,8 @@ public final class BundledVersions {
 					MIT + "1aa5e63730d88be0"}),
 			Map.entry("pack", new String[]{
 					MIT + "9d9a522c76fe7ce4 c03ae0c0deaed19e"}),
+			Map.entry("photo", new String[]{
+					MIT + "7e89256845ab7845"}),
 			Map.entry("sdf", new String[]{
 					MIT + "5d1741fc853f06d7 3b7acd8211fd7000"}),
 			Map.entry("sky", new String[]{
