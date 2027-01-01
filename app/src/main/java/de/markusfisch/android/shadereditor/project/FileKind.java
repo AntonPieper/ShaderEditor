@@ -56,6 +56,14 @@ public enum FileKind {
 	/** The most bytes a sound file may have: no more are ever read. */
 	public static final int SOUND_MOST = 15 << 20;
 
+	/** The first bytes of a large OpenEXR file that a build holds. */
+	static final int EXR_HEAD = 1 << 20;
+	/**
+	 * The most bytes one may have: a texture of 64 MB (SPEC 4) without
+	 * compression, and its head.
+	 */
+	public static final int EXR_MOST = (64 << 20) + EXR_HEAD;
+
 	// Whether Android is asked to play it: it is neither a picture nor text.
 	// head is the first SOUND_HEAD bytes, or all there are.
 	static boolean isSound(byte[] head) {
@@ -71,6 +79,11 @@ public enum FileKind {
 		}
 		return picture(head) == null &&
 				!SourceText.isText(Arrays.copyOf(head, end));
+	}
+
+	/** Why the file at path was not read: read is no content. */
+	public static Said unread(ProjectPath path, ProjectFiles.Read read) {
+		return CapturedFiles.said(path, read);
 	}
 
 	/** Why the sound file at path was not read whole: read is no content. */

@@ -170,6 +170,46 @@ public class ExrInputTest extends StateFixture {
 		}
 	}
 
+	// A large one is read when its texture is made.
+	@Test
+	public void theNumbersOfAWholeScreenComeBack() throws Exception {
+		byte[] texels = ExrFileTest.texels(Format.RGBA32F, 1080, 2400);
+		byte[] file = ExrFileTest.written(texels, 1080, 2400,
+				Format.RGBA32F);
+		var whole = new ProjectFiles.Content(file, "r");
+		runLarge(file, () -> whole);
+		assertEquals(List.of(), told);
+		assertArrayEquals(texels, device.exacts.get(0).bytes());
+	}
+
+	@Test
+	public void aLargeOneThatIsNotReadIsAnErrorAtItsLine() throws Exception {
+		byte[] file = file(Format.R32F);
+		runLarge(file, () -> new ProjectFiles.Failed(ProjectFiles.NO_MEMORY));
+		assertEquals(List.of("3 ERROR: Could not read lut.exr: it is too " +
+				"large for this device"), texts(told));
+		told.clear();
+		engine = engine();
+		runLarge(file, () -> {
+			throw new OutOfMemoryError();
+		});
+		assertEquals(1, told.size());
+		assertEquals(3, told.get(0).line());
+		assertTrue(device.exacts.isEmpty());
+	}
+
+	// Its head tells, so nothing is read for it.
+	@Test
+	public void oneOfTooManyNumbersIsNotRead() throws Exception {
+		byte[] file = ExrFileTest.written(new byte[2048 * 2049 * 16], 2048,
+				2049, Format.RGBA32F);
+		runLarge(file, () -> {
+			throw new AssertionError("read");
+		});
+		assertEquals(List.of("3 ERROR: lut.exr takes 65 MB as a texture, " +
+				"more than the limit of 64 MB"), texts(told));
+	}
+
 	@Test
 	public void openGlEs2SaysItCannot() throws Exception {
 		glesVersion = 2;
@@ -244,12 +284,23 @@ public class ExrInputTest extends StateFixture {
 		};
 	}
 
+	private void runLarge(byte[] file, ProjectFiles.Whole whole) {
+		run(read("", false), new ProjectFiles.Content(
+				java.util.Arrays.copyOf(file, Math.min(file.length, 1 << 20)),
+				"r", null, whole));
+	}
+
 	private static Preparation prepare(String main, byte[] exr) {
+		return prepare(main, new ProjectFiles.Content(exr,
+				"r" + java.util.Arrays.hashCode(exr)));
+	}
+
+	private static Preparation prepare(String main,
+			ProjectFiles.Content exr) {
 		var files = new HashMap<ProjectPath, ProjectFiles.Content>();
 		files.put(path("main.frag"), new ProjectFiles.Content(
 				main.getBytes(StandardCharsets.UTF_8), main));
-		files.put(path("lut.exr"), new ProjectFiles.Content(exr,
-				"r" + java.util.Arrays.hashCode(exr)));
+		files.put(path("lut.exr"), exr);
 		return Preparation.prepare(files::get, path("main.frag"),
 				ProjectLimits.DEFAULT, BuiltinNames.ALL);
 	}
@@ -272,6 +323,11 @@ public class ExrInputTest extends StateFixture {
 	}
 
 	private void run(String main, byte[] exr) {
+		run(main, new ProjectFiles.Content(exr,
+				"r" + java.util.Arrays.hashCode(exr)));
+	}
+
+	private void run(String main, ProjectFiles.Content exr) {
 		var preparation = prepare(main, exr);
 		told.addAll(preparation.diagnostics());
 		if (preparation.plan() == null) {

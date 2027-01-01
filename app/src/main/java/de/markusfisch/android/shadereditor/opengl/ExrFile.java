@@ -254,9 +254,8 @@ public final class ExrFile {
 		return Math.min(rows, height - block * rows);
 	}
 
-	// That each block is there, is the one of its rows, and is large enough
-	// to hold them: a small file cannot ask for much memory.
-	private void checkBlocks() throws Refused {
+	/** That its texture may be made, which its first bytes tell. */
+	void checkSize() throws Refused {
 		// What the largest PNG takes.
 		long most = 4L * ProjectLimits.DEFAULT.imagePixels();
 		if (size() > most) {
@@ -264,6 +263,12 @@ public final class ExrFile {
 					String.valueOf((size() - 1 >> 20) + 1),
 					String.valueOf(most >> 20));
 		}
+	}
+
+	// That each block is there, is the one of its rows, and is large enough
+	// to hold them: a small file cannot ask for much memory.
+	private void checkBlocks() throws Refused {
+		checkSize();
 		int count = (height + rows - 1) / rows;
 		long first = table + 8L * count;
 		check(first <= in.limit());

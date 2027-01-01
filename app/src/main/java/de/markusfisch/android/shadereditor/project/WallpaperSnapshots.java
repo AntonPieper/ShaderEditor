@@ -339,7 +339,9 @@ public final class WallpaperSnapshots {
 				ProjectFiles.Read all = content.all();
 				if (!(all instanceof ProjectFiles.Content whole)) {
 					discard(folder);
-					return FileKind.unreadSound(used.path(), all);
+					return FileKind.picture(content.bytes()) != null
+							? FileKind.unread(used.path(), all)
+							: FileKind.unreadSound(used.path(), all);
 				}
 				content = whole;
 			}

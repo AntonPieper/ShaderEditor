@@ -76,7 +76,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			byte[] bytes = file.getValue();
 			if (bytes == null) {
 				ProjectPath path = ProjectPath.of(file.getKey());
-				// A sound file, of which only the first bytes were read.
+				// A file of which only the first bytes were read.
 				ProjectFiles.Content song = read.contents().get(path);
 				ProjectFiles.Read whole = song != null ? song.all()
 						: walk.read(path, left);
@@ -150,7 +150,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 					("/" + path).contains("/.")) {
 				missing.add(path.toString());
 			} else {
-				// A sound file was not read whole.
+				// A sound or a large OpenEXR file was not read whole.
 				taken.put(path.toString(), content.whole() == null
 						? content.bytes() : null);
 			}
