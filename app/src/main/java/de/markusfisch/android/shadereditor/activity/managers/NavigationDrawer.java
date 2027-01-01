@@ -1896,8 +1896,10 @@ public class NavigationDrawer implements ShaderList {
 	// file of the library where it is; nothing starts running.
 	private void onOpened(@NonNull Projects.Opened opened, boolean tree) {
 		if (!isActivityAlive()) {
+			// The next screen may have the same one.
 			if (opened.project() != null) {
-				opened.project().close();
+				holds.hold(opened.project());
+				holds.release(opened.project());
 			}
 			return;
 		}

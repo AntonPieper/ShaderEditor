@@ -688,6 +688,11 @@ public final class OpenProject {
 		announced = state();
 	}
 
+	/** Whether listener is the one set last. */
+	public boolean tells(Runnable listener) {
+		return this.listener == listener;
+	}
+
 	/**
 	 * Run beforeReading on the main thread before the texts are read for
 	 * use elsewhere: a save, a copy, a run, the wallpaper. Whatever still
