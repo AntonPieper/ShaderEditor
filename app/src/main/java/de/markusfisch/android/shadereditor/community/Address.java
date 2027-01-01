@@ -7,7 +7,7 @@ import java.util.Locale;
 /**
  * Which addresses Community may use. An address the site's files give
  * for one of its own files is relative and has to stay inside the site;
- * one that points out of it has to be https.
+ * one that points out of it has to be https, as a picture's of a page has.
  */
 public final class Address {
 	private Address() {
@@ -76,7 +76,7 @@ public final class Address {
 	}
 
 	/** An address out of the site, which must be https; null if not. */
-	static URI outside(String address) {
+	public static URI outside(String address) {
 		if (address == null) {
 			return null;
 		}

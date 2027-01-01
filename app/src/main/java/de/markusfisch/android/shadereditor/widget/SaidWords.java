@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
 
@@ -45,6 +46,19 @@ public final class SaidWords {
 		String location = problem.location();
 		String words = of(context, problem);
 		return location.isEmpty() ? words : location + ": " + words;
+	}
+
+	/** Why a shader or a picture, by its name, cannot be had. */
+	@StringRes
+	public static int why(@NonNull Site.Failure failure) {
+		return switch (failure.why()) {
+			case OFFLINE -> R.string.nav_other_offline;
+			case GONE -> R.string.nav_other_gone;
+			case DAMAGED, CUT_OFF, UNUSABLE -> R.string.nav_other_damaged;
+			case TOO_LARGE -> R.string.nav_other_too_large;
+			case STORAGE -> R.string.nav_other_storage;
+			default -> R.string.nav_other_failed;
+		};
 	}
 
 	// No default: a kind without words does not compile.

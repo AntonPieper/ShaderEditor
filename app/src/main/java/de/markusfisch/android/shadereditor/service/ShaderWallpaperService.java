@@ -29,9 +29,9 @@ import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.LifecycleRegistry;
 
 import java.io.File;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
@@ -47,7 +47,9 @@ import de.markusfisch.android.shadereditor.widget.ShaderView;
 public class ShaderWallpaperService extends WallpaperService {
 	private static final String TAG = "ShaderWallpaper";
 
-	private static final Set<ShaderWallpaperEngine> engines = new HashSet<>();
+	// Changed on the main thread only, each from its onCreate() on.
+	private static final Set<ShaderWallpaperEngine> engines =
+			new CopyOnWriteArraySet<>();
 
 	/**
 	 * Whether this app's live wallpaper is the one the system shows, at
@@ -60,17 +62,41 @@ public class ShaderWallpaperService extends WallpaperService {
 		// screen's.
 		return isAtHome(context) ||
 				Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-				isOurs(context, WallpaperManager.getInstance(context)
-						.getWallpaperInfo(WallpaperManager.FLAG_LOCK));
+				isOnLock(context);
 	}
 
 	/** As isActive(), of the home screen alone. */
 	public static boolean isAtHome(Context context) {
 		return isOurs(context, WallpaperManager.getInstance(context)
-				.getWallpaperInfo());
+				.getWallpaperInfo()) || runsOn(WallpaperManager.FLAG_SYSTEM);
 	}
 
-	static boolean isOurs(Context context,
+	/** As isActive(), of a live wallpaper the lock screen has of its own. */
+	@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	static boolean isOnLock(Context context) {
+		return isOurs(context, WallpaperManager.getInstance(context)
+				.getWallpaperInfo(WallpaperManager.FLAG_LOCK)) ||
+				runsOn(WallpaperManager.FLAG_LOCK);
+	}
+
+	// Where ours was set at home in place of one for both screens, and then
+	// for the lock screen too, and this process ended, Android 16 binds both
+	// again and shows both, but tells of none at home. The engine is there
+	// until another wallpaper is set.
+	private static boolean runsOn(int screen) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+			return false;
+		}
+		for (ShaderWallpaperEngine engine : engines) {
+			if (!engine.isPreview() &&
+					(engine.getWallpaperFlags() & screen) != 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean isOurs(Context context,
 			@Nullable WallpaperInfo info) {
 		return info != null && context.getPackageName().equals(
 				info.getPackageName()) && ShaderWallpaperService.class
@@ -109,9 +135,7 @@ public class ShaderWallpaperService extends WallpaperService {
 
 	@Override
 	public Engine onCreateEngine() {
-		ShaderWallpaperEngine engine = new ShaderWallpaperEngine();
-		engines.add(engine);
-		return engine;
+		return new ShaderWallpaperEngine();
 	}
 
 	private class ShaderWallpaperEngine
@@ -159,6 +183,7 @@ public class ShaderWallpaperService extends WallpaperService {
 		@Override
 		public void onCreate(SurfaceHolder holder) {
 			super.onCreate(holder);
+			engines.add(this);
 			lifecycle.setCurrentState(Lifecycle.State.CREATED);
 			view = new ShaderWallpaperView();
 			view.begin(snapshots);

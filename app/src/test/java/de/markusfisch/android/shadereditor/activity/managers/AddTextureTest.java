@@ -118,6 +118,26 @@ public class AddTextureTest extends DrawerOnScreen {
 		assertTrue(text(), text().contains("uniform highp usampler2D ids;"));
 	}
 
+	// Nor does it need more to say its size, which its file is not read for.
+	@Test
+	public void aLargeFileSaysItsSizeWithoutAPicture() throws Exception {
+		start();
+		File file = new File(library, "ids.exr");
+		Files.write(file.toPath(), java.util.Arrays.copyOf(
+				de.markusfisch.android.shadereditor.opengl.ExrFileTest
+						.library().get("zip-uint-R"), 400));
+		try (var all = new java.io.RandomAccessFile(file, "rw")) {
+			all.setLength((16 << 20) + 1);
+		}
+		show("Meins.frag", SHADER);
+		ActivityController<AddUniformActivity> page = page(request(), 2);
+		Screens.until("its size", () -> {
+			ListView list = list(page.get().findViewById(
+					android.R.id.content));
+			return list != null && rows(list).contains("21 x 37");
+		});
+	}
+
 	@Test
 	public void textNotYetSaved() throws Exception {
 		open("Meins.frag", SHADER);

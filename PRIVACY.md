@@ -45,6 +45,12 @@ up to 90 days. The place and the last answer stay on the device, left out of
 backups; **Turn off** deletes both. A shader can read the rounded place (`location`), so a
 screenshot, a film or what it keeps (`keep=`) can show it.
 
+Debug builds can load a picture from the web that a Markdown page names,
+when you tap it and not before. Its server, and any it passes the request on
+to, sees the picture's address and your internet address, as with every
+picture on the web; not the app, the page or anything of yours. The picture
+stays in memory and is never saved.
+
 Debug builds have Git. A token or a password you sign in with over HTTPS
 stays on the device, encrypted with a key of Android's key store and left
 out of backups. It is sent only to the host you gave it for, to clone,

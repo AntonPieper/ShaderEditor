@@ -231,9 +231,12 @@ final class ImageSheets {
 	/** The image's info line, as the sheet shows it. */
 	@NonNull
 	String info(@NonNull ImageFaces.Large large) {
-		return activity.getString(R.string.nav_image_info, large.width(),
-				large.height(), large.format(),
-				SizeWords.of(activity, large.bytes()));
+		return large.bytes() < 0
+				? activity.getString(R.string.nav_image_size, large.format(),
+						large.width(), large.height())
+				: activity.getString(R.string.nav_image_info, large.width(),
+						large.height(), large.format(),
+						SizeWords.of(activity, large.bytes()));
 	}
 
 	void dismiss() {

@@ -48,6 +48,7 @@ import de.markusfisch.android.shadereditor.navigation.WordLine;
 import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The shaders of other people in the levels of Explore, among the
@@ -126,7 +127,7 @@ final class OtherShaders implements FolderSource.Decoration,
 					@Nullable Site.Failure failure, boolean told) {
 				if (!told) {
 					tell.accept(activity.getString(failure != null
-							? why(failure)
+							? SaidWords.why(failure)
 							: R.string.nav_other_gone, nameOf(id)));
 				}
 				OtherShaders.this.changed.run();
@@ -657,7 +658,7 @@ final class OtherShaders implements FolderSource.Decoration,
 				if (instead != null) {
 					// Without a connection an older one is what one expects.
 					if (instead.why() != Site.Failure.Why.OFFLINE) {
-						tell.accept(activity.getString(why(instead),
+						tell.accept(activity.getString(SaidWords.why(instead),
 								shader.name()));
 					}
 				} else if (versions != null && versions.waits()) {
@@ -678,7 +679,8 @@ final class OtherShaders implements FolderSource.Decoration,
 			public void failed(Site.Failure failure) {
 				catalog.setFailure(failure.why() ==
 						Site.Failure.Why.OFFLINE ? failure : null);
-				tell.accept(activity.getString(why(failure), shader.name()));
+				tell.accept(activity.getString(SaidWords.why(failure),
+						shader.name()));
 				failed.run();
 			}
 		};
@@ -733,8 +735,8 @@ final class OtherShaders implements FolderSource.Decoration,
 						changed.run();
 					}
 					if (refused != null) {
-						done.taken(null, activity.getString(why(refused),
-								name));
+						done.taken(null, activity.getString(
+								SaidWords.why(refused), name));
 					} else {
 						done.taken(answer, null);
 					}
@@ -1356,18 +1358,5 @@ final class OtherShaders implements FolderSource.Decoration,
 			return null;
 		}
 		return activity.getString(R.string.nav_others_grey);
-	}
-
-	// Why a shader, by its name, cannot be had.
-	@StringRes
-	private static int why(@NonNull Site.Failure failure) {
-		return switch (failure.why()) {
-			case OFFLINE -> R.string.nav_other_offline;
-			case GONE -> R.string.nav_other_gone;
-			case DAMAGED, CUT_OFF, UNUSABLE -> R.string.nav_other_damaged;
-			case TOO_LARGE -> R.string.nav_other_too_large;
-			case STORAGE -> R.string.nav_other_storage;
-			default -> R.string.nav_other_failed;
-		};
 	}
 }

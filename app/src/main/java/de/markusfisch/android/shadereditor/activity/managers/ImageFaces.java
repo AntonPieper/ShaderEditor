@@ -52,13 +52,19 @@ import de.markusfisch.android.shadereditor.project.SafProjectFiles;
  * up to about {@link #KEPT} bytes. Call it on the main thread.
  */
 public final class ImageFaces {
-	/** An image's face, its format and its size in pixels. */
-	public record Small(@NonNull Bitmap bitmap, @NonNull String format, int width,
+	/**
+	 * An image's face, its format and its size in pixels; no face where the
+	 * file is too large to be read for one.
+	 */
+	public record Small(@Nullable Bitmap bitmap, @NonNull String format, int width,
 			int height) {
 	}
 
-	/** An image as its sheet shows it, with what is said of it. */
-	record Large(@NonNull Bitmap bitmap, @NonNull String format, int width,
+	/**
+	 * An image as its sheet shows it, with what is said of it; no picture
+	 * and -1 bytes where the file is too large to be read for one.
+	 */
+	record Large(@Nullable Bitmap bitmap, @NonNull String format, int width,
 			int height, long bytes, boolean whole) {
 	}
 
@@ -81,7 +87,7 @@ public final class ImageFaces {
 	private final LruCache<String, Small> kept = new LruCache<>(KEPT) {
 		@Override
 		protected int sizeOf(String id, Small small) {
-			return small.bitmap().getByteCount();
+			return small.bitmap() != null ? small.bitmap().getByteCount() : 1;
 		}
 	};
 	// What is no picture, so that it is not asked again; a read that
@@ -181,6 +187,7 @@ public final class ImageFaces {
 		}
 		BitmapFactory.Options bounds = bounds(head);
 		int orientation = ImageOrientation.of(head);
+		boolean swap = ImageOrientation.swapsAxes(orientation);
 		Bitmap bitmap = null;
 		ImageDecode.Plan plan = bounds.outWidth > 0
 				? ImageDecode.face(bounds.outWidth, bounds.outHeight, SIZE)
@@ -197,6 +204,12 @@ public final class ImageFaces {
 		}
 		if (bitmap == null) {
 			byte[] bytes = bytes(files, path);
+			if (bytes == null) {
+				bounds = bounds(untilSize(files, path, head));
+				return bounds.outWidth <= 0 ? null : new Small(null, format,
+						swap ? bounds.outHeight : bounds.outWidth,
+						swap ? bounds.outWidth : bounds.outHeight);
+			}
 			if (plan == null) {
 				bounds = bounds(bytes);
 				if (bounds.outWidth <= 0) {
@@ -210,7 +223,6 @@ public final class ImageFaces {
 			}
 			bitmap = upright(decode(bytes, plan, bounds), orientation);
 		}
-		boolean swap = ImageOrientation.swapsAxes(orientation);
 		return bitmap != null
 				? new Small(face(bitmap, frame), format,
 						swap ? bounds.outHeight : bounds.outWidth,
@@ -251,30 +263,56 @@ public final class ImageFaces {
 			@NonNull ProjectPath path, int longest, long pixels,
 			@NonNull ImageReader.Cancel cancel) throws IOException {
 		byte[] bytes = bytes(files, path);
-		String format = FileKind.picture(bytes);
-		BitmapFactory.Options bounds = bounds(bytes);
-		if (format == null || bounds.outWidth <= 0 || cancel.cancelled()) {
+		byte[] head = bytes != null ? bytes : files.head(path, HEAD);
+		String format = head != null ? FileKind.picture(head) : null;
+		if (format == null || cancel.cancelled()) {
 			return null;
 		}
-		int orientation = ImageOrientation.of(bytes);
-		Bitmap bitmap = upright(decode(bytes, ImageDecode.whole(
-				bounds.outWidth, bounds.outHeight, longest, pixels), bounds),
-				orientation);
+		head = bytes != null ? bytes : untilSize(files, path, head);
+		BitmapFactory.Options bounds = bounds(head);
+		if (bounds.outWidth <= 0) {
+			return null;
+		}
+		int orientation = ImageOrientation.of(head);
+		Bitmap bitmap = bytes == null ? null : upright(decode(bytes,
+				ImageDecode.whole(bounds.outWidth, bounds.outHeight, longest,
+						pixels), bounds), orientation);
 		boolean swap = ImageOrientation.swapsAxes(orientation);
-		return bitmap != null
+		return bitmap != null || bytes == null
 				? new Large(bitmap, format,
 						swap ? bounds.outHeight : bounds.outWidth,
 						swap ? bounds.outWidth : bounds.outHeight,
-						bytes.length, ExrFile.isWhole(bytes))
+						bytes != null ? bytes.length : -1,
+						ExrFile.isWhole(head))
 				: null;
 	}
 
+	// The start of a file larger than LARGEST, up to where its size stands:
+	// a JPEG may have previews and profiles of any length before it.
 	@NonNull
+	private static byte[] untilSize(@NonNull ProjectFiles files,
+			@NonNull ProjectPath path, @NonNull byte[] head) {
+		for (int count = HEAD << 4; count <= LARGEST &&
+				bounds(head).outWidth <= 0; count <<= 4) {
+			byte[] more = files.head(path, count);
+			if (more == null) {
+				break;
+			}
+			head = more;
+		}
+		return head;
+	}
+
+	// Null where the file is larger than LARGEST.
+	@Nullable
 	private static byte[] bytes(@NonNull ProjectFiles files,
 			@NonNull ProjectPath path) throws IOException {
 		ProjectFiles.Read read = files.read(path, LARGEST);
 		if (read instanceof ProjectFiles.Content content) {
 			return content.bytes();
+		} else if (read instanceof ProjectFiles.Failed failed &&
+				ProjectFiles.TOO_LARGE.equals(failed.said())) {
+			return null;
 		}
 		// Not there, or not readable now: may be tried again.
 		throw new IOException(read instanceof ProjectFiles.Failed failed

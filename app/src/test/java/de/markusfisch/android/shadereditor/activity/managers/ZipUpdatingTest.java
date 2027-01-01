@@ -697,6 +697,27 @@ public class ZipUpdatingTest {
 		assertFalse(second().exists());
 	}
 
+	// The ZIP came while the shader's page of the sheet was open; its list
+	// closes for every file shown.
+	@Test
+	public void theConflictIsNotUnderTheShadersSheet() throws IOException {
+		ShaderSheet sheet = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "frame"), "sheet");
+		sheet.close();
+		until("the list closes", () -> rests(sheet) && !sheet.isOpen());
+		sheet.open();
+		until("the sheet opens", () -> rests(sheet) && sheet.isOpen());
+		assertFalse(sheet.isAtList());
+		shareConflict();
+		assertTrue(sheet.isOpen());
+		decide();
+		until("the sheet closes", () -> !sheet.isOpen());
+	}
+
+	private static boolean rests(ShaderSheet sheet) {
+		return !ReflectionHelpers.<Boolean>getField(sheet, "moving");
+	}
+
 	// With what both decide, the rest of the ZIP too, and nothing written.
 	@Test
 	public void thePictureShowsWhatIsDecided() throws IOException {
