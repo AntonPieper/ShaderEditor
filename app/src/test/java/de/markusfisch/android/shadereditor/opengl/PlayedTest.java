@@ -370,6 +370,8 @@ public class PlayedTest extends StateFixture {
 			assertEquals("" + ms, ms < 700 ? 0 : 3, of(is, "touch")[0], 0);
 			assertEquals("" + ms, !in ? 0 : ms < 740 ? 1 : 2,
 					of(is, "touchEventCount")[0], 0);
+			// The finger came since the picture one saw before.
+			assertEquals("" + ms, in, of(is, "mouse")[3] > 0);
 			down += in ? 1 : 0;
 		}
 		assertTrue("" + down, down > 5);
@@ -474,6 +476,24 @@ public class PlayedTest extends StateFixture {
 		}
 	}
 
+	// A pass that fingers alone wake, and a tap that no picture one saw has.
+	@Test
+	public void whatABetweenWokeRestsAgain() throws Exception {
+		play(prepare("main.frag", lines("#pragma se input \"calm.frag\"",
+						"uniform sampler2D calm;", "uniform float time;",
+						"void main() {}"),
+				"calm.frag", lines("uniform vec2 touch;",
+						"uniform int pointerCount;", "void main() {}")), ms -> {
+			if (ms == 700 || ms == 1000) {
+				touch(Touch.DOWN, Touch.COMES, ms, now);
+			} else if (ms == 740 || ms == 1100) {
+				touch(Touch.UP, Touch.GOES, ms, now);
+			}
+		}, 300, 300, 300, 300, 300, 300, 300);
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+	}
+
 	// The tiles that are quiet would all be drawn in the film's first picture.
 	@Test
 	public void aPassInTilesIsNotPlayed() {
@@ -492,6 +512,17 @@ public class PlayedTest extends StateFixture {
 						"uniform sampler2D self;", "out vec4 color;",
 						"void main() { color = " +
 								"texelFetch(self, ivec2(0), 0) + 1.; }")), 3);
+		assertNull(engine.play(longest));
+	}
+
+	// Swapped in by the very frame the play would begin with.
+	@Test
+	public void aNewShaderThatReadsTheCameraIsNotPlayed() {
+		engine = engine();
+		show(touched(), 3);
+		engine.setPlan(prepare("main.frag", lines(
+				"uniform vec2 cameraAddent;", "void main() {}")), 1f,
+				"main.frag", null);
 		assertNull(engine.play(longest));
 	}
 
