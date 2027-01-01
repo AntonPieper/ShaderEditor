@@ -65,6 +65,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -265,6 +266,23 @@ public class UpdateMergeTest {
 		press(R.id.bar_code);
 		settle();
 		assertEquals(View.VISIBLE, all.getVisibility());
+		assertTrue(bar());
+	}
+
+	// The sheet of states, and Go back, set the editor's view aside.
+	@Test
+	public void theBarGoesWhileASheetHasSetTheCodeAside() {
+		decide();
+		EditorFragment editor = (EditorFragment) screen.get()
+				.getSupportFragmentManager()
+				.findFragmentById(R.id.content_frame);
+		editor.setAside(true, false);
+		settle();
+		code().requestLayout();
+		settle();
+		assertFalse(bar());
+		editor.setAside(false, false);
+		settle();
 		assertTrue(bar());
 	}
 
