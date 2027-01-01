@@ -595,6 +595,27 @@ class GlDevice {
 		return message;
 	}
 
+	// GLES3: rows from the bottom, of any format GL has textures of.
+	@Nullable
+	String uploadExact(@NonNull GlTexture2D texture, int width, int height,
+			int internalFormat, int layout, int type, @NonNull Buffer data) {
+		if (!texture.isValid()) {
+			return NO_NAME;
+		}
+		clearGlErrors();
+		bindTexture(0, texture);
+		// A row of one half float a pixel may end anywhere.
+		GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1);
+		GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, internalFormat, width,
+				height, 0, layout, type, data);
+		GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4);
+		String message = takeError("glTexImage2D");
+		if (message == null) {
+			texture.setSize(width, height);
+		}
+		return message;
+	}
+
 	// Takes face 0 to 5, +X, -X, +Y, -Y, +Z, -Z, as RGBA8 rows from the
 	// top.
 	@Nullable

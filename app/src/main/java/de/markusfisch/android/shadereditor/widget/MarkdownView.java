@@ -62,6 +62,7 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.graphics.ProjectPicture;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender.Block;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender.Kind;
@@ -500,12 +501,11 @@ public final class MarkdownView extends RecyclerView {
 				byte[] bytes = from.read(path, PICTURE_LIMIT);
 				BitmapFactory.Options options = new BitmapFactory.Options();
 				options.inJustDecodeBounds = true;
-				BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+				ProjectPicture.decode(bytes, options);
 				options.inSampleSize = ImageDecode.whole(options.outWidth,
 						options.outHeight, longest, pixels).sample();
 				options.inJustDecodeBounds = false;
-				bitmap = BitmapFactory.decodeByteArray(bytes, 0,
-						bytes.length, options);
+				bitmap = ProjectPicture.decode(bytes, options);
 			} catch (IOException | RuntimeException | OutOfMemoryError e) {
 				// Shown by its name and path.
 			}

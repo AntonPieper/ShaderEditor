@@ -23,6 +23,7 @@ import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Copies;
@@ -379,11 +380,14 @@ public final class LibraryLooks {
 		return false;
 	}
 
-	// One that came with the app is replaced by what it draws here.
-	private static boolean missing(@NonNull Previews previews,
+	// One that came with the app is replaced by what it draws here. None is
+	// taken while there is no room to look.
+	static boolean missing(@NonNull Previews previews,
 			@NonNull ProjectPath path, @Nullable String stored) {
-		Previews.Picture picture = previews.get(path);
-		return picture == null || !picture.shows(stored);
+		return Room.orElse(() -> {
+			Previews.Picture picture = previews.get(path);
+			return picture == null || !picture.shows(stored);
+		}, false);
 	}
 
 	// What a picture of path made of build is of: own, the revision of its
@@ -488,8 +492,8 @@ public final class LibraryLooks {
 			return;
 		}
 		execute(() -> {
-			WallpaperSnapshots.Touched touched =
-					projects.wallpaper().touched(written, running);
+			WallpaperSnapshots.Touched touched = Room.orElse(() ->
+					projects.wallpaper().touched(written, running), none);
 			handler.post(() -> {
 				if (!destroyed) {
 					done.done(touched);

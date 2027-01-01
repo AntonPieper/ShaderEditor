@@ -577,7 +577,7 @@ public class PreparationTest {
 
 		assertNull(preparation.plan());
 		assertEquals(List.of("ERROR main.frag:1 data.bin is neither a " +
-				"picture (PNG, JPEG) nor text"), messages(preparation));
+				"picture (PNG, JPEG, OpenEXR) nor text"), messages(preparation));
 	}
 
 	@Test

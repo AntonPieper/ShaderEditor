@@ -2,8 +2,10 @@ package de.markusfisch.android.shadereditor.activity;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.LabeledIntent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Parcelable;
 import android.view.MenuInflater;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -234,18 +236,34 @@ public class AddUniformActivity extends AbstractContentActivity {
 	/** For the file of a folder; around to make it a cubemap. */
 	public void startPickPhoto(boolean around) {
 		this.around = around;
-		pickImage(pickPhotoLauncher);
+		// Android knows no type of an OpenEXR file, so it cannot be chosen
+		// among the pictures: an entry of its own chooses among all files,
+		// with the icon of what opens. Such a file is no cubemap.
+		Intent all = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+				.addCategory(Intent.CATEGORY_OPENABLE)
+				.setType("*/*");
+		// The chooser of Android 6 finds no app for a LabeledIntent that
+		// names none: what it asks the system is garbled by the label.
+		all.setComponent(all.resolveActivity(getPackageManager()));
+		pickImage(pickPhotoLauncher, around ? null : new LabeledIntent(all,
+				getPackageName(), R.string.photo_exact, 0));
 	}
 
 	public void startPickImage() {
-		pickImage(pickImageLauncher);
+		pickImage(pickImageLauncher, null);
 	}
 
-	private void pickImage(ActivityResultLauncher<Intent> launcher) {
+	private void pickImage(ActivityResultLauncher<Intent> launcher,
+			@Nullable Intent more) {
 		Intent pickImageIntent = new Intent(Intent.ACTION_GET_CONTENT);
 		pickImageIntent.setType("image/*");
-		launcher.launch(Intent.createChooser(pickImageIntent,
-				getString(R.string.choose_image)));
+		Intent chooser = Intent.createChooser(pickImageIntent,
+				getString(R.string.choose_image));
+		if (more != null) {
+			chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS,
+					new Parcelable[]{more});
+		}
+		launcher.launch(chooser);
 	}
 
 	/** For shader, in the folder this page was opened from. */

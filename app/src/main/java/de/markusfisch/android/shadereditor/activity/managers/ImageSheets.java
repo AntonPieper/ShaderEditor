@@ -181,6 +181,7 @@ final class ImageSheets {
 		ShaderInputs inputs = ShaderInputs.of(project);
 		FolderSource.LOOKS.execute(() -> {
 			Boolean previous = inputs.reads(path, edited.place());
+			byte[] head = project.files().head(path, ImageFaces.HEAD);
 			activity.runOnUiThread(() -> {
 				if (activity.isDestroyed()) {
 					return;
@@ -203,7 +204,8 @@ final class ImageSheets {
 					return;
 				}
 				InsertTexture.Lines added = InsertTexture.of(now.text().toString(),
-						now.place().toString(), path.toString(), previous);
+						now.place().toString(), path.toString(), previous)
+						.reading(head);
 				editor.insertTexture(added.statement(), added.name());
 				inserted.run();
 			});

@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
@@ -1069,7 +1070,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var files = imageFiles();
 		int generation = decoded.begin();
 		if (files.isEmpty() && (keep == null || keep.isLoaded(toLoad))) {
-			decoded.deliver(generation, decodeImages(files));
+			decoded.deliver(generation, decodeImages(files, () -> true));
 			return;
 		}
 		decoder.execute(() -> {
@@ -1079,7 +1080,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			// A build that was released, with its view perhaps, asks for no
 			// frame.
 			if (decoded.deliver(generation,
-					decodeImages(files)) &&
+					decodeImages(files, () -> decoded.awaits(generation))) &&
 					onDecoded != null) {
 				onDecoded.run();
 			}
@@ -1088,12 +1089,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	@NonNull
 	private static DecodedImages decodeImages(
-			@NonNull Map<ProjectPath, byte[]> files) {
-		return DecodedImages.decode(files, ProjectLimits.DEFAULT.imagePixels());
+			@NonNull Map<ProjectPath, ProjectFiles.Content> files,
+			@NonNull DecodedImages.Waiting waiting) {
+		return DecodedImages.decode(files, ProjectLimits.DEFAULT.imagePixels(),
+				waiting);
 	}
 
 	@NonNull
-	private Map<ProjectPath, byte[]> imageFiles() {
+	private Map<ProjectPath, ProjectFiles.Content> imageFiles() {
 		var paths = new LinkedHashSet<ProjectPath>();
 		for (var linked : passes) {
 			paths.addAll(linked.bindings.imagePaths());
@@ -1105,11 +1108,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 			}
 		}
-		var files = new HashMap<ProjectPath, byte[]>();
+		var files = new HashMap<ProjectPath, ProjectFiles.Content>();
 		for (var path : paths) {
 			var content = preparation.files().get(path);
 			if (content != null) {
-				files.put(path, content.bytes());
+				files.put(path, content);
 			}
 		}
 		return files;
@@ -1222,10 +1225,26 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			GlTexture texture;
 			String message;
+			boolean mipmaps = needsMipmaps(key);
 			if (key.cubemap()) {
 				var cubemap = device.createCubemap();
 				texture = cubemap;
 				message = uploadCubemap(cubemap, image);
+			} else if (image.format() != null) {
+				var texture2D = device.createTexture2D();
+				texture = texture2D;
+				message = device.uploadExact(texture2D, image.width(),
+						image.height(), formats.internalFormat(image.format()),
+						formats.layout(image.format()),
+						formats.type(image.format()), image.data());
+				texture2D.setWhole(image.format().whole);
+				var why = mipmaps ? formats.noFileMipmaps(image.format())
+						: null;
+				mipmaps &= why == null;
+				texture2D.setMipmaps(mipmaps);
+				for (int i = 0; why != null && i < passes.size(); ++i) {
+					passes.get(i).bindings.checkMipmaps(key, why, warnings);
+				}
 			} else {
 				var texture2D = device.createTexture2D();
 				texture = texture2D;
@@ -1237,7 +1256,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 						image.height(), image.data());
 			}
 			textures.put(key, texture);
-			if (message == null && needsMipmaps(key)) {
+			if (message == null && mipmaps) {
 				message = device.generateMipmap(texture);
 			}
 			if (message != null) {
@@ -1245,9 +1264,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 						key.image().toString(), GlDevice.said(message))));
 			}
 			imageBytes.put(key, PassMemory.bytes(texture.getWidth(),
-					texture.getHeight(), needsMipmaps(key) ? Integer.SIZE : 1,
-					key.cubemap() ? 4 * CubemapStrip.FACES
-							: image.whole() > 0 ? image.whole() : 4));
+					texture.getHeight(), mipmaps ? Integer.SIZE : 1,
+					key.cubemap() ? 4 * CubemapStrip.FACES : image.texel()));
 		}
 	}
 
@@ -1311,7 +1329,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 				return false;
 			}
 		}
-		var images = wait ? decodeImages(imageFiles()) : decoded.take();
+		var images = wait ? decodeImages(imageFiles(), () -> true)
+				: decoded.take();
 		if (images == null) {
 			return false;
 		}
@@ -3128,9 +3147,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 				if (picture instanceof GlTexture2D texture &&
 						pipeline != null) {
-					// Of a world the same size, pixel on pixel.
-					device.applySampling(texture, window != null &&
-							window.has(pass) ? Sampling.PASS : Sampling.IMAGE);
+					// Of a world the same size, pixel on pixel, and exact
+					// numbers stay what they are.
+					device.applySampling(texture, source.format() != null ||
+							window != null && window.has(pass)
+							? Sampling.PASS : Sampling.IMAGE);
 					targets[pass].seed(pipeline, texture, start.location());
 				}
 			}

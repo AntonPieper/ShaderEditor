@@ -5058,6 +5058,14 @@ public final class OpenProject {
 					: stored.head(path, count);
 		}
 
+		// Also of a file larger than read() takes.
+		@Override
+		public String digest(ProjectPath path) {
+			return snapshot.containsKey(path) || journaled.contains(path)
+					? ProjectStore.super.digest(path)
+					: stored.digest(path);
+		}
+
 		@Override
 		public Listing list(ProjectPath folder) {
 			return stored.list(folder);

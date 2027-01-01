@@ -188,6 +188,7 @@ public final class PhotoModel extends ViewModel {
 		CancellationSignal cancel = looking = new CancellationSignal();
 		Photo.Plan plan = plan(look);
 		work(cancel, () -> {
+			opened.checkExact(most[0]);
 			Bitmap bitmap = opened.preview(plan, cancel);
 			return look.around() ? ahead(bitmap) : bitmap;
 		}, bitmap -> {

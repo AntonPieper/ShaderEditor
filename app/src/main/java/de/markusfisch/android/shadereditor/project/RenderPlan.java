@@ -387,12 +387,18 @@ public record RenderPlan(
 	 * the engine sampler named by the input's uniform, or what the engine makes of a word (HostDirective.WORDS).
 	 * image is null, pass -1 and word null where they do not apply.
 	 * output is the location of the pass's out variable that is read.
+	 * format is that of an image of exact numbers, null for one of RGBA8.
 	 */
 	public record Source(Kind kind, ProjectPath image, int pass,
-			int output, String word) {
+			int output, String word, Format format) {
 		public enum Kind {IMAGE, PASS, DRAWN, ENGINE, WORD}
 
 		public static final Source ENGINE = new Source(Kind.ENGINE, null, -1);
+
+		public Source(Kind kind, ProjectPath image, int pass, int output,
+				String word) {
+			this(kind, image, pass, output, word, null);
+		}
 
 		public Source(Kind kind, ProjectPath image, int pass) {
 			this(kind, image, pass, 0, null);
@@ -404,11 +410,16 @@ public record RenderPlan(
 		public String toString() {
 			return "Source[kind=" + kind + ", image=" + image + ", pass=" +
 					pass + (output != 0 ? ", output=" + output : "") +
-					(word != null ? ", word=" + word : "") + "]";
+					(word != null ? ", word=" + word : "") +
+					(format != null ? ", format=" + format : "") + "]";
 		}
 
 		public static Source image(ProjectPath image) {
 			return new Source(Kind.IMAGE, image, -1);
+		}
+
+		static Source image(ProjectPath image, Format format) {
+			return new Source(Kind.IMAGE, image, -1, 0, null, format);
 		}
 
 		public static Source pass(int pass) {
