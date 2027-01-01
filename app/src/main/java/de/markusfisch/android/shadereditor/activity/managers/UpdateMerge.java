@@ -19,6 +19,7 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.UpdatePicture;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.ZipFound;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
@@ -38,6 +39,10 @@ final class UpdateMerge implements FileMerge {
 
 		/** Show the sheet of the update of copy, a folder of key. */
 		void compare(@NonNull String key, @NonNull ProjectPath copy);
+
+		/** What a ZIP does to folder of key, where it is that, or null. */
+		@Nullable
+		ZipFound byZip(@NonNull String key, @NonNull ProjectPath folder);
 
 		@Nullable
 		CodeView code();
@@ -186,12 +191,15 @@ final class UpdateMerge implements FileMerge {
 			if (project == null) {
 				return;
 			}
+			ZipFound zip = host.byZip(of, HalfUpdate.copyOf(path));
 			project.folderTexts(() -> true, texts -> {
 						UpdatePicture[] found = {null};
 						holds.projects().change(of, store -> {
 							try {
-								found[0] = UpdatePicture.of(store, texts,
-										path);
+								found[0] = zip != null
+										? UpdatePicture.of(store, zip)
+										: UpdatePicture.of(store, texts,
+												path);
 							} catch (LibraryAdding.Refused |
 									OutOfMemoryError e) {
 								// The picture stays as it is without it.

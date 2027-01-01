@@ -45,18 +45,39 @@ public final class UpdatePicture {
 		if (compared == null) {
 			return null;
 		}
-		UpdatePicture picture = new UpdatePicture(copy, compared.half(),
-				compared.take().written());
-		for (HalfUpdate.Clash clash : compared.take().clashes()) {
-			byte[] was = clash.isText()
-					? compared.half().was(stored, clash.file()) : null;
-			if (was != null) {
-				ProjectPath at = compared.half().merged(clash.file());
-				picture.texts.put(HalfUpdate.target(at),
-						new Text(at, clash, was));
+		return new UpdatePicture(copy, compared.half(),
+				compared.take().written()).with(stored,
+				compared.take().clashes());
+	}
+
+	/** As that, of an update by a ZIP, without its pictures and sounds. */
+	public static UpdatePicture of(ProjectStore stored, ZipFound zip)
+			throws LibraryAdding.Refused {
+		Map<ProjectPath, byte[]> written = new HashMap<>();
+		for (Map.Entry<String, LibraryUpdate.State> file :
+				zip.update().files().entrySet()) {
+			byte[] comes = zip.update().merged().files().get(file.getKey());
+			if (file.getValue() != LibraryUpdate.State.KEPT &&
+					(comes == null || !ZipUpdate.isWhole(comes))) {
+				written.put(LibraryUpdate.below(zip.folder(), file.getKey()),
+						comes);
 			}
 		}
-		return picture;
+		return new UpdatePicture(zip.folder(), zip.update().half(), written)
+				.with(stored, zip.clashes());
+	}
+
+	private UpdatePicture with(ProjectStore stored,
+			List<HalfUpdate.Clash> clashes) throws LibraryAdding.Refused {
+		for (HalfUpdate.Clash clash : clashes) {
+			byte[] was = clash.isText()
+					? half.was(stored, clash.file()) : null;
+			if (was != null) {
+				ProjectPath at = half.merged(clash.file());
+				texts.put(HalfUpdate.target(at), new Text(at, clash, was));
+			}
+		}
+		return this;
 	}
 
 	ProjectPath copy() {

@@ -1352,6 +1352,13 @@ public class NavigationDrawer implements ShaderList {
 
 			@Nullable
 			@Override
+			public ZipFound byZip(@NonNull String key,
+					@NonNull ProjectPath folder) {
+				return ZipOpening.decided(key, folder);
+			}
+
+			@Nullable
+			@Override
 			public CodeView code() {
 				return activity.findViewById(R.id.code_view);
 			}

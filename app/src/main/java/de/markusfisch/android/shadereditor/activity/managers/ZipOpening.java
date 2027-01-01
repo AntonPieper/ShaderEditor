@@ -681,6 +681,14 @@ final class ZipOpening {
 				}));
 	}
 
+	/** What the ZIP does whose texts in folder of key are decided, or null. */
+	@Nullable
+	static ZipFound decided(@NonNull String key,
+			@NonNull ProjectPath folder) {
+		return job != null && (key + "/" + folder).equals(job.decides)
+				? job.found : null;
+	}
+
 	/** Back from the editor: the sheet says what the update does now. */
 	void goOn(@NonNull String key, @NonNull ProjectPath folder) {
 		if (job != null && (key + "/" + folder).equals(job.decides)) {

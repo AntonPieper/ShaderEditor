@@ -48,6 +48,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -62,6 +63,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Copies;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -633,6 +635,42 @@ public class ZipUpdatingTest {
 		undo();
 		until("it is taken back", () -> MINE.equals(text("main.frag")));
 		assertFalse(second().exists());
+	}
+
+	// With what both decide, the rest of the ZIP too, and nothing written.
+	@Test
+	public void thePictureShowsWhatIsDecided() throws IOException {
+		String reads = "#include \"sea.glsl\"\n";
+		Files.writeString(file("main.frag").toPath(), MINE);
+		share(zip(5, "main.frag", NEWER + reads, "sea.glsl", "float s;\n"));
+		awaitQuestion();
+		decide();
+		untilPicture(MINE + reads, "float s;\n");
+		press(R.id.merge_bar_theirs);
+		untilPicture(NEWER + reads, "float s;\n");
+		assertEquals(MINE, text("main.frag"));
+		assertEquals("s\n", text("sea.glsl"));
+		press(R.id.merge_bar_next);
+		awaitDecided();
+		in(R.id.library_cancel).performClick();
+		in(android.R.id.button1).performClick();
+		untilPicture(MINE, null);
+	}
+
+	private void untilPicture(String main, String sea) {
+		ProjectFileManager files = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "files");
+		Screens.untilOnClock("the picture", () -> files.build() != null &&
+				files.build().preparation() != null &&
+				main.equals(read(files, "main.frag")) &&
+				Objects.equals(sea, read(files, "sea.glsl")));
+	}
+
+	private static String read(ProjectFileManager files, String name) {
+		ProjectFiles.Content content = files.build().preparation().files()
+				.get(ProjectPath.of("Low tide/" + name));
+		return content == null ? null
+				: new String(content.bytes(), StandardCharsets.UTF_8);
 	}
 
 	@Test
