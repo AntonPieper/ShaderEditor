@@ -510,7 +510,9 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		if (sound != null) {
 			sound.frame(at, soundPlace);
 		}
-		if (at / 1000 - key >= KEYS) {
+		// Once asked, Android 6's own encoder makes each a key frame.
+		if (at / 1000 - key >= KEYS &&
+				Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
 			var now = new Bundle();
 			now.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
 			video.codec.setParameters(now);

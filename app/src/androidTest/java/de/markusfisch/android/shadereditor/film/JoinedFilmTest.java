@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
@@ -17,6 +18,7 @@ import android.opengl.EGLSurface;
 import android.opengl.GLES30;
 import android.util.Log;
 
+import androidx.core.util.Predicate;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
@@ -31,7 +33,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.function.IntPredicate;
 
 /**
  * Joins a film on the device's own encoder: a recorded one, whose pictures
@@ -43,7 +44,7 @@ public class JoinedFilmTest {
 	private static final int BITS = 9;
 	private static final int FPS = 30;
 	private static final int ALL = 360;
-	private static final IntPredicate STALLS = number ->
+	private static final Predicate<Integer> STALLS = number ->
 			number > 100 && number < 115 || number > 250 && number < 265;
 
 	private record Ended(File film, Film.Problem problem) {
@@ -131,7 +132,7 @@ public class JoinedFilmTest {
 
 	// taken: gets each picture that is not drawn. Gives up at endAt.
 	private Ended film(String name, int side, int fps, float light,
-			IntPredicate without, File recorded, List<Integer> taken,
+			Predicate<Integer> without, File recorded, List<Integer> taken,
 			int endAt) throws InterruptedException {
 		var opened = new CountDownLatch(1);
 		var ended = new CountDownLatch(1);
@@ -190,6 +191,19 @@ public class JoinedFilmTest {
 			}
 		}
 		return false;
+	}
+
+	private static int keys(File film) throws IOException {
+		var extractor = new MediaExtractor();
+		extractor.setDataSource(film.getPath());
+		extractor.selectTrack(0);
+		int keys = 0;
+		for (; extractor.getSampleTime() >= 0; extractor.advance()) {
+			keys += extractor.getSampleFlags() &
+					MediaExtractor.SAMPLE_FLAG_SYNC;
+		}
+		extractor.release();
+		return keys;
 	}
 
 	private static List<Picture> read(File film) throws IOException {
@@ -263,6 +277,8 @@ public class JoinedFilmTest {
 	public void whatRanSmoothlyIsInItAsItWasAndEachPictureOnce()
 			throws Exception {
 		var recorded = recorded(SIDE);
+		// Without key frames between there is nothing to join.
+		assumeTrue(keys(recorded) > 2);
 		var taken = new ArrayList<Integer>();
 		long from = System.nanoTime();
 		var ended = film("joined", SIDE, FPS, .6f, number -> false, recorded,
