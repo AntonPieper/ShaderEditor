@@ -446,11 +446,14 @@ SPEC 12.2 says what the library is and what the move does. This is how it stays 
 
 | Line | Says | Written |
 | --- | --- | --- |
+| `database <number> -` | The lines below are of the database with this number, and no `name`, `moved` or `texture` line above counts any more. Without such a line they are of the database without a number, made before databases had one | Before any other line for a database whose number is not the one noted last |
 | `name <id> <file>` | Shader `id` of the database gets this file name; a later line for the same shader replaces it | Before anything of the shader is written |
 | `moved <id> <file>` | Shader `id` is moved, to this file; a later line for the same shader replaces it | After its file, picture and settings are written; again when that file is renamed or moved in the app (the note follows as settings do, so a wallpaper that is still that shader keeps its mark) |
 | `file <revision> <path>` | The move wrote this texture or preset shader, with these bytes | After that file is written |
 | `texture <id> <path>` | Texture `id` of the database is this file; no path: it needs none, as it came with the app, or its file was deleted | After that file and its `file` line; again when the file is renamed or moved in the app |
 | `selected <id> -` | What the library shows first is settled, for this shader or for none (0) | After the session took it |
+
+**The number of a database** is drawn when it is made and stands in the head of its file (`application_id`, `DataSource.id()`), so it goes where the file goes: a transfer to another phone keeps it, and an import, which only adds rows, leaves it. A database made before has 0 and is not written to. A new one in its place has another number, whether a backup left the old one out or Android deleted it as broken. A death before the `database` line leaves the note as it was, and the next run writes it. Held by `LostDatabaseTest`.
 
 So every path the move wrote belongs to one database shader (`name`, `moved`) or holds one library image, told by its bytes (`file`).
 

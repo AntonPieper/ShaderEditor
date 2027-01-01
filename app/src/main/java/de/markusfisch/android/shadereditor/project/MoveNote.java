@@ -23,6 +23,7 @@ import java.util.Map;
  * that is there and cannot be read.
  */
 public final class MoveNote {
+	private static final String DATABASE = "database";
 	private static final String NAME = "name";
 	private static final String MOVED = "moved";
 	private static final String FILE = "file";
@@ -34,6 +35,7 @@ public final class MoveNote {
 	private final Map<Long, String> moved = new HashMap<>();
 	private final Map<String, String> files = new HashMap<>();
 	private final Map<Long, String> textures = new HashMap<>();
+	private long database;
 	private boolean selected;
 	// How many bytes of the file are whole lines, or -1 when the file
 	// is there and cannot be read.
@@ -96,6 +98,7 @@ public final class MoveNote {
 		moved.clear();
 		files.clear();
 		textures.clear();
+		database = 0;
 		selected = false;
 		byte[] bytes;
 		try {
@@ -121,7 +124,9 @@ public final class MoveNote {
 			return;
 		}
 		try {
-			if (fields[0].equals(NAME)) {
+			if (fields[0].equals(DATABASE)) {
+				begin(Long.parseLong(fields[1]));
+			} else if (fields[0].equals(NAME)) {
 				names.put(Long.parseLong(fields[1]), fields[2]);
 			} else if (fields[0].equals(MOVED)) {
 				moved.put(Long.parseLong(fields[1]), fields[2]);
@@ -140,6 +145,31 @@ public final class MoveNote {
 	/** Return whether the note is there and cannot be read. */
 	public synchronized boolean unreadable() {
 		return whole < 0;
+	}
+
+	/**
+	 * Say that the rows noted from now on are of the database id, see
+	 * {@link de.markusfisch.android.shadereditor.database.DataSource#id}.
+	 * Where those noted so far are of another, whose place it took, none
+	 * of its own counts as moved; the files stay, and so does what the
+	 * library shows. Until this is said, rows are of the database 0, made
+	 * before databases had a number. Return whether it is kept.
+	 */
+	public synchronized boolean of(long id) {
+		if (unreadable()) {
+			return false;
+		} else if (id == database) {
+			return true;
+		}
+		begin(id);
+		return append(DATABASE + "\t" + id + "\t-");
+	}
+
+	private void begin(long id) {
+		names.clear();
+		moved.clear();
+		textures.clear();
+		database = id;
 	}
 
 	/** Whether the database shader id was moved, whatever became of it. */

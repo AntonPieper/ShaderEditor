@@ -26,6 +26,9 @@ import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.
 public final class LibraryMove {
 	/** The database as the move reads it. Nothing here writes. */
 	public interface Source {
+		/** Return which database it is, see {@link MoveNote#of}. */
+		long id();
+
 		/**
 		 * Return the shaders, in the order of their ids, without their
 		 * text and pictures.
@@ -204,6 +207,9 @@ public final class LibraryMove {
 		List<Shader> shaders;
 		List<Texture> images;
 		try {
+			if (!note.of(source.id())) {
+				return Result.blocked(NOTE_FAILED);
+			}
 			shaders = source.shaders();
 			images = source.textures();
 		} catch (RuntimeException | OutOfMemoryError e) {
@@ -512,7 +518,10 @@ public final class LibraryMove {
 		}
 		between.run();
 		if (!settings.setQuality(path, shader.quality()) ||
+				// One the library has stays: an id the preferences hold
+				// may be of a database that is gone.
 				(shader.id() == chosen.template() &&
+						settings.template() == null &&
 						!settings.setTemplate(path))) {
 			throw new Stop(Said.of(Said.Kind.SETTINGS_OF_NOT_KEPT,
 					path.toString()));

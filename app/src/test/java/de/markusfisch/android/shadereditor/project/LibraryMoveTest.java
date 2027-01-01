@@ -360,6 +360,56 @@ public class LibraryMoveTest {
 		}
 	}
 
+	// The database was lost and another took its place, with the old ids:
+	// the library stays as it is, and the new rows become files too.
+	@Test
+	public void aDeathAtAnyStepAfterTheDatabaseWasLostGivesTheSameLibrary()
+			throws IOException {
+		MoveDatabase old = database();
+		MoveDatabase fresh = new MoveDatabase();
+		fresh.id = 5;
+		fresh.texture("fresh", false, Pictures.png(7));
+		fresh.texture("spare", false, Pictures.png(8));
+		fresh.add(1, "Fresh", "uniform sampler2D fresh;\n" + MAIN);
+		fresh.add(2, "Feedback", MAIN);
+		Map<String, String> expected = null;
+		// The first goes through and says how many steps there are.
+		for (int die = -1, steps = 0; die < steps; ++die) {
+			File root = temp.newFolder("lost" + die);
+			start(root, 7).move(old, 2, -1);
+			Start first = start(root, 7);
+			Map<String, String> before = first.everything();
+			try {
+				first.move(fresh, 2, die);
+				assertEquals("no step " + die, -1, die);
+				steps = first.steps;
+				assertTrue(steps > 10);
+			} catch (Death death) {
+				// It dies again at its second step, then runs.
+				try {
+					start(root, 7).move(fresh, 2, 1);
+				} catch (Death again) {
+					// Gone again.
+				}
+			}
+			Start last = start(root, 7);
+			Result result = last.move(fresh, 2, -1);
+			String at = "death at " + die;
+			assertEquals(at, List.of(), result.failed());
+			Map<String, String> after = last.everything();
+			expected = expected != null ? expected : after;
+			assertEquals(at, expected, after);
+			for (String name : before.keySet()) {
+				assertEquals(at, before.get(name), after.get(name));
+			}
+			assertEquals(at, path("Fresh.frag"), last.note.moved(1));
+			assertEquals(at, path("Feedback 2.frag"), last.note.moved(2));
+			assertArrayEquals(at, Pictures.png(8),
+					bytes(last, "textures/spare 2.png"));
+			assertFalse(at, last.note.wasMoved(7));
+		}
+	}
+
 	// A new start finds what an earlier one wrote, whatever the user did
 	// with it since.
 	@Test

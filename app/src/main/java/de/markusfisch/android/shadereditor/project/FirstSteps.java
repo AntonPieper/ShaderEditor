@@ -97,7 +97,8 @@ public final class FirstSteps {
 			if (id != 0) {
 				ProjectPath path = write(app, library).path();
 				MoveNote note = library.note();
-				if (path != null && note.load() && (note.wasMoved(id) ||
+				if (path != null && note.load() &&
+						note.of(database.id()) && (note.wasMoved(id) ||
 						!isAsMade(app, database.shader.getShader(id)) ||
 						leaveTextures(app, database, note) &&
 								note.noteMoved(id, path.toString()))) {
