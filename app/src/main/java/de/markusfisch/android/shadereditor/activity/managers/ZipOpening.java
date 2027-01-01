@@ -119,6 +119,8 @@ final class ZipOpening {
 		private Projects.Came came;
 		// What it does to that, once it is looked at.
 		private boolean looks;
+		// Whether its shader was looked for by what it says, once read.
+		private boolean known;
 		@Nullable
 		private ZipFound found;
 		private boolean updating;
@@ -565,6 +567,14 @@ final class ZipOpening {
 			soon(of);
 			projects.came(of.name, came -> know(of, came));
 		}
+		if (ready && of.read && of.came == null && !of.beside && !of.known) {
+			of.known = true;
+			projects.came(of.zip, came -> {
+				if (came != null) {
+					know(of, came);
+				}
+			});
+		}
 		if (!of.asked && !of.beside) {
 			return;
 		} else if (of.came != null && !of.beside) {
@@ -803,7 +813,12 @@ final class ZipOpening {
 		return is.home() != null || is.lock() != null;
 	}
 
-	private void look(@NonNull Job of, @NonNull Projects.Came came) {
+	// By what it says it may be another of that name.
+	private void look(@NonNull Job of, @NonNull Projects.Came named) {
+		projects.came(of.zip, is -> lookAt(of, is != null ? is : named));
+	}
+
+	private void lookAt(@NonNull Job of, @NonNull Projects.Came came) {
 		settle(of, came.key(), came.folder(), () -> projects.find(of.zip,
 				UniformTable.builtins(), found -> {
 					if (found == null) {

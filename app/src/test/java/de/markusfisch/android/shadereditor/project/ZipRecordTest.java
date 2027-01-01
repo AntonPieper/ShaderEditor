@@ -170,8 +170,9 @@ public class ZipRecordTest {
 			for (String folder : new String[]{"One", "One 2"}) {
 				ZipRecord zip = record(one(MONDAY, MAIN), "One.zip");
 				new ZipRecord(path(folder), zip.zip(), zip.newest(),
-						i++ == 0 ? first : 2, zip.files(), zip.texts())
-						.keep(store.folder());
+						i++ == 0 ? first : 2, zip.files(), zip.texts(), List.of())
+						.keepAs(ZipRecord.file(store.folder(),
+								path(folder)));
 			}
 			assertFound(first == 1 ? "One 2" : "One", ZipRecord.Age.SAME,
 					one(MONDAY, MAIN));
@@ -374,7 +375,7 @@ public class ZipRecordTest {
 			for (int i = 0; i < 40; ++i) {
 				zip = new ZipRecord(path("One " + i), "One.zip", 1, 1,
 						Map.of("main.frag", "sha256:" + i),
-						Map.of("main.frag", text));
+						Map.of("main.frag", text), List.of());
 				assertTrue(zip.keep(store.folder()));
 			}
 			assertTrue(new File(root, "One 7").renameTo(

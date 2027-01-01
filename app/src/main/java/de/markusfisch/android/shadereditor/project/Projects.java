@@ -341,10 +341,17 @@ public final class Projects {
 	public void shared(File zip) {
 		Unzip read = new Unzip(new File(Leftovers.staging(context),
 				Process.myPid() + "-" + unzips++));
-		QUEUE.execute(() -> guarded(() -> {
-			read.keepShared(zip, library());
-			return null;
-		}, problem -> null));
+		OPENING.execute(() -> {
+			// A save does not wait for that.
+			guarded(() -> {
+				read.readShared(zip);
+				return null;
+			}, problem -> null);
+			QUEUE.execute(() -> guarded(() -> {
+				read.keepShared(library());
+				return null;
+			}, problem -> null));
+		});
 	}
 
 	// Whether the ZIP at uri says that it carries a state. Off the main
@@ -643,10 +650,18 @@ public final class Projects {
 
 	/** done gets what came in a ZIP called name, or null. */
 	public void came(String name, Callback<Came> done) {
+		came(ZipRecord.called(name), done);
+	}
+
+	/** The same of zip, once it was read, whatever it is called. */
+	public void came(Unzip zip, Callback<Came> done) {
+		came(zip.record(), done);
+	}
+
+	private void came(ZipRecord zip, Callback<Came> done) {
 		OPENING.execute(() -> {
-			Came came = look((key, store) -> {
-				ZipRecord of = ZipRecord.called(name).find(store,
-						files(key));
+			Came came = zip == null ? null : look((key, store) -> {
+				ZipRecord of = zip.find(store, files(key));
 				return of != null ? new Came(key, of.folder()) : null;
 			});
 			main.post(() -> done.done(came));

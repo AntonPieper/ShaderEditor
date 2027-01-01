@@ -317,7 +317,7 @@ final class LibraryShare {
 									list.others().get(0).files(),
 									new File(activity.getCacheDir(), FOLDER),
 									Naming.stem(name, "Shader"), root,
-									library ? files.settings() : null, 1f,
+									library ? files : null, 1f,
 									BuildConfig.VERSION_NAME,
 									System.currentTimeMillis(), () -> true,
 									UniformTable.builtins()),
@@ -466,7 +466,7 @@ final class LibraryShare {
 						send(from, list, more, again, library, false,
 								(shared, files) ->
 								list.write(more, shared, name, root, library
-												? files.settings() : null, quality,
+												? files : null, quality,
 										BuildConfig.VERSION_NAME,
 										System.currentTimeMillis(),
 										from::isShowing,
@@ -891,7 +891,7 @@ final class LibraryShare {
 		}
 		sharing = true;
 		pack(files -> shared.write(new File(activity.getCacheDir(), FOLDER),
-				name, root, library ? files.settings() : null, quality,
+				name, root, library ? files : null, quality,
 				BuildConfig.VERSION_NAME, System.currentTimeMillis()),
 				library, more);
 	}

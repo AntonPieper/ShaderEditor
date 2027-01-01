@@ -1,0 +1,320 @@
+package de.markusfisch.android.shadereditor.project;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/**
+ * Four people change one shader and send it round, each with a library of
+ * their own, at random: what one of them changed never goes without a
+ * question by a ZIP whose text was made without knowing of it.
+ */
+@RunWith(RobolectricTestRunner.class)
+public class SharedZipModelTest {
+	private static final ProjectPath WALK = ProjectPath.of("Walk");
+	private static final ProjectPath MAIN = ProjectPath.of("Walk/main.frag");
+
+	@Rule
+	public final TemporaryFolder temp = new TemporaryFolder();
+
+	// Every change of a line is an event; known are those a text was made
+	// with, whoever made them. last: those that made each line as it is.
+	private static final class Text {
+		final List<String> lines = new ArrayList<>();
+		final Set<Integer> known = new HashSet<>();
+		final Map<String, Set<Integer>> last = new HashMap<>();
+		// Every line its makers ever had before them.
+		final Set<String> had = new HashSet<>();
+
+		Text() {
+		}
+
+		Text(Text of) {
+			lines.addAll(of.lines);
+			known.addAll(of.known);
+			last.putAll(of.last);
+			had.addAll(of.had);
+			had.addAll(of.lines);
+		}
+
+		byte[] bytes() {
+			return (String.join("\n", lines) + "\n").getBytes(
+					StandardCharsets.UTF_8);
+		}
+	}
+
+	private record Sent(Text text, String says) {
+	}
+
+	private final class Person {
+		final Library library;
+		Text text;
+		long time = 1000;
+
+		Person(int i) throws IOException {
+			library = new Library(temp.newFolder(), temp.newFolder());
+		}
+
+		void store() throws IOException {
+			File file = new File(library.folder(), MAIN.toString());
+			file.getParentFile().mkdirs();
+			Files.write(file.toPath(), text.bytes());
+		}
+	}
+
+	private int events;
+	private int fresh;
+	private int answers;
+	private int asked;
+	private int lost;
+	private int undone;
+	private int unknown;
+
+	private void changed(Text text, String line) {
+		int event = ++events;
+		text.known.add(event);
+		text.had.add(line);
+		text.had.addAll(text.lines);
+		text.last.put(line, Set.of(event));
+	}
+
+	private void edit(Random random, Text text, int values) {
+		int i = random.nextInt(text.lines.size());
+		int what = random.nextInt(10);
+		String old = text.lines.get(i);
+		if (what == 0 && text.lines.size() > 6) {
+			text.lines.remove(i);
+			changed(text, old);
+		} else if (what == 1) {
+			String line = "float x" + ++fresh + " = 1.0;";
+			text.lines.add(i, line);
+			changed(text, line);
+		} else {
+			put(text, i, old.replaceFirst(" =.*", "") + " = " + (values > 0
+					? random.nextInt(values) : ++fresh) + ".0;");
+		}
+	}
+
+	private void put(Text text, int i, String line) {
+		String old = text.lines.get(i);
+		if (!old.equals(line)) {
+			text.lines.set(i, line);
+			changed(text, old);
+			changed(text, line);
+		}
+	}
+
+	// A line typed after another's text, without its ZIP.
+	private void copy(Random random, Text text, List<String> from) {
+		for (String line : from) {
+			for (int i = 0; i < text.lines.size(); ++i) {
+				if (!text.lines.get(i).equals(line) && text.lines.get(i)
+						.startsWith(line.replaceFirst("=.*", "="))) {
+					put(text, i, line);
+					return;
+				}
+			}
+		}
+	}
+
+	private Sent send(Person person) throws IOException {
+		person.store();
+		File zip = Sharing.of(person.library.files(), null, MAIN,
+				BuiltinNames.ALL).write(temp.newFolder(), "Walk", null,
+				person.library, 1f, "1", person.time += 2000);
+		Unzip read = new Unzip(temp.newFolder());
+		read.readShared(zip);
+		// At a time of its own, not of this fast test.
+		ZipRecord record = read.record();
+		new ZipRecord(WALK, record.zip(), record.newest(), person.time,
+				record.files(), record.texts(), record.ids())
+				.keepBeside(person.library.store().folder());
+		try (ZipFile file = new ZipFile(zip)) {
+			for (ZipEntry entry : Collections.list(file.entries())) {
+				if (entry.getName().endsWith(ZipOrigin.FILE)) {
+					return new Sent(new Text(person.text), new String(file
+							.getInputStream(entry).readAllBytes(),
+							StandardCharsets.UTF_8));
+				}
+			}
+		}
+		throw new AssertionError("it does not say what it is");
+	}
+
+	private void take(Person person, Sent sent) throws Exception {
+		List<String> files = new ArrayList<>(List.of("Walk/main.frag",
+				new String(sent.text.bytes(), StandardCharsets.UTF_8)));
+		if (sent.says != null) {
+			files.addAll(List.of("Walk/" + ZipOrigin.FILE, sent.says));
+		}
+		Unzip read = new Unzip(temp.newFolder());
+		assertEquals(null, read.read(new ByteArrayInputStream(
+				ZipRecordTest.zip(person.time += 2000, files.toArray(
+						new String[0]))), "Walk.zip", "Untitled"));
+		ZipRecord zip = read.record();
+		ZipRecord record = new ZipRecord(WALK, zip.zip(), zip.newest(),
+				person.time, zip.files(), zip.texts(), zip.ids());
+		File state = person.library.store().folder();
+		if (person.text == null) {
+			person.text = new Text(sent.text);
+			person.store();
+			assertTrue(record.keep(state));
+			return;
+		}
+		person.store();
+		ZipRecord came = zip.find(person.library.store(),
+				person.library.files());
+		if (came == null) {
+			++unknown;
+			return;
+		} else if (zip.age(came) == ZipRecord.Age.SAME) {
+			return;
+		}
+		++answers;
+		ZipUpdate update = ZipUpdate.of(person.library.store(),
+				person.library.files(), came, zip, BuiltinNames.ALL);
+		Text mine = person.text;
+		Text merged = new Text(mine);
+		merged.known.addAll(sent.text.known);
+		merged.had.addAll(sent.text.had);
+		merged.had.addAll(sent.text.lines);
+		Set<String> all = new HashSet<>(mine.last.keySet());
+		all.addAll(sent.text.last.keySet());
+		all.addAll(mine.lines);
+		all.addAll(sent.text.lines);
+		if (!update.merged().clashes().isEmpty()) {
+			++asked;
+			// Decided for one's own.
+			for (String line : all) {
+				if (mine.lines.contains(line) !=
+						sent.text.lines.contains(line)) {
+					changed(merged, line);
+				}
+			}
+		} else {
+			List<String> result = List.of(new String(update.merged().files()
+					.get("main.frag"), StandardCharsets.UTF_8).split("\n"));
+			merged.lines.clear();
+			merged.lines.addAll(result);
+			boolean bad = false;
+			for (String line : all) {
+				Set<Integer> own = mine.last.getOrDefault(line, Set.of());
+				Set<Integer> theirs = sent.text.last.getOrDefault(line,
+						Set.of());
+				boolean is = mine.lines.contains(line);
+				if (is != result.contains(line)) {
+					// A line put back to what both came from counts for the
+					// merge as never changed, as in Git: undone, not lost.
+					bad |= !own.isEmpty() && Collections.disjoint(own,
+							sent.text.known);
+					merged.last.put(line, theirs);
+				} else if (is == sent.text.lines.contains(line)) {
+					Set<Integer> both = new HashSet<>(own);
+					both.addAll(theirs);
+					merged.last.put(line, both);
+				}
+			}
+			if (bad) {
+				++undone;
+			}
+			for (String line : mine.lines) {
+				if (!result.contains(line) && !sent.text.had.contains(line)) {
+					++lost;
+					break;
+				}
+			}
+		}
+		person.text = merged;
+		assertTrue(record.keepBeside(state));
+	}
+
+	// by hand: how often a ZIP was changed on a computer, its file left in;
+	// silent: how often without that file.
+	private String run(int runs, int values, double copies, double byHand,
+			double silent) throws Exception {
+		answers = asked = lost = undone = unknown = 0;
+		for (int seed = 0; seed < runs; ++seed) {
+			Random random = new Random(seed);
+			List<Person> people = new ArrayList<>();
+			for (int i = 0; i < 4; ++i) {
+				people.add(new Person(i));
+			}
+			Text first = new Text();
+			for (int i = 0; i < 10; ++i) {
+				first.lines.add("float v" + i + " = 0.0;");
+			}
+			people.get(0).text = first;
+			List<List<String>> seen = new ArrayList<>();
+			List<Sent> sent = new ArrayList<>();
+			for (int step = 0; step < 50; ++step) {
+				Person person = people.get(random.nextInt(4));
+				int what = random.nextInt(10);
+				if (what < 4 && person.text != null) {
+					if (random.nextDouble() < copies && !seen.isEmpty()) {
+						copy(random, person.text, seen.get(random.nextInt(
+								seen.size())));
+					} else {
+						edit(random, person.text, values);
+					}
+				} else if (what < 7 && person.text != null) {
+					Sent one = send(person);
+					if (random.nextDouble() < byHand) {
+						Text text = new Text(one.text);
+						edit(random, text, values);
+						one = new Sent(text, one.says);
+					}
+					if (random.nextDouble() < silent) {
+						one = new Sent(one.text, null);
+					}
+					seen.add(one.text.lines);
+					sent.add(one);
+				} else if (!sent.isEmpty()) {
+					// Also an old one, and one's own.
+					take(person, sent.get(Math.max(0, sent.size() - 1 -
+							random.nextInt(4))));
+				}
+			}
+		}
+		return "MODEL values " + values + " copies " + copies + " by hand " +
+				byHand + " silent " + silent + ": answers " + answers +
+				" asked " + asked + " unknown " + unknown + " undone " + undone +
+				" lost " + lost;
+	}
+
+	@Test
+	public void nothingGoesWithoutAQuestion() throws Exception {
+		int runs = 40;
+		int losses = 0;
+		for (double copies : new double[]{0, 0.25}) {
+			for (double[] kind : new double[][]{{0, 0}, {0.3, 0},
+					{0, 0.3}}) {
+				System.out.println(run(runs, 0, copies, kind[0],
+						kind[1]));
+				// One that lost its file says nothing: the first it is.
+				losses += kind[1] > 0 ? 0 : lost;
+			}
+		}
+		assertEquals(0, losses);
+	}
+}

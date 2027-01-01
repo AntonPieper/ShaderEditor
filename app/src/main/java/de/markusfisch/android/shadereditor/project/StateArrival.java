@@ -194,7 +194,8 @@ final class StateArrival {
 			folders.add(ProjectPath.of(under + folder));
 		}
 		return new LibraryImport.Archive(files, folders,
-				LibraryArchive.Facts.NONE, archive.hidden(), archive.state());
+				LibraryArchive.Facts.NONE, archive.hidden(), archive.state(),
+				null);
 	}
 
 	private static boolean matches(ProjectFiles in,

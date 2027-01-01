@@ -54,6 +54,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 import de.markusfisch.android.shadereditor.R;
@@ -560,6 +561,9 @@ public class ZipUpdatingTest {
 				"Walk/main.frag")), "Walk");
 		until("it is shared", () -> Shadows.shadowOf(screen.get())
 				.peekNextStartedActivity() != null);
+		// Read there, then kept on the queue.
+		Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
+				"OPENING"));
 		awaitQueue();
 		File[] shared = new File(RuntimeEnvironment.getApplication()
 				.getCacheDir(), "share").listFiles();
@@ -568,6 +572,25 @@ public class ZipUpdatingTest {
 		share(Uri.parse("content://mail/8/Walk.zip"), zip);
 		until("it is told", () -> "Walk is up to date".equals(message()));
 		assertFalse(new File(walk.getParentFile(), "Walk 2").exists());
+
+		// Changed there, and whatever it is called: it says what it is.
+		ByteArrayOutputStream other = new ByteArrayOutputStream();
+		try (ZipInputStream in = new ZipInputStream(
+				new ByteArrayInputStream(zip));
+				ZipOutputStream out = new ZipOutputStream(other)) {
+			for (ZipEntry entry; (entry = in.getNextEntry()) != null; ) {
+				String name = entry.getName();
+				out.putNextEntry(new ZipEntry(name.replaceFirst("^Walk/",
+						"Main/")));
+				out.write(name.equals("Walk/sea.glsl")
+						? "// theirs\n".getBytes() : in.readAllBytes());
+			}
+		}
+		share(Uri.parse("content://mail/9/Main.zip"), other.toByteArray());
+		awaitQuestion();
+		assertTrue(says(), says().contains("Walk"));
+		assertEquals("// s\n", Files.readString(new File(walk, "sea.glsl")
+				.toPath()));
 	}
 
 	@Test

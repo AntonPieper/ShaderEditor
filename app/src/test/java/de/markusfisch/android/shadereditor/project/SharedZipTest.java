@@ -21,9 +21,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 import de.markusfisch.android.shadereditor.project.LibraryUpdate.State;
 
@@ -62,6 +65,8 @@ public class SharedZipTest {
 	private Library library;
 	private File shared;
 	private int shares;
+	// What the ZIP says that an answer is made from, or null.
+	private String from;
 
 	@Before
 	public void setUp() throws IOException {
@@ -146,6 +151,7 @@ public class SharedZipTest {
 		unpackTide();
 		write("Tide/main.frag", change("one", "9.0"));
 		share("Tide");
+		from = null;
 		Unzip next = answer("Tide", Map.of("Tide/main.frag",
 				change("five", "6.0"), "Tide/extra.glsl", "e2\n"));
 		ZipFound found = find(next);
@@ -167,13 +173,15 @@ public class SharedZipTest {
 		// extra.glsl was not sent, and the same place may change again.
 		String friends = mine.replace("9.0", "8.0").replace("5.0", "6.0");
 		Unzip answer = zip("Tide.zip", FIRST + 9_000, Map.of(
-				"Tide/main.frag", friends, "Tide/sea.glsl", SEA));
+				"Tide/main.frag", friends, "Tide/sea.glsl", SEA,
+				"Tide/" + ZipOrigin.FILE, from));
 		ZipFound found = find(answer);
 		assertEquals(Map.of("main.frag", State.CHANGES, "extra.glsl",
 				State.KEPT), found.update().files());
 		ZipWriting writing = update(answer, found);
 		assertEquals(friends, text("Tide/main.frag"));
 		// The author knows of neither.
+		from = null;
 		Unzip next = answer("Tide", Map.of("Tide/main.frag",
 				change("three", "4.5"), "Tide/extra.glsl", "e\n"));
 		found = find(next);
@@ -204,12 +212,14 @@ public class SharedZipTest {
 		File second = share("Walk");
 		assertTrue(find(read(first)).same());
 		assertTrue(find(read(second)).same());
+		from = says(first);
 		// Of the first: what was changed here in between stays.
 		ZipFound found = find(answer("Walk", Map.of("Walk/main.frag",
 				change("five", "6.0"))));
 		assertEquals(State.MERGED, found.update().files().get("main.frag"));
 		assertTrue(found.clashes().isEmpty());
 		// Of the second.
+		from = says(second);
 		assertEquals(State.CHANGES, find(answer("Walk", Map.of(
 				"Walk/main.frag", change("one", "9.0").replace("5.0", "6.0"))))
 				.update().files().get("main.frag"));
@@ -221,9 +231,10 @@ public class SharedZipTest {
 	// A chooser that was put away: nobody has that ZIP.
 	@Test
 	public void oneNobodyGotDoesNoHarm() throws Exception {
-		share("Walk");
+		File first = share("Walk");
 		write("Walk/main.frag", change("one", "9.0"));
 		share("Walk");
+		from = says(first);
 		Unzip zip = answer("Walk", Map.of("Walk/main.frag",
 				change("five", "6.0")));
 		update(zip, find(zip));
@@ -346,6 +357,142 @@ public class SharedZipTest {
 		assertEquals(0, records());
 	}
 
+	// By hand, or from an app that does not say it.
+	@Test
+	public void withoutAWordTheFirstIsTheBase() throws Exception {
+		share("Walk");
+		write("Walk/main.frag", change("one", "9.0"));
+		share("Walk");
+		from = null;
+		ZipFound found = find(answer("Walk", Map.of("Walk/main.frag",
+				change("one", "9.0").replace("9.0", "3.5"))));
+		assertEquals("main.frag", found.open().file());
+	}
+
+	// The user's line, which the author took one of two of by hand.
+	@Test
+	public void whatTheAuthorTypedIsNoWordOfTheUsersZip() throws Exception {
+		unpackTide();
+		write("Tide/main.frag", change("one", "9.0").replace("5.0", "7.0"));
+		share("Tide");
+		from = null;
+		for (String one : new String[]{"1.0", "3.5"}) {
+			Unzip zip = answer("Tide", Map.of("Tide/main.frag",
+					change("five", "7.0").replace("one = 1.0", "one = " + one),
+					"Tide/extra.glsl", "e\n"));
+			ZipFound found = find(zip);
+			assertEquals(one.equals("1.0"), found.clashes().isEmpty());
+			if (found.clashes().isEmpty()) {
+				update(zip, found);
+			}
+		}
+		assertTrue(text("Tide/main.frag").contains("one = 9.0"));
+	}
+
+	@Test
+	public void aZipOfAnotherNameIsFoundByWhatItSays() throws Exception {
+		share("Walk", "Main");
+		assertEquals(path("Walk"), find(zip("Walk 2.zip", FIRST + 9_000,
+				Map.of("Walk/main.frag", "void main() {}\n", "Walk/" +
+						ZipOrigin.FILE, from))).folder());
+		// As the Mac packs what it unpacked.
+		ZipFound found = find(zip("Walk 2.zip", FIRST + 9_000, Map.of(
+				"Walk/Walk/main.frag", change("five", "6.0"),
+				"Walk/Walk/sea.glsl", SEA, "Walk/Walk/" + ZipOrigin.FILE, from,
+				"Walk/.shadereditor/library.txt", "format\t1\n")));
+		assertEquals(Map.of("main.frag", State.CHANGES, "notes.txt",
+				State.KEPT), found.update().files());
+	}
+
+	@Test
+	public void aShaderInAGroupIsKnownByItself() throws Exception {
+		write("Mine/Walk/main.frag", MAIN);
+		write("Mine/Walk/sea.glsl", SEA);
+		File zip = pack(sharing("Mine/Walk/main.frag"), "Walk");
+		keep(zip);
+		ZipFound found = find(read(zip));
+		assertTrue(found.same());
+		assertEquals(path("Mine/Walk"), found.folder());
+		assertEquals(path("Mine/Walk/main.frag"), found.runs());
+	}
+
+	// Somebody passed it on changed, then the first author sends theirs.
+	@Test
+	public void whatSharesNothingKnownIsAsked() throws Exception {
+		unpackTide();
+		share("Tide");
+		String id = "0123456789abcdef".repeat(2);
+		from = id;
+		ZipFound found = find(answer("Tide", Map.of("Tide/main.frag",
+				change("five", "6.0"))));
+		// The oldest says nothing of itself, so it is taken.
+		assertTrue(found.clashes().isEmpty());
+		share("Walk");
+		from = id;
+		found = find(answer("Walk", Map.of("Walk/main.frag",
+				change("five", "6.0"))));
+		assertEquals("main.frag", found.open().file());
+		assertEquals(1, found.clashes().size());
+	}
+
+	@Test
+	public void theSameSharedAgainIsOneAndAfterAChangeAndBackTwo()
+			throws Exception {
+		share("Walk");
+		String first = from;
+		share("Walk");
+		assertEquals(first, from);
+		assertEquals(1, records());
+		write("Walk/main.frag", change("one", "9.0"));
+		share("Walk");
+		write("Walk/main.frag", MAIN);
+		share("Walk");
+		assertEquals(3, records());
+		// Only ids, and the first stays at the end.
+		for (int i = 0; i < 30; ++i) {
+			write("Walk/main.frag", change("one", i + ".5"));
+			share("Walk");
+		}
+		String[] lines = from.split("\n");
+		assertEquals(18, lines.length);
+		assertEquals(first.split("\n")[2], lines[17]);
+		assertEquals(8, records());
+		from = first;
+		assertEquals(path("Walk"), find(answer("Walk", Map.of(
+				"Walk/main.frag", change("five", "6.0")))).folder());
+	}
+
+	@Test
+	public void fourMebibytesAreTheMostOfAFolder() throws Exception {
+		for (int i = 0; i < 6; ++i) {
+			write("Walk/main.frag", MAIN + "// " + i + "x".repeat(1_000_000));
+			share("Walk");
+		}
+		assertEquals(4, records());
+	}
+
+	@Test
+	public void aNewFolderHasNothingOfOneThatWent() throws Exception {
+		share("Walk");
+		Library.remove(new File(library.folder(), "Walk"));
+		Unzip zip = zip("Walk.zip", FIRST, Map.of("Walk/main.frag", MAIN));
+		unpack(zip);
+		assertEquals(1, records());
+	}
+
+	// Both have the file of the one they were made from, and its id.
+	@Test
+	public void twoChangedByHandFromOneAreNotOfEachOther() throws Exception {
+		from = "0123456789abcdef".repeat(2);
+		assertEquals(path("Walk 2"), unpack(answer("Walk", Map.of(
+				"Walk/main.frag", change("one", "9.0")))));
+		write("Walk/main.frag", "void main() {}\n");
+		ZipFound found = find(answer("Walk", Map.of("Walk/main.frag",
+				change("five", "6.0"))));
+		assertEquals(path("Walk 2"), found.folder());
+		assertEquals("main.frag", found.open().file());
+	}
+
 	private static String change(String name, String to) {
 		return MAIN.replaceFirst("(float " + name + " = )[0-9.]+", "$1" + to);
 	}
@@ -354,6 +501,10 @@ public class SharedZipTest {
 	private void unpackTide() throws IOException {
 		Unzip zip = zip("Tide.zip", FIRST, Map.of("Tide/main.frag", MAIN,
 				"Tide/sea.glsl", SEA, "Tide/extra.glsl", "e\n"));
+		assertEquals(path("Tide"), unpack(zip));
+	}
+
+	private ProjectPath unpack(Unzip zip) {
 		zip.recordIn(library.store());
 		Unzip.Writing writing = zip.into(library.files(), null, List.of(),
 				() -> null, null, new Unzip.Unfinished(new File(
@@ -363,7 +514,7 @@ public class SharedZipTest {
 			result = writing.step();
 		}
 		assertNotNull(result);
-		assertEquals(path("Tide"), result.folder());
+		return result.folder();
 	}
 
 	private File share(String folder) throws IOException {
@@ -385,14 +536,31 @@ public class SharedZipTest {
 	}
 
 	private File pack(Sharing sharing, String name) throws IOException {
-		return sharing.write(shared, name, null, library.settings(), 1f, "1",
+		File zip = sharing.write(shared, name, null, library, 1f, "1",
 				FIRST + 2000L * ++shares);
+		from = says(zip);
+		return zip;
 	}
 
 	private void keep(File zip) throws IOException {
 		File staging = temp.newFolder();
-		new Unzip(staging).keepShared(zip, library);
+		Unzip read = new Unzip(staging);
+		read.readShared(zip);
+		read.keepShared(library);
 		assertFalse(staging.exists());
+	}
+
+	// The line a friend's computer leaves as it is.
+	private String says(File zip) throws IOException {
+		try (ZipFile file = new ZipFile(zip)) {
+			for (ZipEntry entry : Collections.list(file.entries())) {
+				if (entry.getName().endsWith("/" + ZipOrigin.FILE)) {
+					return new String(file.getInputStream(entry)
+							.readAllBytes(), StandardCharsets.UTF_8);
+				}
+			}
+		}
+		return null;
 	}
 
 	// The shader's two files, or what there is in their place.
@@ -400,6 +568,9 @@ public class SharedZipTest {
 			throws IOException {
 		Map<String, String> files = new TreeMap<>(Map.of(
 				folder + "/main.frag", MAIN, folder + "/sea.glsl", SEA));
+		if (from != null) {
+			files.put(folder + "/" + ZipOrigin.FILE, from);
+		}
 		files.putAll(changed);
 		return zip(folder + " (1).zip", FIRST + 60_000, files);
 	}

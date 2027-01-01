@@ -350,11 +350,11 @@ final class ZipWriting {
 					}
 				}
 			}
-			ZipRecord was = ZipRecord.read(record(true));
-			ZipRecord now = ZipRecord.read(record(false));
-			if (why == null && (was == null || now == null ||
-					!ZipRecord.replace(store.folder(), was.in(folder),
-							now.in(folder), back))) {
+			// Beside the one before, which another ZIP may be made from.
+			ZipRecord record = ZipRecord.read(record(false));
+			if (why == null && (record == null || !(back
+					? record.in(folder).removeBeside(store.folder())
+					: record.in(folder).keepBeside(store.folder())))) {
 				why = full().said();
 			}
 			if (why == null && !back && HalfUpdate.waits(stored, folder)) {

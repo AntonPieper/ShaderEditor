@@ -38,11 +38,12 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 		Map<ProjectPath, List<Control>> controls,
 		Map<String, String> seen, String had, HalfUpdate half,
 		Set<String> dropped) {
-	/** Of came, as it was found in files and store, with zip. */
+	/** Of found, as it was found in files and store, with zip. */
 	static ZipUpdate of(PictureStore store, ProjectStore files,
-			ZipRecord came, ZipRecord zip, Builtins builtins)
+			ZipRecord found, ZipRecord zip, Builtins builtins)
 			throws LibraryAdding.Refused {
-		ProjectPath folder = came.folder();
+		ProjectPath folder = found.folder();
+		ZipRecord came = zip.base(found);
 		ProjectStore walk = files.walk();
 		Map<String, byte[]> there = new TreeMap<>();
 		Sharing.add(walk, folder, there, new ArrayList<>(),
