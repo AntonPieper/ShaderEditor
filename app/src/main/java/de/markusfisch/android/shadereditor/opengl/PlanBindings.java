@@ -397,16 +397,36 @@ final class PlanBindings {
 			if (sampling.mipmap() != Mipmap.NONE &&
 					why[binding.pass()] != null &&
 					why[binding.pass()][binding.location()] != null) {
-				warnings.add(new ProjectDiagnostic(
-						ProjectDiagnostic.Severity.WARNING,
-						Said.of(Said.Kind.NO_MIPMAPS_INPUT, input.uniform(),
-								read(binding), sampling.min().name()
-								.toLowerCase(Locale.ROOT),
-								why[binding.pass()][binding.location()]),
-						input.file(), input.line()));
+				warnings.add(noMipmaps(input, read(binding),
+						why[binding.pass()][binding.location()]));
 			}
 		}
 		return warnings;
+	}
+
+	// The same of an image, once, also where it is uploaded again.
+	void checkMipmaps(@NonNull Texture texture, @NonNull Said why,
+			@NonNull List<ProjectDiagnostic> warnings) {
+		for (var binding : images) {
+			var warning = noMipmaps(binding.input(),
+					texture.image().toString(), why);
+			if (binding.texture().equals(texture) &&
+					binding.sampling().mipmap() != Mipmap.NONE &&
+					!warnings.contains(warning)) {
+				warnings.add(warning);
+			}
+		}
+	}
+
+	@NonNull
+	private static ProjectDiagnostic noMipmaps(
+			@NonNull RenderPlan.Input input, @NonNull Object read,
+			@NonNull Said why) {
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+				Said.of(Said.Kind.NO_MIPMAPS_INPUT, input.uniform(), read,
+						input.sampling().min().name()
+								.toLowerCase(Locale.ROOT), why),
+				input.file(), input.line());
 	}
 
 	// A problem with an image, located at the first input that reads it.

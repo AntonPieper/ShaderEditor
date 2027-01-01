@@ -1112,6 +1112,8 @@ final class PassGraph {
 				try {
 					exact.put(source, ExrFile.of(content.bytes()).format);
 				} catch (ExrFile.Refused e) {
+					// What it holds is unknown: nothing else is said of it.
+					pictures.remove(source);
 					error(from, line, e.said(source.toString()));
 				}
 			}
@@ -1195,21 +1197,20 @@ final class PassGraph {
 		} else if (format != null && input.texture() == TextureKind.CUBE) {
 			error(input.file(), input.line(),
 					Said.of(Said.Kind.EXR_CUBE, source.toString(),
-					node.language.declaration(format.whole ? TextureKind.WHOLE
-						: TextureKind.FLAT, input.uniform())));
+					node.language.declaration(format, input.uniform())));
 		} else if (format != null && format.whole && input.texture() != null &&
 				input.texture() != TextureKind.WHOLE) {
 			error(input.file(), input.line(),
 					Said.of(Said.Kind.PICTURE_WHOLE, source.toString(),
-					node.language.declaration(TextureKind.WHOLE,
-						input.uniform())));
+					node.language.declaration(format, input.uniform())));
 		} else if (input.texture() == TextureKind.WHOLE &&
 				pictures.contains(source) &&
 				(format == null || !format.whole)) {
 			error(input.file(), input.line(),
 					Said.of(Said.Kind.PICTURE_NOT_WHOLE, source.toString(),
-					node.language.declaration(TextureKind.FLAT,
-						input.uniform())));
+					format != null ? node.language.declaration(format,
+							input.uniform()) : node.language.declaration(
+							TextureKind.FLAT, input.uniform())));
 		} else if (pictures.contains(source) && input.frame() != null) {
 			error(input.file(), input.line(), Said.of(Said.Kind.FRAME_ONLY_PASS,
 					source.toString()));

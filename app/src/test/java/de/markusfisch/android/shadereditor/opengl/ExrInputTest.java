@@ -99,8 +99,48 @@ public class ExrInputTest extends StateFixture {
 						"as uniform highp usampler2D lut"),
 				problems(read("", false), Format.RGBA32UI));
 		assertEquals(List.of("3 ERROR: lut.exr is a picture and holds no " +
-						"whole numbers, read it as uniform sampler2D lut"),
+						"whole numbers, read it as uniform highp " +
+						"sampler2D lut"),
 				problems(read("", true), Format.R16F));
+	}
+
+	// What it holds is not known, so nothing else is said of it.
+	@Test
+	public void aRefusedOneHasOneSentence() throws Exception {
+		for (String name : new String[]{"no-tiled", "no-PIZ"}) {
+			for (String main : new String[]{read("", true),
+					read("filter=linear", false), read("output=x", false)}) {
+				var said = texts(prepare(main, ExrFileTest.library()
+						.get(name)).diagnostics());
+				assertEquals(said.toString(), 1, said.size());
+				assertTrue(said.get(0), said.get(0).startsWith("3 ERROR: " +
+						"lut.exr is an OpenEXR file of a kind"));
+			}
+		}
+	}
+
+	@Test
+	public void mipmapsOfHalfFloatsNeedADeviceThatDrawsThem()
+			throws Exception {
+		byte[] file = file(Format.RGBA16F);
+		String main = read("filter=linear mipmap=linear", false);
+		run(main, file);
+		assertEquals(List.of(), texts(told));
+		int texture = readBy("lut");
+		assertTrue(device.calls.contains("mipmap " + texture));
+		long all = memory.files().get(path("lut.exr"));
+		device.extensions = "";
+		device.calls.clear();
+		engine = engine();
+		run(main, file);
+		assertEquals(List.of("3 WARNING: lut reads lut.exr with min=linear " +
+				"instead of mipmaps: OpenGL ES makes mipmaps of " +
+				"format=rgba16f only where the device draws into it, " +
+				"which this one does not"), texts(told));
+		assertTrue(device.calls.toString(), device.calls.stream()
+				.noneMatch(call -> call.startsWith("mipmap ")));
+		assertEquals(6 * 8, memory.files().get(path("lut.exr")).longValue());
+		assertTrue(all > 6 * 8);
 	}
 
 	@Test
@@ -109,7 +149,7 @@ public class ExrInputTest extends StateFixture {
 			assertEquals(List.of("3 ERROR: lut.exr is an OpenEXR file, " +
 							"which is not read as a cubemap; read it as " +
 							(format.whole ? "uniform highp usampler2D lut"
-									: "uniform sampler2D lut")),
+									: "uniform highp sampler2D lut")),
 					problems(read("", false).replace("sampler2D",
 							"samplerCube").replace("vec2(0)", "vec3(0)"),
 							format));

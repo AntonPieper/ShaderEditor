@@ -350,7 +350,7 @@ Decode to RGBA8 numeric channel values with straight alpha; do not implicitly li
 
 - It is read with one part in scan lines, without compression or with RLE, ZIPS or ZIP, and with the channels R, RG, RGB, RGBA or a single one of any name, all half floats, all 32-bit floats or all whole numbers. Any other file is an error at the input's line that names what it has and what to save it as; so is a broken one.
 - The texture has the format of section 5 that holds it. Three channels are held as four, alpha 1. Its data window is the picture; the display window is ignored.
-- Sampling is that of a pass of the format: half floats filter and have mipmaps; `filter=linear` on 32-bit floats or whole numbers is an error at the line, and `mipmap=` on them reads the base filter with a warning. Whole numbers are read with `usampler2D`.
+- Sampling is that of a pass of the format: half floats filter and have mipmaps; `filter=linear` on 32-bit floats or whole numbers is an error at the line, and `mipmap=` on them reads the base filter with a warning. Mipmaps of half floats need a device that draws into the format; elsewhere the same warning. Whole numbers are read with `usampler2D`. Declare it `uniform highp sampler2D`: GLSL makes a `sampler2D` without a precision `lowp`, and a GPU may round what it reads.
 - It is no cubemap, and it needs OpenGL ES 3.0. It may take 64 MB as a texture, which 2048x2048 pixels of `rgba32f` are.
 
 | Source | filter | mipmap | wrap |

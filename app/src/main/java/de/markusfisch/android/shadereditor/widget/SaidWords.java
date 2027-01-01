@@ -430,6 +430,7 @@ public final class SaidWords {
 			case FORMAT_HALF_TEXTURES -> R.string.said_format_half_textures;
 			case MIPMAP_FLOAT32 -> R.string.said_mipmap_float32;
 			case MIPMAP_HALF -> R.string.said_mipmap_half;
+			case MIPMAP_NOT_DRAWN -> R.string.said_mipmap_not_drawn;
 			case MIPMAP_NPOT -> R.string.said_mipmap_npot;
 			case NO_MIPMAPS_INPUT -> R.string.said_no_mipmaps_input;
 			case PREVIOUS_FRAME -> R.string.said_previous_frame;

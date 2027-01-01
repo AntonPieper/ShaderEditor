@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -1751,10 +1752,21 @@ public final class Projects {
 
 	// Off the main thread. id: of the wallpaper's shader in the database.
 	public Copies copies(long id) {
-		ProjectPath home = library().wallpaperFile(wallpaper().current(), id);
+		WallpaperSnapshots.Snapshot atHome = wallpaper().current();
+		ProjectPath home = library().wallpaperFile(atHome, id);
 		WallpaperSnapshots.Snapshot lock = lockScreen().current();
 		return new Copies(home, lock == null ? home
-				: library().wallpaperFile(lock, id), lock != null);
+				: library().wallpaperFile(lock, id), lock != null,
+				isSameElsewhere(atHome, lock) ? null : atHome);
+	}
+
+	// Whether both are copies of one shader of no file of the library, as of
+	// an example: the home screen then keeps nothing the other has not.
+	private static boolean isSameElsewhere(WallpaperSnapshots.Snapshot home,
+			WallpaperSnapshots.Snapshot lock) {
+		return home != null && lock != null && home.origin() == null &&
+				lock.origin() == null && home.entry().equals(lock.entry()) &&
+				Objects.equals(home.source(), lock.source());
 	}
 
 	private interface Install {

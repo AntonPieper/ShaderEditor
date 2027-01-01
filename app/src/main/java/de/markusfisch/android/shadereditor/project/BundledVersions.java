@@ -49,6 +49,8 @@ public final class BundledVersions {
 					MIT + "9d9a522c76fe7ce4 c03ae0c0deaed19e"}),
 			Map.entry("sdf", new String[]{
 					MIT + "5d1741fc853f06d7 3b7acd8211fd7000"}),
+			Map.entry("sky", new String[]{
+					MIT + "4c4b11411cdc4492"}),
 			Map.entry("spectrum", new String[]{
 					MIT + "3832a1097374feca " +
 					"803b4b50f14b099f 755c994a074008df a0612db1850f6711 " +

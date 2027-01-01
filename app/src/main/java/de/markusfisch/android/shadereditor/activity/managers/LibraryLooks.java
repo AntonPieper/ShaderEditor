@@ -544,6 +544,13 @@ public final class LibraryLooks {
 		return LiveWallpaper.shown(context, copies);
 	}
 
+	/** The copy the home screen shows now, null where it shows none. */
+	@Nullable
+	WallpaperSnapshots.Snapshot atHome() {
+		return ShaderWallpaperService.isAtHome(context) ? copies.atHome()
+				: null;
+	}
+
 	/** What file of the folder key is to Shown: null for no file of it. */
 	@Nullable
 	ProjectPath known(@Nullable String key, @Nullable ProjectPath file) {
