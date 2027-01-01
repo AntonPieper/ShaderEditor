@@ -169,9 +169,15 @@ final class EngineInputs {
 			if (touch.action() == Touch.DOWN) {
 				strokes.clear();
 			}
-			for (int i = strokes.size() - 1; i > 0; --i) {
-				if (!places.isDown(strokes.get(i))) {
+			for (int i = strokes.size() - 1; i >= 0; --i) {
+				var was = strokes.get(i);
+				if (!places.isDown(was)) {
 					strokes.remove(i);
+					if (i == 0) {
+						// Only where it came: the finger has left.
+						strokes.add(0, new Touch(was.action(),
+								was.pointers(), was.count()));
+					}
 				}
 			}
 			strokes.add(touch);
