@@ -919,6 +919,7 @@
 	<string name="fix_create">Створити</string>
 	<string name="fix_insert_semicolon">Вставити \';\'</string>
 	<string name="fix_convert_shadertoy">Перетворити з Shadertoy</string>
+	<string name="fix_convert_twigl">Перетворити з twigl</string>
 	<string name="fix_add_precision">Додати precision</string>
 	<string name="fix_add_precision_int">Додати precision highp int</string>
 	<string name="file_not_in_folder">Не в цій папці</string>
@@ -1623,6 +1624,8 @@
 	<string name="said_missing_semicolon">Після «%1$s» бракує «;»</string>
 	<string name="said_shadertoy_form">Це код для Shadertoy: тут є mainImage, але немає main</string>
 	<string name="said_shadertoy_pass">Це код для Shadertoy: у цьому проході є mainImage, але немає main</string>
+	<string name="said_twigl_form">Це коротка форма twigl: щоб вона працювала, її треба перетворити</string>
+	<string name="said_twigl_sound">Це коротка форма twigl: щоб вона працювала, її треба перетворити; її звук s не переноситься і дорівнює 0</string>
 	<string name="said_camera_permission">Застосунок не має доступу до камери</string>
 	<string name="said_camera_ask">Застосунок не має доступу до камери; запустіть цей шейдер один раз у застосунку, щоб дозволити доступ</string>
 	<string name="said_no_camera">Тут камера недоступна</string>

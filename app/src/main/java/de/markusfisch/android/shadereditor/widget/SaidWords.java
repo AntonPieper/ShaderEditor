@@ -77,6 +77,8 @@ public final class SaidWords {
 			case MISSING_SEMICOLON -> R.string.said_missing_semicolon;
 			case SHADERTOY_FORM -> R.string.said_shadertoy_form;
 			case SHADERTOY_PASS -> R.string.said_shadertoy_pass;
+			case TWIGL_FORM -> R.string.said_twigl_form;
+			case TWIGL_SOUND -> R.string.said_twigl_sound;
 			case CAMERA_PERMISSION -> R.string.said_camera_permission;
 			case CAMERA_ASK -> R.string.said_camera_ask;
 			case NO_CAMERA -> R.string.said_no_camera;

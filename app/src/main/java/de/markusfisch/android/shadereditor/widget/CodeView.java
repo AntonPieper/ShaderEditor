@@ -885,7 +885,8 @@ public class CodeView extends View {
 		commands.setTabWidth(appearance.tabWidth);
 		commands.setIndentation(styles.syntax().indentation());
 		keys = new KeyCommands(document, commands, clipboard);
-		keys.setTemplate(this::newShaderTemplate);
+		keys.setTemplate(this::newShaderTemplate,
+				getResources().getBoolean(R.bool.project_mode));
 		dropped = false;
 		if (!goesOn) {
 			deadChar = 0;

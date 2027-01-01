@@ -837,6 +837,7 @@
 	<string name="fix_create">创建</string>
 	<string name="fix_insert_semicolon">插入 \';\'</string>
 	<string name="fix_convert_shadertoy">从 Shadertoy 转换</string>
+	<string name="fix_convert_twigl">从 twigl 转换</string>
 	<string name="fix_add_precision">添加 precision</string>
 	<string name="fix_add_precision_int">添加 precision highp int</string>
 	<string name="file_not_in_folder">不在此文件夹中</string>
@@ -1475,6 +1476,8 @@
 	<string name="said_missing_semicolon">“%1$s”后面少了一个“;”</string>
 	<string name="said_shadertoy_form">这是 Shadertoy 的写法：这里定义了 mainImage，却没有 main</string>
 	<string name="said_shadertoy_pass">这是 Shadertoy 的写法：这个通道定义了 mainImage，却没有 main</string>
+	<string name="said_twigl_form">这是 twigl 的简写形式，转换后才能运行</string>
+	<string name="said_twigl_sound">这是 twigl 的简写形式，转换后才能运行；其中的声音 s 不会保留，读作 0</string>
 	<string name="said_camera_permission">应用没有相机权限</string>
 	<string name="said_camera_ask">应用没有相机权限；在应用里运行一次这个着色器即可授权</string>
 	<string name="said_no_camera">这里用不了相机</string>

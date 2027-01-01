@@ -40,6 +40,9 @@ public record Said(Kind kind, List<Object> values) {
 		SHADERTOY_FORM("Shadertoy's form: this defines mainImage, not main"),
 		SHADERTOY_PASS(
 				"Shadertoy's form: this pass defines mainImage, not main"),
+		TWIGL_FORM("twigl's short form, which has to be converted to run"),
+		TWIGL_SOUND("twigl's short form, which has to be converted to run; " +
+				"its sound s is not carried over and reads 0"),
 		CAMERA_PERMISSION("The camera permission is missing"),
 		CAMERA_ASK("The camera permission is missing" + ASK + "to allow it"),
 		NO_CAMERA("The camera is not available here"),

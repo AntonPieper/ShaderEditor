@@ -173,7 +173,7 @@ public class KeyCommandsTest {
 		Document document = new Document(Text.of(text));
 		document.select(caret, caret);
 		KeyCommands keys = keys(document, new String[]{clip}, true);
-		keys.setTemplate(() -> TEMPLATE);
+		keys.setTemplate(() -> TEMPLATE, true);
 		keys.run(Command.PASTE, false, 0);
 		return document.text().toString();
 	}
@@ -189,11 +189,23 @@ public class KeyCommandsTest {
 				"\uFEFFvoid main() {}\r\n"));
 		Document document = new Document(Text.of(TEMPLATE));
 		KeyCommands keys = keys(document, new String[]{"void main(){}"}, true);
-		keys.setTemplate(() -> TEMPLATE);
+		keys.setTemplate(() -> TEMPLATE, true);
 		keys.run(Command.PASTE, false, 0);
 		assertEquals(new Document.Selection(13, 13), document.selection());
 		document.undo();
 		assertEquals(TEMPLATE, document.text().toString());
+	}
+
+	// twigl's short form has no main, and a folder's app is the one that
+	// converts it: in a release the paste is an ordinary one.
+	@Test
+	public void twiglsFormTakesTheTemplatesPlaceInProjectModeOnly() {
+		String tweet = "vec2 p=FC.xy/r;o+=vec4(p,sin(t),1);";
+		assertEquals(tweet, pasteInto(TEMPLATE, 5, tweet));
+		KeyCommands keys = keys(new Document(Text.of(TEMPLATE)),
+				new String[1], true);
+		keys.setTemplate(() -> TEMPLATE, false);
+		assertFalse(keys.replacesTemplate(Text.of(tweet)));
 	}
 
 	// Asked for every text a keyboard commits: what is typed never does.
@@ -202,7 +214,7 @@ public class KeyCommandsTest {
 		Document document = new Document(Text.of(TEMPLATE));
 		KeyCommands keys = keys(document, new String[1], true);
 		assertFalse(keys.replacesTemplate(Text.of("void main() {}")));
-		keys.setTemplate(() -> TEMPLATE);
+		keys.setTemplate(() -> TEMPLATE, true);
 		assertTrue(keys.replacesTemplate(Text.of("void main() {}")));
 		assertTrue(keys.replacesTemplate(Text.of("\uFEFFvoid main() {}")));
 		for (String typed : new String[]{"", "a", "main", "\n", "\uFEFF"}) {

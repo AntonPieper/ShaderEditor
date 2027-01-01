@@ -450,6 +450,11 @@ public final class ShaderTree {
 		return unset;
 	}
 
+	/** Those declared without a value (UnsetGlobals.plain); at: behind the name. */
+	public List<Unset> plainVariables() {
+		return UnsetGlobals.plain(pieces, starts);
+	}
+
 	/**
 	 * A name nothing uses, from start to end of the text. namesake: places
 	 * spelled like it mean another declaration. What is from from to to can
