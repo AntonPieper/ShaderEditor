@@ -24,9 +24,11 @@ import de.markusfisch.android.shadereditor.project.LibraryUpdate.State;
  *               clashes is not to be written before it is decided
  * @param values what stays chosen for the controls of each shader: a number
  *               that comes with the ZIP is not one the user typed after it
+ * @param controls those each of these shaders has then
  */
 record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
-		Map<ProjectPath, Map<Control.Key, double[]>> values) {
+		Map<ProjectPath, Map<Control.Key, double[]>> values,
+		Map<ProjectPath, List<Control>> controls) {
 	/** Of came, as it was found in files and store, with zip. */
 	static ZipUpdate of(PictureStore store, ProjectStore files,
 			ZipRecord came, ZipRecord zip, Builtins builtins)
@@ -84,8 +86,21 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 				theirs, new HalfUpdate(folder, "", new LibraryAdding.Source(
 						files, folder, "", ".zip/update@1", false, Set.of()),
 						base, theirs), files);
+		Map<ProjectPath, List<Control>> controls = new HashMap<>();
 		return new ZipUpdate(states(mine, base, theirs, plan), plan,
-				values(store, files, folder, plan, builtins));
+				values(store, files, folder, plan, builtins, controls),
+				controls);
+	}
+
+	/** The files both changed, also where the one of the user's goes. */
+	Set<String> both() {
+		Set<String> both = new TreeSet<>(merged.lost());
+		for (Map.Entry<String, State> file : files.entrySet()) {
+			if (file.getValue() == State.MERGED) {
+				both.add(file.getKey());
+			}
+		}
+		return both;
 	}
 
 	/** Whether content of {@link #merged} only says which side it is of. */
@@ -142,7 +157,8 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 	// those left against the numbers to come.
 	private static Map<ProjectPath, Map<Control.Key, double[]>> values(
 			PictureStore store, ProjectFiles files, ProjectPath folder,
-			LibraryThreeWay.Plan plan, Builtins builtins) {
+			LibraryThreeWay.Plan plan, Builtins builtins,
+			Map<ProjectPath, List<Control>> controls) {
 		String top = folder + "/";
 		ProjectFiles after = path -> {
 			byte[] text = !path.toString().startsWith(top) ? whole("")
@@ -155,9 +171,10 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 		Map<ProjectPath, Map<Control.Key, double[]>> values = new HashMap<>();
 		for (ProjectPath shader : ChosenValues.shaders(store,
 				new Journal.Move(folder, null))) {
+			List<Control> comes = controls(after, shader, builtins);
+			controls.put(shader, comes);
 			Map<Control.Key, double[]> held = ChosenValues.take(store, shader,
-					() -> controls(after, shader, builtins), false, Set.of(),
-					false);
+					() -> comes, false, Set.of(), false);
 			held.keySet().retainAll(ChosenValues.take(store, shader,
 					() -> controls(files, shader, builtins), true, Set.of(),
 					false).keySet());

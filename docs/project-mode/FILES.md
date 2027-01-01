@@ -532,6 +532,10 @@ SPEC 12.2 says what the archive holds. In short: export reads the library on the
 
 What was chosen for the controls (5.1e) stays, held against the number that comes: in a folder one can write, another number in the text is otherwise one the user typed, which ends the value. One they did type since still ends it.
 
+**It is written whole or not at all** (`ZipWriting`, no screen calls it yet). Each file as it was and as it is to be, the values chosen before and after, and both records lie in a folder of the app's first, copied as streams; where there is no room for that and for the new files it is refused before anything changes. Then a plan is written, the files that go are deleted, the others replaced, and the plan goes last. A process that ends before the plan is there has changed nothing, and one that ends after it is finished by the next. Where the storage refuses a file, all is put back the same way. A provider writes in place, so a file with no more than the first part of ours is one we were cut off in; any other text that is neither the old nor the new is somebody's, and stays. A file both changed is not written before it is decided.
+
+**Undo never takes what was typed after the update.** It looks at every file the update wrote first: where one was changed since, it says which and changes nothing. Files the user added stay, and so does a value chosen since.
+
 **Import, step 2: add to the library.** What is added, and under which name, is decided against the library as it is at that moment. Three kinds, told without reading any text:
 
 - **A shader of several files** is a folder that holds `main.frag` or, once libraries are built, `shader-project.json`, the outermost such folder. It is taken as a whole so that the paths between its files stay true. Not there: made. There with every one of these files, byte for byte: already there. There otherwise: made beside it under the next free name (`Ink 2`).

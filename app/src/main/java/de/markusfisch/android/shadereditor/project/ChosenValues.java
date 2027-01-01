@@ -8,9 +8,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -155,18 +157,60 @@ public final class ChosenValues implements PictureStore.Follower {
 	 */
 	static Said keep(PictureStore store, ProjectPath shader,
 			List<Control> controls, Map<Control.Key, double[]> values) {
+		return change(store, state -> keep(state, shader, controls, values));
+	}
+
+	private static void keep(Map<Place, Value> state, ProjectPath shader,
+			List<Control> controls, Map<Control.Key, double[]> values) {
+		for (Control control : controls) {
+			Place place = new Place(shader, control.file(),
+					control.constant());
+			String author = text(control, control.safe(null));
+			String chosen = text(control, control.safe(
+					values.get(control.key())));
+			if (chosen.equals(author)) {
+				state.remove(place);
+			} else {
+				state.put(place, new Value(control.kind().name(), chosen,
+						author));
+			}
+		}
+	}
+
+	/** What is kept for the shaders in folder, as the file has it. */
+	static String held(PictureStore store, ProjectPath folder)
+			throws IOException {
+		Journal.Move in = new Journal.Move(folder, null);
+		Map<Place, Value> held = new ChosenValues(store.folder()).read();
+		remove(held, place -> !in.touches(place.shader()));
+		return format(held);
+	}
+
+	/** As held is once values are kept for controls of shader. */
+	static String kept(String held, ProjectPath shader,
+			List<Control> controls, Map<Control.Key, double[]> values) {
+		Map<Place, Value> state = parse(held);
+		keep(state, shader, controls, values);
+		return format(state);
+	}
+
+	/**
+	 * What is as was has it is as now has it; what was chosen since stays.
+	 * Return why not, or null.
+	 */
+	static Said swap(PictureStore store, String was, String now) {
+		Map<Place, Value> before = parse(was);
+		Map<Place, Value> after = parse(now);
 		return change(store, state -> {
-			for (Control control : controls) {
-				Place place = new Place(shader, control.file(),
-						control.constant());
-				String author = text(control, control.safe(null));
-				String chosen = text(control, control.safe(
-						values.get(control.key())));
-				if (chosen.equals(author)) {
-					state.remove(place);
-				} else {
-					state.put(place, new Value(control.kind().name(), chosen,
-							author));
+			Set<Place> places = new HashSet<>(before.keySet());
+			places.addAll(after.keySet());
+			for (Place place : places) {
+				if (!Objects.equals(state.get(place), before.get(place))) {
+					continue;
+				}
+				state.remove(place);
+				if (after.containsKey(place)) {
+					state.put(place, after.get(place));
 				}
 			}
 		});
@@ -292,13 +336,14 @@ public final class ChosenValues implements PictureStore.Follower {
 	// hold none. Nothing when there is no file; throws when it is there and
 	// cannot be read. A line nothing here wrote is left out.
 	private Map<Place, Value> read() throws IOException {
-		Map<Place, Value> state = new LinkedHashMap<>();
 		byte[] bytes = StateFile.read(file);
-		if (bytes == null) {
-			return state;
-		}
-		for (String line : new String(bytes, StandardCharsets.UTF_8)
-				.split("\n")) {
+		return parse(bytes == null ? ""
+				: new String(bytes, StandardCharsets.UTF_8));
+	}
+
+	private static Map<Place, Value> parse(String lines) {
+		Map<Place, Value> state = new LinkedHashMap<>();
+		for (String line : lines.split("\n")) {
 			String[] fields = line.split("\t", -1);
 			if (fields.length != 6) {
 				continue;
@@ -320,6 +365,11 @@ public final class ChosenValues implements PictureStore.Follower {
 		if (state.isEmpty()) {
 			return StateFile.remove(file);
 		}
+		return StateFile.replace(file,
+				format(state).getBytes(StandardCharsets.UTF_8));
+	}
+
+	private static String format(Map<Place, Value> state) {
 		StringBuilder sb = new StringBuilder();
 		for (Map.Entry<Place, Value> entry : state.entrySet()) {
 			Place place = entry.getKey();
@@ -328,8 +378,7 @@ public final class ChosenValues implements PictureStore.Follower {
 					place.file().toString(), place.constant(), value.kind(),
 					value.chosen(), value.author())).append('\n');
 		}
-		return StateFile.replace(file,
-				sb.toString().getBytes(StandardCharsets.UTF_8));
+		return sb.toString();
 	}
 
 	// A choice by its word, anything else by its numbers.

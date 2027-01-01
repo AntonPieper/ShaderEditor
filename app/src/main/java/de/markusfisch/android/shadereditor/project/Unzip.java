@@ -186,6 +186,16 @@ public final class Unzip {
 		return record;
 	}
 
+	/** Where the file is that goes to path in the folder. */
+	File file(String path) {
+		for (Staged staged : archive.files()) {
+			if (staged.path().toString().equals(top + path)) {
+				return staged.file();
+			}
+		}
+		throw new IllegalArgumentException(path);
+	}
+
 	/** Keep what it held for the folder it goes into, in store, or null. */
 	void recordIn(PictureStore store) {
 		// One written while a move waits would go where that folder went.
