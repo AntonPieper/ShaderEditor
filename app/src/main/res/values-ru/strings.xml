@@ -1957,7 +1957,7 @@
 	<string name="said_no_compute">В приложении нет вычислительных шейдеров, image-переменных и буферов хранения</string>
 	<string name="said_no_multisample">В приложении нет мультисэмпл-текстур</string>
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s не число; период равен 3 секундам</string>
-	<string name="said_long_highp">%1$s превышает 32767 и без highp может быть на телефоне 16-битным и переполниться; объявите uniform highp int %1$s;</string>
+	<string name="said_long_highp">%1$s превышает 32767 и без highp может переполниться на телефоне</string>
 	<string name="said_narrow_highp">%1$s здесь требует больше 16 бит, а без highp на телефоне их может быть только 16; объявите с highp</string>
 	<string name="said_frame_highp">frame считает запуски этого прохода, по %1$s в каждом кадре, и без highp может быть 16-битным и переполниться через %2$s с; объявите uniform highp int frame;</string>
 	<string name="said_whole_backbuffer">Этот проход рисует целые числа, напишите: uniform highp usampler2D backbuffer;</string>

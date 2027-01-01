@@ -1812,7 +1812,7 @@
 	<string name="said_no_compute">本應用程式不支援計算著色器、image 變數和儲存緩衝區</string>
 	<string name="said_no_multisample">本應用程式不支援多重取樣紋理</string>
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s 不是數字；週期為 3 秒</string>
-	<string name="said_long_highp">%1$s 會超過 32767；不寫 highp 時它在手機上可能只有 16 位元並回繞；請宣告為 uniform highp int %1$s;</string>
+	<string name="said_long_highp">%1$s 會超過 32767；不寫 highp 時它在手機上可能回繞</string>
 	<string name="said_narrow_highp">%1$s 在此處需要超過 16 位元；不寫 highp 時它在手機上可能只有 16 位元；請用 highp 宣告</string>
 	<string name="said_frame_highp">frame 計算此通道的執行次數，每影格 %1$s 次；不寫 highp 時它可能只有 16 位元，%2$s 秒後回繞；請宣告為 uniform highp int frame;</string>
 	<string name="said_whole_backbuffer">此通道繪製整數，請寫：uniform highp usampler2D backbuffer;</string>
