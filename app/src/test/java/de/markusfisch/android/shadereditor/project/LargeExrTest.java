@@ -19,9 +19,13 @@ import org.robolectric.annotation.Config;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -135,5 +139,64 @@ public class LargeExrTest {
 				.get(LUT);
 		assertEquals(FileKind.EXR_HEAD, read.bytes().length);
 		assertArrayEquals(file, ((ProjectFiles.Content) read.all()).bytes());
+	}
+
+	// As names are looked for, with the texts of the folder over its files.
+	@Test
+	public void underTextsOverTheFilesItIsReadAsWell() {
+		ProjectFiles over = new FilesOver(Set.of(MAIN), Set.of(),
+				files::read, files);
+		Preparation prepared = prepare(over);
+		assertEquals(List.of(), prepared.diagnostics());
+		assertEquals(files.digest(LUT),
+				prepared.files().get(LUT).revision());
+		assertEquals(((ProjectFiles.Content) files.read(MAIN)).revision(),
+				over.digest(MAIN));
+	}
+
+	@Test
+	public void oneThatChangedSinceItsBuildIsNotTaken() throws Exception {
+		Preparation prepared = prepare(files);
+		Files.write(new File(root, "lut.exr").toPath(), screen(8));
+		WallpaperSnapshots snapshots = WallpaperSnapshots.of(
+				temp.newFolder());
+		assertEquals(Said.of(Said.Kind.NOT_READ_SAYS, "lut.exr",
+				Said.of(Said.Kind.FILE_CHANGED)), snapshots.install(prepared,
+				MAIN, 1f, 0, MAIN, null, OwnNumbers.NONE));
+		assertNull(snapshots.current());
+	}
+
+	// 4096x4096 by its head: no build reads the rest, but it is shared.
+	@Test
+	public void oneOfTooManyNumbersGetsNoDigest() throws Exception {
+		int window = new String(file, 0, 1024, StandardCharsets.ISO_8859_1)
+				.indexOf("dataWindow\0box2i\0") + 17 + 4;
+		ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN)
+				.putInt(window + 8, 4095).putInt(window + 12, 4095);
+		Files.write(new File(root, "lut.exr").toPath(), file);
+		Preparation prepared = prepare(new ProjectFiles() {
+			@Override
+			public Read read(ProjectPath path) {
+				return files.read(path);
+			}
+
+			@Override
+			public Read read(ProjectPath path, long limit) {
+				return files.read(path, limit);
+			}
+
+			@Override
+			public byte[] head(ProjectPath path, int count) {
+				return files.head(path, count);
+			}
+
+			@Override
+			public String digest(ProjectPath path) {
+				throw new AssertionError(path + " read whole");
+			}
+		});
+		assertEquals(List.of(), prepared.diagnostics());
+		assertArrayEquals(file, ((ProjectFiles.Content) prepared.files()
+				.get(LUT).all()).bytes());
 	}
 }

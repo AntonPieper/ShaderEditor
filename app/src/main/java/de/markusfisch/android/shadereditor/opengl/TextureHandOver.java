@@ -28,6 +28,11 @@ final class TextureHandOver<T extends TextureHandOver.Recyclable> {
 		}
 	}
 
+	// Whether what that load delivers may still be taken.
+	synchronized boolean awaits(int generation) {
+		return generation == this.generation;
+	}
+
 	// Returns false, after recycling it, when nobody will take it.
 	synchronized boolean deliver(int generation, @NonNull T result) {
 		if (generation != this.generation || ready != null) {

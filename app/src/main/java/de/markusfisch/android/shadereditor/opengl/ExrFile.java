@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
@@ -88,6 +89,16 @@ public final class ExrFile {
 		try {
 			return FileKind.EXR.equals(FileKind.picture(head)) &&
 					of(head).format.whole;
+		} catch (Refused e) {
+			return false;
+		}
+	}
+
+	/** Whether the file that starts so may become a texture. */
+	public static boolean isTaken(@NonNull byte[] head) {
+		try {
+			of(head).checkSize();
+			return true;
 		} catch (Refused e) {
 			return false;
 		}
@@ -217,7 +228,10 @@ public final class ExrFile {
 	@NonNull
 	ByteBuffer texels() throws Refused {
 		checkBlocks();
-		var out = ByteBuffer.allocateDirect((int) size())
+		// On Android 6 they are on the heap too. With them goes what a block
+		// takes: packed, mixed and a line.
+		var out = Room.whole(size() + 3L * row * rowsOf(0),
+				() -> ByteBuffer.allocateDirect((int) size()))
 				.order(ByteOrder.LITTLE_ENDIAN);
 		int texel = format.channels * bytes;
 		var line = ByteBuffer.allocate(width * texel)

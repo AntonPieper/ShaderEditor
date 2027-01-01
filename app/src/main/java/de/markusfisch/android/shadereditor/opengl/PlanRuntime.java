@@ -1070,7 +1070,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var files = imageFiles();
 		int generation = decoded.begin();
 		if (files.isEmpty() && (keep == null || keep.isLoaded(toLoad))) {
-			decoded.deliver(generation, decodeImages(files));
+			decoded.deliver(generation, decodeImages(files, () -> true));
 			return;
 		}
 		decoder.execute(() -> {
@@ -1080,7 +1080,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			// A build that was released, with its view perhaps, asks for no
 			// frame.
 			if (decoded.deliver(generation,
-					decodeImages(files)) &&
+					decodeImages(files, () -> decoded.awaits(generation))) &&
 					onDecoded != null) {
 				onDecoded.run();
 			}
@@ -1089,8 +1089,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	@NonNull
 	private static DecodedImages decodeImages(
-			@NonNull Map<ProjectPath, ProjectFiles.Content> files) {
-		return DecodedImages.decode(files, ProjectLimits.DEFAULT.imagePixels());
+			@NonNull Map<ProjectPath, ProjectFiles.Content> files,
+			@NonNull DecodedImages.Waiting waiting) {
+		return DecodedImages.decode(files, ProjectLimits.DEFAULT.imagePixels(),
+				waiting);
 	}
 
 	@NonNull
@@ -1327,7 +1329,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 				return false;
 			}
 		}
-		var images = wait ? decodeImages(imageFiles()) : decoded.take();
+		var images = wait ? decodeImages(imageFiles(), () -> true)
+				: decoded.take();
 		if (images == null) {
 			return false;
 		}

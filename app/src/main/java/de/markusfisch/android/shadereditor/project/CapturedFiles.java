@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.opengl.ExrFile;
 
 /**
  * Reads each file of one build once and keeps what it read, so every
@@ -65,7 +66,8 @@ final class CapturedFiles implements ProjectFiles {
 	}
 
 	// read, but of an OpenEXR file larger than any other may be only the first
-	// bytes: a build would hold it beside its texture. Its revision is of all.
+	// bytes: a build would hold it beside its texture. Its revision is of all,
+	// but where the head tells that no texture is made of it.
 	private Read exact(ProjectPath path, Read read) {
 		if (read instanceof Content content ? content.whole() != null ||
 				content.bytes().length <= Document.MAX_BYTES
@@ -74,11 +76,21 @@ final class CapturedFiles implements ProjectFiles {
 			return read;
 		}
 		byte[] head = files.head(path, FileKind.EXR_HEAD);
-		String revision = head != null &&
-				FileKind.EXR.equals(FileKind.picture(head))
-				? files.digest(path) : null;
+		if (head == null || !FileKind.EXR.equals(FileKind.picture(head))) {
+			return read;
+		}
+		boolean taken = ExrFile.isTaken(head);
+		String revision = taken ? files.digest(path)
+				: ProjectFiles.revision(head);
 		return revision == null ? read : new Content(head, revision, null,
-				() -> stored.read(path, FileKind.EXR_MOST));
+				() -> {
+					Read all = stored.read(path, FileKind.EXR_MOST);
+					// The build was made for the numbers of the other file.
+					return taken && all instanceof Content whole &&
+							!whole.revision().equals(revision)
+							? new Failed(Said.of(Said.Kind.FILE_CHANGED))
+							: all;
+				});
 	}
 
 	// As read, but of a sound file only the first bytes: every build would

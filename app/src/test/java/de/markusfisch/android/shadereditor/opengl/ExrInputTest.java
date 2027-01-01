@@ -20,7 +20,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -198,6 +203,140 @@ public class ExrInputTest extends StateFixture {
 		assertTrue(device.exacts.isEmpty());
 	}
 
+	// Each holds some 100 MB for a moment. A small one waits for none.
+	@Test(timeout = 60000)
+	public void largeOnesAreReadOneAtATimeAndOnlyWhileAwaited()
+			throws Exception {
+		byte[] file = file(Format.R32F);
+		var whole = new ProjectFiles.Content(file, "r");
+		var reading = new CountDownLatch(1);
+		var goOn = new CountDownLatch(1);
+		var first = new Thread(() -> decode(() -> {
+			reading.countDown();
+			try {
+				goOn.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+			return whole;
+		}, () -> true));
+		first.start();
+		reading.await();
+		var read = new AtomicInteger();
+		var awaited = new AtomicBoolean(true);
+		var second = new Thread(() -> decode(() -> {
+			read.incrementAndGet();
+			return whole;
+		}, awaited::get));
+		second.start();
+		while (second.getState() != Thread.State.BLOCKED) {
+			assertTrue("the second did not wait", second.isAlive());
+			Thread.yield();
+		}
+		assertEquals(1, DecodedImages.decode(Map.of(path("lut.exr"), whole),
+				1, () -> true).images.size());
+		awaited.set(false);
+		goOn.countDown();
+		first.join();
+		second.join();
+		assertEquals(0, read.get());
+	}
+
+	private static void decode(ProjectFiles.Whole whole,
+			DecodedImages.Waiting waiting) {
+		try {
+			DecodedImages.decode(Map.of(path("lut.exr"),
+					new ProjectFiles.Content(file(Format.R32F), "r", null,
+							whole)), 1, waiting);
+		} catch (Exception e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	// As while somebody types: the first still reads when the last is made.
+	@Test(timeout = 60000)
+	public void ofFiveQuickBuildsOneFileIsHeldAndTheLastIsToldOrDrawn()
+			throws Exception {
+		typeFive(false);
+		assertEquals(List.of(), told);
+		assertEquals(1, device.exacts.size());
+
+		// The file is there, and there is no room for its numbers.
+		device.exacts.clear();
+		engine = engine();
+		typeFive(true);
+		assertEquals(List.of("3 ERROR: Cannot decode lut.exr, it does not " +
+				"fit into memory"), texts(told));
+		assertEquals(List.of(), device.exacts);
+	}
+
+	private void typeFive(boolean full) throws Exception {
+		byte[] file = file(Format.R32F);
+		var builds = java.util.Collections.synchronizedList(
+				new ArrayList<Integer>());
+		var now = new AtomicInteger();
+		var most = new AtomicInteger();
+		var reading = new CountDownLatch(1);
+		var goOn = new CountDownLatch(1);
+		var thrown = new java.util.concurrent.ConcurrentLinkedQueue<
+				Throwable>();
+		var threads = new ArrayList<Thread>();
+		var decoder = PlanRuntime.decoder;
+		listen();
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(8, 4);
+		try {
+			PlanRuntime.decoder = task -> {
+				var thread = new Thread(task);
+				thread.setUncaughtExceptionHandler((t, e) -> thrown.add(e));
+				threads.add(thread);
+				thread.start();
+			};
+			for (int i = 0; i < 5; ++i) {
+				int build = i;
+				engine.setPlan(prepare(read("", false) + "// " + i + "\n",
+						new ProjectFiles.Content(file, "r", null, () -> {
+							builds.add(build);
+							most.accumulateAndGet(now.incrementAndGet(),
+									Math::max);
+							reading.countDown();
+							try {
+								goOn.await();
+							} catch (InterruptedException e) {
+								throw new AssertionError(e);
+							}
+							now.decrementAndGet();
+							return new ProjectFiles.Content(file, "r");
+						})), 1f, "main.frag", null);
+				frame();
+				reading.await();
+			}
+			assertEquals(5, threads.size());
+			Runnable end = () -> {
+				goOn.countDown();
+				for (var thread : threads) {
+					try {
+						thread.join();
+					} catch (InterruptedException e) {
+						throw new AssertionError(e);
+					}
+				}
+			};
+			if (full) {
+				RoomKept.none(end);
+			} else {
+				end.run();
+			}
+		} finally {
+			goOn.countDown();
+			PlanRuntime.decoder = decoder;
+		}
+		assertEquals(List.of(), List.copyOf(thrown));
+		assertEquals(1, most.get());
+		assertEquals(List.of(0, 4), builds);
+		frames(2);
+	}
+
 	// Its head tells, so nothing is read for it.
 	@Test
 	public void oneOfTooManyNumbersIsNotRead() throws Exception {
@@ -327,12 +466,7 @@ public class ExrInputTest extends StateFixture {
 				"r" + java.util.Arrays.hashCode(exr)));
 	}
 
-	private void run(String main, ProjectFiles.Content exr) {
-		var preparation = prepare(main, exr);
-		told.addAll(preparation.diagnostics());
-		if (preparation.plan() == null) {
-			return;
-		}
+	private void listen() {
 		engine.setListener(new ShaderEngine.Listener() {
 			@Override
 			public void onFramesPerSecond(int fps) {
@@ -348,6 +482,15 @@ public class ExrInputTest extends StateFixture {
 				}
 			}
 		});
+	}
+
+	private void run(String main, ProjectFiles.Content exr) {
+		var preparation = prepare(main, exr);
+		told.addAll(preparation.diagnostics());
+		if (preparation.plan() == null) {
+			return;
+		}
+		listen();
 		engine.watchPasses(new ShaderEngine.PassWatcher() {
 			@Override
 			public void onPictures(@NonNull List<PassPicture> pictures) {
