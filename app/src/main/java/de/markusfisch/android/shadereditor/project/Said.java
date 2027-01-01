@@ -489,8 +489,8 @@ public record Said(Kind kind, List<Object> values) {
 				"black: no key is down."),
 		TOY_WEBCAM("%1$s read the webcam, which the import does not attach the " +
 				"app's camera to. It reads black."),
-		TOY_MIC("%1$s read the microphone, which the import does not attach the " +
-				"app's microphone to. It reads black."),
+		TOY_MIC("%1$s read the microphone. The import does not connect the app's " +
+				"own. It reads black."),
 		TOY_MUSIC("%1$s read music%2$s, which is not part of the shader. It reads " +
 				"black."),
 		TOY_VIDEO("%1$s read a video%2$s, which the app does not play. It reads " +

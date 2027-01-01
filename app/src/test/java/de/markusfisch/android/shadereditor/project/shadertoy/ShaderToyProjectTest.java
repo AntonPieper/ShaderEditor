@@ -212,9 +212,9 @@ public class ShaderToyProjectTest {
 				"bufferA.frag: iChannel1 read the webcam, which the " +
 						"import does not attach the app's camera to. It " +
 						"reads black.",
-				"bufferA.frag: iChannel2 read the microphone, which the " +
-						"import does not attach the app's microphone to. It " +
-						"reads black.",
+				"bufferA.frag: iChannel2 read the microphone. The " +
+						"import does not connect the app's own. It reads " +
+						"black.",
 				"bufferB.frag: iChannel0 read music (/media/a/tune.mp3), " +
 						"which is not part of the shader. It reads black.",
 				"bufferB.frag: iChannel1 read music " +

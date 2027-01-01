@@ -121,9 +121,8 @@ public class ShaderToyChannelTest {
 						"the webcam, which the import does not attach " +
 								"the app's camera to. It reads black."},
 				{"mic", "", "sampler2D",
-						"the microphone, which the import does not " +
-								"attach the app's microphone to. It reads " +
-								"black."},
+						"the microphone. The import does not connect " +
+								"the app's own. It reads black."},
 				{"music", "/a.mp3", "sampler2D",
 						"music (/a.mp3), which is not part of the " +
 								"shader. It reads black."},
@@ -147,6 +146,8 @@ public class ShaderToyChannelTest {
 			assertEquals("iChannel3 read " + kind[3], channel.warning().english());
 			String[] lines = channel.lines().split("\n");
 			assertEquals(kind[0], 3, lines.length);
+			assertEquals(kind[0], "// iChannel3 read " + kind[3],
+					lines[0] + " " + lines[1].substring("// ".length()));
 			assertEquals("uniform " + kind[2] + " iChannel3;", lines[2]);
 		}
 	}

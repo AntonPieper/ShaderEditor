@@ -199,9 +199,9 @@ case raw/sample_touch.glsl#0 20090147a6c009fa a8b19998f5b61f11 agrees
 rename agrees
 case raw/sample_trails.glsl#0 787da4ed89ce16ef 0b2e9f0a5dcd4737 agrees
 rename agrees
-case shadertoy/media.json#0 00f7900487910eed b7e34e8efdd68d4f agrees
+case shadertoy/media.json#0 457fbe1b66ca7033 a0b0759379539e44 agrees
 rename agrees
-case shadertoy/media.json#1 024e12e47ce601df b25022aeeeb44af1 agrees
+case shadertoy/media.json#1 a13fee5e857d6c5b 6be372b71ec8a346 agrees
 rename agrees
 case shadertoy/media.json#2 f6b709400321faf9 4518c69c469c03b5 agrees
 rename agrees

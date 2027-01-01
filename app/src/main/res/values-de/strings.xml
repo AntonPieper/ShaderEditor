@@ -1848,7 +1848,7 @@
 	<string name="said_toy_volume">%1$s las eine 3D-Textur von ShaderToy%2$s, die die App nicht laden kann. Es liest Schwarz.</string>
 	<string name="said_toy_keyboard">%1$s las die Tastatur, die es in der App nicht gibt. Es liest Schwarz: keine Taste ist gedrückt.</string>
 	<string name="said_toy_webcam">%1$s las die Webcam; die Kamera der App hängt der Import dafür nicht an. Es liest Schwarz.</string>
-	<string name="said_toy_mic">%1$s las das Mikrofon; das Mikrofon der App hängt der Import dafür nicht an. Es liest Schwarz.</string>
+	<string name="said_toy_mic">%1$s las das Mikrofon. Das der App schließt der Import nicht an. Es liest Schwarz.</string>
 	<string name="said_toy_music">%1$s las Musik%2$s, die nicht zum Shader gehört. Es liest Schwarz.</string>
 	<string name="said_toy_video">%1$s las ein Video%2$s, das die App nicht abspielt. Es liest Schwarz.</string>
 	<string name="said_toy_buffer">%1$s las einen Buffer, den dieser Shader nicht hat. Es liest Schwarz.</string>

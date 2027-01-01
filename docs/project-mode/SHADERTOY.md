@@ -217,7 +217,7 @@ Every warning starts with the file and the channel: "bufferA.frag: iChannel1 rea
 | a volume | `sampler3D` | "a volume texture of ShaderToy (…), which the app cannot load. It reads black." |
 | the keyboard | `sampler2D` | "the keyboard, which the app does not have. It reads black: no key is down." |
 | the webcam | `sampler2D` | "the webcam, which the import does not attach the app's camera to. It reads black." |
-| the microphone | `sampler2D` | "the microphone, which the import does not attach the app's microphone to. It reads black." |
+| the microphone | `sampler2D` | "the microphone. The import does not connect the app's own. It reads black." |
 | music, a music stream | `sampler2D` | "music (…), which is not part of the shader. It reads black." |
 | a video | `sampler2D` | "a video (…), which the app does not play. It reads black." |
 | Cube A | `samplerCube` | "Cube A, a pass that draws a cubemap, which the app cannot do. It reads black." |
