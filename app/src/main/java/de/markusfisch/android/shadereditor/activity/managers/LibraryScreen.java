@@ -2716,7 +2716,10 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void onClosed() {
-						files.sayLoading();
+						// Not in place of what was just done, or its Undo.
+						if (!Message.holdsAnother(null)) {
+							files.sayLoading();
+						}
 					}
 
 					@Nullable
