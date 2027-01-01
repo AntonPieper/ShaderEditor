@@ -79,6 +79,14 @@ public abstract class AbstractListener implements SensorEventListener {
 		publish((float[]) said);
 	}
 
+	// The same, where it came by then. Returns whether it was heard.
+	boolean hearAgain(@NonNull Object said, boolean came) {
+		if (came) {
+			hearAgain(said);
+		}
+		return came;
+	}
+
 	// Registers again as before, after unregister(): the next reading is
 	// the first one again. Nothing is registered that never was.
 	public boolean resume() {

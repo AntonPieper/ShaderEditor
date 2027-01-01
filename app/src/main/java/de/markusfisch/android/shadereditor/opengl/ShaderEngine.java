@@ -807,6 +807,10 @@ public final class ShaderEngine {
 			return null;
 		}
 		inputs.writeDown(played);
+		// The picture's first: its sound may hear the same, in other blocks.
+		for (var ear : sources.listening) {
+			ear.writeDown(played.log);
+		}
 		writeDown(played.log);
 		for (int i = 0; i < build.tunings.size(); ++i) {
 			build.tunings.get(i).writeDown(played.log, build.tuned.get(i));
@@ -1744,6 +1748,12 @@ public final class ShaderEngine {
 				watched);
 		if (live != null) {
 			live.tuned = build.tuned;
+			for (var source : new SystemSources.Microphone[]{
+					builtins.microphone(), builtins.playback()}) {
+				if (source != null) {
+					source.sayHeard(live.heard);
+				}
+			}
 			played.add(live);
 		}
 		build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),

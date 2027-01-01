@@ -13,6 +13,11 @@ import java.util.Map;
 // What fingers, sensors and the microphone said for a while, each thing with
 // when it came, to be heard again. In memory alone. Any thread.
 public final class InputLog {
+	// Hears what came by then, or not yet, and says whether it did.
+	private interface Ear {
+		boolean hear(@NonNull Object said, boolean came);
+	}
+
 	private record Row(long at, @NonNull Object said) {
 	}
 
@@ -74,13 +79,22 @@ public final class InputLog {
 
 	// Once through it, under the lock of the log.
 	public final class Replay {
-		private final Map<Consumer<Object>, Channel> heard = new HashMap<>();
-		private final Map<Consumer<Object>, Integer> next = new HashMap<>();
+		private final Map<Ear, Channel> heard = new HashMap<>();
+		private final Map<Ear, Integer> next = new HashMap<>();
 		private long until = Long.MIN_VALUE;
 
 		// It hears what was so before at once. False where none was written.
 		public boolean give(@NonNull Object key,
 				@NonNull Consumer<Object> to) {
+			return give(key, (Ear) (said, came) -> {
+				if (came) {
+					to.accept(said);
+				}
+				return came;
+			});
+		}
+
+		private boolean give(@NonNull Object key, @NonNull Ear to) {
 			synchronized (InputLog.this) {
 				var channel = channels.get(key);
 				if (channel != null) {
@@ -94,7 +108,7 @@ public final class InputLog {
 
 		public boolean give(@NonNull AbstractListener to, int type,
 				int period) {
-			return give(to.key(type, period), to::hearAgain);
+			return give(to.key(type, period), (Ear) to::hearAgain);
 		}
 
 		// All hear what came until then, before this returns.
@@ -107,10 +121,11 @@ public final class InputLog {
 			}
 		}
 
-		private void go(Consumer<Object> to, List<Row> rows) {
+		private void go(Ear to, List<Row> rows) {
 			int i = next.get(to);
-			while (i < rows.size() && rows.get(i).at <= until) {
-				to.accept(rows.get(i++).said);
+			while (i < rows.size() && to.hear(rows.get(i).said,
+					rows.get(i).at <= until)) {
+				++i;
 			}
 			next.put(to, i);
 		}

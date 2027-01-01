@@ -14,6 +14,7 @@ import androidx.lifecycle.LifecycleOwner;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -80,6 +81,7 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 	private Played played;
 	@Nullable
 	private InputLog.Replay replay;
+	private final List<MicInputListener> fed = new CopyOnWriteArrayList<>();
 	// As Played.again().
 	@NonNull
 	private List<LivePicture.Again> again = List.of();
@@ -220,6 +222,12 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 		} else if (picture + 1 < again.size()) {
 			var what = again.get((int) picture + 1);
 			nanos = what.nanos() - start.nanos;
+			for (var ear : fed) {
+				var most = what.next().heard.get(ear.key(0, 0));
+				if (most != null) {
+					ear.hearUntil(most, !what.isBetween());
+				}
+			}
 			replay.goTo(what.nanos());
 			// What was heard then, from the block on that it begins with.
 			int from = again.get(0).next().in.soundPosition;
@@ -404,7 +412,9 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 
 	@Override
 	public boolean feeds(@NonNull MicInputListener listener) {
-		if (!replay.give(listener, 0, 0)) {
+		if (replay.give(listener, 0, 0)) {
+			fed.add(listener);
+		} else {
 			// It heard nothing then either.
 			listener.end();
 		}

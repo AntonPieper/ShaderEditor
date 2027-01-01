@@ -43,7 +43,7 @@ final class UniformSources {
 	private final ArrayList<AbstractListener> motion = new ArrayList<>();
 	// The microphone, which rests then too, and while the picture is paused,
 	// as the camera does in both.
-	private final ArrayList<AbstractListener> listening = new ArrayList<>();
+	final ArrayList<AbstractListener> listening = new ArrayList<>();
 	// Set on the main thread when the user allowed to record.
 	private volatile boolean allowed;
 	// Light, pressure and proximity, which wake a picture that rests.

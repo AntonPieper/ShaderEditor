@@ -58,6 +58,11 @@ public class MicInputListener extends AbstractListener {
 	private volatile boolean fed;
 	@Nullable
 	private volatile InputLog log;
+	// Samples in the ring that are not in the log.
+	private long skipped;
+	// Of one that is fed: the most it has, and whether it has them by now.
+	private volatile long most = Long.MAX_VALUE;
+	private volatile boolean all;
 	// When the last of the samples was heard.
 	private long heardUntil;
 
@@ -77,6 +82,23 @@ public class MicInputListener extends AbstractListener {
 	@NonNull
 	public SoundRing ring() {
 		return ring;
+	}
+
+	// As SoundRing.newest(), of those it may have.
+	public long newest(@NonNull float[] target) {
+		return ring.newest(target, most);
+	}
+
+	// How many one that is fed has where this one had total.
+	public long fed(long total) {
+		return total - skipped;
+	}
+
+	// Of one that is fed, before it hears more: most at most, and with all
+	// so many, though some of them came late.
+	public void hearUntil(long most, boolean all) {
+		this.most = most;
+		this.all = all;
 	}
 
 	// Samples a second.
@@ -164,28 +186,34 @@ public class MicInputListener extends AbstractListener {
 	// The samples, of which the amplitude is made again.
 	@Override
 	public void writeDown(@Nullable InputLog log) {
-		if (log != null) {
-			var newest = new float[SAMPLES];
-			ring.newest(newest);
-			var samples = new short[SAMPLES];
-			for (int i = 0; i < SAMPLES; ++i) {
-				samples[i] = (short) (newest[i] * 32768);
+		synchronized (ring) {
+			if (log != null && log != this.log) {
+				var newest = new float[SAMPLES];
+				skipped = ring.newest(newest) - SAMPLES;
+				var samples = new short[SAMPLES];
+				for (int i = 0; i < SAMPLES; ++i) {
+					samples[i] = (short) (newest[i] * 32768);
+				}
+				log.begin(key(0, 0), this, samples);
 			}
-			log.begin(key(0, 0), this, samples);
+			this.log = log;
 		}
-		this.log = log;
 	}
 
 	@Override
-	void hearAgain(@NonNull Object said) {
+	boolean hearAgain(@NonNull Object said, boolean came) {
 		fed = true;
-		hear((short[]) said, ((short[]) said).length);
+		boolean hears = (came || all) && ring.written() < most;
+		if (hears) {
+			hear((short[]) said, ((short[]) said).length);
+		}
+		return hears;
 	}
 
 	// The microphone, or what the phone plays.
 	@NonNull
 	@Override
-	Object key(int type, int period) {
+	public Object key(int type, int period) {
 		return opener.getClass();
 	}
 
@@ -228,8 +256,11 @@ public class MicInputListener extends AbstractListener {
 					break;
 				}
 				if (read > 0 && on) {
-					hear(block, read);
-					writeDown(block, read);
+					// Each is in the ring and the log, or in neither.
+					synchronized (ring) {
+						hear(block, read);
+						writeDown(block, read);
+					}
 				}
 			}
 			on = false;

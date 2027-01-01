@@ -33,6 +33,8 @@ final class LivePicture {
 	// Its controls: the list of the one before, unless applied anew.
 	@NonNull
 	List<Tuning> tuned = List.of();
+	// How many samples it had, by MicInputListener.key().
+	final Map<Object, Long> heard = new HashMap<>();
 	// By program and the uniform's name, as Rest.Values has it.
 	private final Map<List<Object>, int[]> values = new HashMap<>();
 

@@ -21,6 +21,7 @@ import androidx.annotation.RequiresApi;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -520,7 +521,7 @@ final class SystemSources {
 			if (listener == null) {
 				Arrays.fill(left, 0f);
 			} else {
-				taken = listener.ring().newest(left);
+				taken = listener.newest(left);
 				total = taken;
 			}
 			System.arraycopy(left, 0, right, 0, left.length);
@@ -530,6 +531,13 @@ final class SystemSources {
 		@Override
 		public long total() {
 			return total;
+		}
+
+		// How many the frame had that was drawn last.
+		void sayHeard(@NonNull Map<Object, Long> heard) {
+			if (listener != null) {
+				heard.put(listener.key(0, 0), listener.fed(total));
+			}
 		}
 
 		// Not while it rests: then it is there and brings nothing new.

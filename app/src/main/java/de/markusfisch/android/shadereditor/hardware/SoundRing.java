@@ -65,14 +65,19 @@ public final class SoundRing {
 		}
 	}
 
+	public long newest(@NonNull float[] target) {
+		return newest(target, Long.MAX_VALUE);
+	}
+
 	// Any thread. The newest target.length samples, -1 to 1, the newest
 	// last; where there are fewer, 0 before them. Returns how many
-	// samples had been appended when the copy was made.
-	public long newest(@NonNull float[] target) {
+	// samples had been appended when the copy was made, as if no more than
+	// most were: that is no older than the ring holds.
+	public long newest(@NonNull float[] target, long most) {
 		int n = target.length;
 		long end;
 		do {
-			end = written;
+			end = Math.min(written, most);
 			for (int i = 0; i < n; ++i) {
 				long at = end - n + i;
 				target[i] = at < 0 ? 0f
