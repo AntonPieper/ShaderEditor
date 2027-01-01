@@ -1873,11 +1873,12 @@
 	<string name="said_sound_no_filter">liest %1$s mit linearem Filter, was OES_texture_half_float_linear braucht; dieses Gerät hat es nicht, lies es mit filter=nearest</string>
 	<string name="said_linear_input">%1$s liest %2$s, mit linearem Filter%3$s, lies es mit filter=nearest</string>
 	<string name="said_why_no_half_filter">, was OES_texture_half_float_linear braucht; dieses Gerät hat es nicht</string>
-	<string name="said_why_float">, was ein 32-Bit-Float-Ziel nicht erlaubt</string>
+	<string name="said_why_float">, was 32-Bit-Floats nicht erlauben</string>
 	<string name="said_why_whole">, was ganze Zahlen nicht erlauben</string>
 	<string name="said_whole_target">%1$s, das ganze Zahlen zeichnet</string>
 	<string name="said_format_target">%1$s, ein Ziel in format=%2$s</string>
-	<string name="said_whole_start">Eine Ausgabe mit ganzen Zahlen beginnt auch als solche: initial= nennt einen Pass, der welche zeichnet</string>
+	<string name="said_whole_start">Eine Ausgabe mit ganzen Zahlen beginnt auch als solche: initial= nennt einen Pass, der welche zeichnet, oder eine OpenEXR-Datei, die welche enthält</string>
+	<string name="said_floats_start">%1$s enthält ganze Zahlen, und nur eine Ausgabe mit ganzen Zahlen beginnt als solche</string>
 	<string name="said_stretch_vec4">initial= streckt %1$s, linear%2$s, starte von einem Pass, der vec4 schreibt</string>
 	<string name="said_stretch_rgba8">initial= streckt %1$s, linear%2$s, starte von einem Pass in format=rgba8</string>
 	<string name="said_present_linear">present=linear skaliert %1$s%2$s, nimm present=nearest</string>
@@ -1890,6 +1891,7 @@
 	<string name="said_format_half_textures">format=%1$s braucht Half-Float-Texturen (OES_texture_half_float), die dieses Gerät nicht hat; nimm format=%2$s</string>
 	<string name="said_mipmap_float32">format=%1$s wird nur mit filter=nearest gelesen</string>
 	<string name="said_mipmap_half">OpenGL ES 2.0 erzeugt Mipmaps von format=%1$s nur, wo Half Floats gefiltert werden (OES_texture_half_float_linear), und dieses Gerät kann das nicht</string>
+	<string name="said_mipmap_not_drawn">OpenGL ES erzeugt Mipmaps von format=%1$s nur, wo das Gerät hineinzeichnet, und dieses kann das nicht</string>
 	<string name="said_mipmap_npot">OpenGL ES 2.0 erzeugt Mipmaps nur für Größen, die Zweierpotenzen sind, und das Ziel ist %1$s</string>
 	<string name="said_no_mipmaps_input">%1$s liest %2$s mit min=%3$s statt mit Mipmaps: %4$s</string>
 	<string name="said_previous_frame">den vorigen Frame</string>
@@ -1935,6 +1937,12 @@
 	<string name="said_decode_no_memory">%1$s kann nicht dekodiert werden, es passt nicht in den Speicher</string>
 	<string name="said_decode_failed_says">%1$s kann nicht dekodiert werden: %2$s</string>
 	<string name="said_not_an_image">%1$s kann nicht dekodiert werden, es ist kein PNG- oder JPEG-Bild</string>
+	<string name="said_exr_broken">%1$s ist keine vollständige OpenEXR-Datei: sie ist abgeschnitten oder beschädigt</string>
+	<string name="said_exr_kind">%1$s ist eine OpenEXR-Datei einer Art, die nicht gelesen wird (%2$s); speichere sie als einen Teil in Zeilen (scan lines), mit ZIP oder ohne Kompression</string>
+	<string name="said_exr_channels">%1$s hat die Kanäle %2$s; speichere sie mit R, RG, RGB, RGBA oder einem einzigen, alle vom selben Typ und in voller Größe</string>
+	<string name="said_exr_too_large">%1$s braucht als Textur %2$s MB, mehr als die Grenze von %3$s MB</string>
+	<string name="said_exr_es3">%1$s ist eine OpenEXR-Datei, deren Zahlen OpenGL ES 3.0 brauchen, und dieses Gerät hat nur OpenGL ES 2.0</string>
+	<string name="said_exr_cube">%1$s ist eine OpenEXR-Datei und wird nicht als Cubemap gelesen; lies sie als %2$s</string>
 	<string name="said_too_many_pixels">%1$s hat %2$s Pixel, mehr als die Grenze von %3$s</string>
 	<string name="said_decode_failed">%1$s kann nicht dekodiert werden</string>
 	<string name="said_too_large_to_run">zu groß, um auf diesem Gerät zu laufen</string>
@@ -2122,13 +2130,14 @@
 	<string name="said_sound_reads_large">%1$s hat %2$s KB der %3$s KB, die dieser Ton von einem Bild liest, und %4$s KB kann er lesen: lies es über einen kleineren Pass</string>
 	<string name="said_is_model">%1$s ist ein Modell, das diese Version noch nicht nutzt; es kann kein Eingang sein</string>
 	<string name="said_without_quotes">%1$s (%2$s wird ohne Anführungszeichen gelesen)</string>
-	<string name="said_neither">%1$s ist weder ein Bild (PNG, JPEG) noch Text</string>
+	<string name="said_neither">%1$s ist weder ein Bild (PNG, JPEG, OpenEXR) noch Text</string>
 	<string name="said_toy_input">%1$s ist Shadertoy-Code; öffne es, um es umzuwandeln</string>
 	<string name="said_no_entry_input">%1$s definiert kein %2$s und kann deshalb kein Eingang sein; binde es stattdessen mit #include ein</string>
 	<string name="said_self_once">self ist, was der Lauf davor in diesem Frame gezeichnet hat, und dieser Pass läuft nur einmal: schreib self frame=previous</string>
 	<string name="said_read_whole">%1$s zeichnet ganze Zahlen, die als %2$s gelesen werden, nicht als %3$s</string>
 	<string name="said_read_pass_as">Ein Pass wird als %1$s gelesen, nicht als %2$s</string>
 	<string name="said_picture_not_whole">%1$s ist ein Bild und enthält keine ganzen Zahlen, lies es als %2$s</string>
+	<string name="said_picture_whole">%1$s enthält ganze Zahlen, lies es als %2$s</string>
 	<string name="said_frame_only_pass">frame= gilt nur für einen Pass, %1$s ist ein Bild; entferne es</string>
 	<string name="said_output_only_pass_picture">output= gilt nur für einen Pass, %1$s ist ein Bild; entferne es</string>
 	<string name="said_no_out_variable">output=%1$s: %2$s hat keine out-Variable</string>

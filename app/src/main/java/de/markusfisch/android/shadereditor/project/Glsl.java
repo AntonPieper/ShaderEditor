@@ -165,9 +165,10 @@ final class Glsl {
 				pass.lines().get(pass.head() - 1)).find();
 	}
 
-	static String declaration(TextureKind kind, String name) {
+	// exact: of numbers that the lowp a sampler2D has by itself may round.
+	static String declaration(TextureKind kind, String name, boolean exact) {
 		// GLSL gives only sampler2D and samplerCube a precision by itself.
-		return "uniform " + (kind == TextureKind.WHOLE ? "highp " : "") +
+		return "uniform " + (exact || kind == TextureKind.WHOLE ? "highp " : "") +
 				HostDirectives.keyword(kind) + " " + name;
 	}
 }

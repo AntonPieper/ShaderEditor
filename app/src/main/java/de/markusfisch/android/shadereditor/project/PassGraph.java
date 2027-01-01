@@ -15,7 +15,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.opengl.ExrFile;
+import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
+import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 
 /**
@@ -111,7 +115,12 @@ final class PassGraph {
 
 	// producer is null for an image or an engine sampler.
 	// output is the location of the out variable of the producer it reads.
-	record Edge(HostDirective.Input input, Node producer, int output) {
+	// exact is the format of a picture of exact numbers, else null.
+	record Edge(HostDirective.Input input, Node producer, int output,
+			Format exact) {
+		Edge(HostDirective.Input input, Node producer, int output) {
+			this(input, producer, output, null);
+		}
 	}
 
 	// What said names for the output at location: what a pass draws at
@@ -157,6 +166,8 @@ final class PassGraph {
 	private final Map<ProjectPath, Node> byPath = new HashMap<>();
 	// The files inputs name that are pictures, by their bytes.
 	private final Set<ProjectPath> pictures = new HashSet<>();
+	// Of those, the ones of exact numbers, and what holds them.
+	final Map<ProjectPath, Format> exact = new HashMap<>();
 	// Those they read as texts.
 	final Set<ProjectPath> texts = new HashSet<>();
 	private final CapturedFiles files;
@@ -488,7 +499,7 @@ final class PassGraph {
 				continue;
 			}
 			Edge edge = new Edge(input, producer,
-					check(node, input, producer));
+					check(node, input, producer), exact.get(input.source()));
 			// One name in both files of a pass is one input, also where
 			// both include the line.
 			Edge same = null;
@@ -798,7 +809,8 @@ final class PassGraph {
 	// Whether b reads what a does, as both resolve: the same pass or
 	// picture, out variable, frame and sampling, defaults applied.
 	private boolean sameRead(Edge a, Edge b) {
-		boolean picture = a.producer == null && a.input.source() != null;
+		boolean picture = a.producer == null && a.input.source() != null &&
+				a.exact == null;
 		ProjectParseResult<RenderPlan.Sampling> was =
 				RenderPlan.Sampling.of(a.input, picture);
 		ProjectParseResult<RenderPlan.Sampling> is =
@@ -1011,7 +1023,7 @@ final class PassGraph {
 			Node producer = why != null ? null : input.isSelf() ? node
 					: source(input.source(), input.file(), input.line(), input);
 			node.inputs.add(new Edge(input, producer,
-					check(node, input, producer)));
+					check(node, input, producer), exact.get(input.source())));
 			node.history |= producer == node;
 		}
 		sayAtTheInclude(node.source, problems);
@@ -1096,6 +1108,15 @@ final class PassGraph {
 				error(from, line, pictureAs(as, source));
 			}
 			pictures.add(source);
+			if (FileKind.EXR.equals(FileKind.picture(content.bytes()))) {
+				try {
+					exact.put(source, ExrFile.of(content.bytes()).format);
+				} catch (ExrFile.Refused e) {
+					// What it holds is unknown: nothing else is said of it.
+					pictures.remove(source);
+					error(from, line, e.said(source.toString()));
+				}
+			}
 			return null;
 		} else if (kind == FileKind.OTHER) {
 			error(from, line, Said.of(Said.Kind.NEITHER, source.toString()));
@@ -1139,6 +1160,7 @@ final class PassGraph {
 	private int check(Node node, HostDirective.Input input,
 			Node producer) {
 		ProjectPath source = input.source();
+		Format format = exact.get(source);
 		if (producer != null) {
 			if (producer.source == null) {
 				return 0;
@@ -1172,12 +1194,23 @@ final class PassGraph {
 			return 0;
 		} else if (texts.contains(source)) {
 			checkText(node, input);
+		} else if (format != null && input.texture() == TextureKind.CUBE) {
+			error(input.file(), input.line(),
+					Said.of(Said.Kind.EXR_CUBE, source.toString(),
+					node.language.declaration(format, input.uniform())));
+		} else if (format != null && format.whole && input.texture() != null &&
+				input.texture() != TextureKind.WHOLE) {
+			error(input.file(), input.line(),
+					Said.of(Said.Kind.PICTURE_WHOLE, source.toString(),
+					node.language.declaration(format, input.uniform())));
 		} else if (input.texture() == TextureKind.WHOLE &&
-				pictures.contains(source)) {
+				pictures.contains(source) &&
+				(format == null || !format.whole)) {
 			error(input.file(), input.line(),
 					Said.of(Said.Kind.PICTURE_NOT_WHOLE, source.toString(),
-					node.language.declaration(TextureKind.FLAT,
-						input.uniform())));
+					format != null ? node.language.declaration(format,
+							input.uniform()) : node.language.declaration(
+							TextureKind.FLAT, input.uniform())));
 		} else if (pictures.contains(source) && input.frame() != null) {
 			error(input.file(), input.line(), Said.of(Said.Kind.FRAME_ONLY_PASS,
 					source.toString()));
@@ -1185,8 +1218,27 @@ final class PassGraph {
 			error(input.file(), input.line(),
 					Said.of(Said.Kind.OUTPUT_ONLY_PASS_PICTURE,
 					source.toString()));
+		} else if (format != null && format.bits == 32) {
+			checkFilter(input, format);
 		}
 		return 0;
+	}
+
+	// GL filters no numbers of 32 bits, as of a pass in such a format.
+	private void checkFilter(HostDirective.Input input, Format format) {
+		String file = input.source().toString();
+		if (input.min() == Filter.LINEAR || input.mag() == Filter.LINEAR) {
+			error(input.file(), input.line(), Said.of(Said.Kind.LINEAR_INPUT,
+					input.uniform(), file, Said.of(format.whole
+							? Said.Kind.WHY_WHOLE : Said.Kind.WHY_FLOAT)));
+		} else if (input.mipmap() != null && input.mipmap() != Mipmap.NONE) {
+			diagnostics.add(new ProjectDiagnostic(
+					ProjectDiagnostic.Severity.WARNING, Said.of(
+					Said.Kind.NO_MIPMAPS_INPUT, input.uniform(), file,
+					"nearest", Said.of(Said.Kind.MIPMAP_FLOAT32,
+							format.name().toLowerCase(Locale.ROOT))),
+					input.file(), input.line()));
+		}
 	}
 
 	// A text is whole numbers, read by texelFetch: it has no frames and no

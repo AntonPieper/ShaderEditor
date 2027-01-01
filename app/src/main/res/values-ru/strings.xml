@@ -1957,11 +1957,12 @@
 	<string name="said_sound_no_filter">читает %1$s с линейным фильтром, для этого нужно OES_texture_half_float_linear; на этом устройстве его нет, читайте с filter=nearest</string>
 	<string name="said_linear_input">%1$s читает %2$s, с линейным фильтром%3$s, читайте с filter=nearest</string>
 	<string name="said_why_no_half_filter">, для этого нужно OES_texture_half_float_linear; на этом устройстве его нет</string>
-	<string name="said_why_float">, чего не позволяет цель 32-bit float</string>
+	<string name="said_why_float">, чего не позволяют 32-bit float</string>
 	<string name="said_why_whole">, чего не позволяют целые числа</string>
 	<string name="said_whole_target">%1$s, который рисует целые числа</string>
 	<string name="said_format_target">%1$s, цель в format=%2$s</string>
-	<string name="said_whole_start">Выход с целыми числами и начинается с целых чисел: initial= должен называть проход, который их рисует</string>
+	<string name="said_whole_start">Выход с целыми числами и начинается с целых чисел: initial= должен называть проход, который их рисует, или файл OpenEXR, который их содержит</string>
+	<string name="said_floats_start">%1$s содержит целые числа, а с них начинается только выход с целыми числами</string>
 	<string name="said_stretch_vec4">initial= растягивает %1$s, линейно%2$s, начните с прохода, который пишет vec4</string>
 	<string name="said_stretch_rgba8">initial= растягивает %1$s, линейно%2$s, начните с прохода в format=rgba8</string>
 	<string name="said_present_linear">present=linear масштабирует %1$s%2$s, используйте present=nearest</string>
@@ -1974,6 +1975,7 @@
 	<string name="said_format_half_textures">format=%1$s требует half-float-текстуры (OES_texture_half_float), которых нет на этом устройстве; используйте format=%2$s</string>
 	<string name="said_mipmap_float32">format=%1$s читается только с filter=nearest</string>
 	<string name="said_mipmap_half">OpenGL ES 2.0 строит mipmap-уровни для format=%1$s только там, где фильтруются half float (OES_texture_half_float_linear), а это устройство так не умеет</string>
+	<string name="said_mipmap_not_drawn">OpenGL ES строит mipmap-уровни для format=%1$s только там, где устройство в него рисует, а это так не умеет</string>
 	<string name="said_mipmap_npot">OpenGL ES 2.0 строит mipmap-уровни только для размеров степени двойки, а цель имеет размер %1$s</string>
 	<string name="said_no_mipmaps_input">%1$s читает %2$s с min=%3$s вместо mipmap: %4$s</string>
 	<string name="said_previous_frame">предыдущий кадр</string>
@@ -2019,6 +2021,12 @@
 	<string name="said_decode_no_memory">Не удаётся декодировать %1$s: не помещается в память</string>
 	<string name="said_decode_failed_says">Не удаётся декодировать %1$s: %2$s</string>
 	<string name="said_not_an_image">Не удаётся декодировать %1$s: это не PNG и не JPEG</string>
+	<string name="said_exr_broken">%1$s не целый файл OpenEXR: он обрезан или повреждён</string>
+	<string name="said_exr_kind">%1$s: такой вид файла OpenEXR не читается (%2$s); сохраните его одной частью по строкам (scan lines), со сжатием ZIP или без сжатия</string>
+	<string name="said_exr_channels">Каналы в %1$s: %2$s; сохраните R, RG, RGB, RGBA или один канал, все одного типа и полного размера</string>
+	<string name="said_exr_too_large">%1$s как текстура занимает %2$s МБ, это больше предела %3$s МБ</string>
+	<string name="said_exr_es3">%1$s это файл OpenEXR, его числам нужен OpenGL ES 3.0, а на этом устройстве только OpenGL ES 2.0</string>
+	<string name="said_exr_cube">%1$s — файл OpenEXR, он не читается как кубическая карта; читайте его как %2$s</string>
 	<string name="said_too_many_pixels">Пикселей в %1$s: %2$s, это больше предела %3$s</string>
 	<string name="said_decode_failed">Не удаётся декодировать %1$s</string>
 	<string name="said_too_large_to_run">слишком велико для запуска на этом устройстве</string>
@@ -2206,13 +2214,14 @@
 	<string name="said_sound_reads_large">%1$s занимает %2$s КБ из %3$s КБ, которые этот звук читает из кадра, а может он читать %4$s КБ: читайте его через проход поменьше</string>
 	<string name="said_is_model">%1$s это модель, эта версия их пока не использует; входом она быть не может</string>
 	<string name="said_without_quotes">%1$s (%2$s читается без кавычек)</string>
-	<string name="said_neither">%1$s не изображение (PNG, JPEG) и не текст</string>
+	<string name="said_neither">%1$s не изображение (PNG, JPEG, OpenEXR) и не текст</string>
 	<string name="said_toy_input">%1$s в форме Shadertoy; откройте, чтобы преобразовать</string>
 	<string name="said_no_entry_input">%1$s не определяет %2$s и не может быть входом; подключите его через #include</string>
 	<string name="said_self_once">self это то, что нарисовал предыдущий запуск в этом кадре, а этот проход запускается один раз: напишите self frame=previous</string>
 	<string name="said_read_whole">%1$s рисует целые числа, они читаются как %2$s, а не %3$s</string>
 	<string name="said_read_pass_as">Проход читается как %1$s, а не %2$s</string>
 	<string name="said_picture_not_whole">%1$s это изображение без целых чисел, читайте как %2$s</string>
+	<string name="said_picture_whole">%1$s содержит целые числа, читайте как %2$s</string>
 	<string name="said_frame_only_pass">frame= применимо только к проходу, %1$s это изображение; уберите</string>
 	<string name="said_output_only_pass_picture">output= применимо только к проходу, %1$s это изображение; уберите</string>
 	<string name="said_no_out_variable">output=%1$s: у %2$s нет out-переменной</string>

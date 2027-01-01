@@ -143,7 +143,7 @@ public class PlanSupportTest {
 						"#pragma se output format=rgba32f",
 						MAIN));
 		var a = "a.frag, a target in format=rgba32f,";
-		var float32 = ", which a 32-bit float target does not allow, ";
+		var float32 = ", which 32-bit floats do not allow, ";
 		assertEquals(List.of(
 						error("smooth reads " + a + " with a linear filter" +
 								float32 + "read it with filter=nearest", 3),

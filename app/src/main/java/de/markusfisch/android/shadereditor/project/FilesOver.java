@@ -48,6 +48,13 @@ final class FilesOver implements ProjectFiles {
 	}
 
 	@Override
+	public String digest(ProjectPath path) {
+		return paths.contains(path)
+				? ProjectFiles.super.digest(path)
+				: below.digest(path);
+	}
+
+	@Override
 	public String noProject() {
 		return below.noProject();
 	}
