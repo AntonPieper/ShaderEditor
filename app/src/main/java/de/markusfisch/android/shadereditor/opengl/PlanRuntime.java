@@ -1019,6 +1019,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	@NonNull
+	String soundText() {
+		var sound = plan.sound();
+		return sound != null && sound.plan() != null
+				? sound.plan().programs().get(0).text() : "";
+	}
+
+	@NonNull
 	Set<Change> changes() {
 		return changes;
 	}

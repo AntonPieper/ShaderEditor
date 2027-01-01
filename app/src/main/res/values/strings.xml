@@ -233,6 +233,22 @@
 	<string name="weather_server_message">The address of another server that runs Open-Meteo. Empty for Open-Meteo.com. Towns are always looked up there</string>
 	<string name="weather_server_https">Only https://, without a name, password, ? or #</string>
 	<string name="weather_note">The town you search for, the place rounded to about 10 km and your internet address go to the weather service. Weather by <a href="https://open-meteo.com/">Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</string>
+	<string name="weather_now">Now</string>
+	<string name="weather_name_rain">Rain</string>
+	<string name="weather_name_snow">Snow</string>
+	<string name="weather_name_fog">Fog</string>
+	<string name="weather_name_storm">Storm</string>
+	<string name="weather_name_temperature">Temperature</string>
+	<string name="weather_name_clouds">Clouds</string>
+	<string name="weather_name_wind">Wind</string>
+	<string name="weather_name_sight">Visibility</string>
+	<string name="weather_name_thunder">Thunder</string>
+	<string name="weather_unit_mm">%s mm/h</string>
+	<string name="weather_unit_speed">%s m/s</string>
+	<string name="weather_unit_km">%s km</string>
+	<string name="weather_unit_celsius">%s °C</string>
+	<string name="weather_unit_percent">%s %%</string>
+	<string name="weather_unit_none" translatable="false">%s</string>
 	<string name="covered">Pixels of the picture that something lies over: left, bottom, right, top</string>
 	<string name="media_volume_level">Media volume level from 0.0 to 1.0</string>
 	<string name="microphone_amplitude">Microphone input amplitude from 0.0 to 1.0</string>

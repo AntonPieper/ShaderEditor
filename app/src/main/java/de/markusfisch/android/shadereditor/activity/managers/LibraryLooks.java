@@ -731,6 +731,13 @@ public final class LibraryLooks {
 	private void capture(@NonNull String key, @NonNull ProjectPath path,
 			@Nullable ProjectPath file, @Nullable String revision) {
 		Adjusting.Shader shader = new Adjusting.Shader(key, path);
+		if (view.triesWeather()) {
+			// Nothing of that is kept: the picture is owed until it ends.
+			if (file == null) {
+				tuned.put(shader, new Object());
+			}
+			return;
+		}
 		Object owed = file == null ? tuned.get(shader) : null;
 		view.requestThumbnail(file, png -> {
 			if (png == null) {

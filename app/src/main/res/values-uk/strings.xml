@@ -233,6 +233,21 @@
 	<string name="weather_server_message">Адреса іншого сервера, на якому працює Open-Meteo. Порожньо — Open-Meteo.com. Міста завжди шукаються там</string>
 	<string name="weather_server_https">Лише https://, без імені, пароля, ? і #</string>
 	<string name="weather_note">Місто, яке ви шукаєте, місце, округлене приблизно до 10 км, і ваша інтернет-адреса передаються службі погоди. Погода: <a href="https://open-meteo.com/">Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</string>
+	<string name="weather_now">Зараз</string>
+	<string name="weather_name_rain">Дощ</string>
+	<string name="weather_name_snow">Сніг</string>
+	<string name="weather_name_fog">Туман</string>
+	<string name="weather_name_storm">Гроза</string>
+	<string name="weather_name_temperature">Температура</string>
+	<string name="weather_name_clouds">Хмари</string>
+	<string name="weather_name_wind">Вітер</string>
+	<string name="weather_name_sight">Видимість</string>
+	<string name="weather_name_thunder">Грім</string>
+	<string name="weather_unit_mm">%s мм/год</string>
+	<string name="weather_unit_speed">%s м/с</string>
+	<string name="weather_unit_km">%s км</string>
+	<string name="weather_unit_celsius">%s °C</string>
+	<string name="weather_unit_percent">%s %%</string>
 	<string name="covered">Пікселі зображення, поверх яких щось лежить: ліворуч, знизу, праворуч, зверху</string>
 	<string name="media_volume_level">Рівень гучності медіа від 0,0 до 1,0</string>
 	<string name="microphone_amplitude">Амплітуда вхідного сигналу мікрофона від 0,0 до 1,0</string>

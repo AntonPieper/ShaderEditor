@@ -24,6 +24,7 @@ import androidx.core.os.BundleCompat;
 import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
@@ -103,6 +104,7 @@ import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.SongRow;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
+import de.markusfisch.android.shadereditor.widget.WeatherRow;
 
 /**
  * The main screen where the shaders are files: of the library, of other
@@ -337,8 +339,11 @@ public final class LibraryScreen implements ShaderScreen {
 	});
 	private ControlPanel controlPanel;
 	private boolean codeBeforeAdjusting;
-	// Whether what runs has a song that plays here.
-	private boolean song;
+	// Whether the panel has something of what runs besides its controls: a
+	// song that plays here, or weather to try.
+	private boolean bare;
+	private Set<String> weather = Set.of();
+	private WeatherRow.Tried tried;
 	private final ChoosingSong choosingSong;
 	// A turn closed it: it opens again once the controls are known.
 	private boolean adjusts;
@@ -938,7 +943,16 @@ public final class LibraryScreen implements ShaderScreen {
 		choosingSong = new ChoosingSong(activity,
 				(shader, name) -> addSong(shader.toString(), name));
 		controlPanel.setSong(new SongHost());
-		frame.setOnSong(this::songChanged);
+		frame.setOnSong(this::besidesChanged);
+		tried = new ViewModelProvider(activity).get(WeatherRow.Tried.class);
+		controlPanel.setWeather(tried, shaderViewManager::tryWeather);
+		shaderViewManager.setWeatherListener(reads -> {
+			if (!reads.equals(weather)) {
+				weather = reads;
+				controlPanel.showWeather(reads);
+				besidesChanged();
+			}
+		});
 		// Without it a texture of the app is declared and never supplied.
 		shaderManager.setBringing(this::bring);
 		shaderManager.setOnPhoto(key -> drawer.reread(key));
@@ -2873,11 +2887,12 @@ public final class LibraryScreen implements ShaderScreen {
 		return true;
 	}
 
-	// A song has its place in the panel, also without a control.
-	private void songChanged() {
-		boolean now = shaderViewManager.song() != null;
-		if (now != song) {
-			song = now;
+	// A song and the weather have a place in the panel, also without a
+	// control.
+	private void besidesChanged() {
+		boolean now = shaderViewManager.song() != null || !weather.isEmpty();
+		if (now != bare) {
+			bare = now;
 			adjusting.setBare(now);
 			if (!now && adjusting.controls().isEmpty()) {
 				closeAdjust();
@@ -2915,6 +2930,11 @@ public final class LibraryScreen implements ShaderScreen {
 							: file.getProject().name());
 		}
 		if (runs) {
+			if (tried.of(new Adjusting.Shader(key, shader))) {
+				controlPanel.showWeather(weather);
+			}
+			// Also to the engine of a screen made anew.
+			shaderViewManager.tryWeather(tried.now());
 			controls = guard.offered(key, shader.toString(), controls);
 		}
 		Adjusting before = adjusting;
@@ -2927,11 +2947,11 @@ public final class LibraryScreen implements ShaderScreen {
 			controlPanel.close();
 			showPanel();
 		}
-		frame.setAdjust(song || !controls.isEmpty(), adjusting.isOpen(),
+		frame.setAdjust(bare || !controls.isEmpty(), adjusting.isOpen(),
 				adjusting.anyChanged());
 		if (adjusts && runs) {
 			var now = new Adjusting.Shader(key, shader);
-			if (song || !controls.isEmpty()) {
+			if (bare || !controls.isEmpty()) {
 				adjusts = false;
 				adjustsOf = null;
 				openAdjust();

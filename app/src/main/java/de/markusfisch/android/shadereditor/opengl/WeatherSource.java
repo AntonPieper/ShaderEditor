@@ -29,6 +29,8 @@ final class WeatherSource implements UniformSource {
 	private Weather weather;
 	private Runnable unwatch;
 	private long minute = -1;
+	@Nullable
+	private Weather.Now tried;
 	private volatile boolean told;
 	// The first line that reads the weather, and what is said there.
 	@Nullable
@@ -81,14 +83,21 @@ final class WeatherSource implements UniformSource {
 	public void update(long nanos) {
 		var wall = host.wallClock();
 		long millis = wall.millis();
-		if (!told && millis / MINUTE_MS == minute) {
+		var tried = sources.tried;
+		if (!told && millis / MINUTE_MS == minute && tried == this.tried) {
 			return;
 		}
+		this.tried = tried;
 		// Before it is read, so that what is told meanwhile is read next.
 		told = false;
 		minute = millis / MINUTE_MS;
 		var place = weather.place();
 		placed = place != null;
+		if (asks && tried != null) {
+			now = tried;
+			say(null);
+			return;
+		}
 		if (asks) {
 			var known = weather.at(minute * MINUTE_MS);
 			now = known != null ? known : Weather.Now.UNKNOWN;
