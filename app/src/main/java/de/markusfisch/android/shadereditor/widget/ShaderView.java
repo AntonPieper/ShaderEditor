@@ -431,9 +431,14 @@ public class ShaderView extends GLSurfaceView {
 			return false;
 		}
 		boolean audible = engine.isAudible();
+		int rate = engine.tapRate();
+		// First: once it returns, what the view keeps is on its way to the
+		// storage, and the film reads behind that.
+		pause();
+		letGo();
 		var its = new ExactRun[1];
 		exact = its[0] = ExactFilm.start(host, name, shot, getWidth(),
-				getHeight(), engine.tapRate(), shader,
+				getHeight(), rate, shader,
 				new ExactFilm.Listener() {
 			@Override
 			public void onPicture(int drawn, int all) {
@@ -450,18 +455,20 @@ public class ShaderView extends GLSurfaceView {
 					@Nullable Film.Problem problem) {
 				if (exact == its[0]) {
 					exact = null;
-					onResume();
-					engine.setAudible(audible);
+					goOn(audible);
 				}
 				listener.onEnded(film, problem);
 			}
 		});
 		if (exact == null) {
-			return false;
+			goOn(audible);
 		}
-		pause();
-		letGo();
-		return true;
+		return exact != null;
+	}
+
+	private void goOn(boolean audible) {
+		onResume();
+		engine.setAudible(audible);
 	}
 
 	/** Give up that film, if any; its listener hears of no problem. */

@@ -8,6 +8,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.graphics.SurfaceTexture;
+import android.media.MediaCodecInfo;
+import android.media.MediaCodecList;
 import android.os.Looper;
 import android.view.SurfaceHolder;
 
@@ -24,10 +26,12 @@ import org.robolectric.annotation.Implements;
 import org.robolectric.annotation.RealObject;
 import org.robolectric.util.ReflectionHelpers;
 
+import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.microedition.khronos.egl.EGL10;
@@ -38,13 +42,17 @@ import javax.microedition.khronos.egl.EGLSurface;
 import javax.microedition.khronos.opengles.GL;
 import javax.microedition.khronos.opengles.GL10;
 
+import de.markusfisch.android.shadereditor.film.ExactFilm;
+import de.markusfisch.android.shadereditor.film.Film;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
-// ShaderView.warmUp() on GLSurfaceView's own GL thread, over a fake EGL.
+// ShaderView.warmUp() and startExactFilm() on GLSurfaceView's own GL thread,
+// over a fake EGL.
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35}, application = Application.class,
 		shadows = {WarmUpThreadsTest.FakeEgl.class,
 				WarmUpThreadsTest.Driver.class,
+				WarmUpThreadsTest.Encoders.class,
 				WarmUpThreadsTest.Pauses.class})
 public class WarmUpThreadsTest {
 	// Only what never comes takes this long.
@@ -73,6 +81,22 @@ public class WarmUpThreadsTest {
 		protected void checkGLESVersion() {
 			ReflectionHelpers.setField(real, "mMultipleGLESContextsAllowed",
 					true);
+		}
+	}
+
+	// A device without any, which notes when a film asks for one.
+	@Implements(MediaCodecList.class)
+	public static class Encoders {
+		static volatile Runnable onAsked;
+
+		@Implementation
+		protected void __constructor__(int kind) {
+		}
+
+		@Implementation
+		protected MediaCodecInfo[] getCodecInfos() {
+			onAsked.run();
+			return new MediaCodecInfo[0];
 		}
 	}
 
@@ -259,6 +283,55 @@ public class WarmUpThreadsTest {
 		view.onResume();
 		draws();
 		assertEquals(programs, gpu.programs.size());
+	}
+
+	// The GL thread is still busy as a film is asked for. That begins once the
+	// view has handed on what it keeps; where it cannot, the view goes on.
+	@Test
+	public void aFilmBeginsBehindTheLastStateOfTheView() {
+		surface();
+		set("");
+		view.onResume();
+		draws();
+		engine.setAudible(true);
+		var asked = new AtomicInteger();
+		var busy = new AtomicBoolean(true);
+		var kept = new AtomicBoolean();
+		Encoders.onAsked = () -> {
+			// Hidden is what it is once the GL thread did all it was told,
+			// at last to keep the state.
+			kept.set(!busy.get() && ReflectionHelpers.<Boolean>getField(
+					engine, "hidden"));
+			asked.incrementAndGet();
+		};
+		var main = Thread.currentThread();
+		view.queueEvent(() -> {
+			// Until the main thread waits for it, or did not.
+			while (main.getState() != Thread.State.WAITING &&
+					asked.get() == 0) {
+				Thread.yield();
+			}
+			busy.set(false);
+		});
+		assertFalse(view.startExactFilm("film", new ExactFilm.Shot(30, 1, 1,
+				new ExactRun.Start(0, 0, 0)), new ExactFilm.Listener() {
+			@Override
+			public void onPicture(int drawn, int all) {
+			}
+
+			@Override
+			public void onBegun() {
+			}
+
+			@Override
+			public void onEnded(File film, Film.Problem problem) {
+				throw new AssertionError("there was none");
+			}
+		}));
+		assertEquals(1, asked.get());
+		assertTrue(kept.get());
+		assertTrue(engine.isAudible());
+		draws();
 	}
 
 	// The unseen surface fails once; the seen one is fine.

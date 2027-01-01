@@ -23,6 +23,7 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,15 +69,26 @@ public class KeepTest extends StateFixture {
 		private final Map<Integer, byte[]> steps = new LinkedHashMap<>();
 		private int stepsSaved;
 		private boolean readOnly;
-		// The last that was asked for, over what is stored here.
+		// The last that was asked for, over what is stored here then.
 		private Storage second;
 
 		@NonNull
 		@Override
 		public synchronized Keep.Storage onlyRead() {
-			second = new Storage();
-			second.stored = stored;
-			second.bytes.putAll(bytes);
+			var source = this;
+			second = new Storage() {
+				@NonNull
+				@Override
+				public KeptStore.Kept read() throws IOException {
+					return source.read();
+				}
+
+				@Override
+				public byte[] bytes(@NonNull KeptStore.Value value)
+						throws IOException {
+					return source.bytes(value);
+				}
+			};
 			second.readOnly = true;
 			return second;
 		}
@@ -282,6 +294,46 @@ public class KeepTest extends StateFixture {
 		assertEquals(writes, storage.writes);
 		assertSame(stored, storage.stored);
 		assertEquals(0, storage.second.writes);
+	}
+
+	// The storage is busy as the view pauses: a film asked for right after it
+	// waits, and starts from what was on the screen.
+	@Test
+	public void aFilmStartsFromWhatTheViewLeftLast() throws Exception {
+		startApp(kept("rgba8"), 3);
+		write("rgba8", 4 * 2, completed());
+		leave();
+		engine.onSurfaceChanged(8, 4);
+		frames(2);
+		var last = new float[4 * 2 * 4];
+		Arrays.fill(last, 1f);
+		device.texels.put(completed(), last);
+		var shader = engine.again();
+		Keep.later(() -> {
+			// Until the film waits for it.
+			while (Thread.getAllStackTraces().keySet().stream().noneMatch(
+					one -> one.getName().equals("PlanImageDecoder") &&
+							one.getState() == Thread.State.WAITING)) {
+				Thread.yield();
+			}
+		});
+		engine.keepState();
+		engine.onHidden();
+		var film = new ExactRun(host(), new ExactRun.Start(SECOND, 0, .5f),
+				30, 1);
+		var engine = new ShaderEngine(film, device);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		shader.accept(engine);
+		assertEquals(ExactRun.End.WHOLE, film.run(engine, 1,
+				(n, nanos) -> {
+					assertTexels("rgba8", last,
+							device.texels.get(readBySim()));
+					return true;
+				}));
+		film.end();
+		engine.onDetached();
+		settle();
 	}
 
 	// WorldKeepTest has all the rest of it, but looks by itself.
