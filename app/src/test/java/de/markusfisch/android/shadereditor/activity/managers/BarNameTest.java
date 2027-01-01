@@ -21,6 +21,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -63,8 +64,8 @@ public class BarNameTest {
 		check();
 	}
 
-	// First steps, which opens by itself, has controls. Its Adjust narrowed
-	// the ends beside the name of another until that one was built.
+	// First steps, which opens by itself, has controls. Beside the name of
+	// another its Adjust only keeps its place until that one is built.
 	@Test
 	@Config(qualifiers = "w360dp-h780dp-port-xhdpi")
 	public void besideATappedNameNothingIsOfTheShaderBefore()
@@ -76,6 +77,7 @@ public class BarNameTest {
 		Object library = ReflectionHelpers.getField(screen.get(), "screen");
 		Adjusting before = ReflectionHelpers.getField(library, "adjusting");
 		ProjectPath first = files().file().getPath();
+		List<Integer> places = places();
 
 		// Nothing of a.frag is read until the test lets it.
 		var read = new CountDownLatch(1);
@@ -94,12 +96,13 @@ public class BarNameTest {
 			assertEquals("a.frag", ((FileNameView) screen.get()
 					.findViewById(R.id.bar_name)).getName());
 			assertEquals(first, files().file().getPath());
-			assertEquals(View.GONE, adjust.getVisibility());
-			width(false);
+			assertEquals(View.INVISIBLE, adjust.getVisibility());
+			assertEquals(places, places());
 		} finally {
 			read.countDown();
 		}
 		runs("a.frag", asked);
+		assertEquals(View.GONE, adjust.getVisibility());
 		ends(false, false);
 
 		// A build of the first that is told only now.
@@ -112,6 +115,19 @@ public class BarNameTest {
 		files().open(files().key(), first, false);
 		runs(first.getFileName(), asked);
 		assertEquals(View.VISIBLE, adjust.getVisibility());
+		assertEquals(places, places());
+	}
+
+	// Where each that stands in the bar begins and ends.
+	private List<Integer> places() {
+		var places = new ArrayList<Integer>();
+		for (int id : new int[]{R.id.bar_code, R.id.bar_names,
+				R.id.bar_adjust, R.id.bar_shaders}) {
+			View view = screen.get().findViewById(id);
+			places.add(view.getLeft());
+			places.add(view.getRight());
+		}
+		return places;
 	}
 
 	private void check() throws IOException {

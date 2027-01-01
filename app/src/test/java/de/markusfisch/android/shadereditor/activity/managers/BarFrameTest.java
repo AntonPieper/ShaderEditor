@@ -1044,7 +1044,7 @@ public class BarFrameTest {
 		view(R.id.bar_code).performClick();
 		settle();
 		BarFrame frame = field(screen.get(), "frame");
-		frame.setAdjust(true, false, false);
+		frame.setAdjust(true, false, false, false);
 		if (!view(R.id.shader_bar).isShown()) {
 			fullScreen().back(false);
 		}
