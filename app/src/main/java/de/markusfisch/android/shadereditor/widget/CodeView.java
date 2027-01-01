@@ -1035,6 +1035,27 @@ public class CodeView extends View {
 		return done;
 	}
 
+	// What the keys can do now, for Android's list of them.
+	public boolean takesNameKeys() {
+		return names() != null;
+	}
+
+	@Nullable
+	public String wayBack() {
+		return names() != null ? names().wayBack() : null;
+	}
+
+	public boolean takesLineKeys() {
+		return offersLines() && !isReadOnly();
+	}
+
+	/** What Ctrl+/ does, an id of R.string, 0 without a line comment. */
+	public int commentKeyWord() {
+		return styles.syntax().indentation().lineComment() == null ? 0
+				: lineTools().commented() ? R.string.comment_in
+				: R.string.comment_out;
+	}
+
 	// Where nobody hears of lines, as in the released app, there are no acts
 	// on them; nor while a comment is written in as a page, whose end the
 	// lines would move past.
@@ -1372,7 +1393,7 @@ public class CodeView extends View {
 
 	// As its document: read, selected and copied from, with no caret and no
 	// keyboard. The document refuses what edits it all the same.
-	boolean isReadOnly() {
+	public boolean isReadOnly() {
 		return document != null && document.isReadOnly();
 	}
 
@@ -5377,7 +5398,7 @@ public class CodeView extends View {
 	}
 
 	@NonNull
-	List<String> caretLineFixes() {
+	public List<String> caretLineFixes() {
 		List<String> messages = caretLineMessages();
 		return messages != null
 				? spoken(fixes(caretLine(), messages))

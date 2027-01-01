@@ -1185,6 +1185,13 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		return codeShown.shown();
 	}
 
+	/** The code while it is in sight and has its keys, else null. */
+	@Nullable
+	public CodeView keyedCode() {
+		return editor != null && isCodeShown() && !isPageShown()
+				? editor.getView() : null;
+	}
+
 	/** Whether nothing is open, so that no picture runs behind. */
 	public boolean isCovered() {
 		return codeShown.covered();

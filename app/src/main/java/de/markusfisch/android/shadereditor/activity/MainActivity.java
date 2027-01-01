@@ -1,8 +1,11 @@
 package de.markusfisch.android.shadereditor.activity;
 
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.KeyboardShortcutGroup;
+import android.view.Menu;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewStub;
@@ -13,6 +16,7 @@ import androidx.activity.OnBackPressedDispatcher;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.Lifecycle;
@@ -441,6 +445,20 @@ public class MainActivity extends AppCompatActivity {
 			}
 		}
 		return super.onKeyShortcut(keyCode, event);
+	}
+
+	// Meta+/ on Android 7 and later.
+	@Override
+	@RequiresApi(Build.VERSION_CODES.N)
+	public void onProvideKeyboardShortcuts(List<KeyboardShortcutGroup> data,
+			Menu menu, int deviceId) {
+		super.onProvideKeyboardShortcuts(data, menu, deviceId);
+		// Behind the sheet, or in Full screen, they would act unseen.
+		if (frame.isCodeInFront()) {
+			KeyList.add(this, data, createEditorActions(),
+					screen.open().offers(OpenItem.Action.SAVE),
+					screen.fileBefore(), editorFragment.keyedCode());
+		}
 	}
 
 	// Escape does in Full screen what Back does, or closes what stands over the code: Find,
