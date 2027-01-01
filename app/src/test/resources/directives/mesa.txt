@@ -55,7 +55,7 @@ inactive 8
 off 1 1 0
 on 71 0
 end
-case examples/First_steps/Loop/main.frag#0 45f36d0d018cc5e9
+case examples/First_steps/Loop/main.frag#0 80b1701600546a6a
 clean
 active 0-2,6-44,46-59
 inactive 4
@@ -615,7 +615,7 @@ inactive 4
 off 0 0 0
 on 97 1
 end
-case raw/sample_loop.glsl#0 1b9aeffecccd7fea
+case raw/sample_loop.glsl#0 ccce190826bede16
 clean
 active 0-2,6-42,44-57
 inactive 4

@@ -15,7 +15,7 @@ case examples/3D/Still_life/main.frag#1 50fed49ba921525f 79380f6d8bcb52a1 agrees
 rename agrees
 case examples/First_steps/GLES_3/main.frag#0 0cc8d29dde473608 2d481d18cb513fb4 agrees
 rename agrees
-case examples/First_steps/Loop/main.frag#0 45f36d0d018cc5e9 af230d78cd8d8df9 agrees
+case examples/First_steps/Loop/main.frag#0 80b1701600546a6a 6ab01c1ab72c5e23 agrees
 rename agrees
 case examples/First_steps/Menu/main.frag#0 84a0357d1409c2b6 c57fc782e09f88a1 agrees
 rename agrees
@@ -175,7 +175,7 @@ case raw/sample_gles_300.glsl#0 8dee43f60054271f f4a425ae4c520b02 agrees
 rename agrees
 case raw/sample_horizon.glsl#0 dfdd4c3adc8926c5 92fd32ef62402bfc agrees
 rename agrees
-case raw/sample_loop.glsl#0 1b9aeffecccd7fea 1bfeca57b879c1ef agrees
+case raw/sample_loop.glsl#0 ccce190826bede16 8dd39cc145d56a6f agrees
 rename agrees
 case raw/sample_meters.glsl#0 1ea4aff768959d0d 4657a02c774fac57 agrees
 rename agrees

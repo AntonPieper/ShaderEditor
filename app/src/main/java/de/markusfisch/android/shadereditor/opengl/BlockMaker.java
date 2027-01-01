@@ -156,6 +156,14 @@ abstract class BlockMaker {
 		return runs;
 	}
 
+	// Any thread but the maker's. The same, once it is known.
+	synchronized boolean awaitRuns() throws InterruptedException {
+		while (runs == null) {
+			wait();
+		}
+		return runs;
+	}
+
 	// Any thread. Whether that became known since this was asked last.
 	synchronized boolean takeKnown() {
 		boolean result = freshlyKnown;
@@ -223,6 +231,7 @@ abstract class BlockMaker {
 			}
 			runs = now;
 			freshlyKnown = true;
+			notifyAll();
 		}
 		told.run();
 	}

@@ -35,7 +35,7 @@ import de.markusfisch.android.shadereditor.project.Sharing;
  * encoder's surface; where the encoder does not follow, it is left out.
  * Encoders and file belong to a thread of its own.
  */
-public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
+public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	/** Told on the main thread. */
 	public interface Listener {
 		/** The first frame is in it. */
@@ -53,7 +53,12 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		/** The storage is full. */
 		SPACE,
 		/** It was under a second. */
-		SHORT
+		SHORT,
+		// Of an ExactFilm: it reads the camera, the context was lost, or
+		// the shader or its sound does not run.
+		CAMERA,
+		CONTEXT,
+		SHADER
 	}
 
 	private static final String AVC = MediaFormat.MIMETYPE_VIDEO_AVC;
@@ -79,6 +84,9 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	private final String name;
 	// Of the sound, 0 for a film without.
 	private final int rate;
+	private final int fps;
+	// How long one is that is drawn picture by picture; 0 for the screen's.
+	private final long whole;
 	private final Runnable end;
 	private final Listener listener;
 	private final Handler main = new Handler(Looper.getMainLooper());
@@ -102,6 +110,10 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	private Surface input;
 	private boolean muxing;
 	private boolean over;
+	// Given up, for the reason in why, or as somebody ended it.
+	private boolean givenUp;
+	@Nullable
+	private Problem why;
 	private long lasts;
 	// The time of the last frame in the file, in microseconds.
 	private long written;
@@ -128,10 +140,11 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	}
 
 	@VisibleForTesting
-	Film(@NonNull FilmSize size, @NonNull String encoder, int rate,
-			@NonNull Context context, @NonNull String name,
-			@NonNull Runnable end,
-			@NonNull Listener listener) {
+	Film(@NonNull FilmSize size, @NonNull String encoder, int rate, int fps,
+			long whole, @NonNull Context context, @NonNull String name,
+			@NonNull Runnable end, @NonNull Listener listener) {
+		this.fps = fps;
+		this.whole = whole;
 		this.size = size;
 		this.encoder = encoder;
 		this.rate = rate;
@@ -159,9 +172,19 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	public static Film of(int width, int height, int rate,
 			@NonNull Context context, @NonNull String name,
 			@NonNull Runnable end, @NonNull Listener listener) {
+		return of(width, height, rate, FilmTimes.FPS, 0, context, name, end,
+				listener);
+	}
+
+	// Of pictures that picture() is given, fps a second, whole nanoseconds
+	// long.
+	@Nullable
+	static Film of(int width, int height, int rate, int fps, long whole,
+			@NonNull Context context, @NonNull String name,
+			@NonNull Runnable end, @NonNull Listener listener) {
 		var encoder = encoder(width, height);
 		return encoder != null
-				? new Film(encoder.size, encoder.name, rate,
+				? new Film(encoder.size, encoder.name, rate, fps, whole,
 						context, name, end, listener)
 				: null;
 	}
@@ -272,8 +295,8 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 				MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
 		// A tenth of a bit a pixel.
 		format.setInteger(MediaFormat.KEY_BIT_RATE,
-				size.width() * size.height() / 10 * FilmTimes.FPS);
-		format.setInteger(MediaFormat.KEY_FRAME_RATE, FilmTimes.FPS);
+				size.width() * size.height() / 10 * fps);
+		format.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
 		format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
 			// Else a player guesses which RGB it was.
@@ -331,6 +354,40 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 			main.post(listener::onBegun);
 			main.postDelayed(end, FilmTimes.LONGEST / 1000000);
 		}
+	}
+
+	// GL thread. What was drawn is what is shown nanos into the film; waits
+	// for the encoder. False where it is over.
+	boolean picture(long nanos) throws InterruptedException {
+		if (surface == null || ending) {
+			return false;
+		}
+		surface.copyAll(nanos);
+		if (nanos == 0) {
+			main.post(listener::onBegun);
+		}
+		return true;
+	}
+
+	// The thread of picture(), for good, its context gone. Whole, or nothing
+	// of it is left, for the reason in why, or null where it was to end.
+	void close(boolean all, @Nullable Problem why) {
+		ending = true;
+		Runnable then = () -> post(() -> {
+			if (all) {
+				endStreams(whole);
+			} else {
+				givenUp = true;
+				this.why = why;
+				finish(true);
+			}
+		});
+		if (surface == null) {
+			then.run();
+			return;
+		}
+		surface.close(false, then);
+		surface = null;
 	}
 
 	private void place(long at, long soundPlace) {
@@ -406,7 +463,10 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	public void written(long place, @NonNull short[] pairs) {
 		var block = new FilmSound.Block(place, pairs.clone());
 		post(() -> {
-			if (sound != null && !soundEnds) {
+			if (sound != null && !soundEnds && whole > 0) {
+				// Each follows the one before.
+				sound.put(block.pairs(), 0, block.pairs().length / 2);
+			} else if (sound != null && !soundEnds) {
 				sound.add(block);
 			}
 		});
@@ -527,7 +587,12 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		if (muxing) {
 			put(track, bytes, info);
 			if (track == video && space() < SPACE) {
-				end.run();
+				// What ends by itself is whole; one drawn to be is not.
+				if (whole > 0) {
+					finish(true);
+				} else {
+					end.run();
+				}
 			}
 			return;
 		}
@@ -554,11 +619,13 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		}
 	}
 
-	private long space() {
+	@VisibleForTesting
+	long space() {
 		return folder.making().getParentFile().getUsableSpace();
 	}
 
-	// Once. What an encoder that failed had given is a film too.
+	// Once. What an encoder that failed had given is a film too, but of one
+	// that was to be whole.
 	private void finish(boolean failed) {
 		if (over) {
 			return;
@@ -570,11 +637,11 @@ public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 			input.release();
 		}
 		boolean tooShort = !failed && lasts < FilmTimes.SHORTEST;
-		boolean kept = endFile() && !tooShort &&
-				written >= FilmTimes.SHORTEST / 1000 &&
+		boolean kept = endFile() && (whole > 0 ? !failed
+				: !tooShort && written >= FilmTimes.SHORTEST / 1000) &&
 				folder.keep();
 		// Asked before what was written goes.
-		var problem = kept ? null : tooShort ? Problem.SHORT
+		var problem = kept ? null : givenUp ? why : tooShort ? Problem.SHORT
 				: space() < 2 * SPACE ? Problem.SPACE : Problem.FAILED;
 		if (!kept) {
 			folder.remove();
