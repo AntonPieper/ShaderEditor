@@ -228,8 +228,12 @@ public class MicInputListener extends AbstractListener {
 					break;
 				}
 				if (read > 0 && on) {
-					hear(block, read);
-					writeDown(block, read);
+					var log = MicInputListener.this.log;
+					// A picture has it in both or in none.
+					synchronized (log != null ? log : block) {
+						hear(block, read);
+						writeDown(block, read);
+					}
 				}
 			}
 			on = false;

@@ -16,8 +16,16 @@ public final class InputLog {
 	private record Row(long at, @NonNull Object said) {
 	}
 
-	// from: who says it. The picture and its sound may both listen.
-	private record Channel(@NonNull Object from, @NonNull List<Row> rows) {
+	private static final class Channel {
+		// Who says it. The picture and its sound may both listen.
+		private final Object from;
+		private final List<Row> rows = new ArrayList<>();
+		// What it says now is in no picture until then.
+		private long after = Long.MIN_VALUE;
+
+		private Channel(@NonNull Object from) {
+			this.from = from;
+		}
 	}
 
 	private final Map<Object, Channel> channels = new HashMap<>();
@@ -56,7 +64,7 @@ public final class InputLog {
 	public synchronized void begin(@NonNull Object key, @NonNull Object from,
 			@Nullable Object state) {
 		if (!channels.containsKey(key)) {
-			channels.put(key, new Channel(from, new ArrayList<>()));
+			channels.put(key, new Channel(from));
 			if (state != null) {
 				add(key, from, Long.MIN_VALUE, state);
 			}
@@ -68,7 +76,20 @@ public final class InputLog {
 		var channel = channels.get(key);
 		if (channel != null && channel.from == from &&
 				holds(clock.get())) {
-			channel.rows.add(new Row(at, said));
+			channel.rows.add(new Row(Math.max(at, channel.after), said));
+		}
+	}
+
+	// The picture at nanos has all that from said until now, whenever that
+	// was, and nothing of what it says later, though it may have been before.
+	public synchronized void seen(@NonNull Object from, long nanos) {
+		for (var channel : channels.values()) {
+			var rows = channel.rows;
+			for (int i = rows.size() - 1; channel.from == from && i >= 0 &&
+					rows.get(i).at > nanos; --i) {
+				rows.set(i, new Row(nanos, rows.get(i).said));
+			}
+			channel.after = channel.from == from ? nanos + 1 : channel.after;
 		}
 	}
 
