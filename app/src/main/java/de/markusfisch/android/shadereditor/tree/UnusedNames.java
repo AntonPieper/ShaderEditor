@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.tree;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -82,6 +83,7 @@ final class UnusedNames {
 				}
 			}
 			Names names = piece.names;
+			int[] items = null;
 			for (int s = 0; s < names.size; ++s) {
 				int token = names.a[s];
 				if (names.step[s] != Names.VARIABLE &&
@@ -93,7 +95,8 @@ final class UnusedNames {
 						used.contains(means.declared[k][token])) {
 					continue;
 				}
-				var kind = kind(piece, means.declared[k][token]);
+				items = items != null ? items : items(piece);
+				var kind = kind(piece, means.declared[k][token], items[token]);
 				if (kind != null) {
 					add(piece, piece.tokens.raw[token], kind, named, starts[k],
 							unused);
@@ -111,22 +114,40 @@ final class UnusedNames {
 				start + piece.raw.end[raw]));
 	}
 
+	// For each token of piece the innermost node of those that declare, or
+	// -1. A parent comes behind its children, and few lie in each other.
+	private static int[] items(Piece piece) {
+		Nodes nodes = piece.nodes;
+		var items = new int[piece.tokens.size];
+		Arrays.fill(items, -1);
+		for (int n = nodes.size; n-- > 0; ) {
+			switch (nodes.kind[n]) {
+				case Nodes.FUNCTION, Nodes.PROTOTYPE, Nodes.DECLARATION,
+						Nodes.PARAMETER ->
+						Arrays.fill(items, nodes.first[n], nodes.end[n], n);
+				case Nodes.STRUCT -> {
+					// A block; the struct of a declaration is part of that.
+					if (items[nodes.first[n]] < 0) {
+						Arrays.fill(items, nodes.first[n], nodes.end[n], n);
+					}
+				}
+				default -> {
+				}
+			}
+		}
+		return items;
+	}
+
 	// Null for what is never told: what the engine calls or reads (main, an
 	// out), and what is only the form others call a function in (a
-	// prototype, a parameter).
+	// prototype, a parameter). item is the node that declares it, or -1.
 	private static ShaderTree.Unused.Kind kind(Piece piece,
-			Meanings.Declared declared) {
+			Meanings.Declared declared, int item) {
 		int token = declared.token;
 		Nodes nodes = piece.nodes;
-		int item = token;
-		for (int n = 0; n < nodes.size; ++n) {
-			if (nodes.first[n] <= token && token < nodes.end[n]) {
-				if (nodes.kind[n] == Nodes.PROTOTYPE ||
-						nodes.kind[n] == Nodes.PARAMETER) {
-					return null;
-				}
-				item = Math.min(item, nodes.first[n]);
-			}
+		if (item >= 0 && (nodes.kind[item] == Nodes.PROTOTYPE ||
+				nodes.kind[item] == Nodes.PARAMETER)) {
+			return null;
 		}
 		if (declared.kind == Meanings.Declared.STRUCT) {
 			return ShaderTree.Unused.Kind.STRUCT;
@@ -137,7 +158,7 @@ final class UnusedNames {
 		} else if (!declared.global) {
 			return ShaderTree.Unused.Kind.LOCAL;
 		}
-		for (int i = item; i < token; ++i) {
+		for (int i = item >= 0 ? nodes.first[item] : token; i < token; ++i) {
 			switch (piece.spelling(i)) {
 				case "uniform":
 					return ShaderTree.Unused.Kind.UNIFORM;

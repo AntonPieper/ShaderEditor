@@ -37,6 +37,8 @@ public class UnusedNamesTest {
 		assertEquals("v INPUT", told("varying mediump vec2 v;\n" +
 				"void main() { gl_FragColor = vec4(0); }"));
 		assertEquals("b GLOBAL", unused("float a = 1., b = a;", "c = vec4(a);"));
+		assertEquals("b UNIFORM", unused("uniform B { float x; } b;",
+				"c = vec4(0);"));
 	}
 
 	@Test
