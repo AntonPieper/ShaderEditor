@@ -377,6 +377,24 @@ public class SshTest {
 	}
 
 	@Test
+	public void aConnectionLostAsAFetchBeginsIsNoMissingRepository()
+			throws Exception {
+		File sky = known("sky.git", "sky");
+		// The second is lost as the host is asked why.
+		for (int times : new int[]{1, 2}) {
+			server.hangUps = times;
+			try {
+				Repo.fetch(sky, QUIET);
+				fail("no failure");
+			} catch (Repo.Failure e) {
+				assertEquals(Repo.Problem.BROKEN, e.problem);
+			}
+		}
+		server.hangUps = 0;
+		Repo.fetch(sky, QUIET);
+	}
+
+	@Test
 	public void aConnectionLostWhileSigningInIsNoMatterOfTheKey()
 			throws Exception {
 		String url = server.url("sky.git");

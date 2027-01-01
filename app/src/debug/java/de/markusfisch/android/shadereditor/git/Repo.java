@@ -332,7 +332,8 @@ public final class Repo {
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
 			// Out of memory: an object larger than this device can hold.
-			throw said(failure(e, monitor, ssh, https), ssh);
+			throw refused(failure(e, monitor, ssh, https), monitor, ssh,
+					"git-upload-pack");
 		}
 	}
 
@@ -399,7 +400,8 @@ public final class Repo {
 				}
 			} catch (IOException | GitAPIException | URISyntaxException |
 					RuntimeException | OutOfMemoryError e) {
-				throw said(failure(e, monitor, ssh, https), ssh);
+				throw refused(failure(e, monitor, ssh, https), monitor, ssh,
+						"git-upload-pack");
 			}
 		}
 	}
@@ -462,7 +464,8 @@ public final class Repo {
 				}
 			} catch (IOException | GitAPIException | RuntimeException |
 					OutOfMemoryError e) {
-				throw said(failure(e, monitor, ssh, https), ssh);
+				throw refused(failure(e, monitor, ssh, https), monitor, ssh,
+						"git-upload-pack");
 			}
 		}
 	}
@@ -720,37 +723,21 @@ public final class Repo {
 				return new Pushed(moved, moved ? commits : 0, branch);
 			} catch (IOException | GitAPIException | URISyntaxException |
 					RuntimeException | OutOfMemoryError e) {
-				Failure failure = failure(e, monitor, ssh, https);
-				throw failure.problem == Problem.NO_REPOSITORY && ssh != null
-						? refused(failure, monitor, ssh)
-						: failure;
+				throw refused(failure(e, monitor, ssh, https), monitor, ssh,
+						"git-receive-pack");
 			}
 		}
 	}
 
-	// Over ssh JGit may end before the host's words are there: asked again.
-	private static Failure said(Failure failure, Ssh ssh) {
-		if (ssh != null && failure.problem == Problem.NO_REPOSITORY) {
-			try {
-				String words = ssh.refusal("git-upload-pack",
-						TIMEOUT_SECONDS);
-				if (Ssh.objects(words)) {
-					return new Failure(Problem.OTHER, new IOException(words));
-				}
-			} catch (IOException | RuntimeException e) {
-				// What JGit found holds.
-			}
-		}
-		return failure;
-	}
-
-	// Why the host took no push. To JGit every refusal is a repository that is
-	// not there, and so is a connection lost at that moment.
+	// Why the host refused service over ssh. To JGit every refusal is a
+	// repository that is not there, and so is a connection lost then.
 	private static Failure refused(Failure failure, Monitor monitor,
-			Ssh ssh) {
+			Ssh ssh, String service) {
+		if (ssh == null || failure.problem != Problem.NO_REPOSITORY) {
+			return failure;
+		}
 		try {
-			String words = ssh.refusal("git-receive-pack",
-					TIMEOUT_SECONDS);
+			String words = ssh.refusal(service, TIMEOUT_SECONDS);
 			if (Ssh.objects(words)) {
 				return new Failure(Problem.OTHER, new IOException(words));
 			}

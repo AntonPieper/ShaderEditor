@@ -38,6 +38,8 @@ final class SshGitServer implements AutoCloseable {
 	// What a push is refused with before it begins, as GitHub does; "" ends
 	// the connection.
 	volatile String refusal;
+	// So many fetches lose the connection before anything is said.
+	volatile int hangUps;
 	// Runs before that, with what the phone sends.
 	volatile Consumer<InputStream> atRefusal = in -> {
 	};
@@ -94,6 +96,9 @@ final class SshGitServer implements AutoCloseable {
 						}
 						boolean push = getCommand().startsWith(
 								"git-receive-pack");
+						if (!push && hangUps-- > 0) {
+							throw new IOException("lost");
+						}
 						if (push && refusal != null) {
 							atRefusal.accept(getInputStream());
 							if (refusal.isEmpty()) {
