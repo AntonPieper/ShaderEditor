@@ -8,6 +8,9 @@ import java.util.Locale;
  * How a copy ran as the wallpaper, in all the time it was in sight since it
  * was set (Snapshot.setAs). name: of a copy whose origin is null; at: when it
  * went out of sight, in milliseconds; counts: by the indices below.
+ * Shares of the GPU compare shaders on one phone only, which whoever shows
+ * them must know: a Mali was seen to tell twice the time, which is believed
+ * where that is still plausible.
  */
 public record Ran(ProjectPath origin, String name, long at, long[] counts) {
 	// Nanoseconds in sight, without what "Save battery" stopped.
@@ -19,7 +22,11 @@ public record Ran(ProjectPath origin, String name, long at, long[] counts) {
 	public static final int MOVED = 3;
 	// Pictures a second it was held to at last, 0 for none.
 	public static final int LIMIT = 4;
-	public static final int COUNTS = 5;
+	// Nanoseconds the GPU worked, and those in sight this is known of: none
+	// where the passes sheet would not believe its timer either.
+	public static final int GPU = 5;
+	public static final int TIMED = 6;
+	public static final int COUNTS = 7;
 	public static final String FILE = "wallpaper.ran";
 	private static final String VERSION = "1";
 
@@ -29,13 +36,19 @@ public record Ran(ProjectPath origin, String name, long at, long[] counts) {
 				: counts[MOVED] * 1e9f / counts[MOVING];
 	}
 
+	/** The GPU's share of the time; -1 where not known for most of it. */
+	public float gpuShare() {
+		return counts[TIMED] * 2 <= counts[SEEN] ? -1
+				: Math.min(1, (float) counts[GPU] / counts[TIMED]);
+	}
+
 	// For the log.
 	@Override
 	public String toString() {
 		return String.format(Locale.US,
-				"%s: %.1f s in sight, %d pictures, %.1f a second of %d",
+				"%s: %.1f s in sight, %d pictures, %.1f a second of %d, GPU %.3f",
 				origin != null ? origin : name, counts[SEEN] / 1e9,
-				counts[PICTURES], perSecond(), counts[LIMIT]);
+				counts[PICTURES], perSecond(), counts[LIMIT], gpuShare());
 	}
 
 	// Null for none, one cut short or of another version, or of another copy

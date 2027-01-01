@@ -9,6 +9,9 @@ final class FrameCount {
 	private boolean runs;
 	private boolean moves;
 	private long last;
+	// Of the counts, when the GPU's time was added last.
+	private long timedSeen;
+	private long timedPictures;
 
 	// What was counted until now; the next picture is the first again.
 	synchronized long[] take(long now) {
@@ -16,6 +19,7 @@ final class FrameCount {
 		runs = false;
 		long[] taken = counts;
 		counts = new long[Ran.COUNTS];
+		timedSeen = timedPictures = 0;
 		return taken;
 	}
 
@@ -36,5 +40,20 @@ final class FrameCount {
 		last = now;
 		counts[Ran.PICTURES] += runs ? 1 : 0;
 		counts[Ran.LIMIT] = limit;
+	}
+
+	// GL thread. About once a second, as what it costs may change.
+	synchronized boolean wantsTimes() {
+		return counts[Ran.SEEN] - timedSeen >= 1_000_000_000L;
+	}
+
+	// GL thread. What a picture costs the GPU, or PassTimes.UNKNOWN.
+	synchronized void time(long nanos) {
+		if (nanos >= 0) {
+			counts[Ran.GPU] += nanos * (counts[Ran.PICTURES] - timedPictures);
+			counts[Ran.TIMED] += counts[Ran.SEEN] - timedSeen;
+		}
+		timedSeen = counts[Ran.SEEN];
+		timedPictures = counts[Ran.PICTURES];
 	}
 }

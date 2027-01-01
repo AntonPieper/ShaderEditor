@@ -297,9 +297,11 @@ class GlDevice {
 		GLES30.glEndQuery(TIME_ELAPSED);
 	}
 
+	// What the next two are told, as they are asked while pictures run.
+	private final int[] result = new int[1];
+
 	// In nanoseconds, or -1 while the GPU has not answered. Never waits.
 	long takeTime(int query) {
-		int[] result = new int[1];
 		GLES30.glGetQueryObjectuiv(query, GLES30.GL_QUERY_RESULT_AVAILABLE,
 				result, 0);
 		if (result[0] == 0) {
@@ -312,9 +314,8 @@ class GlDevice {
 	// Whether something, such as another clock of the GPU, made the times
 	// worthless since this was asked last.
 	boolean wasDisjoint() {
-		int[] disjoint = new int[1];
-		GLES20.glGetIntegerv(GPU_DISJOINT, disjoint, 0);
-		return disjoint[0] != 0;
+		GLES20.glGetIntegerv(GPU_DISJOINT, result, 0);
+		return result[0] != 0;
 	}
 
 	void setViewport(int x, int y, int width, int height) {

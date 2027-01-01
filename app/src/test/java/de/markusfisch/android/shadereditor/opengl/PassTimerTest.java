@@ -21,6 +21,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.Ran;
+
 // What the passes cost the GPU, by a timer that answers late, not at all
 // or nonsense, through the engine as the sheet asks it.
 public class PassTimerTest {
@@ -485,6 +487,101 @@ public class PassTimerTest {
 		engine.onSurfaceChanged(8, 4);
 		frames(70);
 		assertCosts(5, 2);
+	}
+
+	// What a wallpaper counts in this many frames.
+	private Ran ran(int frames) {
+		frames(1);
+		engine.takeCounts();
+		frames(frames);
+		return new Ran(path("main.frag"), "", 0, engine.takeCounts());
+	}
+
+	@Test
+	public void aWallpaperCountsTheGpusShareWithoutASheet() {
+		engine.startCounts();
+		plan("main.frag", MAIN, "sim.frag", SIM);
+		var ran = ran(600);
+		assertEquals(7f / (1000f / 60), ran.gpuShare(), .001f);
+		assertEquals(600, ran.counts()[Ran.PICTURES]);
+		// A pass drawn in every tenth is neither always nor never hit.
+		plan("main.frag", MAIN, "sim.frag",
+				lines("#pragma se pass fps=6", SIM));
+		assertEquals(5.2f / (1000f / 60), ran(600).gpuShare(), .003f);
+		int begun = gpu.begun;
+		frames(200);
+		assertEquals(40, gpu.begun - begun, 2);
+	}
+
+	// What the sheet has no times for, the record has no share of.
+	@Test
+	public void noShareWhereTheSheetWouldHaveNoTimes() {
+		engine.startCounts();
+		plan("main.frag", MAIN, "sim.frag", SIM);
+		gpu.disjoint = true;
+		assertEquals(-1, ran(600).gpuShare(), 0);
+		gpu.disjoint = false;
+		for (double factor : new double[]{0, 4}) {
+			engine.onContextCreated(3);
+			engine.onSurfaceChanged(8, 4);
+			gpu.factor = factor;
+			var ran = ran(600);
+			assertEquals("" + factor, -1, ran.gpuShare(), .0);
+			assertEquals(60, ran.perSecond(), .1f);
+			// Believed at first, which is not what it took.
+			assertTrue(factor == 0 || ran.counts()[Ran.TIMED] > 0);
+		}
+		gpu.factor = 1;
+		gpu.extensions = "";
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		int begun = gpu.begun;
+		assertEquals(-1, ran(600).gpuShare(), 0);
+		assertEquals(begun, gpu.begun);
+	}
+
+	// Else the share would hang on what was the wallpaper before.
+	@Test
+	public void aTimerRefusedUnderOneShaderIsAskedAnewForTheNext() {
+		engine.startCounts();
+		plan("main.frag", MAIN, "sim.frag", SIM);
+		gpu.factor = 4;
+		assertEquals(-1, ran(600).gpuShare(), 0);
+		int begun = gpu.begun;
+		frames(100);
+		assertEquals("refused", begun, gpu.begun);
+		gpu.factor = 1;
+		plan("main.frag", MAIN + "// another\n", "sim.frag", SIM);
+		assertEquals(7f / (1000f / 60), ran(600).gpuShare(), .001f);
+	}
+
+	// Only the sheet has more drawn to know the times.
+	@Test
+	public void theCountAsksAPictureThatRestsForNothing() {
+		var dues = new ArrayList<List<Long>>();
+		for (boolean counts : new boolean[]{false, true}) {
+			if (counts) {
+				engine.startCounts();
+			}
+			engine.setPacer(new ShaderEngine.Pacer() {
+				@Override
+				public void onPace(int fps, boolean rests) {
+				}
+
+				@Override
+				public void onFrameDue(long at) {
+					due.add(at == Long.MAX_VALUE ? at : at - now);
+				}
+			});
+			due.clear();
+			// Drawn again when touched, so its timer would like to know.
+			plan("main.frag", lines("uniform vec2 touch;",
+					"void main() { gl_FragColor = touch.xyxy; }"));
+			frames(20);
+			dues.add(List.copyOf(due));
+		}
+		assertFalse(dues.get(0).isEmpty());
+		assertEquals(dues.get(0), dues.get(1));
 	}
 
 	// Frames are asked for until the GPU answered and it was told.
