@@ -778,6 +778,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/** See CodeViewSourceEditor.setUnused. */
+	public void setUnused(@NonNull Text text,
+			@NonNull List<BuiltTrees.Unused> names) {
+		if (editor != null) {
+			editor.setUnused(text, names);
+		}
+	}
+
 	/** See CodeViewSourceEditor.forgetBuilt. */
 	public void forgetBuilt() {
 		if (editor != null) {
