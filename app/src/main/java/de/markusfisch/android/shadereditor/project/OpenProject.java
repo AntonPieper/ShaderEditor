@@ -1687,6 +1687,7 @@ public final class OpenProject {
 		persist();
 		++generation;
 		++refreshing;
+		includer = null;
 		worker.execute(store::forgetListings);
 		Set<ProjectPath> reread = new HashSet<>();
 		// What runs is found once every check was taken.
@@ -3328,6 +3329,78 @@ public final class OpenProject {
 		}));
 	}
 
+	/**
+	 * Tell done the names of path, a file with a text in build, that nothing
+	 * uses (BuiltTrees.unusedNames), read and told as unsetGlobals. None
+	 * for a file that another of the folder includes, or may: a shader that
+	 * does not run now may use them.
+	 */
+	public void unusedNames(Build build, ProjectPath path,
+			Callback<List<BuiltTrees.Unused>> done) {
+		Wanted wanted = () -> build.generation == generation;
+		Callback<List<BuiltTrees.Unused>> tell = names -> {
+			if (wanted.wanted()) {
+				done.done(names);
+			}
+		};
+		Text text = build.texts().get(path);
+		worker.execute(orElse(() -> {
+			if (text == null || !wanted.wanted() || trees == null ||
+					treesAt != build.generation) {
+				return;
+			}
+			List<BuiltTrees.Unused> found = trees.unusedNames(path, text);
+			main.execute(() -> {
+				if (found.isEmpty()) {
+					tell.done(found);
+				} else if (wanted.wanted()) {
+					included(path, wanted, included -> tell.done(included
+							? List.of() : found));
+				}
+			});
+		}, () -> {
+		}));
+	}
+
+	// Whether another file of the folder includes path, or may, as one cannot
+	// be read or there are too many. Read again only once one changed.
+	private void included(ProjectPath path, Wanted wanted,
+			Callback<Boolean> done) {
+		Map<ProjectPath, Text> others = new HashMap<>(snapshot());
+		others.remove(path);
+		Includer known = includer;
+		if (known != null && known.path().equals(path) &&
+				known.others().equals(others)) {
+			done.done(known.includes());
+			return;
+		}
+		int asked = refreshing;
+		Callback<Boolean> keep = includes -> {
+			if (asked == refreshing && wanted.wanted()) {
+				includer = new Includer(path, others, includes);
+				done.done(includes);
+			}
+		};
+		boolean[] beyond = {false};
+		folderTexts(() -> !beyond[0] && wanted.wanted(), true, () -> {
+			beyond[0] = true;
+			keep.done(true);
+		}, folder -> worker.execute(orElse(() -> {
+			boolean includes = !folder.failed().isEmpty();
+			for (Map.Entry<ProjectPath, List<ProjectPath>> named :
+					folder.names().entrySet()) {
+				ProjectPath file = named.getKey();
+				includes = includes || !file.equals(path) &&
+						named.getValue().contains(path) &&
+						EditorLanguage.includes(file, folder.texts().get(file),
+								folder.files()).contains(path);
+			}
+			boolean told = includes;
+			main.execute(() -> keep.done(told));
+		}, () -> {
+		})));
+	}
+
 	// Read again on the worker when the trees are not of generation.
 	private BuiltTrees trees(Builtins builtins, ProjectPath entry,
 			Edited edited, int generation) {
@@ -3478,6 +3551,14 @@ public final class OpenProject {
 	// How much a reading of who names a file looks at before it says so.
 	static final int LOOKED_FILES = 5_000;
 	private static final long LOOKED_BYTES = 32L * 1024 * 1024;
+
+	// Whether another file includes path, with the texts of the others as
+	// they were; on the main thread.
+	private record Includer(ProjectPath path, Map<ProjectPath, Text> others,
+			boolean includes) {
+	}
+
+	private Includer includer;
 
 	// names: only what can name others, the GLSL files. beyond runs on
 	// main, once, when there is more than the two bounds; the reading goes
