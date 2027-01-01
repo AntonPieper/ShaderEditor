@@ -453,7 +453,7 @@ public class ExactFilmTest {
 		assertEquals(SECONDS * 1000, sound[1], 50);
 	}
 
-	// Nobody plays it: in this film it is silent.
+	// Nobody plays it, yet it sounds by itself after a moment.
 	@Test
 	public void harp() throws Exception {
 		set(example("Touch & tilt/Harp"));
