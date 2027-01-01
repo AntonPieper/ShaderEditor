@@ -1417,6 +1417,7 @@ public class NavigationDrawer implements ShaderList {
 			public void edit(@NonNull ProjectPath path) {
 				String key = projects.libraryKey();
 				if (key != null) {
+					host.onDecide();
 					host.onOpenMade(key, path);
 					close();
 				}
