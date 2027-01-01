@@ -21,6 +21,11 @@ public final class KeptStorage implements Keep.Storage {
 
 		@NonNull
 		ProjectPath path();
+
+		// Any thread. Of a copy, asked anew each time.
+		default boolean writes() {
+			return true;
+		}
 	}
 
 	@NonNull
@@ -43,17 +48,15 @@ public final class KeptStorage implements Keep.Storage {
 	}
 
 	/** Of a copy beside the library; see Keep.Storage.isCopy(). */
-	public static KeptStorage ofCopy(@NonNull Shader source,
-			boolean readOnly) {
+	public static KeptStorage ofCopy(@NonNull Shader source) {
 		var storage = new KeptStorage(source);
-		storage.readOnly = readOnly;
 		storage.copy = true;
 		return storage;
 	}
 
 	@Override
 	public boolean isReadOnly() {
-		return readOnly;
+		return readOnly || !source.writes();
 	}
 
 	@Override
@@ -64,7 +67,9 @@ public final class KeptStorage implements Keep.Storage {
 	@NonNull
 	@Override
 	public Keep.Storage onlyRead() {
-		return copy ? ofCopy(source, true) : readOnly(source);
+		var storage = readOnly(source);
+		storage.copy = copy;
+		return storage;
 	}
 
 	// Any thread.

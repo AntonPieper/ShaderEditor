@@ -516,6 +516,8 @@ public final class ShaderEngine {
 	private volatile boolean unseen;
 	// Whether what draws reads screenLocked.
 	private volatile boolean readsLock;
+	// GL thread. Since when what draws is in sight and not counted by Keep.
+	private long seenSince;
 	// GL thread. The first frame after onHidden() is the last one drawn.
 	private boolean cameBack;
 	// GL thread. A tuned value changed since onHidden().
@@ -813,7 +815,9 @@ public final class ShaderEngine {
 		} catch (OutOfMemoryError e) {
 			// It starts anew.
 		}
-		if (build.keep() == null || build.keep().isDue(inputs.ran())) {
+		long seen = host.nanoTime() - seenSince;
+		seenSince += seen;
+		if (build.keep() == null || build.keep().isDue(seen)) {
 			lookNow(build, state != null ? state.pasts() : null, true);
 		}
 		saveSeconds(build);
@@ -1388,6 +1392,7 @@ public final class ShaderEngine {
 		int asks = this.asks.get();
 		if (hidden) {
 			hidden = false;
+			seenSince = host.nanoTime();
 			cameBack = true;
 			tellAsked.set(false);
 			comeBack();
@@ -2506,6 +2511,7 @@ public final class ShaderEngine {
 		}
 		long now = host.nanoTime();
 		if (!continues) {
+			seenSince = now;
 			long ran = shown.shader().runtimeNanos();
 			inputs.showRuntime(shown.shader().clock(),
 					next.keep() != null ? next.keep().ranFrom(ran) : ran);

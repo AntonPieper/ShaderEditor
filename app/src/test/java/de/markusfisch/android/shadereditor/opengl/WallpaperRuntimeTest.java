@@ -4,6 +4,7 @@ import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
@@ -642,6 +643,33 @@ public class WallpaperRuntimeTest {
 		assertEquals(-1, world(projects.wallpaper()));
 	}
 
+	// Android 14 has two engines show the one copy: the home screen's writes
+	// it, and the lock screen's where it is alone.
+	@Test
+	public void theLockScreensEngineLeavesTheWorldOfHome() throws Exception {
+		set(Copies.On.BOTH, POND, KEEPS);
+		LockScreenWallpaperTest.Unbound.screens = WallpaperManager.FLAG_SYSTEM;
+		var home = new Wallpaper();
+		var lock = new Wallpaper();
+		LockScreenWallpaperTest.Unbound.lockOnly = lock.engine;
+		try {
+			int pixel = 0;
+			for (var one : List.of(home, lock, lock)) {
+				if (pixel == 2) {
+					home.end();
+				}
+				one.show();
+				worldIs(one.home(), ++pixel);
+				runs(one.home(), 20);
+				leave(one);
+				assertEquals(pixel == 2 ? 1 : pixel,
+						world(projects.wallpaper()));
+			}
+		} finally {
+			LockScreenWallpaperTest.Unbound.lockOnly = null;
+		}
+	}
+
 	@Test
 	public void theLockScreensCopyHasAWorldOfItsOwn() throws Exception {
 		set(Copies.On.BOTH, POND, KEEPS);
@@ -686,7 +714,7 @@ public class WallpaperRuntimeTest {
 	private static int world(WallpaperSnapshots copies) throws Exception {
 		var done = new CountDownLatch(1);
 		Keep.later(done::countDown);
-		done.await();
+		assertTrue(done.await(30, TimeUnit.SECONDS));
 		var copy = copies.current();
 		var kept = copy.kept();
 		var shader = kept.open(copy.entry());

@@ -392,9 +392,13 @@ public class ShaderWallpaperService extends WallpaperService {
 			return view;
 		}
 
+		// Where the lock screen has an engine beside the home screen's, one
+		// of the two writes their copy.
 		@Override
 		public boolean keeps() {
-			return !isPreview();
+			return !isPreview() &&
+					(lock.screens() != WallpaperManager.FLAG_LOCK ||
+							!runsOn(WallpaperManager.FLAG_SYSTEM));
 		}
 
 		// Saves the runtime of the shader set last while it is shown.

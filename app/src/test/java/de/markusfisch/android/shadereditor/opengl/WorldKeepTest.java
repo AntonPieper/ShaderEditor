@@ -98,7 +98,7 @@ public class WorldKeepTest {
 				return ProjectPath.of("main.frag");
 			}
 		};
-		Keep.Storage storage = copy ? KeptStorage.ofCopy(shader, readOnly)
+		Keep.Storage storage = copy ? KeptStorage.ofCopy(shader)
 				: readOnly ? KeptStorage.readOnly(shader)
 				: new KeptStorage(shader);
 		return new Keep(mayLackMemory(storage));

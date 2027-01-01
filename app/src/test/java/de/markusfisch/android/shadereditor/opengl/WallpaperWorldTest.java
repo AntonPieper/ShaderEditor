@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.project.KeptStore;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -103,6 +104,39 @@ public class WallpaperWorldTest extends StateFixture {
 		settle();
 		assertEquals(reads, device.reads);
 		assertEquals(0, stored().length);
+	}
+
+	// As Zen garden, which only a touch changes: raked once and looked at, or
+	// looked at shortly and often. No frame is drawn while it rests.
+	@Test
+	public void whatRestsIsWrittenByItsTimeInSight() throws Exception {
+		var rests = prepare("main.frag", lines(
+				"#pragma se input \"sim.frag\"", "uniform sampler2D sim;",
+				"void main() { gl_FragColor = texture2D(sim, vec2(0.0)); }"),
+				"sim.frag", lines("#pragma se pass size=4x2",
+						"#pragma se output keep=yes",
+						"#pragma se input self frame=previous",
+						"uniform sampler2D self;", "uniform vec2 touch;",
+						"void main() { gl_FragColor = texture2D(self, " +
+								"vec2(0.0)) + touch.xyxy; }"));
+		for (int looks : new int[]{1, 5}) {
+			root = folder.newFolder();
+			start(true, rests);
+			frame();
+			paint(7);
+			for (int i = 1; i <= looks; ++i) {
+				now += 15 * SECOND / looks;
+				leave();
+				assertEquals(looks + " " + i, i * 15 / looks >= 10,
+						stored().length > 0);
+				back();
+				frame();
+				paint(7);
+			}
+			start(true, rests);
+			frame();
+			assertShows(7);
+		}
 	}
 
 	// What the pause read for a lost context is what is written.
@@ -315,17 +349,26 @@ public class WallpaperWorldTest extends StateFixture {
 			public ProjectPath path() {
 				return ProjectPath.of("main.frag");
 			}
-		}, !writes));
+
+			@Override
+			public boolean writes() {
+				return writes;
+			}
+		}));
 	}
 
 	// A new process: nothing but the storage is left.
 	private void start(boolean writes) throws Exception {
+		start(writes, shader());
+	}
+
+	private void start(boolean writes, Preparation shader) throws Exception {
 		run = new Run(keep(writes));
 		engine = engine();
 		engine.onContextCreated(glesVersion);
 		engine.onSurfaceChanged(8, 4);
 		device.texels.clear();
-		engine.setPlan(shader(), 1f, run, null);
+		engine.setPlan(shader, 1f, run, null);
 		awaitKept(engine);
 	}
 
@@ -354,7 +397,7 @@ public class WallpaperWorldTest extends StateFixture {
 		for (int i = 0; i < 2; ++i) {
 			var done = new CountDownLatch(1);
 			Keep.later(done::countDown);
-			done.await();
+			assertTrue(done.await(30, TimeUnit.SECONDS));
 		}
 	}
 

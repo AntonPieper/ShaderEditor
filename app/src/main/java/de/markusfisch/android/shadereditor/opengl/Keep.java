@@ -347,6 +347,9 @@ public final class Keep {
 	private volatile long ranKept = -1;
 	private volatile long ran;
 	private volatile long size;
+	// GL thread. How long a copy was in sight since the last look, also at
+	// rest, where no runtime goes by.
+	private long seen;
 	// The picture of the last look that writes; on DISK only.
 	@Nullable
 	private Shot shot;
@@ -701,15 +704,17 @@ public final class Keep {
 		return storage.isCopy() ? ran : nanos;
 	}
 
-	// GL thread, out of sight after nanos of runtime: whether to look at it.
+	// GL thread, out of sight after nanos more: whether to look at it.
 	boolean isDue(long nanos) {
-		return !storage.isCopy() || nanos - ran >= APART_NS +
+		seen += nanos;
+		return !storage.isCopy() || seen >= APART_NS +
 				(size >> 20) * APART_A_MEGABYTE_NS;
 	}
 
 	// GL thread, before a look at what was drawn at nanos of runtime.
 	void ranTo(long nanos) {
 		ran = nanos;
+		seen = 0;
 	}
 
 	// Changes when another state runs: what was drawn until then is of the

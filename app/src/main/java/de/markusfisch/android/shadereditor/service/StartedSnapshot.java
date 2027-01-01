@@ -22,7 +22,7 @@ public final class StartedSnapshot implements Keep.Holder {
 	private volatile WallpaperSnapshots.Snapshot snapshot;
 
 	private StartedSnapshot(@NonNull WallpaperSnapshots.Snapshot first,
-			boolean writes) {
+			@Nullable WallpaperSnapshotLoader.Host host) {
 		snapshot = first;
 		keep = new Keep(KeptStorage.ofCopy(new KeptStorage.Shader() {
 			@NonNull
@@ -36,17 +36,26 @@ public final class StartedSnapshot implements Keep.Holder {
 			public ProjectPath path() {
 				return snapshot.entry();
 			}
-		}, !writes));
+
+			@Override
+			public boolean writes() {
+				return host != null && host.keeps();
+			}
+		}));
 	}
 
-	/** Null where the shader, whose build is preparation, keeps nothing. */
+	/**
+	 * Null where the shader, whose build is preparation, keeps nothing. host:
+	 * says whether it is written back, or null for never.
+	 */
 	@Nullable
 	public static StartedSnapshot of(
 			@NonNull WallpaperSnapshots.Snapshot snapshot,
-			@NonNull Preparation preparation, boolean writes) {
+			@NonNull Preparation preparation,
+			@Nullable WallpaperSnapshotLoader.Host host) {
 		for (var pass : preparation.plan().passes()) {
 			if (pass.keep() != null) {
-				return new StartedSnapshot(snapshot, writes);
+				return new StartedSnapshot(snapshot, host);
 			}
 		}
 		return null;

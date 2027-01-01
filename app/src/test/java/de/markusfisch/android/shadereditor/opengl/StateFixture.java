@@ -17,6 +17,7 @@ import androidx.lifecycle.LifecycleOwner;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
@@ -176,9 +177,13 @@ abstract class StateFixture {
 				ready.countDown();
 			}
 		});
-		engine.drawFrame();
-		over.countDown();
-		ready.await();
+		try {
+			engine.drawFrame();
+		} finally {
+			over.countDown();
+		}
+		assertTrue("nothing was read, or nobody told",
+				ready.await(30, TimeUnit.SECONDS));
 		engine.setRenderRequester(null);
 	}
 

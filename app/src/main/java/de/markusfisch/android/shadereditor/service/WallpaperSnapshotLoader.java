@@ -57,7 +57,8 @@ final class WallpaperSnapshotLoader {
 			return snapshots(filesDir).reject(snapshot);
 		}
 
-		// Whether what the shader keeps is written back to the snapshot.
+		// Any thread, asked anew each time. Whether what the shader keeps is
+		// written back to the snapshot.
 		default boolean keeps() {
 			return false;
 		}
@@ -240,7 +241,7 @@ final class WallpaperSnapshotLoader {
 			return;
 		}
 		Keep.Holder started = StartedSnapshot.of(snapshot, preparation,
-				host.keeps());
+				host);
 		picture = started != null ? started : ShaderView.ONE_PICTURE;
 		view.setPlan(preparation, snapshot.quality(), picture, runtimeNanos);
 	}
