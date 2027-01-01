@@ -13,6 +13,7 @@
 	<item name="name_definition" type="id" />
 	<item name="name_value" type="id" />
 	<item name="name_uses" type="id" />
+	<item name="name_remove" type="id" />
 	<item name="name_rename" type="id" />
 	<item name="way_back" type="id" />
 	<!-- The code view's accessibility action that opens the file the caret's
