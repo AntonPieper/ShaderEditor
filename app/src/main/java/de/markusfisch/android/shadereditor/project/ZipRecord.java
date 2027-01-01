@@ -130,15 +130,17 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		}
 		all.remove(file);
 		all.add(0, file);
-		// Without one of them more is asked. The first stays, and the last
-		// two it received: an Undo needs the one before.
+		// Without one of them more is asked. The first stays, the last two
+		// it received, for an Undo, and the last it was shared as.
 		List<File> old = new ArrayList<>();
 		int received = 0;
+		int sent = 0;
 		long bytes = 0;
 		for (File one : all) {
 			bytes += one.length();
-			if ((one.getName().endsWith(SHARED) || ++received > 2) &&
-					one != file && one != all.get(all.size() - 1)) {
+			if ((one.getName().endsWith(SHARED) ? ++sent > 1
+					: ++received > 2) && one != file &&
+					one != all.get(all.size() - 1)) {
 				old.add(one);
 			}
 		}
@@ -172,9 +174,8 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 
 	/**
 	 * The ids a ZIP called zip gets that folder is shared as and that holds
-	 * files: those it had if nothing changed since the last one. None is of
-	 * a ZIP that held a file which is in the folder and not in files: for
-	 * whoever has that file it would look deleted here.
+	 * files: those it had if nothing changed since. None is of a ZIP with a
+	 * file that is here and not in files: it would look deleted here.
 	 */
 	static List<String> ids(File state, ProjectPath folder, String zip,
 			Map<String, String> files, ProjectFiles walk)
@@ -343,12 +344,10 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 
 	/**
 	 * The record of the folder of files, whose facts are in store, that this
-	 * ZIP is of, or null. Of several that of this very ZIP, then the one it
-	 * names first, whatever it is called, then one with the same files, then
-	 * the latest, then the one unpacked last. Where it names none and none
-	 * has the same files, one without files: whatever differs is the user's
-	 * to decide. A ZIP that says nothing of itself is of the last its folder
-	 * received.
+	 * ZIP is of, or null. It is of this very ZIP, or the one it names first,
+	 * or has the same files, or is the latest; without files where whatever
+	 * differs is the user's to decide. Where this says nothing of itself or
+	 * nobody wrote in the folder it is the last that one received.
 	 */
 	ZipRecord find(PictureStore store, ProjectFiles files)
 			throws IOException {
@@ -372,9 +371,32 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 			all = shared;
 		}
 		ZipRecord best = nearest(all, store, files);
-		return best == null || best.isNamed(ids) || age(best) == Age.SAME
+		ZipRecord only = best == null ? null
+				: best.untouched(store.folder(), files);
+		return only != null ? only : best == null || best.isNamed(ids) || age(best) == Age.SAME
 				? best : new ZipRecord(best.folder, best.zip, best.newest,
 				best.unpacked, Map.of(), Map.of(), List.of());
+	}
+
+	// The last of its folder, where that was never shared and has the files
+	// of it as they came: no word in there is the user's. Else null.
+	private ZipRecord untouched(File state, ProjectFiles walk)
+			throws IOException {
+		ZipRecord last = this;
+		for (File one : of(state, folder)) {
+			ZipRecord next = read(one);
+			if (next == null || one.getName().endsWith(SHARED)) {
+				return null;
+			}
+			last = next.unpacked > last.unpacked ? next.in(folder) : last;
+		}
+		for (String file : last.files.keySet()) {
+			if (!last.files.get(file).equals(walk.digest(
+					LibraryUpdate.below(folder, file)))) {
+				return null;
+			}
+		}
+		return last;
 	}
 
 	private ZipRecord nearest(List<File> records, PictureStore store,

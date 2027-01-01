@@ -168,18 +168,17 @@ final class LibraryImport {
 				}
 				ProjectPath path = names.file(name);
 				if (name.equals(LibraryArchive.FACTS)) {
-					byte[] text = text(zip);
-					if (text == null) {
-						throw new Refused(Said.of(Said.Kind.PART_TOO_LARGE,
-								LibraryArchive.FACTS));
-					}
-					facts = LibraryArchive.facts(text);
+					facts = LibraryArchive.facts(text(zip));
 				} else if (path == null) {
 					++hidden;
 					if (ZipOrigin.isFile(name)) {
-						byte[] text = text(zip);
-						ZipOrigin one = text == null ? null
-								: ZipOrigin.of(name, text);
+						ZipOrigin one = null;
+						try {
+							one = ZipOrigin.of(name, text(zip));
+						} catch (Refused e) {
+							// Too large: as any hidden file.
+							copy(zip, null);
+						}
 						// That of the outermost folder.
 						from = one == null || from != null && from.top()
 								.length() < one.top().length() ? from : one;
@@ -259,15 +258,15 @@ final class LibraryImport {
 		}
 	}
 
-	// A text file of the app's, or null: it is small or not the app's.
-	private byte[] text(InputStream in) throws IOException, Refused {
+	// The text file, which is small or not the app's.
+	private static byte[] text(InputStream in) throws IOException, Refused {
 		ByteArrayOutputStream text = new ByteArrayOutputStream();
 		byte[] bytes = new byte[8192];
 		for (int n; (n = in.read(bytes)) > -1; ) {
 			text.write(bytes, 0, n);
 			if (text.size() > LibraryArchive.FACTS_BYTES) {
-				copy(in, null);
-				return null;
+				throw new Refused(Said.of(Said.Kind.PART_TOO_LARGE,
+						LibraryArchive.FACTS));
 			}
 		}
 		return text.toByteArray();

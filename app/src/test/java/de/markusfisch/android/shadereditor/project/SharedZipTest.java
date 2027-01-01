@@ -511,6 +511,80 @@ public class SharedZipTest {
 		assertEquals(1, records());
 	}
 
+	// An author who works on a computer and packs again and again: each has
+	// the ids of a ZIP nobody here had.
+	@Test
+	public void oneChangedByHandAgainAndAgainAsksNothingWhereNobodyWrote()
+			throws Exception {
+		from = "0123456789abcdef".repeat(2);
+		assertEquals(path("Walk 2"), unpack(answer("Walk", Map.of())));
+		Library.remove(new File(library.folder(), "Walk"));
+		write("Walk 2/notes.txt", "mine beside\n");
+		for (String one : new String[]{"2.0", "3.0", "4.0"}) {
+			Unzip next = answer("Walk", Map.of("Walk/main.frag",
+					change("one", one)));
+			ZipFound found = find(next);
+			assertEquals(Map.of("main.frag", State.CHANGES, "notes.txt",
+					State.KEPT), found.update().files());
+			assertTrue(found.clashes().isEmpty());
+			update(next, found);
+			assertTrue(find(next).same());
+		}
+		assertEquals(change("one", "4.0"), text("Walk 2/main.frag"));
+		// Once a word of the user's is in there, all that differs is asked.
+		write("Walk 2/main.frag", change("one", "4.0").replace("5.0", "6.0"));
+		Unzip next = answer("Walk", Map.of("Walk/main.frag",
+				change("one", "4.5")));
+		assertEquals("main.frag", find(next).open().file());
+	}
+
+	// The same of a ZIP that is known here: what both came from is the base.
+	@Test
+	public void oneChangedByHandMergesWithTheUsersWhereItsFirstIsKnown()
+			throws Exception {
+		File first = pack("Walk", "Walk");
+		library = new Library(temp.newFolder(), temp.newFolder());
+		assertEquals(path("Walk"), unpack(read(first)));
+		Unzip next = answer("Walk", Map.of("Walk/main.frag",
+				change("one", "2.0")));
+		update(next, find(next));
+		next = answer("Walk", Map.of("Walk/main.frag", change("one", "3.0")));
+		// Untouched: no conflict, though both changed the line.
+		assertEquals(Map.of("main.frag", State.CHANGES),
+				find(next).update().files());
+		assertTrue(find(next).clashes().isEmpty());
+		update(next, find(next));
+		write("Walk/main.frag", change("one", "3.0").replace("5.0", "6.0"));
+		ZipFound found = find(answer("Walk", Map.of("Walk/main.frag",
+				change("one", "3.0").replace("three = 3.0", "three = 3.5"))));
+		assertEquals(Map.of("main.frag", State.MERGED),
+				found.update().files());
+		assertTrue(found.clashes().isEmpty());
+		// What came with the last one counts as the user's now.
+		assertEquals("main.frag", find(answer("Walk", Map.of(
+				"Walk/main.frag", change("one", "4.0")))).open().file());
+	}
+
+	// The user's word went out and came back in what was received.
+	@Test
+	public void whereItWasSharedTheLastReceivedIsNotTheBase()
+			throws Exception {
+		write("Walk/main.frag", change("one", "9.0"));
+		share("Walk");
+		for (int i = 0; i < 9; ++i) {
+			Unzip next = answer("Walk", Map.of("Walk/main.frag",
+					change("one", "9.0").replace("5.0", "5." + i)));
+			ZipFound found = find(next);
+			if (!found.same()) {
+				write("Walk/main.frag", change("one", "9.0"));
+				update(next, find(next));
+			}
+		}
+		from = "0123456789abcdef".repeat(2);
+		assertEquals("main.frag", find(answer("Walk", Map.of(
+				"Walk/main.frag", change("two", "7.0")))).open().file());
+	}
+
 	// As any hidden file, and then it says nothing.
 	@Test
 	public void aLargeFileOfIdsIsSkipped() throws Exception {
@@ -535,17 +609,18 @@ public class SharedZipTest {
 		assertTrue(find(zip).same());
 	}
 
-	// Both have the file of the one they were made from, and its id.
+	// Two friends change what was shared by hand: both have its file and id.
 	@Test
 	public void twoChangedByHandFromOneAreNotOfEachOther() throws Exception {
-		from = "0123456789abcdef".repeat(2);
-		assertEquals(path("Walk 2"), unpack(answer("Walk", Map.of(
-				"Walk/main.frag", change("one", "9.0")))));
-		write("Walk/main.frag", "void main() {}\n");
-		ZipFound found = find(answer("Walk", Map.of("Walk/main.frag",
-				change("five", "6.0"))));
-		assertEquals(path("Walk 2"), found.folder());
-		assertEquals("main.frag", found.open().file());
+		share("Walk");
+		Unzip one = answer("Walk", Map.of("Walk/main.frag",
+				change("one", "9.0")));
+		update(one, find(one));
+		assertEquals(Map.of("main.frag", State.MERGED, "notes.txt",
+				State.KEPT), find(answer("Walk", Map.of("Walk/main.frag",
+				change("five", "6.0")))).update().files());
+		assertEquals("main.frag", find(answer("Walk", Map.of(
+				"Walk/main.frag", change("one", "8.0")))).open().file());
 	}
 
 	// The friend's answer to the second, whose record went: the first held a
