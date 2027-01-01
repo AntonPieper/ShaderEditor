@@ -12,6 +12,8 @@
 		chooses that place, and never for the time the app is closed: a
 		wallpaper has it as long as it shows. -->
 	<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+	<uses-feature android:name="android.hardware.location"
+		android:required="false"/>
 
 	<!-- Android 17: for Git to a server in the local network. Asked for only
 		when an address is one there. -->

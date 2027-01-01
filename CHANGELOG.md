@@ -2,6 +2,7 @@
 
 ## Unreleased
 * Let the colours of the phone follow the wallpaper's shader (Android 8.1 and newer)
+* Offer the app on Google Play to devices without a back camera, a microphone or a touchscreen
 * Hide the extra keys beside a hardware keyboard, too, if "Auto hide extra keys" is on
 
 ## 2.37.0
