@@ -44,6 +44,12 @@
 
 	<!-- PreferencesFragment -->
 	<string name="wallpaper">Шпалери</string>
+	<string name="ran_now">Як шпалери</string>
+	<string name="ran_before">Востаннє як шпалери</string>
+	<string name="ran_at_most">%1$s (не більше\u00a0%2$d)</string>
+	<string name="ran_in_sight">на видноті %s</string>
+	<string name="ran_hours">%d\u00a0год</string>
+	<string name="ran_minutes">%d\u00a0хв</string>
 	<string name="save_battery">Економія батареї</string>
 	<string name="save_battery_summary">Зупинити при низькому заряді або економії батареї</string>
 	<string name="screensaver">Заставка</string>
@@ -850,6 +856,8 @@
 	<string name="docs_previous_kind">Яку картинку читає вхід</string>
 	<string name="docs_previous">Попередня картинка в найменшому повторенні, спільному для файлу, що читає, і названого: для самого файлу — запуск, для файлу з того самого циклу — хід, для будь-якого іншого — кадр.</string>
 	<string name="a11y_rename_name">Перейменувати %1$s</string>
+	<string name="a11y_remove_name">Прибрати %1$s</string>
+	<string name="a11y_unused">%1$s, не використовується</string>
 	<string name="a11y_and">%1$s і %2$s</string>
 	<string name="docs_builtin_uniform">Вбудований uniform</string>
 	<string name="docs_not_declared">У цьому файлі ще не оголошено, тож шейдер не може це читати.</string>
@@ -911,7 +919,9 @@
 	<string name="fix_create">Створити</string>
 	<string name="fix_insert_semicolon">Вставити \';\'</string>
 	<string name="fix_convert_shadertoy">Перетворити з Shadertoy</string>
+	<string name="fix_convert_twigl">Перетворити з twigl</string>
 	<string name="fix_add_precision">Додати precision</string>
+	<string name="fix_add_precision_int">Додати precision highp int</string>
 	<string name="file_not_in_folder">Не в цій папці</string>
 	<string name="rename_also">Змінити також: %1$s</string>
 	<string name="rename_undone">Повернуто назву %1$s</string>
@@ -1167,7 +1177,6 @@
 	<string name="nav_delete_changed">Змінені й видаляються в теперішньому вигляді, з усім, що там записано: %s</string>
 	<string name="conflict_others">Збережений файл змінено, а тут є незбережений текст: %s</string>
 	<string name="nav_changed_outside">змінено</string>
-	<string name="find_or_go_to">Знайти або до рядка</string>
 	<string name="find">Знайти</string>
 	<string name="find_hint">Знайти</string>
 	<string name="find_close">Закрити пошук</string>
@@ -1182,8 +1191,21 @@
 	<string name="replace_all_short">Усі</string>
 	<string name="a11y_replace_all">Замінити всі</string>
 	<string name="go_to">Перейти</string>
+	<string name="fold_all">Згорнути все</string>
+	<string name="unfold_all">Розгорнути все</string>
+	<string name="fold">Згорнути</string>
+	<string name="unfold">Розгорнути</string>
+	<plurals name="a11y_folded">
+		<item quantity="one">згорнуто, %1$d рядок</item>
+		<item quantity="few">згорнуто, %1$d рядки</item>
+		<item quantity="many">згорнуто, %1$d рядків</item>
+		<item quantity="other">згорнуто, %1$d рядка</item>
+	</plurals>
 	<string name="go_to_hint">Назва або рядок</string>
 	<string name="go_to_line_row">Рядок %1$d</string>
+	<string name="go_to_functions">Функції</string>
+	<string name="go_to_values">Значення</string>
+	<string name="go_to_types">Типи</string>
 	<string name="back_to_line">Ряд. %1$d</string>
 	<string name="a11y_back_to_line">Назад до рядка %1$d</string>
 	<string name="a11y_landed">Рядок %1$d: %2$s</string>
@@ -1226,6 +1248,8 @@
 	<string name="uses_guess">%1$s, якщо пристрій не вирішить #if інакше</string>
 	<string name="uses_or_built_in">%1$s або вбудоване</string>
 	<string name="uses_untold">Не зрозуміти, що тут означає %1$s</string>
+	<string name="unused_name">%1$s з %2$s ніде не використовується</string>
+	<string name="unused_removed">%1$s прибрано</string>
 	<string name="uses_unbuilt">Що означають ці місця, стане ясно, коли файли шейдера складуться.</string>
 	<string name="a11y_use_meaning">%1$s. %2$s</string>
 	<string name="rename_not_compiled">Нічого не позначено: %1$s (%2$s) не компілюється.</string>
@@ -1600,6 +1624,8 @@
 	<string name="said_missing_semicolon">Після «%1$s» бракує «;»</string>
 	<string name="said_shadertoy_form">Це код для Shadertoy: тут є mainImage, але немає main</string>
 	<string name="said_shadertoy_pass">Це код для Shadertoy: у цьому проході є mainImage, але немає main</string>
+	<string name="said_twigl_form">Це коротка форма twigl: щоб вона працювала, її треба перетворити</string>
+	<string name="said_twigl_sound">Це коротка форма twigl: щоб вона працювала, її треба перетворити; її звук s не переноситься і дорівнює 0</string>
 	<string name="said_camera_permission">Застосунок не має доступу до камери</string>
 	<string name="said_camera_ask">Застосунок не має доступу до камери; запустіть цей шейдер один раз у застосунку, щоб дозволити доступ</string>
 	<string name="said_no_camera">Тут камера недоступна</string>
@@ -1923,7 +1949,7 @@
 	<string name="said_toy_no_channel">У %1$s є вхід без каналу від 0 до 3, його пропущено.</string>
 	<string name="said_toy_cubemap_tab">Вкладка %1$s малює кубічну карту, застосунок цього не вміє. Код збережено в %2$s і не виконується.</string>
 	<string name="said_toy_volume_tab">Вкладка %1$s малює об’ємну текстуру, застосунок цього не вміє. Код збережено в %2$s і не виконується.</string>
-	<string name="said_toy_sound_tab">Вкладка %1$s створює звук, застосунок цього не робить. Код збережено в %2$s і не виконується.</string>
+	<string name="said_toy_sound_tab">Вкладка %1$s створює звук, імпорт його не переносить. Код збережено в %2$s і не виконується.</string>
 	<string name="said_toy_other_tab">Вкладка %1$s невідомого імпорту типу. Код збережено в %2$s і не виконується.</string>
 	<string name="said_toy_own_main">У %1$s є власний main, тому його залишено як є, без входів ShaderToy.</string>
 	<string name="said_toy_texture">%1$s читав текстуру ShaderToy%2$s, якої немає в шейдері. Читається чорний, доки ви не прикріпите зображення; як — сказано у файлі.</string>
@@ -1932,8 +1958,8 @@
 	<string name="said_toy_volume">%1$s читав об’ємну текстуру ShaderToy%2$s, застосунок не може її завантажити. Читається чорний.</string>
 	<string name="said_toy_keyboard">%1$s читав клавіатуру, якої в застосунку немає. Читається чорний: жодна клавіша не натиснута.</string>
 	<string name="said_toy_webcam">%1$s читав вебкамеру; камеру застосунку імпорт до нього не під’єднує. Читається чорний.</string>
-	<string name="said_toy_mic">%1$s читав мікрофон, застосунок не перетворює його на зображення. Читається чорний.</string>
-	<string name="said_toy_music">%1$s читав музику%2$s, застосунок не перетворює її на зображення. Читається чорний.</string>
+	<string name="said_toy_mic">%1$s читав мікрофон. Мікрофон застосунку імпорт не під’єднує. Читається чорний.</string>
+	<string name="said_toy_music">%1$s читав музику%2$s, якої немає в шейдері. Читається чорний.</string>
 	<string name="said_toy_video">%1$s читав відео%2$s, застосунок його не відтворює. Читається чорний.</string>
 	<string name="said_toy_buffer">%1$s читав буфер, якого в цьому шейдері немає. Читається чорний.</string>
 	<string name="said_toy_kind">%1$s читав щось типу \"%2$s\", імпорту він невідомий. Читається чорний.</string>
@@ -1948,7 +1974,9 @@
 	<string name="said_no_compute">У застосунку немає обчислювальних шейдерів, image-змінних і буферів зберігання</string>
 	<string name="said_no_multisample">У застосунку немає мультисемпл-текстур</string>
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s не число; період становить 3 секунди</string>
-	<string name="said_frame_highp">frame рахує запуски цього проходу, по %1$s у кожному кадрі, і без highp може бути 16-бітним і переповнитися через %2$s с; оголосіть uniform highp int frame;</string>
+	<string name="said_long_highp">%1$s перевищує 32767 і без highp може переповнитися на телефоні</string>
+	<string name="said_narrow_highp">%1$s тут потребує понад 16 біт, а без highp на телефоні їх може бути лише 16; оголосіть із highp</string>
+	<string name="said_frame_highp">frame рахує запуски цього проходу, по %1$s у кожному кадрі, і без highp може переповнитися через %2$s с</string>
 	<string name="said_whole_backbuffer">Цей прохід малює цілі числа, напишіть: uniform highp usampler2D backbuffer;</string>
 	<string name="said_plain_backbuffer">Цей прохід не малює цілі числа, напишіть: uniform sampler2D backbuffer;</string>
 	<string name="said_output_location">%1$s стоїть на location %2$s, а найбільша кількість виходів за прохід на цьому пристрої: %3$s (location від 0 до %4$s)</string>
@@ -2147,6 +2175,7 @@
 	<string name="said_one_loop_line">Лише один #pragma se loop на файл, файл входить в один цикл; об’єднайте з тим, що в рядку %1$s</string>
 	<string name="said_format_tried_half">format=%1$s потребує пристрою, що малює в half-float-текстури, а цей не може: він заявляє %2$s, але малювання в таку текстуру не вдалося; використовуйте format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s потребує пристрою, що малює в текстури 32-bit float, а цей не може: він заявляє %2$s, але малювання в таку текстуру не вдалося; використовуйте format=%3$s</string>
+	<string name="said_endless_loop">Цикл нескінченний, тому нічого не запускається: умова має стати хибною, або потрібен break</string>
 	<string name="said_no_entry_point">не визначає %1$s і тому не може працювати</string>
 	<string name="said_no_pass_size">%1$s не визначає %2$s, тож це не прохід і розміру в нього немає</string>
 	<string name="said_link_sized">%1$s:%2$s бере розмір %3$s</string>
@@ -2174,7 +2203,7 @@
 	<string name="said_world_follows_screen">world= потребує розміру, однакового на будь-якому екрані, наприклад size=768x1408</string>
 	<string name="said_world_small">world=%1$s менше за цей прохід, розмір якого %2$s</string>
 	<string name="said_world_large">world=%1$s завеликий, сторона не більша за %2$s пікселів</string>
-	<string name="said_world_highp">Світ цього шейдера завдовжки %2$s пікселів, а %1$s без highp може бути 16-бітним і закінчуватися на 32767; оголосіть uniform highp ivec2 %1$s;</string>
+	<string name="said_world_highp">Світ цього шейдера завдовжки %2$s пікселів, а %1$s без highp може закінчуватися на 32767</string>
 	<string name="said_world_twice">%1$s уже задає world= у рядку %2$s, а шейдер має один світ</string>
 	<string name="said_world_unread">%1$s задає world=, але цей файл ніхто не читає, тому він не малюється, і цей прохід не входить до його світу: додайте його як input у прохід, що малюється</string>
 	<string name="said_world_step">Вікно зсувалося б одразу на %1$s пікс., щоб цей прохід зсувався на цілі, а межа 32: напишіть масштаб на зразок 0.5, 0.25 або 0.125</string>

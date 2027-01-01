@@ -134,6 +134,7 @@ public final class UsesSheet {
 	private static final float MAX_HEIGHT = .9f;
 	private static final char ELLIPSIS = '…';
 
+	private boolean unused;
 	private final BottomSheetDialog dialog;
 	private final View view;
 	private final Adapter adapter;
@@ -324,6 +325,11 @@ public final class UsesSheet {
 		countTicked();
 	}
 
+	/** The name it is shown for is used nowhere, which it says. */
+	public void setUnused(boolean unused) {
+		this.unused = unused;
+	}
+
 	/** Return a view inside the sheet, to show a message over it. */
 	@NonNull
 	public View getView() {
@@ -381,6 +387,11 @@ public final class UsesSheet {
 						files.size()));
 		((TextView) view.findViewById(R.id.uses_count)).setText(counted);
 		List<String> notes = new ArrayList<>();
+		if (unused) {
+			notes.add(context.getString(R.string.unused_name, content.word(),
+					content.shown().substring(
+							content.shown().lastIndexOf('/') + 1)));
+		}
 		if (content.glued()) {
 			notes.add(context.getString(R.string.uses_glued));
 		}

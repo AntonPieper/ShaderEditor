@@ -15,6 +15,7 @@ import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
  * A running shader prepared for rendering. Rendering takes the plan, the
@@ -160,11 +161,41 @@ public record Preparation(
 				diagnostics.add(missing);
 			}
 		}
+		if (!hasErrors(diagnostics)) {
+			for (PassGraph.Node node : graph.all()) {
+				addEndlessLoops(node.source, diagnostics);
+				addEndlessLoops(node.vertex, diagnostics);
+			}
+		}
 		RenderPlan plan = hasErrors(diagnostics)
 				? null
 				: plan(graph, diagnostics);
 		return new Preparation(plan, diagnostics, uses, captured.contents(),
 				captured.contents(), roles(graph), false);
+	}
+
+	// No driver gets a loop that never ends: it can take the device down.
+	private static void addEndlessLoops(PassSource source,
+			List<ProjectDiagnostic> diagnostics) {
+		String code = source == null ? "" : String.join("\n", source.code());
+		if (Word.find(code, "for", 0) < 0 && Word.find(code, "while", 0) < 0) {
+			return;
+		}
+		CompiledSource compiled = CompiledSource.of(source.lines(),
+				source.head(), source.sourceMap());
+		String text = compiled.text();
+		for (int start : Room.orElse(() -> ShaderTree.read(text).endlessLoops(),
+				List.<Integer>of())) {
+			SourceLocation at = compiled.sourceMap().locate(
+					text.substring(0, start).split("\n", -1).length);
+			ProjectDiagnostic error = new ProjectDiagnostic(
+					ProjectDiagnostic.Severity.ERROR,
+					Said.of(Said.Kind.ENDLESS_LOOP), at.file(), at.line());
+			// Passes may share the file it is in.
+			if (!diagnostics.contains(error)) {
+				diagnostics.add(error);
+			}
+		}
 	}
 
 	/**

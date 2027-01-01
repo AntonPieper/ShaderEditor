@@ -75,8 +75,15 @@ public final class AccessibleText {
 	}
 
 	public static Window reading(Text text, int start, int end) {
-		int first = Math.max(0, text.lineOf(start) - 1);
-		int last = Math.min(text.lineCount() - 1, text.lineOf(end) + 1);
+		return reading(text, start, end, text.lineOf(start) - 1,
+				text.lineOf(end) + 1);
+	}
+
+	// first and last are the lines beside the selection that show.
+	public static Window reading(Text text, int start, int end, int first,
+			int last) {
+		first = Math.max(0, first);
+		last = Math.min(text.lineCount() - 1, last);
 		int from = text.lineStart(first);
 		int to = text.lineStart(last) + text.line(last).length();
 		return to - from > MAX_CHARS

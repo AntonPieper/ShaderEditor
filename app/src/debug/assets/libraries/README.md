@@ -1,5 +1,6 @@
 # Libraries
 
+- [buttons](buttons/) Buttons of your own on the picture: tapped, held, and which fingers are free. TalkBack cannot press them.
 - [color](color/) Colours from one number, for gradients and palettes.
 - [digits](digits/) Write numbers on the picture, thin or bold, at any size.
 - [drag](drag/) A value to drag with a finger; it stays where you leave it.

@@ -50,6 +50,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.PassesSheet;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35}, qualifiers = "w360dp-h640dp-xhdpi")
@@ -105,6 +106,93 @@ public class MergeWithStoredTest {
 		click(R.id.merge_bar_next);
 		Screens.until("it is saved", () -> !shown(R.id.merge_bar));
 		assertEquals(mine.replace(code, "// theirs\n" + code), read());
+	}
+
+	// Merge stands above the code, beside what lies over it.
+	@Test
+	public void mergedUnderThePassesSheetTheConflictIsSeen() {
+		passes().toggle();
+		settle();
+		assertTrue(passes().isOpen());
+		merge();
+		assertFalse(passes().isOpen());
+		assertBarIsReached();
+	}
+
+	@Test
+	public void mergedUnderAdjustTheConflictIsSeen() {
+		adjust();
+		merge();
+		assertFalse(shown(R.id.control_panel));
+		assertBarIsReached();
+	}
+
+	// The tap is heard only after the finger is up, and the shader may have
+	// lost its controls by then. The panel opened empty: nothing closed it,
+	// and the code and the bar stayed away.
+	@Test
+	public void aTapOnAdjustThatComesTooLateHidesNoConflict() {
+		awaitAdjust();
+		document().replace(0, document().text().length(),
+				Text.of("void main() {}\n"));
+		Screens.untilOnClock("nothing to adjust", () -> !offersAdjust());
+		click(R.id.bar_adjust);
+		assertFalse(shown(R.id.control_panel));
+		assertTrue(code().isShown());
+		merge();
+		assertBarIsReached();
+	}
+
+	// Both take the place at the foot, so the bar waits until they close.
+	@Test
+	public void theBarGoesForThePassesSheetAndForAdjustAndComesBack() {
+		// The text with both in it does not build.
+		awaitAdjust();
+		merge();
+		String merged = document().text().toString();
+		passes().toggle();
+		settle();
+		assertFalse(view(R.id.merge_bar).isShown());
+		passes().toggle();
+		settle();
+		assertBarIsReached();
+		adjust();
+		assertFalse(view(R.id.merge_bar).isShown());
+		ReflectionHelpers.callInstanceMethod(library(), "closeAdjust");
+		settle();
+		assertBarIsReached();
+		assertEquals(merged, document().text().toString());
+	}
+
+	private void assertBarIsReached() {
+		Screens.until("the bar is back", () ->
+				view(R.id.merge_bar).isShown() && code().isShown());
+		assertEquals("Conflict 1 of 1", text(R.id.merge_bar_state));
+		assertTrue(view(R.id.merge_bar_yours).isShown());
+	}
+
+	private Object library() {
+		return ReflectionHelpers.getField(screen.get(), "screen");
+	}
+
+	private PassesSheet passes() {
+		return ReflectionHelpers.getField(library(), "passes");
+	}
+
+	private boolean offersAdjust() {
+		return view(R.id.bar_adjust).getVisibility() == View.VISIBLE;
+	}
+
+	// A build says what there is to adjust. Typing may have ended the first,
+	// and the next waits for the clock.
+	private void awaitAdjust() {
+		Screens.untilOnClock("Adjust is offered", this::offersAdjust);
+	}
+
+	private void adjust() {
+		awaitAdjust();
+		click(R.id.bar_adjust);
+		assertTrue(shown(R.id.control_panel));
 	}
 
 	@Test

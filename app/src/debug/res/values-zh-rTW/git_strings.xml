@@ -24,11 +24,14 @@
 	<string name="git_no_repository_key">%s 在此網址上沒有此金鑰可用的存放區</string>
 	<string name="git_use_key">使用金鑰</string>
 	<string name="git_key_title">SSH 金鑰</string>
-	<string name="git_key_add">請在 %2$s 上將此金鑰新增為 %1$s 的部署金鑰。它無法開啟其他存放區。</string>
-	<string name="git_key_write">如需推送，請在那裡允許寫入權限。</string>
-	<string name="git_key_write_now">如果之後要推送，請現在就勾選寫入權限：之後 GitHub 無法變更。</string>
-	<string name="git_key_spoken">本機用於存放區 %s 的金鑰</string>
+	<string name="git_key_add">請將此金鑰新增到你在 %s 上的帳戶，只需一次。之後此應用程式可以讀取和變更你在那裡的所有存放區。</string>
+	<string name="git_key_add_server">請將此金鑰新增到你在 %s 上的帳戶，只需一次；如果是自己的伺服器，請新增到檔案 ~/.ssh/authorized_keys。之後此應用程式可以在那裡執行該帳戶有權進行的一切操作。</string>
+	<string name="git_key_spoken">本裝置的金鑰</string>
+	<string name="git_key_device">本裝置</string>
+	<string name="git_key_store_silent">Android 金鑰儲存庫沒有回應</string>
+	<string name="git_key_store_retry">Android 金鑰儲存庫沒有回應。請重試；如果仍然如此，請在設定的「Git 登入」中刪除 SSH 金鑰</string>
 	<string name="git_key_unknown">%s 不認得此金鑰</string>
+	<string name="git_key_replaced">先前顯示的金鑰已刪除。請複製並新增此金鑰</string>
 	<string name="git_key_copy">複製金鑰</string>
 	<string name="git_key_copied">已複製</string>
 	<string name="git_key_open">開啟 %s 上的頁面</string>
@@ -98,9 +101,6 @@
 	<string name="git_behind">%s 上有較新的提交</string>
 	<string name="git_parted">%s 和本機都有新的提交。你的提交保留在本機。</string>
 	<string name="git_pushed_branch">已推送：%s</string>
-	<string name="git_key_write_push">推送需要寫入權限：請在那裡允許。</string>
-	<string name="git_key_read_only">%s 不允許使用此金鑰推送</string>
-	<string name="git_key_write_again">此金鑰需要寫入權限。如果那裡已有此金鑰但沒有該權限，請將其刪除後重新新增。</string>
 	<plurals name="git_pushed">
 		<item quantity="other">已推送：%d 個提交</item>
 	</plurals>
@@ -230,7 +230,6 @@
 	<string name="git_none_at_address">此網址沒有版本庫</string>
 	<string name="git_sign_ins">Git 登入</string>
 	<string name="git_signed_in_to">已登入</string>
-	<string name="git_keys_heading">本裝置的 SSH 金鑰</string>
 	<string name="git_hosts_heading">已知的 SSH 主機</string>
 	<string name="git_token_of">%s 的權杖</string>
 	<string name="git_password_of">%s，密碼或權杖</string>
@@ -240,7 +239,7 @@
 	<string name="git_sign_out_token">權杖將從本裝置刪除。在 %s 上它仍然有效，直到你也在那裡刪除它。\n\n你的儲存庫仍保留在這裡。</string>
 	<string name="git_sign_out_password">密碼或權杖將從本裝置刪除。在 %s 上它仍然有效，直到你在那裡變更或刪除它。\n\n你的儲存庫仍保留在這裡。</string>
 	<string name="git_delete_key_title">刪除金鑰？</string>
-	<string name="git_delete_key_message">%1$s 的金鑰將從本裝置刪除。在 %2$s 上它仍然保留，直到你在那裡移除。之後拉取和推送需要新金鑰。\n\n你的儲存庫仍保留在這裡。</string>
+	<string name="git_delete_key_message">之後透過 SSH 複製、提取和推送需要新金鑰，並需在每個主機上新增。\n\n舊金鑰需由你自己在那裡移除。你的存放區仍保留在這裡。</string>
 	<string name="git_sign_ins_none">尚未儲存任何內容。</string>
 	<string name="git_branches">分支</string>
 	<string name="git_branch_new_more">新增分支…</string>

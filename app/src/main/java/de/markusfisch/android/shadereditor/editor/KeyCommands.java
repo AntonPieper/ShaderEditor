@@ -5,6 +5,7 @@ import android.view.KeyEvent;
 import androidx.core.util.Supplier;
 
 import de.markusfisch.android.shadereditor.editor.Document.Selection;
+import de.markusfisch.android.shadereditor.project.Twigl;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 // What a key does to a document. A key with Ctrl or Meta held types nothing, so
@@ -35,6 +36,7 @@ public final class KeyCommands {
 	private final EditCommands commands;
 	private final Clipboard clipboard;
 	private Supplier<String> template;
+	private boolean twigl;
 
 	public KeyCommands(Document document, EditCommands commands,
 			Clipboard clipboard) {
@@ -196,9 +198,11 @@ public final class KeyCommands {
 				: text;
 	}
 
-	// The text of a new shader, which a pasted shader takes the place of.
-	public void setTemplate(Supplier<String> template) {
+	// The text of a new shader, which a pasted shader takes the place of;
+	// twigl: one in twigl's short form too.
+	public void setTemplate(Supplier<String> template, boolean twigl) {
 		this.template = template;
+		this.twigl = twigl;
 	}
 
 	// False if the document refused it. A text that replacesTemplate() takes
@@ -217,14 +221,16 @@ public final class KeyCommands {
 	}
 
 	// Whether the document is still exactly the template and text defines
-	// main or mainImage.
+	// main or mainImage, or is a shader without either (twigl's).
 	public boolean replacesTemplate(Text text) {
 		String own = template != null ? template.get() : null;
 		if (own == null || document.text().length() != own.length() ||
 				!document.text().toString().equals(own)) {
 			return false;
 		}
-		ShaderTree tree = ShaderTree.read(withoutMark(text).toString());
-		return tree.definesMain() || tree.definesMainImage();
+		String shader = withoutMark(text).toString();
+		ShaderTree tree = ShaderTree.read(shader);
+		return tree.definesMain() || tree.definesMainImage() ||
+				twigl && Twigl.of(shader) != null;
 	}
 }

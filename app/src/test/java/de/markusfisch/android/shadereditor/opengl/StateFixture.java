@@ -15,7 +15,9 @@ import androidx.core.util.Consumer;
 import androidx.lifecycle.LifecycleOwner;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
@@ -78,7 +80,7 @@ abstract class StateFixture {
 	@NonNull
 	Preparation sim(@NonNull String head) {
 		return prepare("main.frag", lines("#pragma se input \"sim.frag\"",
-						"uniform sampler2D sim;", "uniform int frame;",
+						"uniform sampler2D sim;", "uniform highp int frame;",
 						"void main() { gl_FragColor = texture2D(sim, vec2(0.0))" +
 								" * float(frame); }"),
 				"sim.frag", past(head));
@@ -91,7 +93,7 @@ abstract class StateFixture {
 				"uniform vec3 state;",
 				"uniform float startRandom;",
 				"uniform float time;",
-				"uniform int frame;",
+				"uniform highp int frame;",
 				"void main() { gl_FragColor = texture2D(self, vec2(0.0))" +
 						" + vec4(startRandom + time + float(frame)); }");
 	}
@@ -169,6 +171,36 @@ abstract class StateFixture {
 		now += SECOND;
 		engine.onSurfaceChanged(width, height);
 		return engine;
+	}
+
+	// What it kept is read on another thread, which then asks for a frame, as
+	// this one may for other reasons. Held until the frame that asked is
+	// over, so it is always the next one that draws the new build.
+	static void awaitKept(@NonNull ShaderEngine engine)
+			throws Exception {
+		var over = new CountDownLatch(1);
+		var ready = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				over.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		var draws = Thread.currentThread();
+		engine.setRenderRequester(() -> {
+			if (Thread.currentThread() != draws) {
+				ready.countDown();
+			}
+		});
+		try {
+			engine.drawFrame();
+		} finally {
+			over.countDown();
+		}
+		assertTrue("nothing was read, or nobody told",
+				ready.await(30, TimeUnit.SECONDS));
+		engine.setRenderRequester(null);
 	}
 
 	void frames(int count) {

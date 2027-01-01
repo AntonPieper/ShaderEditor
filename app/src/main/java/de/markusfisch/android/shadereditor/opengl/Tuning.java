@@ -7,8 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TreeMap;
 
-import de.markusfisch.android.shadereditor.hardware.InputLog;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
 /**
@@ -64,8 +64,11 @@ public final class Tuning {
 	final Type type;
 	// One number, or the three of a VEC3; another array once it is set.
 	private volatile double[] value;
+	// Guarded by this: who writes it down, and when it was set to what that
+	// was not applied yet.
 	@Nullable
-	private volatile InputLog log;
+	private Played played;
+	private final TreeMap<Long, double[]> late = new TreeMap<>();
 
 	/**
 	 * name is unused by the text; value is the number's own, so the first
@@ -97,26 +100,37 @@ public final class Tuning {
 	}
 
 	/** Any thread. The value the next applyTuning() writes. */
-	public void set(@NonNull double... value) {
+	public synchronized void set(@NonNull double... value) {
 		this.value = value;
-		var log = this.log;
-		if (log != null) {
-			log.add(name, this, log.now(), value);
+		if (played != null) {
+			late.put(played.log.now(), value);
 		}
 	}
 
-	// What was applied last, and from here on each value as it is set.
-	void writeDown(@NonNull InputLog log, @NonNull Tuning applied) {
-		this.log = log;
-		log.begin(name, this, applied.value);
+	// What was applied last, and from here on each value once it is applied,
+	// by when it was set: late as a touch may be, it is in no picture that
+	// was drawn without it (InputLog.seen()).
+	synchronized void writeDown(@NonNull Played played,
+			@NonNull Tuning applied) {
+		this.played = played;
+		played.log.begin(name, played, applied.value);
+		late.put(played.log.now(), value);
 	}
 
-	// With the values of now, whatever is set later.
+	private synchronized Tuning apply() {
+		for (var set : late.entrySet()) {
+			played.log.add(name, played, set.getKey(), set.getValue());
+		}
+		late.clear();
+		return new Tuning(name, type, value);
+	}
+
+	// To be applied: with the values of now, whatever is set later.
 	@NonNull
 	static List<Tuning> copies(@NonNull List<Tuning> tunings) {
 		var copies = new ArrayList<Tuning>();
 		for (var tuning : tunings) {
-			copies.add(new Tuning(tuning.name, tuning.type, tuning.value));
+			copies.add(tuning.apply());
 		}
 		return copies;
 	}

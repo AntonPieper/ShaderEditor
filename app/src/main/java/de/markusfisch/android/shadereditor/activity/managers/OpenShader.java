@@ -262,6 +262,12 @@ public final class OpenShader implements SheetContent.Subject {
 
 	@Nullable
 	@Override
+	public CharSequence howItRan() {
+		return screen.howItRan();
+	}
+
+	@Nullable
+	@Override
 	public Act share() {
 		return offers(OpenItem.Action.SHARE)
 				? new Act(activity.getString(R.string.share_shader),
@@ -369,8 +375,7 @@ public final class OpenShader implements SheetContent.Subject {
 					() -> actions.overCode(actions::find)));
 		}
 		if (actions.canGoTo()) {
-			acts.add(new Act(activity.getString(R.string.go_to),
-					R.drawable.ic_list,
+			acts.add(Act.goTo(activity,
 					() -> actions.overCode(actions::goTo)));
 			acts.add(new Act(activity.getString(R.string.add_uniform),
 					R.drawable.ic_add,

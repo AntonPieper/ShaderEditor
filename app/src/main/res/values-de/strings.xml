@@ -43,6 +43,12 @@
 
 	<!-- PreferencesFragment -->
 	<string name="wallpaper">Hintergrundbild</string>
+	<string name="ran_now">Als Hintergrundbild</string>
+	<string name="ran_before">Zuletzt als Hintergrundbild</string>
+	<string name="ran_at_most">%1$s (höchstens\u00a0%2$d)</string>
+	<string name="ran_in_sight">%s zu sehen</string>
+	<string name="ran_hours">%d\u00a0Std.</string>
+	<string name="ran_minutes">%d\u00a0Min.</string>
 	<string name="save_battery">Akku sparen</string>
 	<string name="save_battery_summary">Bei niedrigem Akku oder im Energiesparmodus anhalten</string>
 	<string name="screensaver">Bildschirmschoner</string>
@@ -812,6 +818,8 @@
 	<string name="docs_previous_kind">Welches Bild ein Eingang liest</string>
 	<string name="docs_previous">Das Bild davor, in der kleinsten Wiederholung, die der Leser und die genannte Datei teilen: bei der eigenen Datei der Lauf, bei einer Datei ihrer Schleife der Durchgang, sonst der Frame.</string>
 	<string name="a11y_rename_name">%1$s umbenennen</string>
+	<string name="a11y_remove_name">%1$s entfernen</string>
+	<string name="a11y_unused">%1$s, ungenutzt</string>
 	<string name="a11y_and">%1$s und %2$s</string>
 	<string name="docs_builtin_uniform">Eingebautes Uniform</string>
 	<string name="docs_not_declared">In dieser Datei noch nicht deklariert, der Shader kann es also nicht lesen.</string>
@@ -869,7 +877,9 @@
 	<string name="fix_create">Erstellen</string>
 	<string name="fix_insert_semicolon">\';\' einfügen</string>
 	<string name="fix_convert_shadertoy">Aus Shadertoy umwandeln</string>
+	<string name="fix_convert_twigl">Aus twigl umwandeln</string>
 	<string name="fix_add_precision">Precision ergänzen</string>
+	<string name="fix_add_precision_int">Precision highp int ergänzen</string>
 	<string name="file_not_in_folder">Nicht in diesem Ordner</string>
 	<string name="rename_also">Auch %1$s ändern</string>
 	<string name="rename_undone">Heißt wieder %1$s</string>
@@ -1111,7 +1121,6 @@
 	<string name="nav_delete_changed">Geändert und im jetzigen Stand gelöscht, samt dem, was dort stand: %s</string>
 	<string name="conflict_others">Die gespeicherte Datei wurde geändert, und hier ist ungespeicherter Text: %s</string>
 	<string name="nav_changed_outside">geändert</string>
-	<string name="find_or_go_to">Suchen oder zu Zeile</string>
 	<string name="find">Suchen</string>
 	<string name="find_hint">Suchen</string>
 	<string name="find_close">Suche schließen</string>
@@ -1126,8 +1135,19 @@
 	<string name="replace_all_short">Alle</string>
 	<string name="a11y_replace_all">Alle ersetzen</string>
 	<string name="go_to">Gehe zu</string>
+	<string name="fold_all">Alles einklappen</string>
+	<string name="unfold_all">Alles aufklappen</string>
+	<string name="fold">Einklappen</string>
+	<string name="unfold">Aufklappen</string>
+	<plurals name="a11y_folded">
+		<item quantity="one">eingeklappt, %1$d Zeile</item>
+		<item quantity="other">eingeklappt, %1$d Zeilen</item>
+	</plurals>
 	<string name="go_to_hint">Name oder Zeile</string>
 	<string name="go_to_line_row">Zeile %1$d</string>
+	<string name="go_to_functions">Funktionen</string>
+	<string name="go_to_values">Werte</string>
+	<string name="go_to_types">Typen</string>
 	<string name="back_to_line">Zeile %1$d</string>
 	<string name="a11y_back_to_line">Zurück zu Zeile %1$d</string>
 	<string name="a11y_landed">Zeile %1$d: %2$s</string>
@@ -1164,6 +1184,8 @@
 	<string name="uses_guess">%1$s, außer das Gerät entscheidet ein #if anders</string>
 	<string name="uses_or_built_in">%1$s oder eingebaut</string>
 	<string name="uses_untold">Unklar, was %1$s hier meint</string>
+	<string name="unused_name">%1$s aus %2$s wird nirgends benutzt</string>
+	<string name="unused_removed">%1$s entfernt</string>
 	<string name="uses_unbuilt">Was die Stellen meinen, ist erst klar, wenn die Dateien des Shaders zusammenpassen.</string>
 	<string name="a11y_use_meaning">%1$s. %2$s</string>
 	<string name="rename_not_compiled">Nichts angehakt: %1$s in %2$s wird nicht kompiliert.</string>
@@ -1516,6 +1538,8 @@
 	<string name="said_missing_semicolon">Nach \'%1$s\' fehlt ein \';\'</string>
 	<string name="said_shadertoy_form">Das ist Shadertoy-Code: Er hat ein mainImage, aber kein main</string>
 	<string name="said_shadertoy_pass">Das ist Shadertoy-Code: Dieser Pass hat ein mainImage, aber kein main</string>
+	<string name="said_twigl_form">Das ist die Kurzform von twigl; sie läuft erst, wenn sie umgewandelt ist</string>
+	<string name="said_twigl_sound">Das ist die Kurzform von twigl; sie läuft erst, wenn sie umgewandelt ist; ihr Ton s wird nicht übernommen und ist 0</string>
 	<string name="said_camera_permission">Die App darf die Kamera nicht benutzen</string>
 	<string name="said_camera_ask">Die App darf die Kamera nicht benutzen; starte den Shader einmal in der App, um es zu erlauben</string>
 	<string name="said_no_camera">Hier kann die Kamera nicht benutzt werden</string>
@@ -1839,7 +1863,7 @@
 	<string name="said_toy_no_channel">Ein Eingang von %1$s nennt keinen Kanal von 0 bis 3 und wurde weggelassen.</string>
 	<string name="said_toy_cubemap_tab">Der Tab %1$s zeichnet eine Cubemap, das kann die App nicht. Sein Code liegt in %2$s und läuft nicht.</string>
 	<string name="said_toy_volume_tab">Der Tab %1$s zeichnet eine 3D-Textur, das kann die App nicht. Sein Code liegt in %2$s und läuft nicht.</string>
-	<string name="said_toy_sound_tab">Der Tab %1$s erzeugt Ton, das macht die App nicht. Sein Code liegt in %2$s und läuft nicht.</string>
+	<string name="said_toy_sound_tab">Der Tab %1$s erzeugt Ton, den der Import nicht übernimmt. Sein Code liegt in %2$s und läuft nicht.</string>
 	<string name="said_toy_other_tab">Den Tab %1$s kennt der Import nicht. Sein Code liegt in %2$s und läuft nicht.</string>
 	<string name="said_toy_own_main">%1$s hat ein eigenes main und blieb deshalb unverändert, ohne die Eingänge von ShaderToy.</string>
 	<string name="said_toy_texture">%1$s las eine Textur von ShaderToy%2$s, die nicht zum Shader gehört. Es liest Schwarz, bis du ein Bild anhängst; die Datei sagt, wie.</string>
@@ -1848,8 +1872,8 @@
 	<string name="said_toy_volume">%1$s las eine 3D-Textur von ShaderToy%2$s, die die App nicht laden kann. Es liest Schwarz.</string>
 	<string name="said_toy_keyboard">%1$s las die Tastatur, die es in der App nicht gibt. Es liest Schwarz: keine Taste ist gedrückt.</string>
 	<string name="said_toy_webcam">%1$s las die Webcam; die Kamera der App hängt der Import dafür nicht an. Es liest Schwarz.</string>
-	<string name="said_toy_mic">%1$s las das Mikrofon, das die App nicht in ein Bild verwandelt. Es liest Schwarz.</string>
-	<string name="said_toy_music">%1$s las Musik%2$s, die die App nicht in ein Bild verwandelt. Es liest Schwarz.</string>
+	<string name="said_toy_mic">%1$s las das Mikrofon. Das der App schließt der Import nicht an. Es liest Schwarz.</string>
+	<string name="said_toy_music">%1$s las Musik%2$s, die nicht zum Shader gehört. Es liest Schwarz.</string>
 	<string name="said_toy_video">%1$s las ein Video%2$s, das die App nicht abspielt. Es liest Schwarz.</string>
 	<string name="said_toy_buffer">%1$s las einen Buffer, den dieser Shader nicht hat. Es liest Schwarz.</string>
 	<string name="said_toy_kind">%1$s las etwas der Art \"%2$s\", die der Import nicht kennt. Es liest Schwarz.</string>
@@ -1864,7 +1888,9 @@
 	<string name="said_no_compute">Die App hat keine Compute-Shader, Images oder Storage-Buffer</string>
 	<string name="said_no_multisample">Die App hat keine Multisample-Texturen</string>
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s ist keine Zahl; die Periode ist 3 Sekunden</string>
-	<string name="said_frame_highp">frame zählt die Läufe dieses Passes, %1$s in jedem Frame, und ohne highp kann es 16 Bit haben und nach %2$s Sekunden überlaufen; deklariere es als uniform highp int frame;</string>
+	<string name="said_long_highp">%1$s geht über 32767 hinaus und kann ohne highp auf einem Handy überlaufen</string>
+	<string name="said_narrow_highp">%1$s braucht hier mehr als 16 Bit, ohne highp sind es auf einem Handy vielleicht nur 16; deklariere es als highp</string>
+	<string name="said_frame_highp">frame zählt die Läufe dieses Passes, %1$s in jedem Frame, und kann ohne highp nach %2$s Sekunden überlaufen</string>
 	<string name="said_whole_backbuffer">Dieser Pass zeichnet ganze Zahlen, schreib: uniform highp usampler2D backbuffer;</string>
 	<string name="said_plain_backbuffer">Dieser Pass zeichnet keine ganzen Zahlen, schreib: uniform sampler2D backbuffer;</string>
 	<string name="said_output_location">%1$s liegt auf Location %2$s, und dieses Gerät schreibt höchstens %3$s Ausgaben je Pass (Locations 0 bis %4$s)</string>
@@ -2063,6 +2089,7 @@
 	<string name="said_one_loop_line">Nur ein #pragma se loop je Datei, eine Datei ist in einer Schleife; führe es in das in Zeile %1$s zusammen</string>
 	<string name="said_format_tried_half">format=%1$s braucht ein Gerät, das in Half-Float-Texturen zeichnet, was dieses nicht kann: Es nennt %2$s, aber das Zeichnen in eine solche Textur schlug fehl; nimm format=%3$s</string>
 	<string name="said_format_tried_float">format=%1$s braucht ein Gerät, das in 32-Bit-Float-Texturen zeichnet, was dieses nicht kann: Es nennt %2$s, aber das Zeichnen in eine solche Textur schlug fehl; nimm format=%3$s</string>
+	<string name="said_endless_loop">Diese Schleife endet nie, deshalb läuft nichts: Ihre Bedingung muss falsch werden, oder ein break muss sie verlassen</string>
 	<string name="said_no_entry_point">definiert kein %1$s und kann deshalb nicht laufen</string>
 	<string name="said_no_pass_size">%1$s definiert kein %2$s, ist also kein Pass und hat keine Größe</string>
 	<string name="said_link_sized">%1$s:%2$s hat die Größe von %3$s</string>
@@ -2090,7 +2117,7 @@
 	<string name="said_world_follows_screen">world= braucht eine Größe, die auf jedem Bildschirm gleich ist, etwa size=768x1408</string>
 	<string name="said_world_small">world=%1$s ist kleiner als dieser Pass mit %2$s</string>
 	<string name="said_world_large">world=%1$s ist zu groß, eine Seite hat höchstens %2$s Pixel</string>
-	<string name="said_world_highp">Die Welt dieses Shaders ist %2$s Pixel lang, und ohne highp kann %1$s 16 Bit haben und bei 32767 enden; deklariere es als uniform highp ivec2 %1$s;</string>
+	<string name="said_world_highp">Die Welt dieses Shaders ist %2$s Pixel lang, und ohne highp kann %1$s bei 32767 enden</string>
 	<string name="said_world_twice">%1$s sagt schon in Zeile %2$s world=, und ein Shader hat nur eine Welt</string>
 	<string name="said_world_unread">%1$s sagt world=, aber nichts liest die Datei, also wird sie nicht gezeichnet und dieser Pass ist nicht Teil ihrer Welt: Gib einem gezeichneten Pass einen Input davon</string>
 	<string name="said_world_step">Das Fenster würde um %1$s Pixel auf einmal rücken, damit dieser Pass um ganze rückt, und 32 ist das Höchste: schreib einen Maßstab wie 0.5, 0.25 oder 0.125</string>

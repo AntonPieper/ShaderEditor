@@ -273,14 +273,41 @@ public class OpenProjectTest {
 
 		assertEquals("[lib/a.glsl:1: open_ 0.0]", await(
 				(Consumer<Callback<List<ProjectDiagnostic>>>) done ->
-						project.unsetGlobals(build, "%1$s %2$s", done))
+						project.readWarnings(build, "%1$s %2$s", done))
 				.toString());
 
 		List<Object> told = new ArrayList<>();
-		project.unsetGlobals(build, "%1$s %2$s", told::add);
+		project.readWarnings(build, "%1$s %2$s", told::add);
 		edit(project, "main.frag", "#include \"lib/a.glsl\"\n\n");
 		settle();
 		assertEquals(List.of(), told);
+	}
+
+	// Which file includes the shown one is read again once files changed
+	// without an edit, also where none of them is open.
+	@Test
+	public void whoIncludesAFileIsReadAgainOnceTheFolderChanged()
+			throws IOException {
+		write("main.frag", "precision highp float;\nfloat a;\n" +
+				"void main() { gl_FragColor = vec4(1.0); }\n");
+		OpenProject project = open();
+		document(project, "main.frag");
+		assertEquals(1, unused(project));
+		write("other.frag", "#include \"main.frag\"\n");
+		await(project::refresh);
+		assertEquals(0, unused(project));
+		var gone = (OpenProject.Deleted) this.<OpenProject.Moved>await(done ->
+				project.delete(path("other.frag"), Map.of(), done));
+		assertEquals(1, unused(project));
+		this.<OpenProject.Moved>await(done ->
+				project.restore(gone.undo(), done));
+		assertEquals(0, unused(project));
+	}
+
+	private int unused(OpenProject project) {
+		OpenProject.Build build = build(project);
+		return this.<List<BuiltTrees.Unused>>await(done -> project.unusedNames(
+				build, path("main.frag"), done)).size();
 	}
 
 	@Test
@@ -1734,7 +1761,7 @@ public class OpenProjectTest {
 		Knowledge.Scope scope = scope(project, "main.frag");
 		read(scope);
 		List<GoToSheet.Row> rows = GoToSheet.outline(GlslKnowledge.of(main),
-				Text.of(main), scope, "");
+				Text.of(main), scope, "", "Functions", "Values", "Types");
 		int at = rows.indexOf(new GoToSheet.Row(GoToSheet.Row.Kind.HEADING,
 				"lib/big.glsl", "lib/big.glsl", "", -1));
 		assertEquals(2001, rows.size() - at - 1);
@@ -1772,16 +1799,17 @@ public class OpenProjectTest {
 		shown(project, "main.frag");
 		Knowledge.Scope scope = scope(project, "main.frag");
 		read(scope);
-		List<String> rows = List.of("big 6", "main() 10", "lib.glsl -1",
-				"LIBV 0", "libShade(p) 1");
+		List<String> rows = List.of("Functions -1", "main() 10",
+				"Values -1", "big 6", "lib.glsl -1", "libShade(p) 1",
+				"LIBV 0");
 		assertEquals(rows, rows(GoToSheet.outline(GlslKnowledge.of(main),
-				Text.of(main), scope, "")));
+				Text.of(main), scope, "", "Functions", "Values", "Types")));
 		assertEquals(List.of(3, 8), off(project, "main.frag", 2));
 
 		project.runThisFile(path("main.frag"));
 		read(scope);
 		assertEquals(rows, rows(GoToSheet.outline(GlslKnowledge.of(main),
-				Text.of(main), scope, "")));
+				Text.of(main), scope, "", "Functions", "Values", "Types")));
 	}
 
 	private static List<String> rows(List<GoToSheet.Row> rows) {

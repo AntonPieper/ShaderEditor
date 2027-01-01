@@ -14,6 +14,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ListAdapter;
 import android.widget.TextView;
@@ -46,6 +47,7 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 
 // A file held in the row of files, or the open one tapped, on the real screen.
 @RunWith(RobolectricTestRunner.class)
@@ -64,6 +66,14 @@ public class FileMenuTest extends DrawerOnScreen {
 		enter("Water");
 		shown("Pond").performClick();
 		work();
+		read();
+	}
+
+	// Its functions are known.
+	private CodeView read() {
+		CodeView code = screen.findViewById(R.id.code_view);
+		Screens.untilOnClock("it is read", () -> code.foldsAll() != 0);
+		return code;
 	}
 
 	private Object extraKeys() {
@@ -140,8 +150,8 @@ public class FileMenuTest extends DrawerOnScreen {
 		menu().dismiss();
 		// The one that runs cannot be run again.
 		assertTrue(tab("wide.frag").performLongClick());
-		assertEquals(List.of("Rename", "Save a copy", "Move…", "Delete"),
-				entries());
+		assertEquals(List.of("Go to", "Fold all", "Rename", "Save a copy",
+				"Move…", "Delete"), entries());
 		menu().dismiss();
 		// The manifest stays with its folder.
 		assertTrue(tab("shader-project.json").performLongClick());
@@ -155,8 +165,8 @@ public class FileMenuTest extends DrawerOnScreen {
 		assertNotNull(((MaterialButton) tab("wide.frag")).getIcon());
 		assertNull(((MaterialButton) tab("waves.frag")).getIcon());
 		tab("wide.frag").performClick();
-		assertEquals(List.of("Rename", "Save a copy", "Move…", "Delete"),
-				entries());
+		assertEquals(List.of("Go to", "Fold all", "Rename", "Save a copy",
+				"Move…", "Delete"), entries());
 		menu().dismiss();
 		work();
 		tab("waves.frag").performClick();
@@ -164,6 +174,36 @@ public class FileMenuTest extends DrawerOnScreen {
 		assertNull(menu());
 		assertNotNull(((MaterialButton) tab("waves.frag")).getIcon());
 		assertNull(((MaterialButton) tab("wide.frag")).getIcon());
+	}
+
+	// Two taps, and one types what one looks for.
+	@Test
+	public void goToListsTheNamesOfTheOpenFileWithTheCaretInItsField()
+			throws IOException {
+		pond();
+		tab("wide.frag").performClick();
+		pick(R.drawable.ic_list);
+		Dialog sheet = ShadowDialog.getLatestDialog();
+		assertTrue(sheet.isShowing());
+		assertTrue(sheet.findViewById(R.id.go_to_field).isFocused());
+		assertEquals(WindowManager.LayoutParams
+						.SOFT_INPUT_STATE_ALWAYS_VISIBLE,
+				sheet.getWindow().getAttributes().softInputMode &
+						WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE);
+	}
+
+	@Test
+	public void foldAllFoldsTheOpenFileAndUnfoldAllOpensIt()
+			throws IOException {
+		pond();
+		tab("wide.frag").performClick();
+		pick(R.drawable.ic_fold);
+		assertEquals(R.string.unfold_all, read().foldsAll());
+		tab("wide.frag").performClick();
+		assertEquals("Unfold all", entries().get(1));
+		pick(R.drawable.ic_fold);
+		assertEquals(R.string.fold_all, read().foldsAll());
+		assertEquals(TEXT, text("Water/Pond/wide.frag"));
 	}
 
 	@Test
@@ -339,8 +379,8 @@ public class FileMenuTest extends DrawerOnScreen {
 		screen.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,
 				KeyEvent.KEYCODE_MENU));
 		work();
-		assertEquals(List.of("Rename", "Save a copy", "Move…", "Delete"),
-				entries());
+		assertEquals(List.of("Go to", "Fold all", "Rename", "Save a copy",
+				"Move…", "Delete"), entries());
 	}
 
 	@Test
@@ -379,6 +419,7 @@ public class FileMenuTest extends DrawerOnScreen {
 		}
 		shown("Bloom.frag").performClick();
 		work();
+		read();
 		assertFalse(fileRow().shows());
 		return screen.findViewById(R.id.bar_names);
 	}
@@ -391,8 +432,8 @@ public class FileMenuTest extends DrawerOnScreen {
 	public void theNameOfAShaderOfOneFileHasTheMenu() throws IOException {
 		View name = name("");
 		holdName(name);
-		assertEquals(List.of("Rename", "New file here", "Save a copy",
-				"Move…", "Delete"), entries());
+		assertEquals(List.of("Go to", "Fold all", "Rename", "New file here",
+				"Save a copy", "Move…", "Delete"), entries());
 	}
 
 	@Test
@@ -452,8 +493,8 @@ public class FileMenuTest extends DrawerOnScreen {
 				KeyEvent.KEYCODE_MENU));
 		screen.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,
 				KeyEvent.KEYCODE_MENU));
-		assertEquals(List.of("Rename", "New file here", "Save a copy",
-				"Move…", "Delete"), entries());
+		assertEquals(List.of("Go to", "Fold all", "Rename", "New file here",
+				"Save a copy", "Move…", "Delete"), entries());
 	}
 
 	// The open file can be changed, the held one lies in a locked folder

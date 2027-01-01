@@ -80,6 +80,9 @@ final class WordUses {
 		void look(@NonNull String file, int line, int column,
 				@Nullable String note, @Nullable LookSheet.Origin from);
 
+		// Whether nothing uses the name at offset, or at the caret for -1.
+		boolean unused(int offset);
+
 		void refocus(boolean keyboard);
 
 		// Runs what runs from the texts now, if edits run it.
@@ -130,7 +133,7 @@ final class WordUses {
 	// what it was asked for and what was done in it.
 	private record Kept(@NonNull String word, @Nullable String left,
 			@Nullable String declared, int at, boolean keyboard,
-			@Nullable Set<String> regions,
+			@Nullable Set<String> regions, boolean unused,
 			@NonNull Document asking, @NonNull UsesSheet.State sheet)
 			implements LookSheet.Origin {
 		@Override
@@ -170,6 +173,7 @@ final class WordUses {
 	private int at = -1;
 	@Nullable
 	private Set<String> regions;
+	private boolean unused;
 	// What the sheet lists, or null before it does.
 	@Nullable
 	private Found found;
@@ -194,8 +198,8 @@ final class WordUses {
 
 	@NonNull
 	private Kept asItIs() {
-		return new Kept(word, left, declared, at, keyboard, regions, asking,
-				sheet.state());
+		return new Kept(word, left, declared, at, keyboard, regions, unused,
+				asking, sheet.state());
 	}
 
 	// Whether from was a sheet of Uses, which shows as it was.
@@ -282,6 +286,9 @@ final class WordUses {
 			shown.renameFirst();
 		}
 		sheet = shown;
+		unused = kept != null ? kept.unused()
+				: file == null && host.unused(at);
+		shown.setUnused(unused);
 		if (kept != null) {
 			shown.restore(kept.sheet());
 		}

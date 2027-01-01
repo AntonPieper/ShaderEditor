@@ -148,6 +148,11 @@ final class EngineInputs {
 		return runtimeClock.getElapsedNanos(owner);
 	}
 
+	// That of the frame drawn last.
+	long ran() {
+		return runtimeClock.elapsed();
+	}
+
 	// GL thread, when a shader is shown. The runtime counts for this
 	// owner and starts at nanos, unless it counts for this owner already.
 	void showRuntime(@NonNull Object owner, long nanos) {

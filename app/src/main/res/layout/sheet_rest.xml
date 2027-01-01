@@ -132,6 +132,18 @@
 		android:textColor="?attr/colorOnSurfaceVariant"
 		android:visibility="gone" />
 
+	<!-- How it ran as the wallpaper: to read, with nothing to tap. -->
+	<TextView
+		android:id="@+id/sheet_ran"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="16dp"
+		android:layout_marginTop="8dp"
+		android:layout_marginBottom="8dp"
+		android:textAppearance="?attr/textAppearanceBodyMedium"
+		android:textColor="?attr/colorOnSurfaceVariant"
+		android:visibility="gone" />
+
 	<LinearLayout
 		android:id="@+id/sheet_seen_head"
 		android:layout_width="match_parent"

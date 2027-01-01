@@ -41,6 +41,15 @@ that reads only `resolution`, such as a painted background, is drawn once.
 When **Save battery** is enabled, a shader that is drawn in every frame stands still
 on low battery to reduce power use further. One drawn only on change goes on.
 
+## What do the two lines under **Update wallpaper** say?
+
+Open a shader that is or was your wallpaper and pull up its sheet: "58 fps · GPU 26%
+· 1 h 42 min in sight". They come after a minute in sight, and where your shaders are
+files. Android tells no app how much battery a shader costs, so they do not either.
+The GPU's share is the nearest to it: 9% against 71% says that one shader works the
+phone much harder, 20% against 25% says nothing, and two phones cannot be compared.
+What is not known, as on a phone that does not time its GPU, is left out.
+
 ## What if errors are not highlighted?
 
 Unfortunately error information is disabled on some devices and GPU drivers.
@@ -274,7 +283,10 @@ have separate, temporary runtimes which reset when a shader is loaded.
 An abrupt process termination can lose time since the last save.
 
 This preserves animation time, not backbuffer contents, random values, or
-sensor input. As with `time`, floating-point precision decreases over time;
+sensor input. Where your shaders are files, a wallpaper also goes on with what
+it marks `keep=yes`, with the `runtime` of that moment, after a restart too.
+It is saved less often, so the last seconds, for a large picture minutes, can
+be lost. **Update wallpaper** sets it back to the state in the editor. As with `time`, floating-point precision decreases over time;
 use high precision where supported.
 
 ## How does backbuffer work?
@@ -310,6 +322,32 @@ If pasted code contains `mainImage()`, ShaderEditor automatically converts commo
 - `iDate` → `date`
 
 A wrapper `main()` is generated automatically.
+
+## Which keys does the editor know?
+
+With a hardware keyboard, on Android 7 and later, **Meta+/** shows the keys that
+work right now.
+
+| Key | Does |
+|---|---|
+| Ctrl+S | Save |
+| Ctrl+Tab | Back to the file looked at before |
+| Ctrl+F | Find |
+| Ctrl+H | Replace |
+| Ctrl+G | Go to a name or line |
+| Ctrl+Z | Undo |
+| Ctrl+Shift+Z, Ctrl+Y | Redo |
+| Ctrl+/ | Comment out or in |
+| Alt+Up, Alt+Down | Move lines up or down |
+| F12 | Definition of the name at the caret |
+| Shift+F12 | Uses of the name at the caret |
+| F2 | Rename the name at the caret |
+| Ctrl+Q | Look up the word at the caret |
+| Alt+Left | Back to where the last jump came from |
+| Alt+Enter | The first fix of the caret's line |
+
+Where your shaders are not files, there are only Ctrl+S, Ctrl+Z, Redo, Ctrl+Q
+and Alt+Enter.
 
 ## How do I import or export shaders?
 

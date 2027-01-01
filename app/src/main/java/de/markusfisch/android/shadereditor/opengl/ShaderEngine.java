@@ -521,6 +521,8 @@ public final class ShaderEngine {
 	private volatile boolean unseen;
 	// Whether what draws reads screenLocked.
 	private volatile boolean readsLock;
+	// GL thread. Since when what draws is in sight and not counted by Keep.
+	private long seenSince;
 	// GL thread. The first frame after onHidden() is the last one drawn.
 	private boolean cameBack;
 	// GL thread. A tuned value changed since onHidden().
@@ -811,13 +813,15 @@ public final class ShaderEngine {
 		sources.writeDown(played.log);
 		writeDown(played.log);
 		for (int i = 0; i < build.tunings.size(); ++i) {
-			build.tunings.get(i).writeDown(played.log, build.tuned.get(i));
+			build.tunings.get(i).writeDown(played, build.tuned.get(i));
 		}
 		drawFrame();
 		if (!played.again(1).isEmpty()) {
 			return played;
 		}
 		stopPlaying();
+		// The controls still know it.
+		played.forget();
 		return null;
 	}
 
@@ -888,7 +892,11 @@ public final class ShaderEngine {
 		} catch (OutOfMemoryError e) {
 			// It starts anew.
 		}
-		lookNow(build, state != null ? state.pasts() : null, true);
+		long seen = host.nanoTime() - seenSince;
+		seenSince += seen;
+		if (build.keep() == null || build.keep().isDue(seen)) {
+			lookNow(build, state != null ? state.pasts() : null, true);
+		}
 		saveSeconds(build);
 		captured = state;
 		took = true;
@@ -1488,6 +1496,7 @@ public final class ShaderEngine {
 		int asks = this.asks.get();
 		if (hidden) {
 			hidden = false;
+			seenSince = host.nanoTime();
 			cameBack = true;
 			tellAsked.set(false);
 			comeBack();
@@ -1861,7 +1870,7 @@ public final class ShaderEngine {
 	// frame waits for it; the pause between two looks is Keep's.
 	private void look(@NonNull PlanRuntime build, long now) {
 		var keep = build.keep();
-		if (keep == null || keep.isReadOnly() || preview != null) {
+		if (keep == null || !keep.looks() || preview != null) {
 			return;
 		} else if (look.isBusy()) {
 			if (!look.step()) {
@@ -1969,7 +1978,7 @@ public final class ShaderEngine {
 	// When a picture that rests is drawn next for what it keeps.
 	private long nextLook(@NonNull PlanRuntime build, long now) {
 		var keep = build.keep();
-		return keep != null && !keep.isReadOnly() && build.drewKept() &&
+		return keep != null && keep.looks() && build.drewKept() &&
 				(stirred || keep.isChanging()) && canLook()
 				// None begins while a world is written: asked again later.
 				? Math.max(looked + keep.pause(), keep.isSaving()
@@ -1987,9 +1996,10 @@ public final class ShaderEngine {
 				(build.drewKept() || look.isBusy() || keep.isChanging()) &&
 				build.hasTargets()) {
 			look.drop();
+			keep.ranTo(inputs.ran());
 			var parts = build.looksAt();
 			if (!look.now(parts, keep, build.stateTurn(), pasts, needed,
-					build.needsFrame() ? null
+					build.needsFrame() || keep.isCopy() ? null
 							: renderPipeline.shoot(build.picture()),
 					build.looksAtWorld())) {
 				build.missedKept();
@@ -2635,9 +2645,10 @@ public final class ShaderEngine {
 		}
 		long now = host.nanoTime();
 		if (!continues) {
-			inputs.showRuntime(
-					shown.shader().clock(),
-					shown.shader().runtimeNanos());
+			seenSince = now;
+			long ran = shown.shader().runtimeNanos();
+			inputs.showRuntime(shown.shader().clock(),
+					next.keep() != null ? next.keep().ranFrom(ran) : ran);
 			inputs.restart(next.quality(), now);
 		}
 		sources.setRenderSize(inputs.getRenderWidth(), inputs.getRenderHeight());

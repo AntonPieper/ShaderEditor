@@ -52,6 +52,12 @@ public final class Document {
 		// -1 or the count of lines where there is none.
 		int shown(int line, boolean down);
 
+		// The line count lines further down, without counting those of a
+		// function that is folded; may be beyond an end of the text.
+		default int after(int line, int count) {
+			return line + count;
+		}
+
 		// Something is selected where it is to be seen, not by a move.
 		void selected();
 
@@ -460,7 +466,7 @@ public final class Document {
 	// The line count lines further down from the caret's, which goes over
 	// hidden ones; may be beyond an end of the text.
 	int lineAfter(int line, int count) {
-		int to = line + count;
+		int to = folds != null ? folds.after(line, count) : line + count;
 		return folds != null && to >= 0 && to < text.lineCount()
 				? folds.shown(to, count > 0) : to;
 	}

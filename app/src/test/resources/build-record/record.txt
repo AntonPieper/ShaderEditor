@@ -3,12 +3,12 @@ examples/3D/Shadow box/main.frag d34309e48d278c03
 examples/3D/Skybox/main.frag f9f0b68c9102476c
 examples/3D/Still life/main.frag 3d064b25fd570b26
 examples/First steps/GLES 3/main.frag d8ee6de1e03955b1
-examples/First steps/Loop/main.frag ef12989ffb0563a7
+examples/First steps/Loop/main.frag 61c125ca72a79dbe
 examples/First steps/Menu/main.frag 8692265dc46f1bf1
 examples/First steps/Plot/main.frag 89812b10dae95411
 examples/First steps/Shapes/main.frag 432693929f113f7e
 examples/First steps/Texture/main.frag 32583d124e2be67d
-examples/First steps/Touch/main.frag fa969155b12f0bab
+examples/First steps/Touch/main.frag b0e241073b4a631b
 examples/Patterns/Blobs/main.frag 7066f6126091a431
 examples/Patterns/Julia/main.frag e547f8c5b3aeb6dd
 examples/Patterns/Swirl/main.frag aa1958c2e1949f2d
@@ -168,8 +168,8 @@ raw/sample_gles_300.glsl@project acfa7964ac932d93
 raw/sample_gles_300.glsl@database cdddb84659b84a74
 raw/sample_horizon.glsl@project ed1609ebf39d8952
 raw/sample_horizon.glsl@database a62e7bdd49a27c19
-raw/sample_loop.glsl@project c6a32d9cd59f487b
-raw/sample_loop.glsl@database 1ce13fb17e440fe2
+raw/sample_loop.glsl@project dbb13b1774d3af56
+raw/sample_loop.glsl@database 60a1d5b4ad84dcd8
 raw/sample_meters.glsl@project 2e2a47e00e36119e
 raw/sample_meters.glsl@database 2e51cb84915065c7
 raw/sample_mirror.glsl@project 07d27bcd7ced6f8d
@@ -192,7 +192,7 @@ raw/sample_touch.glsl@project 8dad43f7cd750885
 raw/sample_touch.glsl@database 9bed2a46f18b41a4
 raw/sample_trails.glsl@project 0e8ce661aadd8f37
 raw/sample_trails.glsl@database be093c7a9256e0cf
-shadertoy/media.json bfee2bfbcc8e14ad
+shadertoy/media.json cc6881cf135da4b0
 shadertoy/pace.json e3b3f091bf42acaa
 shadertoy/rings.json db838e11e8dbe03a
 shadertoy/ripples.json 0ea4e4051fe08c50
@@ -333,8 +333,8 @@ definition/m08_if_statement_scope.frag@project 2444c60ec7393056
 definition/m08_if_statement_scope.frag@database 430931723b9882aa
 definition/m09_switch.frag@project 744ca29a25cd7dd5
 definition/m09_switch.frag@database 57bdecc4f3db48bc
-definition/m10_do_while.frag@project 9801b1f01c9c7680
-definition/m10_do_while.frag@database 72e33110c058bdc7
+definition/m10_do_while.frag@project d4fba58c7d7ecc23
+definition/m10_do_while.frag@database 384de2083006da04
 definition/m11_self_init.frag@project 45e72f23c3d170e4
 definition/m11_self_init.frag@database 50fc17b0939c635d
 definition/m12_declarator_list.frag@project 82ce91d062297e54

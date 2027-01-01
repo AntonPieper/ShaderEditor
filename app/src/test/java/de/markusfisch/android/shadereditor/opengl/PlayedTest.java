@@ -1117,6 +1117,84 @@ public class PlayedTest extends StateFixture {
 		assertEquals(8, of(live.get(1), "se_control0")[0], 0);
 	}
 
+	private Preparation two() {
+		controls = List.of(new Tuning("se_control0", Tuning.Type.FLOAT, 1),
+				new Tuning("se_control1", Tuning.Type.FLOAT, 1));
+		return prepare("main.frag", lines("uniform float time;",
+				"void main() { gl_FragColor = vec4(se_control0, " +
+						"se_control1, time, 1.); }"));
+	}
+
+	// The first control only grows.
+	private void assertItNeverGoesBack() throws InterruptedException {
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		float last = 0;
+		for (var picture : said.entrySet()) {
+			float is = of(picture.getValue(), "se_control0")[0];
+			assertTrue(picture.getKey() + ": " + is + " after " + last,
+					is >= last);
+			last = is;
+		}
+	}
+
+	// Set while a slow picture before the play is drawn, heard of after its
+	// first; then this one moves on, or the other.
+	@Test
+	public void aControlSetBeforeThePlayStaysSet() throws Exception {
+		for (int moved : new int[]{0, 1}) {
+			playsAgain();
+			var shader = two();
+			before = () -> controls.get(0).set(8);
+			play(shader, ms -> {
+				if (ms == 1) {
+					engine.applyTuning();
+				} else if (ms == 500) {
+					controls.get(moved).set(9);
+					engine.applyTuning();
+				}
+			}, 300, 300, 300);
+			assertItNeverGoesBack();
+		}
+	}
+
+	// The play writes down already, but its first picture has no time yet.
+	@Test
+	public void aControlSetBeforeTheFirstPictureIsNotInThat()
+			throws Exception {
+		var shader = two();
+		before = () -> meanwhile = () -> {
+			meanwhile = () -> {
+			};
+			controls.get(0).set(8);
+		};
+		play(shader, ms -> {
+			if (ms == 1) {
+				engine.applyTuning();
+			}
+		}, 300, 300);
+		assertEquals(1, of(live.get(0), "se_control0")[0], 0);
+		assertItNeverGoesBack();
+	}
+
+	// The picture heard of the first alone.
+	@Test
+	public void aSecondMoveThatComesLateIsAfterThePicture()
+			throws Exception {
+		play(two(), ms -> {
+			if (ms == 400) {
+				controls.get(0).set(2);
+				engine.applyTuning();
+			} else if (ms == 540) {
+				controls.get(0).set(3);
+			} else if (ms == 601) {
+				engine.applyTuning();
+			}
+		}, 300, 300, 300);
+		assertEquals(2, of(live.get(2), "se_control0")[0], 0);
+		assertItNeverGoesBack();
+	}
+
 	// A new shader, or a Restart: the film is of what was before.
 	@Test
 	public void itEndsWhereTheShaderBeginsAnew() throws Exception {

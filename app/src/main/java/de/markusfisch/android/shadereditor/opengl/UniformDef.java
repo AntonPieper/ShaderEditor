@@ -230,9 +230,15 @@ public class UniformDef {
 	public String getTypeWords() {
 		return (type == GlslType.IVEC2 || name.equals("weatherAge") ||
 				name.equals("weatherVisibility") || name.equals("frame") ||
+				name.equals("second") ||
 				name.equals("soundPosition") || name.equals("soundRate") ||
 				name.equals("utcOffset") ? "highp " : "") +
 				type.getKeyword();
+	}
+
+	// Whether it is a whole number that passes 32767.
+	boolean isLongNumber() {
+		return type != GlslType.FLOAT && getTypeWords().startsWith("highp ");
 	}
 
 	@NonNull

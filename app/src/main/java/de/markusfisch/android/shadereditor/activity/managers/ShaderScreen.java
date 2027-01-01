@@ -168,6 +168,12 @@ public interface ShaderScreen {
 		return false;
 	}
 
+	// The name of that file, null where there is none.
+	@Nullable
+	default String fileBefore() {
+		return null;
+	}
+
 	// Close the panel of a shader's controls as Done does; whether it was
 	// open.
 	default boolean closeAdjust() {

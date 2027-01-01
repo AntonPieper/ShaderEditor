@@ -2,12 +2,16 @@ package de.markusfisch.android.shadereditor.widget;
 
 import androidx.annotation.Nullable;
 
+import java.util.Arrays;
+
 // Where the lines of a CodeView are, from the top of line 0: every line has the
 // same height, and at most one row of another height may follow a line and move
 // the lines after it down. So the top of a line and the line at a place stay
 // one multiplication and one division, besides a search in the LineBlocks of a
 // text that has some. Where lines wrap, RowHeights says how high each is
-// instead; such a text has no blocks.
+// instead; such a text has no blocks. Runs of lines that are hidden are cut out
+// of that, with the blocks in them: a hidden line is where the line above its
+// run is.
 final class LineGeometry {
 	private int lineHeight = 1;
 	private int rowLine = -1;
@@ -16,9 +20,22 @@ final class LineGeometry {
 	private LineBlocks blocks;
 	@Nullable
 	private RowHeights wrapped;
+	// The first and the last line of each hidden run, in order, apart and
+	// none at line 0.
+	private int[] firsts = new int[0];
+	private int[] lasts = firsts;
+	// How high the first i runs are together, and where run i is, for the
+	// blocks cutOf at cutChanges; null before it is known.
+	@Nullable
+	private float[] cut;
+	private float[] tops;
+	@Nullable
+	private LineBlocks cutOf;
+	private int cutChanges;
 
 	void setLineHeight(int lineHeight) {
 		this.lineHeight = Math.max(1, lineHeight);
+		cut = null;
 		if (blocks != null) {
 			blocks.setLineHeight(this.lineHeight);
 		}
@@ -27,6 +44,60 @@ final class LineGeometry {
 	// Null for none. The line of the row is never hidden in one.
 	void setBlocks(@Nullable LineBlocks blocks) {
 		this.blocks = blocks;
+	}
+
+	// See firsts; none where lines wrap.
+	void setHidden(int[] firsts, int[] lasts) {
+		this.firsts = firsts;
+		this.lasts = lasts;
+		cut = null;
+	}
+
+	// Line, or the one above its run if it is hidden.
+	private int shown(int line) {
+		int i = runs(line) - 1;
+		return i >= 0 && line <= lasts[i] ? firsts[i] - 1 : line;
+	}
+
+	// How many runs begin at line or above it.
+	private int runs(int line) {
+		int i = Arrays.binarySearch(firsts, line);
+		return i < 0 ? -i - 1 : i + 1;
+	}
+
+	// The top of line n where nothing is hidden, without the row.
+	private float whole(int n) {
+		return n * (float) lineHeight + (blocks != null ? blocks.offset(n) : 0);
+	}
+
+	private float[] cut() {
+		int changes = blocks != null ? blocks.changes() : 0;
+		if (cut == null || cutOf != blocks || cutChanges != changes) {
+			cut = new float[firsts.length + 1];
+			tops = new float[firsts.length];
+			for (int i = 0; i < firsts.length; ++i) {
+				tops[i] = whole(firsts[i]) - cut[i];
+				cut[i + 1] = whole(lasts[i] + 1) - tops[i];
+			}
+			cutOf = blocks;
+			cutChanges = changes;
+		}
+		return cut;
+	}
+
+	// Where y, among the lines that show, is where nothing is hidden.
+	private float uncut(float y) {
+		float[] cut = cut();
+		int i = Arrays.binarySearch(tops, y);
+		return y + cut[i < 0 ? -i - 1 : i + 1];
+	}
+
+	// The y that uncut gives; one in a hidden run is at its place.
+	private float cutOut(float whole) {
+		float[] cut = cut();
+		int i = runs(blocks != null ? blocks.lineAt(whole)
+				: (int) Math.floor(whole / lineHeight));
+		return i == 0 ? whole : Math.max(whole - cut[i], tops[i - 1]);
 	}
 
 	// Null where no line wraps.
@@ -60,9 +131,9 @@ final class LineGeometry {
 	}
 
 	float top(int n) {
-		return (wrapped != null ? wrapped.top(n) : n * (float) lineHeight) +
-				(blocks != null ? blocks.offset(n) : 0) +
-				offset(n, rowLine, rowHeight);
+		n = shown(n);
+		return (wrapped != null ? wrapped.top(n)
+				: whole(n) - cut()[runs(n)]) + offset(n, rowLine, rowHeight);
 	}
 
 	float rowTop() {
@@ -81,35 +152,38 @@ final class LineGeometry {
 			}
 		}
 		int line = wrapped != null ? wrapped.lineAt(y) : blocks != null
-				? blocks.lineAt(y)
-				: (int) Math.floor(y / lineHeight);
-		return Math.max(0, Math.min(lineCount - 1, line));
+				? blocks.lineAt(uncut(y))
+				: (int) Math.floor(uncut(y) / lineHeight);
+		return shown(Math.max(0, Math.min(lineCount - 1, line)));
 	}
 
 	float height(int lineCount) {
 		return (wrapped != null ? wrapped.top(lineCount)
 				: lineCount * (float) lineHeight) +
-				(blocks != null ? blocks.total() : 0) +
+				(blocks != null ? blocks.total() : 0) -
+				cut()[firsts.length] +
 				(rowLine >= 0 && rowLine < lineCount ? rowHeight : 0);
 	}
 
-	// Where scrollY would be with every block open and every line one row: a
-	// place that holds over other heights of them, to be put back by placed.
+	// Where scrollY would be with nothing hidden, every block open and every
+	// line one row: a place that holds over other heights of them, to be put
+	// back by placed.
 	int plain(int scrollY) {
 		if (wrapped != null) {
 			int row = underRow(scrollY) ? rowHeight : 0;
 			int line = wrapped.lineAt(scrollY - row);
 			return Math.round((line + (scrollY - row - wrapped.top(line)) /
 					(float) wrapped.height(line)) * lineHeight) + row;
-		} else if (blocks == null) {
+		} else if (blocks == null && firsts.length == 0) {
 			return scrollY;
 		}
 		int row = underRow(scrollY) ? rowHeight : 0;
-		return Math.round(blocks.plain(scrollY - row)) + row;
+		float y = uncut(scrollY - row);
+		return Math.round(blocks != null ? blocks.plain(y) : y) + row;
 	}
 
 	int placed(int plain) {
-		if (blocks == null && wrapped == null) {
+		if (blocks == null && wrapped == null && firsts.length == 0) {
 			return plain;
 		}
 		int row = rowLine >= 0 &&
@@ -120,7 +194,8 @@ final class LineGeometry {
 			return Math.round(wrapped.top(line) + ((plain - row) /
 					(float) lineHeight - line) * wrapped.height(line)) + row;
 		}
-		return Math.round(blocks.placed(plain - row)) + row;
+		return Math.round(cutOut(blocks != null ? blocks.placed(plain - row)
+				: plain - row)) + row;
 	}
 
 	// The line that plain is in where lines wrap.

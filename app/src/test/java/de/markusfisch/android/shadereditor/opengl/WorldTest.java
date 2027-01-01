@@ -1203,7 +1203,8 @@ public class WorldTest {
 	// GLSL ES 3.00, 4.5.4: a whole number is mediump in a fragment shader.
 	@Test
 	public void aPlaceBeyond16BitsNeedsHighp() {
-		var both = "uniform ivec2 windowOrigin;\nuniform ivec2 windowMoved;";
+		var both = "uniform ivec2 windowOrigin;\nuniform ivec2 windowMoved;" +
+				"\nvec2 at() { return vec2(windowOrigin + windowMoved); }";
 		var engine = touched("", "32768x64", both);
 		assertEquals(engine.diagnostics.toString(), 2,
 				engine.diagnostics.size());
@@ -1211,7 +1212,7 @@ public class WorldTest {
 		assertEquals("main.frag", said.file().toString());
 		assertEquals(4, said.line());
 		assertTrue(said.message(), said.message().contains(
-				"declare it uniform highp ivec2 windowOrigin;"));
+				"windowOrigin may end at 32767"));
 		// Of half its pixels, which small.frag has itself.
 		engine = touched("", "65534x64", input("\"small.frag\"", "small",
 				Format.RGBA8) + both, "small.frag", pass(

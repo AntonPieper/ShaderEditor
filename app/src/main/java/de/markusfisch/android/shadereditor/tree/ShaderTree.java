@@ -66,6 +66,7 @@ public final class ShaderTree {
 	// Read when first asked for, so that a text that did not change, which
 	// keeps its tree, is not looked through again.
 	private List<Unset> unset;
+	private List<Unused> unused;
 
 	private ShaderTree(String text, Symbols symbols, List<Piece> pieces,
 			int reused, int openConditionals, int minimum, boolean large) {
@@ -411,6 +412,28 @@ public final class ShaderTree {
 		return off;
 	}
 
+	/**
+	 * A whole number that may have 16 bits and needs more at at; byHand: the
+	 * text itself says mediump or lowp.
+	 */
+	public record Narrow(String name, boolean byHand, int at) {
+	}
+
+	/**
+	 * Where a fragment shader needs more bits of a whole number than it may
+	 * have (NarrowNumbers). None where anything is broken or in doubt.
+	 */
+	public List<Narrow> narrowNumbers() {
+		return isBroken() || readInDoubt() || isPrecisionByMacro() ? List.of()
+				: NarrowNumbers.of(pieces, starts,
+				Meanings.of(Arrays.asList(pieces)));
+	}
+
+	/** Whether a macro may say the precision of int. */
+	public boolean isPrecisionByMacro() {
+		return NarrowNumbers.byMacro(pieces);
+	}
+
 	/** A global nothing gives a value; at: where its declaration names it. */
 	public record Unset(String name, String zero, int at) {
 	}
@@ -425,6 +448,44 @@ public final class ShaderTree {
 					: UnsetGlobals.of(pieces, starts);
 		}
 		return unset;
+	}
+
+	/** Those declared without a value (UnsetGlobals.plain); at: behind the name. */
+	public List<Unset> plainVariables() {
+		return UnsetGlobals.plain(pieces, starts);
+	}
+
+	/**
+	 * A name nothing uses, from start to end of the text. namesake: places
+	 * spelled like it mean another declaration. What is from from to to can
+	 * be taken out: its declaration, or the name of a #define for its line;
+	 * from is -1 where that would change more.
+	 */
+	public record Unused(String name, Kind kind, boolean namesake, int start,
+			int end, int from, int to) {
+		public enum Kind {UNIFORM, INPUT, FUNCTION, LOCAL, GLOBAL, DEFINE, STRUCT}
+	}
+
+	/**
+	 * The names the text declares and nothing in it uses (UnusedNames).
+	 * None where anything is broken or in doubt, and none of a text
+	 * without a main, which others put in.
+	 */
+	public List<Unused> unusedNames() {
+		if (unused == null) {
+			unused = large || isBroken() || readInDoubt() || !definesMain()
+					? List.of() : UnusedNames.of(pieces, starts, means());
+		}
+		return unused;
+	}
+
+	/**
+	 * Where the loops stand that main comes to and that surely never end
+	 * (EndlessLoops). None where anything is broken or in doubt.
+	 */
+	public List<Integer> endlessLoops() {
+		return isBroken() || readInDoubt() ? List.of()
+				: new EndlessLoops(pieces).find(starts);
 	}
 
 	/**
@@ -700,12 +761,16 @@ public final class ShaderTree {
 		return false;
 	}
 
-	// Adds what compiled token i of piece j means.
-	private void compiled(int j, int i, boolean guess, List<Meaning> meanings) {
+	private Meanings means() {
 		if (means == null) {
 			means = Meanings.of(Arrays.asList(pieces));
 		}
-		Meanings.Declared d = means.declared[j][i];
+		return means;
+	}
+
+	// Adds what compiled token i of piece j means.
+	private void compiled(int j, int i, boolean guess, List<Meaning> meanings) {
+		Meanings.Declared d = means().declared[j][i];
 		guess |= means.guess[j] != null && means.guess[j][i];
 		if (d != null && d.heads != null) {
 			for (Meanings.Declared head : d.heads) {

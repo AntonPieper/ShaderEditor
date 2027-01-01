@@ -165,7 +165,8 @@ public class WordLineTest {
 		assertNotNull(libraries);
 		for (File library : libraries) {
 			// These say what is seen, too.
-			if (!library.getName().equals("glow") &&
+			if (!library.getName().equals("buttons") &&
+					!library.getName().equals("glow") &&
 					!library.getName().equals("photo") &&
 					!library.getName().equals("sky") &&
 					!library.getName().equals("touch")) {

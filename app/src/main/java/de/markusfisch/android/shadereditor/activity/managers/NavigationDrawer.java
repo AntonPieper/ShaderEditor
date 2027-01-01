@@ -87,6 +87,7 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.project.ZipFound;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -201,6 +202,13 @@ public class NavigationDrawer implements ShaderList {
 		 * the own shaders.
 		 */
 		void onCopyElsewhere(@NonNull ProjectPath path);
+
+		/** List where to go in the file in the editor. */
+		void onGoTo();
+
+		/** What folds the file in the editor, or null without functions. */
+		@Nullable
+		Act folds();
 
 		/** As Choosing.Host.wallpaper. */
 		void onWallpaper(@NonNull View button, @NonNull Projects.Whole whole,
@@ -1136,6 +1144,11 @@ public class NavigationDrawer implements ShaderList {
 			boolean isOpen, boolean alone) {
 		List<Act> file = new ArrayList<>();
 		List<List<Act>> groups = new ArrayList<>();
+		if (isOpen && project.language(path) == ShaderLanguage.GLSL) {
+			Act goTo = Act.goTo(activity, host::onGoTo);
+			Act folds = host.folds();
+			groups.add(folds == null ? List.of(goTo) : List.of(goTo, folds));
+		}
 		ProjectPath waits = can.waits();
 		if (waits != null) {
 			String key = project.id();

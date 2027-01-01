@@ -77,6 +77,8 @@ public final class SaidWords {
 			case MISSING_SEMICOLON -> R.string.said_missing_semicolon;
 			case SHADERTOY_FORM -> R.string.said_shadertoy_form;
 			case SHADERTOY_PASS -> R.string.said_shadertoy_pass;
+			case TWIGL_FORM -> R.string.said_twigl_form;
+			case TWIGL_SOUND -> R.string.said_twigl_sound;
 			case CAMERA_PERMISSION -> R.string.said_camera_permission;
 			case CAMERA_ASK -> R.string.said_camera_ask;
 			case NO_CAMERA -> R.string.said_no_camera;
@@ -416,6 +418,8 @@ public final class SaidWords {
 			case NO_COMPUTE -> R.string.said_no_compute;
 			case NO_MULTISAMPLE -> R.string.said_no_multisample;
 			case FTIME_NOT_NUMBER -> R.string.said_ftime_not_number;
+			case LONG_HIGHP -> R.string.said_long_highp;
+			case NARROW_HIGHP -> R.string.said_narrow_highp;
 			case FRAME_HIGHP -> R.string.said_frame_highp;
 			case WHOLE_BACKBUFFER -> R.string.said_whole_backbuffer;
 			case PLAIN_BACKBUFFER -> R.string.said_plain_backbuffer;
@@ -618,6 +622,7 @@ public final class SaidWords {
 			case FORMAT_TRIED_HALF -> R.string.said_format_tried_half;
 			case FORMAT_TRIED_FLOAT -> R.string.said_format_tried_float;
 			case NO_ENTRY_POINT -> R.string.said_no_entry_point;
+			case ENDLESS_LOOP -> R.string.said_endless_loop;
 			case NO_PASS_SIZE -> R.string.said_no_pass_size;
 			case LINK_SIZED -> R.string.said_link_sized;
 			case LINK_STARTS -> R.string.said_link_starts;

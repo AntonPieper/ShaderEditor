@@ -82,7 +82,7 @@ final class UnsetGlobals {
 			return List.of();
 		}
 		var outs = outParameters(pieces);
-		BitSet[] never = neverRun(pieces, means);
+		BitSet[] never = neverRun(pieces, means, null);
 		for (int k = 0; k < pieces.length; ++k) {
 			Piece piece = pieces[k];
 			for (int i = 0; i < piece.tokens.size; ++i) {
@@ -108,10 +108,51 @@ final class UnsetGlobals {
 		return unset;
 	}
 
+	// The locals and globals of those types without a value, also in the
+	// first part of a for, not in its others nor in a parameter list. One
+	// out of a macro is left: its text may stand for more than that.
+	static List<ShaderTree.Unset> plain(Piece[] pieces, int[] starts) {
+		var plain = new ArrayList<ShaderTree.Unset>();
+		for (int k = 0; k < pieces.length; ++k) {
+			Piece piece = pieces[k];
+			CompiledTokens tokens = piece.tokens;
+			Names names = piece.names;
+			for (int s = 0, q = 0, depth = 0; s < names.size; ++s) {
+				int type = -2 - names.b[s];
+				int name = names.a[s];
+				if (names.step[s] != Names.VARIABLE || type < 0) {
+					continue;
+				}
+				for (; q < type; ++q) {
+					depth += tokens.symbol[q] == Words.LEFT_PAREN ? 1
+							: tokens.symbol[q] == Words.RIGHT_PAREN ? -1 : 0;
+				}
+				int to = type - 1;
+				while (isPrecision(symbol(tokens, to))) {
+					--to;
+				}
+				int before = Math.max(0, symbol(tokens, to));
+				int next = symbol(tokens, name + 1);
+				if (NUMBERS.contains(piece.spelling(type)) && tokens.via[name] < 0 &&
+						symbol(tokens, type + 1) != Words.LEFT_BRACKET &&
+						(next == Words.COMMA || next == Words.SEMICOLON) &&
+						(Words.cls(before, 300) & Words.QUALIFIER) == 0 &&
+						(depth == 0 || depth == 1 && before == Words.LEFT_PAREN &&
+								symbol(tokens, to - 1) == Words.FOR)) {
+					plain.add(new ShaderTree.Unset(piece.spelling(name),
+							zero(piece.spelling(type)), starts[k] +
+							piece.raw.end[tokens.raw[name]]));
+				}
+			}
+		}
+		return plain;
+	}
+
 	// For each piece, its tokens in functions that main never calls, as
 	// those of a library that is included but not used, or of an overload
-	// no call is sure to mean.
-	private static BitSet[] neverRun(Piece[] pieces, Meanings means) {
+	// no call is sure to mean. off: for each piece, those a caller knows no
+	// run comes to, or null.
+	static BitSet[] neverRun(Piece[] pieces, Meanings means, BitSet[] off) {
 		var never = new BitSet[pieces.length];
 		// By head: piece, first and end token of its body.
 		var bodies = new HashMap<Meanings.Declared, int[]>();
@@ -147,12 +188,15 @@ final class UnsetGlobals {
 		while (!called.isEmpty()) {
 			int[] body = called.remove(called.size() - 1);
 			never[body[0]].clear(body[1], body[2]);
+			if (off != null) {
+				never[body[0]].or(off[body[0]]);
+			}
 			for (int q = body[1]; q < body[2]; ++q) {
 				var meant = means.declared[body[0]][q];
 				// Several heads where the count does not tell which is
 				// meant, which is doubt: none is come to.
-				if (meant == null || meant.kind != Meanings.Declared.FUNCTION ||
-						meant.heads != null) {
+				if (never[body[0]].get(q) || meant == null ||
+						meant.kind != Meanings.Declared.FUNCTION || meant.heads != null) {
 					continue;
 				}
 				int[] next = bodies.remove(meant.definition != null
@@ -192,7 +236,7 @@ final class UnsetGlobals {
 	}
 
 	// "name:index" of every parameter that any head of name writes.
-	private static Set<String> outParameters(Piece[] pieces) {
+	static Set<String> outParameters(Piece[] pieces) {
 		var outs = new HashSet<String>();
 		for (Piece piece : pieces) {
 			Names names = piece.names;
@@ -223,7 +267,7 @@ final class UnsetGlobals {
 	}
 
 	// Whether the use at token i may give the variable a value.
-	private static boolean writes(Piece piece, int i, Set<String> outs) {
+	static boolean writes(Piece piece, int i, Set<String> outs) {
 		CompiledTokens tokens = piece.tokens;
 		// From the name to all of the place: fields, elements, parentheses.
 		int from = i;
@@ -274,7 +318,7 @@ final class UnsetGlobals {
 				if (depth-- == 0) {
 					String called = piece.spelling(q - 1);
 					return outs.contains(called + ":" + index) ||
-							WRITERS.contains(called);
+							WRITERS.contains(called) || called.startsWith("atomic");
 				}
 			} else if (symbol == Words.COMMA && depth == 0) {
 				++index;
@@ -283,7 +327,7 @@ final class UnsetGlobals {
 		return false;
 	}
 
-	private static int symbol(CompiledTokens tokens, int i) {
+	static int symbol(CompiledTokens tokens, int i) {
 		return i >= 0 && i < tokens.size ? tokens.symbol[i] : -1;
 	}
 }

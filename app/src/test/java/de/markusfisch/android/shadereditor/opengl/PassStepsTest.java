@@ -356,8 +356,10 @@ public class PassStepsTest {
 				declared), "frame").size());
 		assertEquals(1, warnings(withFrame(4, "precision highp float;\n" +
 				declared), "frame").size());
-		// One run a frame counts as before.
-		assertEquals(0, warnings(withFrame(1, declared), "frame").size());
+		// Without a number of runs, of one a frame.
+		assertEquals("frame passes 32767, and without highp it may wrap on " +
+						"a phone",
+				warnings(withFrame(1, declared), "frame").get(0).message());
 		var warning = warnings(withFrame(4, declared), "frame").get(0);
 		assertEquals(4, warning.line());
 		assertTrue(warning.message(), warning.message().contains("highp"));
