@@ -20,6 +20,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.ShaderInputs;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
+import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -95,6 +96,12 @@ final class FolderInputs {
 		edited = HalfUpdate.place(file);
 		sampler = intent.getStringExtra(AddUniformActivity.INPUT_FOR);
 		projects = new Projects(context);
+	}
+
+	/** The library, where its textures became files; null elsewhere. */
+	@Nullable
+	Library library() {
+		return projects.isLibrary(key) ? projects.library() : null;
 	}
 
 	/**

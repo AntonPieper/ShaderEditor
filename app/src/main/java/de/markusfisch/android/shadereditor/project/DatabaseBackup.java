@@ -64,6 +64,22 @@ public final class DatabaseBackup implements LibraryMove.Source {
 				kept.loss(), files, dataSource.shader.getPicture(id));
 	}
 
+	@Override
+	public List<LibraryMove.Texture> textures() {
+		List<LibraryMove.Texture> textures = new ArrayList<>();
+		for (DataRecords.TextureRow row :
+				dataSource.texture.getTextureRows()) {
+			textures.add(new LibraryMove.Texture(row.id(), row.name(),
+					row.cubeMap()));
+		}
+		return textures;
+	}
+
+	@Override
+	public ProjectFiles.Read read(LibraryMove.Texture texture) {
+		return DatabaseProjectFiles.read(dataSource.texture, limits, texture);
+	}
+
 	// As the database writes it, in the time zone of the device.
 	private static long time(@Nullable String modified) {
 		if (modified == null) {

@@ -37,6 +37,16 @@ public final class LibraryMove {
 		 * when there is no such shader anymore.
 		 */
 		Converted convert(long id);
+
+		/** Return every texture, in the order of their ids. */
+		List<Texture> textures();
+
+		/** Return the image a shader that reads texture would get. */
+		ProjectFiles.Read read(Texture texture);
+	}
+
+	/** A texture of the database; cube: stored as a cube map. */
+	public record Texture(long id, String name, boolean cube) {
 	}
 
 	/**
@@ -111,7 +121,10 @@ public final class LibraryMove {
 	public record Skipped(long id, ProjectPath path) {
 	}
 
-	/** A shader that is still only in the database, and why. */
+	/**
+	 * A shader that is still only in the database, and why; a texture has
+	 * its id below 0.
+	 */
 	public record Failed(long id, String title, Said reason) {
 	}
 
@@ -151,6 +164,7 @@ public final class LibraryMove {
 	private final Runnable found;
 	// What this run found at a path of a texture or generated shader.
 	private final Map<ProjectPath, String> written = new HashMap<>();
+	private final Map<String, Texture> textures = new HashMap<>();
 	// Runs between two steps; a test dies there.
 	Runnable between = () -> {
 	};
@@ -186,8 +200,10 @@ public final class LibraryMove {
 			return Result.blocked(Said.of(Said.Kind.NOTE_NOT_READ));
 		}
 		List<Shader> shaders;
+		List<Texture> images;
 		try {
 			shaders = source.shaders();
+			images = source.textures();
 		} catch (RuntimeException | OutOfMemoryError e) {
 			return Result.blocked(Said.of(Said.Kind.DATABASE_NOT_READ,
 					reason(e)));
@@ -195,6 +211,11 @@ public final class LibraryMove {
 		List<Moved> moved = new ArrayList<>();
 		List<Skipped> skipped = new ArrayList<>();
 		List<Failed> failed = new ArrayList<>();
+		for (Texture texture : images) {
+			textures.put(texture.name(), texture);
+			// A preset names one by its id where none is called so.
+			textures.putIfAbsent(String.valueOf(texture.id()), texture);
+		}
 		Naming names = null;
 		Said stopped = null;
 		for (Shader shader : shaders) {
@@ -242,7 +263,52 @@ public final class LibraryMove {
 		if (stopped == null) {
 			select();
 		}
+		for (Texture texture : images) {
+			if (note.hasTexture(texture.id())) {
+				continue;
+			}
+			Said problem = stopped != null ? stopped : keep(texture);
+			if (problem != null) {
+				failed.add(new Failed(-texture.id(), texture.name(),
+						problem));
+				stopped = NOTE_FAILED.equals(problem) ? problem : stopped;
+			}
+		}
 		return new Result(moved, skipped, failed, null);
+	}
+
+	// Write a texture no moved shader reads. Return why not, or null.
+	private Said keep(Texture texture) {
+		try {
+			ProjectFiles.Read read = source.read(texture);
+			if (read instanceof ProjectFiles.Failed failed) {
+				return failed.said();
+			}
+			byte[] bytes = ((Content) read).bytes();
+			String name = fileName(texture.name());
+			between.run();
+			AppTextures.Placed placed = AppTextures.place(files,
+					AppTextures.FOLDER.toString(), name, bytes);
+			if (placed.path() == null) {
+				return Said.of(Said.Kind.NOT_WRITTEN, name, placed.problem());
+			}
+			between.run();
+			return note.noteFile(ProjectFiles.revision(bytes), placed.path()) &&
+					note.noteTexture(texture.id(), placed.path())
+					? null : NOTE_FAILED;
+		} catch (RuntimeException | OutOfMemoryError e) {
+			return Said.of(Said.Kind.NOT_READABLE, reason(e));
+		}
+	}
+
+	// As the converter names it, but for what no file can be called: that
+	// would stop an export of the whole library.
+	private static String fileName(String name) {
+		return (new Naming(List.of()).check(name) == Naming.Problem.NONE &&
+				name.getBytes(StandardCharsets.UTF_8).length <= 200
+				? name
+				: Naming.stem(name.replaceAll("[^a-zA-Z0-9_]", "_"), "_")) +
+				".png";
 	}
 
 	// Why a step failed; the shader is left for the next run.
@@ -344,6 +410,15 @@ public final class LibraryMove {
 			Said problem = dependency(path, content.bytes());
 			if (problem != null) {
 				return problem;
+			}
+			Texture row = textures.get(texture.name());
+			// One read as the other kind has another picture.
+			if (row != null && row.cube() == texture.cubemap() &&
+					!note.hasTexture(row.id())) {
+				between.run();
+				if (!note.noteTexture(row.id(), path)) {
+					return NOTE_FAILED;
+				}
 			}
 			written.put(path, identity);
 		}

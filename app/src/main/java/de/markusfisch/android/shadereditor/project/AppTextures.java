@@ -166,18 +166,26 @@ public final class AppTextures {
 	 * was renamed or deleted is none, and its texture is listed again.
 	 * Reads files: off the main thread.
 	 *
+	 * @param note  in the library, which file a texture became: renamed
+	 *              or painted over, it is its copy still; null elsewhere
 	 * @param bytes the image of a texture as stored, by its id
 	 */
 	@NonNull
 	public static List<TextureInfo> uncopied(
 			@NonNull List<TextureInfo> textures,
 			@NonNull List<ProjectPath> pictures,
-			@NonNull ProjectFiles files, @NonNull Images bytes) {
+			@NonNull ProjectFiles files, @Nullable MoveNote note,
+			@NonNull Images bytes) {
 		List<TextureInfo> left = new ArrayList<>();
 		for (TextureInfo texture : textures) {
+			ProjectPath moved = note != null
+					? note.texture(texture.id()) : null;
 			boolean copied = false;
 			byte[] stored = null;
 			for (ProjectPath picture : pictures) {
+				if (copied || (copied = picture.equals(moved))) {
+					break;
+				}
 				String name = picture.getFileName();
 				int dot = name.lastIndexOf('.');
 				if (!texture.name().equals(dot > 0
@@ -189,9 +197,6 @@ public final class AppTextures {
 				copied = stored != null && files.read(picture) instanceof
 						Content content &&
 						Arrays.equals(content.bytes(), stored);
-				if (copied) {
-					break;
-				}
 			}
 			if (!copied) {
 				left.add(texture);

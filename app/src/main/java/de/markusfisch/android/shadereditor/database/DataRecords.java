@@ -64,6 +64,12 @@ public final class DataRecords {
 	}
 
 	/**
+	 * Holds what is small of a texture of any shape.
+	 */
+	public record TextureRow(long id, String name, boolean cubeMap) {
+	}
+
+	/**
 	 * Holds summary data for a texture, suitable for list displays.
 	 */
 	public record TextureInfo(

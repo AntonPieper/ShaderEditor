@@ -34,6 +34,8 @@ public class LibraryMoveTest {
 			"\tgl_FragColor = vec4(1.0);\n}\n";
 	private static final byte[] NOISE = Pictures.png(1);
 	private static final byte[] SKY_STRIP = Pictures.png(2);
+	private static final byte[] SPARE = Pictures.png(3);
+	private static final byte[] CAVE_STRIP = Pictures.png(4);
 	private static final long DAY = MoveDatabase.DAY;
 
 	@Rule
@@ -176,6 +178,9 @@ public class LibraryMoveTest {
 		database.textures.put("sky", new LibraryTexture(true, 64, 96));
 		database.images.put("noise", NOISE);
 		database.images.put("sky", SKY_STRIP);
+		// Nothing reads these two.
+		database.texture("spare", false, SPARE);
+		database.texture("cave", true, CAVE_STRIP);
 		database.add(1, "Plasma", "uniform sampler2D noise;\n" + MAIN);
 		database.add(2, "Plasma", MAIN);
 		database.add(3, null, "// untitled\n" + MAIN);
@@ -203,7 +208,8 @@ public class LibraryMoveTest {
 		assertEquals(Set.of("Plasma.frag", "Plasma 2.frag", "Untitled.frag",
 				"Untitled 2.frag", "a_b_ c_.frag", "Sky.frag",
 				"Feedback.frag", "plasma 3.frag", "textures/noise.png",
-				"textures/sky.png", "presets/noise.frag"), files(start));
+				"textures/sky.png", "textures/spare.png",
+				"textures/cave.png", "presets/noise.frag"), files(start));
 		assertEquals("#pragma se input \"textures/noise.png\" " +
 				"min=nearest mag=linear wrap=repeat\n" +
 				"uniform sampler2D noise;\n" + MAIN,
@@ -354,6 +360,147 @@ public class LibraryMoveTest {
 		}
 	}
 
+	// A new start finds what an earlier one wrote, whatever the user did
+	// with it since.
+	@Test
+	public void aTextureIsWrittenOnceAndNeverComesBack() throws IOException {
+		MoveDatabase database = database();
+		Start first = new Start(temp.getRoot());
+		assertTrue(first.move(database).failed().isEmpty());
+		assertArrayEquals(SPARE, bytes(first, "textures/spare.png"));
+		assertArrayEquals(CAVE_STRIP, bytes(first, "textures/cave.png"));
+		// What a shader read was not read again for its own sake.
+		assertEquals(2, database.reads);
+		byte[] note = Files.readAllBytes(new File(temp.getRoot(),
+				"library/moved").toPath());
+
+		File textures = new File(first.library, "textures");
+		assertTrue(new File(textures, "spare.png").delete());
+		assertTrue(new File(textures, "noise.png").delete());
+		assertTrue(new File(textures, "cave.png").renameTo(
+				new File(textures, "grotto.png")));
+		write(new File(textures, "sky.png"), "painted");
+		Map<String, String> before = first.everything();
+
+		Start second = new Start(temp.getRoot());
+		assertTrue(second.move(database).failed().isEmpty());
+		assertEquals(before, second.everything());
+		assertEquals(2, database.reads);
+		assertArrayEquals(note, Files.readAllBytes(new File(temp.getRoot(),
+				"library/moved").toPath()));
+
+		// One that came since, also by the name of one that is gone.
+		database.ids.put("spare", 200L);
+		database.texture("late", false, Pictures.png(5));
+		Start third = new Start(temp.getRoot());
+		assertTrue(third.move(database).failed().isEmpty());
+		assertArrayEquals(SPARE, bytes(third, "textures/spare.png"));
+		assertArrayEquals(Pictures.png(5), bytes(third,
+				"textures/late.png"));
+		assertEquals("painted", third.text("textures/sky.png"));
+		assertNull(third.text("textures/noise.png"));
+	}
+
+	// Names the released app never gave, but an imported database may
+	// have, and two that only differ in case, which an export refuses.
+	@Test
+	public void everyNameOfATextureBecomesAFileOfItsOwn()
+			throws IOException {
+		MoveDatabase database = new MoveDatabase();
+		List<String> names = List.of("noise", "Noise", "a/b", "a?b", "", "..",
+				".hidden", ".git", "C:", "x\ny", "Gr\u00fcn", "y".repeat(300),
+				"y".repeat(299));
+		for (int i = 0; i < names.size(); ++i) {
+			database.texture(names.get(i), false, Pictures.png(i));
+		}
+		Start start = new Start(temp.getRoot());
+		assertEquals(List.of(), start.move(database).failed());
+		assertEquals(Set.of("noise.png", "Noise 2.png", "a_b.png",
+				"a_b 2.png", "_.png", "__.png", "_hidden.png", "_git.png",
+				"C_.png", "x_y.png", "Gr\u00fcn.png",
+				"y".repeat(100) + ".png", "y".repeat(100) + " 2.png"),
+				new HashSet<>(Arrays.asList(new File(start.library,
+						"textures").list())));
+		for (int i = 0; i < names.size(); ++i) {
+			assertArrayEquals(names.get(i), Pictures.png(i), bytes(start,
+					start.note.texture(database.ids.get(names.get(i)))
+							.toString()));
+		}
+		try {
+			LibraryExport.write(start.files, start.settings.read(), "1", 0,
+					LibraryArchive.Limits.DEFAULT,
+					new java.io.ByteArrayOutputStream());
+		} catch (LibraryArchive.Refused e) {
+			throw new AssertionError(e.getMessage(), e);
+		}
+	}
+
+	@Test
+	public void aTextureGoesBesideAnotherFileOfItsName() throws IOException {
+		Start start = new Start(temp.getRoot());
+		write(new File(start.library, "textures/spare.png"), "mine");
+		start.files.write(path("textures/cave.png"), CAVE_STRIP, null);
+		assertTrue(start.move(database()).failed().isEmpty());
+		assertEquals("mine", start.text("textures/spare.png"));
+		assertArrayEquals(SPARE, bytes(start, "textures/spare 2.png"));
+		// The same bytes are the same texture.
+		assertNull(start.text("textures/cave 2.png"));
+	}
+
+	@Test
+	public void aTextureThatCannotBeReadIsSaidAndTheOthersAreWritten()
+			throws IOException {
+		MoveDatabase database = database();
+		database.broken.put("spare", "it is broken");
+		Result result = new Start(temp.getRoot()).move(database);
+		assertEquals(List.of("-103 spare: it is broken"), failed(result));
+		assertEquals(8, result.moved().size());
+		Start second = new Start(temp.getRoot());
+		assertArrayEquals(CAVE_STRIP, bytes(second, "textures/cave.png"));
+		database.broken.clear();
+		assertTrue(second.move(database).failed().isEmpty());
+		assertArrayEquals(SPARE, bytes(second, "textures/spare.png"));
+	}
+
+	@Test
+	public void aLibraryThatTakesNoFileSaysSoOfEachTexture()
+			throws IOException {
+		Start start = new Start(temp.getRoot());
+		write(new File(start.library, "textures"), "a file");
+		MoveDatabase database = new MoveDatabase()
+				.texture("spare", false, SPARE)
+				.texture("cave", true, CAVE_STRIP);
+		assertEquals(2, start.move(database).failed().size());
+		assertTrue(new File(start.library, "textures").delete());
+		assertTrue(new Start(temp.getRoot()).move(database).failed()
+				.isEmpty());
+		assertArrayEquals(SPARE, bytes(start, "textures/spare.png"));
+	}
+
+	// A preset by its row has the row's number as its file; a cube map
+	// read as a picture is the image as stored, not its strip.
+	@Test
+	public void whatAShaderReadsIsNotWrittenTwiceButBothKindsAre()
+			throws IOException {
+		MoveDatabase database = new MoveDatabase()
+				.texture("spare", false, SPARE)
+				.texture("cave", true, CAVE_STRIP);
+		database.textures();
+		database.add(1, "Row", "uniform sampler2D backbuffer;///p:101;\n" +
+				MAIN);
+		database.add(2, "Flat", "uniform sampler2D cave;\n" + MAIN);
+		Start start = new Start(temp.getRoot());
+		assertTrue(start.move(database).failed().isEmpty());
+		assertEquals(Set.of("101.png", "cave.atlas.png", "cave.png"),
+				new HashSet<>(Arrays.asList(new File(start.library,
+						"textures").list())));
+	}
+
+	private static byte[] bytes(Start start, String path)
+			throws IOException {
+		return Files.readAllBytes(new File(start.library, path).toPath());
+	}
+
 	@Test
 	public void aNameInTheLibraryIsNotTakenAgain() throws IOException {
 		Start start = new Start(temp.getRoot());
@@ -379,6 +526,8 @@ public class LibraryMoveTest {
 		assertEquals(List.of("1 Plasma: The library texture \"noise\" " +
 						"could not be read from the database; try again",
 				"7 Feedback: The library texture \"noise\" could not be " +
+						"read from the database; try again",
+				"-101 noise: The library texture \"noise\" could not be " +
 						"read from the database; try again"),
 				failed(result));
 		assertEquals(6, result.moved().size());
@@ -650,7 +799,8 @@ public class LibraryMoveTest {
 		MoveDatabase database = database();
 		database.broken.put("noise", "broken");
 		Start first = start(temp.getRoot(), 7);
-		assertEquals(2, first.move(database).failed().size());
+		// Two shaders and the texture they read.
+		assertEquals(3, first.move(database).failed().size());
 		assertEquals("none", first.everything().get("shown"));
 		assertEquals("true", first.everything().get("selected"));
 		database.broken.clear();
