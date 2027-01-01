@@ -27,6 +27,7 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
+import java.nio.Buffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -63,6 +64,16 @@ public class PlayedTest extends StateFixture {
 	private static final class Painter extends FakeGlDevice {
 		// On the surface.
 		long shown;
+		// While samples are on their way to a texture.
+		Runnable uploading = () -> {
+		};
+
+		@Override
+		String uploadHalfFloats(@NonNull GlTexture2D texture, int width,
+				int height, int type, @NonNull Buffer data) {
+			uploading.run();
+			return super.uploadHalfFloats(texture, width, height, type, data);
+		}
 
 		@Override
 		void draw(@NonNull FullScreenQuad quad) {
@@ -982,6 +993,219 @@ public class PlayedTest extends StateFixture {
 			seen = times.contains(picture.getKey()) ? all : seen;
 		}
 		assertTrue("" + all, all > 40000);
+	}
+
+	// A block that comes once the sources were asked is the next picture's,
+	// also in the texture that is made then.
+	@Test
+	public void aBlockThatComesAsSamplesAreCopiedIsCountedOnce()
+			throws Exception {
+		context = RuntimeEnvironment.getApplication();
+		var room = new Room();
+		var others = new Others();
+		microphone = room;
+		playback = others;
+		// The room's are made first, and then those the count is of.
+		screen.uploading = () -> {
+			if (played != null) {
+				screen.uploading = () -> {
+				};
+				others.say(1, 1);
+			}
+		};
+		play(prepare("main.frag", lines(
+				"#pragma se input microphoneSamples filter=nearest",
+				"uniform sampler2D microphoneSamples;",
+				"#pragma se input playbackSamples filter=nearest",
+				"uniform sampler2D playbackSamples;",
+				"uniform int playbackSampleCount;",
+				"uniform float time;", "void main() {}")), ms -> {
+			if (ms % 100 == 0) {
+				room.say(1, 1);
+			}
+			if (ms % 320 == 160) {
+				others.say(1, 1);
+			}
+		}, 320, 320, 320);
+		room.blocks.add(-1);
+		others.blocks.add(-1);
+		film(FPS);
+		float seen = 0;
+		float all = 0;
+		for (var picture : said.entrySet()) {
+			float heard = seen + of(picture.getValue(),
+					"playbackSampleCount")[0];
+			assertTrue(heard + " after " + all + " at " + picture.getKey(),
+					heard >= all);
+			all = heard;
+			seen = times.contains(picture.getKey()) ? all : seen;
+		}
+		assertEquals(4 * 256, all, 0);
+	}
+
+	// It stays 0, as live: no permission, or no such sensor.
+	@Test
+	public void whatIsNotThereSaysNothingInAPlay() throws Exception {
+		context = RuntimeEnvironment.getApplication();
+		phone = new FakeSensors();
+		microphone = new Room() {
+			@Override
+			public MicInputListener.Recorder open() {
+				return null;
+			}
+		};
+		play(prepare("main.frag", lines("uniform float micAmplitude;",
+				"uniform vec3 gyroscope;", "uniform float time;",
+				"void main() {}")), NOTHING, 300, 300);
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		for (var is : said.values()) {
+			assertEquals("[0.0]", is.getOrDefault("micAmplitude", "[0.0]"));
+			assertEquals("[0.0, 0.0, 0.0]", is.getOrDefault("gyroscope",
+					"[0.0, 0.0, 0.0]"));
+		}
+	}
+
+	// Another app takes the microphone, and later gives it back.
+	@Test
+	public void aMicrophoneThatIsTakenSaysNoMoreUntilItIsBack()
+			throws Exception {
+		context = RuntimeEnvironment.getApplication();
+		var room = new Room();
+		microphone = room;
+		play(prepare("main.frag", lines("#pragma se input \"twice.frag\"",
+						"uniform sampler2D twice;",
+						"uniform float micAmplitude;", "uniform float time;",
+						"void main() {}"),
+				"twice.frag", lines("#pragma se pass steps=2",
+						"#pragma se input self frame=previous",
+						"uniform sampler2D self;",
+						"#pragma se input microphoneSamples filter=nearest",
+						"uniform sampler2D microphoneSamples;",
+						"uniform int microphoneSampleCount;",
+						"void main() {}")), ms -> {
+			if (ms == 400) {
+				room.blocks.add(-1);
+				join(room.reader);
+			} else if (ms == 1000) {
+				List<Object> ears = ReflectionHelpers.getField(ReflectionHelpers
+						.getField(engine, "inputs"), "ears");
+				((MicInputListener) ears.get(0)).resume();
+				room.reading.acquireUninterruptibly();
+				room.reading.drainPermits();
+				room.reading.release();
+			} else if (ms % 20 == 0 && (ms < 400 || ms > 1000)) {
+				room.say((int) ms, 1);
+			}
+		}, 300, 300, 300, 300, 300);
+		room.blocks.add(-1);
+		film(FPS);
+		float before = 0;
+		for (var picture : said.entrySet()) {
+			var is = picture.getValue();
+			int k = times.indexOf(picture.getKey());
+			if (k >= 0) {
+				for (var name : List.of("micAmplitude",
+						"microphoneSampleCount")) {
+					assertEquals(name + k, live.get(k).get(name),
+							is.get(name));
+				}
+			}
+			double ms = picture.getKey() / 1e6;
+			if (ms > 301 && ms < 901) {
+				assertEquals("" + ms, -1,
+						of(is, "microphoneSampleCount")[0], 0);
+			}
+			float loud = of(is, "micAmplitude")[0];
+			assertTrue(ms + ": " + loud + " after " + before, loud >= before);
+			before = loud;
+		}
+		assertTrue("" + before, before > 1400f / Short.MAX_VALUE);
+	}
+
+	private static void join(Thread thread) {
+		try {
+			thread.join();
+		} catch (InterruptedException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	// The sound listens to the same and began first, as after an edit, and
+	// hears no more: it is the picture's own that is written down.
+	@Test
+	public void aPlayHearsWhatThePictureHears() throws Exception {
+		context = RuntimeEnvironment.getApplication();
+		var mine = new FakeSensors(Sensor.TYPE_GRAVITY, Sensor.TYPE_LIGHT);
+		phone = mine;
+		var room = new Room();
+		microphone = room;
+		var names = List.of("micAmplitude", "gravity", "light");
+		before = () -> {
+			phone = new FakeSensors(Sensor.TYPE_GRAVITY, Sensor.TYPE_LIGHT);
+			microphone = new Room();
+			var sound = new UniformSources(host());
+			for (var name : names) {
+				sound.start(UniformTable.get(name).getSource());
+			}
+			assertEquals(3, sound.ears.size());
+			List<Object> ears = ReflectionHelpers.getField(ReflectionHelpers
+					.getField(engine, "inputs"), "ears");
+			ears.addAll(0, sound.ears);
+		};
+		play(prepare("main.frag", lines("uniform float micAmplitude;",
+				"uniform vec3 gravity;", "uniform float light;",
+				"uniform float time;", "void main() {}")), ms -> {
+			if (ms % 16 == 0) {
+				room.say((int) ms, 3);
+				tell(mine, Sensor.TYPE_GRAVITY, ms);
+				tell(mine, Sensor.TYPE_LIGHT, ms);
+			}
+		}, 300, 300, 300);
+		room.blocks.add(-1);
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		for (var picture : said.entrySet()) {
+			double ms = picture.getKey() / 1e6;
+			for (var name : names) {
+				float is = of(picture.getValue(), name)[0];
+				assertEquals(name + " at " + ms, ms, name.equals(
+						"micAmplitude") ? is * Short.MAX_VALUE : is, 21);
+			}
+		}
+	}
+
+	// It is in the state a play begins with, or in the log.
+	@Test
+	public void aBlockThatComesAsThePlayBeginsIsInIt() {
+		var room = new Room();
+		var ear = new MicInputListener(room);
+		ear.register();
+		room.say(5, 1);
+		long heard = ear.ring().written();
+		var comes = new AtomicInteger();
+		// It asks for the time once the state is copied.
+		var log = new InputLog(() -> {
+			if (comes.getAndIncrement() == 0) {
+				room.reading.acquireUninterruptibly();
+				room.blocks.add(6);
+				while (room.reader.getState() != Thread.State.BLOCKED &&
+						ear.ring().written() < heard + 256) {
+					Thread.yield();
+				}
+			}
+			return now;
+		}, 60 * SECOND);
+		ear.writeDown(log);
+		room.reading.acquireUninterruptibly();
+		var film = new MicInputListener(new Room());
+		var replay = log.new Replay();
+		assertTrue(replay.give(film, 0, 0));
+		replay.goTo(now);
+		var newest = new float[2];
+		film.ring().newest(newest);
+		assertEquals(6 / 32768f, newest[1], 0);
+		room.blocks.add(-1);
 	}
 
 	// What the phone hears or plays; a read lasts until the test has more.

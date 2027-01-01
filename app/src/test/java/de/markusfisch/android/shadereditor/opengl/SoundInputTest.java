@@ -227,6 +227,7 @@ public class SoundInputTest {
 		}
 		// The next frame, another block: the same row, moved.
 		mic.give(1024, 256);
+		engine.sources.update(0);
 		engine.draw(0.1f);
 		assertEquals(3, device.halves.size());
 		assertEquals(1280 / 32768f, half(device.halves.get(2).values()[2047 * 4]),
@@ -243,7 +244,9 @@ public class SoundInputTest {
 		mic.reading.acquire();
 		mic.give(0, 256);
 		engine.draw(0);
+		engine.sources.update(0);
 		engine.draw(0.1f);
+		engine.sources.update(0);
 		engine.draw(0.2f);
 		assertEquals(2, device.halves.size());
 		mic.blocks.add(new short[MicInputListener.BLOCK]);
@@ -619,6 +622,7 @@ public class SoundInputTest {
 				"cannot get its samples: GL_OUT_OF_MEMORY"));
 		// Once.
 		mic.give(1024, 256);
+		engine.sources.update(0);
 		engine.draw(0.1f);
 		assertEquals(before + 1, engine.diagnostics.size());
 		mic.blocks.add(new short[MicInputListener.BLOCK]);
