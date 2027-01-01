@@ -69,7 +69,10 @@ final class LibraryRoot implements FolderSource.Decoration {
 		return NOT_MOVED + id;
 	}
 
-	/** The id of the shader of the database a row's key stands for, or -1. */
+	/**
+	 * The id of the shader of the database a row's key stands for, or one
+	 * below 0: of a texture, or none.
+	 */
 	static long shader(@Nullable String key) {
 		return key != null && key.startsWith(NOT_MOVED)
 				? Long.parseLong(key.substring(NOT_MOVED.length()))
@@ -153,8 +156,12 @@ final class LibraryRoot implements FolderSource.Decoration {
 	@NonNull
 	private Listing withoutShaders(@NonNull Listing listing) {
 		Notice notice = listing.notice();
-		if (!notMoved.isEmpty() || (notice != null &&
-				notice.kind() != Notice.Kind.EMPTY)) {
+		for (LibraryMove.Failed failed : notMoved) {
+			if (failed.id() > 0) {
+				return listing;
+			}
+		}
+		if (notice != null && notice.kind() != Notice.Kind.EMPTY) {
 			return listing;
 		}
 		for (Listing.Section section : listing.sections()) {
@@ -179,9 +186,12 @@ final class LibraryRoot implements FolderSource.Decoration {
 		List<Row> rows = new ArrayList<>();
 		for (LibraryMove.Failed failed : notMoved) {
 			String title = failed.title();
-			rows.add(new Row(key(failed.id()), Row.Kind.SHADER,
+			boolean shader = failed.id() > 0;
+			// The tap on a texture says why, as there is none to open.
+			rows.add(new Row(key(failed.id()),
+					shader ? Row.Kind.SHADER : Row.Kind.OTHER,
 					// A shader of the database, named as a shader is.
-					Face.of(Face.Of.FILE, ShaderLanguage.PASS,
+					Face.of(Face.Of.FILE, shader ? ShaderLanguage.PASS : "",
 							pictures.get(failed.id()), true),
 					title != null && !title.isEmpty()
 							? title

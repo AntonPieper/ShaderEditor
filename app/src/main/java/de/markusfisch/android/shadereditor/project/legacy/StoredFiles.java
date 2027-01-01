@@ -80,7 +80,9 @@ public final class StoredFiles {
 	 * used, or null when it is.
 	 */
 	public static Said changed(Stored stored, int width, int height) {
-		return width != stored.width() || height != stored.height()
+		return width < 1 || height < 1 // No image at all.
+				? reason(Problem.UNREADABLE, stored.name())
+				: width != stored.width() || height != stored.height()
 				? Said.of(Said.Kind.TEXTURE_CHANGED, stored.name(),
 						stored.width(), stored.height(), width, height)
 				: null;

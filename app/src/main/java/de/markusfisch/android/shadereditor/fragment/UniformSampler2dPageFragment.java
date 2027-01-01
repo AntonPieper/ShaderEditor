@@ -32,6 +32,7 @@ import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.ShaderInputs;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.project.AppTextures;
+import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
@@ -334,10 +335,12 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		DataSource dataSource = Database.getInstance(requireContext())
 				.getDataSource();
 		ProjectFiles files = inputs.project().files();
+		Library library = inputs.library();
 		ExecutorService reader = inputs.reader();
 		reader.execute(() -> {
 			List<DataRecords.TextureInfo> left = AppTextures.uncopied(
 					textures, pictures, files,
+					library != null ? library.note() : null,
 					dataSource.texture::getTextureData);
 			inputs.post(reader, () -> {
 				if (generation == settleGeneration && listView != null) {

@@ -94,7 +94,8 @@ public class AppTexturesTest {
 			ProjectPath edited) {
 		LegacyShaderConverter.Result conversion = convert(statement, false);
 		String path = conversion.textures().get(0).path().toString();
-		return AppTextures.bring(conversion, app(path, NOISE), folder, edited);
+		return AppTextures.bring(conversion, app(path, NOISE), folder, edited,
+				null, null);
 	}
 
 	@Test
@@ -175,7 +176,7 @@ public class AppTexturesTest {
 		LegacyShaderConverter.Result conversion = convert(
 				"uniform samplerCube sky;///wrap:clamp", true);
 		AppTextures.Brought brought = AppTextures.bring(conversion,
-				app("textures/sky.png", NOISE), folder, BARE);
+				app("textures/sky.png", NOISE), folder, BARE, null, null);
 		assertTrue(folder.files.containsKey(
 				ProjectPath.parse("textures/sky.png").value()));
 		assertEquals("#pragma se input \"../../textures/sky.png\" " +
@@ -201,7 +202,7 @@ public class AppTexturesTest {
 		AppTextures.Brought brought = AppTextures.bring(
 				convert("uniform sampler2D noise;", false),
 				path -> new ProjectFiles.Failed("it was removed"), folder,
-				BARE);
+				BARE, null, null);
 		assertNull(brought.text());
 		assertEquals("it was removed", brought.problem().english());
 		assertTrue(folder.files.isEmpty());
@@ -265,12 +266,35 @@ public class AppTexturesTest {
 		// noise has its copy; other has the name but other bytes; fresh
 		// was never moved.
 		assertEquals(List.of(2L, 3L), ids(AppTextures.uncopied(textures,
-				pictures, folder, stored)));
+				pictures, folder, null, stored)));
 		// The copy renamed: the app's one is the way to get it again.
 		folder.files.remove(ProjectPath.parse("textures/noise.png").value());
 		folder.put("textures/renamed.png", NOISE);
 		assertEquals(List.of(1L, 2L, 3L), ids(AppTextures.uncopied(textures,
-				new ArrayList<>(folder.files.keySet()), folder, stored)));
+				new ArrayList<>(folder.files.keySet()), folder, null,
+				stored)));
+	}
+
+	// In the library a file is its texture whatever was done to it.
+	@Test
+	public void aTextureTheMoveWroteIsListedOnceWhateverBecameOfIt()
+			throws java.io.IOException {
+		java.io.File at = java.io.File.createTempFile("note", null);
+		try {
+			MoveNote note = new MoveNote(at);
+			ProjectPath renamed = ProjectPath.parse("art/grain.png").value();
+			assertTrue(note.noteTexture(1, renamed));
+			assertTrue(note.noteTexture(2, null));
+			assertEquals(List.of(2L), ids(AppTextures.uncopied(
+					List.of(texture(1, "noise"), texture(2, "app")),
+					List.of(renamed), new Folder(), note, id -> OTHER)));
+			// Deleted, it can be had again.
+			assertEquals(List.of(1L), ids(AppTextures.uncopied(
+					List.of(texture(1, "noise")), List.of(), new Folder(),
+					note, id -> OTHER)));
+		} finally {
+			at.delete();
+		}
 	}
 
 	private static List<Long> ids(

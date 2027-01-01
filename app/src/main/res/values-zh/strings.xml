@@ -469,7 +469,8 @@
 	<string name="zip_values_stay">保留你的数值</string>
 	<string name="zip_stays_deleted">保持删除</string>
 	<string name="zip_both">你和 ZIP 都改动了</string>
-	<string name="zip_both_beside">此 ZIP 目前只能放入新文件夹。你的 %1$s 保持原样。</string>
+	<string name="zip_both_beside">这些名称与 ZIP 中的名称仅大小写不同，因此只能放入新文件夹。你的 %1$s 保持原样。</string>
+	<string name="zip_open_again">再次打开 ZIP 以继续。你已决定的内容会保留到那时。</string>
 	<string name="zip_brings">来自 ZIP</string>
 	<plurals name="zip_changed">
 		<item quantity="other">%d 个文件有更改</item>
@@ -707,7 +708,7 @@
 	<string name="import_library_summary">添加 zip 文件或旧数据库备份中的着色器</string>
 	<string name="library_no_chooser">此设备上没有可选择保存位置的应用。</string>
 	<string name="library_exported">已导出文件：%1$d。</string>
-	<string name="library_exported_unmoved">仍在数据库中、不在此文件中的着色器：%1$d。</string>
+	<string name="library_exported_unmoved">仍在数据库中、不在此文件中的着色器和纹理：%1$d。</string>
 	<string name="library_exported_unsaved">有未保存更改、按上次保存内容导出的文件：%1$d。</string>
 	<string name="library_hidden_left_out">未包含的隐藏文件：%1$d。</string>
 	<string name="library_not_exported">库未导出：%1$s</string>

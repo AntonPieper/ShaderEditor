@@ -494,7 +494,8 @@
 	<string name="zip_values_stay">deine Werte bleiben</string>
 	<string name="zip_stays_deleted">bleibt gelöscht</string>
 	<string name="zip_both">Von dir und in der ZIP geändert</string>
-	<string name="zip_both_beside">Diese ZIP geht vorerst nur in einen neuen Ordner. Dein %1$s bleibt, wie es ist.</string>
+	<string name="zip_both_beside">Diese Namen unterscheiden sich von denen der ZIP nur in Groß- und Kleinschreibung, darum geht sie nur in einen neuen Ordner. Dein %1$s bleibt, wie es ist.</string>
+	<string name="zip_open_again">Öffne die ZIP noch einmal, um weiterzumachen. Was du entschieden hast, bleibt bis dahin.</string>
 	<string name="zip_brings">Aus der ZIP</string>
 	<plurals name="zip_changed">
 		<item quantity="one">%d Datei ändert sich</item>
@@ -745,7 +746,7 @@
 	<string name="import_library_summary">Shader aus einer Zip-Datei oder einer alten Datenbanksicherung hinzufügen</string>
 	<string name="library_no_chooser">Keine App auf diesem Gerät kann den Speicherort wählen.</string>
 	<string name="library_exported">Exportierte Dateien: %1$d.</string>
-	<string name="library_exported_unmoved">Shader noch in der Datenbank, nicht in dieser Datei: %1$d.</string>
+	<string name="library_exported_unmoved">Shader und Texturen noch in der Datenbank, nicht in dieser Datei: %1$d.</string>
 	<string name="library_exported_unsaved">Dateien mit ungespeicherten Änderungen, im zuletzt gespeicherten Stand exportiert: %1$d.</string>
 	<string name="library_hidden_left_out">Ausgelassene versteckte Dateien: %1$d.</string>
 	<string name="library_not_exported">Die Bibliothek wurde nicht exportiert: %1$s</string>

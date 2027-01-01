@@ -12,7 +12,6 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.util.Consumer;
 import androidx.core.view.ViewCompat;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -24,17 +23,33 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.ChangeTimes;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.ZipFound;
 
 /** A ZIP is another version of a shader that is there: update that one? */
 public final class ZipUpdateSheet {
+	public interface Chosen {
+		void update();
+
+		/** It is to go into a new folder. */
+		void beside();
+
+		/** Whether the wallpaper is to come along. */
+		void wallpaper(boolean too);
+
+		/** Take choice for the file of clash; null: decide it in its text. */
+		void decide(@NonNull HalfUpdate.Clash clash,
+				@Nullable HalfUpdate.Choice choice);
+
+		/** What is decided is to go. */
+		void abort();
+	}
+
 	private final Context context;
 	// Of the one found, once the ZIP is read: more than one may be called so.
 	private String name;
-	private final Runnable update;
-	private final Runnable beside;
-	private final Consumer<Boolean> wallpaper;
+	private final Chosen chosen;
 	private final View view;
 	// Below those of the layout that are above.
 	private final LinearLayout rows;
@@ -48,28 +63,21 @@ public final class ZipUpdateSheet {
 	/**
 	 * Shown while the ZIP is read, see {@link #show}.
 	 *
-	 * @param name   the shader's
-	 * @param beside it is to go into a new folder
-	 * @param wallpaper gets whether the wallpaper is to come along
-	 * @param gone   runs once the sheet is dismissed
+	 * @param name the shader's
+	 * @param gone runs once the sheet is dismissed
 	 */
 	@SuppressLint("InflateParams")
 	public ZipUpdateSheet(@NonNull Context context, @NonNull String name,
-			@NonNull Runnable update, @NonNull Runnable beside,
-			@NonNull Consumer<Boolean> wallpaper, @NonNull Runnable gone) {
+			@NonNull Chosen chosen, @NonNull Runnable gone) {
 		this.context = context;
 		this.name = name;
-		this.update = update;
-		this.beside = beside;
-		this.wallpaper = wallpaper;
+		this.chosen = chosen;
 		view = LayoutInflater.from(context).inflate(
 				R.layout.sheet_zip_update, null);
 		rows = view.findViewById(R.id.library_content);
 		above = rows.getChildCount();
 		dialog = new BottomSheetDialog(context);
 		dialog.setOnDismissListener(d -> gone.run());
-		view.findViewById(R.id.library_cancel).setOnClickListener(v ->
-				dialog.cancel());
 		title(R.string.library_update);
 		LibrarySheet.stand(dialog, view, view.findViewById(
 				R.id.library_buttons), context.getString(
@@ -102,13 +110,25 @@ public final class ZipUpdateSheet {
 		shown = busy ? null : found;
 		dialog.setCancelable(!busy);
 		visible(R.id.library_cancel, !busy);
+		boolean begun = found != null && found.begun();
+		TextView cancel = view.findViewById(R.id.library_cancel);
+		cancel.setText(begun ? R.string.library_abort
+				: android.R.string.cancel);
+		cancel.setOnClickListener(v -> {
+			if (begun) {
+				chosen.abort();
+			} else {
+				dialog.cancel();
+			}
+		});
 		visible(R.id.zip_progress, busy || found == null);
 		visible(R.id.library_apply, !busy && found != null);
 		rows.removeViews(above, rows.getChildCount() - above);
 		if (busy || found == null) {
 			return;
 		}
-		boolean blocked = !found.both().isEmpty();
+		boolean blocked = !found.lost().isEmpty();
+		HalfUpdate.Clash open = blocked ? null : found.open();
 		name = found.folder().getFileName();
 		title(found.older() ? R.string.zip_older_title
 				: R.string.library_update);
@@ -121,9 +141,11 @@ public final class ZipUpdateSheet {
 		}
 		fill(found);
 		MaterialButton apply = view.findViewById(R.id.library_apply);
-		apply.setText(blocked ? R.string.zip_new_folder : found.older()
+		apply.setEnabled(open == null || open.isText());
+		apply.setText(blocked ? R.string.zip_new_folder : open != null
+				? R.string.merge_decide : found.older()
 				? R.string.zip_take_older : R.string.library_update_now);
-		if (found.older() && !blocked) {
+		if (found.older() && !blocked && open == null) {
 			// No blue button, as one that is only tonal.
 			apply.setBackgroundTintList(colour(
 					com.google.android.material
@@ -131,19 +153,27 @@ public final class ZipUpdateSheet {
 			apply.setTextColor(colour(com.google.android.material
 					.R.attr.colorOnSecondaryContainer));
 		}
-		apply.setOnClickListener(v -> (blocked ? beside : update).run());
+		apply.setOnClickListener(v -> {
+			if (blocked) {
+				chosen.beside();
+			} else if (open != null) {
+				chosen.decide(open, null);
+			} else {
+				chosen.update();
+			}
+		});
 		if (!blocked) {
 			if (too != null) {
 				CheckBox tick = (CheckBox) LayoutInflater.from(context).inflate(
 						R.layout.row_zip_wallpaper, rows, false);
 				tick.setChecked(too);
 				tick.setOnCheckedChangeListener((box, is) ->
-						wallpaper.accept(is));
+						chosen.wallpaper(is));
 				rows.addView(tick);
 			}
 			row(R.drawable.ic_new_folder, context.getString(
 					R.string.zip_new_folder)).setOnClickListener(v ->
-					beside.run());
+					chosen.beside());
 		}
 	}
 
@@ -158,17 +188,22 @@ public final class ZipUpdateSheet {
 	}
 
 	private void fill(@NonNull ZipFound found) {
-		if (!found.both().isEmpty()) {
+		if (!found.lost().isEmpty()) {
 			heading(R.string.zip_both);
-			for (String file : found.both()) {
+			for (String file : found.lost()) {
 				row(R.drawable.ic_warning, file);
 			}
 			row(0, context.getString(R.string.zip_both_beside, name));
+		} else if (!found.clashes().isEmpty()) {
+			heading(R.string.zip_both);
+			clashes(found.clashes());
 		}
 		List<String> yours = found.files(LibraryUpdate.State.KEPT);
-		if (!yours.isEmpty() || !found.values().isEmpty()) {
+		List<String> merged = found.files(LibraryUpdate.State.MERGED);
+		if (!yours.isEmpty() || !merged.isEmpty() ||
+				!found.values().isEmpty() || !found.dropped().isEmpty()) {
 			heading(R.string.zip_yours);
-		} else if (found.both().isEmpty()) {
+		} else if (found.lost().isEmpty() && found.clashes().isEmpty()) {
 			row(R.drawable.ic_check, context.getString(
 					R.string.zip_nothing_yours));
 		}
@@ -183,6 +218,14 @@ public final class ZipUpdateSheet {
 							? R.string.zip_stays_deleted
 							: R.string.library_file_kept)));
 		}
+		for (String file : found.dropped()) {
+			row(R.drawable.ic_warning, LibraryUpdateSheet.lines(file,
+					context.getString(R.string.library_decided_goes)));
+		}
+		for (String file : merged) {
+			row(R.drawable.ic_check, LibraryUpdateSheet.lines(file,
+					context.getString(R.string.library_file_merged)));
+		}
 		List<String> says = new ArrayList<>();
 		List<String> comes = new ArrayList<>();
 		LibraryUpdate.State[] states = {LibraryUpdate.State.CHANGES,
@@ -193,6 +236,9 @@ public final class ZipUpdateSheet {
 				R.string.library_file_new, R.string.library_file_goes};
 		for (int i = 0; i < states.length; ++i) {
 			List<String> files = found.files(states[i]);
+			if (states[i] == LibraryUpdate.State.CHANGES) {
+				files.addAll(merged);
+			}
 			if (!files.isEmpty()) {
 				says.add(context.getResources().getQuantityString(counts[i],
 						files.size(), files.size()));
@@ -200,6 +246,11 @@ public final class ZipUpdateSheet {
 			for (String file : files) {
 				comes.add(file + " · " + context.getString(fates[i]));
 			}
+		}
+		if (says.isEmpty() && !(found.clashes().isEmpty() &&
+				found.lost().isEmpty())) {
+			// What it changes is asked above.
+			return;
 		}
 		heading(R.string.zip_brings);
 		if (says.isEmpty()) {
@@ -212,6 +263,20 @@ public final class ZipUpdateSheet {
 		all.setOnClickListener(v -> open(all, each, each.getVisibility() !=
 				View.VISIBLE));
 		open(all, each, false);
+	}
+
+	private void clashes(@NonNull List<HalfUpdate.Clash> clashes) {
+		LinearLayout list = new LinearLayout(context);
+		list.setOrientation(LinearLayout.VERTICAL);
+		rows.addView(list);
+		ConflictRow.count(list, clashes.size());
+		String zip = context.getString(R.string.zip_side);
+		for (int i = 0; i < clashes.size(); ++i) {
+			HalfUpdate.Clash clash = clashes.get(i);
+			ConflictRow.clash(list.getChildAt(i), clash,
+					context.getString(R.string.merge_yours), zip, zip,
+					choice -> chosen.decide(clash, choice));
+		}
 	}
 
 	private void open(@NonNull TextView all, @NonNull View each,
