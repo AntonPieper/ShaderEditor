@@ -61,6 +61,18 @@ public class SavedStatesAgentTest {
 		assertEquals(false, kept.contains("cache/big"));
 	}
 
+	// By which a later ZIP finds its folder on the next phone too.
+	@Test
+	public void whatAZipHeldIsKept() throws IOException {
+		File root = data();
+		File record = new File(root, "files/library/unzipped/ab");
+		assertTrue(record.getParentFile().mkdirs() && record.createNewFile());
+		for (boolean transfer : new boolean[]{false, true}) {
+			assertTrue(kept(root, transfer).contains(
+					"files/library/unzipped/ab"));
+		}
+	}
+
 	@Test
 	public void noBackupTakesAFilm() throws IOException {
 		File root = data();

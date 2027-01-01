@@ -214,6 +214,7 @@ public final class Library {
 				this::enter, List.of(new LibrarySettings(
 				new File(state(), "settings"), null),
 				new ChosenValues(state()),
+				ZipRecord.follower(state()),
 				Previews.follower(state()),
 				new KeptStore(state(), null),
 				new OpenTimes(state()),

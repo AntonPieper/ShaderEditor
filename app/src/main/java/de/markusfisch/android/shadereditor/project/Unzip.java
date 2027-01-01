@@ -65,6 +65,9 @@ public final class Unzip {
 	private String top;
 	private String name;
 	private Writing last;
+	// What it holds, or null, and where that is kept of its new folder.
+	private ZipRecord record;
+	private File records;
 
 	/** @param staging a folder of its own, which need not be there */
 	Unzip(File staging) {
@@ -160,11 +163,34 @@ public final class Unzip {
 					: top.substring(0, top.length() - 1), untitled);
 			archive = read;
 			files = read.files().size();
+			record = record(file);
 			return null;
 		} catch (Refused e) {
 			discard();
 			return e.said();
 		}
+	}
+
+	// Null where it cannot be made: a ZIP without one is unpacked as ever.
+	private ZipRecord record(String file) {
+		try {
+			return state() != null ? null
+					: ZipRecord.of(file, archive.files(), top.length());
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+			return null;
+		}
+	}
+
+	/** What it holds, once it was read, or null. */
+	ZipRecord record() {
+		return record;
+	}
+
+	/** Keep what it held for the folder it goes into, in store, or null. */
+	void recordIn(PictureStore store) {
+		// One written while a move waits would go where that folder went.
+		records = store != null && store.enter() == null ? store.folder()
+				: null;
 	}
 
 	/**
@@ -338,6 +364,9 @@ public final class Unzip {
 	 * when nobody wants it any more after the last step.
 	 */
 	ProjectStore.Change undo() {
+		if (records != null) {
+			StateFile.remove(ZipRecord.file(records, last.folder));
+		}
 		return last.made.undo();
 	}
 
@@ -447,6 +476,13 @@ public final class Unzip {
 				kept.put(ProjectPath.of(folder + "/" +
 						inside(staged.path())), quality != null
 						? quality : 1f);
+			}
+			if (record != null && records != null) {
+				try {
+					record.in(folder).keep(records);
+				} catch (RuntimeException | OutOfMemoryError e) {
+					// The folder stands, whether that is kept or not.
+				}
 			}
 			return new Result(folder, null,
 					qualities != null && !qualities.keep(kept));
