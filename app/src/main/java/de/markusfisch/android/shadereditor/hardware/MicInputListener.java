@@ -164,16 +164,18 @@ public class MicInputListener extends AbstractListener {
 	// The samples, of which the amplitude is made again.
 	@Override
 	public void writeDown(@Nullable InputLog log) {
-		if (log != null) {
-			var newest = new float[SAMPLES];
-			ring.newest(newest);
-			var samples = new short[SAMPLES];
-			for (int i = 0; i < SAMPLES; ++i) {
-				samples[i] = (short) (newest[i] * 32768);
+		synchronized (ring) {
+			if (log != null && log != this.log) {
+				var newest = new float[SAMPLES];
+				ring.newest(newest);
+				var samples = new short[SAMPLES];
+				for (int i = 0; i < SAMPLES; ++i) {
+					samples[i] = (short) (newest[i] * 32768);
+				}
+				log.begin(key(0, 0), this, samples);
 			}
-			log.begin(key(0, 0), this, samples);
+			this.log = log;
 		}
-		this.log = log;
 	}
 
 	@Override
@@ -228,11 +230,14 @@ public class MicInputListener extends AbstractListener {
 					break;
 				}
 				if (read > 0 && on) {
-					var log = MicInputListener.this.log;
-					// A picture has it in both or in none.
-					synchronized (log != null ? log : block) {
-						hear(block, read);
-						writeDown(block, read);
+					// The ring's first, then the log's: a play that begins
+					// and a picture have it in both or in none.
+					synchronized (ring) {
+						var log = MicInputListener.this.log;
+						synchronized (log != null ? log : ring) {
+							hear(block, read);
+							writeDown(block, read);
+						}
 					}
 				}
 			}

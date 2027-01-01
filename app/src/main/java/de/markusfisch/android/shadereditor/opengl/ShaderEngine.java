@@ -807,6 +807,7 @@ public final class ShaderEngine {
 			return null;
 		}
 		inputs.writeDown(played);
+		sources.writeDown(played.log);
 		writeDown(played.log);
 		drawFrame();
 		if (!played.again(1).isEmpty()) {
