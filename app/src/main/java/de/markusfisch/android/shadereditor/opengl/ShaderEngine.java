@@ -447,11 +447,12 @@ public final class ShaderEngine {
 	private volatile boolean forTimes;
 	private long lastTimes;
 	private final AtomicInteger steps = new AtomicInteger();
-	// How often a frame was asked for as something changed. GL thread: how
-	// often before the last one, and until when a picture that rests is the
-	// same, drawn again only as its sound did not have it.
+	// How often a frame was asked for as something changed, and when first
+	// since the last one. GL thread: how often before that, and until when a
+	// picture that rests is the same, drawn again only for its sound.
 	private final AtomicInteger asks = new AtomicInteger();
-	private int asksSeen;
+	private volatile int asksSeen;
+	private volatile long askedAt;
 	private long sameUntil = Long.MIN_VALUE;
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private volatile boolean restartsAgain;
@@ -992,6 +993,10 @@ public final class ShaderEngine {
 			// Paused, the frame drawn last shows the value, also when the
 			// pause comes before the next frame: a playing one forgets this.
 			againAsked.set(true);
+			var played = inputs.played();
+			if (played != null) {
+				played.cut();
+			}
 		}
 	}
 
@@ -1718,7 +1723,11 @@ public final class ShaderEngine {
 		}
 		// Not where something was asked for until here, which this frame may
 		// have; nor is the next, which may have it first.
-		build.drawSame(this.asks.get() == asksSeen && now < sameUntil);
+		boolean seen = this.asks.get() == asksSeen;
+		build.drawSame(seen && now < sameUntil);
+		if (live != null) {
+			live.since = seen ? sameUntil : Math.min(askedAt, sameUntil);
+		}
 		asksSeen = asks;
 		sameUntil = Long.MIN_VALUE;
 		// Watched, the pictures are read from the textures: drawing to the
@@ -2328,7 +2337,7 @@ public final class ShaderEngine {
 	private void changed(@NonNull Change change) {
 		stirred = true;
 		if (reads.contains(change)) {
-			asks.incrementAndGet();
+			ask();
 			unsettled = 0;
 		}
 		var keep = keeping;
@@ -2973,8 +2982,14 @@ public final class ShaderEngine {
 		return false;
 	}
 
+	private void ask() {
+		if (asks.getAndIncrement() == asksSeen) {
+			askedAt = host.nanoTime();
+		}
+	}
+
 	private void requestRender() {
-		asks.incrementAndGet();
+		ask();
 		var requester = renderRequester;
 		if (requester != null) {
 			requester.run();

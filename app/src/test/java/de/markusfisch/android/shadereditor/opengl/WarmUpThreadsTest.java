@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -33,6 +34,7 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -478,6 +480,100 @@ public class WarmUpThreadsTest {
 			draws();
 			assertEquals(1, ended.times);
 		}
+	}
+
+	// fps 0: no gap is one.
+	@Test
+	public void aFilmWithoutAGapIsTheOneOfTheScreen() throws IOException {
+		endsWithTheFilmOfTheScreen(0);
+	}
+
+	// Here as there is no context to draw it in.
+	@Test
+	public void whereTheSmoothFilmFailsTheOneOfTheScreenStays()
+			throws IOException {
+		endsWithTheFilmOfTheScreen(10000);
+	}
+
+	private void endsWithTheFilmOfTheScreen(int fps) throws IOException {
+		plays();
+		Encoders.onAsked = () -> {
+		};
+		Encoders.all = new MediaCodecInfo[]{avc()};
+		view.layout(0, 0, 320, 640);
+		var ended = new Ended();
+		assertTrue(view.startSmoothFilm("film", fps, ended));
+		Film film = ReflectionHelpers.getField(view, "film");
+		AtomicReference<Played> its = ReflectionHelpers.getField(view,
+				"played");
+		onMain("it plays", () -> its.get() != null &&
+				its.get().again(10000).size() > 10 &&
+				its.get().lacks(fps) == fps > 0);
+		var played = its.get();
+		// Longer than the film, which may end with what rested until then.
+		assertTrue(played.log.holds(System.nanoTime() + Film.LONGEST));
+		assertEquals(fps > 0, played.lacks(fps));
+		// Only the test says how that one ends, whose encoder is none here.
+		ReflectionHelpers.setField(film, "over", true);
+		view.endFilm();
+		var ending = new CountDownLatch(1);
+		view.queueEvent(ending::countDown);
+		until("nothing is written down", () -> ending.getCount() == 0);
+		int had = played.again(0).size();
+		draws();
+		assertEquals(had, played.again(0).size());
+		var whole = new File(RuntimeEnvironment.getApplication()
+				.getFilesDir(), "whole/film.mp4");
+		assertTrue(whole.getParentFile().mkdirs());
+		Files.write(whole.toPath(), new byte[]{1, 2, 3});
+		Film.Listener listener = ReflectionHelpers.getField(film, "listener");
+		listener.onEnded(whole, null);
+		// At once without a gap.
+		assertEquals(fps > 0 ? 0 : 1, ended.times);
+		onMain("it ends", () -> ended.times > 0);
+		assertEquals(whole, ended.film);
+		assertNull(ended.problem);
+		assertArrayEquals(new byte[]{1, 2, 3},
+				Files.readAllBytes(whole.toPath()));
+		assertTrue(isForgotten(played));
+		draws();
+		assertEquals(1, ended.times);
+	}
+
+	// The encoder fails while the GL thread is about to play.
+	@Test
+	public void aPlayThatBeginsAfterItsFilmEndedIsLetGo() {
+		plays();
+		Encoders.onAsked = () -> {
+		};
+		Encoders.all = new MediaCodecInfo[]{avc()};
+		view.layout(0, 0, 320, 640);
+		var goesOn = new CountDownLatch(1);
+		var stands = new CountDownLatch(1);
+		view.queueEvent(() -> {
+			stands.countDown();
+			try {
+				goesOn.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		until("the GL thread stands", () -> stands.getCount() == 0);
+		var ended = new Ended();
+		assertTrue(view.startSmoothFilm("film", 30, ended));
+		Film film = ReflectionHelpers.getField(view, "film");
+		List<?> queued = ReflectionHelpers.getField(ReflectionHelpers
+				.getField(view, "mGLThread"), "mEventQueue");
+		until("its begin is queued", () -> !queued.isEmpty());
+		Film.Listener listener = ReflectionHelpers.getField(film, "listener");
+		listener.onEnded(null, Film.Problem.FAILED);
+		var begun = new CountDownLatch(1);
+		view.queueEvent(begun::countDown);
+		goesOn.countDown();
+		until("it began", () -> begun.getCount() == 0);
+		assertEquals(Film.Problem.FAILED, ended.problem);
+		assertNull(ReflectionHelpers.<AtomicReference<Played>>getField(view,
+				"played").get());
 	}
 
 	private static MediaCodecInfo avc() {

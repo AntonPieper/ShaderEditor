@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.media.MediaCodec;
+import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.os.Handler;
 
@@ -15,6 +16,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowMediaCodec;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
@@ -58,6 +62,11 @@ public class FilmEndsTest {
 	}
 
 	private void open(int rate, long whole) throws InterruptedException {
+		open(rate, whole, null);
+	}
+
+	private void open(int rate, long whole, File soundOf)
+			throws InterruptedException {
 		film = new Film(new FilmSize(160, 160, 0, 0, 160, 160), "fake", rate,
 				60, whole, RuntimeEnvironment.getApplication(), "film", () -> {
 		}, new Film.Listener() {
@@ -77,6 +86,7 @@ public class FilmEndsTest {
 				return space;
 			}
 		};
+		film.soundOf = soundOf;
 		var opened = new CountDownLatch(1);
 		film.open(opened::countDown);
 		Screens.until("the encoders are open", opened);
@@ -157,6 +167,37 @@ public class FilmEndsTest {
 			}
 		});
 		assertEnds(Film.Problem.SPACE);
+		assertNothingIsLeft();
+	}
+
+	// As Android's for a file that is none; Robolectric's has no tracks then.
+	@Implements(MediaExtractor.class)
+	public static class NoFile {
+		@Implementation
+		protected void setDataSource(String path) throws IOException {
+			throw new IOException(path);
+		}
+	}
+
+	// The one it was to have its sound of cannot be read.
+	@Test
+	@Config(shadows = NoFile.class)
+	public void withoutTheSoundItWasToHaveItIsNone() throws Exception {
+		open(0, 5000000000L, new File("none.mp4"));
+		assertTrue(film.begin());
+		Handler handler = ReflectionHelpers.getField(film, "handler");
+		handler.post(() -> {
+			Object video = ReflectionHelpers.getField(film, "video");
+			((MediaCodec.Callback) ReflectionHelpers.callConstructor(
+					ReflectionHelpers.loadClass(getClass().getClassLoader(),
+							Film.class.getName() + "$Callback"),
+					ClassParameter.from(Film.class, film),
+					ClassParameter.from(video.getClass(), video)))
+					.onOutputFormatChanged(ReflectionHelpers.getField(video,
+							"codec"), MediaFormat.createVideoFormat(
+							MediaFormat.MIMETYPE_VIDEO_AVC, 160, 160));
+		});
+		assertEnds(Film.Problem.FAILED);
 		assertNothingIsLeft();
 	}
 

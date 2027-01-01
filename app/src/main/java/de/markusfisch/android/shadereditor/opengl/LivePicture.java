@@ -27,6 +27,8 @@ final class LivePicture {
 	}
 
 	final long nanos;
+	// From when on it was wanted, for a picture that rested before it.
+	long since;
 	final FrameInputs in = new FrameInputs();
 	// By program and the uniform's name, as Rest.Values has it.
 	private final Map<List<Object>, int[]> values = new HashMap<>();

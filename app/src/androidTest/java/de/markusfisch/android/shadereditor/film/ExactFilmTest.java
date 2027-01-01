@@ -643,6 +643,134 @@ public class ExactFilmTest {
 		assertTrue("" + apart, apart <= .8 * (longest + step) / millis + .005);
 	}
 
+	private record Sound(long micros, byte[] bytes) {
+	}
+
+	private static List<Sound> sound(File film) throws IOException {
+		var all = new ArrayList<Sound>();
+		var extractor = new MediaExtractor();
+		extractor.setDataSource(film.getPath());
+		for (int i = 0; i < extractor.getTrackCount(); ++i) {
+			if (extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)
+					.startsWith("audio/")) {
+				extractor.selectTrack(i);
+			}
+		}
+		var bytes = ByteBuffer.allocate(1 << 16);
+		for (int size; (size = extractor.readSampleData(bytes, 0)) >= 0;
+				extractor.advance()) {
+			all.add(new Sound(extractor.getSampleTime(),
+					Arrays.copyOf(bytes.array(), size)));
+		}
+		extractor.release();
+		return all;
+	}
+
+	// Films the screen for some seconds. today: a copy of that film, made
+	// while the smooth one is drawn; drawing: once that begins.
+	private Ended smooth(String name, File today, Runnable drawing)
+			throws Exception {
+		var begun = new CountDownLatch(1);
+		var ended = new CountDownLatch(1);
+		var end = new AtomicReference<Ended>();
+		instrumentation.runOnMainSync(() -> assertTrue(view.startSmoothFilm(
+				name, FPS, new ExactFilm.Listener() {
+					private boolean draws;
+
+					@Override
+					public void onPicture(int drawn, int all) {
+						if (!draws) {
+							draws = true;
+							drawing.run();
+						}
+					}
+
+					@Override
+					public void onBegun() {
+						begun.countDown();
+					}
+
+					@Override
+					public void onEnded(File film, Film.Problem problem) {
+						end.set(new Ended(film, problem));
+						ended.countDown();
+					}
+				})));
+		await(begun);
+		Thread.sleep(3000);
+		instrumentation.runOnMainSync(view::endFilm);
+		await(ended);
+		assertNull(end.get().problem);
+		assertNotNull(end.get().film);
+		return end.get();
+	}
+
+	// The film whose sound the one being drawn has.
+	private void copyToday(File to) {
+		var films = FilmFolder.films(instrumentation.getTargetContext()
+				.getFilesDir()).listFiles();
+		File newest = null;
+		for (var folder : films) {
+			for (var film : folder.listFiles()) {
+				if (film.getName().endsWith(".mp4") && (newest == null ||
+						film.lastModified() > newest.lastModified())) {
+					newest = film;
+				}
+			}
+		}
+		try (var in = new FileInputStream(newest);
+				var out = new FileOutputStream(to)) {
+			copy(in, out);
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	// On a device that is slow with HEAVY, as an emulator: with gaps.
+	@Test
+	public void theSmoothFilmHasTheSoundOfTheScreens() throws Exception {
+		set(heavy());
+		var today = new File(folder, "smooth-today.mp4");
+		var drew = new CountDownLatch(1);
+		var smooth = smooth("smooth", today, () -> {
+			copyToday(today);
+			drew.countDown();
+		}).film;
+		assertEquals("no gap: it was not drawn", 0, drew.getCount());
+		var then = sound(today);
+		var now = sound(smooth);
+		assertTrue("" + then.size(), then.size() > 100);
+		assertEquals(then.size(), now.size());
+		for (int i = 0; i < then.size(); ++i) {
+			assertEquals(then.get(i).micros, now.get(i).micros);
+			assertTrue("" + i, Arrays.equals(then.get(i).bytes,
+					now.get(i).bytes));
+		}
+		say("smooth: " + now.size() + " samples of sound, the same");
+	}
+
+	// Given up, the film of the screen is what there is, as it was.
+	@Test
+	public void aSmoothFilmGivenUpLeavesTheScreens() throws Exception {
+		set(heavy());
+		var today = new File(folder, "given-up-today.mp4");
+		var drew = new CountDownLatch(1);
+		var film = smooth("given-up-smooth", today, () -> {
+			copyToday(today);
+			view.endExactFilm();
+			drew.countDown();
+		}).film;
+		assertEquals("no gap: it was not drawn", 0, drew.getCount());
+		var one = new ByteArrayOutputStream();
+		var other = new ByteArrayOutputStream();
+		try (var a = new FileInputStream(today);
+				var b = new FileInputStream(film)) {
+			copy(a, one);
+			copy(b, other);
+		}
+		assertTrue(Arrays.equals(one.toByteArray(), other.toByteArray()));
+	}
+
 	// It ends at its bound; and given up it leaves nothing.
 	@Test
 	public void aPlayEndsAtItsBound() throws Exception {
