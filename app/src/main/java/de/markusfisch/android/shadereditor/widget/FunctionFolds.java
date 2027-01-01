@@ -7,8 +7,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.syntax.Knowledge;
 
 // The functions of the document a CodeView shows that are folded to their first
 // line, and all the document asks of what hides its lines: what no function
@@ -22,6 +25,10 @@ final class FunctionFolds implements Document.Folds {
 		private int from;
 		private int to;
 		private boolean closed;
+		// Whether what it holds must be seen.
+		private boolean failing;
+		// Whether what it hides was edited since the text was read.
+		private boolean edited;
 
 		Fold(int from, int to) {
 			this.from = from;
@@ -39,6 +46,10 @@ final class FunctionFolds implements Document.Folds {
 		boolean isClosed() {
 			return closed;
 		}
+
+		boolean isFoldable() {
+			return !failing;
+		}
 	}
 
 	private final CodeView view;
@@ -46,6 +57,9 @@ final class FunctionFolds implements Document.Folds {
 	private final LineGeometry lines;
 	private List<Fold> folds = new ArrayList<>();
 	private Document document;
+	@Nullable
+	private LineMarks marks;
+	private boolean on;
 
 	FunctionFolds(CodeView view, RenderedDocs docs, LineGeometry lines) {
 		this.view = view;
@@ -53,15 +67,244 @@ final class FunctionFolds implements Document.Folds {
 		this.lines = lines;
 	}
 
-	void setDocument(Document document) {
-		this.document = document;
-		take(new ArrayList<>());
+	void setOn(boolean on) {
+		this.on = on;
 	}
 
-	// In the order of the text.
-	void take(@NonNull List<Fold> folds) {
-		this.folds = folds;
-		hide();
+	// same: it has the text of the one before.
+	void setDocument(Document document, @Nullable LineMarks marks,
+			boolean same) {
+		this.document = document;
+		this.marks = marks;
+		if (!same) {
+			folds = new ArrayList<>();
+			hide();
+		}
+	}
+
+	// The text was read. A folded function that is not found while the text
+	// around it is broken stays as it is, unless what it hides was edited.
+	void read(@NonNull Analysis analysis) {
+		if (!on || analysis.revision() != document.revision()) {
+			return;
+		}
+		Text text = document.text();
+		List<Fold> now = new ArrayList<>();
+		int k = 0;
+		int last = -1;
+		for (Knowledge.Symbol symbol : analysis.knowledge().symbols()) {
+			if (symbol.kind() != Knowledge.Kind.FUNCTION) {
+				continue;
+			}
+			int from = text.lineOf(symbol.from());
+			int to = text.lineOf(Math.max(symbol.from(), symbol.to() - 1));
+			Fold was = null;
+			for (; k < folds.size() && folds.get(k).from <= to; ++k) {
+				Fold fold = folds.get(k);
+				if (fold.to < from) {
+					keep(fold, now);
+				} else if (fold.from == from && fold.to == to) {
+					was = fold;
+				}
+			}
+			if (to > from && from > last && endsAt(text, symbol.to() - 1)) {
+				Fold fold = new Fold(from, to);
+				fold.closed = was != null && was.closed;
+				now.add(fold);
+			}
+			last = Math.max(last, to);
+		}
+		for (; k < folds.size(); ++k) {
+			keep(folds.get(k), now);
+		}
+		boolean same = now.size() == folds.size();
+		for (int i = 0; same && i < now.size(); ++i) {
+			Fold a = now.get(i);
+			Fold b = folds.get(i);
+			same = a.from == b.from && a.to == b.to && a.closed == b.closed;
+		}
+		if (same) {
+			for (Fold fold : folds) {
+				fold.edited = false;
+			}
+			return;
+		}
+		keeping(() -> {
+			folds = now;
+			fail();
+		}, view.caretLineInSight());
+	}
+
+	private static void keep(Fold fold, List<Fold> now) {
+		if (fold.closed && !fold.edited) {
+			now.add(fold);
+		}
+	}
+
+	// Whether a function ends at at, with no code behind it in its line.
+	private static boolean endsAt(Text text, int at) {
+		int line = text.lineOf(at);
+		String s = text.line(line).substring(at - text.lineStart(line));
+		String rest = s.startsWith("}") ? s.substring(1).trim() : s;
+		return s.startsWith("}") && (rest.isEmpty() || rest.equals(";") ||
+				rest.startsWith("//"));
+	}
+
+	// Moves them, and the comments, with an edit. One with an edit across an
+	// end is none any more until the text is read.
+	void changed(Document.Change change, Text before) {
+		int line = before.lineOf(change.start());
+		float y = view.lineTop(line) - view.getScrollY();
+		docs.changed(change, before);
+		int removed = change.removed().lineCount();
+		int moved = change.inserted().lineCount() - removed;
+		int last = line + removed - 1;
+		boolean opened = false;
+		for (int i = folds.size(); i-- > 0 && folds.get(i).to >= line; ) {
+			Fold fold = folds.get(i);
+			if (fold.from > last) {
+				fold.from += moved;
+				fold.to += moved;
+				continue;
+			}
+			int start = before.lineStart(fold.from);
+			int head = start + before.line(fold.from).length();
+			int end = before.lineStart(fold.to) +
+					before.line(fold.to).length();
+			int to = change.start() + change.removed().length();
+			if (to <= start) {
+				// What came in front of it may be in its line now.
+				int from = document.text().lineOf(change.map(start));
+				fold.to += from - fold.from;
+				fold.from = from;
+			} else if (change.start() < start ||
+					to > end && change.start() < end) {
+				opened |= fold.closed;
+				folds.remove(i);
+			} else if (change.start() < end) {
+				fold.to += moved;
+				fold.edited |= to > head;
+				if (fold.closed && (change.start() <= head
+						? to > head || change.inserted().lineCount() > 1
+						: mayMoveEnd(change))) {
+					fold.closed = false;
+					opened = true;
+				}
+				} else if (fold.closed && !document.text().line(fold.to).equals(
+					before.line(fold.to))) {
+				// Something came behind its end, where nobody would see it.
+				fold.closed = false;
+				opened = true;
+			}
+		}
+		if (opened || moved != 0) {
+			hide();
+		}
+		if (opened) {
+			view.foldsChanged();
+			if (y >= 0 && y < view.getHeight()) {
+				view.moveTo(Math.round(view.lineTop(line) - y));
+			}
+		}
+	}
+
+	// Whether the function that change is in may end elsewhere after it.
+	private static boolean mayMoveEnd(Document.Change change) {
+		for (Text text : new Text[]{change.removed(), change.inserted()}) {
+			for (int i = text.lineCount(); i-- > 0; ) {
+				String s = text.line(i);
+				for (int j = s.length(); j-- > 0; ) {
+					if ("{}/*#\\".indexOf(s.charAt(j)) >= 0) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
+	}
+
+	// One that hides an error, a line of an open conflict or the line of the
+	// message that is open opens, and stays open.
+	int marksChanged() {
+		boolean opens = false;
+		for (Fold fold : folds) {
+			opens |= fold.closed && mustShow(fold);
+		}
+		if (opens) {
+			keeping(this::fail, view.caretLineInSight());
+		} else {
+			fail();
+		}
+		return docs.marksChanged();
+	}
+
+	private void fail() {
+		for (Fold fold : folds) {
+			fold.failing = mustShow(fold);
+			fold.closed &= !fold.failing;
+		}
+	}
+
+	private boolean mustShow(Fold fold) {
+		int[] errors = marks != null ? marks.errorLines() : new int[0];
+		int i = Arrays.binarySearch(errors, fold.from + 1);
+		i = i < 0 ? -i - 1 : i;
+		int message = view.messageLine();
+		return i < errors.length && errors[i] <= fold.to ||
+				message > fold.from && message <= fold.to ||
+				view.isInBands(fold.from, fold.to);
+	}
+
+	// The function whose first line is line, or null.
+	@Nullable
+	Fold at(int line) {
+		Fold fold = around(line);
+		return fold != null && fold.from == line ? fold : null;
+	}
+
+	@Nullable
+	Fold closedAt(int line) {
+		Fold fold = at(line);
+		return fold != null && fold.closed ? fold : null;
+	}
+
+	boolean isEmpty() {
+		return folds.isEmpty();
+	}
+
+	// Its first line stays where it is on screen.
+	void toggle(@NonNull Fold fold) {
+		if (fold.closed) {
+			keeping(() -> fold.closed = false, fold.from);
+		} else {
+			close(List.of(fold), fold.from);
+		}
+	}
+
+	// A caret or an end of a selection that would be hidden goes to the end
+	// of the first line.
+	private void close(List<Fold> closing, int line) {
+		for (Fold fold : closing) {
+			if (fold.failing || fold.closed) {
+				continue;
+			}
+			Document.Selection selection = document.selection();
+			int first = endOf(fold.from);
+			int last = endOf(fold.to);
+			if (!selects(fold) && (isIn(selection.anchor(), first, last) ||
+					isIn(selection.head(), first, last))) {
+				document.select(first, first);
+			}
+		}
+		keeping(() -> {
+			for (Fold fold : closing) {
+				fold.closed = !fold.failing;
+			}
+		}, line);
+	}
+
+	private static boolean isIn(int offset, int first, int last) {
+		return offset > first && offset <= last;
 	}
 
 	// Tells where the lines are now.
