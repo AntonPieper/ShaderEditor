@@ -305,8 +305,11 @@ public class KeepTest extends StateFixture {
 		device.texels.put(completed(), then);
 		var played = engine.play(60 * SECOND);
 		assertNotNull(played);
-		now += SECOND;
-		engine.drawFrame();
+		// Longer than it takes until what runs is written.
+		for (int i = 0; i < 10; ++i) {
+			now += SECOND;
+			engine.drawFrame();
+		}
 		var last = new float[4 * 2 * 4];
 		Arrays.fill(last, 1f);
 		device.texels.put(completed(), last);
@@ -318,7 +321,7 @@ public class KeepTest extends StateFixture {
 		var engine = new ShaderEngine(film, device);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
-		// Longer than it takes until what runs is written.
+		assertEquals(300, played.pictures(30));
 		assertEquals(ExactRun.End.WHOLE, film.run(engine, 300,
 				(n, nanos) -> {
 					if (n == 0) {
