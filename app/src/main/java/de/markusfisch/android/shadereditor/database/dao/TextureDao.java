@@ -85,6 +85,24 @@ public class TextureDao {
 		return null;
 	}
 
+	// Every texture by its id, also one that is in neither list below.
+	@NonNull
+	public List<DataRecords.TextureRow> getTextureRows() {
+		List<DataRecords.TextureRow> rows = new ArrayList<>();
+		try (var cursor = dbHelper.getReadableDatabase().query(
+				DatabaseContract.TextureColumns.TABLE_NAME, new String[]{
+						DatabaseContract.TextureColumns._ID,
+						DatabaseContract.TextureColumns.NAME,
+						DatabaseContract.TextureColumns.RATIO}, null, null, null, null,
+				DatabaseContract.TextureColumns._ID)) {
+			while (cursor.moveToNext()) {
+				rows.add(new DataRecords.TextureRow(cursor.getLong(0),
+						cursor.getString(1), cursor.getFloat(2) == 1.5f));
+			}
+		}
+		return rows;
+	}
+
 	public List<DataRecords.TextureInfo> getTextures(@Nullable String substring) {
 		return getTextures(substring, false);
 	}

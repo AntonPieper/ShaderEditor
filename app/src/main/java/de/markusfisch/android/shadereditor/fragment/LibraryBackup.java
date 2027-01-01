@@ -536,10 +536,16 @@ public final class LibraryBackup {
 			Locator locator = projects.libraryLocator();
 			String id = locator != null ? sessions.find(locator) : null;
 			MoveNote note = library.note();
+			// The move could not note it where the storage is full.
+			note.of(database.id());
 			int unmoved = 0;
 			for (DataRecords.ShaderRow row :
 					database.shader.getShaderRows()) {
 				unmoved += note.wasMoved(row.id()) ? 0 : 1;
+			}
+			for (DataRecords.TextureRow row :
+					database.texture.getTextureRows()) {
+				unmoved += note.hasTexture(row.id()) ? 0 : 1;
 			}
 			return new Exported(written, id != null
 					? sessions.unsaved(id).size()

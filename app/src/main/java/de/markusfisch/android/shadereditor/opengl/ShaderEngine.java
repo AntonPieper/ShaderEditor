@@ -175,14 +175,23 @@ public final class ShaderEngine {
 	private record Offer(
 			@NonNull PlanShader shader,
 			@NonNull Object origin,
+			// Whose runtime it is: of what it goes on from.
+			@NonNull Object clock,
 			long runtimeNanos,
 			@NonNull Reporting reporting,
 			@NonNull Object picture,
 			@NonNull Object world) {
+		Offer(@NonNull PlanShader shader, @NonNull Object origin,
+				long runtimeNanos, @NonNull Reporting reporting,
+				@NonNull Object picture, @NonNull Object world) {
+			this(shader, origin, origin, runtimeNanos, reporting, picture,
+					world);
+		}
+
 		// To be kept: who heard of its build does not.
 		@NonNull
 		Offer unheard() {
-			return new Offer(shader.unheard(), origin, 0, reporting,
+			return new Offer(shader.unheard(), origin, clock, 0, reporting,
 					picture, world);
 		}
 	}
@@ -269,7 +278,7 @@ public final class ShaderEngine {
 	}
 
 	// Diagnostics in the project files, with the fix for project files.
-	private static final Reporting AS_PREPARED = new Reporting() {
+	public static final Reporting AS_PREPARED = new Reporting() {
 		@NonNull
 		@Override
 		public List<ProjectDiagnostic> locate(
@@ -870,12 +879,13 @@ public final class ShaderEngine {
 			@Nullable Tuning.Listener heard) {
 		goesOver = false;
 		var before = shaders.latest();
+		boolean same = before != null && before.picture().equals(picture);
 		shaders.offer(request(), new Offer(
 				new PlanShader(preparation, quality, AS_PREPARED.textureFix(),
 						tunings, heard),
-				preparation, 0, AS_PREPARED, picture,
-				before != null && before.picture().equals(picture)
-						? before.world() : new Object()));
+				preparation, same ? before.clock() : preparation,
+				same ? before.runtimeNanos() : 0, AS_PREPARED, picture,
+				same ? before.world() : new Object()));
 	}
 
 	// GL thread, after a tuned value changed; it costs nothing per frame.
@@ -1109,6 +1119,7 @@ public final class ShaderEngine {
 		shaders.offerChanged(offer -> new Offer(
 				offer.shader().withQuality(quality),
 				offer.origin(),
+				offer.clock(),
 				offer.runtimeNanos(),
 				offer.reporting(),
 				offer.picture(),
@@ -1948,7 +1959,7 @@ public final class ShaderEngine {
 			@NonNull PlanRuntime build,
 			@NonNull ShaderSwap.Revision<Offer> revision,
 			@NonNull ActiveBuiltins builtins, long now, boolean all) {
-		inputs.goOn(state.clock, revision.shader().origin(), now);
+		inputs.goOn(state.clock, revision.shader().clock(), now);
 		// The state may remember fingers: the files that ask begin again.
 		skipLists();
 		var frame = inputs.capture(Playback.Draw.AGAIN, now, fTimeMax);
@@ -2464,7 +2475,7 @@ public final class ShaderEngine {
 		long now = host.nanoTime();
 		if (!continues) {
 			inputs.showRuntime(
-					shown.shader().origin(),
+					shown.shader().clock(),
 					shown.shader().runtimeNanos());
 			inputs.restart(next.quality(), now);
 		}

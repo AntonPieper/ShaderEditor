@@ -237,6 +237,13 @@ public class ShaderDreamService extends DreamService
 		return own.current() != null ? own : WallpaperSnapshots.of(filesDir);
 	}
 
+	// The wallpaper's of the same file, also for a copy of its own.
+	@Override
+	public long runtimeNanos(@NonNull File filesDir,
+			@NonNull WallpaperSnapshots.Snapshot snapshot) {
+		return WallpaperSnapshots.of(filesDir).runtimeNanos(snapshot);
+	}
+
 	/**
 	 * Whether a wallpaper of this app was set. One picked in Android's own
 	 * list stores no choice and shows the shader of the id there is without

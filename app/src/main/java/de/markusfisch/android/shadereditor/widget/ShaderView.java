@@ -859,6 +859,15 @@ public class ShaderView extends GLSurfaceView {
 		requestRender();
 	}
 
+	// As above; the runtime starts at runtimeNanos once it is shown.
+	public void setPlan(@NonNull Preparation preparation, float quality,
+			@NonNull Object picture, long runtimeNanos) {
+		runtimeOwner = preparation;
+		engine.setPlan(engine.request(), preparation, quality,
+				ShaderEngine.AS_PREPARED, preparation, runtimeNanos, picture);
+		requestRender();
+	}
+
 	// A build of a tuning session goes on from the one shown, its runtime
 	// too: see ShaderEngine.continuePlan().
 	public void continuePlan(@NonNull Preparation preparation, float quality,

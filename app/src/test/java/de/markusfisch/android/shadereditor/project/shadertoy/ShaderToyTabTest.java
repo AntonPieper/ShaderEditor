@@ -26,7 +26,7 @@ public class ShaderToyTabTest {
 		assertTrue(tab.text().startsWith("#version 300 es\n"));
 		assertTrue(tab.text().contains("uniform sampler2D iChannel0;"));
 		assertTrue(tab.text().contains("uniform float time;"));
-		assertFalse(tab.text().contains("uniform int frame;"));
+		assertFalse(tab.text().contains("uniform highp int frame;"));
 		assertFalse(tab.text().contains("iChannel1"));
 		assertFalse(tab.text().contains("README"));
 		assertFalse(tab.text().contains("channel0.png"));
@@ -227,7 +227,7 @@ public class ShaderToyTabTest {
 		assertTrue(tab.text().endsWith("}\n\n#include \"common.glsl\"\n\n" +
 				TOY));
 		// Only Common names it.
-		assertTrue(tab.text().contains("uniform int frame;"));
+		assertTrue(tab.text().contains("uniform highp int frame;"));
 	}
 
 	@Test
@@ -238,6 +238,6 @@ public class ShaderToyTabTest {
 		assertEquals(own, code(tab));
 		assertEquals(tab.text().indexOf("#include"),
 				tab.text().lastIndexOf("#include"));
-		assertTrue(tab.text().contains("uniform int frame;"));
+		assertTrue(tab.text().contains("uniform highp int frame;"));
 	}
 }

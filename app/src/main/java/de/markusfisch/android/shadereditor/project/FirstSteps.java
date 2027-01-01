@@ -97,9 +97,11 @@ public final class FirstSteps {
 			if (id != 0) {
 				ProjectPath path = write(app, library).path();
 				MoveNote note = library.note();
-				if (path != null && note.load() && (note.wasMoved(id) ||
+				if (path != null && note.load() &&
+						note.of(database.id()) && (note.wasMoved(id) ||
 						!isAsMade(app, database.shader.getShader(id)) ||
-						note.noteMoved(id, path.toString()))) {
+						leaveTextures(app, database, note) &&
+								note.noteMoved(id, path.toString()))) {
 					ShaderEditorApp.preferences.setFirstStepsRow(0);
 				}
 			}
@@ -108,6 +110,21 @@ public final class FirstSteps {
 			// tells why the library cannot be written.
 		}, reason -> null, done -> {
 		});
+	}
+
+	// The textures a new database is made with come with the app, not from
+	// the user: they stay where the app offers them, and are no files.
+	private static boolean leaveTextures(Context context,
+			DataSource database, MoveNote note) {
+		for (int name : new int[]{R.string.texture_name_noise,
+				R.string.texture_name_rgba_noise}) {
+			DataRecords.TextureInfo texture = database.texture.getTextureInfo(
+					context.getString(name));
+			if (texture != null && !note.noteTexture(texture.id(), null)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static boolean isAsMade(Context context,

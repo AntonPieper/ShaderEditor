@@ -123,7 +123,7 @@ public final class DatabaseProjectFiles implements ProjectFiles {
 			return null;
 		}
 		try {
-			return readTexture(file);
+			return readTexture(textures, limits, used.get(file.name()), file);
 		} catch (OutOfMemoryError e) {
 			return failed(Problem.NO_MEMORY, file);
 		} catch (RuntimeException e) {
@@ -132,13 +132,26 @@ public final class DatabaseProjectFiles implements ProjectFiles {
 		}
 	}
 
+	/** Return texture as a shader that reads it would get it. */
+	@NonNull
+	static Read read(@NonNull TextureDao textures,
+			@NonNull ProjectLimits limits,
+			@NonNull LibraryMove.Texture texture) {
+		DataRecords.TextureInfo info = textures.getTextureInfo(texture.id());
+		return readTexture(textures, limits, info == null ? null
+				: new Stored(info.id(), info.name(), info.width(),
+						info.height(), texture.cube()),
+				new TextureFile(texture.name(), null, texture.cube()));
+	}
+
 	// Serves the row the conversion used, at the size it used, so a
 	// texture replaced since then fails instead of mixing the two. A
 	// PNG of that size is served as stored; anything else is decoded,
 	// after both sizes are checked.
 	@NonNull
-	private Read readTexture(@NonNull TextureFile file) {
-		Stored stored = used.get(file.name());
+	private static Read readTexture(@NonNull TextureDao textures,
+			@NonNull ProjectLimits limits, @Nullable Stored stored,
+			@NonNull TextureFile file) {
 		Long id = stored != null ? stored.id() : null;
 		if (id == null) {
 			return failed(Problem.UNREADABLE, file);

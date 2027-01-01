@@ -220,13 +220,16 @@ public class UniformDef {
 		return type;
 	}
 
-	// The type as a shader is to write it: a place in a large world is
-	// beyond the 16 bits a whole number may have in a fragment shader, and
-	// these are beyond the 65504 of a mediump float.
+	// The type as a shader is to write it: a whole number may have 16 bits
+	// in a fragment shader, which a place in a large world and these
+	// counts and times pass; the weather's two are beyond the 65504 of a
+	// mediump float.
 	@NonNull
 	public String getTypeWords() {
 		return (type == GlslType.IVEC2 || name.equals("weatherAge") ||
-				name.equals("weatherVisibility") ? "highp " : "") +
+				name.equals("weatherVisibility") || name.equals("frame") ||
+				name.equals("soundPosition") || name.equals("soundRate") ||
+				name.equals("utcOffset") ? "highp " : "") +
 				type.getKeyword();
 	}
 

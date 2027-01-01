@@ -12,7 +12,7 @@ uniform highp sampler2D soundSamples; // the last 2048 samples, the newest at th
 
 #include "harp.glsl"
 
-uniform int soundRate; // samples a second
+uniform highp int soundRate; // samples a second
 out vec4 loud;
 
 void main() {
