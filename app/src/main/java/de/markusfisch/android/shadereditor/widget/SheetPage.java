@@ -13,9 +13,11 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -564,7 +566,10 @@ public final class SheetPage extends FrameLayout {
 		requestLayout();
 	}
 
-	/** Take whether it has the window, and how high it is else at most. */
+	/**
+	 * Take whether it has the window, and how high it is else at most, but
+	 * for what would not be seen then.
+	 */
 	public void setRaised(boolean raised, int most) {
 		if (this.raised != raised || this.most != most) {
 			this.raised = raised;
@@ -714,8 +719,7 @@ public final class SheetPage extends FrameLayout {
 					getResources().getConfiguration().fontScale);
 			// Under the path there is room for the shader's part always.
 			int window = getResources().getDisplayMetrics().heightPixels;
-			int first = Math.min(Math.min(most, window - begins),
-					column.getMeasuredHeight() + peek + bars.bottom);
+			int first = first(window - begins);
 			whole = raised ? height : first;
 			room = beside ? 0 : Math.max(0, whole - first);
 			// Lying, it is the same but for the room above.
@@ -799,6 +803,51 @@ public final class SheetPage extends FrameLayout {
 					column.getLeft() + column.getMeasuredWidth(),
 					column.getTop() + column.getMeasuredHeight());
 		}
+	}
+
+	// How high it is at the shader, of what there is. The next stop is the
+	// list, with the shader's part scrolled away: what that says is seen here
+	// or nowhere, so in large letters it may take more than most. Where not
+	// even the window has room for it, no line and no button is cut.
+	private int first(int window) {
+		int first = Math.min(window, Math.min(
+				Math.max(most, shader.getMeasuredHeight() + bars.bottom),
+				column.getMeasuredHeight() + peek + bars.bottom));
+		return bars.bottom + uncut(column, first - bars.bottom);
+	}
+
+	// Where view, measured and not yet laid out, can end at or above fold.
+	private static int uncut(@NonNull View view, int fold) {
+		if (fold <= 0 || fold >= view.getMeasuredHeight() ||
+				view.getId() == R.id.sheet_seen_scroll) {
+			// A picture that is cut says that more comes.
+			return fold;
+		} else if (view instanceof LinearLayout group &&
+				group.getOrientation() == LinearLayout.VERTICAL) {
+			int top = group.getPaddingTop();
+			for (int i = 0; i < group.getChildCount() && top < fold; ++i) {
+				View child = group.getChildAt(i);
+				if (child.getVisibility() != GONE) {
+					MarginLayoutParams at = (MarginLayoutParams)
+							child.getLayoutParams();
+					top += at.topMargin;
+					int bottom = top + child.getMeasuredHeight();
+					if (top < fold && fold < bottom) {
+						return top + uncut(child, fold - top);
+					}
+					top = bottom + at.bottomMargin;
+				}
+			}
+			return fold;
+		} else if (view instanceof TextView text &&
+				!(view instanceof Button) && text.getLayout() != null) {
+			int in = fold - text.getTotalPaddingTop();
+			int line = text.getLayout().getLineForVertical(in);
+			return in >= text.getLayout().getLineBottom(line) ? fold
+					: line == 0 ? 0 : text.getTotalPaddingTop() +
+					text.getLayout().getLineTop(line);
+		}
+		return 0;
 	}
 
 	private int dp(int value) {
