@@ -152,6 +152,62 @@ public class ZipUpdateTest {
 				"Sky.glsl", "s\n").merged().lost());
 	}
 
+	// Else what the user changed in it would go: the ZIP gets a folder of
+	// its own.
+	@Test
+	public void aFileTheUserRenamedByCaseIsRefused() throws Exception {
+		unpack("main.frag", MAIN, "sky.glsl", "s\n");
+		assertTrue(file("sky.glsl").renameTo(file("Sky.glsl")));
+		write("Sky.glsl", "mine\n");
+		assertEquals(Said.Kind.NAME_TAKEN_ALIKE, assertThrows(
+				LibraryAdding.Refused.class, () -> update("main.frag", MAIN,
+						"sky.glsl", "s\n")).said().kind());
+		// The ZIP has that name too by now: both mean the same file.
+		assertEquals(State.MERGED, update("main.frag", MAIN, "Sky.glsl",
+				"theirs\n").files().get("Sky.glsl"));
+	}
+
+	// Unlike in a library, where it is taken for no change.
+	@Test
+	public void aFileTheUserEmptiedIsTheirChange() throws Exception {
+		unpack("main.frag", MAIN, "a.glsl", "a\n", "b.glsl", "b\n",
+				"c.glsl", "");
+		write("a.glsl", "");
+		write("b.glsl", "");
+		ZipUpdate update = update("main.frag", MAIN, "a.glsl", "a\n",
+				"b.glsl", "theirs\n", "c.glsl", "c\n");
+		assertEquals(Map.of("a.glsl", State.KEPT, "b.glsl", State.MERGED,
+				"c.glsl", State.CHANGES), update.files());
+		assertEquals("b.glsl", update.merged().clashes().get(0).file());
+	}
+
+	@Test
+	public void otherLineEndsAreNoChangeAndOtherEncodingsAre()
+			throws Exception {
+		unpack("main.frag", MAIN, "a.glsl", "a\nb\n", "b.glsl", "a\n");
+		write("a.glsl", "\ufeffa\r\nmine\r\n");
+		Files.write(file("b.glsl").toPath(), "\u00e4\n".getBytes(
+				StandardCharsets.ISO_8859_1));
+		assertEquals(Map.of("a.glsl", State.KEPT, "b.glsl", State.MERGED),
+				update("main.frag", MAIN, "a.glsl", "a\nb\n", "b.glsl",
+						"2\n").files());
+	}
+
+	// What is in it counts, not its size and time.
+	@Test
+	public void aChangeOfTheSameLengthAndTimeIsSeen() throws Exception {
+		unpack("main.frag", MAIN, "a.png", "\0a", "b.glsl", "a\n");
+		for (String[] one : new String[][]{{"a.png", "\0m"},
+				{"b.glsl", "m\n"}}) {
+			long time = file(one[0]).lastModified();
+			write(one[0], one[1]);
+			assertTrue(file(one[0]).setLastModified(time));
+		}
+		assertEquals(Map.of("a.png", State.KEPT, "b.glsl", State.MERGED),
+				update("main.frag", MAIN, "a.png", "\0a", "b.glsl", "b\n")
+						.files());
+	}
+
 	@Test
 	public void aPictureIsTakenWhole() throws Exception {
 		unpack("main.frag", MAIN, "a.png", "\0a", "b.png", "\0b", "c.png",
@@ -263,6 +319,43 @@ public class ZipUpdateTest {
 		assertNull(provider.digest(path("One/none.png")));
 	}
 
+	@Test
+	public void eachFileOfAProviderIsOpenedOnce() throws Exception {
+		int[] opened = {0};
+		FakeDocuments documents = new FakeDocuments() {
+			@Override
+			public byte[] read(String id, long limit) throws IOException {
+				++opened[0];
+				return super.read(id, limit);
+			}
+
+			@Override
+			public String revision(String id) throws IOException {
+				return ProjectFiles.revision(read(id, Long.MAX_VALUE));
+			}
+		};
+		String[] contents = new String[42];
+		for (int i = 0; i < contents.length; i += 2) {
+			contents[i] = i == 0 ? "main.frag" : "p" + i + ".png";
+			contents[i + 1] = i == 0 ? MAIN : "\0p" + i;
+			documents.put("One/" + contents[i], contents[i + 1]);
+		}
+		ZipRecord zip = read(contents).record();
+		assertEquals(Map.of(), ZipUpdate.of(store, new SafProjectFiles(
+				documents, documents.root.id, true), zip.in(path("One")), zip,
+				BuiltinNames.ALL).files());
+		assertEquals(21, opened[0]);
+	}
+
+	@Test
+	public void aFolderThatCannotBeListedIsRefused() throws Exception {
+		ZipRecord zip = read("main.frag", MAIN).record();
+		assertEquals("Could not read One", assertThrows(
+				LibraryAdding.Refused.class, () -> ZipUpdate.of(store, files,
+						zip.in(path("One")), zip, BuiltinNames.ALL))
+				.said().english());
+	}
+
 	// From the ZIP to the plan, in a process that has no more.
 	@Test
 	public void sixtyFourMegabytesPassWith32Free() throws Exception {
@@ -345,7 +438,7 @@ public class ZipUpdateTest {
 	}
 
 	private void write(Unzip unzip) {
-		unzip.recordIn(store.folder());
+		unzip.recordIn(store);
 		Unzip.Writing writing = unzip.into(files, null, List.of(),
 				() -> null, null, new Unzip.Unfinished(new File(
 						root.getParentFile(), "notes"), "key"));

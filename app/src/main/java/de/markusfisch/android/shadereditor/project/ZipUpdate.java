@@ -41,15 +41,26 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 		Map<String, byte[]> theirs = new HashMap<>();
 		Set<String> all = new TreeSet<>(came.files().keySet());
 		all.addAll(zip.files().keySet());
+		// What cannot be listed stands for its files, the folder itself too.
+		if (there.containsKey(folder.toString())) {
+			throw unread(folder.toString());
+		}
 		for (String path : there.keySet()) {
-			// A folder that cannot be listed stands for its files.
-			if (!walk.isFile(ProjectPath.of(path))) {
+			String file = path.substring(folder.toString().length() + 1);
+			if (all.contains(file)) {
+				continue;
+			} else if (!walk.isFile(ProjectPath.of(path))) {
 				throw unread(path);
 			}
-			String file = path.substring(folder.toString().length() + 1);
-			if (!all.contains(file)) {
-				mine.put(file, whole(""));
+			for (String other : all) {
+				// Else what the user changed in it would go.
+				if (other.equalsIgnoreCase(file) && !there.containsKey(
+						folder + "/" + other)) {
+					throw new LibraryAdding.Refused(Said.of(
+							Said.Kind.NAME_TAKEN_ALIKE, path));
+				}
 			}
+			mine.put(file, whole(""));
 		}
 		for (String file : all) {
 			ProjectPath path = LibraryUpdate.below(folder, file);
@@ -57,7 +68,8 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 			if (there.containsKey(path.toString())) {
 				byte[] is = text && walk.read(path, ZipRecord.TEXTS) instanceof
 						ProjectFiles.Content read ? read.bytes() : null;
-				text = is != null && LineMerge.isText(is);
+				// A library's update takes an empty one for no change.
+				text = is != null && is.length > 0 && LineMerge.isText(is);
 				String digest = text ? "" : walk.digest(path);
 				if (digest == null) {
 					throw unread(path.toString());
