@@ -2896,7 +2896,20 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	private boolean offersAdjust() {
-		return bare || !adjusting.controls().isEmpty();
+		return (bare || !adjusting.controls().isEmpty()) && adjustsNamed();
+	}
+
+	// The picture, its controls and a late build of the shader before go on
+	// while one tapped is read and prepared, which may take seconds: beside
+	// its name the bar has no way to them.
+	private boolean adjustsNamed() {
+		ProjectFile file = files.file();
+		String key = files.key();
+		ProjectPath running = file != null ? file.getProject().running()
+				: null;
+		return shaderViewManager.opening() == null && key != null &&
+				running != null &&
+				adjusting.isOf(new Adjusting.Shader(key, running));
 	}
 
 	// The panel of what runs: its build has the controls as uniforms while
@@ -3112,6 +3125,7 @@ public final class LibraryScreen implements ShaderScreen {
 				}
 				// The name of what is tapped, or again of what shows.
 				showOpenTitle();
+				tellAdjust(adjusting.isOpen());
 			}
 
 			// The shader is saved from the text the editor has.
