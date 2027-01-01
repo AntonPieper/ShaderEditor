@@ -266,6 +266,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		endBuild();
 	}
 
+	/** The app is left: the picture frees what it can make again. */
+	public void onLeft() {
+		shaderView.letGo();
+	}
+
 	/** Run leaving before a pause, while the last frame can be asked for. */
 	public void setLeaving(@Nullable Runnable leaving) {
 		this.leaving = leaving;

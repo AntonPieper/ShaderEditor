@@ -103,6 +103,7 @@ public class ShaderView extends GLSurfaceView {
 
 	// The newest shader request that waits to be prepared.
 	private final AtomicReference<Runnable> waiting = new AtomicReference<>();
+	private final ContextFactory contexts = new ContextFactory();
 	private ShaderEngine engine;
 	private ContextEngineHost host;
 	private PictureCover cover;
@@ -266,6 +267,14 @@ public class ShaderView extends GLSurfaceView {
 		if (!warming && !resumed && engine.isCold()) {
 			warming = true;
 			super.onResume();
+		}
+	}
+
+	/** While paused, and for long: see ShaderEngine.letGo(). */
+	public void letGo() {
+		if (!resumed) {
+			var engine = this.engine;
+			queueEvent(() -> contexts.use(engine::letGo));
 		}
 	}
 
@@ -1012,7 +1021,7 @@ public class ShaderView extends GLSurfaceView {
 		setEGLContextClientVersion(2);
 		// Nothing on the screen is hidden behind anything: no depth buffer.
 		setEGLConfigChooser(false);
-		setEGLContextFactory(new ContextFactory());
+		setEGLContextFactory(contexts);
 		setEGLWindowSurfaceFactory(new SurfaceFactory());
 		// Programs take seconds to compile: they stay while the view is
 		// paused, unless the system takes the context (onContextCreated).
@@ -1119,8 +1128,44 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	private class ContextFactory implements GLSurfaceView.EGLContextFactory {
+		// GL thread. The context there is, and what it was made with.
+		@Nullable
+		private EGLContext context;
+		private EGL10 egl;
+		private EGLDisplay display;
+		private EGLConfig config;
+
+		// While paused, when the context has no surface: with one nobody
+		// sees, as not every device can without.
+		void use(@NonNull Runnable task) {
+			if (context == null) {
+				return;
+			}
+			var unseen = new SurfaceTexture(0);
+			unseen.setDefaultBufferSize(1, 1);
+			var surface = egl.eglCreateWindowSurface(display, config, unseen,
+					null);
+			if (surface != null && surface != EGL10.EGL_NO_SURFACE) {
+				if (egl.eglMakeCurrent(display, surface, surface, context)) {
+					task.run();
+				}
+				egl.eglMakeCurrent(display, EGL10.EGL_NO_SURFACE,
+						EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT);
+				egl.eglDestroySurface(display, surface);
+			}
+			unseen.release();
+		}
+
 		@Override
 		public EGLContext createContext(EGL10 egl, EGLDisplay display,
+				EGLConfig eglConfig) {
+			this.egl = egl;
+			this.display = display;
+			config = eglConfig;
+			return context = create(egl, display, eglConfig);
+		}
+
+		private EGLContext create(EGL10 egl, EGLDisplay display,
 				EGLConfig eglConfig) {
 			EGLContext before = lasting != null ? lasting.take(egl) : null;
 			if (before != null) {
@@ -1151,6 +1196,7 @@ public class ShaderView extends GLSurfaceView {
 		@Override
 		public void destroyContext(EGL10 egl, EGLDisplay display,
 				EGLContext context) {
+			this.context = null;
 			if (!goes || lasting == null ||
 					!lasting.keep(egl, display, context)) {
 				egl.eglDestroyContext(display, context);

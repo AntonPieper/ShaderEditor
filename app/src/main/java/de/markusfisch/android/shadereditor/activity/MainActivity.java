@@ -14,7 +14,10 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.ProcessLifecycleOwner;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -116,6 +119,16 @@ public class MainActivity extends AppCompatActivity {
 	@Nullable
 	private ProjectDiagnostic toldError;
 
+	// No screen of the app is in sight any more: not so over a turn, under
+	// another screen of it or a dialog of Android.
+	private final DefaultLifecycleObserver left =
+			new DefaultLifecycleObserver() {
+				@Override
+				public void onStop(@NonNull LifecycleOwner app) {
+					shaderViewManager.onLeft();
+				}
+			};
+
 	/** Whether there is one in this process, not only in the task. */
 	static boolean isAlive() {
 		return alive > 0;
@@ -158,6 +171,7 @@ public class MainActivity extends AppCompatActivity {
 				findViewById(R.id.preview),
 				findViewById(R.id.quality),
 				shaderViewListener);
+		ProcessLifecycleOwner.get().getLifecycle().addObserver(left);
 		extraKeysManager = new ExtraKeysManager(this,
 				findViewById(android.R.id.content),
 				new ExtraKeysManager.Editor() {
@@ -552,6 +566,7 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onDestroy() {
 		--alive;
+		ProcessLifecycleOwner.get().getLifecycle().removeObserver(left);
 		getWindow().getDecorView().getViewTreeObserver()
 				.removeOnGlobalLayoutListener(keyboardWatch);
 		if (screen != null) {

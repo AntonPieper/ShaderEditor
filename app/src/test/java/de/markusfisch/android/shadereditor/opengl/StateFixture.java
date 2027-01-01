@@ -14,6 +14,7 @@ import androidx.annotation.Nullable;
 import androidx.lifecycle.LifecycleOwner;
 
 import java.util.List;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
@@ -41,6 +42,7 @@ abstract class StateFixture {
 	Context context;
 	boolean notifications = true;
 	boolean battery = true;
+	Executor encoder = Runnable::run;
 
 	StateFixture() {
 		device.extensions = "GL_OES_texture_half_float " +
@@ -255,6 +257,12 @@ abstract class StateFixture {
 			@Override
 			public boolean hasNotifications() {
 				return notifications;
+			}
+
+			@NonNull
+			@Override
+			public Executor thumbnailEncoder() {
+				return encoder;
 			}
 
 			@Override

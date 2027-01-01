@@ -1123,6 +1123,7 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void onSurfaceChanged(int width, int height) {
+		getBack();
 		// It draws again: what was taken before is of an older frame.
 		took = false;
 		captured = null;
@@ -1232,6 +1233,7 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void drawFrame() {
+		getBack();
 		long now = host.nanoTime();
 		drawNextFrame();
 		if (endLost()) {
@@ -1927,6 +1929,25 @@ public final class ShaderEngine {
 		inputs.release();
 	}
 
+	/**
+	 * GL thread, with its context, for a host that stays out of sight: what
+	 * draws frees the images and targets that can be made again, which the
+	 * first frame after that does. Programs, pasts and clocks stay.
+	 */
+	public void letGo() {
+		var build = shaders.current();
+		if (hidden && build != null) {
+			build.letGo();
+		}
+	}
+
+	private void getBack() {
+		var build = shaders.current();
+		if (build != null) {
+			build.getBack(renderPipeline);
+		}
+	}
+
 	// GL thread, before the first frame after onHidden(). The host may have
 	// dropped what it was told last, so it is told again.
 	private void comeBack() {
@@ -2145,7 +2166,7 @@ public final class ShaderEngine {
 		var revision = shaders.currentRevision();
 		if (build == null || revision == null ||
 				!revision.shader().picture().equals(picture) ||
-				standing != null && standingOfAnother) {
+				build.isGone() || standing != null && standingOfAnother) {
 			taken.accept(null);
 			return;
 		}
