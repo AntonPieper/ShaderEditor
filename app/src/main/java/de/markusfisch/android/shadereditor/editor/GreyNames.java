@@ -10,7 +10,7 @@ import de.markusfisch.android.shadereditor.project.Word;
 // the very text it read. They follow edits, and one leaves with the first
 // edit of itself, or that writes the same word in a line; all leave with one
 // that may change what is code elsewhere. A name is not grey for the first
-// time while the caret is in its line.
+// time while the caret is in its line, unless one is done there.
 public final class GreyNames {
 	private static final int LIMIT = 4096;
 	// What makes code of other lines, or takes it away.
@@ -30,12 +30,15 @@ public final class GreyNames {
 		@Override
 		public void onChange(Document.Change change, Text before) {
 			names = moved(change, before);
+			done = false;
 		}
 	};
 	// In the order of the text.
 	private List<Name> names = new ArrayList<>();
 	// The text they were found in, null once another file changed.
 	private Text built;
+	// Whether the user ran the text since the last edit.
+	private boolean done;
 
 	public GreyNames(Document document) {
 		this.document = document;
@@ -62,6 +65,13 @@ public final class GreyNames {
 		reveal();
 	}
 
+	// The user ran the text: until the next edit the caret's line counts as
+	// left. Whether any name is newly grey.
+	public boolean done() {
+		done = true;
+		return reveal();
+	}
+
 	// Has those be grey whose line the caret is not in; whether any is new.
 	public boolean reveal() {
 		Text text = document.text();
@@ -69,7 +79,7 @@ public final class GreyNames {
 		boolean any = false;
 		for (int i = 0; i < names.size(); ++i) {
 			Name name = names.get(i);
-			if (!name.grey && text.lineOf(name.start) != caret) {
+			if (!name.grey && (done || text.lineOf(name.start) != caret)) {
 				names.set(i, grey(name));
 				any = true;
 			}
