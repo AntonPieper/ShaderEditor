@@ -593,6 +593,9 @@ public class ZipUpdatingTest {
 		until("the bar", this::bar);
 		assertNull("the sheet is gone", in(R.id.library_apply));
 		assertEquals("ZIP", said(R.id.merge_bar_theirs));
+		assertEquals("Low tide", open().called(open().getPath()));
+		assertEquals("Low tide/main.frag", String.valueOf(open().getProject()
+				.running()));
 	}
 
 	private boolean bar() {
