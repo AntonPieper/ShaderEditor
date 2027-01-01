@@ -8,7 +8,9 @@ import android.app.Application;
 import android.app.Dialog;
 import android.graphics.Typeface;
 import android.os.Looper;
+import android.text.Layout;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -43,11 +45,14 @@ public class GoToSheetFitTest {
 	private static final int BAR = 24;
 	private static final int UPRIGHT = 290;
 	private static final int SIDEWAYS = 200;
+	private static final String LONG =
+			"(position, octaves, lacunarity, gain)";
 
 	@Rule
 	public final Screens screens = new Screens();
 
 	private final List<GoToSheet.Row> gone = new ArrayList<>();
+	private float font = 1.3f;
 	private RecyclerView list;
 	private EditText field;
 	private View container;
@@ -70,7 +75,7 @@ public class GoToSheetFitTest {
 				field.getHeight(), whole() >= 3);
 		assertTheEndIsReached();
 		// No heading says where these are from.
-		assertEquals("noise()\nlib/noise.glsl", said(last()));
+		assertEquals(List.of("noise()", "lib/noise.glsl"), lines(last()));
 		// The keyboard goes: they are back.
 		layout(640, 360);
 		list.scrollToPosition(0);
@@ -85,7 +90,7 @@ public class GoToSheetFitTest {
 		layout(360, 640 - UPRIGHT);
 		field.setText("noise");
 		layout(360, 640 - UPRIGHT);
-		assertEquals("noise()\nlib/noise.glsl", said(0));
+		assertEquals(List.of("noise()", "lib/noise.glsl"), lines(0));
 		assertEquals("noise(), Line 7, lib/noise.glsl", list
 				.findViewHolderForAdapterPosition(0).itemView
 				.getContentDescription().toString());
@@ -94,8 +99,69 @@ public class GoToSheetFitTest {
 		assertFalse(ShadowDialog.getLatestDialog().isShowing());
 	}
 
+	// Text has no real width on the 23 of the JVM.
+	@Test
+	@Config(sdk = 35)
+	public void aLongSignatureLeavesItsFileInSight() {
+		assertTheFileIsSeen(1);
+	}
+
+	@Test
+	@Config(sdk = 35)
+	public void aLongSignatureLeavesItsFileInSightInLargeText() {
+		assertTheFileIsSeen(1.3f);
+	}
+
+	private void assertTheFileIsSeen(float font) {
+		this.font = font;
+		show(360, 640 - UPRIGHT);
+		field.setText("fbm");
+		layout(360, 640 - UPRIGHT);
+		// Of the open file the signature has both lines.
+		List<String> own = lines(0);
+		assertEquals(own.toString(), 2, own.size());
+		assertTrue(own.toString(), own.get(0).startsWith("fbmWarped(pos"));
+		List<String> included = lines(1);
+		assertEquals(included.toString(), 2, included.size());
+		assertTrue(included.toString(), included.get(0).startsWith(
+				"fbmRidged(pos") && included.get(0).endsWith("\u2026"));
+		assertEquals("lib/noise.glsl", included.get(1));
+	}
+
+	// What is seen of a row's name and file, line by line.
+	private List<String> lines(int position) {
+		ViewGroup row = (ViewGroup) list.findViewHolderForAdapterPosition(
+				position).itemView;
+		List<String> lines = new ArrayList<>();
+		for (TextView text : texts(row)) {
+			if (!text.isShown() || text.getId() == R.id.go_to_line) {
+				continue;
+			}
+			Layout layout = text.getLayout();
+			for (int i = 0; i < Math.min(layout.getLineCount(),
+					text.getMaxLines()); ++i) {
+				lines.add(layout.getText().subSequence(layout.getLineStart(i),
+						layout.getLineEnd(i)).toString()
+						.replace("\uFEFF", "").trim());
+			}
+		}
+		return lines;
+	}
+
+	private static List<TextView> texts(ViewGroup group) {
+		List<TextView> texts = new ArrayList<>();
+		for (int i = 0; i < group.getChildCount(); ++i) {
+			if (group.getChildAt(i) instanceof TextView text) {
+				texts.add(text);
+			} else if (group.getChildAt(i) instanceof ViewGroup inner) {
+				texts.addAll(texts(inner));
+			}
+		}
+		return texts;
+	}
+
 	private void show(int width, int height) {
-		RuntimeEnvironment.setFontScale(1.3f);
+		RuntimeEnvironment.setFontScale(font);
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
@@ -105,10 +171,14 @@ public class GoToSheetFitTest {
 			rows.add(row(GoToSheet.Row.Kind.DECLARATION, null, "call" + i,
 					"", i));
 		}
+		rows.add(row(GoToSheet.Row.Kind.DECLARATION, null, "fbmWarped",
+				LONG, 20));
 		rows.add(row(GoToSheet.Row.Kind.HEADING, null, "Values", "", -1));
 		rows.add(row(GoToSheet.Row.Kind.DECLARATION, null, "noises", "", 30));
 		rows.add(row(GoToSheet.Row.Kind.HEADING, "a/lib/noise.glsl",
 				"lib/noise.glsl", "", -1));
+		rows.add(row(GoToSheet.Row.Kind.DECLARATION, "a/lib/noise.glsl",
+				"fbmRidged", LONG, 2));
 		rows.add(row(GoToSheet.Row.Kind.DECLARATION, "a/lib/noise.glsl",
 				"noise", "()", 6));
 		new GoToSheet(activity, rows, "a/", Text.of("void main() {}\n"),

@@ -429,6 +429,7 @@ public final class GoToSheet {
 				};
 			}
 			((TextView) view.findViewById(R.id.go_to_name)).setTypeface(font);
+			((TextView) view.findViewById(R.id.go_to_file)).setTypeface(font);
 			return new RecyclerView.ViewHolder(view) {
 			};
 		}
@@ -462,6 +463,10 @@ public final class GoToSheet {
 			}
 			// The name, then its line in words, then its file.
 			String file = file(row);
+			TextView path = view.findViewById(R.id.go_to_file);
+			path.setText(file);
+			path.setVisibility(file.isEmpty() ? View.GONE : View.VISIBLE);
+			name.setMaxLines(file.isEmpty() ? 2 : 1);
 			view.setContentDescription(isLine || row.line() < 0
 					? null
 					: row.name() + row.parameters() + ", " +
@@ -471,14 +476,12 @@ public final class GoToSheet {
 			view.setOnClickListener(v -> go.go(row));
 		}
 
-		// The name, the part typed in the accent, then the parameters and
-		// below them the file dimmed.
+		// The name, the part typed in the accent, then the parameters
+		// dimmed.
 		@NonNull
 		private CharSequence spans(@NonNull Row row) {
 			String name = row.name();
-			String file = file(row);
-			SpannableString s = new SpannableString(name + row.parameters() +
-					(file.isEmpty() ? "" : "\n" + file));
+			SpannableString s = new SpannableString(name + row.parameters());
 			int at = typed.isEmpty()
 					? -1
 					: name.toLowerCase(Locale.ROOT).indexOf(
@@ -487,7 +490,7 @@ public final class GoToSheet {
 				s.setSpan(new ForegroundColorSpan(typedColor), at,
 						at + typed.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			}
-			if (s.length() > name.length()) {
+			if (!row.parameters().isEmpty()) {
 				s.setSpan(new ForegroundColorSpan(dimColor), name.length(),
 						s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			}
