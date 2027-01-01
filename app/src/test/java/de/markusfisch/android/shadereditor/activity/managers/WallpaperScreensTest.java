@@ -118,6 +118,35 @@ public class WallpaperScreensTest {
 		assertEquals(keeps(R.string.on_lock_screen), message());
 	}
 
+	// Home got it only just now, so the screens do not differ.
+	@Test
+	public void anExampleSetWhereOursWasNowhereKeepsNothingElse() {
+		TwoScreens.show(On.OTHER, On.OTHER);
+		world.start(POND);
+		openExample();
+		use();
+		TwoScreens.show(On.OURS, On.SAME);
+		world.comeBack();
+		world.work();
+		assertEquals(text(R.string.on_lock_screen), message());
+	}
+
+	@Test
+	public void theExampleAtHomeIsNotKeptBesideItself() {
+		world.start(POND);
+		openExample();
+		tap();
+		use();
+		assertEquals(text(R.string.on_lock_screen), message());
+	}
+
+	private void openExample() {
+		String[] key = {null};
+		projects.examples("Examples", id -> key[0] = id);
+		world.until(() -> key[0] != null);
+		world.open(key[0], "Wallpapers/Ink/main.frag");
+	}
+
 	@Test
 	public void undoBringsTheOneBeforeBack() {
 		two();
