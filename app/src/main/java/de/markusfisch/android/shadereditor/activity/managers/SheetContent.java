@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.Mouse;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
+import de.markusfisch.android.shadereditor.widget.RanWords;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
 import de.markusfisch.android.shadereditor.widget.TilePlace;
 
@@ -76,6 +77,10 @@ public final class SheetContent {
 		 */
 		@Nullable
 		CharSequence wallpaperOf();
+
+		/** How it ran as the wallpaper; null for no word. */
+		@Nullable
+		CharSequence howItRan();
 
 		@Nullable
 		Act share();
@@ -136,6 +141,9 @@ public final class SheetContent {
 	// What the places the tiles lie in are called.
 	@NonNull
 	private Chosen.Places places = entry -> List.of();
+	// Whose lines of how it ran were asked for.
+	@Nullable
+	private Object ranOf;
 	// What the strip shows, which is not made again for the same.
 	private List<Projects.Seen> shown = List.of();
 	@Nullable
@@ -156,6 +164,7 @@ public final class SheetContent {
 		View title = find(R.id.sheet_seen_title);
 		ViewCompat.setAccessibilityHeading(title, true);
 		ViewCompat.setScreenReaderFocusable(title, true);
+		ViewCompat.setScreenReaderFocusable(find(R.id.sheet_ran), true);
 		setSeen(List.of());
 	}
 
@@ -202,8 +211,8 @@ public final class SheetContent {
 		return subject != null ? subject.id() : null;
 	}
 
-	/** Ask what is offered now. */
-	void refresh() {
+	/** Ask what is offered now; open: one looks at it. */
+	void refresh(boolean open) {
 		if (subject == null) {
 			return;
 		}
@@ -226,9 +235,27 @@ public final class SheetContent {
 		TextView note = find(R.id.sheet_wallpaper_of);
 		note.setText(of);
 		note.setVisibility(of != null ? View.VISIBLE : View.GONE);
+		showRan(open);
 		find(R.id.sheet_all).setOnClickListener(
 				v -> subject.showAll());
 		showActs();
+	}
+
+	// Nothing below moves while one looks: lines that come or go wait until
+	// the sheet is closed.
+	private void showRan(boolean open) {
+		TextView lines = find(R.id.sheet_ran);
+		CharSequence ran = subject.howItRan();
+		int visibility = ran != null ? View.VISIBLE : View.GONE;
+		if (!open || !Objects.equals(ranOf, subject.id()) ||
+				lines.getVisibility() == visibility) {
+			ranOf = subject.id();
+			lines.setVisibility(visibility);
+			lines.setText(ran);
+			// One sentence to hear.
+			lines.setContentDescription(ran == null ? null : ran.toString()
+					.replace(RanWords.AND, ", ").replace("\n", ", "));
+		}
 	}
 
 	/** The sheet opens; changed runs once there is more to refresh. */

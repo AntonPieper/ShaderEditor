@@ -262,6 +262,12 @@ public final class OpenShader implements SheetContent.Subject {
 
 	@Nullable
 	@Override
+	public CharSequence howItRan() {
+		return screen.howItRan();
+	}
+
+	@Nullable
+	@Override
 	public Act share() {
 		return offers(OpenItem.Action.SHARE)
 				? new Act(activity.getString(R.string.share_shader),

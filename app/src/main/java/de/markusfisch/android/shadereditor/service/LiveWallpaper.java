@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
+import androidx.lifecycle.MutableLiveData;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Shown;
@@ -22,6 +23,9 @@ public final class LiveWallpaper {
 		/** Ours is at home, and Android does not tell of the lock screen. */
 		UNTOLD
 	}
+
+	/** Told when it was kept how a copy ran, a moment after it was in sight. */
+	public static final MutableLiveData<Object> RAN = new MutableLiveData<>();
 
 	// Whether Android's screen is open for the lock screen. The preview is
 	// an engine of this process.
