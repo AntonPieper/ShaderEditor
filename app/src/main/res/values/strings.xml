@@ -212,7 +212,7 @@
 	<string name="weather_set_place">Set place</string>
 	<string name="weather_offer">This shader shows the weather</string>
 	<string name="weather_phone">This phone\'s place</string>
-	<string name="weather_phone_refused">Android does not tell the app where the phone is. Type a town, or allow Location for the app in Android\'s settings</string>
+	<string name="weather_phone_refused">Android does not tell the app where the phone is. Type a town, or turn on Location in Android\'s settings and allow it for the app</string>
 	<string name="weather_no_town">No town of that name</string>
 	<string name="weather_search_failed">The town search does not answer. Check the connection</string>
 	<string name="weather_server">Server</string>

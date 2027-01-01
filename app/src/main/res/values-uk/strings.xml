@@ -212,7 +212,7 @@
 	<string name="weather_set_place">Задати місце</string>
 	<string name="weather_offer">Цей шейдер показує погоду</string>
 	<string name="weather_phone">Місце цього телефона</string>
-	<string name="weather_phone_refused">Android не повідомляє застосунку, де телефон. Введіть місто або дозвольте застосунку доступ до місцезнаходження в налаштуваннях Android</string>
+	<string name="weather_phone_refused">Android не повідомляє застосунку, де телефон. Введіть місто або ввімкніть геолокацію в налаштуваннях Android і дозвольте її застосунку</string>
 	<string name="weather_no_town">Міста з такою назвою немає</string>
 	<string name="weather_search_failed">Пошук міста не відповідає. Перевірте з’єднання</string>
 	<string name="weather_server">Сервер</string>

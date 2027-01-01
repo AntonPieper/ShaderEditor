@@ -60,6 +60,7 @@ public final class WeatherKeeper implements Weather {
 	private static final long FRESH_MS = 60 * 60 * 1000L;
 	private static final long AGAIN_MS = 15 * 60 * 1000L;
 	private static final long DAY_MS = 24 * FRESH_MS;
+	private static final long READS_MS = 2 * 60 * 1000L;
 	private static final long NEVER = Long.MIN_VALUE / 2;
 
 	private static WeatherKeeper keeper;
@@ -89,6 +90,8 @@ public final class WeatherKeeper implements Weather {
 	// Whether the phone was last not found, and when it was looked for.
 	private volatile boolean lost;
 	private long soughtAt = NEVER;
+	// When a picture last read the weather, which it does each minute.
+	private long readAt = NEVER;
 
 	/** The app's, or none where it has no way to the network. */
 	@NonNull
@@ -137,13 +140,18 @@ public final class WeatherKeeper implements Weather {
 		return now != null ? now.town : null;
 	}
 
-	/** Null turns the weather off: nothing of it stays. */
+	/** Null turns the weather off: nothing of it stays, from now on. */
 	public void setTown(@Nullable Town town) {
 		synchronized (this) {
 			chosen = true;
 			kept = town != null ? new Kept(town, 0, "", null) : null;
 			triedAt = soughtAt = NEVER;
 			failed = lost = false;
+			if (town == null) {
+				// Not after what the executor still waits for.
+				file.delete();
+				part().delete();
+			}
 		}
 		executor.execute(this::save);
 		tell();
@@ -222,6 +230,9 @@ public final class WeatherKeeper implements Weather {
 		Town town;
 		boolean due;
 		synchronized (this) {
+			if (weather) {
+				readAt = millis;
+			}
 			if (kept == null || asking) {
 				return;
 			}
@@ -230,7 +241,10 @@ public final class WeatherKeeper implements Weather {
 			due = weather && Math.abs(millis - triedAt) >= AGAIN_MS &&
 					(again || kept.forecast == null ||
 							Math.abs(millis - kept.at) >= FRESH_MS);
-			if (!due && !(town.isPhone() && Math.abs(millis - soughtAt) >=
+			// Where the weather is read too, the phone is looked for with it.
+			if (!due && !(town.isPhone() &&
+					Math.abs(millis - readAt) >= READS_MS &&
+					Math.abs(millis - soughtAt) >=
 					(lost || !town.isKnown() ? AGAIN_MS : FRESH_MS))) {
 				return;
 			}
@@ -349,24 +363,43 @@ public final class WeatherKeeper implements Weather {
 		}
 	}
 
-	// On the executor. What cannot be written is asked for again.
+	// What is written, until it is whole.
+	private File part() {
+		return new File(file.getPath() + ".tmp");
+	}
+
+	// On the executor. What cannot be written is asked for again. Turned
+	// off meanwhile, neither of the two files is there afterwards.
 	private void save() {
-		var now = kept;
-		if (now == null) {
-			file.delete();
-			return;
+		Kept now;
+		var part = part();
+		FileOutputStream opened;
+		synchronized (this) {
+			now = kept;
+			if (now == null) {
+				return;
+			}
+			try {
+				opened = new FileOutputStream(part);
+			} catch (IOException e) {
+				return;
+			}
 		}
 		var town = now.town;
-		var whole = new File(file.getPath() + ".tmp");
-		try (var out = new FileOutputStream(whole)) {
+		boolean whole = true;
+		try (var out = opened) {
 			out.write((town.name() + "\n" + town.region() + "\n" +
 					town.latitude() + "\n" + town.longitude() + "\n" +
 					now.at + "\n" + now.text)
 					.getBytes(StandardCharsets.UTF_8));
 		} catch (IOException e) {
-			whole.delete();
-			return;
+			whole = false;
 		}
-		whole.renameTo(file);
+		synchronized (this) {
+			// Another choice is saved next.
+			if (!whole || kept != now || !part.renameTo(file)) {
+				part.delete();
+			}
+		}
 	}
 }

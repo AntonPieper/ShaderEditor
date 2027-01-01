@@ -9,8 +9,10 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.Manifest;
 import android.app.Application;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.location.LocationManager;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -437,4 +439,16 @@ public class WeatherSheetTest {
 				phone.findViewById(R.id.town_set).getVisibility());
 	}
 
+	// Allowed, but Location is switched off in Android.
+	@Test
+	public void withLocationOffTheSheetSaysSo() {
+		shadowOf((LocationManager) app.getSystemService(
+				Context.LOCATION_SERVICE))
+				.setLocationEnabled(false);
+		openSheet();
+		view(R.id.weather_phone).performClick();
+		answer(true);
+		assertNotNull("it closes as if all were well", sheet());
+		assertTrue(shows(R.id.weather_status));
+	}
 }

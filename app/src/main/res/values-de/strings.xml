@@ -211,7 +211,7 @@
 	<string name="weather_set_place">Ort festlegen</string>
 	<string name="weather_offer">Dieser Shader zeigt das Wetter</string>
 	<string name="weather_phone">Ort dieses Handys</string>
-	<string name="weather_phone_refused">Android sagt der App nicht, wo das Handy ist. Gib eine Stadt ein oder erlaube der App in den Android-Einstellungen den Standort</string>
+	<string name="weather_phone_refused">Android sagt der App nicht, wo das Handy ist. Gib eine Stadt ein oder schalte in den Android-Einstellungen den Standort ein und erlaube ihn der App</string>
 	<string name="weather_no_town">Keine Stadt mit diesem Namen</string>
 	<string name="weather_search_failed">Die Ortssuche antwortet nicht. Prüfe die Verbindung</string>
 	<string name="weather_server">Server</string>

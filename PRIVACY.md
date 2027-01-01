@@ -35,8 +35,9 @@ shader is shown, about once an hour, the place rounded to a tenth of a degree
 (about 10 km) goes to the weather service, Open-Meteo.com or the server you
 chose, which also sees your internet address, as every server does. The place
 is a town, or where the phone is if you choose that: then Android asks you for
-the rough location, and the app looks for it about once an hour, only while such
-a shader is shown, also as the wallpaper with the app closed. While you
+the rough location, and the app looks for it about once an hour, or every 15
+minutes while it is not found, only while such a shader or one that reads
+`location` is shown, also as the wallpaper with the app closed. While you
 search for a town, what you type goes to Open-Meteo.com with the language of the
 phone. No name, no identifier and not the app is sent.
 [Open-Meteo](https://open-meteo.com/en/terms) may keep both in its logs for

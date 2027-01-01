@@ -122,8 +122,8 @@ where a shader that shows the weather offers it. `uniform float weatherRain;` an
 second and points where it blows to, `uniform highp float weatherVisibility;` is in
 metres, `uniform int weatherThunder;` is 1 in a thunderstorm. Without weather
 they read a dry, calm day of 15 degrees, and `uniform highp float weatherAge;` is
--1. `uniform vec3 location;` is the latitude and longitude, with `z` 1 if a place
-is set. The weather comes from [Open-Meteo.com](https://open-meteo.com/)
+-1. `uniform vec3 location;` is the latitude and longitude, with `z` 1 if the
+place is known. The weather comes from [Open-Meteo.com](https://open-meteo.com/)
 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 ## How does a sound follow what the picture works out?

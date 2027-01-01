@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * Where the phone is, roughly, as Android tells it. Somebody allows that
  * in WeatherSheet. A wallpaper is told too while the app is closed.
  */
-final class PhonePlace implements WeatherKeeper.Phone {
+public final class PhonePlace implements WeatherKeeper.Phone {
 	// An older one may be of before a journey.
 	private static final long FRESH_NANOS = TimeUnit.HOURS.toNanos(1);
 	private static final long WAIT_SECONDS = 15;
@@ -41,6 +41,14 @@ final class PhonePlace implements WeatherKeeper.Phone {
 		return ContextCompat.checkSelfPermission(context,
 				Manifest.permission.ACCESS_COARSE_LOCATION) ==
 				PackageManager.PERMISSION_GRANTED;
+	}
+
+	/** Whether Location is switched on, for any app. */
+	public static boolean isOn(@NonNull Context context) {
+		var manager = (LocationManager) context.getSystemService(
+				Context.LOCATION_SERVICE);
+		return manager != null &&
+				LocationManagerCompat.isLocationEnabled(manager);
 	}
 
 	@Nullable

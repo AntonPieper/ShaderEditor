@@ -204,7 +204,7 @@
 	<string name="weather_set_place">设置地点</string>
 	<string name="weather_offer">这个着色器会显示天气</string>
 	<string name="weather_phone">此手机的位置</string>
-	<string name="weather_phone_refused">Android 没有告诉应用手机在哪里。请输入城市，或在 Android 设置中允许应用使用位置信息</string>
+	<string name="weather_phone_refused">Android 没有告诉应用手机在哪里。请输入城市，或在 Android 设置中开启位置信息并允许应用使用</string>
 	<string name="weather_no_town">没有这个名称的城市</string>
 	<string name="weather_search_failed">城市搜索没有响应。请检查网络连接</string>
 	<string name="weather_server">服务器</string>

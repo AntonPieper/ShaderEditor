@@ -7,6 +7,7 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.StrictMode;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.text.method.LinkMovementMethod;
@@ -38,6 +39,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.weather.PhonePlace;
 import de.markusfisch.android.shadereditor.weather.Town;
 import de.markusfisch.android.shadereditor.weather.WeatherKeeper;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
@@ -70,7 +72,7 @@ public final class WeatherSheet extends BottomSheetDialogFragment {
 			registerForActivityResult(
 					new ActivityResultContracts.RequestPermission(),
 					allowed -> {
-						if (allowed) {
+						if (allowed && PhonePlace.isOn(requireContext())) {
 							choosePhone();
 						} else {
 							show(List.of(), R.string.weather_phone_refused);
@@ -273,7 +275,13 @@ public final class WeatherSheet extends BottomSheetDialogFragment {
 	}
 
 	private void choose(@Nullable Town town) {
-		keeper.setTown(town);
+		// Turned off, its file is deleted here, before the process can end.
+		var policy = StrictMode.allowThreadDiskWrites();
+		try {
+			keeper.setTown(town);
+		} finally {
+			StrictMode.setThreadPolicy(policy);
+		}
 		dismiss();
 	}
 }

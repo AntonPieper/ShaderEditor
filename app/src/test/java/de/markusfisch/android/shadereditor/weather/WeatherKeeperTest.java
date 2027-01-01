@@ -48,6 +48,10 @@ public class WeatherKeeperTest {
 	private Runnable meanwhile = () -> {
 	};
 
+	// Runs while the phone is looked for.
+	private Runnable searching = () -> {
+	};
+
 	@Before
 	public void open() throws IOException {
 		file = new File(folder.getRoot(), "weather");
@@ -73,6 +77,7 @@ public class WeatherKeeperTest {
 			}
 		}, () -> {
 			++sought;
+			searching.run();
 			return here;
 		}, work::add, () -> now);
 		run();
@@ -483,4 +488,65 @@ public class WeatherKeeperTest {
 		assertEquals(TOKYO, asked.get(asked.size() - 1));
 	}
 
+	// As a picture that runs and reads both: each minute, and when the
+	// keeper tells.
+	@Test
+	public void thePhoneIsLookedForOnlyAsOftenAsTheWeatherIsAsked() {
+		keeper.watch(() -> {
+			keeper.wanted(now, true);
+			keeper.wanted(now, false);
+		});
+		// The service takes three seconds.
+		meanwhile = () -> now += 3000;
+		keeper.setTown(Town.PHONE);
+		draw();
+		long start = now - now % MINUTE;
+		for (int i = 1; i <= 6 * 60 + 10; ++i) {
+			now = start + i * MINUTE;
+			keeper.wanted(now, false);
+			draw();
+		}
+		assertEquals(7, asked.size());
+		assertEquals(7, sought);
+	}
+
+	// Nothing that waits for the keeper's thread has run: so it is where the
+	// process ends now.
+	@Test
+	public void turnedOffItIsGoneBeforeAnythingElseRuns() {
+		keeper.setTown(TOKYO);
+		draw();
+		assertTrue(file.exists());
+		keeper.wanted(now + HOUR, true);
+		keeper.setTown(null);
+		assertEquals(0, folder.getRoot().list().length);
+		work.clear();
+		assertNull(keeper().town());
+	}
+
+	@Test
+	public void turnedOffWhileItLooksOrAsksNothingIsWrittenBack() {
+		for (boolean looks : new boolean[]{true, false}) {
+			keeper.setTown(Town.PHONE);
+			draw();
+			assertTrue(file.exists());
+			Runnable off = () -> {
+				keeper.setTown(null);
+				assertEquals("at once", 0, folder.getRoot().list().length);
+			};
+			if (looks) {
+				searching = off;
+			} else {
+				meanwhile = off;
+			}
+			int before = asked.size();
+			now += 2 * HOUR;
+			draw();
+			assertEquals(looks ? 0 : 1, asked.size() - before);
+			assertEquals(0, folder.getRoot().list().length);
+			assertNull(keeper().town());
+			searching = meanwhile = () -> {
+			};
+		}
+	}
 }
