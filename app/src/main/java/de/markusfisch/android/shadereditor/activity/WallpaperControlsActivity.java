@@ -275,7 +275,7 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 		author = installed.author();
 		uniforms = null;
 		name(snapshot);
-		picture = StartedSnapshot.of(snapshot, author);
+		picture = StartedSnapshot.of(snapshot, author, null);
 		if (picture == null) {
 			picture = new Object();
 		}
