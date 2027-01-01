@@ -884,7 +884,6 @@ final class RenderedDocs implements Document.Folds {
 
 	void connect() {
 		connected = true;
-		document.setFolds(this);
 		if (looked && !waiting) {
 			readLater(0);
 		}
@@ -893,9 +892,6 @@ final class RenderedDocs implements Document.Folds {
 	}
 
 	void disconnect() {
-		if (connected) {
-			document.setFolds(null);
-		}
 		connected = false;
 		handler.removeCallbacks(read);
 		posted = false;
@@ -956,11 +952,13 @@ final class RenderedDocs implements Document.Folds {
 		return blocks.from(block.from());
 	}
 
-	// Block index if it stands rendered, else null.
+	// Block index if it stands rendered and no function hides it, else null.
 	@Nullable
 	LineBlocks.Block rendered(int index) {
 		return blocks != null && index < blocks.size() &&
-				!blocks.get(index).isOpen() ? blocks.get(index) : null;
+				!blocks.get(index).isOpen() &&
+				!view.isFolded(blocks.get(index).from())
+				? blocks.get(index) : null;
 	}
 
 	// A height may change while it is shown.
@@ -1516,7 +1514,7 @@ final class RenderedDocs implements Document.Folds {
 
 	// Runs change and keeps line where it is on screen, else what is at the
 	// top. As far as the text goes.
-	private int keeping(Runnable change, int line) {
+	int keeping(Runnable change, int line) {
 		int scrollY = view.getScrollY();
 		int plain = lines.plain(scrollY);
 		float at = line < 0 ? 0 : hiding(line) != null && !Float.isNaN(finger)

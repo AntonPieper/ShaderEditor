@@ -329,6 +329,7 @@ public class CodeView extends View {
 	private final DocumentWork work = new DocumentWork();
 	private final CodeAccessibility accessibility = new CodeAccessibility(this);
 	private final RenderedDocs docs;
+	private final FunctionFolds folds;
 	// How far docs, or lines that turned out higher or lower than thought,
 	// moved the view during a fling, which knows nothing of it.
 	private int flingShift;
@@ -743,6 +744,7 @@ public class CodeView extends View {
 		lines.setLineHeight(appearance.lineHeight);
 		cache = new LineCache(appearance);
 		docs = new RenderedDocs(this, appearance, lines, work);
+		folds = new FunctionFolds(this, docs, lines);
 		handles = new SelectionHandles(context, appearance.handleColor,
 				getResources().getDimension(R.dimen.se_tap_target));
 		setFocusable(true);
@@ -885,6 +887,7 @@ public class CodeView extends View {
 		commands.setRows(styles.syntax().wraps() ? rows : null);
 		commands.setPages(writesDocs && !styles.syntax().wraps() ? pages
 				: null);
+		folds.setDocument(document);
 		docs.setDocument(document, styles.syntax(), marks, goesOn);
 		row = Row.NONE;
 		said = null;
@@ -1195,6 +1198,17 @@ public class CodeView extends View {
 		scrollInside(getScrollX(), y);
 		flingShift += getScrollY() - from;
 		return refused;
+	}
+
+	// Whether a folded function hides line.
+	boolean isFolded(int line) {
+		return folds.hiding(line) != null;
+	}
+
+	void foldsChanged() {
+		// The place it was left at is not this one any more.
+		restored = null;
+		drawAnew();
 	}
 
 	// Other lines or pages are in sight.
@@ -1850,7 +1864,7 @@ public class CodeView extends View {
 			return;
 		}
 		showWhenLaidOut = false;
-		docs.openSelected(true);
+		folds.openSelected(true);
 		int found = document.selection().start();
 		int n = document.text().lineOf(found);
 		float textTop = textTop();
@@ -5244,6 +5258,7 @@ public class CodeView extends View {
 		connected = true;
 		// It may have changed meanwhile.
 		wrapAnew(getHeight());
+		document.setFolds(folds);
 		docs.connect();
 		restartBlink();
 	}
@@ -5258,6 +5273,7 @@ public class CodeView extends View {
 			// An open file outlives this screen.
 			document.removeListener(listener);
 			document.setTypedRule(null);
+			document.setFolds(null);
 			work.stop();
 			connected = false;
 		}
