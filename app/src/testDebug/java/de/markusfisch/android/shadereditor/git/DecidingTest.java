@@ -233,6 +233,8 @@ public class DecidingTest {
 
 	@Test
 	public void theConflictIsNotUnderAdjust() throws Exception {
+		Screens.until("Adjust is offered", () -> screen.get().findViewById(
+				R.id.bar_adjust).getVisibility() == View.VISIBLE);
 		merge();
 		ReflectionHelpers.callInstanceMethod(library(), "openAdjust");
 		assertTrue(shown(R.id.control_panel));
