@@ -106,6 +106,8 @@ public final class Repo {
 		NOT_PUSHED,
 		// These four come with the ssh that is asked about.
 		KEY_NEW, KEY_UNKNOWN, HOST_UNKNOWN, HOST_CHANGED,
+		// Android's key store did not give the key or sign with it.
+		NO_KEY_STORE,
 		// Its message is the host.
 		HOST_ED25519,
 		// These five come with the https that is asked about: the host wants
@@ -1394,7 +1396,8 @@ public final class Repo {
 			// Nothing to ask: no answer lets the key be checked.
 			return new Failure(access, new IOException(ssh.address.host()));
 		} else if (access != null) {
-			return new Failure(access, e, access == Problem.BROKEN ? null : ssh);
+			return new Failure(access, e, access == Problem.BROKEN ||
+					access == Problem.NO_KEY_STORE ? null : ssh);
 		}
 		if (full(e)) {
 			return new Failure(Problem.NO_STORAGE, e);

@@ -29,6 +29,8 @@
 	<string name="git_key_add_server">Füge diesen Schlüssel einmal deinem Konto auf %s hinzu, auf einem eigenen Server der Datei ~/.ssh/authorized_keys. Diese App kann dann alles, was dieses Konto dort darf.</string>
 	<string name="git_key_spoken">Schlüssel dieses Geräts</string>
 	<string name="git_key_device">Dieses Gerät</string>
+	<string name="git_key_store_silent">Androids Schlüsselspeicher antwortet nicht</string>
+	<string name="git_key_store_retry">Androids Schlüsselspeicher antwortet nicht. Versuche es noch einmal; bleibt es so, lösche den SSH-Schlüssel in den Einstellungen unter Git-Anmeldungen</string>
 	<string name="git_key_unknown">%s kennt diesen Schlüssel nicht</string>
 	<string name="git_key_copy">Schlüssel kopieren</string>
 	<string name="git_key_copied">Kopiert</string>

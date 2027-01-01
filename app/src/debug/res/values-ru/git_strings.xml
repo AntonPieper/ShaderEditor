@@ -28,6 +28,8 @@
 	<string name="git_key_add_server">Добавьте этот ключ один раз в свой аккаунт на %s, а на собственном сервере — в файл ~/.ssh/authorized_keys. После этого приложение сможет там всё, что разрешено этому аккаунту.</string>
 	<string name="git_key_spoken">Ключ этого устройства</string>
 	<string name="git_key_device">Это устройство</string>
+	<string name="git_key_store_silent">Хранилище ключей Android не отвечает</string>
+	<string name="git_key_store_retry">Хранилище ключей Android не отвечает. Попробуйте ещё раз; если это не пройдёт, удалите ключ SSH в настройках, «Входы в Git»</string>
 	<string name="git_key_unknown">%s не знает этот ключ</string>
 	<string name="git_key_copy">Копировать ключ</string>
 	<string name="git_key_copied">Скопировано</string>

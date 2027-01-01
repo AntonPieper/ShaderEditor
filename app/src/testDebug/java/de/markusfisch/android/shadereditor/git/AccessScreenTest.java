@@ -38,6 +38,7 @@ import org.robolectric.shadows.ShadowPausedLooper;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.security.UnrecoverableKeyException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -191,6 +192,19 @@ public class AccessScreenTest {
 
 	private String shownKey() {
 		return this.<TextView>find(R.id.git_key).getText().toString();
+	}
+
+	@Test
+	public void aCloneSaysThatTheKeyStoreDoesNotAnswer() throws Exception {
+		String key = PhoneKey.of().line();
+		FakeKeyStore.fault = new UnrecoverableKeyException();
+		type("git@github.com:anna/sky");
+		confirm().performClick();
+		until("told", () -> find(R.id.git_problem) != null &&
+				activity.getString(R.string.git_key_store_retry).contentEquals(
+						this.<TextView>find(R.id.git_problem).getText()));
+		FakeKeyStore.fault = null;
+		assertEquals(key, PhoneKey.of().line());
 	}
 
 	// Adding the key again would not help: the address is asked for.

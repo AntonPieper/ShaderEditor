@@ -558,6 +558,8 @@ final class PullMessage {
 								R.string.git_not_on_host,
 								git.lines.branch(pull.path),
 								failure.getMessage());
+						case NO_KEY_STORE -> git.activity.getString(
+								R.string.git_key_store_retry);
 						case LOCAL_NETWORK -> git.activity.getString(
 								R.string.git_local_network);
 						default -> MergeSheet.reason(git.activity, failure);

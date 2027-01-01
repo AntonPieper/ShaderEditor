@@ -77,12 +77,15 @@ final class Ssh extends JschConfigSessionFactory
 			return ssh;
 		} catch (GeneralSecurityException | IOException |
 				RuntimeException e) {
-			throw new Repo.Failure(Repo.Problem.OTHER, e);
+			throw new Repo.Failure(Repo.Problem.NO_KEY_STORE, e);
 		}
 	}
 
 	/** What the key or the host is at fault for in e, or null. */
 	Repo.Problem problem(Throwable e) {
+		if (key.failed) {
+			return Repo.Problem.NO_KEY_STORE;
+		}
 		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
 			if (cause instanceof JSchUnknownHostKeyException) {
 				return Repo.Problem.HOST_UNKNOWN;

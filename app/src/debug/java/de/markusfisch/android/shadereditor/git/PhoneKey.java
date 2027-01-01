@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.git;
 
 import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
 
 import androidx.annotation.RequiresApi;
@@ -11,13 +12,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.InvalidKeyException;
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.PrivateKey;
 import java.security.Signature;
-import java.security.UnrecoverableKeyException;
 import java.security.cert.Certificate;
 import java.security.spec.ECGenParameterSpec;
 import java.util.Arrays;
@@ -39,6 +38,8 @@ final class PhoneKey implements Identity {
 
 	/** Whether it was made just now, so that nobody can know it yet. */
 	final boolean fresh;
+	/** The key store did not sign when the host asked for it. */
+	volatile boolean failed;
 	private final PrivateKey secret;
 	private final byte[] blob;
 
@@ -50,7 +51,7 @@ final class PhoneKey implements Identity {
 				encoded.length - POINT, encoded.length));
 	}
 
-	/** The key, made where there is none that signs (any more). */
+	/** The key, made where there is none (any more). */
 	static synchronized PhoneKey of()
 			throws GeneralSecurityException, IOException {
 		KeyStore store = store();
@@ -60,8 +61,16 @@ final class PhoneKey implements Identity {
 				key.sign(new byte[0]);
 				return key;
 			}
-		} catch (UnrecoverableKeyException | InvalidKeyException e) {
-			// Lost with what protected it: a new one takes its place.
+		} catch (GeneralSecurityException | RuntimeException e) {
+			Throwable gone = e;
+			while (gone != null &&
+					!(gone instanceof KeyPermanentlyInvalidatedException)) {
+				gone = gone.getCause();
+			}
+			if (gone == null) {
+				// It may pass, and another key is known to no host.
+				throw e;
+			}
 		}
 		KeyPairGenerator maker = KeyPairGenerator.getInstance(
 				KeyProperties.KEY_ALGORITHM_EC, STORE);
@@ -108,8 +117,10 @@ final class PhoneKey implements Identity {
 			throws GeneralSecurityException {
 		PrivateKey secret = (PrivateKey) store.getKey(ALIAS, null);
 		Certificate open = store.getCertificate(ALIAS);
-		return secret != null && open != null
-				? new PhoneKey(secret, open, false) : null;
+		if (secret != null && open == null) {
+			throw new KeyStoreException("no certificate");
+		}
+		return secret != null ? new PhoneKey(secret, open, false) : null;
 	}
 
 	/** As the hosts show it beside the key. */
@@ -139,7 +150,8 @@ final class PhoneKey implements Identity {
 			return strings(ascii(TYPE), strings(
 					Arrays.copyOfRange(der, 4, second),
 					Arrays.copyOfRange(der, second + 2, der.length)));
-		} catch (GeneralSecurityException e) {
+		} catch (GeneralSecurityException | RuntimeException e) {
+			failed = true;
 			throw new IllegalStateException(e);
 		}
 	}

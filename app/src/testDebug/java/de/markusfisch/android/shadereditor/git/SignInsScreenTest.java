@@ -29,6 +29,7 @@ import org.robolectric.shadows.ShadowDialog;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.security.UnrecoverableKeyException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -154,6 +155,23 @@ public class SignInsScreenTest {
 		assertTrue(button.getRight() <= row.getWidth());
 		assertTrue(row.getWidth() <= list.getWidth());
 		assertTrue(row.findViewById(R.id.git_row_title).getWidth() > 0);
+	}
+
+	@Test
+	public void aKeyThatCannotBeReadCanBeDeleted() throws Exception {
+		keepOneOfEach();
+		FakeKeyStore.fault = new UnrecoverableKeyException();
+		open();
+		until("listed", () -> texts().contains(
+				"Androids Schlüsselspeicher antwortet nicht"));
+		action("Löschen, SSH-Schlüssel").performClick();
+		shadowOf(Looper.getMainLooper()).idle();
+		((AlertDialog) ShadowDialog.getLatestDialog())
+				.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		until("gone", () -> texts().contains("GitHub") &&
+				!texts().contains("Dieses Gerät"));
+		FakeKeyStore.fault = null;
+		assertNull(PhoneKey.kept());
 	}
 
 	@Test

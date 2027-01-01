@@ -34,9 +34,10 @@ import javax.crypto.spec.SecretKeySpec;
 
 /** Android's key store, which Robolectric has none of, for one test. */
 public final class FakeKeyStore extends ExternalResource {
-	// Without its private half, a key is lost.
 	static final Map<String, KeyPair> KEYS = new ConcurrentHashMap<>();
 	static final Map<String, SecretKey> SECRETS = new ConcurrentHashMap<>();
+	// What the store throws instead of giving a key.
+	static volatile UnrecoverableKeyException fault;
 	// One that cannot be deleted.
 	static volatile String stuck;
 	private static final String NAME = "AndroidKeyStore";
@@ -46,6 +47,7 @@ public final class FakeKeyStore extends ExternalResource {
 		KEYS.clear();
 		SECRETS.clear();
 		stuck = null;
+		fault = null;
 		Security.addProvider(new Provider(NAME, 1, "for tests") {
 			@Override
 			public Service getService(String type, String algorithm) {
@@ -141,15 +143,16 @@ public final class FakeKeyStore extends ExternalResource {
 				return SECRETS.get(alias);
 			}
 			KeyPair pair = KEYS.get(alias);
-			if (pair != null && pair.getPrivate() == null) {
-				throw new UnrecoverableKeyException();
+			if (pair != null && fault != null) {
+				throw fault;
 			}
 			return pair != null ? pair.getPrivate() : null;
 		}
 
 		@Override
 		public Certificate engineGetCertificate(String alias) {
-			if (!KEYS.containsKey(alias)) {
+			if (!KEYS.containsKey(alias) ||
+					KEYS.get(alias).getPublic() == null) {
 				return null;
 			}
 			PublicKey key = KEYS.get(alias).getPublic();

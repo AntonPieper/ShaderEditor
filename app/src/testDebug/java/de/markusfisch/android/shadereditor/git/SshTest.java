@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.app.Application;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
 
 import com.jcraft.jsch.HostKeyRepository;
 import com.jcraft.jsch.JSch;
@@ -37,6 +38,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
 import java.security.PrivateKey;
+import java.security.UnrecoverableKeyException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -175,37 +177,83 @@ public class SshTest {
 		}
 	}
 
-	// As when the screen lock is removed or Android updated.
+	// Another key would have to be added at every host.
 	@Test
-	public void aKeyTheStoreLostOrRefusesIsReplacedOnce() throws Exception {
-		String url = server.url("sky.git");
-		refused(Repo.Problem.KEY_NEW, url);
-		refused(Repo.Problem.HOST_UNKNOWN, url).ssh.hosts.trust();
-		PrivateKey refuses = new PrivateKey() {
-			@Override
-			public String getAlgorithm() {
-				return "EC";
-			}
-
-			@Override
-			public String getFormat() {
-				return null;
-			}
-
-			@Override
-			public byte[] getEncoded() {
-				return null;
-			}
+	public void aFaultOfTheKeyStoreThatMayPassKeepsTheKey() throws Exception {
+		File sky = known("sky.git", "sky");
+		KeyPair good = FakeKeyStore.KEYS.get(PhoneKey.ALIAS);
+		Key busy = new Key(good.getPrivate());
+		FakeKeyStore.fault = new UnrecoverableKeyException();
+		fetchWithoutKeyStore(sky);
+		FakeKeyStore.fault = null;
+		FakeKeyStore.KEYS.put(PhoneKey.ALIAS,
+				new KeyPair(good.getPublic(), busy));
+		busy.refuses = true;
+		fetchWithoutKeyStore(sky);
+		// It fails only as the host asks for the signature.
+		busy.refuses = false;
+		server.atSignIn = () -> busy.refuses = true;
+		fetchWithoutKeyStore(sky);
+		server.atSignIn = () -> {
 		};
-		for (PrivateKey secret : new PrivateKey[]{null, refuses}) {
-			String before = PhoneKey.of().line();
-			FakeKeyStore.KEYS.compute(PhoneKey.ALIAS, (alias, pair) ->
-					new KeyPair(pair.getPublic(), secret));
-			PhoneKey made = refused(Repo.Problem.KEY_NEW, url).ssh.key;
-			assertNotEquals(before, made.line());
-			assertEquals(made.line(), refused(
-					Repo.Problem.KEY_UNKNOWN, url).ssh.key.line());
+		FakeKeyStore.KEYS.put(PhoneKey.ALIAS, new KeyPair(null,
+				good.getPrivate()));
+		fetchWithoutKeyStore(sky);
+		assertEquals(good.getPrivate(),
+				FakeKeyStore.KEYS.get(PhoneKey.ALIAS).getPrivate());
+
+		FakeKeyStore.KEYS.put(PhoneKey.ALIAS, good);
+		Repo.fetch(sky, QUIET);
+	}
+
+	private static void fetchWithoutKeyStore(File folder) {
+		try {
+			Repo.fetch(folder, QUIET);
+			fail("no failure");
+		} catch (Repo.Failure e) {
+			assertEquals(Repo.Problem.NO_KEY_STORE, e.problem);
+			assertNull(e.ssh);
 		}
+	}
+
+	// A private key that no Signature takes while it refuses.
+	private static final class Key implements PrivateKey {
+		volatile boolean refuses;
+		private final transient PrivateKey key;
+
+		Key(PrivateKey key) {
+			this.key = key;
+		}
+
+		@Override
+		public String getAlgorithm() {
+			return key.getAlgorithm();
+		}
+
+		@Override
+		public String getFormat() {
+			return refuses ? null : key.getFormat();
+		}
+
+		@Override
+		public byte[] getEncoded() {
+			return refuses ? null : key.getEncoded();
+		}
+	}
+
+	@Test
+	public void aKeyAndroidGaveUpForGoodIsReplacedOnce() throws Exception {
+		String url = server.url("sky.git");
+		String before = refused(Repo.Problem.KEY_NEW, url).ssh.key.line();
+		refused(Repo.Problem.HOST_UNKNOWN, url).ssh.hosts.trust();
+		FakeKeyStore.fault = (UnrecoverableKeyException)
+				new UnrecoverableKeyException().initCause(
+						new KeyPermanentlyInvalidatedException());
+		PhoneKey made = refused(Repo.Problem.KEY_NEW, url).ssh.key;
+		FakeKeyStore.fault = null;
+		assertNotEquals(before, made.line());
+		assertEquals(made.line(), refused(
+				Repo.Problem.KEY_UNKNOWN, url).ssh.key.line());
 	}
 
 	@Test

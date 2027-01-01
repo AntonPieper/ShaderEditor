@@ -51,7 +51,7 @@ public final class SignInsFragment extends Fragment {
 	private Logins logins;
 	private HostKeys hosts;
 
-	private record Kept(List<Login> logins, PhoneKey key,
+	private record Kept(List<Login> logins, String key,
 			List<HostKeys.Known> hosts) {
 	}
 
@@ -96,12 +96,14 @@ public final class SignInsFragment extends Fragment {
 		Logins logins = this.logins;
 		HostKeys hosts = this.hosts;
 		READ.execute(() -> {
-			PhoneKey key = null;
+			String key;
 			try {
-				key = PhoneKey.kept();
+				PhoneKey kept = PhoneKey.kept();
+				key = kept != null ? kept.fingerprint() : null;
 			} catch (GeneralSecurityException | IOException |
 					RuntimeException e) {
-				// A key store that does not answer lists none.
+				// It can be deleted all the same.
+				key = "";
 			}
 			Kept kept = new Kept(logins.all(), key, hosts.known());
 			MAIN.post(() -> show(kept));
@@ -134,7 +136,9 @@ public final class SignInsFragment extends Fragment {
 		if (kept.key != null) {
 			heading(R.string.git_key_title);
 			row("key", getString(R.string.git_key_device),
-					kept.key.fingerprint(), getString(R.string.git_key_title),
+					kept.key.isEmpty()
+							? getString(R.string.git_key_store_silent)
+							: kept.key, getString(R.string.git_key_title),
 					R.string.delete, () -> ask(
 					getString(R.string.git_delete_key_title),
 					getString(R.string.git_delete_key_message),

@@ -28,6 +28,8 @@
 	<string name="git_key_add_server">请将此密钥添加到你在 %s 上的账户，只需一次；如果是自己的服务器，请添加到文件 ~/.ssh/authorized_keys。之后此应用可以在那里执行该账户有权进行的一切操作。</string>
 	<string name="git_key_spoken">本设备的密钥</string>
 	<string name="git_key_device">本设备</string>
+	<string name="git_key_store_silent">Android 密钥库没有响应</string>
+	<string name="git_key_store_retry">Android 密钥库没有响应。请重试；如果仍然如此，请在设置的“Git 登录”中删除 SSH 密钥</string>
 	<string name="git_key_unknown">%s 不认识此密钥</string>
 	<string name="git_key_copy">复制密钥</string>
 	<string name="git_key_copied">已复制</string>

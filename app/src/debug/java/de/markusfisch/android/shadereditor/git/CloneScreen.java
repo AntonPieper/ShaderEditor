@@ -249,6 +249,8 @@ final class CloneScreen {
 			case HOST_ED25519 -> git.activity.getString(
 					R.string.git_host_ed25519, clone.host);
 			case NO_STORAGE -> git.activity.getString(R.string.git_no_storage);
+			case NO_KEY_STORE -> git.activity.getString(
+					R.string.git_key_store_retry);
 			case LOCAL_NETWORK -> git.activity.getString(
 					R.string.git_local_network);
 			case OTHER_SIGN_IN -> git.activity.getString(

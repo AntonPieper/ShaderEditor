@@ -29,6 +29,8 @@
 	<string name="git_key_add_server">Add this key once to your account on %s, or on a server of your own to the file ~/.ssh/authorized_keys. This app can then do all that this account may do there.</string>
 	<string name="git_key_spoken">This device’s key</string>
 	<string name="git_key_device">This device</string>
+	<string name="git_key_store_silent">Android’s key store does not answer</string>
+	<string name="git_key_store_retry">Android’s key store does not answer. Try again; if it stays so, delete the SSH key in Settings, Git sign-ins</string>
 	<string name="git_key_unknown">%s does not know this key</string>
 	<string name="git_key_copy">Copy key</string>
 	<string name="git_key_copied">Copied</string>
