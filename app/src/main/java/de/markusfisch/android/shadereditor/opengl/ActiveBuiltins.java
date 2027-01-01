@@ -209,6 +209,7 @@ final class ActiveBuiltins {
 	// A sensor the device lacks is a hint at its line: its count is -1.
 	// Said anew for each build, as its lines may have moved.
 	private void sayLacking(@NonNull PlanRuntime build) {
+		sources.lacking = false;
 		sources.takeBack(Said.Kind.NO_SENSOR);
 		var passes = build.passes();
 		var weather = sources.get(WeatherSource.KEY);
@@ -233,6 +234,13 @@ final class ActiveBuiltins {
 							ask.count()), ask.file(), ask.line());
 				}
 			}
+		}
+	}
+
+	// GL thread. Of a source that learned it only after it started.
+	void sayLate(@NonNull PlanRuntime build) {
+		if (sources.lacking) {
+			sayLacking(build);
 		}
 	}
 

@@ -1482,6 +1482,7 @@ public final class ShaderEngine {
 			all.addAll(late);
 			built = all;
 		}
+		builtins.sayLate(build);
 		if (sources.takeWarned() || !late.isEmpty()) {
 			report(revision, diagnostics());
 		}
