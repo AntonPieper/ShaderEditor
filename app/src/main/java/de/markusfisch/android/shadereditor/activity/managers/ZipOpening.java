@@ -95,6 +95,9 @@ final class ZipOpening {
 		private Unzip.Result done;
 		// It says that it carries a state: nobody chooses where that goes.
 		private boolean state;
+		// Whether its name is known, and looked for among those that came.
+		private boolean named;
+		private boolean sought;
 		// Whether it is known if a ZIP of its name came before, and that.
 		private boolean asked;
 		@Nullable
@@ -125,6 +128,7 @@ final class ZipOpening {
 	private static final String ID = "id";
 	private static final String NAME = "name";
 	private static final String CHOOSER = "chooser";
+	private static final String BESIDE = "beside";
 
 	@Nullable
 	private static Job job;
@@ -183,7 +187,7 @@ final class ZipOpening {
 			if (job == null && uri != null &&
 					!ShaderEditorApp.preferences.wasUnpacked(id)) {
 				start(uri, state.getString(NAME, ""), id);
-				job.beside = state.getBundle(CHOOSER) != null;
+				job.beside = state.getBoolean(BESIDE);
 			}
 			if (job != null) {
 				saved = state.getBundle(CHOOSER);
@@ -214,6 +218,7 @@ final class ZipOpening {
 			chooser.save(chosen);
 		}
 		state.putBundle(CHOOSER, chosen);
+		state.putBoolean(BESIDE, job.beside);
 		return state;
 	}
 
@@ -287,9 +292,7 @@ final class ZipOpening {
 				return;
 			}
 			started.state = state;
-			if (!state) {
-				projects.came(started.name, came -> know(started, came));
-			}
+			started.named = !state;
 			shown();
 		}, problem -> {
 			if (job != started) {
@@ -297,14 +300,17 @@ final class ZipOpening {
 			}
 			started.read = true;
 			started.unusable = problem;
-			if (problem == null && started.into != null &&
-					started.zip.state() == null) {
-				unpack(projects, started, started.into);
+			if (problem == null && started.zip.state() == null) {
+				// Also where it said that it carries one.
+				started.named = true;
+				if (started.into != null) {
+					unpack(projects, started, started.into);
+				}
 			}
 			shown();
 		});
 		Handler main = new Handler(Looper.getMainLooper());
-		main.postDelayed(() -> know(started, null), NAME_MILLIS);
+		soon(started);
 		started.zip.setOnDone(percent -> main.post(() -> {
 			started.percent = percent;
 			if (job == started && front != null && front.waits != null) {
@@ -314,6 +320,11 @@ final class ZipOpening {
 				}
 			}
 		}));
+	}
+
+	private static void soon(@NonNull Job of) {
+		new Handler(Looper.getMainLooper()).postDelayed(() -> know(of, null),
+				NAME_MILLIS);
 	}
 
 	private static void know(@NonNull Job of, @Nullable Projects.Came came) {
@@ -402,11 +413,24 @@ final class ZipOpening {
 		shown();
 	}
 
-	// Ends it; what it made goes.
+	// Ends it; what it made goes. An update that is written is still told.
 	private void drop() {
 		unwait();
+		if (job.updated != null) {
+			offer(job.updated);
+			if (front != null) {
+				front.undo = null;
+			}
+		}
 		projects.discard(job.zip);
 		job = null;
+	}
+
+	private void offer(@NonNull Projects.Updated updated) {
+		if (last != null) {
+			projects.endUpdate(last);
+		}
+		last = updated;
 	}
 
 	private void close() {
@@ -477,6 +501,13 @@ final class ZipOpening {
 			return;
 		}
 		unwait();
+		if (ready && of.named && !of.sought) {
+			// Before the library is known it would not be looked through.
+			of.sought = true;
+			of.asked = false;
+			soon(of);
+			projects.came(of.name, came -> know(of, came));
+		}
 		if (!of.asked && !of.beside) {
 			return;
 		} else if (of.came != null && !of.beside) {
@@ -529,12 +560,9 @@ final class ZipOpening {
 			if (of.updated == null) {
 				Message.show(activity, activity.getString(
 						R.string.library_up_to_date,
-						came.folder().getFileName()));
+						of.found.folder().getFileName()));
 			} else {
-				if (last != null) {
-					projects.endUpdate(last);
-				}
-				last = of.updated;
+				offer(of.updated);
 				offerUndo(last);
 			}
 			host.onUpdated(of.found, true);
@@ -566,10 +594,11 @@ final class ZipOpening {
 					if (found == null) {
 						beside(of, activity.getString(R.string.zip_other,
 								came.folder().getFileName()));
-					} else if (found.why() != null) {
-						cannot(of, found.why());
 					} else {
 						of.found = found;
+						if (found.why() != null) {
+							cannot(of, found.why());
+						}
 						shown();
 					}
 				}));
@@ -588,7 +617,8 @@ final class ZipOpening {
 
 	private void cannot(@NonNull Job of, @NonNull Said why) {
 		beside(of, activity.getString(R.string.library_not_updated,
-				of.came.folder().getFileName(),
+				(of.found != null ? of.found.folder() : of.came.folder())
+						.getFileName(),
 				SaidWords.of(activity, why)));
 	}
 
@@ -602,7 +632,13 @@ final class ZipOpening {
 		ZipFound found = of.found;
 		sheet.show(found, true);
 		settle(of, found.key(), found.folder(), () -> {
+			if (of.updating || of.beside || of.updated != null ||
+					of.found != found) {
+				// Answered on the screen that came since.
+				return;
+			}
 			of.updating = true;
+			shown();
 			projects.update(of.zip, found, UniformTable.builtins(), done -> {
 				of.updating = false;
 				if (done.writing() != null) {

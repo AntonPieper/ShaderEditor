@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -128,11 +129,33 @@ public class ZipUpdateResumedTest {
 	@Test
 	public void theNextZipIsLookedAtAfterItIsFinished() throws Exception {
 		cut();
+		assertTrue(find().same());
+		assertWhole();
+	}
+
+	// Compared with what is half there it would all look changed.
+	@Test
+	public void whileItCannotBeFinishedTheNextZipIsRefused()
+			throws Exception {
+		cut();
+		assertTrue(folder.setWritable(false));
+		try {
+			ZipFound found = find();
+			assertNotNull(found.why());
+			assertNull(found.update());
+			assertFalse(found.same());
+		} finally {
+			assertTrue(folder.setWritable(true));
+		}
+		assertTrue(find().same());
+		assertWhole();
+	}
+
+	private ZipFound find() throws IOException {
 		ZipFound[] found = {null};
 		projects.find(read(TWO), BuiltinNames.ALL, is -> found[0] = is);
 		until("it is found", () -> found[0] != null);
-		assertTrue(found[0].same());
-		assertWhole();
+		return found[0];
 	}
 
 	// What this process wrote can be taken back still, whatever is looked at.

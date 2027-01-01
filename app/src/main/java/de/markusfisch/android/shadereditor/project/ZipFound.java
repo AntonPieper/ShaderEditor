@@ -52,6 +52,11 @@ public record ZipFound(String key, ProjectPath folder, ProjectPath runs,
 				files::isFile), why, values, came, zip, update);
 	}
 
+	/** This, but it cannot be updated. */
+	ZipFound refused(Said why) {
+		return new ZipFound(key, folder, runs, why, values, came, zip, null);
+	}
+
 	public boolean same() {
 		return why == null && update == null;
 	}
@@ -68,8 +73,9 @@ public record ZipFound(String key, ProjectPath folder, ProjectPath runs,
 	/** Those an update does state to, without {@link #both}. */
 	public List<String> files(LibraryUpdate.State state) {
 		List<String> files = new ArrayList<>();
+		Set<String> both = both();
 		for (String file : update.files().keySet()) {
-			if (update.files().get(file) == state && !both().contains(file)) {
+			if (update.files().get(file) == state && !both.contains(file)) {
 				files.add(file);
 			}
 		}

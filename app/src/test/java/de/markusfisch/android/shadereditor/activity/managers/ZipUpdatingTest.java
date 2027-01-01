@@ -17,6 +17,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.core.util.Consumer;
+
 import com.google.android.material.button.MaterialButton;
 
 import org.junit.After;
@@ -37,11 +39,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -52,6 +57,8 @@ import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
 /** A ZIP of a shader that came in a ZIP before. */
@@ -516,6 +523,230 @@ public class ZipUpdatingTest {
 		awaitQuestion();
 		update();
 		assertEquals(NEWER, text("main.frag"));
+	}
+
+	// The list at its end names one that is not in it.
+	@Test
+	public void oneThatOnlySaysItCarriesAStateIsAskedAbout()
+			throws IOException {
+		String list = ".shadereditor/state/list";
+		byte[] zip = zip(1, "main.frag", NEWER, "sea.glsl", "s\n",
+				"new.glsl", "n\n", list, "x");
+		int at = new String(zip, StandardCharsets.ISO_8859_1).indexOf(list);
+		zip[at + list.length() - 1] = 'x';
+		share(zip);
+		awaitQuestion();
+		update();
+		assertEquals(NEWER, text("main.frag"));
+	}
+
+	// The chooser stood only as the name came late: nobody chose it.
+	@Test
+	public void aProcessThatEndedBeforeTheNameCameAsksToo()
+			throws IOException {
+		CountDownLatch say = shareUnnamed();
+		screen.pause().stop();
+		android.os.Bundle state = new android.os.Bundle();
+		screen.saveInstanceState(state);
+		screen.destroy();
+		forget();
+		say.countDown();
+		screen = screens.build(MainActivity.class).setup(state);
+		awaitQuestion();
+	}
+
+	private static Object of(String field) {
+		return job() != null ? ReflectionHelpers.getField(job(), field) : null;
+	}
+
+	// Nothing of the projects' queue goes on until it is counted down.
+	private static CountDownLatch hold() {
+		CountDownLatch go = new CountDownLatch(1);
+		Executor queue = ReflectionHelpers.getStaticField(Projects.class,
+				"QUEUE");
+		queue.execute(() -> {
+			try {
+				go.await();
+			} catch (InterruptedException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		return go;
+	}
+
+	private void awaitQueue() {
+		boolean[] done = {false};
+		new Projects(RuntimeEnvironment.getApplication()).openLibrary(
+				opened -> done[0] = true);
+		until("the queue is done", () -> done[0]);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	// The screen's saving of what is typed answers when the test says so, as
+	// one that a turn overtakes.
+	private Consumer<Said>[] lateSettling() {
+		@SuppressWarnings("unchecked")
+		Consumer<Said>[] then =
+				new Consumer[1];
+		Object front = ReflectionHelpers.getStaticField(ZipOpening.class,
+				"front");
+		ZipOpening.Host host = ReflectionHelpers.getField(front, "host");
+		ReflectionHelpers.setField(front, "host",
+				Proxy.newProxyInstance(
+						getClass().getClassLoader(),
+						new Class<?>[]{ZipOpening.Host.class},
+						(proxy, method, args) -> {
+							if (method.getName().equals("settle")) {
+								@SuppressWarnings("unchecked")
+								var late = (Consumer<Said>)
+										args[2];
+								then[0] = late;
+								return null;
+							}
+							return method.invoke(host, args);
+						}));
+		return then;
+	}
+
+	// Two shaders that both came as tide.zip: the sheet has to name the
+	// one it changes.
+	@Test
+	public void theSheetNamesTheFolderItUpdates() throws IOException {
+		secondShader();
+		share(newer());
+		awaitQuestion();
+		String says = says();
+		in(R.id.library_apply).performClick();
+		until("it is told", () -> message() != null &&
+				message().startsWith("Updated "));
+		assertEquals(NEWER, text("main.frag"));
+		assertTrue(says, says.startsWith("Update Low tide\n"));
+	}
+
+	@Test
+	public void theSameOneNamesTheFolderItOpens() throws IOException {
+		secondShader();
+		share(zip(5, "main.frag", MAIN, "sea.glsl", "s\n", "old.glsl", "o\n"));
+		until("it is told", () -> message() != null && job() == null);
+		assertEquals("Low tide is up to date", message());
+	}
+
+	private void secondShader() throws IOException {
+		share(zip(3, "main.frag", "void main() { discard; }\n"));
+		until("the chooser offers a folder", () -> enabled(R.id.chooser_use));
+		in(R.id.chooser_use).performClick();
+		until("it is beside", () -> new File(second(), "main.frag").isFile() &&
+				job() == null);
+		until("the chooser is gone", () -> in(R.id.chooser_use) == null);
+	}
+
+	// Shared while the app does not run: the ZIP's name is known before
+	// the library is.
+	@Test
+	public void aZipThatStartsTheAppIsAskedAbout() throws IOException {
+		screen.pause().stop().destroy();
+		ReflectionHelpers.setStaticField(Projects.class, "libraryId", null);
+		byte[] zip = newer();
+		Shadows.shadowOf(RuntimeEnvironment.getApplication()
+				.getContentResolver()).registerInputStreamSupplier(uri,
+				() -> new ByteArrayInputStream(zip));
+		CountDownLatch go = hold();
+		try {
+			screen = screens.build(MainActivity.class, new Intent(
+					Intent.ACTION_SEND).setType("application/zip")
+					.putExtra(Intent.EXTRA_STREAM, uri)).setup();
+			ThreadPoolExecutor opening = ReflectionHelpers.getStaticField(
+					Projects.class, "OPENING");
+			until("the ZIP is read", () -> Boolean.TRUE.equals(of("read")) &&
+					opening.getActiveCount() == 0);
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+		} finally {
+			go.countDown();
+		}
+		until("something is asked", () -> enabled(R.id.chooser_use) ||
+				enabled(R.id.library_apply));
+		assertNull("the chooser, and no word of the shader that is there",
+				in(R.id.chooser_use));
+	}
+
+	// Updated while the app was left; Android 6 hands over the next ZIP
+	// before the screen starts again.
+	@Test
+	public void anUpdateIsToldThoughTheNextZipCameFirst() throws IOException {
+		leaveWhileItIsWritten();
+		share(zip(2, "main.frag", NEWER + "// two\n", "sea.glsl", "s\n",
+				"new.glsl", "n\n"));
+		screen.start().resume();
+		awaitQuestion();
+		assertEquals("Updated Low tide", message());
+		undo();
+		until("it is taken back", () -> MAIN.equals(text("main.frag")));
+	}
+
+	@Test
+	public void anUpdateIsToldThoughTheScreenWasFinished()
+			throws IOException {
+		leaveWhileItIsWritten();
+		screen.get().finish();
+		screen.destroy();
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		awaitQueue();
+		assertEquals("Updated Low tide", message());
+	}
+
+	private void leaveWhileItIsWritten() throws IOException {
+		share(newer());
+		awaitQuestion();
+		in(R.id.library_apply).performClick();
+		screen.pause().stop();
+		until("it is written", () -> of("updated") != null);
+		assertEquals(NEWER, text("main.frag"));
+	}
+
+	// Turned between the tap and the writing.
+	@Test
+	public void aTurnBeforeTheWritingLeavesNoButtonsOverIt()
+			throws IOException {
+		var then = turnedAfterTheTap();
+		CountDownLatch go = hold();
+		try {
+			then.accept(null);
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			if (enabled(R.id.library_cancel)) {
+				in(R.id.library_cancel).performClick();
+			}
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+		} finally {
+			go.countDown();
+		}
+		awaitQueue();
+		assertEquals("written, and told", NEWER + "Updated Low tide",
+				text("main.frag") + message());
+	}
+
+	@Test
+	public void aNewFolderChosenAfterATurnUpdatesNothing()
+			throws IOException {
+		var then = turnedAfterTheTap();
+		ViewGroup rows = in(R.id.library_content);
+		rows.getChildAt(rows.getChildCount() - 1).performClick();
+		until("the chooser offers a folder", () -> enabled(R.id.chooser_use));
+		then.accept(null);
+		awaitQueue();
+		assertEquals(MAIN, text("main.frag"));
+	}
+
+	private Consumer<Said> turnedAfterTheTap()
+			throws IOException {
+		share(newer());
+		awaitQuestion();
+		var then = lateSettling();
+		in(R.id.library_apply).performClick();
+		assertNotNull(then[0]);
+		screen.recreate();
+		awaitQuestion();
+		return then[0];
 	}
 
 	@Test

@@ -644,9 +644,13 @@ public final class Projects {
 	}
 
 	private ZipFound found(Unzip zip, Builtins builtins) {
-		endUpdates();
-		return zip.record() == null ? null : look((key, store) ->
+		Map<String, Said> half = endUpdates();
+		ZipFound found = zip.record() == null ? null : look((key, store) ->
 				ZipFound.of(key, store, files(key), zip.record(), builtins));
+		// What is half there is nothing to compare with.
+		Said why = found == null ? null : half.containsKey("")
+				? half.get("") : half.get(found.key());
+		return why == null ? found : found.refused(why);
 	}
 
 	/**
@@ -707,17 +711,20 @@ public final class Projects {
 	}
 
 	// Go on with what was cut off; what this process wrote whole can be taken
-	// back still. Returns why one cannot be finished.
-	private Said endUpdates() {
-		Said half = null;
+	// back still. Returns why one cannot be finished, by its session, "" where
+	// that is not known.
+	private Map<String, Said> endUpdates() {
+		Map<String, Said> half = new LinkedHashMap<>();
 		File[] dirs = updates().listFiles();
 		for (File dir : dirs != null ? dirs : new File[0]) {
+			String[] of = {""};
 			Said why = dir.getName().startsWith(
 					Process.myPid() + "-") && !ZipWriting.isHalf(dir)
 					? null : guarded(() ->
 					ZipWriting.resume(dir, new ZipWriting.Stores() {
 						@Override
 						public ProjectStore files(String key) {
+							of[0] = key;
 							return sessions.locator(key) != null
 									? Projects.this.files(key) : null;
 						}
@@ -727,7 +734,9 @@ public final class Projects {
 							return Projects.this.store(key);
 						}
 					}), Projects::said);
-			half = why != null ? why : half;
+			if (why != null) {
+				half.put(of[0], why);
+			}
 		}
 		return half;
 	}
@@ -782,8 +791,7 @@ public final class Projects {
 		QUEUE.execute(() -> {
 			if (!swept) {
 				swept = true;
-				Said half = endUpdates();
-				if (half != null) {
+				for (Said half : endUpdates().values()) {
 					main.post(() -> stays.done(half));
 				}
 				// Listed here, before this process makes any; each removed

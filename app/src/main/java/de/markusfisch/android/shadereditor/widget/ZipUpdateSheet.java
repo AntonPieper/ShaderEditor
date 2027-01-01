@@ -28,7 +28,8 @@ import de.markusfisch.android.shadereditor.project.ZipFound;
 /** A ZIP is another version of a shader that is there: update that one? */
 public final class ZipUpdateSheet {
 	private final Context context;
-	private final String name;
+	// Of the one found, once the ZIP is read: more than one may be called so.
+	private String name;
 	private final Runnable update;
 	private final Runnable beside;
 	private final View view;
@@ -74,8 +75,9 @@ public final class ZipUpdateSheet {
 	}
 
 	private void title(int title) {
-		((TextView) view.findViewById(R.id.library_name)).setText(
-				context.getString(title, name));
+		String text = context.getString(title, name);
+		((TextView) view.findViewById(R.id.library_name)).setText(text);
+		dialog.setTitle(text);
 	}
 
 	/**
@@ -96,6 +98,7 @@ public final class ZipUpdateSheet {
 			return;
 		}
 		boolean blocked = !found.both().isEmpty();
+		name = found.folder().getFileName();
 		title(found.older() ? R.string.zip_older_title
 				: R.string.library_update);
 		long now = System.currentTimeMillis();
