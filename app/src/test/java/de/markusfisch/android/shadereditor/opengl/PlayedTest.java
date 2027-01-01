@@ -495,6 +495,32 @@ public class PlayedTest extends StateFixture {
 		assertNull(engine.play(longest));
 	}
 
+	// A thumb that rests while another finger taps, with nobody filming.
+	@Test
+	public void tapsBesideAFingerAreNotKept() throws Exception {
+		engine = engine();
+		show(touched(), 1);
+		for (int i = 0; i < 1000; ++i) {
+			if (i == 0) {
+				touch(Touch.DOWN, Touch.COMES, 1, now);
+			}
+			finger(5, Touch.COMES, 2, i);
+			finger(2, Touch.THERE, 2, i);
+			finger(6, Touch.GOES, 1, i);
+		}
+		finger(5, Touch.COMES, 2, 7);
+		List<?> kept = ReflectionHelpers.getField(ReflectionHelpers.getField(
+				engine, "inputs"), "strokes");
+		assertEquals(2, kept.size());
+	}
+
+	private void finger(int action, int what, int count, float x) {
+		var values = new float[Touch.AXES.size()];
+		values[0] = x;
+		engine.pointer(new Touch(action, new float[]{1, 1, 0, x, 1, 0}, count,
+				null, List.of(new Touch.Place(1, what, now, values))));
+	}
+
 	// What comes late, or hangs on what the GPU said some frames before, is
 	// not the same a second time.
 	@Test

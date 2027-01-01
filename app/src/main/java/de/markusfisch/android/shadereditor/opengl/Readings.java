@@ -144,6 +144,17 @@ final class Readings {
 		System.arraycopy(from, 0, at, finger * stride, stride);
 	}
 
+	// Whether a finger that came with touch is down still.
+	synchronized boolean isDown(@NonNull Touch touch) {
+		for (var place : touch.places()) {
+			if (place.what() == COMES && place.finger() < down.length &&
+					down[place.finger()]) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private boolean isAt(int finger, @NonNull float[] values) {
 		for (int i = 0; i < stride; ++i) {
 			if (at[finger * stride + i] != values[i]) {
