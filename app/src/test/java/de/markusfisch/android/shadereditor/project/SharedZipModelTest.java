@@ -34,6 +34,8 @@ import java.util.zip.ZipFile;
 public class SharedZipModelTest {
 	private static final ProjectPath WALK = ProjectPath.of("Walk");
 	private static final ProjectPath MAIN = ProjectPath.of("Walk/main.frag");
+	// One the shader does not read: it goes along where it is ticked.
+	private static final ProjectPath MORE = ProjectPath.of("Walk/more.txt");
 
 	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();
@@ -46,6 +48,10 @@ public class SharedZipModelTest {
 		final Map<String, Set<Integer>> last = new HashMap<>();
 		// Every line its makers ever had before them.
 		final Set<String> had = new HashSet<>();
+		// The other file, or null, and what somebody deleted of it: a ZIP
+		// without it does not say whether it was deleted or left out.
+		String more;
+		final Set<String> deleted = new HashSet<>();
 
 		Text() {
 		}
@@ -56,6 +62,9 @@ public class SharedZipModelTest {
 			last.putAll(of.last);
 			had.addAll(of.had);
 			had.addAll(of.lines);
+			more = of.more;
+			had.add(more);
+			deleted.addAll(of.deleted);
 		}
 
 		byte[] bytes() {
@@ -82,6 +91,13 @@ public class SharedZipModelTest {
 			File file = new File(library.folder(), MAIN.toString());
 			file.getParentFile().mkdirs();
 			Files.write(file.toPath(), text.bytes());
+			File other = new File(library.folder(), MORE.toString());
+			if (text.more != null) {
+				Files.write(other.toPath(), text.more.getBytes(
+						StandardCharsets.UTF_8));
+			} else {
+				Files.deleteIfExists(other.toPath());
+			}
 		}
 	}
 
@@ -109,6 +125,18 @@ public class SharedZipModelTest {
 	}
 
 	private void edit(Random random, Text text, int values) {
+		if (random.nextInt(8) == 0) {
+			if (text.more != null && random.nextBoolean()) {
+				// With all it was before.
+				text.deleted.addAll(text.had);
+				text.deleted.add(text.more);
+				text.more = null;
+			} else {
+				text.had.add(text.more);
+				text.more = "more " + ++fresh + "\n";
+			}
+			return;
+		}
 		int i = random.nextInt(text.lines.size());
 		int what = random.nextInt(10);
 		String old = text.lines.get(i);
@@ -147,17 +175,21 @@ public class SharedZipModelTest {
 		}
 	}
 
-	private Sent send(Person person) throws IOException {
+	private Sent send(Person person, boolean ticked) throws IOException {
 		person.store();
+		Text text = new Text(person.text);
+		text.more = ticked ? text.more : null;
 		File zip = Sharing.of(person.library.files(), null, MAIN,
-				BuiltinNames.ALL).write(temp.newFolder(), "Walk", null,
+				BuiltinNames.ALL).write(person.library.files(), text.more !=
+						null ? List.of(MORE.toString()) : List.of(),
+				OwnNumbers.NONE, () -> true, temp.newFolder(), "Walk", null,
 				person.library, 1f, "1", person.time += 2000);
 		Unzip read = new Unzip(temp.newFolder());
 		read.readShared(zip);
 		// At a time of its own, not of this fast test.
 		ZipRecord record = read.record();
 		if (before) {
-			return new Sent(new Text(person.text), null);
+			return new Sent(text, null);
 		}
 		new ZipRecord(WALK, record.zip(), record.newest(), person.time,
 				record.files(), record.texts(), record.ids())
@@ -165,7 +197,7 @@ public class SharedZipModelTest {
 		try (ZipFile file = new ZipFile(zip)) {
 			for (ZipEntry entry : Collections.list(file.entries())) {
 				if (entry.getName().endsWith(ZipOrigin.FILE)) {
-					return new Sent(new Text(person.text), new String(file
+					return new Sent(text, new String(file
 							.getInputStream(entry).readAllBytes(),
 							StandardCharsets.UTF_8));
 				}
@@ -177,6 +209,9 @@ public class SharedZipModelTest {
 	private void take(Person person, Sent sent) throws Exception {
 		List<String> files = new ArrayList<>(List.of("Walk/main.frag",
 				new String(sent.text.bytes(), StandardCharsets.UTF_8)));
+		if (sent.text.more != null) {
+			files.addAll(List.of(MORE.toString(), sent.text.more));
+		}
 		if (sent.says != null) {
 			files.addAll(List.of("Walk/" + ZipOrigin.FILE, sent.says));
 		}
@@ -220,8 +255,10 @@ public class SharedZipModelTest {
 		}
 		Text merged = new Text(mine);
 		merged.known.addAll(sent.text.known);
+		merged.deleted.addAll(sent.text.deleted);
 		merged.had.addAll(sent.text.had);
 		merged.had.addAll(sent.text.lines);
+		merged.had.add(sent.text.more);
 		Set<String> all = new HashSet<>(mine.last.keySet());
 		all.addAll(sent.text.last.keySet());
 		all.addAll(mine.lines);
@@ -235,7 +272,12 @@ public class SharedZipModelTest {
 					changed(merged, line);
 				}
 			}
+			if (mine.more == null && sent.text.more != null) {
+				merged.deleted.addAll(merged.had);
+				merged.deleted.add(sent.text.more);
+			}
 		} else {
+			merged.more = more(update, mine);
 			List<String> result = List.of(new String(update.merged().files()
 					.get("main.frag"), StandardCharsets.UTF_8).split("\n"));
 			merged.lines.clear();
@@ -267,7 +309,17 @@ public class SharedZipModelTest {
 		person.last = record;
 	}
 
-	// Whether a line goes unasked that nobody had who made the ZIP.
+	// The other file as the update leaves it.
+	private static String more(ZipUpdate update, Text mine) {
+		LibraryUpdate.State state = update.files().get("more.txt");
+		return state == null || state == LibraryUpdate.State.KEPT ? mine.more
+				: state == LibraryUpdate.State.GOES ? null
+				: new String(update.merged().files().get("more.txt"),
+						StandardCharsets.UTF_8);
+	}
+
+	// Whether a line goes unasked that nobody had who made the ZIP, or the
+	// other file, which nobody deleted.
 	private static boolean loses(ZipUpdate update, Text mine, Text theirs) {
 		if (!update.merged().clashes().isEmpty()) {
 			return false;
@@ -279,7 +331,10 @@ public class SharedZipModelTest {
 				return true;
 			}
 		}
-		return false;
+		String more = more(update, mine);
+		return mine.more != null && (more == null
+				? !theirs.deleted.contains(mine.more)
+				: !more.equals(mine.more) && !theirs.had.contains(mine.more));
 	}
 
 	// by hand: how often a ZIP was changed on a computer, its file left in;
@@ -298,6 +353,7 @@ public class SharedZipModelTest {
 			for (int i = 0; i < 10; ++i) {
 				first.lines.add("float v" + i + " = 0.0;");
 			}
+			first.more = "more\n";
 			people.get(0).text = first;
 			List<List<String>> seen = new ArrayList<>();
 			List<Sent> sent = new ArrayList<>();
@@ -312,7 +368,7 @@ public class SharedZipModelTest {
 						edit(random, person.text, values);
 					}
 				} else if (what < 7 && person.text != null) {
-					Sent one = send(person);
+					Sent one = send(person, random.nextInt(3) > 0);
 					if (random.nextDouble() < byHand) {
 						Text text = new Text(one.text);
 						edit(random, text, values);

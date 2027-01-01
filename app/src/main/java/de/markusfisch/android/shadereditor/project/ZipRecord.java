@@ -172,21 +172,44 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 
 	/**
 	 * The ids a ZIP called zip gets that folder is shared as and that holds
-	 * files: those it had if nothing changed since the last one.
+	 * files: those it had if nothing changed since the last one. None is of
+	 * a ZIP that held a file which is in the folder and not in files: for
+	 * whoever has that file it would look deleted here.
 	 */
 	static List<String> ids(File state, ProjectPath folder, String zip,
-			Map<String, String> files) throws IOException {
+			Map<String, String> files, ProjectFiles walk)
+			throws IOException {
 		List<ZipRecord> records = new ArrayList<>();
+		Set<String> left = new HashSet<>();
 		for (File file : of(state, folder)) {
 			ZipRecord record = read(file);
-			if (record != null) {
+			if (record != null && record.leaves(files, folder, walk)) {
+				left.add(record.ids.isEmpty() ? "" : record.ids.get(0));
+			} else if (record != null) {
 				records.add(record);
 			}
 		}
 		ZipRecord last = records.isEmpty() ? null : records.get(0);
-		return last != null && last.isNamed(last.ids) &&
-				last.files.equals(files) && bare(last.zip).equals(bare(zip))
-				? last.ids : ZipOrigin.next(records);
+		if (last != null && last.isNamed(last.ids) &&
+				last.files.equals(files) && bare(last.zip).equals(bare(zip)) &&
+				Collections.disjoint(last.ids, left)) {
+			return last.ids;
+		}
+		// Another may name it.
+		List<String> ids = ZipOrigin.next(records);
+		ids.removeAll(left);
+		return ids;
+	}
+
+	private boolean leaves(Map<String, String> sent, ProjectPath folder,
+			ProjectFiles walk) {
+		for (String file : files.keySet()) {
+			if (!sent.containsKey(file) &&
+					walk.exists(LibraryUpdate.below(folder, file))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Whether ids has its own.

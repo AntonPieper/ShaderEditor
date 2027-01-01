@@ -533,7 +533,8 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		List<String> ids;
 		try {
 			ids = ZipRecord.ids(library.store().folder(), ProjectPath.of(
-					top.substring(0, top.length() - 1)), zip, held);
+					top.substring(0, top.length() - 1)), zip, held,
+					library.files().walk());
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {
 			// It goes out all the same: an answer is asked about more.
 			ids = ZipOrigin.next(List.of());

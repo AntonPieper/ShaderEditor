@@ -524,6 +524,67 @@ public class SharedZipTest {
 		assertEquals("main.frag", found.open().file());
 	}
 
+	// The friend's answer to the second, whose record went: the first held a
+	// file of the user's that the second was sent without.
+	@Test
+	public void aFileLeftOutOfALaterOneIsNotDeletedByTheAnswer()
+			throws Exception {
+		for (int later : new int[]{0, 7}) {
+			String folder = "Walk" + later;
+			write(folder + "/main.frag", MAIN);
+			write(folder + "/sea.glsl", SEA);
+			write(folder + "/extra.txt", "my own\n");
+			keep(pack(sharing(folder + "/main.frag"), folder,
+					List.of(folder + "/extra.txt")));
+			write(folder + "/main.frag", change("one", "2.0"));
+			File second = pack(folder, folder);
+			String says = from;
+			if (later > 0) {
+				keep(second);
+			}
+			for (int i = 0; i < later; ++i) {
+				write(folder + "/main.frag", change("one", "3." + i));
+				share(folder);
+			}
+			from = says;
+			ZipFound found = find(answer(folder, Map.of(folder + "/main.frag",
+					change("one", "2.0").replace("5.0", "6.0"))));
+			assertEquals(State.KEPT, found.update().files().get("extra.txt"));
+			assertEquals("main.frag", found.open().file());
+		}
+	}
+
+	@Test
+	public void theNextShaderOfAFolderDoesNotDeleteTheOneBefore()
+			throws Exception {
+		write("Both/a.frag", MAIN);
+		write("Both/b.frag", MAIN.replace("two", "zwei"));
+		write("Both/sea.glsl", SEA);
+		File a = pack(sharing("Both/a.frag"), "a");
+		keep(a);
+		File b = pack(sharing("Both/b.frag"), "b");
+		library = new Library(temp.newFolder(), temp.newFolder());
+		assertEquals(path("Both"), unpack(read(a)));
+		assertNull(find(read(b)));
+	}
+
+	// Nor by what one without it names, which the friend sent back.
+	@Test
+	public void aFileLeftOutIsNotNamedByAnotherEither() throws Exception {
+		write("Walk/extra.txt", "my own\n");
+		keep(pack(sharing("Walk/main.frag"), "Walk",
+				List.of("Walk/extra.txt")));
+		String first = from.split("\n")[2];
+		assertEquals(first, ZipOrigin.of(ZipOrigin.FILE, from.getBytes())
+				.ids().get(0));
+		File state = library.store().folder();
+		Unzip zip = zip("Walk.zip", FIRST + 60_000, Map.of("Walk/main.frag",
+				MAIN, "Walk/sea.glsl", SEA, "Walk/" + ZipOrigin.FILE, from));
+		zip.record().in(path("Walk")).keepBeside(state, false);
+		share("Walk");
+		assertFalse(from.contains(first));
+	}
+
 	private static String change(String name, String to) {
 		return MAIN.replaceFirst("(float " + name + " = )[0-9.]+", "$1" + to);
 	}
@@ -567,7 +628,13 @@ public class SharedZipTest {
 	}
 
 	private File pack(Sharing sharing, String name) throws IOException {
-		File zip = sharing.write(shared, name, null, library, 1f, "1",
+		return pack(sharing, name, List.of());
+	}
+
+	private File pack(Sharing sharing, String name, List<String> more)
+			throws IOException {
+		File zip = sharing.write(library.files(), more, OwnNumbers.NONE,
+				() -> true, shared, name, null, library, 1f, "1",
 				FIRST + 2000L * ++shares);
 		from = says(zip);
 		return zip;
