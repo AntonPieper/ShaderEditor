@@ -17,13 +17,16 @@ import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.os.BundleCompat;
 import androidx.core.util.Consumer;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleEventObserver;
+import androidx.lifecycle.LifecycleOwner;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Queue;
+import java.util.Deque;
 
 import de.markusfisch.android.shadereditor.R;
 
@@ -52,7 +55,7 @@ final class AccessScreen {
 	}
 
 	// One after the other. Belongs to the process, as what failed does.
-	private static final Queue<Asked> ASKED = new ArrayDeque<>();
+	private static final Deque<Asked> ASKED = new ArrayDeque<>();
 
 	private static final String STATE = "git-access";
 	private static final String QUESTIONS = "questions";
@@ -68,6 +71,16 @@ final class AccessScreen {
 
 	AccessScreen(DrawerGit git) {
 		this.git = git;
+		if (git.activity instanceof LifecycleOwner owner) {
+			// Back from the settings, where the key may be deleted.
+			owner.getLifecycle().addObserver((LifecycleEventObserver)
+					(on, event) -> {
+				if (event == Lifecycle.Event.ON_START && dialog != null &&
+						renewKey()) {
+					git.show();
+				}
+			});
+		}
 		git.keep(STATE, state -> {
 			ArrayList<Bundle> questions = BundleCompat.getParcelableArrayList(
 					state, QUESTIONS, Bundle.class);
@@ -177,6 +190,7 @@ final class AccessScreen {
 			dialog.dismiss();
 			dialog = null;
 		}
+		renewKey();
 		Asked ask = ASKED.peek();
 		if (ask == null) {
 			return;
@@ -224,6 +238,29 @@ final class AccessScreen {
 							on -> ask.then.go(on, null, false)));
 		}
 		dialog = builder.show();
+	}
+
+	// Ask with the key there is now; false where it is still the same.
+	private static boolean renewKey() {
+		Asked ask = ASKED.peek();
+		if (ask == null || ask.failure.ssh == null) {
+			return false;
+		}
+		Ssh old = ask.failure.ssh;
+		Repo.Failure now = ask.failure;
+		try {
+			now = new Repo.Failure(now.problem, null,
+					Ssh.of(old.address.url()));
+		} catch (Repo.Failure e) {
+			now = e;
+		}
+		if (now.ssh == null || now.ssh.key.line().equals(old.key.line())) {
+			return false;
+		}
+		now.ssh.hosts.met(old.hosts.met());
+		ASKED.poll();
+		ASKED.addFirst(new Asked(now, ask.go, ask.then, ask.typed));
+		return true;
 	}
 
 	private void answer(Consumer<DrawerGit> then) {

@@ -171,6 +171,28 @@ public class AccessScreenTest {
 				.getNextStartedActivity().getDataString());
 	}
 
+	@Test
+	public void aKeyDeletedInTheSettingsIsNotShownAnyMore() throws Exception {
+		type("git@github.com:anna/sky");
+		confirm().performClick();
+		until("the key asked for", () -> find(R.id.git_key) != null);
+		String before = shownKey();
+		controller.pause().stop();
+		PhoneKey.delete();
+		controller.start().resume();
+		until("another key shown", () -> !shownKey().equals(before));
+		assertEquals(PhoneKey.of().line(), shownKey());
+		// One that is still there stays as it stands.
+		AlertDialog shown = dialog();
+		controller.pause().stop().start().resume();
+		shadowOf(Looper.getMainLooper()).idle();
+		assertEquals(shown, dialog());
+	}
+
+	private String shownKey() {
+		return this.<TextView>find(R.id.git_key).getText().toString();
+	}
+
 	// Adding the key again would not help: the address is asked for.
 	@Test
 	public void aKnownKeyWithoutTheRepositoryLeadsToTheAddress()
