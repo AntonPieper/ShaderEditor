@@ -380,16 +380,21 @@ public final class Site {
 	/**
 	 * As {@link #answer}, from any host and with redirects to any other, but
 	 * each of them https: the root, which may be null, does not count. One
-	 * that took too long has a SocketTimeoutException as its cause.
+	 * that took too long has a SocketTimeoutException as its cause, whatever
+	 * the connection made of being cut off; an HttpURLConnection that is
+	 * taking in the answer may then throw a NullPointerException.
 	 */
 	public byte[] fromAnywhere(URI url, int limit) throws Failure {
 		Flight flight = new Flight("");
 		Runnable cancel = alarm.set(WHOLE_MS, flight::end);
 		try {
 			return answer(url, limit, true, flight);
-		} catch (Failure e) {
-			throw !flight.aborted ? e : new Failure(Failure.Why.OFFLINE,
-					"not whole in time", new SocketTimeoutException());
+		} catch (Failure | RuntimeException e) {
+			if (!flight.aborted) {
+				throw e;
+			}
+			throw new Failure(Failure.Why.OFFLINE, "not whole in time",
+					new SocketTimeoutException());
 		} finally {
 			cancel.run();
 		}

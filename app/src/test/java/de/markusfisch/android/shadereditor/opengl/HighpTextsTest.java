@@ -16,14 +16,16 @@ import de.markusfisch.android.shadereditor.editor.NewText;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.widget.ShaderToySource;
 
-// A fragment shader's int may have 16 bits, and these four pass 32767.
+// A fragment shader's int may have 16 bits, and these pass 32767: second
+// after nine hours, as of a wallpaper or a screensaver.
 public class HighpTextsTest {
 	private static final String[] WIDE = {
-			"utcOffset", "soundRate", "soundPosition", "frame"};
+			"utcOffset", "soundRate", "soundPosition", "frame",
+			"second"};
 	// In a text for reading, no precision line stands before.
 	private static final Pattern IN_PROSE = Pattern.compile(
 			"uniform\\s+(?:(?:mediump|lowp)\\s+)?int\\s+(?:utcOffset|" +
-					"soundRate|soundPosition|frame)\\b");
+					"soundRate|soundPosition|frame|second)\\b");
 
 	@Test
 	public void uniformsTheAppWritesAreHighp() {

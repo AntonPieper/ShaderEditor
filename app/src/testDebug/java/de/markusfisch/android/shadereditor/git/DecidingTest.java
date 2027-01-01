@@ -62,6 +62,7 @@ import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.PassesSheet;
 
 // The app with a merge open, from the sheet into the code and back.
 @RunWith(RobolectricTestRunner.class)
@@ -217,6 +218,31 @@ public class DecidingTest {
 				"isAtList"));
 		start();
 		Screens.until("the sheet closes", () -> !is(sheet, "open"));
+	}
+
+	@Test
+	public void theConflictIsNotUnderThePassesSheet() throws Exception {
+		merge();
+		PassesSheet passes = ReflectionHelpers.getField(library(), "passes");
+		passes.toggle();
+		assertTrue(passes.isOpen());
+		start();
+		assertFalse(passes.isOpen());
+		assertTrue(code().isShown());
+	}
+
+	@Test
+	public void theConflictIsNotUnderAdjust() throws Exception {
+		merge();
+		ReflectionHelpers.callInstanceMethod(library(), "openAdjust");
+		assertTrue(shown(R.id.control_panel));
+		start();
+		assertFalse(shown(R.id.control_panel));
+		assertTrue(code().isShown());
+	}
+
+	private Object library() {
+		return ReflectionHelpers.getField(screen.get(), "screen");
 	}
 
 	private static boolean is(Object sheet, String what) {
