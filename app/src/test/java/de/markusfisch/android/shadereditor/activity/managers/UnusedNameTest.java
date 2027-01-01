@@ -9,6 +9,7 @@ import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
 
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -21,6 +22,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
@@ -28,6 +30,7 @@ import org.robolectric.util.ReflectionHelpers;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
@@ -83,6 +86,27 @@ public class UnusedNameTest {
 		document().replace(0, 0, Text.of("\n"));
 		world.work();
 		assertFalse(said.isShownOrQueued());
+	}
+
+	// While the message is still on its way: all of the text fits.
+	@Test
+	public void typingAtOnceMovesNothing() throws IOException {
+		start();
+		frame();
+		caret(TEXT.indexOf("AMBER") + 2);
+		ShadowChoreographer.setPaused(true);
+		ShadowChoreographer.setFrameDelay(Duration.ofMillis(15));
+		assertTrue(names().remove(true));
+		frames(4);
+		code().onCreateInputConnection(new EditorInfo()).commitText("a", 1);
+		frames(40);
+		assertEquals(0, code().getScrollY());
+	}
+
+	private static void frames(int count) {
+		for (int i = 0; i < count; ++i) {
+			ShadowLooper.idleMainLooper(15, TimeUnit.MILLISECONDS);
+		}
 	}
 
 	// In the comment AMBER has a use, once the comment opens.
