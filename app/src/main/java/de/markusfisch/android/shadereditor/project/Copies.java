@@ -16,7 +16,7 @@ public record Copies(ProjectPath home, ProjectPath lock, boolean own) {
 		BOTH,
 		/**
 		 * The lock screen, while Android shows ours nowhere: its screen for
-		 * setting it shows the home screen's copy, so that is set too.
+		 * setting it may set both, so the home screen's copy is set too.
 		 */
 		LOCK_FIRST
 	}

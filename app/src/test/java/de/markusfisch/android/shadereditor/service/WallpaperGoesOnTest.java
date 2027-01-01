@@ -307,8 +307,8 @@ public class WallpaperGoesOnTest {
 	private void turn(Map<Control.Key, double[]> values) {
 		WallpaperSnapshots.Snapshot now = projects.wallpaper().current();
 		boolean[] done = {false};
-		projects.turnWallpaper(now, values, UniformTable.builtins(),
-				problem -> {
+		projects.turnWallpaper(projects.wallpaper(), now, values,
+				UniformTable.builtins(), problem -> {
 			assertNull(problem);
 			done[0] = true;
 		});

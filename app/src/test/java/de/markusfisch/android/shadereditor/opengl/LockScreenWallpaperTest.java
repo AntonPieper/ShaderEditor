@@ -362,6 +362,41 @@ public class LockScreenWallpaperTest {
 		assertEquals("0.0", drawnFirst(home()));
 	}
 
+	// Its settings button has the copy turned, which the preview shows then.
+	@Test
+	public void thePreviewOfTheLockScreenFollowsItsCopy() throws IOException {
+		both();
+		Unbound.preview = true;
+		LiveWallpaper.pick(screens.build(android.app.Activity.class).setup()
+				.get(), true);
+		try {
+			wallpaper();
+			assertEquals("1.0", drawnFirst(home()));
+			install(projects.lockScreen(), AT_HOME, 0);
+			ShaderWallpaperService.lockScreenChanged();
+			loaded();
+			assertEquals("0.0", drawnFirst(home()));
+		} finally {
+			LiveWallpaper.picked();
+		}
+	}
+
+	// The GPU refused the lock screen's copy since.
+	@Test
+	public void thePreviewWithoutALockCopyIsOfTheHomeScreens()
+			throws IOException {
+		install(projects.wallpaper(), AT_HOME, 0);
+		Unbound.preview = true;
+		LiveWallpaper.pick(screens.build(android.app.Activity.class).setup()
+				.get(), true);
+		try {
+			wallpaper();
+			assertEquals("0.0", drawnFirst(home()));
+		} finally {
+			LiveWallpaper.picked();
+		}
+	}
+
 	// Which of AT_HOME and LOCKED view was given, by what it is at the start.
 	private static String drawnFirst(ShaderView view) {
 		Preparation given = ReflectionHelpers.getField(view, "runtimeOwner");

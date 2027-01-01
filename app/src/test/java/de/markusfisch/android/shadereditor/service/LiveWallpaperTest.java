@@ -69,7 +69,7 @@ public class LiveWallpaperTest {
 	public void onlyWhatAndroidShowsCounts() {
 		assertShown(On.OURS, On.SAME, TWO, new Shown(AURORA, CLOCK, true));
 		assertShown(On.OURS, On.OTHER, TWO, new Shown(AURORA, null, false));
-		assertShown(On.OTHER, On.OURS, TWO, new Shown(null, CLOCK, false));
+		assertShown(On.OTHER, On.OURS, TWO, new Shown(null, CLOCK, true));
 		assertShown(On.OTHER, On.SAME, TWO, new Shown(null, null, false));
 	}
 
@@ -84,6 +84,9 @@ public class LiveWallpaperTest {
 				new Shown(null, null, true));
 		assertShown(On.OURS, On.SAME, Copies.NONE,
 				new Shown(null, null, false));
+		// It follows home's copy: nothing was chosen for it.
+		assertShown(On.OTHER, On.OURS, new Copies(AURORA, AURORA, false),
+				new Shown(null, AURORA, false));
 	}
 
 	private void assertLock(On home, On lock, Lock expected) {

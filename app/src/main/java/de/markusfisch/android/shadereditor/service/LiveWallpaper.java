@@ -30,7 +30,8 @@ public final class LiveWallpaper {
 	private LiveWallpaper() {
 	}
 
-	static boolean picksLock() {
+	/** Whether Android's preview is of the lock screen's copy now. */
+	public static boolean picksLock() {
 		return picksLock;
 	}
 
@@ -70,7 +71,7 @@ public final class LiveWallpaper {
 		boolean lock = !isOther(context);
 		return new Shown(home ? copies.home() : null,
 				lock ? copies.lock() : null,
-				home && lock && copies.own() && (copies.home() == null ||
+				lock && copies.own() && (!home || copies.home() == null ||
 						!copies.home().equals(copies.lock())));
 	}
 

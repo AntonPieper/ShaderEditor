@@ -23,8 +23,8 @@ import de.markusfisch.android.shadereditor.widget.Message;
 
 /**
  * Which screen a shader is set for, the home screen, the lock screen or
- * both, and what is said once it is. It asks only while two different ones
- * run.
+ * both, and what is said once it is. It asks only while the lock screen has
+ * one of its own.
  */
 final class WallpaperScreens {
 	/** Takes the screen; again: the shader runs there alone already. */
@@ -37,9 +37,14 @@ final class WallpaperScreens {
 	private final LibraryLooks looks;
 	private final Runnable showWallpaper;
 	private final Runnable changed;
-	// The shader Android's screen was opened for, until that is left.
+	// The shader Android's screen was opened for, until what came of it is
+	// read: the new wallpaper's colours make this screen anew right after it
+	// is back, and so does a turn.
 	@Nullable
-	private String picking;
+	private static String picking;
+	// Of the copy set last, while it can be taken back.
+	@Nullable
+	private Snackbar undoing;
 
 	WallpaperScreens(@NonNull Activity activity, @NonNull Projects projects,
 			@NonNull LibraryLooks looks, @NonNull Runnable showWallpaper,
@@ -101,9 +106,14 @@ final class WallpaperScreens {
 	/** Back from Android's screen, or the settings: say what is true now. */
 	void onResume() {
 		String name = picking;
-		picking = null;
 		LiveWallpaper.picked();
+		Shown before = looks.shown();
 		looks.lookAgain(() -> {
+			if (undoing != null && !before.equals(looks.shown())) {
+				// The settings chose another since, which it would take away.
+				undoing.dismiss();
+				undoing = null;
+			}
 			changed.run();
 			if (name != null) {
 				tell(name, false, false);
@@ -113,8 +123,8 @@ final class WallpaperScreens {
 
 	private void tell(@NonNull String name, boolean again, boolean undo) {
 		if (LiveWallpaper.isOther(activity)) {
-			Message.show(activity, activity.getString(
-					R.string.lock_screen_not_shown, name));
+			tellPicked(activity.getString(R.string.lock_screen_not_shown,
+					name));
 			return;
 		}
 		boolean ours = LiveWallpaper.lock(activity) ==
@@ -131,11 +141,12 @@ final class WallpaperScreens {
 					Kept.of(projects.libraryKey()).called(
 							shown.home().toString(), null));
 		}
-		Snackbar bar = Message.make(activity, text, Snackbar.LENGTH_LONG);
 		if (!undo) {
-			bar.show();
+			tellPicked(text);
 			return;
 		}
+		Snackbar bar = Message.make(activity, text, Snackbar.LENGTH_LONG);
+		undoing = bar;
 		Message.hold(bar.setAction(R.string.undo, v ->
 				looks.undoLockScreen(problem -> {
 					if (problem != null) {
@@ -144,5 +155,17 @@ final class WallpaperScreens {
 					}
 					changed.run();
 				})));
+	}
+
+	private void tellPicked(@NonNull String text) {
+		Message.make(activity, text, Snackbar.LENGTH_LONG).addCallback(
+				new Snackbar.Callback() {
+			@Override
+			public void onDismissed(Snackbar bar, int event) {
+				if (!activity.isChangingConfigurations()) {
+					picking = null;
+				}
+			}
+		}).show();
 	}
 }

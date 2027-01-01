@@ -282,7 +282,8 @@ public class WallpaperBehindTest {
 		Projects projects = StateWorld.field(StateWorld.field(
 				world.library(), "looks"), "projects");
 		boolean[] done = {false};
-		projects.turnWallpaper(projects.wallpaper().current(), Map.of(
+		projects.turnWallpaper(projects.wallpaper(),
+				projects.wallpaper().current(), Map.of(
 				new Control.Key(ProjectPath.of("Pond/main.frag"), "SIZE"),
 				new double[]{value}), UniformTable.builtins(), problem -> {
 			assertNull(problem);

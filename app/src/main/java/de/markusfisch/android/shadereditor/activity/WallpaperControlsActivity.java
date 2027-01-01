@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.service.StartedSnapshot;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.tuning.ControlValues;
@@ -101,6 +102,7 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 	// The copy the panel is of, once read, its build and its picture.
 	@Nullable
 	private WallpaperSnapshots.Snapshot shown;
+	private final boolean ofLock = LiveWallpaper.picksLock();
 	private Preparation author;
 	private Object picture;
 	@Nullable
@@ -209,13 +211,19 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 		startActivity(new Intent(this, PreferencesActivity.class));
 	}
 
+	// What the preview shows that this was opened from.
+	@NonNull
+	private WallpaperSnapshots copies(@NonNull Projects projects) {
+		return ofLock ? projects.lockScreen() : projects.wallpaper();
+	}
+
 	// Behind an install on its way, as of this screen before a turn.
 	private void look() {
 		WallpaperSnapshots.Snapshot before = shown;
 		Map<Control.Key, double[]> values = turned;
 		String of = turnedOf;
 		Projects projects = new Projects(this);
-		projects.onLibrary(library -> read(projects.wallpaper().current(),
+		projects.onLibrary(library -> read(copies(projects).current(),
 						before, values, of),
 				problem -> new Installed(null, null, List.of(), null),
 				this::show);
@@ -373,11 +381,13 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 			return;
 		}
 		installing = true;
-		new Projects(this).turnWallpaper(shown, turned,
+		Projects projects = new Projects(this);
+		projects.turnWallpaper(copies(projects), shown, turned,
 				UniformTable.builtins(), problem -> {
 			installing = false;
 			if (problem == null) {
-				LibraryLooks.showsInstalled(Copies.On.HOME);
+				LibraryLooks.showsInstalled(ofLock ? Copies.On.LOCK
+						: Copies.On.HOME);
 				finish();
 			} else if (!isDestroyed()) {
 				Message.show(this, getString(

@@ -347,8 +347,10 @@ public class ShaderWallpaperService extends WallpaperService {
 		// Of the screen that Android's preview was opened for.
 		@Override
 		public WallpaperSnapshots snapshots(@NonNull File filesDir) {
-			return isPreview() && ofLock
-					? WallpaperSnapshots.lockScreen(filesDir)
+			WallpaperSnapshots lockScreen =
+					WallpaperSnapshots.lockScreen(filesDir);
+			return isPreview() && ofLock && lockScreen.current() != null
+					? lockScreen
 					: WallpaperSnapshotLoader.Host.super.snapshots(filesDir);
 		}
 
@@ -421,10 +423,12 @@ public class ShaderWallpaperService extends WallpaperService {
 			@Nullable
 			private LockWatch watch;
 
-			// Android's preview is of the home screen.
+			// Android's preview has one view, of either screen.
 			void load() {
 				if (!isPreview()) {
 					loader.load();
+				} else if (ofLock) {
+					setShader();
 				}
 			}
 

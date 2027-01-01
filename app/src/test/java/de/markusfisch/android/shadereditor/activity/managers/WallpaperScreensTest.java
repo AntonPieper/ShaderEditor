@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
@@ -153,6 +154,7 @@ public class WallpaperScreensTest {
 		assertEquals(text(R.string.wallpaper), button());
 		// Said once.
 		bar().dismiss();
+		world.until(() -> message().isEmpty());
 		world.leave();
 		world.comeBack();
 		world.work();
@@ -269,6 +271,89 @@ public class WallpaperScreensTest {
 		world.work();
 		assertEquals(text(R.string.update_lock_screen), button());
 		assertFalse(offered());
+	}
+
+	@Test
+	public void afterARenameTheButtonIsRightAtOnce() {
+		two();
+		boolean[] done = {false};
+		world.file().getProject().rename(ProjectPath.of(SEA),
+				ProjectPath.of("Sea/tide.frag"), moved -> done[0] = true);
+		world.until(() -> done[0] && "Sea/tide.frag".equals(world.shown()));
+		world.work();
+		assertEquals(text(R.string.update_lock_screen), button());
+		assertFalse(offered());
+	}
+
+	@Test
+	public void turnedInAndroidsScreenItStillSaysWhatIsTrue() {
+		atHome(POND);
+		TwoScreens.show(On.OURS, On.OTHER);
+		world.open(SEA);
+		use();
+		assertNotNull(android());
+		world.turn();
+		world.work();
+		assertEquals(world.activity().getString(
+				R.string.lock_screen_not_shown, "Sea"), message());
+	}
+
+	// The phone's colours are the new wallpaper's then.
+	@Test
+	public void theLineOutlastsAScreenMadeAnewAndIsSaidOnce() {
+		atHome(POND);
+		TwoScreens.show(On.OURS, On.OTHER);
+		world.open(SEA);
+		use();
+		world.leave();
+		TwoScreens.show(On.OURS, On.OURS);
+		world.comeBack();
+		world.work();
+		assertEquals(keeps(R.string.on_lock_screen), message());
+		world.turn();
+		world.work();
+		assertEquals(keeps(R.string.on_lock_screen), message());
+		bar().dismiss();
+		world.until(() -> message().isEmpty());
+		world.turn();
+		world.work();
+		assertEquals("", message());
+	}
+
+	@Test
+	public void undoGoesOnceTheSettingsChoseAnother() {
+		atHome(POND);
+		world.open(SEA);
+		use();
+		assertTrue(shown(com.google.android.material.R.id.snackbar_action));
+		world.leave();
+		ProjectPath hill = ProjectPath.of(HILL);
+		projects.setCopy(projects.lockScreen(), projects.library()
+				.prepareSaved(hill, UniformTable.builtins()), hill, 1f, 0,
+				projects.savedNumbers(UniformTable.builtins()),
+				problem -> assertNull(problem));
+		world.work();
+		assertCopies(POND, HILL);
+		world.comeBack();
+		world.until(() -> message().isEmpty());
+		assertCopies(POND, HILL);
+	}
+
+	// A photo at home: what was chosen for the lock screen stays until it is
+	// said where the third goes.
+	@Test
+	public void wallpaperForHomeKeepsTheLockScreensOwn() {
+		two();
+		TwoScreens.show(On.OTHER, On.OURS);
+		world.open(HILL);
+		tap();
+		assertEquals(List.of(text(R.string.home_screen),
+				text(R.string.the_lock_screen), text(R.string.both_screens)),
+				entries());
+		assertCopies(POND, SEA);
+		pick(0);
+		assertCopies(HILL, SEA);
+		assertNotNull(android());
 	}
 
 	private void atHome(String path) {

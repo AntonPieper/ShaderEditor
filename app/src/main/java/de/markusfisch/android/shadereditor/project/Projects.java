@@ -1568,10 +1568,11 @@ public final class Projects {
 	 * WallpaperSnapshots.turn; nothing the app keeps changes. done gets why
 	 * not, or null.
 	 */
-	public void turnWallpaper(WallpaperSnapshots.Snapshot of,
+	public void turnWallpaper(WallpaperSnapshots in,
+			WallpaperSnapshots.Snapshot of,
 			Map<Control.Key, double[]> values, Builtins builtins,
 			Callback<Said> done) {
-		changeWallpaper(() -> wallpaper().turn(of, values, builtins), done);
+		changeWallpaper(() -> in.turn(of, values, builtins), done);
 	}
 
 	// On the queue.

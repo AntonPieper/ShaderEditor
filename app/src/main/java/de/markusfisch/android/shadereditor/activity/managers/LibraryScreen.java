@@ -3155,7 +3155,7 @@ public final class LibraryScreen implements ShaderScreen {
 			// The file the wallpaper shows may have a new name, or be back.
 			@Override
 			public void onFilesMoved() {
-				looks.onLibrary();
+				looks.lookAgain(() -> frame.changed());
 			}
 
 			@Override

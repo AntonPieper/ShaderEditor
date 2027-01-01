@@ -5,8 +5,8 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
  * The files of the library that Android shows on the home screen and on the
- * lock screen, null where it shows another picture. two: whether two
- * different shaders of ours run there.
+ * lock screen, null where it shows another picture. two: whether the lock
+ * screen shows a copy of its own, of another shader than the home screen.
  */
 public record Shown(ProjectPath home, ProjectPath lock, boolean two) {
 	/** The file that runs on the lock screen and not at home, or null. */
