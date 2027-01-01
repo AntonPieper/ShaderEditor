@@ -773,7 +773,7 @@ public final class Repo {
 		return url != null ? forge(url) : Constants.DEFAULT_REMOTE_NAME;
 	}
 
-	private static String forge(String url) {
+	static String forge(String url) {
 		try {
 			return Address.of(url).forge();
 		} catch (Address.Refused e) {
@@ -840,7 +840,7 @@ public final class Repo {
 
 	// Whether the app signs in for an address: where not, what it holds in
 	// the config stays there for JGit.
-	private static boolean overHttps(String url) {
+	static boolean overHttps(String url) {
 		try {
 			return !Address.of(url).ssh();
 		} catch (Address.Refused e) {

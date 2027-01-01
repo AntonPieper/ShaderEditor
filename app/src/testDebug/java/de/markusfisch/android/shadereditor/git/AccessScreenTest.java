@@ -253,6 +253,26 @@ public class AccessScreenTest {
 		}
 	}
 
+	// It may be private, and this account not let in.
+	@Test
+	public void aFirstPushToWhereTheKeySeesNothingNamesTheKey()
+			throws Exception {
+		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
+			File reef = new File(first.library, "reef");
+			Repo.delete(reef);
+			Git.init().setDirectory(reef).call().close();
+			commit(reef, "a.frag");
+			server.allow(PhoneKey.of());
+			new PullMessage.Again("reef", PullMessage.Task.PUSH, false,
+					server.url("none.git")).go(first, null, false);
+			until("the host's key shown", () -> message().contains("SHA256:"));
+			confirm().performClick();
+			untilTold("Not pushed");
+			assertEquals("Not pushed: 127.0.0.1 has no repository for this " +
+					"key at this address", told());
+		}
+	}
+
 	// Pull alone where the phone has no commits of its own.
 	@Test
 	public void aPushThatIsBehindOffersWhatHelps() throws Exception {

@@ -19,7 +19,7 @@ import de.markusfisch.android.shadereditor.widget.Message;
 @RequiresApi(26)
 final class PullMessage {
 	// What was asked for; MERGED pushes a merge just made.
-	private enum Task { PULL, PUSH, PULL_AND_PUSH, MERGED, FETCH }
+	enum Task { PULL, PUSH, PULL_AND_PUSH, MERGED, FETCH }
 
 	/** A pull or push to go on with once a question is answered. */
 	record Again(String path, Task task, boolean key, String first)
@@ -532,10 +532,15 @@ final class PullMessage {
 							? R.string.git_not_pushed
 							: R.string.git_not_pulled,
 					switch (failure.problem) {
-						case NO_REPOSITORY -> git.activity.getString(
-								pull.first != null
-										? R.string.git_none_at_address
-										: R.string.git_none_there);
+						case NO_REPOSITORY -> pull.first == null
+								? git.activity.getString(
+										R.string.git_none_there)
+								: pull.key || !Repo.overHttps(pull.first)
+								? git.activity.getString(
+										R.string.git_no_repository_key,
+										Repo.forge(pull.first))
+								: git.activity.getString(
+										R.string.git_none_at_address);
 						case MERGE_OPEN -> git.activity.getString(
 								R.string.git_merge_open);
 						case BEHIND -> git.activity.getString(
