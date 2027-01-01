@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.hardware.Song;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
+import de.markusfisch.android.shadereditor.project.Said;
 
 /**
  * Draws a shader picture by picture, off the screen: an engine of its own
@@ -291,6 +292,12 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 				phone.unregister(firsts.remove(listener));
 			}
 
+			@NonNull
+			@Override
+			public Runnable watchScreenTurn(@NonNull ScreenTurn onTurn) {
+				return phone.watchScreenTurn(onTurn);
+			}
+
 			@Nullable
 			@Override
 			public Found find(@NonNull String word) {
@@ -345,10 +352,37 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 		return rate;
 	}
 
+	// What is known. The app asks for more by the time of its own clock: by a
+	// day in seconds it would ask all the time.
 	@NonNull
 	@Override
 	public Weather weather() {
-		return host.weather();
+		var known = host.weather();
+		return new Weather() {
+			@Nullable
+			@Override
+			public Place place() {
+				return known.place();
+			}
+
+			@Nullable
+			@Override
+			public Now at(long millis) {
+				return known.at(millis);
+			}
+
+			@Nullable
+			@Override
+			public Said lack(long millis) {
+				return known.lack(millis);
+			}
+
+			@NonNull
+			@Override
+			public Runnable watch(@NonNull Runnable changed) {
+				return known.watch(changed);
+			}
+		};
 	}
 
 	@Override

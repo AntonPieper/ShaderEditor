@@ -10,6 +10,7 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import android.content.Context;
 import android.hardware.Sensor;
 import android.hardware.SensorEventListener;
+import android.view.Surface;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -50,6 +51,13 @@ public class ExactRunTest {
 		long now;
 		int rate = RATE;
 		SensorRegistry sensors = new FakeSensors();
+		Weather weather = Weather.NONE;
+
+		@NonNull
+		@Override
+		public Weather weather() {
+			return weather;
+		}
 
 		@NonNull
 		@Override
@@ -451,6 +459,52 @@ public class ExactRunTest {
 				}));
 		assertEquals(2, all.size());
 		assertEquals(2, ((FakeSensors) phone.sensors).unregistrations.size());
+	}
+
+	// The compass is turned with the screen.
+	@Test
+	public void theSensorsKnowHowTheScreenIsTurned() {
+		var ended = new AtomicInteger();
+		phone.sensors = new FakeSensors() {
+			@NonNull
+			@Override
+			public Runnable watchScreenTurn(@NonNull ScreenTurn onTurn) {
+				onTurn.onTurn(Surface.ROTATION_90);
+				return ended::incrementAndGet;
+			}
+		};
+		var turns = new ArrayList<Integer>();
+		new ExactRun(phone, START, 30, 1).sensors()
+				.watchScreenTurn(turns::add).run();
+		assertEquals(List.of(Surface.ROTATION_90), turns);
+		assertEquals(1, ended.get());
+	}
+
+	// A day in ten seconds reads the weather of its hours, and has the app
+	// ask nobody for more.
+	@Test
+	public void theWeatherIsWhatIsKnown() throws Exception {
+		phone.weather = new Weather() {
+			@Override
+			public Now at(long millis) {
+				return new Now(0, (millis - START.millis()) / 3600000f, 0, 0,
+						0, 0, 0, 0, false);
+			}
+
+			@Override
+			public void wanted(long millis, boolean weather) {
+				throw new AssertionError("asked");
+			}
+		};
+		assertEquals(ExactRun.End.WHOLE, run(prepare("main.frag", lines(
+						"uniform float weatherTemperature;",
+						"void main() {}")), 30, 8640, 300,
+				(n, nanos) -> {
+					// It moves on once a minute.
+					assertEquals(n * 24 / 300f, value("weatherTemperature"),
+							1 / 60f + 1e-3f);
+					return true;
+				}));
 	}
 
 	@Test
