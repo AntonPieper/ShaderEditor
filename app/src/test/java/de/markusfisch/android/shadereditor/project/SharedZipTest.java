@@ -511,6 +511,16 @@ public class SharedZipTest {
 		assertEquals(1, records());
 	}
 
+	// As any hidden file, and then it says nothing.
+	@Test
+	public void aLargeFileOfIdsIsSkipped() throws Exception {
+		share("Walk");
+		from += "x".repeat(2_000_000);
+		ZipFound found = find(answer("Walk", Map.of("Walk/main.frag",
+				change("five", "6.0"))));
+		assertEquals("main.frag", found.open().file());
+	}
+
 	// The friend took back what the user had changed, on purpose.
 	@Test
 	public void anAnswerWithTheFirstTextIsAnAnswer() throws Exception {
