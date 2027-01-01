@@ -1267,13 +1267,19 @@ public final class ShaderEngine {
 	}
 
 	// GL thread, for a host whose clock waits for the picture: draws the
-	// frame and waits for the GPU, so that what comes back from it comes with
-	// the same frame every time. False where nothing draws and nothing is
-	// built.
-	boolean drawExactly() {
+	// frame once its sound is made, and waits for the GPU, so that what comes
+	// back from it comes with the same frame every time. False where nothing
+	// draws and nothing is built, or the sound broke off.
+	boolean drawExactly() throws InterruptedException {
+		boolean sounds = awaitSound();
 		drawFrame();
 		device.finish();
-		return shaders.current() != null || isMaking();
+		return sounds && (shaders.current() != null || isMaking());
+	}
+
+	// As EngineSound.awaitMade().
+	boolean awaitSound() throws InterruptedException {
+		return sound.awaitMade();
 	}
 
 	/** GL thread. */

@@ -59,7 +59,10 @@ public final class ExactFilm {
 		film.open(() -> new Thread(() -> {
 			ExactRun.End end;
 			try {
-				end = run.run(width, height, shader, all, (number, nanos) -> {
+				end = run.run(width, height, engine -> {
+					engine.setSoundTap(film);
+					shader.accept(engine);
+				}, all, (number, nanos) -> {
 					if (number == 0 && !film.begin() || !film.picture(nanos)) {
 						return false;
 					}

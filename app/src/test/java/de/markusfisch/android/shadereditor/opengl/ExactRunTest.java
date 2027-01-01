@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 
 import android.content.Context;
@@ -17,18 +18,27 @@ import androidx.lifecycle.LifecycleOwner;
 
 import org.junit.Test;
 
+import java.nio.Buffer;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.SensorEvents;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
+import de.markusfisch.android.shadereditor.hardware.Song;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
+import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.ProjectLimits;
 
-// A run on a phone whose clock goes 300 ms on with every picture.
+// A run on a phone whose clock goes 300 ms on with every picture, and whose
+// decoder is late for every piece.
 public class ExactRunTest {
 	private static final int RATE = 48000;
 	// 7 Jan. 2027, 0:00 UTC.
@@ -71,6 +81,12 @@ public class ExactRunTest {
 
 		@NonNull
 		@Override
+		public Song.Opener songs() {
+			return file -> new Ramp();
+		}
+
+		@NonNull
+		@Override
 		public Context context() {
 			throw new UnsupportedOperationException();
 		}
@@ -93,6 +109,47 @@ public class ExactRunTest {
 		}
 	}
 
+	// Says where it is, and gives nothing 50 times before each piece.
+	private static final class Ramp implements Song {
+		private int at;
+		private int late;
+
+		static float value(int pair) {
+			return (pair % 20000) / 40000f + .25f;
+		}
+
+		@Override
+		public long micros() {
+			return 60000000;
+		}
+
+		@Override
+		public void seek(long micros) {
+			assertEquals(0, micros);
+			at = 0;
+		}
+
+		@Nullable
+		@Override
+		public Piece read() {
+			if (++late % 50 != 0) {
+				Thread.yield();
+				return null;
+			}
+			var pairs = new float[2 * 1000];
+			for (int i = 0; i < pairs.length; ++i) {
+				pairs[i] = value(at + i / 2);
+			}
+			var piece = new Piece(pairs, RATE, at * 1000000L / RATE);
+			at += 1000;
+			return piece;
+		}
+
+		@Override
+		public void close() {
+		}
+	}
+
 	private final Phone phone = new Phone();
 	private final FakeGlDevice device = new FakeGlDevice() {
 		@Override
@@ -103,6 +160,8 @@ public class ExactRunTest {
 	};
 	// The pictures taken, by their time in the film.
 	private final List<Long> taken = new ArrayList<>();
+	private final List<short[]> heard = Collections.synchronizedList(
+			new ArrayList<>());
 	private ExactRun run;
 
 	private static Preparation shader(String... head) {
@@ -116,10 +175,15 @@ public class ExactRunTest {
 	private ExactRun.End run(Preparation preparation, int fps, double day,
 			int count, ExactRun.Taker also) throws InterruptedException {
 		taken.clear();
+		heard.clear();
 		run = new ExactRun(phone, START, fps, day);
 		var engine = new ShaderEngine(run, device);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
+		engine.setSoundTap((place, pairs) -> {
+			assertEquals(heard.size() * SoundPlayer.BLOCK, place);
+			heard.add(pairs.clone());
+		});
 		engine.setPlan(preparation, 1f, "main.frag", null);
 		try {
 			return run.run(engine, count, (number, nanos) -> {
@@ -213,6 +277,96 @@ public class ExactRunTest {
 			assertEquals(hours.get(0) + n * 24. / 300, (hours.get(n) +
 					(hours.get(n) < hours.get(0) ? 24 : 0)), 1);
 		}
+	}
+
+	private static Preparation song() {
+		var song = new byte[1000];
+		song[0] = song[1] = (byte) 0xff;
+		var main = lines("", "#pragma se sound \"Song.mp3\"",
+				"uniform int soundPosition;", "void main() {}")
+				.getBytes(StandardCharsets.UTF_8);
+		var prepared = Preparation.prepare(file -> file.equals(
+				path("main.frag")) ? new ProjectFiles.Content(main, "main")
+				: file.equals(path("Song.mp3"))
+				? new ProjectFiles.Content(song, "song") : null,
+				path("main.frag"),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL);
+		assertEquals(List.of(), prepared.diagnostics());
+		return prepared;
+	}
+
+	@Test
+	public void noSampleIsMissing() throws Exception {
+		assertEquals(ExactRun.End.WHOLE, run(song(), 30, 1, 60,
+				(n, nanos) -> {
+					assertEquals(n * RATE / 30, value("soundPosition"), 0);
+					return true;
+				}));
+		assertTrue(heard.size() * SoundPlayer.BLOCK >= 2 * RATE);
+		// Behind the fade at the start; ahead of the end, which fades out.
+		for (int i = 2 * SoundPlayer.BLOCK; i < 2 * RATE; ++i) {
+			assertEquals("" + i, Ramp.value(i) * Short.MAX_VALUE,
+					heard.get(i / SoundPlayer.BLOCK)[
+							2 * (i % SoundPlayer.BLOCK)], 1.5);
+		}
+	}
+
+	// As the blocks of a shader's own sound follow, drawn in a context of
+	// its own; by what is due alone.
+	@Test
+	public void aSoundThatIsDrawnFollowsToo() throws Exception {
+		var blocks = new AtomicInteger();
+		var sounds = new FakeGlDevice() {
+			@Override
+			String readFloats(int width, int height,
+					@NonNull Buffer buffer) {
+				var draw = draws.get(draws.size() - 1);
+				assertEquals(blocks.getAndIncrement() * SoundPlayer.BLOCK,
+						draw.uniforms().get("soundPosition")[0], 0);
+				return super.readFloats(width, height, buffer);
+			}
+		};
+		sounds.extensions = "GL_EXT_color_buffer_half_float";
+		sounds.floats = draw -> new float[]{.5f, .5f, 0, 0};
+		run = new ExactRun(phone, START, 30, 1);
+		var sound = new EngineSound(run, new EngineInputs(),
+				() -> new SoundContext() {
+					@NonNull
+					@Override
+					public GlDevice device() {
+						return sounds;
+					}
+
+					@Override
+					public int open() {
+						return 3;
+					}
+
+					@Override
+					public void close() {
+					}
+				}, () -> {
+		}, why -> {
+		});
+		var given = new AtomicInteger();
+		sound.setTap((place, pairs) -> assertEquals(
+				given.getAndIncrement() * SoundPlayer.BLOCK, place));
+		sound.setAudible(true);
+		sound.show(new PlanShader(prepare("main.frag", lines(
+				"#pragma se sound \"Song.frag\"", "void main() {}"),
+				"Song.frag", lines("uniform vec2 touch;",
+						"uniform int soundPosition;", "void main() {}")), 1f,
+				"fix"), true, null);
+		for (int n = 0; n <= 60; ++n) {
+			run.goTo(n);
+			assertTrue(sound.awaitMade());
+			// One more than is due, and two made ahead: no other number.
+			int due = n * RATE / 30 / SoundPlayer.BLOCK + 1;
+			assertEquals(due, given.get());
+			assertEquals(due + 2, blocks.get());
+		}
+		run.end();
+		sound.end();
 	}
 
 	@Test

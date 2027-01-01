@@ -463,7 +463,10 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	public void written(long place, @NonNull short[] pairs) {
 		var block = new FilmSound.Block(place, pairs.clone());
 		post(() -> {
-			if (sound != null && !soundEnds) {
+			if (sound != null && !soundEnds && whole > 0) {
+				// Each follows the one before.
+				sound.put(block.pairs(), 0, block.pairs().length / 2);
+			} else if (sound != null && !soundEnds) {
 				sound.add(block);
 			}
 		});

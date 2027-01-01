@@ -12,6 +12,7 @@ import androidx.core.util.Consumer;
 import androidx.lifecycle.LifecycleOwner;
 
 import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -22,11 +23,12 @@ import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 
 /**
  * Draws a shader picture by picture, off the screen: an engine of its own
- * whose every clock stands while a picture is made,
+ * whose every clock stands while a picture and the sound until then are made,
  * however long that takes. No finger touches it, sensors stay as they are at
  * the start, and it hears nothing. Once.
  */
-public final class ExactRun implements EngineHost, SoundPlayer.Opener {
+public final class ExactRun implements EngineHost, SoundPlayer.Opener,
+		SoundPlayer.Speaker {
 	/**
 	 * What two runs have in common that are to be the same: System.nanoTime()
 	 * and the clock on the wall at the first picture, and startRandom.
@@ -42,7 +44,7 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener {
 		CAMERA,
 		/** The context was lost. */
 		LOST,
-		/** The shader does not draw. */
+		/** The shader does not draw, or its sound broke off. */
 		BROKEN
 	}
 
@@ -69,6 +71,9 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener {
 	private volatile long nanos;
 	private volatile boolean camera;
 	private volatile boolean over;
+	// Guarded by this: the pairs the picture needs, and those made.
+	private long due;
+	private long written;
 
 	/**
 	 * @param host what is outside of the picture
@@ -121,6 +126,7 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener {
 	End run(@NonNull ShaderEngine engine, int count, @NonNull Taker taker)
 			throws InterruptedException {
 		engine.setRenderRequester(asked::release);
+		engine.setAudible(true);
 		for (int i = 0; i < count; ++i) {
 			goTo(i);
 			boolean cold = true;
@@ -139,17 +145,23 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener {
 				return End.ENDED;
 			}
 		}
-		return End.WHOLE;
+		// The sound of the last picture.
+		goTo(count);
+		boolean sounds = engine.awaitSound();
+		return over ? End.ENDED : sounds ? End.WHOLE : End.BROKEN;
 	}
 
 	/** Any thread. It stops before its next picture. */
-	public void end() {
+	public synchronized void end() {
 		over = true;
+		notifyAll();
 		asked.release();
 	}
 
-	void goTo(long picture) {
+	synchronized void goTo(long picture) {
 		nanos = nanos(picture, fps);
+		due = picture * rate() / fps;
+		notifyAll();
 	}
 
 	/** When a picture is shown. */
@@ -198,7 +210,39 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener {
 	@Override
 	public SoundPlayer.Speaker open(
 			@NonNull Consumer<SoundPlayer.Loss> lost) {
-		return null;
+		return over ? null : this;
+	}
+
+	@Override
+	public boolean waits() {
+		return true;
+	}
+
+	@Override
+	public int buffer() {
+		return 0;
+	}
+
+	@Override
+	public synchronized boolean write(@NonNull short[] pairs) {
+		written += pairs.length / 2;
+		try {
+			while (!over && written > due) {
+				wait();
+			}
+		} catch (InterruptedException e) {
+			return false;
+		}
+		return !over;
+	}
+
+	@Override
+	public synchronized long played() {
+		return due;
+	}
+
+	@Override
+	public void close() {
 	}
 
 	// Each sensor says its first reading alone, before register() returns.
