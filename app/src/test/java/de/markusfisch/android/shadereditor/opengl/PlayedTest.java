@@ -28,6 +28,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.Buffer;
+import java.nio.ShortBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -67,12 +68,28 @@ public class PlayedTest extends StateFixture {
 		// While samples are on their way to a texture.
 		Runnable uploading = () -> {
 		};
+		// Where they go, in the order of their first.
+		final List<Integer> heard = new ArrayList<>();
 
 		@Override
 		String uploadHalfFloats(@NonNull GlTexture2D texture, int width,
 				int height, int type, @NonNull Buffer data) {
 			uploading.run();
+			var bits = ((ShortBuffer) data).duplicate();
+			var samples = new float[bits.remaining()];
+			for (int i = 0; i < samples.length; ++i) {
+				samples[i] = bits.get(i);
+			}
+			texels.put(texture.getId(), samples);
+			if (!heard.contains(texture.getId())) {
+				heard.add(texture.getId());
+			}
 			return super.uploadHalfFloats(texture, width, height, type, data);
+		}
+
+		float newest(int of) {
+			var samples = texels.get(heard.get(of));
+			return samples[samples.length - 1];
 		}
 
 		@Override
@@ -1497,6 +1514,87 @@ public class PlayedTest extends StateFixture {
 			assertEquals(heard, ear.ring().written());
 		}
 		room.blocks.add(-1);
+	}
+
+	// Blocks come while a picture is drawn already, and some that were heard
+	// before it come after it. Another that hears the same, as the sound may,
+	// does not say what the picture had.
+	@Test
+	public void eachPictureHasTheSamplesItHadThen() throws Exception {
+		context = RuntimeEnvironment.getApplication();
+		var room = new Room();
+		var others = new Others();
+		microphone = room;
+		playback = others;
+		before = () -> {
+			List<Object> ears = ReflectionHelpers.getField(ReflectionHelpers
+					.getField(engine, "inputs"), "ears");
+			ears.add(0, new MicInputListener(new Room()));
+			// More than the state holds, so that counts are apart.
+			room.say(1, 11);
+			others.say(1, 3);
+		};
+		meanwhile = () -> {
+			if (played != null) {
+				now += MS / 2;
+				room.say(2047, 4);
+				others.say(2047, 4);
+			}
+		};
+		play(prepare("main.frag", lines(
+				"#pragma se input \"past.frag\"", "uniform sampler2D past;",
+				"uniform float time;", "void main() {}"),
+				"past.frag", lines("#pragma se input self frame=previous",
+						"uniform sampler2D self;",
+						"#pragma se input microphoneSamples filter=nearest",
+						"uniform sampler2D microphoneSamples;",
+						"uniform int microphoneSampleCount;",
+						"#pragma se input playbackSamples filter=nearest",
+						"uniform sampler2D playbackSamples;",
+						"uniform int playbackSampleCount;",
+						"void main() {}")), ms -> {
+			if (ms % 16 == 0 && (ms < 880 || ms > 910) && ms < 1210) {
+				room.say((int) ms, 3);
+				others.say((int) ms, 3);
+			} else if (ms == 910) {
+				room.say(910, 6);
+				others.say(910, 6);
+			}
+		}, 300, 300, 300, 300, 300);
+		meanwhile = () -> {
+		};
+		var newest = new ArrayList<float[]>();
+		seen = () -> newest.add(new float[]{films.newest(0), films.newest(1)});
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		int i = 0;
+		int between = 0;
+		for (long nanos : said.keySet()) {
+			var is = newest.get(i++);
+			double ms = nanos / 1e6;
+			if (times.contains(nanos) || ms < 33 || ms > 1210) {
+				continue;
+			}
+			++between;
+			// The newest block heard by then: of three that come at once the
+			// first was 32 / 3 ms before.
+			for (float sample : is) {
+				double at = Math.floor((ms + 10.67) / 16) * 16;
+				assertTrue(ms + " " + sample, sample == half(at) ||
+						sample == half(at - 16));
+			}
+		}
+		assertTrue("" + between, between > 30);
+		var last = newest.get(newest.size() - 2);
+		// Nothing came after 1208 but with a picture: it stays the last.
+		assertEquals(half(2047), last[0], 0);
+		assertEquals(half(2047), last[1], 0);
+		room.blocks.add(-1);
+		others.blocks.add(-1);
+	}
+
+	private static float half(double sample) {
+		return SoundTexture.half((float) (sample / 32768));
 	}
 
 	// Blocks that come four at once have the times of their samples.
