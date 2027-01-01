@@ -95,13 +95,24 @@ public final class Played {
 
 	/**
 	 * Any thread, once it ended. Whether there is a gap: again() has one
-	 * between two that one saw, from 1.5 / fps s on (50 ms at 30). Else the
-	 * film of the screen is the film; also where this is not all one saw (a
-	 * new shader, a Restart, a control moved), and where ShaderEngine.play()
-	 * gives none: with world=, count=, where= or the camera.
+	 * between two that one saw, from 1.5 / fps s on (50 ms at 30), and not for
+	 * a rest. Else the film of the screen is the film; also where this is not
+	 * all one saw (a new shader, a Restart, a control moved), and where
+	 * ShaderEngine.play() gives none: with world=, count=, where=, the camera.
 	 */
 	public synchronized boolean lacks(int fps) {
-		return !cut && again(fps).size() > pictures.size() + 1;
+		for (int i = 1; !cut && i < pictures.size(); ++i) {
+			var next = pictures.get(i);
+			if (parts(next.nanos - Math.max(next.since,
+					pictures.get(i - 1).nanos), fps) > 1) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static int parts(long nanos, int fps) {
+		return (int) Math.max(1, Math.round(nanos * (double) fps / 1e9));
 	}
 
 	/** Any thread. Ends it: how many pictures its film has, see again(). */
@@ -121,8 +132,7 @@ public final class Played {
 			if (i == 0) {
 				all.add(new LivePicture.Again(next, next, 0));
 			}
-			int parts = (int) Math.max(1, Math.round(
-					(next.nanos - before.nanos) * (double) fps / 1e9));
+			int parts = parts(next.nanos - before.nanos, fps);
 			for (int p = 1; p <= parts; ++p) {
 				all.add(new LivePicture.Again(before, next,
 						p / (float) parts));
