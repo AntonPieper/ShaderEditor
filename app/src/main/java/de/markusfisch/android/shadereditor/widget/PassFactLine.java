@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.widget;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -131,8 +132,11 @@ final class PassFactLine {
 		} else if (facts.same() != null) {
 			var same = facts.same();
 			var values = new StringBuilder();
+			// Not a list by commas where they are in the numbers.
+			String between = DecimalFormatSymbols.getInstance()
+					.getDecimalSeparator() == ',' ? "; " : ", ";
 			for (int i = 0; i < same.length; ++i) {
-				values.append(i > 0 ? ", " : "").append(number(same[i]));
+				values.append(i > 0 ? between : "").append(number(same[i]));
 			}
 			return words.everyPixel(values.toString());
 		}
@@ -292,21 +296,23 @@ final class PassFactLine {
 
 	/**
 	 * A value as it is read: whole numbers whole, else two decimals
-	 * under 10, one under 100 and none above; a real minus sign.
+	 * under 10, one under 100 and none above; a real minus sign. With the
+	 * phone's decimal sign, as the times and the memory beside it.
 	 */
 	@NonNull
 	static String number(float value) {
 		String text;
 		float size = Math.abs(value);
+		boolean zero = false;
 		if (value == Math.rint(value) && size < 1e6f) {
 			text = String.valueOf((long) size);
-		} else if (size < 10) {
-			text = String.format(Locale.ROOT, "%.2f", size);
-		} else if (size < 100) {
-			text = String.format(Locale.ROOT, "%.1f", size);
+			zero = size == 0;
 		} else {
-			text = String.format(Locale.ROOT, "%.0f", size);
+			String form = size < 10 ? "%.2f" : size < 100 ? "%.1f" : "%.0f";
+			text = String.format(Locale.getDefault(), form, size);
+			zero = size < 1 && String.format(Locale.ROOT, form, size)
+					.equals("0.00");
 		}
-		return value < 0 && !text.matches("[0.]*") ? MINUS + text : text;
+		return value < 0 && !zero ? MINUS + text : text;
 	}
 }

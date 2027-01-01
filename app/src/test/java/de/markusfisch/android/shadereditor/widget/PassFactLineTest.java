@@ -6,9 +6,12 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.Locale;
 
 import de.markusfisch.android.shadereditor.opengl.PassFacts;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -90,6 +93,20 @@ public class PassFactLineTest {
 			return drawn + ", up to " + size + " px";
 		}
 	};
+
+	private Locale was;
+
+	// Numbers are written as the phone writes them.
+	@Before
+	public void english() {
+		was = Locale.getDefault();
+		Locale.setDefault(Locale.US);
+	}
+
+	@After
+	public void back() {
+		Locale.setDefault(was);
+	}
 
 	// A pass that is black on purpose is told like any other.
 	@Test
@@ -260,6 +277,20 @@ public class PassFactLineTest {
 		assertEquals("0.00", PassFactLine.number(-.001f));
 	}
 
+	// The memory behind them has the phone's comma, so they have it too.
+	@Test
+	public void aDecimalCommaIsWrittenInAllNumbersOfTheLine() {
+		Locale.setDefault(Locale.GERMANY);
+		assertEquals("1,50", PassFactLine.number(1.5f));
+		assertEquals("\u221212,5", PassFactLine.number(-12.5f));
+		assertEquals("0,00", PassFactLine.number(-.001f));
+		// A list of such numbers is not one of commas.
+		var same = facts(new float[]{.5f, 0, 0, 1}, null, null, false,
+				67, 151);
+		assertEquals("every pixel 0,50; 0; 0; 1",
+				PassFactLine.second(same, WORDS));
+	}
+
 	private static PassFacts facts(float[] same, float[] low, float[] high,
 			boolean nonFinite, int width, int height) {
 		return new PassFacts(FILE, true, List.of(), width, height,
@@ -315,7 +346,7 @@ public class PassFactLineTest {
 	private static HostDirective.Draw draw(String mode, int vertices,
 			int copies) {
 		return new HostDirective.Draw(FILE, 2, HostDirective.Mode.valueOf(
-				mode.toUpperCase(java.util.Locale.ROOT)), vertices, copies,
+				mode.toUpperCase(Locale.ROOT)), vertices, copies,
 				HostDirective.Blend.ADD);
 	}
 }
