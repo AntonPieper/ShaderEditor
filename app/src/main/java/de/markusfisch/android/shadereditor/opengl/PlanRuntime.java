@@ -2320,6 +2320,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		lastFrames(sources);
 		var exact = new ArrayList<PassValues.Pass>();
 		PassInspector.Source found = null;
+		PassValues.Pass of = null;
 		for (int i = 0; i < sources.size(); ++i) {
 			var source = sources.get(i);
 			if (source.format.bits > 8) {
@@ -2327,19 +2328,25 @@ final class PlanRuntime implements ShaderSwap.Build {
 						running().outputName(source.file, source.location),
 						source.width, source.height);
 				exact.add(each);
-				found = pass == null || each.equals(pass) ? source : found;
+				// By its name: its size may be another than when it was asked.
+				if (pass == null || each.file().equals(pass.file()) &&
+						each.location() == pass.location()) {
+					found = source;
+					of = each;
+				}
 			}
 		}
 		if (pass == null && exact.size() > 1) {
 			return new PassValues(exact, null, null, null, null);
+		} else if (found == null) {
+			return PassValues.notRead(Said.Kind.FILE_CHANGED);
 		}
 		try {
-			var texels = found != null ? ShaderState.read(device,
-					found.texture, 0, found.format) : null;
+			var texels = ShaderState.read(device, found.texture, 0,
+					found.format);
 			return texels == null
 					? PassValues.notRead(Said.Kind.VALUES_NOT_READ)
-					: new PassValues(exact, pass != null ? pass : exact.get(0),
-							found.format, texels, null);
+					: new PassValues(exact, of, found.format, texels, null);
 		} catch (ArithmeticException | OutOfMemoryError e) {
 			// More bytes than an array has, or than there is room for.
 			return PassValues.notRead(Said.Kind.OUT_OF_MEMORY);

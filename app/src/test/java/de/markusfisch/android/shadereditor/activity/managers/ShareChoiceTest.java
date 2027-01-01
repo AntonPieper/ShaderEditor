@@ -556,6 +556,55 @@ public class ShareChoiceTest {
 	}
 
 	@Test
+	public void twoLongNamesFitTheStorage() throws IOException {
+		// Two names a phone takes, 65 letters of two bytes each, and the
+		// storage takes 255 bytes.
+		String name = "\u0436".repeat(65);
+		var folder = ProjectPath.of(name + ".frag");
+		write(folder, TEXT);
+		var pass = pass("\u0437".repeat(65) + ".frag", null);
+		values = numbers(List.of(pass), pass);
+		OpenProject project = file.getProject();
+		project.runThisFile(folder);
+		drawn = holds.picture(project, folder);
+		share.share(projects.libraryKey(), List.of(folder), name);
+		tap(choice(), 2);
+		String sent = sentValues();
+		assertTrue(sent, sent.getBytes(StandardCharsets.UTF_8).length <= 255);
+	}
+
+	@Test
+	public void twoPassesOfOneNameGoOutUnderTwo() throws IOException {
+		var passes = List.of(pass("a/sim.frag", null), pass("b/sim.frag", null));
+		var names = new ArrayList<String>();
+		for (int i = 0; i < 2; ++i) {
+			values = new PassValues(passes, null, null, null, null);
+			share.share(file, projects.libraryKey());
+			tap(choice(), 2);
+			tap(choice(), i);
+			names.add(sentValues());
+		}
+		assertFalse(names.toString(), names.get(0).equals(names.get(1)));
+	}
+
+	@Test
+	public void aPassIsNamedFromItsShadersFolderOn() throws IOException {
+		var main = ProjectPath.of("Two/main.frag");
+		write(main, TEXT);
+		values = new PassValues(List.of(pass("Two/main.frag", null),
+				pass("Two/a/sim.frag", null)), null, null, null, null);
+		OpenProject project = file.getProject();
+		project.runThisFile(main);
+		drawn = holds.picture(project, main);
+		share.share(projects.libraryKey(), List.of(main), "Two");
+		tap(choice(), 2);
+		assertEquals(List.of("main.frag\n2 × 1", "a/sim.frag\n2 × 1"),
+				rows(choice()));
+		tap(choice(), 1);
+		assertTrue(sentValues().endsWith("-a_sim.exr"));
+	}
+
+	@Test
 	public void ofSeveralItAsksWhichAlsoAfterATurn() throws IOException {
 		var passes = List.of(pass("main.frag", null), pass("sim.frag", "ink"));
 		values = new PassValues(passes, null, null, null, null);
@@ -603,6 +652,21 @@ public class ShareChoiceTest {
 			until("the sentence", () -> shownText(said));
 			assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
 		}
+	}
+
+	@Test
+	public void memoryThatEndsWhileItIsWrittenIsSaid() {
+		// A row of it is more than the test's memory.
+		var wide = new PassValues.Pass(ProjectPath.of("main.frag"), 0, null,
+				400000000, 1);
+		values = numbers(List.of(wide), wide);
+		share.share(file, projects.libraryKey());
+		tap(choice(), 2);
+		String said = activity.getString(R.string.not_shared,
+				Said.of(Said.Kind.OUT_OF_MEMORY).toString());
+		until("the sentence", () -> shownText(said));
+		behind();
+		assertEquals(0, shared().length);
 	}
 
 	private boolean shownText(String said) {

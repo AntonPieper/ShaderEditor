@@ -5,6 +5,7 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -86,7 +87,7 @@ public class PassValuesTest extends StateFixture {
 	public void eightBitsAreNotOffered() {
 		show(sim(""), 2);
 		assertFalse(rounded());
-		assertEquals(Said.of(Said.Kind.VALUES_NOT_READ),
+		assertEquals(Said.of(Said.Kind.FILE_CHANGED),
 				read(null).problem());
 	}
 
@@ -206,6 +207,32 @@ public class PassValuesTest extends StateFixture {
 				}
 			}
 		}
+	}
+
+	// The list was opened with a float pass; an edit that ran meanwhile made
+	// it rgba8. The phone reads floats, so it must not be blamed.
+	@Test
+	public void aFormatChangedMeanwhileIsNotTheDevicesFault() {
+		show(sim("#pragma se output format=rgba16f"), 2);
+		assertNull(read(null).problem());
+		control("#pragma se output format=rgba8");
+		frames(3);
+		assertNotEquals(Said.of(Said.Kind.VALUES_NOT_READ),
+				read(null).problem());
+	}
+
+	// The question which pass is open and the screen gets another size.
+	@Test
+	public void aPassOfAnotherSizeIsStillTheOneChosen() {
+		show(sim("#pragma se output format=rgba16f"), 2);
+		var pass = read(null).of();
+		engine.onSurfaceChanged(4, 8);
+		frames(2);
+		var values = read(pass);
+		assertNull(values.problem());
+		assertEquals(List.of(4, 8), List.of(values.of().width(),
+				values.of().height()));
+		assertEquals(4 * 8 * 8, values.texels().length);
 	}
 
 	// A file as the layout of OpenEXR says, without compression.

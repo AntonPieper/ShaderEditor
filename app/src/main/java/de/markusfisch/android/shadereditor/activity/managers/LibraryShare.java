@@ -694,6 +694,9 @@ final class LibraryShare {
 				written.tell(new Written(file, null));
 			} catch (IOException e) {
 				written.tell(new Written(null, StoreProblem.said(e)));
+			} catch (OutOfMemoryError e) {
+				written.tell(new Written(null,
+						Said.of(Said.Kind.OUT_OF_MEMORY)));
 			}
 		});
 		return written;
@@ -780,26 +783,37 @@ final class LibraryShare {
 			} else if (answers) {
 				long time = System.currentTimeMillis();
 				send(write(Sharing.file(new File(activity.getCacheDir(),
-						FOLDER), fileName(of.name(), values.of()), time), time,
+						FOLDER), fileName(of, values.of()), time), time,
 						() -> values::write), navigation::shareValues);
 			}
 		});
 	}
 
-	// A shader of one file is not named twice.
+	// The path of pass from the shader's folder on.
 	@NonNull
-	private static String fileName(@NonNull String shader,
+	private static String called(@NonNull Choice of,
 			@NonNull PassValues.Pass pass) {
-		String name = Naming.stem(pass.file().getFileName(), "Shader");
-		return (name.equals(shader) ? shader : shader + "-" + name) +
-				(pass.output() != null ? "-" + pass.output() : "") + ".exr";
+		String folder = ProjectPath.of(of.entry()).getFolder() + "/";
+		String path = pass.file().toString();
+		return path.startsWith(folder) ? path.substring(folder.length())
+				: path;
+	}
+
+	// A shader of one file is not named twice. Cut to what the storage takes.
+	@NonNull
+	private static String fileName(@NonNull Choice of,
+			@NonNull PassValues.Pass pass) {
+		String name = Naming.stem(called(of, pass), "Shader");
+		return Naming.stem((name.equals(of.name()) ? name
+				: of.name() + "-" + name) + (pass.output() != null
+				? "-" + pass.output() : ""), "Shader") + ".exr";
 	}
 
 	private void choosePass(@NonNull Choice of,
 			@NonNull List<PassValues.Pass> passes, @NonNull Runnable discard) {
 		List<CharSequence> rows = new ArrayList<>();
 		for (PassValues.Pass pass : passes) {
-			rows.add(row(pass.file() + (pass.output() != null
+			rows.add(row(called(of, pass) + (pass.output() != null
 							? " \u00b7 " + pass.output() : ""),
 					activity.getString(R.string.passes_size, pass.width(),
 							pass.height())));

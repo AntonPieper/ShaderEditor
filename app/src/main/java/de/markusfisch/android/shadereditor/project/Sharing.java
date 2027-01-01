@@ -592,11 +592,16 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			throws IOException {
 		sweep(file.getParentFile().getParentFile(), time);
 		file.getParentFile().mkdirs();
-		try (OutputStream out = new FileOutputStream(file)) {
+		File making = new File(file.getParentFile(), Process.myPid() + MAKING);
+		try (OutputStream out = new FileOutputStream(making)) {
 			content.write(out);
-		} catch (IOException e) {
+		} catch (IOException | OutOfMemoryError e) {
 			discard(file);
 			throw e;
+		}
+		if (!making.renameTo(file)) {
+			discard(file);
+			throw new IOException(file.getName());
 		}
 	}
 
