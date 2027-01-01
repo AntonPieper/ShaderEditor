@@ -223,6 +223,43 @@ public class LibrarySheetTurnTest {
 		assertTrue(sheet() == null || !sheet().isShowing());
 	}
 
+	// The newest file, which follows a gone one, is looked for on a thread
+	// of its own: what is asked for meanwhile stays.
+	@Test
+	public void theNewestNeverReplacesAFileAskedForMeanwhile()
+			throws Exception {
+		write("other.frag", CODE);
+		// Not the newest.
+		assertTrue(new File(folder, "other.frag").setLastModified(1000));
+		String key = files().key();
+		Bundle state = leave();
+		assertTrue(new File(folder, "main.frag").delete());
+		// Held, so that nothing is looked for before its thread is.
+		hold();
+		again(state);
+		CountDownLatch looking = new CountDownLatch(1);
+		ExecutorService newest = field(library(), "newest");
+		newest.execute(() -> {
+			try {
+				looking.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+		});
+		letGo();
+		work();
+		// Asked for, and not read yet when the newest is found.
+		hold();
+		files().open(key, path("other.frag"), false);
+		looking.countDown();
+		newest.submit(() -> {
+		}).get();
+		idle();
+		letGo();
+		work();
+		assertEquals(path("other.frag"), files().file().getPath());
+	}
+
 	// A Move tapped on a sheet that was then refused must not run once the
 	// functions are there again.
 	@Test
