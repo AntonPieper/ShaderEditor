@@ -860,6 +860,8 @@ public class MainActivity extends AppCompatActivity {
 								: ProjectDiagnostic.firstToTell(infoLog,
 										shownWarnings,
 										warning -> WeatherOffer.isOf(warning) ||
+												warning.isQuiet(getResources()
+														.getBoolean(R.bool.project_mode)) ||
 												editorFragment
 														.showsErrorMessage(warning));
 						if (tell != null) {

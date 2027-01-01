@@ -1171,7 +1171,7 @@ public final class ProjectFileManager {
 		if (shown == null || build == null) {
 			return;
 		}
-		shown.getProject().unsetGlobals(build,
+		shown.getProject().readWarnings(build,
 				activity.getString(R.string.unset_global), found -> {
 					if (file != null &&
 							file.getProject() == shown.getProject()) {

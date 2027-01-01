@@ -59,7 +59,9 @@ can see that they have a common origin and about how many sharings lie between.
 Debug builds have Git. A token or a password you sign in with over HTTPS
 stays on the device, encrypted with a key of Android's key store and left
 out of backups. It is sent only to the host you gave it for, to clone,
-pull and push. Settings, Git sign-ins, shows what is kept and removes it.
+pull and push. Over SSH the app signs in with a key made on the device, whose
+private half never leaves Android's key store; a host gets the public half.
+Settings, Git sign-ins, shows what is kept and removes it.
 
 If you have any questions or suggestions about my Privacy Policy, do not
 hesitate to contact me.

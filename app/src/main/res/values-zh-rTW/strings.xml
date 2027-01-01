@@ -836,6 +836,7 @@
 	<string name="fix_insert_semicolon">插入 \';\'</string>
 	<string name="fix_convert_shadertoy">從 Shadertoy 轉換</string>
 	<string name="fix_add_precision">新增 precision</string>
+	<string name="fix_add_precision_int">新增 precision highp int</string>
 	<string name="file_not_in_folder">不在此資料夾中</string>
 	<string name="rename_also">同時修改 %1$s</string>
 	<string name="rename_undone">已改回 %1$s</string>
@@ -1070,7 +1071,6 @@
 	<string name="nav_delete_changed">已變更，將依現狀刪除，連同寫入的內容：%s</string>
 	<string name="conflict_others">已儲存的檔案已變更，此處有未儲存的文字：%s</string>
 	<string name="nav_changed_outside">已變更</string>
-	<string name="find_or_go_to">尋找或前往行</string>
 	<string name="find">尋找</string>
 	<string name="find_hint">尋找</string>
 	<string name="find_close">關閉尋找</string>
@@ -1087,6 +1087,9 @@
 	<string name="go_to">前往</string>
 	<string name="go_to_hint">名稱或行號</string>
 	<string name="go_to_line_row">第 %1$d 行</string>
+	<string name="go_to_functions">函式</string>
+	<string name="go_to_values">值</string>
+	<string name="go_to_types">型別</string>
 	<string name="back_to_line">第 %1$d 行</string>
 	<string name="a11y_back_to_line">返回第 %1$d 行</string>
 	<string name="a11y_landed">第 %1$d 行：%2$s</string>
@@ -1784,7 +1787,7 @@
 	<string name="said_toy_no_channel">%1$s 的一個輸入沒有指定 0 到 3 的通道，已略去。</string>
 	<string name="said_toy_cubemap_tab">%1$s 分頁繪製立方體貼圖，應用程式無法做到。程式碼保存在 %2$s 中，不會執行。</string>
 	<string name="said_toy_volume_tab">%1$s 分頁繪製三維紋理，應用程式無法做到。程式碼保存在 %2$s 中，不會執行。</string>
-	<string name="said_toy_sound_tab">%1$s 分頁產生聲音，應用程式不支援。程式碼保存在 %2$s 中，不會執行。</string>
+	<string name="said_toy_sound_tab">%1$s 分頁產生聲音，匯入時不會帶過來。程式碼保存在 %2$s 中，不會執行。</string>
 	<string name="said_toy_other_tab">匯入功能不認識分頁 %1$s 的類型。程式碼保存在 %2$s 中，不會執行。</string>
 	<string name="said_toy_own_main">%1$s 自己定義了 main，因此保持原樣，沒有 ShaderToy 的輸入。</string>
 	<string name="said_toy_texture">%1$s 原本讀取 ShaderToy 的紋理%2$s，它不屬於著色器。在你附加圖片之前讀到黑色；方法見檔案。</string>
@@ -1793,8 +1796,8 @@
 	<string name="said_toy_volume">%1$s 原本讀取 ShaderToy 的三維紋理%2$s，應用程式無法載入。讀到黑色。</string>
 	<string name="said_toy_keyboard">%1$s 原本讀取鍵盤，應用程式中沒有。讀到黑色：沒有任何鍵按下。</string>
 	<string name="said_toy_webcam">%1$s 原本讀取網路攝影機，匯入時不會接上應用程式的相機。讀到黑色。</string>
-	<string name="said_toy_mic">%1$s 原本讀取麥克風，應用程式不會把它轉成影像。讀到黑色。</string>
-	<string name="said_toy_music">%1$s 原本讀取音樂%2$s，應用程式不會把它轉成影像。讀到黑色。</string>
+	<string name="said_toy_mic">%1$s 原本讀取麥克風。匯入時不會接上應用程式自己的麥克風。讀到黑色。</string>
+	<string name="said_toy_music">%1$s 原本讀取音樂%2$s，它不屬於著色器。讀到黑色。</string>
 	<string name="said_toy_video">%1$s 原本讀取影片%2$s，應用程式不播放它。讀到黑色。</string>
 	<string name="said_toy_buffer">%1$s 原本讀取一個緩衝區，這個著色器沒有它。讀到黑色。</string>
 	<string name="said_toy_kind">%1$s 原本讀取類型為 \"%2$s\" 的內容，匯入功能不認識。讀到黑色。</string>
@@ -1809,6 +1812,8 @@
 	<string name="said_no_compute">本應用程式不支援計算著色器、image 變數和儲存緩衝區</string>
 	<string name="said_no_multisample">本應用程式不支援多重取樣紋理</string>
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s 不是數字；週期為 3 秒</string>
+	<string name="said_long_highp">%1$s 會超過 32767；不寫 highp 時它在手機上可能只有 16 位元並回繞；請宣告為 uniform highp int %1$s;</string>
+	<string name="said_narrow_highp">%1$s 在此處需要超過 16 位元；不寫 highp 時它在手機上可能只有 16 位元；請用 highp 宣告</string>
 	<string name="said_frame_highp">frame 計算此通道的執行次數，每影格 %1$s 次；不寫 highp 時它可能只有 16 位元，%2$s 秒後回繞；請宣告為 uniform highp int frame;</string>
 	<string name="said_whole_backbuffer">此通道繪製整數，請寫：uniform highp usampler2D backbuffer;</string>
 	<string name="said_plain_backbuffer">此通道不繪製整數，請寫：uniform sampler2D backbuffer;</string>

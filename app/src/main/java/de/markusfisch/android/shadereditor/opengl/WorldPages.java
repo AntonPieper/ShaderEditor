@@ -386,9 +386,9 @@ final class WorldPages {
 				for (var part : parts) {
 					find(part, found);
 				}
-				// Who only reads has a copy of one window, though its pages
-				// may show more.
-				if (found.unread || keep != null && keep.isReadOnly()) {
+				// A wallpaper, and who only reads, has a copy of one window,
+				// though its pages may show more.
+				if (found.unread || keep != null && !keep.looks()) {
 					found.refused = true;
 				} else if (!found.whole && keep != null) {
 					found.refused = found.noRoom = !keep.hasRoom();

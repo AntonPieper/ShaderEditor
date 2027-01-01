@@ -3306,17 +3306,17 @@ public final class OpenProject {
 	/**
 	 * Tell done the warnings for the globals that what runs reads and
 	 * nothing gives a value, worded by sentence, which takes a name and a
-	 * zero. Read on the worker from the trees of build, to be asked once its
+	 * zero, and where whole numbers may have too few bits. Read on the worker from the trees of build, to be asked once its
 	 * picture is there. Nothing is told, and the reading ends between two
 	 * programs, once the texts or what runs moved on.
 	 */
-	public void unsetGlobals(Build build, String sentence,
+	public void readWarnings(Build build, String sentence,
 			Callback<List<ProjectDiagnostic>> done) {
 		Wanted wanted = () -> build.generation == generation;
 		worker.execute(orElse(() -> {
 			List<ProjectDiagnostic> found = wanted.wanted() && trees != null &&
 					treesAt == build.generation
-					? trees.unsetGlobals(sentence, wanted) : null;
+					? trees.warnings(sentence, wanted) : null;
 			if (found != null) {
 				main.execute(() -> {
 					if (wanted.wanted()) {

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.git;
 
 import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
 
 import androidx.annotation.RequiresApi;
@@ -13,24 +14,23 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
+import java.security.KeyStoreException;
 import java.security.PrivateKey;
 import java.security.Signature;
-import java.security.UnrecoverableKeyException;
 import java.security.cert.Certificate;
 import java.security.spec.ECGenParameterSpec;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
-import java.util.List;
 
 /**
- * This phone's key for one repository. The private half never leaves
+ * This phone's one key for every host. The private half never leaves
  * Android's key store, which only signs with it; it goes with the app.
  */
 @RequiresApi(26)
 final class PhoneKey implements Identity {
 	private static final String STORE = "AndroidKeyStore";
+	static final String ALIAS = "ssh key";
 	private static final String CURVE = "nistp256";
 	private static final String TYPE = "ecdsa-sha2-" + CURVE;
 	// An uncompressed point of the curve, which ends its encoded key.
@@ -38,6 +38,8 @@ final class PhoneKey implements Identity {
 
 	/** Whether it was made just now, so that nobody can know it yet. */
 	final boolean fresh;
+	/** The key store did not sign when the host asked for it. */
+	volatile boolean failed;
 	private final PrivateKey secret;
 	private final byte[] blob;
 
@@ -49,55 +51,82 @@ final class PhoneKey implements Identity {
 				encoded.length - POINT, encoded.length));
 	}
 
-	/** The key of repository, made where there is none (any more). */
-	static synchronized PhoneKey of(String repository)
+	/** The key, made where there is none (any more). */
+	static synchronized PhoneKey of()
 			throws GeneralSecurityException, IOException {
-		String alias = "git " + repository;
-		KeyStore store = KeyStore.getInstance(STORE);
-		store.load(null);
-		PrivateKey secret = null;
+		KeyStore store = store();
 		try {
-			secret = (PrivateKey) store.getKey(alias, null);
-		} catch (UnrecoverableKeyException e) {
-			// Lost with what protected it: a new one takes its place.
-		}
-		boolean fresh = secret == null;
-		if (fresh) {
-			KeyPairGenerator maker = KeyPairGenerator.getInstance(
-					KeyProperties.KEY_ALGORITHM_EC, STORE);
-			maker.initialize(new KeyGenParameterSpec.Builder(alias,
-					KeyProperties.PURPOSE_SIGN)
-					.setAlgorithmParameterSpec(
-							new ECGenParameterSpec("secp256r1"))
-					.setDigests(KeyProperties.DIGEST_SHA256)
-					.build());
-			secret = maker.generateKeyPair().getPrivate();
-		}
-		return new PhoneKey(secret, store.getCertificate(alias), fresh);
-	}
-
-	/** The repositories this device has a key for, from A to Z. */
-	static List<String> repositories()
-			throws GeneralSecurityException, IOException {
-		KeyStore store = KeyStore.getInstance(STORE);
-		store.load(null);
-		List<String> repositories = new ArrayList<>();
-		for (String alias : Collections.list(store.aliases())) {
-			// The key of the sign-ins starts alike.
-			if (alias.startsWith("git ") && !alias.equals(Logins.ALIAS)) {
-				repositories.add(alias.substring("git ".length()));
+			PhoneKey key = in(store);
+			if (key != null) {
+				key.sign(new byte[0]);
+				return key;
+			}
+		} catch (GeneralSecurityException | RuntimeException e) {
+			Throwable gone = e;
+			while (gone != null &&
+					!(gone instanceof KeyPermanentlyInvalidatedException)) {
+				gone = gone.getCause();
+			}
+			if (gone == null) {
+				// It may pass, and another key is known to no host.
+				throw e;
 			}
 		}
-		Collections.sort(repositories);
-		return repositories;
+		KeyPairGenerator maker = KeyPairGenerator.getInstance(
+				KeyProperties.KEY_ALGORITHM_EC, STORE);
+		maker.initialize(new KeyGenParameterSpec.Builder(ALIAS,
+				KeyProperties.PURPOSE_SIGN)
+				.setAlgorithmParameterSpec(
+						new ECGenParameterSpec("secp256r1"))
+				.setDigests(KeyProperties.DIGEST_SHA256)
+				.build());
+		PrivateKey secret = maker.generateKeyPair().getPrivate();
+		// Before there was one for all, each repository had its own.
+		for (String alias : Collections.list(store.aliases())) {
+			if (alias.startsWith("git ") && !alias.equals(Logins.ALIAS)) {
+				try {
+					store.deleteEntry(alias);
+				} catch (KeyStoreException e) {
+					// Nobody uses it any more.
+				}
+			}
+		}
+		return new PhoneKey(secret, store.getCertificate(ALIAS), true);
 	}
 
-	/** Delete the key of repository; another is made when one is needed. */
-	static synchronized void delete(String repository)
+	/** The key if there is one, else null. */
+	static synchronized PhoneKey kept()
+			throws GeneralSecurityException, IOException {
+		return in(store());
+	}
+
+	/** Delete the key; another is made when one is needed. */
+	static synchronized void delete()
+			throws GeneralSecurityException, IOException {
+		store().deleteEntry(ALIAS);
+	}
+
+	private static KeyStore store()
 			throws GeneralSecurityException, IOException {
 		KeyStore store = KeyStore.getInstance(STORE);
 		store.load(null);
-		store.deleteEntry("git " + repository);
+		return store;
+	}
+
+	private static PhoneKey in(KeyStore store)
+			throws GeneralSecurityException {
+		PrivateKey secret = (PrivateKey) store.getKey(ALIAS, null);
+		Certificate open = store.getCertificate(ALIAS);
+		if (secret != null && open == null) {
+			throw new KeyStoreException("no certificate");
+		}
+		return secret != null ? new PhoneKey(secret, open, false) : null;
+	}
+
+	/** As the hosts show it beside the key. */
+	String fingerprint() {
+		return HostKeys.fingerprintOf(
+				Base64.getEncoder().encodeToString(blob));
 	}
 
 	/** The public half, as a forge takes it. */
@@ -114,19 +143,24 @@ final class PhoneKey implements Identity {
 	@Override
 	public byte[] getSignature(byte[] data) {
 		try {
-			Signature signer = Signature.getInstance("SHA256withECDSA");
-			signer.initSign(secret);
-			signer.update(data);
 			// Two numbers, each with one byte for its length, after four of
 			// ASN.1: ssh writes the same numbers with a longer length.
-			byte[] der = signer.sign();
+			byte[] der = sign(data);
 			int second = 4 + der[3];
 			return strings(ascii(TYPE), strings(
 					Arrays.copyOfRange(der, 4, second),
 					Arrays.copyOfRange(der, second + 2, der.length)));
-		} catch (GeneralSecurityException e) {
+		} catch (GeneralSecurityException | RuntimeException e) {
+			failed = true;
 			throw new IllegalStateException(e);
 		}
+	}
+
+	private byte[] sign(byte[] data) throws GeneralSecurityException {
+		Signature signer = Signature.getInstance("SHA256withECDSA");
+		signer.initSign(secret);
+		signer.update(data);
+		return signer.sign();
 	}
 
 	// Each with its length before it, as ssh writes them.

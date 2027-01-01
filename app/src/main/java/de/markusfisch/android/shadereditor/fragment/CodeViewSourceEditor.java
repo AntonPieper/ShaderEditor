@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.fragment;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.os.SystemClock;
 
@@ -853,10 +854,14 @@ final class CodeViewSourceEditor {
 		}
 		Text text = document.text();
 		String file = links != null ? links.file().toString() : "";
-		goTo = new GoToSheet(view.getContext(), GoToSheet.outline(
-				view.getAnalysis().knowledge(), text, scope,
-				file.substring(0, file.lastIndexOf('/') + 1)), text,
-				ShaderEditorApp.preferences.getFont(),
+		String folder = file.substring(0, file.lastIndexOf('/') + 1);
+		Context context = view.getContext();
+		goTo = new GoToSheet(context, GoToSheet.outline(
+				view.getAnalysis().knowledge(), text, scope, folder,
+				context.getString(R.string.go_to_functions),
+				context.getString(R.string.go_to_values),
+				context.getString(R.string.go_to_types)),
+				folder, text, ShaderEditorApp.preferences.getFont(),
 				row -> jump(row.file(), row.line() + 1));
 		goTo.show();
 	}

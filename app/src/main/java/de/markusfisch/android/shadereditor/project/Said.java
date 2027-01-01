@@ -469,8 +469,8 @@ public record Said(Kind kind, List<Object> values) {
 				"code is kept in %2$s and is not run."),
 		TOY_VOLUME_TAB("The %1$s tab draws a volume texture, which the app cannot do. " +
 				"Its code is kept in %2$s and is not run."),
-		TOY_SOUND_TAB("The %1$s tab makes sound, which the app does not do. Its code " +
-				"is kept in %2$s and is not run."),
+		TOY_SOUND_TAB("The %1$s tab makes sound, which the import does not carry over. " +
+				"Its code is kept in %2$s and is not run."),
 		TOY_OTHER_TAB("The tab %1$s is of a kind the import does not know. Its code " +
 				"is kept in %2$s and is not run."),
 		TOY_OWN_MAIN("%1$s defines main itself, so it was kept as it is, without " +
@@ -489,10 +489,10 @@ public record Said(Kind kind, List<Object> values) {
 				"black: no key is down."),
 		TOY_WEBCAM("%1$s read the webcam, which the import does not attach the " +
 				"app's camera to. It reads black."),
-		TOY_MIC("%1$s read the microphone, which the app does not turn into a " +
-				"picture. It reads black."),
-		TOY_MUSIC("%1$s read music%2$s, which the app does not turn into a " +
-				"picture. It reads black."),
+		TOY_MIC("%1$s read the microphone. The import does not connect the app's " +
+				"own. It reads black."),
+		TOY_MUSIC("%1$s read music%2$s, which is not part of the shader. It reads " +
+				"black."),
 		TOY_VIDEO("%1$s read a video%2$s, which the app does not play. It reads " +
 				"black."),
 		TOY_BUFFER("%1$s read a buffer, which this shader does not have. It reads " +
@@ -520,6 +520,13 @@ public record Said(Kind kind, List<Object> values) {
 		NO_MULTISAMPLE("The app has no multisample textures"),
 		FTIME_NOT_NUMBER("FTIME_PERIOD %1$s is not a number; the period is 3 " +
 				"seconds"),
+		// These four have as their last value the file that a line at its
+		// top cures, empty where the text itself says mediump or leaves the
+		// line no place.
+		LONG_HIGHP("%1$s passes 32767, and without highp it may be 16 bits " +
+				"on a phone and wrap; declare it uniform highp int %1$s;"),
+		NARROW_HIGHP("%1$s needs more than 16 bits here, and without highp " +
+				"it may have only 16 on a phone; declare it highp"),
 		FRAME_HIGHP("frame counts the runs of this pass, %1$s in each frame, " +
 				"and without highp it may be 16 bits and wrap after %2$s " +
 				"seconds; declare it uniform highp int frame;"),
@@ -1431,6 +1438,24 @@ public record Said(Kind kind, List<Object> values) {
 	@Override
 	public String toString() {
 		return english();
+	}
+
+	/**
+	 * The path of the file whose top "precision highp int;" cures this, or
+	 * null where it is of something else or cured otherwise.
+	 */
+	public String highpFile() {
+		String file = lacksHighp()
+				? String.valueOf(values.get(values.size() - 1)) : "";
+		return file.isEmpty() ? null : file;
+	}
+
+	/** Whether this is of a whole number that may have only 16 bits. */
+	public boolean lacksHighp() {
+		return switch (kind) {
+			case LONG_HIGHP, NARROW_HIGHP, FRAME_HIGHP, WORLD_HIGHP -> true;
+			default -> false;
+		};
 	}
 
 	/** Whether this sentence of a manifest names its own next step. */

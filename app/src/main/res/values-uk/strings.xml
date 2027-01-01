@@ -918,6 +918,7 @@
 	<string name="fix_insert_semicolon">Вставити \';\'</string>
 	<string name="fix_convert_shadertoy">Перетворити з Shadertoy</string>
 	<string name="fix_add_precision">Додати precision</string>
+	<string name="fix_add_precision_int">Додати precision highp int</string>
 	<string name="file_not_in_folder">Не в цій папці</string>
 	<string name="rename_also">Змінити також: %1$s</string>
 	<string name="rename_undone">Повернуто назву %1$s</string>
@@ -1173,7 +1174,6 @@
 	<string name="nav_delete_changed">Змінені й видаляються в теперішньому вигляді, з усім, що там записано: %s</string>
 	<string name="conflict_others">Збережений файл змінено, а тут є незбережений текст: %s</string>
 	<string name="nav_changed_outside">змінено</string>
-	<string name="find_or_go_to">Знайти або до рядка</string>
 	<string name="find">Знайти</string>
 	<string name="find_hint">Знайти</string>
 	<string name="find_close">Закрити пошук</string>
@@ -1190,6 +1190,9 @@
 	<string name="go_to">Перейти</string>
 	<string name="go_to_hint">Назва або рядок</string>
 	<string name="go_to_line_row">Рядок %1$d</string>
+	<string name="go_to_functions">Функції</string>
+	<string name="go_to_values">Значення</string>
+	<string name="go_to_types">Типи</string>
 	<string name="back_to_line">Ряд. %1$d</string>
 	<string name="a11y_back_to_line">Назад до рядка %1$d</string>
 	<string name="a11y_landed">Рядок %1$d: %2$s</string>
@@ -1929,7 +1932,7 @@
 	<string name="said_toy_no_channel">У %1$s є вхід без каналу від 0 до 3, його пропущено.</string>
 	<string name="said_toy_cubemap_tab">Вкладка %1$s малює кубічну карту, застосунок цього не вміє. Код збережено в %2$s і не виконується.</string>
 	<string name="said_toy_volume_tab">Вкладка %1$s малює об’ємну текстуру, застосунок цього не вміє. Код збережено в %2$s і не виконується.</string>
-	<string name="said_toy_sound_tab">Вкладка %1$s створює звук, застосунок цього не робить. Код збережено в %2$s і не виконується.</string>
+	<string name="said_toy_sound_tab">Вкладка %1$s створює звук, імпорт його не переносить. Код збережено в %2$s і не виконується.</string>
 	<string name="said_toy_other_tab">Вкладка %1$s невідомого імпорту типу. Код збережено в %2$s і не виконується.</string>
 	<string name="said_toy_own_main">У %1$s є власний main, тому його залишено як є, без входів ShaderToy.</string>
 	<string name="said_toy_texture">%1$s читав текстуру ShaderToy%2$s, якої немає в шейдері. Читається чорний, доки ви не прикріпите зображення; як — сказано у файлі.</string>
@@ -1938,8 +1941,8 @@
 	<string name="said_toy_volume">%1$s читав об’ємну текстуру ShaderToy%2$s, застосунок не може її завантажити. Читається чорний.</string>
 	<string name="said_toy_keyboard">%1$s читав клавіатуру, якої в застосунку немає. Читається чорний: жодна клавіша не натиснута.</string>
 	<string name="said_toy_webcam">%1$s читав вебкамеру; камеру застосунку імпорт до нього не під’єднує. Читається чорний.</string>
-	<string name="said_toy_mic">%1$s читав мікрофон, застосунок не перетворює його на зображення. Читається чорний.</string>
-	<string name="said_toy_music">%1$s читав музику%2$s, застосунок не перетворює її на зображення. Читається чорний.</string>
+	<string name="said_toy_mic">%1$s читав мікрофон. Мікрофон застосунку імпорт не під’єднує. Читається чорний.</string>
+	<string name="said_toy_music">%1$s читав музику%2$s, якої немає в шейдері. Читається чорний.</string>
 	<string name="said_toy_video">%1$s читав відео%2$s, застосунок його не відтворює. Читається чорний.</string>
 	<string name="said_toy_buffer">%1$s читав буфер, якого в цьому шейдері немає. Читається чорний.</string>
 	<string name="said_toy_kind">%1$s читав щось типу \"%2$s\", імпорту він невідомий. Читається чорний.</string>
@@ -1954,6 +1957,8 @@
 	<string name="said_no_compute">У застосунку немає обчислювальних шейдерів, image-змінних і буферів зберігання</string>
 	<string name="said_no_multisample">У застосунку немає мультисемпл-текстур</string>
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s не число; період становить 3 секунди</string>
+	<string name="said_long_highp">%1$s перевищує 32767 і без highp може бути на телефоні 16-бітним і переповнитися; оголосіть uniform highp int %1$s;</string>
+	<string name="said_narrow_highp">%1$s тут потребує понад 16 біт, а без highp на телефоні їх може бути лише 16; оголосіть із highp</string>
 	<string name="said_frame_highp">frame рахує запуски цього проходу, по %1$s у кожному кадрі, і без highp може бути 16-бітним і переповнитися через %2$s с; оголосіть uniform highp int frame;</string>
 	<string name="said_whole_backbuffer">Цей прохід малює цілі числа, напишіть: uniform highp usampler2D backbuffer;</string>
 	<string name="said_plain_backbuffer">Цей прохід не малює цілі числа, напишіть: uniform sampler2D backbuffer;</string>

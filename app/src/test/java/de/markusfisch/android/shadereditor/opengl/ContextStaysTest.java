@@ -36,7 +36,7 @@ public class ContextStaysTest extends StateFixture {
 
 	private void showClock(int frames) {
 		show(prepare("main.frag", lines("uniform float time;",
-				"uniform int frame;", CLOCK)), frames);
+				"uniform highp int frame;", CLOCK)), frames);
 	}
 
 	@Test

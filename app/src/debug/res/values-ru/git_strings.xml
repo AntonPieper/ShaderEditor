@@ -24,11 +24,14 @@
 	<string name="git_no_repository_key">На %s по этому адресу нет репозитория для этого ключа</string>
 	<string name="git_use_key">Использовать ключ</string>
 	<string name="git_key_title">Ключ SSH</string>
-	<string name="git_key_add">Добавьте этот ключ в репозиторий %1$s на %2$s как ключ развёртывания (deploy key). Другие репозитории он не открывает.</string>
-	<string name="git_key_write">Чтобы выполнять и Push, разрешите ему там запись.</string>
-	<string name="git_key_write_now">Если позже понадобится Push, отметьте доступ на запись сейчас: потом GitHub не сможет его изменить.</string>
-	<string name="git_key_spoken">Ключ этого телефона для репозитория %s</string>
+	<string name="git_key_add">Добавьте этот ключ один раз в свой аккаунт на %s. После этого приложение сможет читать и изменять там все ваши репозитории.</string>
+	<string name="git_key_add_server">Добавьте этот ключ один раз в свой аккаунт на %s, а на собственном сервере — в файл ~/.ssh/authorized_keys. После этого приложение сможет там всё, что разрешено этому аккаунту.</string>
+	<string name="git_key_spoken">Ключ этого устройства</string>
+	<string name="git_key_device">Это устройство</string>
+	<string name="git_key_store_silent">Хранилище ключей Android не отвечает</string>
+	<string name="git_key_store_retry">Хранилище ключей Android не отвечает. Попробуйте ещё раз; если это не пройдёт, удалите ключ SSH в настройках, «Входы в Git»</string>
 	<string name="git_key_unknown">%s не знает этот ключ</string>
+	<string name="git_key_replaced">Показанный ранее ключ удалён. Скопируйте и добавьте этот</string>
 	<string name="git_key_copy">Копировать ключ</string>
 	<string name="git_key_copied">Скопировано</string>
 	<string name="git_key_open">Открыть страницу на %s</string>
@@ -113,9 +116,6 @@
 	<string name="git_behind">на %s есть более новые коммиты</string>
 	<string name="git_parted">новые коммиты есть и на %s, и на этом телефоне. Ваши коммиты остаются здесь.</string>
 	<string name="git_pushed_branch">Отправлено: %s</string>
-	<string name="git_key_write_push">Для Push ему нужен доступ на запись: разрешите его там.</string>
-	<string name="git_key_read_only">%s не разрешает Push с этим ключом</string>
-	<string name="git_key_write_again">Ключу нужен доступ на запись. Если он добавлен там без него, удалите его и добавьте снова.</string>
 	<plurals name="git_pushed">
 		<item quantity="one">Отправлен %d коммит</item>
 		<item quantity="few">Отправлено %d коммита</item>
@@ -263,7 +263,6 @@
 	<string name="git_none_at_address">по этому адресу нет репозитория</string>
 	<string name="git_sign_ins">Входы в Git</string>
 	<string name="git_signed_in_to">Выполнен вход</string>
-	<string name="git_keys_heading">SSH-ключи этого устройства</string>
 	<string name="git_hosts_heading">Известные SSH-хосты</string>
 	<string name="git_token_of">Токен от %s</string>
 	<string name="git_password_of">%s, пароль или токен</string>
@@ -273,7 +272,7 @@
 	<string name="git_sign_out_token">Токен будет удалён с этого устройства. На %s он действует, пока вы не удалите его и там.\n\nВаши репозитории останутся здесь.</string>
 	<string name="git_sign_out_password">Пароль или токен будет удалён с этого устройства. На %s он действует, пока вы не измените или не удалите его там.\n\nВаши репозитории останутся здесь.</string>
 	<string name="git_delete_key_title">Удалить ключ?</string>
-	<string name="git_delete_key_message">Ключ для %1$s будет удалён с этого устройства. На %2$s он остаётся добавленным, пока вы не уберёте его там. Для pull и push тогда нужен новый ключ.\n\nВаши репозитории останутся здесь.</string>
+	<string name="git_delete_key_message">После этого для клонирования, Pull и Push по SSH понадобится новый ключ, который нужно добавить на каждом хосте.\n\nСтарый ключ вы удаляете там сами. Ваши репозитории останутся здесь.</string>
 	<string name="git_sign_ins_none">Пока ничего не сохранено.</string>
 	<string name="git_branches">Ветки</string>
 	<string name="git_branch_new_more">Новая ветка…</string>
