@@ -128,8 +128,8 @@ public class SharedZipModelTest {
 		if (random.nextInt(8) == 0) {
 			if (text.more != null && random.nextBoolean()) {
 				// With all it was before.
+				text.had.add(text.more);
 				text.deleted.addAll(text.had);
-				text.deleted.add(text.more);
 				text.more = null;
 			} else {
 				text.had.add(text.more);
@@ -278,6 +278,10 @@ public class SharedZipModelTest {
 			}
 		} else {
 			merged.more = more(update, mine);
+			if (loses && merged.more == null) {
+				// Counted: from here on the folder is one without it.
+				merged.deleted.add(mine.more);
+			}
 			List<String> result = List.of(new String(update.merged().files()
 					.get("main.frag"), StandardCharsets.UTF_8).split("\n"));
 			merged.lines.clear();
