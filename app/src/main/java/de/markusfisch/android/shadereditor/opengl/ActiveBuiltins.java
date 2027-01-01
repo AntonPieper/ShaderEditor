@@ -5,9 +5,11 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -210,7 +212,13 @@ final class ActiveBuiltins {
 		sources.lacking = false;
 		sources.takeBack(Said.Kind.NO_SENSOR);
 		var passes = build.passes();
+		var weather = sources.get(WeatherSource.KEY);
 		for (int i = 0; i < passes.size(); ++i) {
+			var line = passes.get(i).weatherLine;
+			if (weather != null && line != null && build.draws(i)) {
+				weather.sayAt(line);
+				weather = null;
+			}
 			for (var ask : passes.get(i).asks) {
 				// Of a camera its own source says what is wrong.
 				var sensor = ask.isTouches() || !build.draws(i) ||
@@ -234,6 +242,28 @@ final class ActiveBuiltins {
 		if (sources.lacking) {
 			sayLacking(build);
 		}
+	}
+
+	// The uniforms of the weather that the passes of build read, by their
+	// names, and those its sound names, which is linked on another thread.
+	@NonNull
+	Set<String> weather(@NonNull PlanRuntime build) {
+		var names = new HashSet<String>();
+		for (var program : slots) {
+			for (var slot : program) {
+				if (slot.uniform().getSource() == WeatherSource.KEY) {
+					names.add(slot.uniform().getName());
+				}
+			}
+		}
+		String heard = build.soundText();
+		for (var uniform : UniformTable.BUILTINS) {
+			if (uniform.getSource() == WeatherSource.KEY &&
+					heard.contains(uniform.getName())) {
+				names.add(uniform.getName());
+			}
+		}
+		return names;
 	}
 
 	// Null unless a pass reads the microphone, or its amplitude.

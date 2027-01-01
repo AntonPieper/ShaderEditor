@@ -197,6 +197,33 @@
 	<string name="weather_visibility">能見度，單位公尺；低於 1000 為霧</string>
 	<string name="weather_thunder">雷暴時為 1，否則為 0</string>
 	<string name="location">天氣所屬的地點：x 緯度，y 經度，單位為度，精確到十分之一；已設定時 z 為 1，否則為 0。螢幕截圖可能會顯示它</string>
+	<string name="weather">天氣</string>
+	<string name="weather_for_shaders">著色器的天氣</string>
+	<string name="weather_place">地點</string>
+	<string name="weather_town">城市</string>
+	<string name="weather_set_place">設定地點</string>
+	<string name="weather_offer">這個著色器會顯示天氣</string>
+	<string name="weather_no_town">沒有這個名稱的城市</string>
+	<string name="weather_search_failed">城市搜尋沒有回應。請檢查網路連線</string>
+	<string name="weather_server">伺服器</string>
+	<string name="weather_server_message">另一台執行 Open-Meteo 的伺服器的位址。留空則使用 Open-Meteo.com。城市一律在那裡查詢</string>
+	<string name="weather_server_https">只能是 https://，不含使用者名稱、密碼、? 或 #</string>
+	<string name="weather_note">你搜尋的城市、精確到約 10 公里的地點以及你的網際網路位址會傳送給天氣服務。天氣資料來自 <a href="https://open-meteo.com/">Open-Meteo.com</a>，<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</string>
+	<string name="weather_now">現在</string>
+	<string name="weather_name_rain">雨</string>
+	<string name="weather_name_snow">雪</string>
+	<string name="weather_name_fog">霧</string>
+	<string name="weather_name_storm">雷暴</string>
+	<string name="weather_name_temperature">溫度</string>
+	<string name="weather_name_clouds">雲量</string>
+	<string name="weather_name_wind">風</string>
+	<string name="weather_name_sight">能見度</string>
+	<string name="weather_name_thunder">雷</string>
+	<string name="weather_unit_mm">%s 毫米/時</string>
+	<string name="weather_unit_speed">%s 公尺/秒</string>
+	<string name="weather_unit_km">%s 公里</string>
+	<string name="weather_unit_celsius">%s °C</string>
+	<string name="weather_unit_percent">%s %%</string>
 	<string name="covered">畫面中被遮住的像素：左、下、右、上</string>
 	<string name="media_volume_level">媒體音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麥克風輸入振幅 (0.0 到 1.0)</string>
@@ -1813,6 +1840,9 @@
 	<string name="said_write_as_vec4">請寫成：uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s 的下一行需要 uniform vec4，而不是 \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s 是內建 uniform 的名稱，請為它改名</string>
+	<string name="said_weather_no_place">未設定地點，因此這裡讀取的是無雨無風的一天</string>
+	<string name="said_weather_no_answer">天氣服務沒有回應，因此這裡讀取的是無雨無風的一天</string>
+	<string name="said_weather_old">自 %1$s 起沒有天氣資料，因此這裡讀取的是無雨無風的一天</string>
 	<string name="said_no_sensor">這裡沒有感測器 %1$s：%2$s 為 -1</string>
 	<string name="said_list_sizes">此處是 %1$s[%2$s]，%4$s:%5$s 處是 %1$s[%3$s]：一個著色器只有一個 %1$s，請刪掉其中一個</string>
 	<string name="said_samples_line">%1$s 不需要這一行：寫 uniform highp sampler2D %1$s; 即可；帶 filter= 或 wrap= 的行保留</string>

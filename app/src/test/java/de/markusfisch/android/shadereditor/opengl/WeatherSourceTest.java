@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
+import androidx.core.util.Consumer;
 import androidx.lifecycle.LifecycleOwner;
 
 import org.junit.Before;
@@ -17,6 +18,12 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Semaphore;
+
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 
 public class WeatherSourceTest {
 	private static final class Sky implements Weather {
@@ -24,6 +31,12 @@ public class WeatherSourceTest {
 		final List<Runnable> watchers = new ArrayList<>();
 		Place place;
 		float rain = -1f;
+		Said lack;
+
+		@Override
+		public Said lack(long millis) {
+			return lack;
+		}
 
 		@Override
 		public Place place() {
@@ -57,6 +70,8 @@ public class WeatherSourceTest {
 	private final FakeGlDevice device = new FakeGlDevice();
 	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
 	private final List<Long> due = new ArrayList<>();
+	private List<ProjectDiagnostic> told = List.of();
+	private Set<String> reads = Set.of();
 	private int offset = 3600;
 	private long nanos = 5_000_000_000L;
 	// 20 seconds into a minute.
@@ -75,6 +90,21 @@ public class WeatherSourceTest {
 				if (at != Change.NEVER) {
 					due.add(at);
 				}
+			}
+		});
+		engine.setListener(new ShaderEngine.Listener() {
+			@Override
+			public void onDiagnostics(@NonNull List<ProjectDiagnostic> all) {
+				told = all;
+			}
+
+			@Override
+			public void onWeather(@NonNull Set<String> names) {
+				reads = names;
+			}
+
+			@Override
+			public void onFramesPerSecond(int fps) {
 			}
 		});
 		engine.onContextCreated(3);
@@ -100,6 +130,78 @@ public class WeatherSourceTest {
 
 	private Map<String, float[]> uniforms() {
 		return device.draws.get(device.draws.size() - 1).uniforms();
+	}
+
+	@Test
+	public void triedWeatherStandsForTheOneOutsideUntilItEnds() {
+		sky.rain = 0f;
+		sky.lack = Said.of(Said.Kind.WEATHER_NO_PLACE);
+		run("uniform highp float weatherRain;");
+		assertEquals(1, told.size());
+
+		sky.wanted.clear();
+		engine.tryWeather(new Weather.Now(0, 10, 4, 0, 1, 6, 0, 8000, false));
+		frame(0);
+		assertEquals(4f, uniforms().get("weatherRain")[0], 0f);
+		assertEquals("nothing is missing", 0, told.size());
+		// Also once a minute turned, and without a question to a server.
+		frame(61_000);
+		assertEquals(4f, uniforms().get("weatherRain")[0], 0f);
+		assertEquals(0, sky.wanted.size());
+
+		engine.tryWeather(null);
+		frame(0);
+		assertEquals(0f, uniforms().get("weatherRain")[0], 0f);
+		assertEquals(1, told.size());
+		assertEquals(1, sky.wanted.size());
+	}
+
+	@Test
+	public void whatIsReadOfTheWeatherIsTold() {
+		run("uniform highp float weatherRain;", "uniform vec2 location;",
+				"uniform vec2 weatherWind;", "uniform highp float time;");
+		assertEquals(Set.of("weatherRain", "weatherWind"), reads);
+		// Another screen that the same engine draws on, as after a turn.
+		reads = Set.of();
+		engine.onHidden();
+		frame(0);
+		assertEquals(Set.of("weatherRain", "weatherWind"), reads);
+		run("uniform highp float time;");
+		assertEquals(Set.of(), reads);
+	}
+
+	@Test
+	public void aSoundThatReadsWeatherTellsItToo()
+			throws ReflectiveOperationException {
+		// Its thread stops at its context: what it reads is known before.
+		var sound = ShaderEngine.class.getDeclaredField("sound");
+		sound.setAccessible(true);
+		sound.set(engine, new EngineSound(new Host(), new EngineInputs(),
+				() -> new SoundContext() {
+					@NonNull
+					@Override
+					public GlDevice device() {
+						return new FakeGlDevice();
+					}
+
+					@Override
+					public int open() {
+						new Semaphore(0).acquireUninterruptibly();
+						return 0;
+					}
+
+					@Override
+					public void close() {
+					}
+				}, () -> { }, why -> { }));
+		engine.setPlan(prepare("main.frag", "#version 300 es\n" +
+				"#pragma se sound \"s.frag\"\nout highp vec4 color;\n" +
+				"void main() {}", "s.frag",
+				"uniform highp float weatherRain;\nvoid main() {}"),
+				1f, "main.frag", null);
+		frame(0);
+		frame(0);
+		assertEquals(Set.of("weatherRain"), reads);
 	}
 
 	@Test
@@ -215,6 +317,43 @@ public class WeatherSourceTest {
 		assertEquals(-150f, uniforms().get("location")[1], 0f);
 	}
 
+	private List<String> said() {
+		var said = new ArrayList<String>();
+		for (var problem : told) {
+			said.add(problem.location() + " " + problem.said().kind());
+		}
+		return said;
+	}
+
+	@Test
+	public void whatIsMissingIsSaidAtTheFirstLineThatReadsIt() {
+		sky.lack = Said.of(Said.Kind.WEATHER_NO_PLACE);
+		run("// uniform float weatherSnow;", "uniform highp float time;",
+				"uniform highp float weatherRain;",
+				"uniform highp vec2 weatherWind;");
+		assertEquals(List.of("main.frag:4 WEATHER_NO_PLACE"), said());
+		// Edited: the line moved.
+		run("uniform highp float weatherRain;");
+		assertEquals(List.of("main.frag:2 WEATHER_NO_PLACE"), said());
+
+		sky.lack = Said.of(Said.Kind.WEATHER_OLD, "yesterday");
+		sky.tell();
+		frame(0);
+		assertEquals(List.of("main.frag:2 WEATHER_OLD"), said());
+		sky.lack = null;
+		sky.tell();
+		frame(0);
+		assertEquals(List.of(), said());
+	}
+
+	// Its longitude is the time zone's, which is all right.
+	@Test
+	public void thePlaceAloneMissesNothing() {
+		sky.lack = Said.of(Said.Kind.WEATHER_NO_PLACE);
+		run("uniform highp vec3 location;");
+		assertEquals(List.of(), said());
+	}
+
 	@Test
 	public void aShaderThatStopsWatchesNoMore() {
 		var sources = new UniformSources(new Host());
@@ -252,6 +391,28 @@ public class WeatherSourceTest {
 		@Override
 		public Weather weather() {
 			return sky;
+		}
+
+		@NonNull
+		@Override
+		public SoundPlayer.Opener speaker() {
+			return new SoundPlayer.Opener() {
+				@Override
+				public int rate() {
+					return 48000;
+				}
+
+				@Override
+				public SoundPlayer.Speaker open(
+						@NonNull Consumer<SoundPlayer.Loss> lost) {
+					return null;
+				}
+			};
+		}
+
+		@Override
+		public int soundRate() {
+			return 48000;
 		}
 
 		@Override
