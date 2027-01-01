@@ -783,7 +783,7 @@ public final class ShaderEngine {
 	 * GL thread. Writes down what the shader is, then draws a frame, and from
 	 * that on each and what comes in, for at most nanos, until stopPlaying().
 	 * Null where it cannot be drawn again: nothing plays, it reads the camera,
-	 * has world= or count=, or its past cannot be copied.
+	 * has world=, count= or where=, or its past cannot be copied.
 	 */
 	@Nullable
 	public Played play(long nanos) {
@@ -794,8 +794,9 @@ public final class ShaderEngine {
 			return null;
 		}
 		var played = new Played(host, nanos);
+		build.beginPlay();
 		try {
-			var pasts = build.capturePasts(false, true);
+			var pasts = build.capturePasts(false);
 			if (pasts == null) {
 				return null;
 			}
@@ -899,7 +900,7 @@ public final class ShaderEngine {
 				build.needsFrame()) {
 			return null;
 		}
-		var pasts = build.capturePasts(paused, false);
+		var pasts = build.capturePasts(paused);
 		// Paused, also the clock of a picture that is drawn again.
 		if (pasts == null || pasts.isEmpty() && !paused) {
 			return null;

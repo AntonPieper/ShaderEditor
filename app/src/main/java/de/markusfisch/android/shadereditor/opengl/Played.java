@@ -98,7 +98,7 @@ public final class Played {
 	 * between two that one saw, from 1.5 / fps s on (50 ms at 30). Else the
 	 * film of the screen is the film; also where this is not all one saw (a
 	 * new shader, a Restart, a control moved), and where ShaderEngine.play()
-	 * gives none: with world=, count= or the camera.
+	 * gives none: with world=, count=, where= or the camera.
 	 */
 	public synchronized boolean lacks(int fps) {
 		return !cut && again(fps).size() > pictures.size() + 1;
