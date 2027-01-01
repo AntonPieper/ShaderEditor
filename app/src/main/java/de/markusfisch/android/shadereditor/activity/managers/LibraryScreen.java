@@ -91,6 +91,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.PassLine;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
@@ -703,6 +704,9 @@ public final class LibraryScreen implements ShaderScreen {
 		// nothing else asks the sheet again.
 		wallpaperScreens = new WallpaperScreens(activity, holds.projects(),
 				looks, host::showWallpaper, () -> frame.changed());
+		// The wallpaper goes out of sight only after this screen is back.
+		LiveWallpaper.RAN.observe(activity, of ->
+				looks.lookAgain(() -> frame.changed()));
 		shaderViewManager.setDrawingListener(drawn ->
 				handler.post(() -> setDrawing(drawn)));
 		guard = new RunGuard(new RunGuard.Store() {
@@ -3591,6 +3595,13 @@ public final class LibraryScreen implements ShaderScreen {
 	@Nullable
 	ProjectPath runningOfLibrary() {
 		return looks.known(files.key(), running());
+	}
+
+	/** How what runs did as the wallpaper, null for no word. */
+	@Nullable
+	CharSequence howItRan() {
+		ProjectPath file = runningOfLibrary();
+		return file != null ? looks.howItRan(activity, file) : null;
 	}
 
 	@NonNull

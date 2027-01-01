@@ -711,6 +711,19 @@ public class WallpaperSnapshotsTest {
 	}
 
 	@Test
+	public void aFileSetAnewHasNoRecordUntilThatCopyRan()
+			throws IOException {
+		Library library = library();
+		WallpaperSnapshots snapshots = snapshots();
+		install(library, snapshots, "Dawn.frag");
+		snapshots.saveRuntime(snapshots.current(), 1, counts(3, 1));
+		install(library, snapshots, "Dawn.frag");
+		assertEquals(List.of(), snapshots.ran());
+		snapshots.saveRuntime(snapshots.current(), 2, counts(4, 1));
+		assertEquals(4, snapshots.ran().get(0).counts()[Ran.SEEN]);
+	}
+
+	@Test
 	public void howItRanFollowsARenameAndGoesWithTheFile()
 			throws IOException {
 		Library library = library();
