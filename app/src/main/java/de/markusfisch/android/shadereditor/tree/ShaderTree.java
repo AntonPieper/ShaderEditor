@@ -411,6 +411,22 @@ public final class ShaderTree {
 		return off;
 	}
 
+	/**
+	 * A whole number that may have 16 bits and needs more at at; byHand: the
+	 * text itself says mediump or lowp.
+	 */
+	public record Narrow(String name, boolean byHand, int at) {
+	}
+
+	/**
+	 * Where a fragment shader needs more bits of a whole number than it may
+	 * have (NarrowNumbers). None where anything is broken or in doubt.
+	 */
+	public List<Narrow> narrowNumbers() {
+		return isBroken() || readInDoubt() ? List.of() : NarrowNumbers.of(
+				pieces, starts, Meanings.of(Arrays.asList(pieces)));
+	}
+
 	/** A global nothing gives a value; at: where its declaration names it. */
 	public record Unset(String name, String zero, int at) {
 	}

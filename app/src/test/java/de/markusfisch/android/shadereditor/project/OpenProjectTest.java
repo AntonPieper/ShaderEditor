@@ -273,11 +273,11 @@ public class OpenProjectTest {
 
 		assertEquals("[lib/a.glsl:1: open_ 0.0]", await(
 				(Consumer<Callback<List<ProjectDiagnostic>>>) done ->
-						project.unsetGlobals(build, "%1$s %2$s", done))
+						project.readWarnings(build, "%1$s %2$s", done))
 				.toString());
 
 		List<Object> told = new ArrayList<>();
-		project.unsetGlobals(build, "%1$s %2$s", told::add);
+		project.readWarnings(build, "%1$s %2$s", told::add);
 		edit(project, "main.frag", "#include \"lib/a.glsl\"\n\n");
 		settle();
 		assertEquals(List.of(), told);

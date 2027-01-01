@@ -467,26 +467,42 @@ final class PlanPass {
 		}
 	}
 
-	// For a pass of steps runs a frame: where frame is declared without
-	// highp, as a driver may then count it in 16 bits, or null.
-	@Nullable
-	ProjectDiagnostic frameWithoutHighp(int steps) {
-		var frame = uniforms.get("frame");
-		if (frame == null ||
-				!UniformWarnings.lacksHighp(source.code(), "frame")) {
-			return null;
+	// The uniforms that pass 32767 and may have 16 bits here, as the fragment
+	// shader declares them without highp. runs is how often it is drawn in a
+	// frame, 0 for one that is not, and world how long the world is in its
+	// pixels: each is told of with what is known of it.
+	@NonNull
+	List<ProjectDiagnostic> withoutHighp(int runs, long world) {
+		var warnings = new ArrayList<ProjectDiagnostic>();
+		String code = source.code();
+		for (var builtin : table) {
+			String name = builtin.getName();
+			var uniform = builtin.isLongNumber() ? uniforms.get(name) : null;
+			boolean place = builtin.getType() == GlslType.IVEC2;
+			if (uniform == null || !builtin.fits(uniform) ||
+					(place ? world <= 32767 : name.equals("frame") && runs < 1) ||
+					!UniformWarnings.lacksHighp(code, name)) {
+				continue;
+			}
+			// What is compiled of it, once something may be wrong.
+			String compiles = UniformWarnings.compiled(code,
+					ShaderTree.read(code).offLines());
+			if (!UniformWarnings.lacksHighp(compiles, name)) {
+				continue;
+			}
+			// The file a line at the top of cures it, as the fix adds one.
+			String file = UniformWarnings.isNarrowByHand(compiles, name) ? ""
+					: compiled.file().toString();
+			Said said = place ? Said.of(Said.Kind.WORLD_HIGHP, name, world, file)
+					: name.equals("frame") && runs > 1
+					? Said.of(Said.Kind.FRAME_HIGHP, runs, 32767 / (60 * runs),
+					file)
+					: Said.of(Said.Kind.LONG_HIGHP, name, file);
+			warnings.add(UniformWarnings.locate(said,
+					UniformWarnings.declarationLine(compiles, name),
+					source.sourceMap()));
 		}
-		return warning("frame", Said.of(Said.Kind.FRAME_HIGHP, steps,
-				32767 / (60 * steps)));
-	}
-
-	// Of a pass in whose pixels the world is this long: where name, a place
-	// in it, is declared without highp, or null.
-	@Nullable
-	ProjectDiagnostic placeWithoutHighp(@NonNull String name, long length) {
-		return length <= 32767 || uniforms.get(name) == null ||
-				!UniformWarnings.lacksHighp(source.code(), name) ? null
-				: warning(name, Said.of(Said.Kind.WORLD_HIGHP, name, length));
+		return warnings;
 	}
 
 	// What GL reads in a backbuffer that is not of the kind of numbers the

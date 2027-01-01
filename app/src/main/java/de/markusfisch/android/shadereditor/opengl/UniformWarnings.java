@@ -31,6 +31,8 @@ public final class UniformWarnings {
 			"attach an image to it with #pragma se input \"path\"";
 	private static final String PROVIDES = "Nothing provides ";
 	private static final String BLACK = ", so it reads black";
+	private static final List<String> PRECISIONS =
+			List.of("highp", "mediump", "lowp");
 	// Shadertoy's channels, which its shaders declare and nothing here
 	// fills until somebody says what they read.
 	private static final Pattern CHANNEL = Pattern.compile("iChannel[0-3]");
@@ -190,17 +192,7 @@ public final class UniformWarnings {
 	// count from 0, are read as empty.
 	static int declarationLine(@NonNull String code, @NonNull String name,
 			@NonNull BitSet off) {
-		if (!off.isEmpty()) {
-			var compiled = new StringBuilder(code);
-			for (int i = 0, line = 0; i < compiled.length(); ++i) {
-				if (compiled.charAt(i) == '\n') {
-					++line;
-				} else if (off.get(line)) {
-					compiled.setCharAt(i, ' ');
-				}
-			}
-			code = compiled.toString();
-		}
+		code = compiled(code, off);
 		int[] declaration = declaration(code, name);
 		if (declaration == null) {
 			return 0;
@@ -212,6 +204,23 @@ public final class UniformWarnings {
 			}
 		}
 		return line;
+	}
+
+	// code with the lines of off, which count from 0, empty.
+	@NonNull
+	static String compiled(@NonNull String code, @NonNull BitSet off) {
+		if (off.isEmpty()) {
+			return code;
+		}
+		var compiled = new StringBuilder(code);
+		for (int i = 0, line = 0; i < compiled.length(); ++i) {
+			if (compiled.charAt(i) == '\n') {
+				++line;
+			} else if (off.get(line)) {
+				compiled.setCharAt(i, ' ');
+			}
+		}
+		return compiled.toString();
 	}
 
 	// Where the first declaration of name as a uniform starts and where
@@ -238,30 +247,62 @@ public final class UniformWarnings {
 	}
 
 	// Whether the uniform name is declared in code without highp, by its
-	// own precision or by a default one for int before it; false for one
-	// not declared.
+	// own precision or by a default one for int before it, and read behind
+	// that.
 	static boolean lacksHighp(@NonNull String code, @NonNull String name) {
 		int[] declaration = declaration(code, name);
-		if (declaration == null || Word.find(code.substring(declaration[0],
-				declaration[1]), "highp", 0) >= 0) {
+		if (declaration == null || Word.find(code, name,
+				Word.end(code, declaration[1])) < 0) {
 			return false;
 		}
-		// "precision highp int;" before it, with any white space.
+		String own = precision(code, declaration);
+		return own != null ? !own.equals("highp")
+				: !defaults(code, declaration[0]).contains("highp");
+	}
+
+	// Of a uniform that lacks highp: whether the text says mediump or lowp,
+	// so that a line at its top does not change it.
+	static boolean isNarrowByHand(@NonNull String code, @NonNull String name) {
+		int[] declaration = declaration(code, name);
+		return declaration != null && (precision(code, declaration) != null ||
+				!defaults(code, declaration[0]).isEmpty());
+	}
+
+	// The precision a declaration says itself, or null.
+	@Nullable
+	private static String precision(@NonNull String code,
+			@NonNull int[] declaration) {
+		String words = code.substring(declaration[0], declaration[1]);
+		for (String precision : PRECISIONS) {
+			if (Word.find(words, precision, 0) >= 0) {
+				return precision;
+			}
+		}
+		return null;
+	}
+
+	// The precisions code gives int before end, as "precision highp int;"
+	// does, with any white space.
+	@NonNull
+	private static List<String> defaults(@NonNull String code, int end) {
+		var defaults = new ArrayList<String>();
 		for (int at = 0; (at = Word.find(code, "precision", at)) >= 0 &&
-				at < declaration[0]; ) {
-			int end = code.indexOf(';', at);
-			if (end < 0) {
+				at < end; ) {
+			int semicolon = code.indexOf(';', at);
+			if (semicolon < 0) {
 				break;
 			}
 			var words = new StringTokenizer(code.substring(
-					Word.end(code, at), end));
-			if (words.countTokens() == 2 && words.nextToken().equals("highp") &&
-					words.nextToken().equals("int")) {
-				return false;
+					Word.end(code, at), semicolon));
+			if (words.countTokens() == 2) {
+				String precision = words.nextToken();
+				if (words.nextToken().equals("int")) {
+					defaults.add(precision);
+				}
 			}
-			at = end;
+			at = semicolon;
 		}
-		return true;
+		return defaults;
 	}
 
 	// named: the shader's textures are found by their names, as a database

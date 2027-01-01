@@ -372,14 +372,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		checkSteps(plan, passes, warnings);
-		for (int pass = 0; window != null && pass < passes.size(); ++pass) {
-			for (var name : List.of("windowOrigin", "windowMoved")) {
-				var warning = passes.get(pass).placeWithoutHighp(name,
-						window.length(pass));
-				if (warning != null) {
-					warnings.add(warning);
-				}
-			}
+		for (int pass = 0; pass < passes.size(); ++pass) {
+			warnings.addAll(passes.get(pass).withoutHighp(
+					plan.passes().get(pass).perFrame()
+							? plan.passes().get(pass).runs() : 0,
+					window != null ? window.length(pass) : 0));
 		}
 		var open = PlanBindings.openCamera(bindings);
 		camera = open != null
@@ -449,7 +446,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// A pass that runs several times a frame is for one that reads what
-	// its run before drew, and counts its runs with frame.
+	// its run before drew.
 	private static void checkSteps(
 			@NonNull RenderPlan plan,
 			@NonNull List<PlanPass> passes,
@@ -464,14 +461,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 			for (var binding : passes.get(i).bindings.passes) {
 				itself |= binding.pass() == i;
 			}
-			var warning = target.steps() > 1 && !itself
-					? new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
-					Said.of(Said.Kind.STEPS_UNREAD, target.steps()),
-					target.file(),
-					target.line())
-					: passes.get(i).frameWithoutHighp(runs);
-			if (warning != null) {
-				warnings.add(warning);
+			if (target.steps() > 1 && !itself) {
+				warnings.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.WARNING,
+						Said.of(Said.Kind.STEPS_UNREAD, target.steps()),
+						target.file(), target.line()));
 			}
 		}
 	}

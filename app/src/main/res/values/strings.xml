@@ -876,6 +876,7 @@
 	<string name="fix_insert_semicolon">Insert \';\'</string>
 	<string name="fix_convert_shadertoy">Convert from Shadertoy</string>
 	<string name="fix_add_precision">Add precision</string>
+	<string name="fix_add_precision_int">Add precision highp int</string>
 	<string name="file_not_in_folder">Not in this folder</string>
 	<string name="rename_also">Also change %1$s</string>
 	<string name="rename_undone">Renamed back to %1$s</string>
@@ -1862,6 +1863,8 @@
 	<string name="said_no_compute">The app has no compute shaders, images or storage buffers</string>
 	<string name="said_no_multisample">The app has no multisample textures</string>
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s is not a number; the period is 3 seconds</string>
+	<string name="said_long_highp">%1$s passes 32767, and without highp it may be 16 bits on a phone and wrap; declare it uniform highp int %1$s;</string>
+	<string name="said_narrow_highp">%1$s needs more than 16 bits here, and without highp it may have no more on a phone; declare it highp</string>
 	<string name="said_frame_highp">frame counts the runs of this pass, %1$s in each frame, and without highp it may be 16 bits and wrap after %2$s seconds; declare it uniform highp int frame;</string>
 	<string name="said_whole_backbuffer">This pass draws whole numbers, write: uniform highp usampler2D backbuffer;</string>
 	<string name="said_plain_backbuffer">This pass draws no whole numbers, write: uniform sampler2D backbuffer;</string>

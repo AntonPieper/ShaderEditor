@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.AddPrecision;
 import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -274,6 +275,10 @@ final class FileFixes implements CodeView.RowFix {
 							? R.string.weather_set_place
 							: R.string.nav_try_again)));
 		}
+		if (highpFile(message) != null) {
+			return List.of(CodeView.Fix.of(
+					context.getString(R.string.fix_add_precision_int)));
+		}
 		String sampler = attachable(message);
 		return sampler != null
 				? ofSampler(sampler)
@@ -336,6 +341,10 @@ final class FileFixes implements CodeView.RowFix {
 			}
 			return false;
 		}
+		ProjectPath file = highpFile(message);
+		if (file != null) {
+			return addPrecision(file);
+		}
 		String sampler = attachable(message);
 		if (sampler != null) {
 			boolean channel = readsMore(sampler);
@@ -352,6 +361,47 @@ final class FileFixes implements CodeView.RowFix {
 					Text.of(use.text()));
 		}
 		return use != null;
+	}
+
+	// The file that lacks "precision highp int;", as the message says, or
+	// null, also once the file has it: the rows stay until the next build.
+	@Nullable
+	private ProjectPath highpFile(@NonNull String message) {
+		Said said = host.said(message);
+		String path = said != null ? said.highpFile() : null;
+		ProjectPath file = path != null ? ProjectPath.of(path) : null;
+		Document document = file != null ? builtBy(file) : null;
+		return document == null || AddPrecision.lacksInt(
+				document.text().toString()) ? file : null;
+	}
+
+	// The document of file where that is at hand; a shader of the database
+	// is the one shown.
+	@Nullable
+	private Document builtBy(@NonNull ProjectPath file) {
+		FileLinks links = host.links();
+		return links == null || file.equals(links.file()) ? host.document()
+				: links.document(file);
+	}
+
+	// Into the file that is built, which another than the one shown opens
+	// with, so that it is seen and can be undone. Returns whether that is
+	// the one shown.
+	private boolean addPrecision(@NonNull ProjectPath file) {
+		FileLinks links = host.links();
+		if (links == null || file.equals(links.file())) {
+			AddPrecision.applyInt(host.document());
+			return true;
+		}
+		links.load(List.of(file), problem -> {
+			Document document = problem == null ? links.document(file) : null;
+			if (document != null && AddPrecision.lacksInt(
+					document.text().toString())) {
+				AddPrecision.applyInt(document);
+				links.open(file, 1);
+			}
+		});
+		return false;
 	}
 
 	// The frame before of the file itself, as one undo step. On Shadertoy

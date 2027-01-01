@@ -111,7 +111,7 @@ final class UnsetGlobals {
 	// For each piece, its tokens in functions that main never calls, as
 	// those of a library that is included but not used, or of an overload
 	// no call is sure to mean.
-	private static BitSet[] neverRun(Piece[] pieces, Meanings means) {
+	static BitSet[] neverRun(Piece[] pieces, Meanings means) {
 		var never = new BitSet[pieces.length];
 		// By head: piece, first and end token of its body.
 		var bodies = new HashMap<Meanings.Declared, int[]>();
