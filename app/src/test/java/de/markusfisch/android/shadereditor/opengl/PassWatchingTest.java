@@ -29,13 +29,14 @@ public class PassWatchingTest {
 			}
 
 			@Override
-			public void onFacts(@NonNull List<PassFacts> facts) {
+			public void onFacts(@NonNull List<PassFacts> facts,
+					@NonNull PassMemory memory) {
 				heard.add("facts");
 			}
 		};
 		watching.set(watcher);
 		assertTrue(watching.pictures(watcher, List.of()));
-		assertFalse(watching.facts(watcher, List.of()));
+		assertFalse(watching.facts(watcher, List.of(), PassMemory.NONE));
 		assertEquals(List.of("pictures"), heard);
 	}
 

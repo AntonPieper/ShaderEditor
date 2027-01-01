@@ -905,6 +905,8 @@
 	<string name="passes_gpu_of">%1$s / %2$s ms</string>
 	<string name="passes_gpu_of_spoken">%1$s 毫秒，每個影格可用 %2$s 毫秒</string>
 	<string name="passes_gpu_unavailable">此手機上無法使用</string>
+	<string name="passes_memory_label">記憶體</string>
+	<string name="passes_memory_about">約 %1$s</string>
 	<string name="passes_time">%1$s ms</string>
 	<string name="passes_time_spoken">每個影格 %1$s 毫秒</string>
 	<string name="passes_time_none">目前未繪製</string>

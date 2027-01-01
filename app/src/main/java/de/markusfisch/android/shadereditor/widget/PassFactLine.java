@@ -249,8 +249,8 @@ final class PassFactLine {
 		if (nanos == 0) {
 			return "0";
 		}
-		return nanos < 100_000 ? "< 0.1"
-				: String.format(Locale.ROOT, "%.1f", nanos / 1e6);
+		return (nanos < 100_000 ? "< " : "") + String.format(
+				Locale.getDefault(), "%.1f", Math.max(0.1, nanos / 1e6));
 	}
 
 	/** The time for a frame at the lower of the limit, 0 for none, and rate. */
