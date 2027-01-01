@@ -283,6 +283,33 @@ public class OpenProjectTest {
 		assertEquals(List.of(), told);
 	}
 
+	// Which file includes the shown one is read again once files changed
+	// without an edit, also where none of them is open.
+	@Test
+	public void whoIncludesAFileIsReadAgainOnceTheFolderChanged()
+			throws IOException {
+		write("main.frag", "precision highp float;\nfloat a;\n" +
+				"void main() { gl_FragColor = vec4(1.0); }\n");
+		OpenProject project = open();
+		document(project, "main.frag");
+		assertEquals(1, unused(project));
+		write("other.frag", "#include \"main.frag\"\n");
+		await(project::refresh);
+		assertEquals(0, unused(project));
+		var gone = (OpenProject.Deleted) this.<OpenProject.Moved>await(done ->
+				project.delete(path("other.frag"), Map.of(), done));
+		assertEquals(1, unused(project));
+		this.<OpenProject.Moved>await(done ->
+				project.restore(gone.undo(), done));
+		assertEquals(0, unused(project));
+	}
+
+	private int unused(OpenProject project) {
+		OpenProject.Build build = build(project);
+		return this.<List<BuiltTrees.Unused>>await(done -> project.unusedNames(
+				build, path("main.frag"), done)).size();
+	}
+
 	@Test
 	public void runThisFileStandsByTheEndingOrWhereSaidToBeGlsl()
 			throws IOException {

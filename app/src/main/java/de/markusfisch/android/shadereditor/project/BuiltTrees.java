@@ -303,7 +303,8 @@ public final class BuiltTrees implements BuiltLines {
 					continue;
 				}
 				scan = scan != null ? scan : PreprocessorScan.scan(lines, file);
-				if (name.kind() == ShaderTree.Unused.Kind.UNIFORM &&
+				if ((name.kind() == ShaderTree.Unused.Kind.UNIFORM ||
+						name.kind() == ShaderTree.Unused.Kind.INPUT) &&
 						inOtherStage(p, name.name()) ||
 						isBelowPragma(scan, at.line())) {
 					continue;
@@ -366,7 +367,10 @@ public final class BuiltTrees implements BuiltLines {
 				!text.line(top - 1).isBlank()) {
 			--top;
 		}
-		first = top > 0 ? top : first;
+		first = top > 0 && !scan.openComments().get(top - 1) ? top : first;
+		if (first > 0 && scan.openComments().get(first - 1)) {
+			return stays;
+		}
 		// One of two empty lines goes too.
 		if (last + 2 < text.lineCount() && text.line(last + 1).isBlank() &&
 				(first == 0 || text.line(first - 1).isBlank())) {
@@ -378,7 +382,8 @@ public final class BuiltTrees implements BuiltLines {
 				text.length()};
 	}
 
-	// An input written in one of a pass's two shaders is that of both.
+	// A uniform written in one of a pass's two shaders is that of both, and
+	// a varying read in the one has to be written in the other.
 	private boolean inOtherStage(int program, String name) {
 		for (int[] stage : stages) {
 			int other = stage[0] == program ? stage[1]

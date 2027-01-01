@@ -413,7 +413,7 @@ public class BuiltTreesTest {
 	}
 
 	@Test
-	public void aUniformTheOtherStageNamesIsNotTold() {
+	public void whatTheOtherStageNamesIsNotTold() {
 		String head = "#version 300 es\nprecision highp float;\n" +
 				"uniform float time;\nuniform vec2 resolution;\n";
 		String vertex = "#version 300 es\n#pragma se draw points vertices=3\n" +
@@ -421,10 +421,17 @@ public class BuiltTreesTest {
 				"void main() { size = time; gl_Position = vec4(time); }\n";
 		String fragment = head + "in float size;\nout vec4 color;\n" +
 				"void main() { color = vec4(1.0); }\n";
-		assertEquals("resolution:4 size:5 ", unused("main.frag", "main.frag",
+		assertEquals("resolution:4 ", unused("main.frag", "main.frag",
 				fragment, "main.vert", vertex));
 		assertEquals("", unused("main.vert", "main.frag", fragment, "main.vert",
 				vertex));
+		// Without it in the vertex shader the two no longer link.
+		assertEquals("w:4 ", unused("main.vert", "main.frag",
+				"precision highp float;\nvarying vec2 v;\n" +
+						"void main() { gl_FragColor = v.xyxy; }\n",
+				"main.vert", "#pragma se draw points vertices=3\n\n" +
+						"varying highp vec2 v;\nvarying highp vec2 w;\n" +
+						"void main() { gl_Position = vec4(0.0); }\n"));
 	}
 
 	private static BuiltTrees build(String main, String shapes,

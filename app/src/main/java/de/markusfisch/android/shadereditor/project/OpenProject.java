@@ -1685,16 +1685,15 @@ public final class OpenProject {
 	 */
 	public void refresh(Callback<Set<ProjectPath>> done) {
 		persist();
-		++generation;
+		renew();
 		++refreshing;
-		includer = null;
 		worker.execute(store::forgetListings);
 		Set<ProjectPath> reread = new HashSet<>();
 		// What runs is found once every check was taken.
 		int[] left = {1};
 		Runnable checked = () -> {
 			if (--left[0] == 0) {
-				++generation;
+				renew();
 				// What was found gone leaves memory.
 				trim();
 				updateRunning(() -> {
@@ -2768,7 +2767,7 @@ public final class OpenProject {
 				}
 			}
 			keepSelection(false);
-			++generation;
+			renew();
 			event(new Restored(back.path()));
 			updateRunning(() -> {
 				if (there && undo.ran() != null && !undo.ran().equals(running)) {
@@ -2823,7 +2822,7 @@ public final class OpenProject {
 		}
 		openedFiles.follow(move);
 		languages.follow(move);
-		++generation;
+		renew();
 		worker.execute(() -> follow(sessions, id, move));
 		Deleted deleted = new Deleted(move.from(), undo);
 		// The event is remembered, and the file is not to be.
@@ -2958,7 +2957,7 @@ public final class OpenProject {
 		this.used = Collections.unmodifiableList(built);
 		usedFor = usedFor != null ? move.moved(usedFor) : null;
 		// What was built is of the old paths.
-		++generation;
+		renew();
 		// Behind what was written to them meanwhile.
 		openedFiles.follow(move);
 		languages.follow(move);
@@ -3005,7 +3004,7 @@ public final class OpenProject {
 		running = chosen = path;
 		dropLanguages();
 		++choice;
-		++generation;
+		renew();
 		++reruns;
 		changed();
 		persist();
@@ -3559,6 +3558,12 @@ public final class OpenProject {
 	}
 
 	private Includer includer;
+
+	// What was built or read of the files no longer holds, but for an edit.
+	private void renew() {
+		++generation;
+		includer = null;
+	}
 
 	// names: only what can name others, the GLSL files. beyond runs on
 	// main, once, when there is more than the two bounds; the reading goes

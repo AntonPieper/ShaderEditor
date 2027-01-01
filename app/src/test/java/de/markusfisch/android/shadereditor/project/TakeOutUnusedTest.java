@@ -58,6 +58,7 @@ public class TakeOutUnusedTest {
 		// Beside other code only itself.
 		goes("a", "const float b = 1.; ", "float a;", " const float d = b;\n");
 		goes("a", "/* of b */ ", "float a;", " /* to\nhere */\n");
+		goes("a", "", "float a;", " /* to\nhere */\n");
 		goes("a", "\n", "float a;\n\n", "const float b = 1.;\n");
 	}
 
@@ -75,6 +76,22 @@ public class TakeOutUnusedTest {
 		// The head of the file is not the function's.
 		assertEquals("// Glow, by me.\nvoid main() {}", without("f",
 				"// Glow, by me.\nfloat f() { return 1.; }\nvoid main() {}"));
+	}
+
+	// Half of a comment taken out would make one of the rest of the file.
+	@Test
+	public void aCommentGoesWholeOrNotAtAll() {
+		String f = "float f() { return 1.; }\n";
+		String main = "void main() { c = vec4(0); }";
+		for (String above : new String[]{"/* Noise.\n\n   by me */\n",
+				"const float k = 1.; /* k\n is one */\n"}) {
+			assertEquals(HEAD + "\n" + above + main, without("f",
+					HEAD + "\n" + above + f + main));
+		}
+		assertEquals(HEAD + "const float k = 1.;\n" + main, without("f",
+				HEAD + "const float k = 1.;\n/* f\n is one */\n" + f + main));
+		assertEquals("stays", without("A", HEAD +
+				"/* x\n y */ #define A 1\n" + main));
 	}
 
 	@Test
