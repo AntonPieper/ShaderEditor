@@ -23,6 +23,8 @@ final class EndlessLoops {
 	// Where each variable is written, as piece and token, but for its
 	// declaration and "i = i".
 	private final Map<Meanings.Declared, List<int[]>> writes = new HashMap<>();
+	// What variables hold that nothing writes, NaN if unknown.
+	private final Map<Meanings.Declared, Double> values = new HashMap<>();
 	// What the "for" that is read starts its counters with, NaN if unknown.
 	private final Map<Meanings.Declared, Double> starts = new HashMap<>();
 	private boolean discards;
@@ -141,10 +143,11 @@ final class EndlessLoops {
 		int changes = 0;
 		for (int i = from; i < to; ++i) {
 			var d = means.declared[k][i];
-			if (d == null || d == Meanings.LANGUAGE ? pieces[k].tokens.kind[i] ==
+			if (spelling(i).startsWith("gl_") || (d == null ||
+					d == Meanings.LANGUAGE ? pieces[k].tokens.kind[i] ==
 					RawTokens.NAME && symbol(i + 1) == Words.LEFT_PAREN
-					: variable(i) == null) {
-				// A call, or a name in doubt.
+					: variable(i) == null)) {
+				// The language's variable, a call, or a name in doubt.
 				return false;
 			} else if (variable(i) != null) {
 				counts |= starts.containsKey(d);
@@ -257,14 +260,16 @@ final class EndlessLoops {
 		if (d != null && far == 0 && starts.containsKey(d)) {
 			return starts.get(d);
 		} else if (d != null) {
-			int was = k;
-			k = d.at;
-			int value = d.token + 2;
-			double known = writes.containsKey(d) ||
-					symbol(value - 1) != Words.ASSIGN ? Double.NaN
-					: value(value, endOfValue(value), far + 1);
-			k = was;
-			return known;
+			if (!values.containsKey(d)) {
+				int was = k;
+				k = d.at;
+				int value = d.token + 2;
+				values.put(d, writes.containsKey(d) ||
+						symbol(value - 1) != Words.ASSIGN ? Double.NaN
+						: value(value, endOfValue(value), far + 1));
+				k = was;
+			}
+			return values.get(d);
 		}
 		String word = spelling(from);
 		// Not octal, nor hexadecimal, nor a uint, which wraps.

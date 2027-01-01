@@ -278,7 +278,7 @@ final class UnsetGlobals {
 				if (depth-- == 0) {
 					String called = piece.spelling(q - 1);
 					return outs.contains(called + ":" + index) ||
-							WRITERS.contains(called);
+							WRITERS.contains(called) || called.startsWith("atomic");
 				}
 			} else if (symbol == Words.COMMA && depth == 0) {
 				++index;

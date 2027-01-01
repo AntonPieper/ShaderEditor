@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
+import java.util.List;
+
 public class EndlessLoopsTest {
 	private static final String HEAD = "#version 300 es\n" +
 			"precision highp float;\nuniform int n;\nuniform float f;\n" +
@@ -102,6 +104,7 @@ public class EndlessLoopsTest {
 	@Test
 	public void whatMayChangeTheConditionSilences() {
 		silent("int i = 0; while (i < 9) { i++; }",
+				"int i = 0; i = 9; while (i < 9) { c.x += 1.; }",
 				"int i = 0; while (i++ < 9) { c.x += 1.; }",
 				"for (int i = 0; i < 9; ) { i += 3; }",
 				"for (int i = 0; i < 9; ) { if (n > i) i = 9; }",
@@ -126,6 +129,46 @@ public class EndlessLoopsTest {
 		assertEquals("", lines(inMain("struct R { float t; };\n" +
 				"void w(inout R r) { r.t += 1.; }\n",
 				"R r; for (r.t = 0.; r.t < 9.; ) { w(r); }")));
+	}
+
+	// The language's own are declared nowhere in the text.
+	@Test
+	public void aWrittenVariableOfTheLanguageSilences() {
+		for (String name : new String[]{"gl_FragColor.a", "gl_FragData[0].a",
+				"gl_FragDepth", "gl_PointSize", "gl_Position.x"}) {
+			for (String loop : new String[]{
+					"for (float l = 1.; X < l; ) X += .1;",
+					"for (float l = 1.; X < l; X += .1) {}",
+					"for (int i = 0; i < 8 && X < 1.; ) X += .1;",
+					"while (X < 1.) X += .1;"}) {
+				String text = loop.replace("X", name);
+				assertEquals(text, "", lines(inMain("", name + " = 0.;\n" + text)));
+			}
+		}
+	}
+
+	@Test
+	public void anAtomicFunctionWrites() {
+		for (String write : new String[]{"atomicAdd(q, 1u);",
+				"uint z = atomicMax(q, 9u);"}) {
+			assertEquals(List.of(), ShaderTree.read("#version 310 es\n" +
+					"precision highp float;\nout vec4 c;\n" +
+					"layout(std430, binding = 0) buffer B { uint q; };\n" +
+					"void main() {\nfor (uint l = 8u; q < l; ) { " + write +
+					" }\n}\n").endlessLoops());
+		}
+	}
+
+	// Read anew at every use, this would take 2^45 steps.
+	@Test(timeout = 20000)
+	public void constantsMadeOfConstantsAreReadOnce() {
+		var chain = new StringBuilder("const bool a0 = true;\n");
+		for (int i = 1; i <= 45; ++i) {
+			chain.append("const bool a").append(i).append(" = a").append(i - 1)
+					.append(" == a").append(i - 1).append(";\n");
+		}
+		assertEquals("48", lines(inMain(chain.toString(),
+				"while (a45) {}")));
 	}
 
 	@Test
@@ -184,6 +227,7 @@ public class EndlessLoopsTest {
 				// Broken: the compiler says so.
 				"while (true) { c.x = ; }", "while (true) { c.x += 1. }",
 				"for (int i = 0; i < 9; i = i + ) {}", "while () {}", "do {} ",
+				"do if (n > 1) {} else (1 < 2); while (c.x < 3.);",
 				"do if (n > 1) { c.x = 1.; } else ; while (c.x < 3.);",
 				"#ifdef GL_SOMETHING_else\nwhile (true) {}\n#endif");
 		assertEquals("", lines(""));
