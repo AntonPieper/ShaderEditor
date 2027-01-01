@@ -9,6 +9,7 @@
 - [march](march/) Light and shade 3D solids; you write map, how far they are.
 - [noise](noise/) Random numbers and soft noise, for clouds and grain.
 - [pack](pack/) Keep a number in two channels of a picture, far finer than in one.
+- [photo](photo/) Fill any screen with a photo, unstretched, its layers shifting.
 - [sdf](sdf/) Draw circles, boxes and other shapes, and join them.
 - [sense](sense/) How the phone lies, attitude(), and where up is, senseGravity().
 - [sky](sky/) Where the sun and the moon stand at your place, sunrise and sunset.

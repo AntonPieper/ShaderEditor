@@ -166,6 +166,7 @@ public class WordLineTest {
 		for (File library : libraries) {
 			// These say what is seen, too.
 			if (!library.getName().equals("glow") &&
+					!library.getName().equals("photo") &&
 					!library.getName().equals("sky") &&
 					!library.getName().equals("touch")) {
 				assertTrue(library.getName(), WordLine.NEVER.contains(

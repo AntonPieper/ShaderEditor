@@ -9,6 +9,7 @@
 - [march](march/) Beleuchtet Körper im Raum; du schreibst map, den Abstand zu ihnen.
 - [noise](noise/) Zufallszahlen und weiches Rauschen, für Wolken und Körnung.
 - [pack](pack/) Eine Zahl in zwei Farbkanälen, viel feiner als in einem.
+- [photo](photo/) Ein Foto füllt jeden Bildschirm, unverzerrt, auch in Ebenen, die sich verschieben.
 - [sdf](sdf/) Kreise, Kästen und andere Formen zeichnen und verbinden.
 - [sense](sense/) Wie das Handy liegt, attitude(), und wo oben ist, senseGravity().
 - [sky](sky/) Wo Sonne und Mond bei dir stehen, dazu Sonnenaufgang und Sonnenuntergang.
