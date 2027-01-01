@@ -392,6 +392,11 @@ public class ShaderWallpaperService extends WallpaperService {
 			return view;
 		}
 
+		@Override
+		public boolean keeps() {
+			return !isPreview();
+		}
+
 		// Saves the runtime of the shader set last while it is shown.
 		@Override
 		public void saveRuntime() {
@@ -571,6 +576,12 @@ public class ShaderWallpaperService extends WallpaperService {
 			@Override
 			public WallpaperSnapshots snapshots(@NonNull File filesDir) {
 				return WallpaperSnapshots.lockScreen(filesDir);
+			}
+
+			// Android's preview has none of these.
+			@Override
+			public boolean keeps() {
+				return true;
 			}
 
 			@Override

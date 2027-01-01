@@ -11,8 +11,8 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 
 /**
- * A picture of a snapshot that keeps: it starts from the state copied
- * beside its files and writes none back.
+ * A picture of a snapshot that keeps: it goes on from the state beside its
+ * files. Only what runs as the wallpaper writes it back.
  */
 public final class StartedSnapshot implements Keep.Holder {
 	@NonNull
@@ -21,9 +21,10 @@ public final class StartedSnapshot implements Keep.Holder {
 	@NonNull
 	private volatile WallpaperSnapshots.Snapshot snapshot;
 
-	private StartedSnapshot(@NonNull WallpaperSnapshots.Snapshot first) {
+	private StartedSnapshot(@NonNull WallpaperSnapshots.Snapshot first,
+			boolean writes) {
 		snapshot = first;
-		keep = new Keep(KeptStorage.readOnly(new KeptStorage.Shader() {
+		keep = new Keep(KeptStorage.ofCopy(new KeptStorage.Shader() {
 			@NonNull
 			@Override
 			public KeptStore store() {
@@ -35,17 +36,17 @@ public final class StartedSnapshot implements Keep.Holder {
 			public ProjectPath path() {
 				return snapshot.entry();
 			}
-		}));
+		}, !writes));
 	}
 
 	/** Null where the shader, whose build is preparation, keeps nothing. */
 	@Nullable
 	public static StartedSnapshot of(
 			@NonNull WallpaperSnapshots.Snapshot snapshot,
-			@NonNull Preparation preparation) {
+			@NonNull Preparation preparation, boolean writes) {
 		for (var pass : preparation.plan().passes()) {
 			if (pass.keep() != null) {
-				return new StartedSnapshot(snapshot);
+				return new StartedSnapshot(snapshot, writes);
 			}
 		}
 		return null;

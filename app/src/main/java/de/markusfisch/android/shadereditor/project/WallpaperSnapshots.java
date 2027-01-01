@@ -39,9 +39,8 @@ public final class WallpaperSnapshots {
 		}
 
 		/**
-		 * The state the shader kept when the wallpaper was set, beside the
-		 * files and none of them. The wallpaper starts from it each time and
-		 * writes nothing.
+		 * What the shader keeps, beside the files and none of them: the state
+		 * that ran when it was set, and from then on the wallpaper's own.
 		 */
 		public KeptStore kept() {
 			return store(folder, KeptStore.FREE);
