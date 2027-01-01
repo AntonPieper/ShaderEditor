@@ -102,10 +102,12 @@ final class WeatherSource implements UniformSource {
 			var known = weather.at(minute * MINUTE_MS);
 			now = known != null ? known : Weather.Now.UNKNOWN;
 			say(weather.lack(minute * MINUTE_MS));
-			// Not to save power, nor out of sight, where nothing is drawn.
-			if (!sources.stands) {
-				weather.wanted(millis);
-			}
+		}
+		// Not to save power, nor out of sight, where nothing is drawn.
+		if (!sources.stands) {
+			weather.wanted(millis, asks);
+		}
+		if (asks) {
 			return;
 		}
 		latitude = placed ? place.latitude() : 0f;

@@ -210,6 +210,8 @@
 	<string name="weather_town">Stadt</string>
 	<string name="weather_set_place">Ort festlegen</string>
 	<string name="weather_offer">Dieser Shader zeigt das Wetter</string>
+	<string name="weather_phone">Ort dieses Handys</string>
+	<string name="weather_phone_refused">Android sagt der App nicht, wo das Handy ist. Gib eine Stadt ein oder erlaube der App in den Android-Einstellungen den Standort</string>
 	<string name="weather_no_town">Keine Stadt mit diesem Namen</string>
 	<string name="weather_search_failed">Die Ortssuche antwortet nicht. Prüfe die Verbindung</string>
 	<string name="weather_server">Server</string>
@@ -1898,6 +1900,7 @@
 	<string name="said_asks_vec4">#pragma se input %1$s braucht in der nächsten Zeile ein uniform vec4, nicht \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s ist der Name eines eingebauten Uniforms, gib diesem einen anderen Namen</string>
 	<string name="said_weather_no_place">Es ist kein Ort festgelegt, daher liest dies einen trockenen, ruhigen Tag</string>
+	<string name="said_weather_no_phone">Das Handy sagt nicht, wo es ist, daher liest dies einen trockenen, ruhigen Tag</string>
 	<string name="said_weather_no_answer">Der Wetterdienst antwortet nicht, daher liest dies einen trockenen, ruhigen Tag</string>
 	<string name="said_weather_old">Kein Wetter seit %1$s, daher liest dies einen trockenen, ruhigen Tag</string>
 	<string name="said_no_sensor">Hier gibt es keinen Sensor %1$s: %2$s ist -1</string>

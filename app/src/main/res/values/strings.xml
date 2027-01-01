@@ -211,6 +211,8 @@
 	<string name="weather_town">Town</string>
 	<string name="weather_set_place">Set place</string>
 	<string name="weather_offer">This shader shows the weather</string>
+	<string name="weather_phone">This phone\'s place</string>
+	<string name="weather_phone_refused">Android does not tell the app where the phone is. Type a town, or allow Location for the app in Android\'s settings</string>
 	<string name="weather_no_town">No town of that name</string>
 	<string name="weather_search_failed">The town search does not answer. Check the connection</string>
 	<string name="weather_server">Server</string>
@@ -1896,6 +1898,7 @@
 	<string name="said_asks_vec4">#pragma se input %1$s needs a uniform vec4 on the next line, not \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s is the name of a built-in uniform, give this one another name</string>
 	<string name="said_weather_no_place">No place is set, so this reads a dry, calm day</string>
+	<string name="said_weather_no_phone">This phone does not say where it is, so this reads a dry, calm day</string>
 	<string name="said_weather_no_answer">The weather service does not answer, so this reads a dry, calm day</string>
 	<string name="said_weather_old">No weather since %1$s, so this reads a dry, calm day</string>
 	<string name="said_no_sensor">No sensor %1$s here: %2$s is -1</string>

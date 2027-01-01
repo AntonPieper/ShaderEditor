@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.fragment;
 
+import android.Manifest;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.graphics.Typeface;
@@ -15,6 +16,8 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
@@ -56,12 +59,23 @@ public final class WeatherSheet extends BottomSheetDialogFragment {
 	private NestedScrollView scroll;
 	private Runnable unwatch;
 	private View place;
+	private View phone;
 	private View off;
 	private View field;
 	private TextView status;
 	private LinearLayout towns;
 	// What is typed, without spaces around it.
 	private String typed = "";
+	private final ActivityResultLauncher<String> permission =
+			registerForActivityResult(
+					new ActivityResultContracts.RequestPermission(),
+					allowed -> {
+						if (allowed) {
+							choosePhone();
+						} else {
+							show(List.of(), R.string.weather_phone_refused);
+						}
+					});
 
 	/** Opens it over the screen of context. */
 	public static void show(@NonNull Context context) {
@@ -106,11 +120,13 @@ public final class WeatherSheet extends BottomSheetDialogFragment {
 		note.setMovementMethod(LinkMovementMethod.getInstance());
 		ViewCompat.enableAccessibleClickableSpanSupport(note);
 
-		TextView name = place.findViewById(R.id.town_name);
-		name.setTypeface(name.getTypeface(), Typeface.BOLD);
-		place.findViewById(R.id.town_set).setVisibility(View.VISIBLE);
-		ViewCompat.setStateDescription(place, getString(R.string.state_on));
+		mark(place, true);
 		ViewCompat.setScreenReaderFocusable(place, true);
+		phone = view.findViewById(R.id.weather_phone);
+		fill(phone, Town.PHONE);
+		// Also where it is set: what was refused since is asked for again.
+		phone.setOnClickListener(v -> permission.launch(
+				Manifest.permission.ACCESS_COARSE_LOCATION));
 		off = view.findViewById(R.id.weather_off);
 		off.setOnClickListener(v -> choose(null));
 
@@ -147,11 +163,14 @@ public final class WeatherSheet extends BottomSheetDialogFragment {
 
 	private void showSet() {
 		Town set = keeper.town();
+		boolean follows = set != null && set.isPhone();
 		if (set != null) {
 			fill(place, set);
 		}
-		place.setVisibility(set != null && typed.isEmpty()
+		place.setVisibility(set != null && !follows && typed.isEmpty()
 				? View.VISIBLE : View.GONE);
+		mark(phone, follows);
+		phone.setVisibility(typed.isEmpty() ? View.VISIBLE : View.GONE);
 		off.setVisibility(set != null ? View.VISIBLE : View.GONE);
 	}
 
@@ -216,12 +235,41 @@ public final class WeatherSheet extends BottomSheetDialogFragment {
 		}
 	}
 
+	/** What town is called: the phone's place has no name of its own. */
+	@NonNull
+	static String name(@NonNull Context context, @NonNull Town town) {
+		return town.isPhone() ? context.getString(R.string.weather_phone)
+				: town.name();
+	}
+
+	// As the one that is set.
+	private void mark(@NonNull View row, boolean set) {
+		TextView name = row.findViewById(R.id.town_name);
+		name.setTypeface(null, set ? Typeface.BOLD : Typeface.NORMAL);
+		row.findViewById(R.id.town_set).setVisibility(
+				set ? View.VISIBLE : View.GONE);
+		ViewCompat.setStateDescription(row,
+				set ? getString(R.string.state_on) : null);
+	}
+
 	private static void fill(@NonNull View row, @NonNull Town town) {
-		((TextView) row.findViewById(R.id.town_name)).setText(town.name());
+		((TextView) row.findViewById(R.id.town_name)).setText(
+				name(row.getContext(), town));
 		TextView region = row.findViewById(R.id.town_region);
 		region.setText(town.region());
 		region.setVisibility(town.region().isEmpty()
 				? View.GONE : View.VISIBLE);
+	}
+
+	private void choosePhone() {
+		Town set = keeper.town();
+		if (set != null && set.isPhone()) {
+			// What is known of it goes on until it is found anew.
+			keeper.tryAgain();
+			dismiss();
+		} else {
+			choose(Town.PHONE);
+		}
 	}
 
 	private void choose(@Nullable Town town) {

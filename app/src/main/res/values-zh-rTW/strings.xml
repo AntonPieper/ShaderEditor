@@ -203,6 +203,8 @@
 	<string name="weather_town">城市</string>
 	<string name="weather_set_place">設定地點</string>
 	<string name="weather_offer">這個著色器會顯示天氣</string>
+	<string name="weather_phone">這支手機的位置</string>
+	<string name="weather_phone_refused">Android 沒有告訴應用程式手機在哪裡。請輸入城市，或在 Android 設定中允許應用程式使用位置資訊</string>
 	<string name="weather_no_town">沒有這個名稱的城市</string>
 	<string name="weather_search_failed">城市搜尋沒有回應。請檢查網路連線</string>
 	<string name="weather_server">伺服器</string>
@@ -1840,6 +1842,7 @@
 	<string name="said_asks_vec4">#pragma se input %1$s 的下一行需要 uniform vec4，而不是 \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s 是內建 uniform 的名稱，請為它改名</string>
 	<string name="said_weather_no_place">未設定地點，因此這裡讀取的是無雨無風的一天</string>
+	<string name="said_weather_no_phone">手機沒有提供所在位置，因此這裡讀取的是無雨無風的一天</string>
 	<string name="said_weather_no_answer">天氣服務沒有回應，因此這裡讀取的是無雨無風的一天</string>
 	<string name="said_weather_old">自 %1$s 起沒有天氣資料，因此這裡讀取的是無雨無風的一天</string>
 	<string name="said_no_sensor">這裡沒有感測器 %1$s：%2$s 為 -1</string>

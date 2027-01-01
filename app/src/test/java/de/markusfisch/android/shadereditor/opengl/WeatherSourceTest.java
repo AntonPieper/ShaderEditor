@@ -28,6 +28,8 @@ import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 public class WeatherSourceTest {
 	private static final class Sky implements Weather {
 		final List<Long> wanted = new ArrayList<>();
+		// Of the place alone.
+		final List<Long> sought = new ArrayList<>();
 		final List<Runnable> watchers = new ArrayList<>();
 		Place place;
 		float rain = -1f;
@@ -50,8 +52,8 @@ public class WeatherSourceTest {
 		}
 
 		@Override
-		public void wanted(long millis) {
-			wanted.add(millis);
+		public void wanted(long millis, boolean weather) {
+			(weather ? wanted : sought).add(millis);
 		}
 
 		@NonNull
@@ -297,9 +299,10 @@ public class WeatherSourceTest {
 	}
 
 	@Test
-	public void thePlaceAloneAsksNobody() {
+	public void thePlaceAloneAsksForNoWeather() {
 		run("uniform highp vec3 location;");
 		assertEquals(0, sky.wanted.size());
+		assertEquals("where the phone is", 1, sky.sought.size());
 		assertArrayEquals("the time zone's", new float[]{0f, 15f, 0f},
 				uniforms().get("location"), 0f);
 		sky.place = new Weather.Place(-18.1f, 180f);

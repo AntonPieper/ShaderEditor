@@ -30,6 +30,10 @@
 			android:id="@+id/weather_place"
 			layout="@layout/row_town" />
 
+		<include
+			android:id="@+id/weather_phone"
+			layout="@layout/row_town" />
+
 		<com.google.android.material.textfield.TextInputLayout
 			android:id="@+id/weather_town_layout"
 			style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense"

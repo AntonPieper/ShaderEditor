@@ -270,7 +270,7 @@ final class FileFixes implements CodeView.RowFix {
 		Said.Kind weather = weather(message);
 		if (weather != null) {
 			return List.of(CodeView.Fix.of(context.getString(
-					weather == Said.Kind.WEATHER_NO_PLACE
+					isOfPlace(weather)
 							? R.string.weather_set_place
 							: R.string.nav_try_again)));
 		}
@@ -288,10 +288,16 @@ final class FileFixes implements CodeView.RowFix {
 	private Said.Kind weather(@NonNull String message) {
 		Said said = host.said(message);
 		return said == null ? null : switch (said.kind()) {
-			case WEATHER_NO_PLACE, WEATHER_NO_ANSWER, WEATHER_OLD ->
-					said.kind();
+			case WEATHER_NO_PLACE, WEATHER_NO_PHONE, WEATHER_NO_ANSWER,
+					WEATHER_OLD -> said.kind();
 			default -> null;
 		};
+	}
+
+	// Whether another place, or allowing the phone's, is what helps.
+	private static boolean isOfPlace(@Nullable Said.Kind weather) {
+		return weather == Said.Kind.WEATHER_NO_PLACE ||
+				weather == Said.Kind.WEATHER_NO_PHONE;
 	}
 
 	// A channel says what it can read; any other sampler is asked.
@@ -320,7 +326,7 @@ final class FileFixes implements CodeView.RowFix {
 	// Returns whether the text was changed; Add to shader opens a screen.
 	boolean applyToWarning(@NonNull String message, int index) {
 		Said.Kind weather = weather(message);
-		if (weather == Said.Kind.WEATHER_NO_PLACE) {
+		if (isOfPlace(weather)) {
 			WeatherSheet.show(context);
 			return false;
 		} else if (weather != null) {
