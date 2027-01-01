@@ -555,6 +555,11 @@ public class NavigationDrawer implements ShaderList {
 			}
 
 			@Override
+			public void onFound() {
+				updateMerge.look();
+			}
+
+			@Override
 			public void onDecide(@NonNull ZipFound found,
 					@NonNull ProjectPath text) {
 				String key = found.key();
@@ -1358,6 +1363,12 @@ public class NavigationDrawer implements ShaderList {
 			public ZipFound byZip(@NonNull String key,
 					@NonNull ProjectPath folder) {
 				return ZipOpening.decided(key, folder);
+			}
+
+			@NonNull
+			@Override
+			public Unzip unpacked() {
+				return zips.unpacked();
 			}
 
 			@Nullable

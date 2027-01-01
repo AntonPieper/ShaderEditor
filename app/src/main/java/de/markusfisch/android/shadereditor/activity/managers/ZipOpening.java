@@ -73,6 +73,9 @@ final class ZipOpening {
 		void settle(@NonNull String key, @NonNull ProjectPath folder,
 				@NonNull Consumer<Said> then);
 
+		/** What is decided in the editor is known again, for the picture. */
+		void onFound();
+
 		/** Decide what the ZIP of found and the user changed, from text on. */
 		void onDecide(@NonNull ZipFound found, @NonNull ProjectPath text);
 
@@ -161,6 +164,9 @@ final class ZipOpening {
 	// The update that can be taken back, offered by each screen made since.
 	@Nullable
 	private static Projects.Updated last;
+	// What the picture reads while it is decided, also once its sheet went.
+	@Nullable
+	private static Unzip seen;
 	// The one of the screen in front.
 	@Nullable
 	private static ZipOpening front;
@@ -448,8 +454,17 @@ final class ZipOpening {
 				front.notWallpaper(job.updated);
 			}
 		}
-		projects.discard(job.zip);
+		if (job.zip != seen) {
+			projects.discard(job.zip);
+		}
 		job = null;
+	}
+
+	private void see(@Nullable Unzip zip) {
+		if (seen != null && seen != zip) {
+			projects.discard(seen);
+		}
+		seen = zip;
 	}
 
 	private void offer(@NonNull Projects.Updated updated) {
@@ -495,7 +510,23 @@ final class ZipOpening {
 			offerUndo(last);
 		}
 		Job of = job;
-		if (of == null || of.decides != null) {
+		if (of == null) {
+			return;
+		} else if (of.decides != null) {
+			if (of.read && ready && of.found == null && !of.looks &&
+					of.unusable == null && of.zip.state() == null) {
+				// Another process began it.
+				of.looks = true;
+				projects.find(of.zip, UniformTable.builtins(), found -> {
+					if (job == of && of.decides != null && found != null &&
+							found.why() == null && !found.same()) {
+						of.found = found;
+						if (front != null) {
+							front.host.onFound();
+						}
+					}
+				});
+			}
 			return;
 		} else if (of.unusable != null) {
 			drop();
@@ -583,6 +614,7 @@ final class ZipOpening {
 			close();
 			ShaderEditorApp.preferences.setUnpacked(of.id);
 			projects.discard(of.zip);
+			see(null);
 			if (of.updated == null) {
 				// Held, as the file that opens may take long to be read.
 				Message.hold(Message.make(activity, activity.getString(
@@ -712,6 +744,13 @@ final class ZipOpening {
 				? job.found : null;
 	}
 
+	/** The ZIP of {@link #decided}, where that is not null. */
+	@NonNull
+	Unzip unpacked() {
+		see(job.zip);
+		return job.zip;
+	}
+
 	/** Back from the editor: the sheet says what the update does now. */
 	void goOn(@NonNull String key, @NonNull ProjectPath folder) {
 		boolean here = job != null &&
@@ -751,6 +790,7 @@ final class ZipOpening {
 			if (change instanceof ProjectStore.Refused refused) {
 				say(SaidWords.of(activity, refused.said()));
 			} else {
+				see(null);
 				host.onUpdated(key, folder, null, false);
 			}
 		});

@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -113,6 +114,11 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 	/** Whether content of {@link #merged} only says which side it is of. */
 	static boolean isWhole(byte[] content) {
 		return content.length > 0 && content[0] == 0;
+	}
+
+	/** Whether comes, one of {@link #merged}, is file as zip has it. */
+	static boolean takes(byte[] comes, ZipRecord zip, String file) {
+		return Arrays.equals(comes, whole(zip.files().get(file)));
 	}
 
 	private static byte[] whole(String revision) {

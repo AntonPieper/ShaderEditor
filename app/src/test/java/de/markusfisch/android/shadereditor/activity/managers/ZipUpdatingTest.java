@@ -103,7 +103,7 @@ public class ZipUpdatingTest {
 
 	@After
 	public void forget() {
-		for (String left : new String[]{"job", "last"}) {
+		for (String left : new String[]{"job", "last", "seen"}) {
 			ReflectionHelpers.setStaticField(ZipOpening.class, left, null);
 		}
 	}
@@ -659,6 +659,111 @@ public class ZipUpdatingTest {
 		in(R.id.library_cancel).performClick();
 		in(android.R.id.button1).performClick();
 		untilPicture(MINE, null);
+	}
+
+	// What is decided is seen on while the sheet stands over the editor, and
+	// once that is put away.
+	@Test
+	public void thePictureStaysWithTheSheetAndAfterIt() throws IOException {
+		shareConflict();
+		decide();
+		press(R.id.merge_bar_theirs);
+		untilPicture(NEWER, null);
+		press(R.id.merge_bar_next);
+		awaitDecided();
+		settleAll();
+		assertEquals(NEWER, read(pictures(), "main.frag"));
+		ShadowDialog.getLatestDialog().cancel();
+		until("it is forgotten", () -> job() == null);
+		settleAll();
+		assertTrue("the bar stays", bar());
+		type2("// typed\n");
+		untilPicture(NEWER + "// typed\n", null);
+	}
+
+	// The process ended with the text in the editor.
+	@Test
+	public void theNextProcessShowsWhatIsDecided() throws IOException {
+		shareConflict();
+		decide();
+		press(R.id.merge_bar_theirs);
+		untilPicture(NEWER, null);
+		Bundle state = new Bundle();
+		screen.pause().stop().saveInstanceState(state);
+		screen.destroy();
+		ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
+		byte[] zip = newer();
+		Shadows.shadowOf(RuntimeEnvironment.getApplication()
+				.getContentResolver()).registerInputStreamSupplier(uri,
+				() -> new ByteArrayInputStream(zip));
+		screen = screens.build(MainActivity.class).setup(state);
+		until("the bar", this::bar);
+		untilPicture(NEWER, null);
+	}
+
+	// A picture that only the ZIP has.
+	@Test
+	public void thePictureHasThoseOfTheZip() throws IOException {
+		String reads = "#pragma se input \"new.png\"\n" +
+				"uniform sampler2D image;\n";
+		Files.writeString(file("main.frag").toPath(), MINE);
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+			zip.putNextEntry(new ZipEntry("Low tide/main.frag"));
+			zip.write((reads + NEWER.replace("vec4(tide(1.))",
+					"texture2D(image, vec2(tide(1.)))")).getBytes(
+					StandardCharsets.UTF_8));
+			zip.putNextEntry(new ZipEntry("Low tide/new.png"));
+			zip.write(java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAA" +
+					"NSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwAD" +
+					"hgGAWjR9awAAAABJRU5ErkJggg=="));
+		}
+		share(bytes.toByteArray());
+		awaitQuestion();
+		decide();
+		press(R.id.merge_bar_theirs);
+		settleAll();
+		assertEquals("[]", String.valueOf(pictures().build().preparation()
+				.diagnostics()));
+		// Also once the sheet is put away, until it is given up.
+		press(R.id.merge_bar_next);
+		awaitDecided();
+		ShadowDialog.getLatestDialog().cancel();
+		until("it is forgotten", () -> job() == null);
+		type2("// typed\n");
+		untilPicture(reads + NEWER.replace("vec4(tide(1.))",
+				"texture2D(image, vec2(tide(1.)))") + "// typed\n", null);
+		assertEquals("[]", String.valueOf(pictures().build().preparation()
+				.diagnostics()));
+		press(R.id.merge_bar_next);
+		until("it is said", () -> in(android.R.id.button1) != null);
+		in(android.R.id.button1).performClick();
+		untilPicture(MINE, null);
+		assertNull(ReflectionHelpers.getStaticField(ZipOpening.class,
+				"seen"));
+	}
+
+	private ProjectFileManager pictures() {
+		return ReflectionHelpers.getField(ReflectionHelpers.getField(
+				screen.get(), "screen"), "files");
+	}
+
+	private void type2(String what) {
+		Document document = open().getProject().document(open().getPath());
+		int end = document.text().length();
+		document.replace(end, end, Text.of(what));
+	}
+
+	// Lets what is under way be answered.
+	private void settleAll() {
+		for (int i = 0; i < 20; ++i) {
+			boolean[] done = {false};
+			new Projects(RuntimeEnvironment.getApplication()).change(
+					open().getProject().id(), store -> new de.markusfisch
+							.android.shadereditor.project.ProjectStore.Done(
+							null), change -> done[0] = true);
+			Screens.untilOnClock("the queue", () -> done[0]);
+		}
 	}
 
 	private void untilPicture(String main, String sea) {

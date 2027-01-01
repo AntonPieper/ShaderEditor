@@ -19,6 +19,7 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.UpdatePicture;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.project.ZipFound;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -43,6 +44,10 @@ final class UpdateMerge implements FileMerge {
 		/** What a ZIP does to folder of key, where it is that, or null. */
 		@Nullable
 		ZipFound byZip(@NonNull String key, @NonNull ProjectPath folder);
+
+		/** That ZIP, where {@link #byZip} finds what it does. */
+		@NonNull
+		Unzip unpacked();
 
 		@Nullable
 		CodeView code();
@@ -192,12 +197,19 @@ final class UpdateMerge implements FileMerge {
 				return;
 			}
 			ZipFound zip = host.byZip(of, HalfUpdate.copyOf(path));
+			Unzip from = zip != null ? host.unpacked() : null;
+			if (zip == null && shown != null && shown.isZip()) {
+				// Its sheet stands, or went: the picture stays as it was.
+				host.picture();
+				holds.release(project);
+				return;
+			}
 			project.folderTexts(() -> true, texts -> {
 						UpdatePicture[] found = {null};
 						holds.projects().change(of, store -> {
 							try {
 								found[0] = zip != null
-										? UpdatePicture.of(store, zip)
+										? UpdatePicture.of(store, zip, from)
 										: UpdatePicture.of(store, texts,
 												path);
 							} catch (LibraryAdding.Refused |
