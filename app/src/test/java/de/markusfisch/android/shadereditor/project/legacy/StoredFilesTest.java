@@ -102,6 +102,17 @@ public class StoredFilesTest {
 				false), 8, 4));
 	}
 
+	// Android gives no image the size -1x-1.
+	@Test
+	public void whatIsNoImageHasNotChangedItsSize() {
+		Stored seed = new Stored(7L, "seed", 8, 4, false);
+		for (int none : new int[]{-1, 0}) {
+			assertEquals(StoredFiles.reason(Problem.UNREADABLE, "seed")
+					.english(), StoredFiles.changed(seed, none, none)
+					.english());
+		}
+	}
+
 	@Test
 	public void removedTextureSaysToOpenTheShaderAgain() {
 		assertTrue(StoredFiles.reason(Problem.REMOVED, "seed").english()

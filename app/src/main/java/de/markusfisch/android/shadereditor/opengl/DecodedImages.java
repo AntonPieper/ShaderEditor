@@ -14,6 +14,7 @@ import java.util.Map;
 import de.markusfisch.android.shadereditor.graphics.BitmapEditor;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -57,7 +58,7 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 	// Never throws: what fails is a problem of its image.
 	@NonNull
 	static DecodedImages decode(
-			@NonNull Map<ProjectPath, byte[]> files,
+			@NonNull Map<ProjectPath, ProjectFiles.Content> files,
 			int maxPixels) {
 		var images = new HashMap<ProjectPath, Image>();
 		var problems = new HashMap<ProjectPath, Said>();
@@ -65,11 +66,13 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 			var path = file.getKey();
 			try {
 				// Any other file an input names is one of text.
-				var kind = FileKind.picture(file.getValue());
+				byte[] bytes = file.getValue().bytes();
+				var kind = FileKind.picture(bytes);
 				var image = kind == null
-						? text(file.getValue(), maxPixels)
-						: kind.equals(FileKind.EXR) ? exact(file.getValue())
-						: decode(path, file.getValue(), maxPixels, problems);
+						? text(bytes, maxPixels)
+						: kind.equals(FileKind.EXR) ? exact(path,
+						file.getValue(), problems)
+						: decode(path, bytes, maxPixels, problems);
 				if (image != null) {
 					images.put(path, image);
 				}
@@ -149,10 +152,22 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 		return new Image(width, height, data, whole, null);
 	}
 
-	@NonNull
-	private static Image exact(@NonNull byte[] bytes)
+	// Returns null after adding why. Only the texels stay of a large file.
+	@Nullable
+	private static Image exact(@NonNull ProjectPath path,
+			@NonNull ProjectFiles.Content content,
+			@NonNull Map<ProjectPath, Said> problems)
 			throws ExrFile.Refused {
-		var file = ExrFile.of(bytes);
+		var file = ExrFile.of(content.bytes());
+		file.checkSize();
+		if (content.whole() != null) {
+			var read = content.all();
+			if (!(read instanceof ProjectFiles.Content all)) {
+				problems.put(path, FileKind.unread(path, read));
+				return null;
+			}
+			file = ExrFile.of(all.bytes());
+		}
 		return new Image(file.width, file.height, file.texels(), 0,
 				file.format);
 	}

@@ -497,7 +497,9 @@
 	<string name="zip_values_stay">your values stay</string>
 	<string name="zip_stays_deleted">stays deleted</string>
 	<string name="zip_both">Changed by you and in the ZIP</string>
-	<string name="zip_both_beside">For now this ZIP can only go into a new folder. Your %1$s stays as it is.</string>
+	<string name="zip_both_beside">These names differ from the ZIP\'s only in upper and lower case, so it can only go into a new folder. Your %1$s stays as it is.</string>
+	<string name="zip_side" translatable="false">ZIP</string>
+	<string name="zip_open_again">Open the ZIP again to go on. What you decided stays until then.</string>
 	<string name="zip_brings">From the ZIP</string>
 	<plurals name="zip_changed">
 		<item quantity="one">%d file changes</item>
@@ -750,7 +752,7 @@
 	<string name="import_library_summary">Add the shaders of a zip file or of an old database backup</string>
 	<string name="library_no_chooser">No app on this device can choose where to save the file.</string>
 	<string name="library_exported">Files exported: %1$d.</string>
-	<string name="library_exported_unmoved">Shaders still in the database, not in this file: %1$d.</string>
+	<string name="library_exported_unmoved">Shaders and textures still in the database, not in this file: %1$d.</string>
 	<string name="library_exported_unsaved">Files with unsaved changes, exported as last saved: %1$d.</string>
 	<string name="library_hidden_left_out">Hidden files left out: %1$d.</string>
 	<string name="library_not_exported">The library was not exported: %1$s</string>

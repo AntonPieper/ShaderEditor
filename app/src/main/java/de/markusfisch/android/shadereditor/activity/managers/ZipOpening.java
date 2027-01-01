@@ -26,6 +26,8 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Copies;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -71,8 +73,18 @@ final class ZipOpening {
 		void settle(@NonNull String key, @NonNull ProjectPath folder,
 				@NonNull Consumer<Said> then);
 
-		/** The files and values of found may have changed: open it then. */
-		void onUpdated(@NonNull ZipFound found, boolean open);
+		/** What is decided in the editor is known again, for the picture. */
+		void onFound();
+
+		/** Decide what the ZIP of found and the user changed, from text on. */
+		void onDecide(@NonNull ZipFound found, @NonNull ProjectPath text);
+
+		/**
+		 * The files and values in folder of key may have changed, and nothing
+		 * waits there: open what runs then.
+		 */
+		void onUpdated(@NonNull String key, @NonNull ProjectPath folder,
+				@Nullable ProjectPath runs, boolean open);
 	}
 
 	private static final class Job {
@@ -112,6 +124,10 @@ final class ZipOpening {
 		private boolean updating;
 		// Whether the wallpaper that is of it comes along.
 		private boolean wallpaper = true;
+		// The folder whose texts are decided in the editor, with its key,
+		// until the sheet is asked for again.
+		@Nullable
+		private String decides;
 		@Nullable
 		private Projects.Updated updated;
 		// It goes into a new folder, and what the chooser says of it.
@@ -135,6 +151,7 @@ final class ZipOpening {
 	private static final String CHOOSER = "chooser";
 	private static final String BESIDE = "beside";
 	private static final String WALLPAPER = "wallpaper";
+	private static final String DECIDES = "decides";
 
 	@Nullable
 	private static Job job;
@@ -147,6 +164,9 @@ final class ZipOpening {
 	// The update that can be taken back, offered by each screen made since.
 	@Nullable
 	private static Projects.Updated last;
+	// What the picture reads while it is decided, also once its sheet went.
+	@Nullable
+	private static Unzip seen;
 	// The one of the screen in front.
 	@Nullable
 	private static ZipOpening front;
@@ -196,6 +216,7 @@ final class ZipOpening {
 				start(uri, state.getString(NAME, ""), id);
 				job.beside = state.getBoolean(BESIDE);
 				job.wallpaper = state.getBoolean(WALLPAPER);
+				job.decides = state.getString(DECIDES);
 			}
 			if (job != null) {
 				saved = state.getBundle(CHOOSER);
@@ -228,6 +249,7 @@ final class ZipOpening {
 		state.putBundle(CHOOSER, chosen);
 		state.putBoolean(BESIDE, job.beside);
 		state.putBoolean(WALLPAPER, job.wallpaper);
+		state.putString(DECIDES, job.decides);
 		return state;
 	}
 
@@ -432,8 +454,17 @@ final class ZipOpening {
 				front.notWallpaper(job.updated);
 			}
 		}
-		projects.discard(job.zip);
+		if (job.zip != seen) {
+			projects.discard(job.zip);
+		}
 		job = null;
+	}
+
+	private void see(@Nullable Unzip zip) {
+		if (seen != null && seen != zip) {
+			projects.discard(seen);
+		}
+		seen = zip;
 	}
 
 	private void offer(@NonNull Projects.Updated updated) {
@@ -480,6 +511,22 @@ final class ZipOpening {
 		}
 		Job of = job;
 		if (of == null) {
+			return;
+		} else if (of.decides != null) {
+			if (of.read && ready && of.found == null && !of.looks &&
+					of.unusable == null && of.zip.state() == null) {
+				// Another process began it.
+				of.looks = true;
+				projects.find(of.zip, UniformTable.builtins(), found -> {
+					if (job == of && of.decides != null && found != null &&
+							found.why() == null && !found.same()) {
+						of.found = found;
+						if (front != null) {
+							front.host.onFound();
+						}
+					}
+				});
+			}
 			return;
 		} else if (of.unusable != null) {
 			drop();
@@ -567,6 +614,7 @@ final class ZipOpening {
 			close();
 			ShaderEditorApp.preferences.setUnpacked(of.id);
 			projects.discard(of.zip);
+			see(null);
 			if (of.updated == null) {
 				// Held, as the file that opens may take long to be read.
 				Message.hold(Message.make(activity, activity.getString(
@@ -580,15 +628,15 @@ final class ZipOpening {
 			if (of.updated != null) {
 				notWallpaper(of.updated);
 			}
-			host.onUpdated(of.found, true);
+			host.onUpdated(of.found.key(), of.found.folder(),
+					of.found.runs(), true);
 			return;
 		}
 		if (sheet == null) {
 			close();
 			ZipUpdateSheet[] own = {null};
 			sheet = own[0] = new ZipUpdateSheet(activity,
-					came.folder().getFileName(), () -> update(of),
-					() -> beside(of, null), too -> of.wallpaper = too, () -> {
+					came.folder().getFileName(), chosen(of), () -> {
 				// Cancelled, unless it was closed here or with its screen.
 				if (!destroyed && sheet == own[0] && job == of) {
 					sheet = null;
@@ -602,6 +650,150 @@ final class ZipOpening {
 		}
 		sheet.show(of.found, of.updating, isWallpaper(of.found) ? of.wallpaper
 				: null);
+	}
+
+	@NonNull
+	private ZipUpdateSheet.Chosen chosen(@NonNull Job of) {
+		return new ZipUpdateSheet.Chosen() {
+			@Override
+			public void update() {
+				sure(of, R.string.library_update_now,
+						() -> ZipOpening.this.update(of));
+			}
+
+			@Override
+			public void beside() {
+				ZipOpening.beside(of, null);
+			}
+
+			@Override
+			public void wallpaper(boolean too) {
+				of.wallpaper = too;
+			}
+
+			@Override
+			public void decide(@NonNull HalfUpdate.Clash clash,
+					@Nullable HalfUpdate.Choice choice) {
+				sure(of, R.string.merge_decide,
+						() -> ZipOpening.this.decide(of, clash, choice));
+			}
+
+			@Override
+			public void abort() {
+				ZipFound found = of.found;
+				askAbort(R.string.library_abort_lost, () -> {
+					if (job == of) {
+						close();
+						drop();
+					}
+					ZipOpening.this.abort(found.key(), found.folder());
+				});
+			}
+		};
+	}
+
+	// Asks first where that loses what was decided of another ZIP.
+	private void sure(@NonNull Job of, int does, @NonNull Runnable then) {
+		ZipFound found = of.found;
+		if (!found.replaces()) {
+			then.run();
+			return;
+		}
+		new MaterialAlertDialogBuilder(activity)
+				.setMessage(R.string.library_abort_lost)
+				.setNegativeButton(android.R.string.cancel,
+						(d, which) -> shown())
+				.setPositiveButton(does, (d, which) -> {
+					if (job == of && of.found == found && sheet != null) {
+						then.run();
+					}
+				})
+				.setOnCancelListener(d -> shown())
+				.show();
+	}
+
+	// In its text, for no choice.
+	private void decide(@NonNull Job of, @NonNull HalfUpdate.Clash clash,
+			@Nullable HalfUpdate.Choice choice) {
+		ZipFound found = of.found;
+		settle(of, found.key(), found.folder(), () -> projects.decide(of.zip,
+				found, clash, choice, UniformTable.builtins(), done -> {
+					if (job != of || of.updating || of.beside ||
+							choice == null && of.found != found) {
+						return;
+					} else if (done.why() != null) {
+						cannot(of, done.why());
+						return;
+					}
+					of.found = done.found();
+					if (choice == null && found.shows(of.found) &&
+							front != null) {
+						of.decides = found.key() + "/" + found.folder();
+						front.close();
+						front.host.onDecide(of.found, found.text(clash));
+					}
+					shown();
+				}));
+	}
+
+	/** What the ZIP does whose texts in folder of key are decided, or null. */
+	@Nullable
+	static ZipFound decided(@NonNull String key,
+			@NonNull ProjectPath folder) {
+		return job != null && (key + "/" + folder).equals(job.decides)
+				? job.found : null;
+	}
+
+	/** The ZIP of {@link #decided}, where that is not null. */
+	@NonNull
+	Unzip unpacked() {
+		see(job.zip);
+		return job.zip;
+	}
+
+	/** Back from the editor: the sheet says what the update does now. */
+	void goOn(@NonNull String key, @NonNull ProjectPath folder) {
+		boolean here = job != null &&
+				(key + "/" + folder).equals(job.decides);
+		if (here && job.unusable == null) {
+			job.decides = null;
+			job.found = null;
+			job.looks = false;
+			show();
+			return;
+		} else if (here) {
+			// Another process began it, and this one may not read the ZIP.
+			drop();
+		}
+		askAbort(R.string.zip_open_again, () -> abort(key, folder));
+	}
+
+	private void askAbort(int why, @NonNull Runnable yes) {
+		new MaterialAlertDialogBuilder(activity)
+				.setMessage(why)
+				.setNegativeButton(R.string.library_keep_deciding, null)
+				.setPositiveButton(R.string.library_abort,
+						(d, which) -> yes.run())
+				.show();
+	}
+
+	private void abort(@NonNull String key, @NonNull ProjectPath folder) {
+		projects.change(key, store -> {
+			try {
+				HalfUpdate.abort(store, folder);
+				return new ProjectStore.Done(null);
+			} catch (LibraryAdding.Refused e) {
+				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+						e.said());
+			}
+		}, change -> {
+			if (change instanceof ProjectStore.Refused refused) {
+				say(SaidWords.of(activity, refused.said()));
+			} else {
+				see(null);
+				host.onUpdated(key, folder, null, false);
+			}
+		});
 	}
 
 	// Whether Android shows a copy of it.
@@ -703,7 +895,8 @@ final class ZipOpening {
 				}
 				projects.undo(of, problem -> {
 					if (front != null) {
-						front.host.onUpdated(found, false);
+						front.host.onUpdated(found.key(), found.folder(),
+								null, false);
 						front.notUndone(problem);
 						front.notWallpaper(of);
 					}

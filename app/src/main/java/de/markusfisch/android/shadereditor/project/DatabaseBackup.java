@@ -37,6 +37,11 @@ public final class DatabaseBackup implements LibraryMove.Source {
 		this.reserved = reserved;
 	}
 
+	@Override
+	public long id() {
+		return dataSource.id();
+	}
+
 	// No text and no thumbnail is read to list them.
 	@Override
 	public List<LibraryMove.Shader> shaders() {
@@ -62,6 +67,22 @@ public final class DatabaseBackup implements LibraryMove.Source {
 		KeptText.Kept kept = KeptText.of(text, files.conversion());
 		return new LibraryMove.Converted(files.conversion(), kept.shader(),
 				kept.loss(), files, dataSource.shader.getPicture(id));
+	}
+
+	@Override
+	public List<LibraryMove.Texture> textures() {
+		List<LibraryMove.Texture> textures = new ArrayList<>();
+		for (DataRecords.TextureRow row :
+				dataSource.texture.getTextureRows()) {
+			textures.add(new LibraryMove.Texture(row.id(), row.name(),
+					row.cubeMap()));
+		}
+		return textures;
+	}
+
+	@Override
+	public ProjectFiles.Read read(LibraryMove.Texture texture) {
+		return DatabaseProjectFiles.read(dataSource.texture, limits, texture);
 	}
 
 	// As the database writes it, in the time zone of the device.

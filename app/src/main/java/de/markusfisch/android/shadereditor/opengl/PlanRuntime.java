@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
@@ -1088,12 +1089,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	@NonNull
 	private static DecodedImages decodeImages(
-			@NonNull Map<ProjectPath, byte[]> files) {
+			@NonNull Map<ProjectPath, ProjectFiles.Content> files) {
 		return DecodedImages.decode(files, ProjectLimits.DEFAULT.imagePixels());
 	}
 
 	@NonNull
-	private Map<ProjectPath, byte[]> imageFiles() {
+	private Map<ProjectPath, ProjectFiles.Content> imageFiles() {
 		var paths = new LinkedHashSet<ProjectPath>();
 		for (var linked : passes) {
 			paths.addAll(linked.bindings.imagePaths());
@@ -1105,11 +1106,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 			}
 		}
-		var files = new HashMap<ProjectPath, byte[]>();
+		var files = new HashMap<ProjectPath, ProjectFiles.Content>();
 		for (var path : paths) {
 			var content = preparation.files().get(path);
 			if (content != null) {
-				files.put(path, content.bytes());
+				files.put(path, content);
 			}
 		}
 		return files;

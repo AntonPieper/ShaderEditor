@@ -49,6 +49,51 @@ public class MoveNoteTest {
 		assertEquals("a b 3.frag", note().name(8));
 	}
 
+	@Test
+	public void aTextureFollowsTheRenamesOfItsFile() throws IOException {
+		assertTrue(note().noteTexture(1, path("textures/a.png")));
+		assertTrue(note().noteTexture(2, path("textures/b.png")));
+		assertTrue(note().noteTexture(3, null));
+		PictureStore.Follower follower = MoveNote.follower(
+				file().getParentFile());
+		assertTrue(follower.follow(new Journal.Move(path("textures"),
+				path("art"))));
+		assertTrue(follower.follow(new Journal.Move(path("art/b.png"),
+				null)));
+		MoveNote note = note();
+		assertEquals(path("art/a.png"), note.texture(1));
+		assertNull(note.texture(2));
+		assertTrue(note.hasTexture(2) && note.hasTexture(3));
+		assertFalse(note.hasTexture(4));
+	}
+
+	@Test
+	public void rowsOfAnotherDatabaseAreNotItsOwn() {
+		// As of a build that did not say which.
+		assertTrue(note().noteName(1, "A.frag"));
+		assertTrue(note().noteMoved(1, "A.frag"));
+		assertTrue(note().noteTexture(1, path("textures/a.png")));
+		assertTrue(note().noteFile("sha256:ab", path("textures/a.png")));
+		assertTrue(note().noteSelected(1));
+		long before = file().length();
+		MoveNote same = note();
+		assertTrue(same.of(0));
+		assertTrue(same.wasMoved(1) && same.hasTexture(1));
+		assertEquals(before, file().length());
+
+		assertTrue(same.of(5));
+		assertTrue(same.noteMoved(2, "B.frag"));
+		MoveNote other = note();
+		long after = file().length();
+		assertTrue(other.of(5));
+		assertEquals(after, file().length());
+		assertFalse(other.wasMoved(1) || other.hasTexture(1));
+		assertNull(other.name(1));
+		assertEquals(path("B.frag"), other.moved(2));
+		assertEquals("sha256:ab", other.file(path("textures/a.png")));
+		assertTrue(other.selected());
+	}
+
 	// The tail of a write that did not finish must never become a
 	// line because the next line was put behind it.
 	@Test
@@ -71,7 +116,9 @@ public class MoveNoteTest {
 	// whole are ever read.
 	@Test
 	public void cutAtAnyByteOnlyWholeLinesAreRead() throws IOException {
-		String whole = "name\t1\tAlpha.frag\nfile\tsha256:ab\ttextures/n.png\n" +
+		String whole = "name\t3\tOld.frag\nmoved\t3\tOld.frag\n" +
+				"database\t77\t-\nname\t1\tAlpha.frag\nfile\tsha256:ab\ttextures/n.png\n" +
+				"texture\t4\ttextures/n.png\n" +
 				"moved\t1\tAlpha.frag\nname\t2\tBär.frag\nselected\t1\t-\n";
 		byte[] bytes = whole.getBytes(StandardCharsets.UTF_8);
 		for (int cut = 0; cut <= bytes.length; ++cut) {
@@ -140,7 +187,8 @@ public class MoveNoteTest {
 		StringBuilder sb = new StringBuilder();
 		for (long id = 1; id <= 9; ++id) {
 			sb.append(id).append(' ').append(note.name(id)).append(' ')
-					.append(note.moved(id)).append('\n');
+					.append(note.moved(id)).append(' ')
+					.append(note.texture(id)).append('\n');
 		}
 		return sb.append(note.file(path("textures/n.png"))).append(' ')
 				.append(note.selected()).toString();

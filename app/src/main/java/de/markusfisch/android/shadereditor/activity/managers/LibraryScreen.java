@@ -68,6 +68,7 @@ import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Shown;
+import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
@@ -1868,9 +1869,11 @@ public final class LibraryScreen implements ShaderScreen {
 			return;
 		}
 		AppTextures.Brought[] brought = {null};
+		boolean library = holds.projects().isLibrary(key);
 		holds.projects().change(key, store -> {
 			brought[0] = AppTextures.bring(dataSource.texture, statement,
-					UniformTable.builtins().names(), store, edited);
+					UniformTable.builtins().names(), store, edited,
+					library ? holds.projects().library().note() : null);
 			return brought[0].problem() == null
 					? new ProjectStore.Done(null)
 					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
@@ -2701,8 +2704,12 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onCompareLibrary(@NonNull String key,
 							@NonNull String path) {
-						compareLibrary(key, ProjectPath.parse(path).value(),
-								false);
+						ProjectPath folder = ProjectPath.parse(path).value();
+						if (LibraryUpdate.manifestOf(folder) == null) {
+							drawer.goOnWithZip(key, folder);
+						} else {
+							compareLibrary(key, folder, false);
+						}
 					}
 
 					@Override

@@ -506,7 +506,8 @@
 	<string name="zip_values_stay">ваши значения останутся</string>
 	<string name="zip_stays_deleted">останется удалённым</string>
 	<string name="zip_both">Изменено вами и в ZIP</string>
-	<string name="zip_both_beside">Пока этот ZIP можно распаковать только в новую папку. Ваш %1$s останется как есть.</string>
+	<string name="zip_both_beside">Эти имена отличаются от имён в ZIP только регистром букв, поэтому его можно распаковать только в новую папку. Ваш %1$s останется как есть.</string>
+	<string name="zip_open_again">Откройте ZIP ещё раз, чтобы продолжить. То, что вы решили, до тех пор сохранится.</string>
 	<string name="zip_brings">Из ZIP</string>
 	<plurals name="zip_changed">
 		<item quantity="one">изменится %d файл</item>
@@ -783,7 +784,7 @@
 	<string name="import_library_summary">Добавить шейдеры из zip-файла или старой копии базы данных</string>
 	<string name="library_no_chooser">Нет приложения, чтобы выбрать, куда сохранить файл.</string>
 	<string name="library_exported">Экспортировано файлов: %1$d.</string>
-	<string name="library_exported_unmoved">Шейдеров ещё в базе и не в этом файле: %1$d.</string>
+	<string name="library_exported_unmoved">Шейдеров и текстур ещё в базе и не в этом файле: %1$d.</string>
 	<string name="library_exported_unsaved">Файлов с несохранёнными изменениями, взятых в последнем сохранённом виде: %1$d.</string>
 	<string name="library_hidden_left_out">Пропущено скрытых файлов: %1$d.</string>
 	<string name="library_not_exported">Библиотека не экспортирована: %1$s</string>

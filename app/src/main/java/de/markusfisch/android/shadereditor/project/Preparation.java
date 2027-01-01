@@ -28,8 +28,8 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
  *                   check that the manifest's entry exists
  * @param files      the content of every file read, in reading order:
  *                   later stages use these bytes and never read a file
- *                   again, but for a sound file, of which these are the
- *                   first (Content.whole)
+ *                   again, but for a sound file and a large OpenEXR file,
+ *                   of which these are the first (Content.whole)
  * @param author     the same as its author has them: other than files where
  *                   what somebody chose for the controls is in their text
  * @param temporary  whether a text no document has went into it, as while
@@ -68,8 +68,11 @@ public record Preparation(
 			Map<ProjectPath, ProjectFiles.Content> b) {
 		boolean same = a.keySet().equals(b.keySet());
 		for (var file : a.entrySet()) {
-			same = same && Arrays.equals(file.getValue().bytes(),
-					b.get(file.getKey()).bytes());
+			ProjectFiles.Content one = file.getValue();
+			ProjectFiles.Content other = b.get(file.getKey());
+			same = same && Arrays.equals(one.bytes(), other.bytes()) &&
+					(one.whole() == null ||
+							one.revision().equals(other.revision()));
 		}
 		return same;
 	}

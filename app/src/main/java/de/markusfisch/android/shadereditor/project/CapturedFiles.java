@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.editor.Document;
+
 /**
  * Reads each file of one build once and keeps what it read, so every
  * consumer sees the same bytes, which nobody changes. The build's file
@@ -55,11 +57,28 @@ final class CapturedFiles implements ProjectFiles {
 		Read read;
 		if (reads < limit) {
 			++reads;
-			read = files.read(path);
+			read = exact(path, files.read(path));
 		} else {
 			read = new Failed(Said.of(Said.Kind.READ_LIMIT, limit));
 		}
 		return capture(path, read);
+	}
+
+	// read, but of an OpenEXR file larger than any other may be only the first
+	// bytes: a build would hold it beside its texture. Its revision is of all.
+	private Read exact(ProjectPath path, Read read) {
+		if (read instanceof Content content ? content.whole() != null ||
+				content.bytes().length <= Document.MAX_BYTES
+				: !(read instanceof Failed failed &&
+						TOO_LARGE.equals(failed.said()))) {
+			return read;
+		}
+		byte[] head = files.head(path, FileKind.EXR_HEAD);
+		String revision = head != null &&
+				FileKind.EXR.equals(FileKind.picture(head))
+				? files.digest(path) : null;
+		return revision == null ? read : new Content(head, revision, null,
+				() -> stored.read(path, FileKind.EXR_MOST));
 	}
 
 	// As read, but of a sound file only the first bytes: every build would

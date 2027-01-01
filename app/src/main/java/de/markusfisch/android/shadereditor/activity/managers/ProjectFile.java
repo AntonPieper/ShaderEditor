@@ -168,7 +168,7 @@ public final class ProjectFile implements OpenItem {
 	/** What a file of its project is called, as the drawer calls it. */
 	@NonNull
 	String called(@NonNull ProjectPath file) {
-		return Kept.of(project.id()).called(file.toString(),
+		return Kept.of(project.id()).called(HalfUpdate.place(file).toString(),
 				library.is() ? null : project.name());
 	}
 

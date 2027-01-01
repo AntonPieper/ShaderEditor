@@ -53,11 +53,17 @@ import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.AppTextures;
 import de.markusfisch.android.shadereditor.project.ExamplesTest;
+import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 // Add to shader with a picture of the app, from the screen to the page and
 // back as Android hands the result over: the copy, and the line that reads it.
@@ -155,6 +161,88 @@ public class AddTextureTest extends DrawerOnScreen {
 			return list[0] != null && rows(list[0]).contains("noise");
 		});
 		assertFalse(rows(list[0]), rows(list[0]).contains("sky.png"));
+	}
+
+	// One made in the app and used is a file the move has nothing to do
+	// with any more.
+	@Test
+	public void aTextureUsedThenRenamedDoesNotComeBack() throws Exception {
+		start();
+		var database = Database.getInstance(
+				RuntimeEnvironment.getApplication()).getDataSource();
+		database.texture.insertTexture("sky",
+				Bitmap.createBitmap(16, 24, Bitmap.Config.ARGB_8888));
+		show("Meins.frag", SHADER);
+		add(3, "sky");
+		assertReads("textures/sky.png");
+		boolean[] done = {false};
+		open().getProject().rename(ProjectPath.of("textures/sky.png"),
+				ProjectPath.of("textures/dusk.png"), renamed -> done[0] = true);
+		Screens.until("the rename", () -> done[0]);
+		done[0] = false;
+		LibraryStart.moveLibrary(new Projects(screen), database,
+				java.util.Set.of(), "Untitled",
+				new LibraryMove.Chosen(0, 0), null, result -> done[0] = true);
+		Screens.until("the move", () -> done[0]);
+		assertEquals(List.of("dusk.png"), List.of(
+				new File(library, "textures").list()));
+	}
+
+	// Its row says why, and a tap has no shader to open.
+	@Test
+	public void aTextureThatWasNotMovedIsListedWithItsReason()
+			throws Exception {
+		open("Meins.frag", SHADER);
+		drawer.setNotMoved(List.of(new LibraryMove.Failed(-5, "grain",
+				Said.of(Said.Kind.IS_GONE))));
+		openDrawer();
+		browser.go(Level.root(new Projects(screen).libraryKey()));
+		work();
+		Row row = null;
+		for (Listing.Section section : browser.listing().sections()) {
+			for (Row each : section.rows()) {
+				row = each.name().equals("grain") ? each : row;
+			}
+		}
+		assertTrue(names().toString(), row != null);
+		assertEquals(Row.Kind.OTHER, row.kind());
+		assertEquals(SaidWords.of(screen, Said.of(Said.Kind.IS_GONE)),
+				row.detail());
+		assertEquals(Tap.SAY_WHY, Tap.of(row.kind(), false));
+		assertTrue(LibraryRoot.shader(row.key()) < 0);
+	}
+
+	// What the move wrote is the file in the library, painted over or not,
+	// and no row of the app's beside it.
+	@Test
+	public void aTextureTheMoveWroteIsListedOnce() throws Exception {
+		start();
+		assertFalse("a new install has none of the app's own",
+				new File(library, "textures").exists());
+		var database = Database.getInstance(
+				RuntimeEnvironment.getApplication()).getDataSource();
+		database.texture.insertTexture("grain",
+				Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888));
+		boolean[] moved = {false};
+		LibraryStart.moveLibrary(new Projects(screen), database,
+				java.util.Set.of(), "Untitled",
+				new LibraryMove.Chosen(0, 0), null, result -> {
+					assertEquals(List.of(), result.failed());
+					moved[0] = true;
+				});
+		Screens.until("the move", () -> moved[0]);
+		assertEquals(List.of("grain.png"), List.of(
+				new File(library, "textures").list()));
+		Files.write(new File(library, "textures/grain.png").toPath(),
+				header(8, 8));
+		show("Meins.frag", SHADER);
+		ActivityController<AddUniformActivity> page = page(request(), 2);
+		ListView[] list = {null};
+		Screens.until("the textures", () -> {
+			list[0] = list(page.get().findViewById(android.R.id.content));
+			return list[0] != null && rows(list[0]).contains("noise");
+		});
+		assertEquals(rows(list[0]), 2, rows(list[0]).split("grain").length);
 	}
 
 	private static String rows(ListView list) {

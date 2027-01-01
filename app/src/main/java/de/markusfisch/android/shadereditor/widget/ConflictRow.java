@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -9,11 +10,13 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.util.Consumer;
 
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
 
 /** A file that both sides of a merge changed, in the sheet of any merge. */
 public final class ConflictRow {
@@ -50,6 +53,35 @@ public final class ConflictRow {
 		((View) row.findViewById(R.id.conflict_yours_card).getParent())
 				.setVisibility(sides && edit == null
 						? View.VISIBLE : View.GONE);
+	}
+
+	/**
+	 * The file of clash, with the names of its sides; gone: why theirs has
+	 * none. decide gets the side chosen, or null: it is decided in its text.
+	 */
+	static void clash(@NonNull View row, @NonNull HalfUpdate.Clash clash,
+			@NonNull String yours, @NonNull String theirs,
+			@NonNull String gone, @NonNull Consumer<HalfUpdate.Choice> decide) {
+		Context context = row.getContext();
+		boolean open = clash.open() > 0;
+		bind(row, clash.file(), !open
+				? context.getString(R.string.merge_decided)
+				: clash.isText()
+				? context.getResources().getQuantityString(
+						R.plurals.merge_conflicts, clash.open(), clash.open())
+				: context.getString(R.string.merge_open), open,
+				clash.isText() ? () -> decide.accept(null) : null, true);
+		if (clash.theirs() == null) {
+			yours = context.getString(R.string.merge_keep_it) + "\n" +
+					context.getString(R.string.library_changed_by_you);
+			theirs = context.getString(R.string.merge_delete_it) + "\n" + gone;
+		}
+		for (HalfUpdate.Choice side : new HalfUpdate.Choice[]{
+				HalfUpdate.Choice.YOURS, HalfUpdate.Choice.THEIRS}) {
+			boolean first = side == HalfUpdate.Choice.YOURS;
+			side(row, first, clash.file(), first ? yours : theirs,
+					clash.choice() == side, true, () -> decide.accept(side));
+		}
 	}
 
 	/** One of the two sides of file: the one that stands first, or not. */
