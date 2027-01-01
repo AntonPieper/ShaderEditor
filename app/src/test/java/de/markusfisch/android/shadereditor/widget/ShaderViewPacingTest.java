@@ -16,14 +16,13 @@ public class ShaderViewPacingTest {
 
 	@Test
 	public void aLimitAsksForFramesOnlyWhileTheViewIsShown() {
-		assertTrue(ShaderView.paces(false, 15, ALWAYS, true, true));
+		assertTrue(ShaderView.paces(false, 15, true, true));
 		// Detached without a pause first.
-		assertFalse(ShaderView.paces(false, 15, ALWAYS, true, false));
-		assertFalse(ShaderView.paces(false, 15, ALWAYS, false, true));
-		assertFalse(ShaderView.paces(true, 15, ALWAYS, true, true));
-		// The wallpaper's low-battery mode, or no limit.
-		assertFalse(ShaderView.paces(false, 15, ON_DEMAND, true, true));
-		assertFalse(ShaderView.paces(false, 0, ALWAYS, true, true));
+		assertFalse(ShaderView.paces(false, 15, true, false));
+		assertFalse(ShaderView.paces(false, 15, false, true));
+		assertFalse(ShaderView.paces(true, 15, true, true));
+		// No limit.
+		assertFalse(ShaderView.paces(false, 0, true, true));
 	}
 
 	// The user's limit holds, higher or lower; without one the file's.
@@ -38,12 +37,11 @@ public class ShaderViewPacingTest {
 
 	@Test
 	public void theRenderModeFollowsTheLimitAndPause() {
-		assertEquals(ON_DEMAND, ShaderView.renderMode(false, 15, ALWAYS, false));
-		assertEquals(ON_DEMAND, ShaderView.renderMode(true, 0, ALWAYS, false));
-		assertEquals(ALWAYS, ShaderView.renderMode(false, 0, ALWAYS, false));
-		assertEquals(ON_DEMAND, ShaderView.renderMode(false, 0, ON_DEMAND, false));
+		assertEquals(ON_DEMAND, ShaderView.renderMode(false, 15, false));
+		assertEquals(ON_DEMAND, ShaderView.renderMode(true, 0, false));
+		assertEquals(ALWAYS, ShaderView.renderMode(false, 0, false));
 		// A picture that rests.
-		assertEquals(ON_DEMAND, ShaderView.renderMode(false, 0, ALWAYS, true));
+		assertEquals(ON_DEMAND, ShaderView.renderMode(false, 0, true));
 	}
 
 	@Test

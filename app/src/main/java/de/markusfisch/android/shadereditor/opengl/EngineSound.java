@@ -36,7 +36,6 @@ final class EngineSound implements SoundTexture.Samples {
 	private boolean audible;
 	private boolean paused;
 	private boolean read;
-	private boolean stands;
 	private boolean sourcesPaused;
 	private boolean hidden;
 
@@ -129,11 +128,10 @@ final class EngineSound implements SoundTexture.Samples {
 	}
 
 	// When the picture's sources rest, so do the sound's.
-	synchronized void rest(boolean stands, boolean paused) {
-		this.stands = stands;
+	synchronized void rest(boolean paused) {
 		this.sourcesPaused = paused;
 		if (maker != null) {
-			maker.setRests(stands, paused);
+			maker.setRests(paused);
 		}
 	}
 
@@ -175,7 +173,7 @@ final class EngineSound implements SoundTexture.Samples {
 			tryOut(tried);
 			maker.player.startAt(begins);
 			maker.setRead(read && !hidden);
-			maker.setRests(stands, sourcesPaused);
+			maker.setRests(sourcesPaused);
 		}
 		readsPicture = copies != null;
 		maker.player.setTap(tap);

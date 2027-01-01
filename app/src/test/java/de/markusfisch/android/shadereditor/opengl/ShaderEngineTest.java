@@ -167,24 +167,6 @@ public class ShaderEngineTest {
 		assertEquals(List.of(false), sounds);
 	}
 
-	// Battery saver came on, or it was paused, while it was covered.
-	@Test
-	public void whatRestsNowDoesNotWakeInSight() {
-		run(GRAVITY);
-		engine.onHidden();
-		engine.setStands(true);
-		sensors.events.clear();
-		engine.onSurfaceChanged(8, 4);
-		engine.drawFrame();
-		assertFalse(sensors.events.toString(), sensors.events.contains("on"));
-		// And the other way round.
-		engine.onHidden();
-		engine.setStands(false);
-		engine.onSurfaceChanged(8, 4);
-		engine.drawFrame();
-		assertEquals("on", sensors.events.get(sensors.events.size() - 1));
-	}
-
 	@Test
 	public void timeIsTheHostsClock() {
 		run(TIME);
@@ -292,19 +274,6 @@ public class ShaderEngineTest {
 				sensors.events.clear();
 			}
 		}
-	}
-
-	@Test
-	public void theSensorsRestWhileThePictureStands() {
-		run(GRAVITY);
-		engine.setStands(true);
-		engine.drawFrame();
-		assertEquals(List.of("on", "off"), sensors.events);
-		engine.drawFrame();
-		assertEquals(List.of("on", "off"), sensors.events);
-		engine.setStands(false);
-		engine.drawFrame();
-		assertEquals(List.of("on", "off", "on"), sensors.events);
 	}
 
 	// a and b take turns in textures; shown, b needs its own, and neither

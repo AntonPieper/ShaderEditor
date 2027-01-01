@@ -285,21 +285,6 @@ public class WeatherSourceTest {
 	}
 
 	@Test
-	public void toSavePowerNothingIsAskedFor() {
-		var sources = new UniformSources(new Host());
-		sources.rest(true, false);
-		var source = sources.start(WeatherSource.KEY);
-		sky.rain = 1f;
-		source.update(0);
-		assertEquals("what is known is read", 1f, source.now.rain(), 0f);
-		assertEquals(0, sky.wanted.size());
-		sources.rest(false, false);
-		millis += 60000;
-		source.update(0);
-		assertEquals(1, sky.wanted.size());
-	}
-
-	@Test
 	public void thePlaceAloneAsksForNoWeather() {
 		run("uniform highp vec3 location;");
 		assertEquals(0, sky.wanted.size());

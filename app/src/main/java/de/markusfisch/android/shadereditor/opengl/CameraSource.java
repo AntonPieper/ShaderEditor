@@ -95,7 +95,7 @@ final class CameraSource implements Counted {
 			} else if (came) {
 				pictured = true;
 				wanted = false;
-				if (sources.stands || sources.paused) {
+				if (sources.paused) {
 					listener.setResting(true);
 				}
 			}
@@ -109,7 +109,7 @@ final class CameraSource implements Counted {
 			Said failure = listener.takeFailure();
 			if (failure != null) {
 				failed = true;
-				// A picture that stands is not waited for, nor is the
+				// A paused picture is not waited for, nor is the
 				// camera held for it.
 				wanted = false;
 				if (sources.paused) {
@@ -182,14 +182,11 @@ final class CameraSource implements Counted {
 	}
 
 	// A resting camera is closed. Its listener stays, and with it the
-	// answer to the permission question. Where the host draws on demand, it
-	// rests only once there is a picture to stand with.
+	// answer to the permission question.
 	void rest() {
 		wanted &= sources.paused;
 		if (listener != null) {
-			// Hidden first: update() needs the context to be current.
-			listener.setResting(sources.hidden || !wanted &&
-					(sources.paused || sources.stands && listener.update()));
+			listener.setResting(sources.hidden || !wanted && sources.paused);
 		}
 	}
 

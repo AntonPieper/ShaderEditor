@@ -46,7 +46,6 @@ final class SoundMaker extends BlockMaker {
 	private final Consumer<SoundPlayer.Loss> silenced;
 	private final AtomicBoolean tuned = new AtomicBoolean();
 	// Guarded by this.
-	private boolean stands;
 	private boolean sourcesPaused;
 	private volatile boolean readsTouch;
 	// Whether a block was made of what may have the room in it, so that
@@ -101,8 +100,7 @@ final class SoundMaker extends BlockMaker {
 	}
 
 	@Override
-	synchronized void setRests(boolean stands, boolean paused) {
-		this.stands = stands;
+	synchronized void setRests(boolean paused) {
 		this.sourcesPaused = paused;
 		player.wake();
 	}
@@ -361,7 +359,7 @@ final class SoundMaker extends BlockMaker {
 	private void startSources() {
 		builtins = new ActiveBuiltins(device, current, sources);
 		synchronized (this) {
-			sources.rest(stands, sourcesPaused);
+			sources.rest(sourcesPaused);
 		}
 	}
 
@@ -379,7 +377,7 @@ final class SoundMaker extends BlockMaker {
 			if (!wanted) {
 				stopSources();
 			}
-			sources.rest(stands, sourcesPaused);
+			sources.rest(sourcesPaused);
 		}
 		want(current, wanted);
 		want(next, wanted);

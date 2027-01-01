@@ -127,7 +127,6 @@ public class ShaderView extends GLSurfaceView {
 	// Whether the GL thread ends because the view goes, not for a context
 	// that was lost.
 	private volatile boolean goes;
-	private int requestedRenderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY;
 	private boolean paused;
 	// Nothing of the picture is in sight, so it stands as if paused.
 	private boolean unseen;
@@ -204,19 +203,14 @@ public class ShaderView extends GLSurfaceView {
 		}
 	};
 
-	public ShaderView(Context context, int renderMode) {
-		super(context);
-		init(context, renderMode);
-	}
-
 	public ShaderView(Context context) {
 		super(context);
-		init(context, GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+		init(context);
 	}
 
 	public ShaderView(Context context, AttributeSet attrs) {
 		super(context, attrs);
-		init(context, GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+		init(context);
 	}
 
 	/**
@@ -238,7 +232,6 @@ public class ShaderView extends GLSurfaceView {
 		host = lasting.host;
 		host.moveTo(getContext(), cover);
 		connect();
-		setRenderMode(requestedRenderMode);
 		applyStop();
 		return engine.isSettled();
 	}
@@ -1124,24 +1117,14 @@ public class ShaderView extends GLSurfaceView {
 		engine.undoRestart();
 	}
 
-	// The mode a host asks for is kept for when the view plays again.
-	@Override
-	public void setRenderMode(int renderMode) {
-		requestedRenderMode = renderMode;
-		engine.setStands(renderMode == GLSurfaceView.RENDERMODE_WHEN_DIRTY);
-		applyRenderMode();
-	}
-
 	private void applyRenderMode() {
-		super.setRenderMode(renderMode(stopped() || !resumed, limit,
-				requestedRenderMode, rests));
+		setRenderMode(renderMode(stopped() || !resumed, limit, rests));
 		if (rests && isPlaying()) {
 			return;
 		}
 		// Play and a return draw a frame, which says when the next is due.
 		main.removeCallbacks(frameDue);
-		boolean pace = !rests && paces(stopped(), limit, requestedRenderMode,
-				resumed, attached);
+		boolean pace = !rests && paces(stopped(), limit, resumed, attached);
 		if (!pace) {
 			stopPacing();
 		} else if (!pacing) {
@@ -1160,21 +1143,15 @@ public class ShaderView extends GLSurfaceView {
 		}
 	}
 
-	static int renderMode(boolean paused, int limit, int requested,
-			boolean rests) {
-		return paused || rests || paced(paused, limit, requested)
+	static int renderMode(boolean paused, int limit, boolean rests) {
+		return paused || rests || limit > 0
 				? GLSurfaceView.RENDERMODE_WHEN_DIRTY
-				: requested;
+				: GLSurfaceView.RENDERMODE_CONTINUOUSLY;
 	}
 
-	static boolean paces(boolean paused, int limit, int requested,
-			boolean resumed, boolean attached) {
-		return paced(paused, limit, requested) && resumed && attached;
-	}
-
-	private static boolean paced(boolean paused, int limit, int requested) {
-		return !paused && limit > 0 &&
-				requested == GLSurfaceView.RENDERMODE_CONTINUOUSLY;
+	static boolean paces(boolean paused, int limit, boolean resumed,
+			boolean attached) {
+		return !paused && limit > 0 && resumed && attached;
 	}
 
 	// Timed from the display frame, not from when its callback ran, so a
@@ -1275,7 +1252,7 @@ public class ShaderView extends GLSurfaceView {
 		}
 	}
 
-	private void init(Context context, int renderMode) {
+	private void init(Context context) {
 		cover = new PictureCover(this);
 		host = new ContextEngineHost(context, cover);
 		engine = new ShaderEngine(host);
@@ -1332,7 +1309,6 @@ public class ShaderView extends GLSurfaceView {
 				}
 			}
 		});
-		setRenderMode(renderMode);
 	}
 
 	// The engine asks this view for frames.

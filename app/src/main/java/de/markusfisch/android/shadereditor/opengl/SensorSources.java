@@ -31,7 +31,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new AccelerometerListener(sources.sensors());
-			sources.motion(listener);
+			sources.sensed(listener);
 			if (listener.register()) {
 				gravity = new float[3];
 				linear = new float[3];
@@ -73,7 +73,7 @@ final class SensorSources {
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new SensorListener(sources.sensors(), type,
 					SensorRegistry.MOTION, 3);
-			sources.motion(listener);
+			sources.sensed(listener);
 			registered = listener.register();
 			if (registered) {
 				values = new float[3];
@@ -112,7 +112,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new GyroscopeListener(sources.sensors());
-			sources.motion(listener);
+			sources.sensed(listener);
 			values = listener.register() ? new float[3] : null;
 		}
 
@@ -143,7 +143,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new MagneticFieldListener(sources.sensors());
-			sources.motion(listener);
+			sources.sensed(listener);
 			if (listener.register()) {
 				values = new float[3];
 				filtered = new float[3];
@@ -183,7 +183,7 @@ final class SensorSources {
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new SensorListener(sources.sensors(), type,
 					SensorRegistry.SLOW, 1);
-			sources.reading(listener);
+			sources.sensed(listener);
 			listener.setOnChange(() -> sources.changed(Change.SENSED));
 			if (listener.register()) {
 				values = new float[1];
@@ -220,7 +220,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new RotationVectorListener(sources.sensors(), false);
-			sources.motion(listener);
+			sources.sensed(listener);
 			values = listener.register() ? new float[3] : null;
 		}
 
@@ -250,7 +250,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new RotationVectorListener(sources.sensors(), true);
-			sources.motion(listener);
+			sources.sensed(listener);
 			registered = listener.register();
 		}
 

@@ -50,7 +50,7 @@ final class SensorList implements ListSource {
 			readings.setMissing(true);
 		} else if (found.wakes()) {
 			readings.setStays();
-			sources.reading(listener);
+			sources.sensed(listener);
 		} else {
 			sources.moving(listener);
 		}

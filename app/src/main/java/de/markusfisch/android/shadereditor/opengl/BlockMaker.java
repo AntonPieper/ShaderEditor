@@ -118,7 +118,7 @@ abstract class BlockMaker {
 	}
 
 	// Any thread. As the picture's: its sources rest when those do.
-	void setRests(boolean stands, boolean paused) {
+	void setRests(boolean paused) {
 	}
 
 	// Any thread. After a tuned value changed.

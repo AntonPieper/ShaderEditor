@@ -118,25 +118,6 @@ public class SensorSourcesTest {
 		assertEquals(20_000, (int) bare.periods.get(ACCELEROMETER));
 	}
 
-	@Test
-	public void aRestUnregistersTheMotionSensorsAndNotTheSlowOnes() {
-		var device = new Device(GRAVITY, LINEAR, MAGNETIC, ROTATION_VECTOR,
-				Sensor.TYPE_GAME_ROTATION_VECTOR, Sensor.TYPE_LIGHT);
-		device.link("gravity", "linear", "magnetic", "light", "rotationMatrix",
-				"gyroscope");
-		device.sources.rest(true, false);
-		assertEquals(Set.of(GRAVITY, LINEAR, MAGNETIC, ROTATION_VECTOR,
-				Sensor.TYPE_GAME_ROTATION_VECTOR), new HashSet<>(device.unregistrations));
-		assertEquals(1, device.registrationsOf(Sensor.TYPE_LIGHT));
-		// Resting again unregisters nothing twice that is unregistered.
-		device.sources.rest(true, false);
-		device.sources.rest(false, false);
-		assertEquals(2, device.registrationsOf(GRAVITY));
-		assertEquals(5_000, (int) device.periods.get(GRAVITY));
-		assertEquals(20_000, (int) device.periods.get(MAGNETIC));
-		assertEquals(1, device.registrationsOf(Sensor.TYPE_LIGHT));
-	}
-
 	// Home and back, the screen off and on, a wallpaper hidden and shown:
 	// the sources stop and start again, every registration ended.
 	@Test
@@ -173,11 +154,11 @@ public class SensorSourcesTest {
 	public void restingWithNoMotionSensorAndStoppedSourcesIsHarmless() {
 		var device = new Device();
 		device.link("gravity", "linear", "rotationMatrix");
-		device.sources.rest(true, false);
-		device.sources.rest(false, false);
+		device.sources.rest(true);
+		device.sources.rest(false);
 		device.sources.stop();
-		device.sources.rest(true, false);
-		device.sources.rest(false, false);
+		device.sources.rest(true);
+		device.sources.rest(false);
 	}
 
 	// A paused picture keeps the motion sensors, so a Step has fresh
@@ -190,15 +171,11 @@ public class SensorSourcesTest {
 		assertTrue(microphone.register());
 		device.sources.listening(microphone);
 		assertEquals(List.of(), device.unregistrations);
-		device.sources.rest(false, true);
+		device.sources.rest(true);
 		assertEquals(List.of(ACCELEROMETER), device.unregistrations);
-		device.sources.rest(false, false);
+		device.sources.rest(false);
 		assertEquals(2, device.registrationsOf(ACCELEROMETER));
 		assertEquals(1, device.registrationsOf(GRAVITY));
-		// Standing rests both, whether paused or not.
-		device.sources.rest(true, true);
-		assertEquals(List.of(ACCELEROMETER, GRAVITY, ACCELEROMETER),
-				device.unregistrations);
 	}
 
 	@Test
