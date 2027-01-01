@@ -2821,6 +2821,12 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onGoTo() {
+						showCode();
+						editorFragment.goTo();
+					}
+
+					@Override
 					public Act folds() {
 						CodeView code = editorFragment.findableCode();
 						int all = code != null ? code.foldsAll() : 0;

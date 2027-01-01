@@ -104,10 +104,10 @@ public final class Repo {
 		BEHIND, PARTED,
 		// The branch was never pushed: there is nothing to pull.
 		NOT_PUSHED,
-		// These five, and NO_REPOSITORY over ssh, come with the ssh that is
-		// asked about.
-		KEY_NEW, KEY_UNKNOWN, KEY_READ_ONLY, HOST_UNKNOWN,
-		HOST_CHANGED,
+		// These five come with the ssh that is asked about.
+		KEY_NEW, KEY_UNKNOWN, KEY_REPLACED, HOST_UNKNOWN, HOST_CHANGED,
+		// Android's key store did not give the key or sign with it.
+		NO_KEY_STORE,
 		// Its message is the host.
 		HOST_ED25519,
 		// These five come with the https that is asked about: the host wants
@@ -334,7 +334,8 @@ public final class Repo {
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
 			// Out of memory: an object larger than this device can hold.
-			throw failure(e, monitor, ssh, https);
+			throw refused(failure(e, monitor, ssh, https), monitor, ssh,
+					"git-upload-pack");
 		}
 	}
 
@@ -401,7 +402,8 @@ public final class Repo {
 				}
 			} catch (IOException | GitAPIException | URISyntaxException |
 					RuntimeException | OutOfMemoryError e) {
-				throw failure(e, monitor, ssh, https);
+				throw refused(failure(e, monitor, ssh, https), monitor, ssh,
+						"git-upload-pack");
 			}
 		}
 	}
@@ -464,7 +466,8 @@ public final class Repo {
 				}
 			} catch (IOException | GitAPIException | RuntimeException |
 					OutOfMemoryError e) {
-				throw failure(e, monitor, ssh, https);
+				throw refused(failure(e, monitor, ssh, https), monitor, ssh,
+						"git-upload-pack");
 			}
 		}
 	}
@@ -722,23 +725,23 @@ public final class Repo {
 				return new Pushed(moved, moved ? commits : 0, branch);
 			} catch (IOException | GitAPIException | URISyntaxException |
 					RuntimeException | OutOfMemoryError e) {
-				Failure failure = failure(e, monitor, ssh, https);
-				throw failure.problem == Problem.NO_REPOSITORY && ssh != null
-						? refused(failure, monitor, ssh)
-						: failure;
+				throw refused(failure(e, monitor, ssh, https), monitor, ssh,
+						"git-receive-pack");
 			}
 		}
 	}
 
-	// Why the host took no push. To JGit every refusal is a repository that is
-	// not there, and so is a connection lost at that moment.
+	// Why the host refused service over ssh. To JGit every refusal is a
+	// repository that is not there, and so is a connection lost then.
 	private static Failure refused(Failure failure, Monitor monitor,
-			Ssh ssh) {
+			Ssh ssh, String service) {
+		if (ssh == null || failure.problem != Problem.NO_REPOSITORY) {
+			return failure;
+		}
 		try {
-			String words = ssh.refusal(TIMEOUT_SECONDS);
-			// GitHub's, of a deploy key without write access.
-			if (words.contains("marked as read only")) {
-				return new Failure(Problem.KEY_READ_ONLY, failure, ssh);
+			String words = ssh.refusal(service, TIMEOUT_SECONDS);
+			if (Ssh.objects(words)) {
+				return new Failure(Problem.OTHER, new IOException(words));
 			}
 			Git.lsRemoteRepository().setRemote(ssh.address.url())
 					.setTimeout(TIMEOUT_SECONDS)
@@ -772,7 +775,7 @@ public final class Repo {
 		return url != null ? forge(url) : Constants.DEFAULT_REMOTE_NAME;
 	}
 
-	private static String forge(String url) {
+	static String forge(String url) {
 		try {
 			return Address.of(url).forge();
 		} catch (Address.Refused e) {
@@ -839,7 +842,7 @@ public final class Repo {
 
 	// Whether the app signs in for an address: where not, what it holds in
 	// the config stays there for JGit.
-	private static boolean overHttps(String url) {
+	static boolean overHttps(String url) {
 		try {
 			return !Address.of(url).ssh();
 		} catch (Address.Refused e) {
@@ -1393,7 +1396,8 @@ public final class Repo {
 			// Nothing to ask: no answer lets the key be checked.
 			return new Failure(access, new IOException(ssh.address.host()));
 		} else if (access != null) {
-			return new Failure(access, e, access == Problem.BROKEN ? null : ssh);
+			return new Failure(access, e, access == Problem.BROKEN ||
+					access == Problem.NO_KEY_STORE ? null : ssh);
 		}
 		if (full(e)) {
 			return new Failure(Problem.NO_STORAGE, e);
@@ -1445,8 +1449,7 @@ public final class Repo {
 					message.contains("invalid advertisement") ||
 					message.contains("Content-Type") ||
 					message.contains("expected ")) {
-				// Over ssh the key may be another repository's there.
-				return new Failure(Problem.NO_REPOSITORY, e, ssh);
+				return new Failure(Problem.NO_REPOSITORY, e);
 			}
 			// The connection ended before any object came.
 			if (cause instanceof SocketException ||

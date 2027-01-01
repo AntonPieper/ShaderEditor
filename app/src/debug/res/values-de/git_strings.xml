@@ -25,11 +25,14 @@
 	<string name="git_no_repository_key">%s hat unter dieser Adresse kein Repository für diesen Schlüssel</string>
 	<string name="git_use_key">Schlüssel verwenden</string>
 	<string name="git_key_title">SSH-Schlüssel</string>
-	<string name="git_key_add">Füge diesen Schlüssel auf %2$s als Deploy Key zu %1$s hinzu. Er öffnet kein anderes Repository.</string>
-	<string name="git_key_write">Erlaube ihm dort Schreibzugriff, wenn du auch pushen willst.</string>
-	<string name="git_key_write_now">Wenn du später pushen willst, hake jetzt den Schreibzugriff an: GitHub kann ihn danach nicht mehr ändern.</string>
-	<string name="git_key_spoken">Schlüssel dieses Geräts für das Repository %s</string>
+	<string name="git_key_add">Füge diesen Schlüssel einmal deinem Konto auf %s hinzu. Diese App kann dann alle deine Repositories dort lesen und ändern.</string>
+	<string name="git_key_add_server">Füge diesen Schlüssel einmal deinem Konto auf %s hinzu, auf einem eigenen Server der Datei ~/.ssh/authorized_keys. Diese App kann dann alles, was dieses Konto dort darf.</string>
+	<string name="git_key_spoken">Schlüssel dieses Geräts</string>
+	<string name="git_key_device">Dieses Gerät</string>
+	<string name="git_key_store_silent">Androids Schlüsselspeicher antwortet nicht</string>
+	<string name="git_key_store_retry">Androids Schlüsselspeicher antwortet nicht. Versuche es noch einmal; bleibt es so, lösche den SSH-Schlüssel in den Einstellungen unter Git-Anmeldungen</string>
 	<string name="git_key_unknown">%s kennt diesen Schlüssel nicht</string>
+	<string name="git_key_replaced">Der zuvor gezeigte Schlüssel wurde gelöscht. Kopiere diesen und füge ihn hinzu</string>
 	<string name="git_key_copy">Schlüssel kopieren</string>
 	<string name="git_key_copied">Kopiert</string>
 	<string name="git_key_open">Seite auf %s öffnen</string>
@@ -104,9 +107,6 @@
 	<string name="git_behind">%s hat neuere Commits</string>
 	<string name="git_parted">%s und dieses Gerät haben beide neue Commits. Deine Commits bleiben hier.</string>
 	<string name="git_pushed_branch">Push: %s übertragen</string>
-	<string name="git_key_write_push">Für den Push braucht er Schreibzugriff: Erlaube ihn dort.</string>
-	<string name="git_key_read_only">%s lässt mit diesem Schlüssel keinen Push zu</string>
-	<string name="git_key_write_again">Der Schlüssel braucht Schreibzugriff. Ist er dort ohne eingetragen, lösche ihn und füge ihn neu hinzu.</string>
 	<plurals name="git_pushed">
 		<item quantity="one">Push: %d Commit übertragen</item>
 		<item quantity="other">Push: %d Commits übertragen</item>
@@ -242,7 +242,6 @@
 	<string name="git_none_at_address">unter dieser Adresse gibt es kein Repository</string>
 	<string name="git_sign_ins">Git-Anmeldungen</string>
 	<string name="git_signed_in_to">Angemeldet bei</string>
-	<string name="git_keys_heading">SSH-Schlüssel dieses Geräts</string>
 	<string name="git_hosts_heading">Bekannte SSH-Hosts</string>
 	<string name="git_token_of">Token vom %s</string>
 	<string name="git_password_of">%s, Passwort oder Token</string>
@@ -252,7 +251,7 @@
 	<string name="git_sign_out_token">Das Token wird von diesem Gerät gelöscht. Auf %s gilt es weiter, bis du es auch dort löschst.\n\nDeine Repositories bleiben hier.</string>
 	<string name="git_sign_out_password">Passwort oder Token wird von diesem Gerät gelöscht. Auf %s gilt es weiter, bis du es dort änderst oder löschst.\n\nDeine Repositories bleiben hier.</string>
 	<string name="git_delete_key_title">Schlüssel löschen?</string>
-	<string name="git_delete_key_message">Der Schlüssel für %1$s wird von diesem Gerät gelöscht. Auf %2$s bleibt er eingetragen, bis du ihn dort entfernst. Zum Pullen und Pushen braucht es dann einen neuen.\n\nDeine Repositories bleiben hier.</string>
+	<string name="git_delete_key_message">Klonen, Pull und Push über SSH brauchen danach einen neuen Schlüssel, den du bei jedem Host hinzufügst.\n\nDen alten entfernst du dort selbst. Deine Repositories bleiben hier.</string>
 	<string name="git_sign_ins_none">Noch nichts gespeichert.</string>
 	<string name="git_branches">Branches</string>
 	<string name="git_branch_new_more">Neuer Branch…</string>

@@ -249,6 +249,8 @@ final class CloneScreen {
 			case HOST_ED25519 -> git.activity.getString(
 					R.string.git_host_ed25519, clone.host);
 			case NO_STORAGE -> git.activity.getString(R.string.git_no_storage);
+			case NO_KEY_STORE -> git.activity.getString(
+					R.string.git_key_store_retry);
 			case LOCAL_NETWORK -> git.activity.getString(
 					R.string.git_local_network);
 			case OTHER_SIGN_IN -> git.activity.getString(
@@ -260,7 +262,7 @@ final class CloneScreen {
 					SIGN_IN, REFUSED, EXPIRED, MAY_NOT_WRITE,
 					NOT_FOR_REPOSITORY,
 					FILE_AND_FOLDER, SUBMODULE, IN_PLACE_OF_FOLDER, UNRELATED,
-					BEHIND, PARTED, KEY_NEW, KEY_UNKNOWN, KEY_READ_ONLY,
+					BEHIND, PARTED, KEY_NEW, KEY_UNKNOWN, KEY_REPLACED,
 					HOST_UNKNOWN, HOST_CHANGED, NOT_PUSHED -> null;
 		};
 	}
@@ -341,7 +343,7 @@ final class CloneScreen {
 		AtomicBoolean cancelled = new AtomicBoolean();
 		clone.cancelled = cancelled;
 		clone.problem = null;
-		clone.host = address.host();
+		clone.host = address.ssh() ? address.forge() : address.host();
 		clone.at = new At(Repo.Step.CONNECTING, 0, 0);
 		showClone();
 		File library = git.library;

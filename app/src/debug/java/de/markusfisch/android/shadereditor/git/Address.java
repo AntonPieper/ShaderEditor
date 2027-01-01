@@ -12,13 +12,9 @@ import java.util.regex.Pattern;
 
 /**
  * An address of a repository as typed: github.com/a/b, https://…, or for a
- * key git@github.com:a/b and ssh://…. What repository names is the same for
- * every way to write an address over ssh, so that it has one key; it names
- * the user too, whose folder a path may start in, but not at GitHub, where
- * all are git and the case does not count.
+ * key git@github.com:a/b and ssh://….
  */
-public record Address(String url, String host, String path,
-		String repository, boolean ssh) {
+public record Address(String url, String host, String path, boolean ssh) {
 	public enum Problem { NOT_AN_ADDRESS, OTHER_SCHEME }
 
 	// user@host:path, as ssh takes it.
@@ -244,15 +240,11 @@ public record Address(String url, String host, String path,
 			// A name or token in it signs in, and is nowhere written.
 			user = null;
 		}
-		path = bare(path);
 		return new Address((scp ? "" : scheme + "://") +
 				(user != null ? user + "@" : "") + host +
 				(scp ? text.substring(text.indexOf(':'))
 						: port + text.substring(authority.length())),
-				host, path, GITHUBS.contains(host)
-				? GITHUB + path.toLowerCase(Locale.ROOT)
-				: (ssh ? user + "@" + host + port.replaceFirst("^:22$", "")
-						: "git@" + host) + path, ssh);
+				host, bare(path), ssh);
 	}
 
 	// In letters that look like no others: a name in another script as the
@@ -284,15 +276,15 @@ public record Address(String url, String host, String path,
 		return gitHub() ? "GitHub" : host;
 	}
 
-	/** Where a key is added: that page at GitHub, elsewhere the repository's. */
+	/** Where the host adds a key to an account, or null as tokenPage(). */
 	String keyPage() {
-		return keysPage() + (gitHub() ? "/new" : "");
-	}
-
-	/** Where the keys that are there are listed and removed. */
-	String keysPage() {
-		return "https://" + known() + path +
-				(gitHub() ? "/settings/keys" : "");
+		return gitHub() ? "https://github.com/settings/ssh/new"
+				: switch (host) {
+			case "gitlab.com" ->
+					"https://gitlab.com/-/user_settings/ssh_keys";
+			case "codeberg.org" -> "https://codeberg.org/user/settings/keys";
+			default -> null;
+		};
 	}
 
 	String folder() {
