@@ -533,7 +533,7 @@ public class UpdatingLibraryTest {
 		assertEquals(List.of("show Sunset"), told);
 		assertEquals(List.of(), asked);
 		assertEquals(Set.of("noise.glsl"), compared.yours());
-		// All of it is of version 2, but for what the user wrote.
+		// All of it is of version 3, but for what the user wrote.
 		chosen.decide(null);
 		run();
 		String hidden = "Sunset/lib/noise/.shadereditor-update/noise.glsl";
@@ -544,7 +544,7 @@ public class UpdatingLibraryTest {
 		run();
 		assertTrue(disk.stored(mine.toString()).contains("LIB_NOISE"));
 		assertTrue(disk.project.document(manifest).text().toString()
-				.contains("shadereditor/noise@2"));
+				.contains("shadereditor/noise@3"));
 		undo.run();
 		run();
 		assertEquals(wrote, disk.stored(mine.toString()));
@@ -588,7 +588,7 @@ public class UpdatingLibraryTest {
 		unchangedNoise();
 		chosen.apply(compared.take(), true);
 		run();
-		assertEquals("version 2, old in Sunset / lib / noise old noise",
+		assertEquals("version 3, old in Sunset / lib / noise old noise",
 				told.get(told.size() - 1));
 		undo.run();
 		run();
@@ -696,7 +696,7 @@ public class UpdatingLibraryTest {
 		File mark = new File(root, "Sunset/lib/noise/.updating");
 		chosen.apply(compared.take(), false);
 		run();
-		assertTrue(disk.stored(manifest.toString()).contains("noise@2"));
+		assertTrue(disk.stored(manifest.toString()).contains("noise@3"));
 		assertFalse(mark.exists());
 		undo.run();
 		run();

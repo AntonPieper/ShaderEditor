@@ -44,7 +44,8 @@ public final class BundledVersions {
 					MIT + "51595a4ae684ade0"}),
 			Map.entry("noise", new String[]{
 					MIT + "8397e395fcfbd983 54b1067d68ff4633",
-					MIT + "2ff901d3cc57d54d"}),
+					MIT + "2ff901d3cc57d54d",
+					MIT + "8165d0a5eff26ac6"}),
 			Map.entry("pack", new String[]{
 					MIT + "9d9a522c76fe7ce4 c03ae0c0deaed19e"}),
 			Map.entry("sdf", new String[]{

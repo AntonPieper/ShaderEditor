@@ -8,16 +8,12 @@ precision highp float;
 
 #pragma se pass size=2048x1024
 
+#include <noise/noise.glsl>
+
 const float SEED = 3.0;
 
 uniform vec2 resolution; // size of the map in pixels
 out vec4 map;
-
-float hash(vec3 p) {
-	p = fract(p * 0.1031);
-	p += dot(p, p.zyx + 31.32);
-	return fract((p.x + p.y) * p.z);
-}
 
 // Noise in space, so that the map has no seam and no pinched poles.
 float noise(vec3 p) {
@@ -25,8 +21,8 @@ float noise(vec3 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	vec2 e = vec2(0.0, 1.0);
 	return mix(
-		mix(mix(hash(i), hash(i + e.yxx), f.x), mix(hash(i + e.xyx), hash(i + e.yyx), f.x), f.y),
-		mix(mix(hash(i + e.xxy), hash(i + e.yxy), f.x), mix(hash(i + e.xyy), hash(i + 1.0), f.x), f.y),
+		mix(mix(hash31(i), hash31(i + e.yxx), f.x), mix(hash31(i + e.xyx), hash31(i + e.yyx), f.x), f.y),
+		mix(mix(hash31(i + e.xxy), hash31(i + e.yxy), f.x), mix(hash31(i + e.xyy), hash31(i + 1.0), f.x), f.y),
 		f.z);
 }
 

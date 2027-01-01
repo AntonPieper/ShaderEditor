@@ -220,7 +220,7 @@ public class LibAddTest {
 				"Sunset/lib/noise/noise.glsl", "Sunset/main.frag",
 				"Sunset/shader-project.json"), all(project, ""));
 		assertEquals("{\"libraries\": {\"noise\": " +
-				"\"shadereditor/noise@2\"}}\n",
+				"\"shadereditor/noise@3\"}}\n",
 				read("Sunset/shader-project.json"));
 		assertNull(added.takeBack(files()));
 		assertEquals(List.of("Sunset", "Sunset/main.frag"),
@@ -239,7 +239,7 @@ public class LibAddTest {
 				added.names());
 		ProjectManifest read = ProjectManifest.parse(text).value();
 		assertNull(text, read.problem());
-		assertEquals(text, "shadereditor/noise@2",
+		assertEquals(text, "shadereditor/noise@3",
 				read.libraries().get("noise"));
 		return text;
 	}
@@ -249,7 +249,7 @@ public class LibAddTest {
 		String manifest = "{\n  \"entry\": \"a.frag\",\n  \"libraries\": " +
 				"{\n    \"mine\": \"../mine\"\n  }\n}\n";
 		assertEquals(manifest.replace("\"../mine\"", "\"../mine\",\n    " +
-				"\"noise\": \"shadereditor/noise@2\""), named(manifest));
+				"\"noise\": \"shadereditor/noise@3\""), named(manifest));
 		for (String odd : new String[]{" { } ", "{\"libraries\" : { } }",
 				"{\r\n\t\"entry\":\"main.frag\"\r\n}\r\n"}) {
 			named(odd);
@@ -260,7 +260,7 @@ public class LibAddTest {
 	public void anEntryWhoseFolderIsGoneIsReplaced() throws Exception {
 		for (String there : new String[]{"noise", "Noise"}) {
 			assertEquals("{\"libraries\": {\"noise\": " +
-							"\"shadereditor/noise@2\"}}",
+							"\"shadereditor/noise@3\"}}",
 					named("{\"libraries\": {\"" + there +
 							"\": \"anna/noise@2\"}}"));
 		}
@@ -321,7 +321,7 @@ public class LibAddTest {
 				"{\"libraries\": {\"Noise\": \"anna/noise@3\"}}");
 		String why = refusal("main.frag", "noise");
 		assertTrue(why, why.contains("anna/noise@3") &&
-				why.contains("shadereditor/noise@2"));
+				why.contains("shadereditor/noise@3"));
 		project("main.frag", "", "lib/noise/noise.glsl", "other");
 		why = refusal("main.frag", "noise");
 		assertTrue(why, why.contains("lib/noise was there already"));
@@ -528,7 +528,7 @@ public class LibAddTest {
 						"#include <noise/noise.glsl>\n",
 				"mine/glow/main.frag", "", "mine/glow/shader-project.json",
 				"{\"libraries\": {\"sdf\": \"../sdf\", " +
-						"\"noise\": \"shadereditor/noise@2\"}}",
+						"\"noise\": \"shadereditor/noise@3\"}}",
 				"mine/glow/lib/sdf/sdf.glsl", "// Shapes.\nfloat disc(vec2 p) " +
 						"{ return 1.0; }\n",
 				"mine/glow/lib/noise/noise.glsl", "float n;\n");
@@ -549,7 +549,7 @@ public class LibAddTest {
 		assertFalse(new File(project, "Sunset/lib/glow/lib").exists());
 		assertEquals("{\"libraries\": {\"glow\": \"../mine/glow\", " +
 				"\"sdf\": \"../mine/sdf\", \"noise\": " +
-				"\"shadereditor/noise@2\"}}\n",
+				"\"shadereditor/noise@3\"}}\n",
 				read("Sunset/shader-project.json"));
 		assertNull(added.takeBack(files()));
 		assertFalse(new File(project, "Sunset/lib").exists());
