@@ -918,6 +918,7 @@
 	<string name="fix_insert_semicolon">Вставити \';\'</string>
 	<string name="fix_convert_shadertoy">Перетворити з Shadertoy</string>
 	<string name="fix_add_precision">Додати precision</string>
+	<string name="fix_add_precision_int">Додати precision highp int</string>
 	<string name="file_not_in_folder">Не в цій папці</string>
 	<string name="rename_also">Змінити також: %1$s</string>
 	<string name="rename_undone">Повернуто назву %1$s</string>
@@ -1187,6 +1188,16 @@
 	<string name="replace_all_short">Усі</string>
 	<string name="a11y_replace_all">Замінити всі</string>
 	<string name="go_to">Перейти</string>
+	<string name="fold_all">Згорнути все</string>
+	<string name="unfold_all">Розгорнути все</string>
+	<string name="fold">Згорнути</string>
+	<string name="unfold">Розгорнути</string>
+	<plurals name="a11y_folded">
+		<item quantity="one">згорнуто, %1$d рядок</item>
+		<item quantity="few">згорнуто, %1$d рядки</item>
+		<item quantity="many">згорнуто, %1$d рядків</item>
+		<item quantity="other">згорнуто, %1$d рядка</item>
+	</plurals>
 	<string name="go_to_hint">Назва або рядок</string>
 	<string name="go_to_line_row">Рядок %1$d</string>
 	<string name="go_to_functions">Функції</string>
@@ -1956,7 +1967,9 @@
 	<string name="said_no_compute">У застосунку немає обчислювальних шейдерів, image-змінних і буферів зберігання</string>
 	<string name="said_no_multisample">У застосунку немає мультисемпл-текстур</string>
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s не число; період становить 3 секунди</string>
-	<string name="said_frame_highp">frame рахує запуски цього проходу, по %1$s у кожному кадрі, і без highp може бути 16-бітним і переповнитися через %2$s с; оголосіть uniform highp int frame;</string>
+	<string name="said_long_highp">%1$s перевищує 32767 і без highp може переповнитися на телефоні</string>
+	<string name="said_narrow_highp">%1$s тут потребує понад 16 біт, а без highp на телефоні їх може бути лише 16; оголосіть із highp</string>
+	<string name="said_frame_highp">frame рахує запуски цього проходу, по %1$s у кожному кадрі, і без highp може переповнитися через %2$s с</string>
 	<string name="said_whole_backbuffer">Цей прохід малює цілі числа, напишіть: uniform highp usampler2D backbuffer;</string>
 	<string name="said_plain_backbuffer">Цей прохід не малює цілі числа, напишіть: uniform sampler2D backbuffer;</string>
 	<string name="said_output_location">%1$s стоїть на location %2$s, а найбільша кількість виходів за прохід на цьому пристрої: %3$s (location від 0 до %4$s)</string>
@@ -2182,7 +2195,7 @@
 	<string name="said_world_follows_screen">world= потребує розміру, однакового на будь-якому екрані, наприклад size=768x1408</string>
 	<string name="said_world_small">world=%1$s менше за цей прохід, розмір якого %2$s</string>
 	<string name="said_world_large">world=%1$s завеликий, сторона не більша за %2$s пікселів</string>
-	<string name="said_world_highp">Світ цього шейдера завдовжки %2$s пікселів, а %1$s без highp може бути 16-бітним і закінчуватися на 32767; оголосіть uniform highp ivec2 %1$s;</string>
+	<string name="said_world_highp">Світ цього шейдера завдовжки %2$s пікселів, а %1$s без highp може закінчуватися на 32767</string>
 	<string name="said_world_twice">%1$s уже задає world= у рядку %2$s, а шейдер має один світ</string>
 	<string name="said_world_unread">%1$s задає world=, але цей файл ніхто не читає, тому він не малюється, і цей прохід не входить до його світу: додайте його як input у прохід, що малюється</string>
 	<string name="said_world_step">Вікно зсувалося б одразу на %1$s пікс., щоб цей прохід зсувався на цілі, а межа 32: напишіть масштаб на зразок 0.5, 0.25 або 0.125</string>

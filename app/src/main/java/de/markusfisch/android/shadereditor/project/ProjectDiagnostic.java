@@ -141,6 +141,14 @@ public record ProjectDiagnostic(
 		return null;
 	}
 
+	/**
+	 * Whether a warning is only marked, without a bar: in the released app
+	 * many old shaders lack highp, as it writes them itself.
+	 */
+	public boolean isQuiet(boolean projectMode) {
+		return !projectMode && said != null && said.lacksHighp();
+	}
+
 	// What is open: the file shown, the file that runs, or a file it
 	// reads. With nothing running, only the manifest's problems are told;
 	// anything else is of an earlier build of another file.

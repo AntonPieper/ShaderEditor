@@ -70,7 +70,7 @@ final class FakeEngine {
 		}
 	}
 
-	private static void awaitDecoders() {
+	static void awaitDecoders() {
 		for (var thread : Thread.getAllStackTraces().keySet()) {
 			if (thread.getName().equals("PlanImageDecoder")) {
 				try {

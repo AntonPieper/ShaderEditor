@@ -4,6 +4,7 @@ import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
@@ -14,7 +15,6 @@ import android.service.wallpaper.WallpaperService;
 
 import androidx.lifecycle.Observer;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -35,6 +35,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -53,6 +54,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Ran;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
@@ -80,7 +82,6 @@ public class WallpaperRuntimeTest {
 				ShaderWallpaperService.class).create().get().onCreateEngine();
 
 		Wallpaper() {
-			all.add(this);
 			engine.onCreate(engine.getSurfaceHolder());
 			drawOnFake(home());
 			loaded();
@@ -118,7 +119,6 @@ public class WallpaperRuntimeTest {
 		void end() {
 			engine.onDestroy();
 			loaded();
-			all.remove(this);
 		}
 	}
 
@@ -128,7 +128,6 @@ public class WallpaperRuntimeTest {
 	public final TemporaryFolder folder = new TemporaryFolder();
 
 	private final Application app = RuntimeEnvironment.getApplication();
-	private final List<Wallpaper> all = new ArrayList<>();
 	private Projects projects;
 	private long now = 1;
 	// Frames a second of what is set.
@@ -142,15 +141,6 @@ public class WallpaperRuntimeTest {
 		LockScreenWallpaperTest.Unbound.preview = false;
 		LockScreenWallpaperTest.Manager.shows = WallpaperManager.FLAG_SYSTEM;
 		locked(false);
-	}
-
-	@After
-	public void end() {
-		loaded();
-		for (Wallpaper one : new ArrayList<>(all)) {
-			one.end();
-		}
-		LockScreenWallpaperTest.Unbound.preview = false;
 	}
 
 	@Test
@@ -597,6 +587,152 @@ public class WallpaperRuntimeTest {
 				}
 			}
 		}
+	}
+
+	private static final String KEEPS = """
+			#pragma se pass size=1x1
+			#pragma se output keep=yes
+			precision mediump float;
+			#pragma se input self frame=previous
+			uniform sampler2D self;
+			uniform float runtime;
+			#pragma se control min=0 max=1
+			const float SIZE = 0.5;
+			void main() {
+				gl_FragColor = texture2D(self, vec2(SIZE)) + runtime;
+			}
+			""";
+
+	// What the service shows has a world of its own: a new process goes on
+	// with it, also after a turned value, and setting it starts it anew.
+	@Test
+	public void aWorldGoesOnUntilItIsSetAnew() throws Exception {
+		set(Copies.On.BOTH, POND, KEEPS);
+		assertEquals(-1, world(projects.wallpaper()));
+		var first = new Wallpaper();
+		first.show();
+		worldIs(first.home(), 1);
+		leave(first);
+		assertEquals("too short", -1, world(projects.wallpaper()));
+		first.show();
+		worldIs(first.home(), 2);
+		runs(first.home(), 20);
+		leave(first);
+		assertEquals(2, world(projects.wallpaper()));
+		turn(.25);
+		assertEquals("its copy", 2, world(projects.wallpaper()));
+
+		var second = new Wallpaper();
+		second.show();
+		worldIs(second.home(), 3);
+		assertEquals(20, runs(second.home(), 0), 0);
+		runs(second.home(), 20);
+		leave(second);
+		assertEquals(3, world(projects.wallpaper()));
+
+		// Update wallpaper: the world is the library's, which has none here.
+		set(Copies.On.BOTH, POND, KEEPS);
+		assertEquals(-1, world(projects.wallpaper()));
+		var third = new Wallpaper();
+		third.show();
+		worldIs(third.home(), 4);
+		assertEquals("the runtime goes on, as ever", 40,
+				runs(third.home(), 0), 0);
+	}
+
+	@Test
+	public void androidsPreviewLeavesTheWorld() throws Exception {
+		set(Copies.On.BOTH, POND, KEEPS);
+		LockScreenWallpaperTest.Unbound.preview = true;
+		var preview = new Wallpaper();
+		preview.show();
+		worldIs(preview.home(), 1);
+		runs(preview.home(), 20);
+		leave(preview);
+		assertEquals(-1, world(projects.wallpaper()));
+	}
+
+	// Android 14 has two engines show the one copy: the home screen's writes
+	// it, and the lock screen's where it is alone.
+	@Test
+	public void theLockScreensEngineLeavesTheWorldOfHome() throws Exception {
+		set(Copies.On.BOTH, POND, KEEPS);
+		LockScreenWallpaperTest.Unbound.screens = WallpaperManager.FLAG_SYSTEM;
+		var home = new Wallpaper();
+		var lock = new Wallpaper();
+		LockScreenWallpaperTest.Unbound.lockOnly = lock.engine;
+		try {
+			int pixel = 0;
+			for (var one : List.of(home, lock, lock)) {
+				if (pixel == 2) {
+					home.end();
+				}
+				one.show();
+				worldIs(one.home(), ++pixel);
+				runs(one.home(), 20);
+				leave(one);
+				assertEquals(pixel == 2 ? 1 : pixel,
+						world(projects.wallpaper()));
+			}
+		} finally {
+			LockScreenWallpaperTest.Unbound.lockOnly = null;
+		}
+	}
+
+	@Test
+	public void theLockScreensCopyHasAWorldOfItsOwn() throws Exception {
+		set(Copies.On.BOTH, POND, KEEPS);
+		set(Copies.On.LOCK, POND, KEEPS);
+		var wallpaper = new Wallpaper();
+		wallpaper.show();
+		worldIs(wallpaper.home(), 1);
+		runs(wallpaper.home(), 20);
+		leave(wallpaper);
+		locked(true);
+		wallpaper.show();
+		worldIs(wallpaper.lock(), 2);
+		runs(wallpaper.lock(), 20);
+		leave(wallpaper);
+		assertEquals(1, world(projects.wallpaper()));
+		assertEquals(2, world(projects.lockScreen()));
+	}
+
+	// What the GL thread, which is none here, does before the view pauses.
+	private static void leave(Wallpaper wallpaper) {
+		ReflectionHelpers.<ShaderView>getField(wallpaper.engine, "front")
+				.getEngine().keepState();
+		wallpaper.hide();
+	}
+
+	// From now on the GPU has this in both pictures of the pass.
+	private static void worldIs(ShaderView view, int pixel)
+			throws Exception {
+		var gpu = ReflectionHelpers.<FakeGlDevice>getField(view.getEngine(),
+				"device");
+		if (gpu.draws.isEmpty()) {
+			StateFixture.awaitKept(view.getEngine());
+		}
+		view.getEngine().drawFrame();
+		view.getEngine().drawFrame();
+		for (var draw : gpu.draws) {
+			gpu.texels.put(draw.target(), new float[]{pixel / 255f, 0, 0, 1});
+		}
+	}
+
+	// What is kept beside the copy installed, or -1.
+	private static int world(WallpaperSnapshots copies) throws Exception {
+		var done = new CountDownLatch(1);
+		Keep.later(done::countDown);
+		assertTrue(done.await(30, TimeUnit.SECONDS));
+		var copy = copies.current();
+		var kept = copy.kept();
+		var shader = kept.open(copy.entry());
+		for (var one : kept.read(shader).values().entrySet()) {
+			if (one.getKey().contains("RGBA8")) {
+				return kept.bytes(shader, one.getValue())[0];
+			}
+		}
+		return -1;
 	}
 
 	// One more frame of view, seconds after the one before; its runtime.

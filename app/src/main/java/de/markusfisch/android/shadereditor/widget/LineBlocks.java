@@ -69,6 +69,8 @@ final class LineBlocks {
 	private final int[] shift;
 	private int lineHeight;
 	private int size;
+	// Counts what may have changed shift.
+	private int changes;
 
 	LineBlocks(List<? extends Block> blocks, int lineHeight) {
 		this.blocks = blocks.toArray(new Block[0]);
@@ -79,6 +81,7 @@ final class LineBlocks {
 	}
 
 	private void sum(int from) {
+		++changes;
 		for (int i = from; i < size; ++i) {
 			Block b = blocks[i];
 			shift[i + 1] = shift[i] + (b.isOpen() ? 0
@@ -88,6 +91,10 @@ final class LineBlocks {
 
 	int size() {
 		return size;
+	}
+
+	int changes() {
+		return changes;
 	}
 
 	Block get(int index) {

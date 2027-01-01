@@ -10,7 +10,7 @@ precision mediump float;
 #pragma se input self frame=previous
 uniform sampler2D before;
 #include "layout.glsl"
-uniform int frame;
+uniform highp int frame;
 
 void main(void) {
 	if (gl_FragCoord.x > 1.0) {
