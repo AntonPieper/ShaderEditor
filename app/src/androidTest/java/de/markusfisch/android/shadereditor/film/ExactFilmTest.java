@@ -499,7 +499,8 @@ public class ExactFilmTest {
 	}
 
 	// Across the picture within so many ms, evenly by the times of its
-	// events. Returns the longest time between two of them.
+	// events. Returns the longest time from one until the next had arrived:
+	// for so long a picture may show that one.
 	private long stroke(long millis) {
 		var at = new int[2];
 		instrumentation.runOnMainSync(() -> view.getLocationOnScreen(at));
@@ -510,16 +511,17 @@ public class ExactFilmTest {
 		for (boolean over = false; !over; ) {
 			long before = now;
 			now = SystemClock.uptimeMillis();
-			longest = Math.max(longest, now - before);
 			over = now - down >= millis;
 			float x = at[0] + view.getWidth() * (.1f + .8f *
 					Math.min(now - down, millis) / millis);
-			var event = MotionEvent.obtain(down, now, now == before &&
-							longest == 0 ? MotionEvent.ACTION_DOWN : over
+			var event = MotionEvent.obtain(down, now, longest == 0
+							? MotionEvent.ACTION_DOWN : over
 							? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE,
 					x, y, 0);
 			instrumentation.sendPointerSync(event);
 			event.recycle();
+			longest = Math.max(longest,
+					SystemClock.uptimeMillis() - before + 1);
 			SystemClock.sleep(8);
 		}
 		return longest;
@@ -560,13 +562,28 @@ public class ExactFilmTest {
 		return all;
 	}
 
+	// Until a picture was drawn that began after this.
+	private void drawOn(Preparation made) throws InterruptedException {
+		var engine = view.getEngine();
+		var until = System.nanoTime() + MINUTES * 60000000000L;
+		// One may be begun, the next is drawn once there is one more.
+		for (int i = 0; i < 3; ++i) {
+			long before = engine.getRuntimeNanos(made);
+			while (engine.getRuntimeNanos(made) == before) {
+				assertTrue(System.nanoTime() < until);
+				Thread.sleep(5);
+			}
+		}
+	}
+
 	// One stroke, filmed from the screen and drawn from what was played: in
 	// that the bar is where the finger was at each picture's time, also
-	// between two pictures one saw.
+	// between two pictures one saw, as far as the phone knew of it then.
+	// However slow that is, the bar never goes back.
 	@Test
 	public void aStrokeOverAHeavyShader() throws Exception {
 		int millis = 3000;
-		set(files(Map.of("main.frag", FINGER)));
+		var made = set(files(Map.of("main.frag", FINGER)));
 		var begun = new CountDownLatch(1);
 		var ended = new CountDownLatch(1);
 		var end = new AtomicReference<Ended>();
@@ -586,31 +603,44 @@ public class ExactFilmTest {
 		await(begun);
 		play(60);
 		long longest = stroke(millis);
+		drawOn(made);
 		instrumentation.runOnMainSync(view::endFilm);
 		await(ended);
-		bars("stroke-today", kept(end.get(), "stroke-today"));
+		// A picture takes what came until it is drawn, before the next begins.
+		long step = 0;
+		long at = 0;
+		for (long next : bars("stroke-today", kept(end.get(),
+				"stroke-today")).keySet()) {
+			step = Math.max(step, (next - at) / 1000 + 1);
+			at = next;
+		}
 		var bars = bars("stroke-played", kept(exact("stroke-played", -1,
 				listener -> view.startPlayedFilm("stroke-played", FPS,
 						listener)), "stroke-played"));
-		say("longest between two events ms " + longest);
+		say("longest until the next event arrived ms " + longest +
+				", between two pictures one saw " + step);
 		var from = new ArrayList<Double>();
 		long last = 0;
+		double furthest = 0;
 		for (var picture : bars.entrySet()) {
 			// None is missing between two.
 			assertTrue("" + picture.getKey(),
 					picture.getKey() - last < 1500000 / FPS);
 			last = picture.getKey();
 			double bar = picture.getValue();
+			// But for a pixel, and Android's guess of the next 8 ms.
+			assertTrue(last + ": " + bar + " after " + furthest,
+					bar > furthest - .005);
+			furthest = Math.max(furthest, bar);
 			if (bar > .12 && bar < .88) {
 				from.add(bar - .8 * last / 1000 / millis);
 			}
 		}
-		// Without the 2 % at both ends, and a picture or two.
-		assertTrue("" + from.size(), from.size() >= .9 * millis * FPS / 1000);
+		// It has the stroke until its end.
+		assertTrue("" + furthest, furthest > .88);
 		double apart = Collections.max(from) - Collections.min(from);
 		say("furthest from an even move, of the width: " + apart);
-		// A picture has the last event before it, and a pixel more or less.
-		assertTrue("" + apart, apart <= .8 * (longest + 1) / millis + .005);
+		assertTrue("" + apart, apart <= .8 * (longest + step) / millis + .005);
 	}
 
 	private record Sound(long micros, byte[] bytes) {

@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.hardware.AbstractListener;
 import de.markusfisch.android.shadereditor.hardware.InputLog;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -807,6 +808,7 @@ public final class ShaderEngine {
 			return null;
 		}
 		inputs.writeDown(played);
+		sources.writeDown(played.log);
 		writeDown(played.log);
 		for (int i = 0; i < build.tunings.size(); ++i) {
 			build.tunings.get(i).writeDown(played.log, build.tuned.get(i));
@@ -1701,10 +1703,16 @@ public final class ShaderEngine {
 				: inputs.capture(draw, now, fTimeMax);
 		int heard = sound.heard(draw, soundSeconds(frame));
 		frame.soundPosition = film != null ? frame.soundPosition : heard;
-		// Once for every program the frame draws.
-		sources.update(now);
-		builtins.again = film;
 		var played = inputs.played();
+		// Once for every program the frame draws.
+		synchronized (played != null ? played.log : sources) {
+			sources.update(now);
+			for (var ear : played != null ? sources.ears
+					: List.<AbstractListener>of()) {
+				played.log.seen(ear, now);
+			}
+		}
+		builtins.again = film;
 		var live = builtins.live = played == null ? null : played.picture(
 				frame, now, draw == Playback.Draw.FRAME && frame.frame > 0 &&
 						swap == Playback.Swap.NONE);

@@ -376,26 +376,40 @@ final class ActiveBuiltins {
 		if (live != null && inputs.first) {
 			live.say(program, uniform, own);
 		}
+		var next = again == null ? null
+				: again.next().value(program, uniform);
+		if (next != null && isList(uniform) && next.length == 1 &&
+				next[0] < 0) {
+			// There was none to count, for all runs.
+			return next;
+		}
 		if (again == null || isList(uniform) && !inputs.first) {
 			return own;
 		}
-		var next = again.next().value(program, uniform);
 		if (isList(uniform)) {
+			if (between && slot.source() instanceof ListSource &&
+					!(slot.source() instanceof SensorList)) {
+				// Nothing came: no rows but the one that says the end.
+				return uniform.getType() == GlslType.INT
+						? new int[]{Math.min(own[0], 0)}
+						: new int[]{1, 0, 0, 0, Float.floatToIntBits(-1)};
+			}
 			// Each has rows of its own.
 			return between || next == null ? own : next;
 		}
 		var key = List.<Object>of(program, uniform.getName());
 		var before = said.get(key);
-		if (next == null) {
-			// Live it was not drawn, as nothing it reads changed.
-			return before != null ? before : own;
+		if (next == null || next.length == 0) {
+			// Live it was not drawn, as nothing it reads changed, or its
+			// source said nothing and it kept what it had.
+			return before != null ? before : next != null ? next : own;
 		}
 		if (!between) {
 			said.put(key, next);
 		}
 		// Between two that say the same nothing happened.
-		return !between || before == null || Arrays.equals(before, next)
-				? next : isPlayed(slot) ? own : before;
+		return !between || Arrays.equals(before, next) ? next
+				: isPlayed(slot) ? own : before != null ? before : next;
 	}
 
 	// Else the source says what the phone does now.

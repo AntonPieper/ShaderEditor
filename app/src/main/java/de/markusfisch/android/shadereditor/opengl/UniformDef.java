@@ -290,6 +290,10 @@ public class UniformDef {
 
 	// What write() gave Rest.Values, once more.
 	void write(@NonNull int[] bits, @NonNull UniformOutput out) {
+		if (bits.length == 0) {
+			// Its source had nothing to say.
+			return;
+		}
 		var f = new float[bits.length];
 		for (int i = 0; i < f.length; ++i) {
 			f[i] = Float.intBitsToFloat(bits[i]);

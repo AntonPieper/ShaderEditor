@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import de.markusfisch.android.shadereditor.hardware.AbstractListener;
+import de.markusfisch.android.shadereditor.hardware.InputLog;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -220,6 +221,16 @@ final class UniformSources {
 	// since only the last that asked is told.
 	void allowed() {
 		allowed = true;
+	}
+
+	// GL thread. All that listen here, before another that hears the same:
+	// one alone is written down, and a sound may end before the picture.
+	void writeDown(@NonNull InputLog log) {
+		for (var some : List.of(motion, listening, readings)) {
+			for (var listener : some) {
+				listener.writeDown(log);
+			}
+		}
 	}
 
 	void reading(@NonNull AbstractListener listener) {
