@@ -471,6 +471,8 @@ public class LibraryMoveTest {
 				.texture("spare", false, SPARE)
 				.texture("cave", true, CAVE_STRIP);
 		assertEquals(2, start.move(database).failed().size());
+		// No room for one is none for the next, which is not read.
+		assertEquals(1, database.reads);
 		assertTrue(new File(start.library, "textures").delete());
 		assertTrue(new Start(temp.getRoot()).move(database).failed()
 				.isEmpty());

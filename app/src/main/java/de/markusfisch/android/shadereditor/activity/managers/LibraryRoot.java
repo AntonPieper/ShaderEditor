@@ -156,8 +156,12 @@ final class LibraryRoot implements FolderSource.Decoration {
 	@NonNull
 	private Listing withoutShaders(@NonNull Listing listing) {
 		Notice notice = listing.notice();
-		if (!notMoved.isEmpty() || (notice != null &&
-				notice.kind() != Notice.Kind.EMPTY)) {
+		for (LibraryMove.Failed failed : notMoved) {
+			if (failed.id() > 0) {
+				return listing;
+			}
+		}
+		if (notice != null && notice.kind() != Notice.Kind.EMPTY) {
 			return listing;
 		}
 		for (Listing.Section section : listing.sections()) {

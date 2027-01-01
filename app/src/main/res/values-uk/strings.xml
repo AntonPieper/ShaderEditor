@@ -783,7 +783,7 @@
 	<string name="import_library_summary">Додати шейдери з zip-файлу або старої копії бази даних</string>
 	<string name="library_no_chooser">Немає застосунку, щоб вибрати, куди зберегти файл.</string>
 	<string name="library_exported">Експортовано файлів: %1$d.</string>
-	<string name="library_exported_unmoved">Шейдерів ще в базі й не в цьому файлі: %1$d.</string>
+	<string name="library_exported_unmoved">Шейдерів і текстур ще в базі й не в цьому файлі: %1$d.</string>
 	<string name="library_exported_unsaved">Файлів із незбереженими змінами, взятих в останньому збереженому вигляді: %1$d.</string>
 	<string name="library_hidden_left_out">Пропущено прихованих файлів: %1$d.</string>
 	<string name="library_not_exported">Бібліотеку не експортовано: %1$s</string>

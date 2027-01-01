@@ -1868,9 +1868,11 @@ public final class LibraryScreen implements ShaderScreen {
 			return;
 		}
 		AppTextures.Brought[] brought = {null};
+		boolean library = holds.projects().isLibrary(key);
 		holds.projects().change(key, store -> {
 			brought[0] = AppTextures.bring(dataSource.texture, statement,
-					UniformTable.builtins().names(), store, edited);
+					UniformTable.builtins().names(), store, edited,
+					library ? holds.projects().library().note() : null);
 			return brought[0].problem() == null
 					? new ProjectStore.Done(null)
 					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,

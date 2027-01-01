@@ -157,7 +157,7 @@ public final class MoveNote {
 	}
 
 	/** Whether the database texture id needs no file any more. */
-	synchronized boolean hasTexture(long id) {
+	public synchronized boolean hasTexture(long id) {
 		return textures.containsKey(id);
 	}
 

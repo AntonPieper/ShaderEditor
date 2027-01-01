@@ -148,6 +148,31 @@ public class AddTextureTest extends DrawerOnScreen {
 		assertFalse(rows(list[0]), rows(list[0]).contains("sky.png"));
 	}
 
+	// One made in the app and used is a file the move has nothing to do
+	// with any more.
+	@Test
+	public void aTextureUsedThenRenamedDoesNotComeBack() throws Exception {
+		start();
+		var database = Database.getInstance(
+				RuntimeEnvironment.getApplication()).getDataSource();
+		database.texture.insertTexture("sky",
+				Bitmap.createBitmap(16, 24, Bitmap.Config.ARGB_8888));
+		show("Meins.frag", SHADER);
+		add(3, "sky");
+		assertReads("textures/sky.png");
+		boolean[] done = {false};
+		open().getProject().rename(ProjectPath.of("textures/sky.png"),
+				ProjectPath.of("textures/dusk.png"), renamed -> done[0] = true);
+		Screens.until("the rename", () -> done[0]);
+		done[0] = false;
+		LibraryStart.moveLibrary(new Projects(screen), database,
+				java.util.Set.of(), "Untitled",
+				new LibraryMove.Chosen(0, 0), null, result -> done[0] = true);
+		Screens.until("the move", () -> done[0]);
+		assertEquals(List.of("dusk.png"), List.of(
+				new File(library, "textures").list()));
+	}
+
 	// Its row says why, and a tap has no shader to open.
 	@Test
 	public void aTextureThatWasNotMovedIsListedWithItsReason()

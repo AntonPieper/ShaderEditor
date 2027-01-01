@@ -165,6 +165,8 @@ public final class LibraryMove {
 	// What this run found at a path of a texture or generated shader.
 	private final Map<ProjectPath, String> written = new HashMap<>();
 	private final Map<String, Texture> textures = new HashMap<>();
+	// Why the store took no texture, whatever its name: none does better.
+	private Said refused;
 	// Runs between two steps; a test dies there.
 	Runnable between = () -> {
 	};
@@ -273,7 +275,8 @@ public final class LibraryMove {
 			if (problem != null) {
 				failed.add(new Failed(-texture.id(), texture.name(),
 						problem));
-				stopped = NOTE_FAILED.equals(problem) ? problem : stopped;
+				stopped = NOTE_FAILED.equals(problem) ? problem
+						: stopped != null ? stopped : refused;
 			}
 		}
 		return new Result(moved, skipped, failed, null);
@@ -292,6 +295,7 @@ public final class LibraryMove {
 			AppTextures.Placed placed = AppTextures.place(files,
 					AppTextures.FOLDER.toString(), name, bytes);
 			if (placed.path() == null) {
+				refused = placed.problem();
 				return Said.of(Said.Kind.NOT_WRITTEN, name, placed.problem());
 			}
 			between.run();

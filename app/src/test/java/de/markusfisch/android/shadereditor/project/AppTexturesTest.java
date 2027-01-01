@@ -94,7 +94,8 @@ public class AppTexturesTest {
 			ProjectPath edited) {
 		LegacyShaderConverter.Result conversion = convert(statement, false);
 		String path = conversion.textures().get(0).path().toString();
-		return AppTextures.bring(conversion, app(path, NOISE), folder, edited);
+		return AppTextures.bring(conversion, app(path, NOISE), folder, edited,
+				null, null);
 	}
 
 	@Test
@@ -175,7 +176,7 @@ public class AppTexturesTest {
 		LegacyShaderConverter.Result conversion = convert(
 				"uniform samplerCube sky;///wrap:clamp", true);
 		AppTextures.Brought brought = AppTextures.bring(conversion,
-				app("textures/sky.png", NOISE), folder, BARE);
+				app("textures/sky.png", NOISE), folder, BARE, null, null);
 		assertTrue(folder.files.containsKey(
 				ProjectPath.parse("textures/sky.png").value()));
 		assertEquals("#pragma se input \"../../textures/sky.png\" " +
@@ -201,7 +202,7 @@ public class AppTexturesTest {
 		AppTextures.Brought brought = AppTextures.bring(
 				convert("uniform sampler2D noise;", false),
 				path -> new ProjectFiles.Failed("it was removed"), folder,
-				BARE);
+				BARE, null, null);
 		assertNull(brought.text());
 		assertEquals("it was removed", brought.problem().english());
 		assertTrue(folder.files.isEmpty());

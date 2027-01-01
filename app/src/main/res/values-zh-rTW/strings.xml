@@ -707,7 +707,7 @@
 	<string name="import_library_summary">加入 zip 檔案或舊資料庫備份中的著色器</string>
 	<string name="library_no_chooser">此裝置上沒有可選擇儲存位置的應用程式。</string>
 	<string name="library_exported">已匯出檔案：%1$d。</string>
-	<string name="library_exported_unmoved">仍在資料庫中、不在此檔案中的著色器：%1$d。</string>
+	<string name="library_exported_unmoved">仍在資料庫中、不在此檔案中的著色器和紋理：%1$d。</string>
 	<string name="library_exported_unsaved">有未儲存變更、按上次儲存內容匯出的檔案：%1$d。</string>
 	<string name="library_hidden_left_out">未包含的隱藏檔案：%1$d。</string>
 	<string name="library_not_exported">著色器庫未匯出：%1$s</string>

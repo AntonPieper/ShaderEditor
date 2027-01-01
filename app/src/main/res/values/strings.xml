@@ -750,7 +750,7 @@
 	<string name="import_library_summary">Add the shaders of a zip file or of an old database backup</string>
 	<string name="library_no_chooser">No app on this device can choose where to save the file.</string>
 	<string name="library_exported">Files exported: %1$d.</string>
-	<string name="library_exported_unmoved">Shaders still in the database, not in this file: %1$d.</string>
+	<string name="library_exported_unmoved">Shaders and textures still in the database, not in this file: %1$d.</string>
 	<string name="library_exported_unsaved">Files with unsaved changes, exported as last saved: %1$d.</string>
 	<string name="library_hidden_left_out">Hidden files left out: %1$d.</string>
 	<string name="library_not_exported">The library was not exported: %1$s</string>

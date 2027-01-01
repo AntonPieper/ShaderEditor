@@ -93,8 +93,8 @@ public class TextureDao {
 				DatabaseContract.TextureColumns.TABLE_NAME, new String[]{
 						DatabaseContract.TextureColumns._ID,
 						DatabaseContract.TextureColumns.NAME,
-						DatabaseContract.TextureColumns.RATIO}, null, null,
-				null, null, DatabaseContract.TextureColumns._ID)) {
+						DatabaseContract.TextureColumns.RATIO}, null, null, null, null,
+				DatabaseContract.TextureColumns._ID)) {
 			while (cursor.moveToNext()) {
 				rows.add(new DataRecords.TextureRow(cursor.getLong(0),
 						cursor.getString(1), cursor.getFloat(2) == 1.5f));
