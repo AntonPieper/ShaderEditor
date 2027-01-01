@@ -9,6 +9,7 @@ import android.os.Process;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
+import androidx.core.util.Predicate;
 import androidx.lifecycle.LifecycleOwner;
 
 import java.util.HashMap;
@@ -83,6 +84,9 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 	// As Played.again().
 	@NonNull
 	private List<LivePicture.Again> again = List.of();
+	// Whether who takes the pictures has the one at so many nanoseconds.
+	@NonNull
+	private Predicate<Long> has = nanos -> false;
 	// Since the first picture.
 	private volatile long nanos;
 	private volatile boolean camera;
@@ -117,6 +121,42 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 		this.played = played;
 		this.again = again;
 		replay = played.log.new Replay();
+	}
+
+	/**
+	 * Before run(), of what was played. A picture that has is true of, so many
+	 * nanoseconds after the first, is drawn only where a later one needs it.
+	 */
+	public void spare(@NonNull Predicate<Long> has) {
+		this.has = has;
+	}
+
+	/** As Played.lacks(), of what it draws. */
+	public boolean lacks(@NonNull long[] shown, int from, int to) {
+		return played == null || played.lacks(fps, shown, from, to);
+	}
+
+	// Whether picture is not to be drawn: it is there, and none that is drawn
+	// goes on from it. Where each stands alone, that is one until the next
+	// that one saw.
+	private boolean isSpare(@NonNull ShaderEngine engine, int picture) {
+		if (picture < 0 || again.isEmpty() || !isThere(picture)) {
+			return false;
+		} else if (again.get(picture + 1).isBetween()) {
+			return true;
+		} else if (!engine.standsAlone()) {
+			return false;
+		}
+		for (int next = picture + 1; next + 1 < again.size(); ++next) {
+			if (!isThere(next) || !again.get(next + 1).isBetween()) {
+				return isThere(next);
+			}
+		}
+		return true;
+	}
+
+	private boolean isThere(int picture) {
+		return has.test(again.get(picture + 1).nanos() - start.nanos);
 	}
 
 	/**
@@ -171,10 +211,13 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 		}
 		for (int i = again.isEmpty() ? 0 : -1; i < count; ++i) {
 			goTo(i);
-			if (!again.isEmpty()) {
+			boolean spare = isSpare(engine, i);
+			if (spare && !again.get(i + 1).isBetween()) {
+				engine.skip(again.get(i + 1));
+			} else if (!spare && !again.isEmpty()) {
 				engine.setAgain(again.get(i + 1));
 			}
-			boolean cold = true;
+			boolean cold = !spare;
 			while (cold) {
 				asked.drainPermits();
 				boolean draws = engine.drawExactly();
@@ -186,7 +229,7 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 					asked.acquire();
 				}
 			}
-			if (i >= 0 && !taker.take(i, nanos)) {
+			if (over || i >= 0 && !taker.take(i, nanos)) {
 				return End.ENDED;
 			}
 		}

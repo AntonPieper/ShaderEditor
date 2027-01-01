@@ -1411,6 +1411,20 @@ public final class ShaderEngine {
 		this.again = again;
 	}
 
+	// GL thread. Whether those after a picture need not know it was drawn,
+	// but for the one right after.
+	boolean standsAlone() {
+		return shaders.current().standsAlone();
+	}
+
+	// GL thread, instead of setAgain() and drawExactly(), for one that one saw.
+	void skip(@NonNull LivePicture.Again picture) {
+		activeBuiltins.skip(picture.next());
+		if (picture.before().tuned != picture.next().tuned) {
+			shaders.current().applyTuning(picture.next().tuned);
+		}
+	}
+
 	// GL thread, for a host whose clock waits for the picture: draws the
 	// frame once its sound is made, and waits for the GPU, so that what comes
 	// back from it comes with the same frame every time. False where nothing

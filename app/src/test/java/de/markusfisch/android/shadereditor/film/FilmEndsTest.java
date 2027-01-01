@@ -86,7 +86,7 @@ public class FilmEndsTest {
 				return space;
 			}
 		};
-		film.soundOf = soundOf;
+		film.recorded = soundOf;
 		var opened = new CountDownLatch(1);
 		film.open(opened::countDown);
 		Screens.until("the encoders are open", opened);

@@ -45,7 +45,8 @@ public final class ExactFilm {
 	 * @param all    how many pictures it has
 	 * @param rate   of its sound, 0 for none
 	 * @param shader see ShaderEngine.again()
-	 * @param sound  the film that has its sound, null to make it
+	 * @param sound  the film that has its sound, null to make it, and what of
+	 *               its picture ran smoothly
 	 */
 	@Nullable
 	public static ExactRun start(@NonNull EngineHost host,
@@ -58,7 +59,9 @@ public final class ExactFilm {
 		if (film == null) {
 			return null;
 		}
-		film.soundOf = sound;
+		film.recorded = sound;
+		film.gaps = run::lacks;
+		run.spare(film::has);
 		var main = new Handler(Looper.getMainLooper());
 		film.open(() -> new Thread(() -> {
 			ExactRun.End end;
