@@ -154,6 +154,20 @@
 	</PreferenceCategory>
 	<PreferenceCategory
 		app:iconSpaceReserved="false"
+		android:key="weather"
+		android:title="@string/weather">
+		<Preference
+			app:iconSpaceReserved="false"
+			android:key="weather_place"
+			android:title="@string/weather_place"/>
+		<EditTextPreference
+			app:iconSpaceReserved="false"
+			android:dialogMessage="@string/weather_server_message"
+			android:key="weather_server"
+			android:title="@string/weather_server"/>
+	</PreferenceCategory>
+	<PreferenceCategory
+		app:iconSpaceReserved="false"
 		android:key="wallpaper"
 		android:title="@string/wallpaper">
 		<de.markusfisch.android.shadereditor.preference.ShaderListPreference

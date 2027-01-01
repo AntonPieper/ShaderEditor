@@ -1,15 +1,21 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
+import static org.junit.Assert.assertNull;
+
+import androidx.core.util.Consumer;
 
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
@@ -64,6 +70,56 @@ public class IncludePictureTest {
 		files.file().getProject().refresh(read ->
 				((LibraryScreen) library).onEditPaused(""));
 		until("another picture asked for", () -> asked(thumbnails) != null);
+	}
+
+	@Test
+	public void noPictureIsKeptOfTriedWeather() {
+		var screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		MainActivity activity = screen.get();
+		Object library = ReflectionHelpers.getField(activity, "screen");
+		Projects projects = new Projects(activity);
+		until("the library", () -> projects.libraryKey() != null);
+		String key = projects.libraryKey();
+		ProjectPath main = ProjectPath.of("fx/main.frag");
+		write(projects, key, "fx/colour.glsl", "#define C vec4(1.0)\n");
+		write(projects, key, "fx/main.frag", "#include \"colour.glsl\"\n" +
+				"uniform float weatherRain;\n" +
+				"void main() { gl_FragColor = C * weatherRain; }\n");
+		NavigationDrawer drawer = ReflectionHelpers.getField(library, "drawer");
+		drawer.openFile(key, main, null);
+		Object view = ReflectionHelpers.getField(library, "shaderViewManager");
+		Object engine = ReflectionHelpers.callInstanceMethod(
+				ReflectionHelpers.getField(view, "shaderView"), "getEngine");
+		Object thumbnails = ReflectionHelpers.getField(engine, "thumbnails");
+		Object looks = ReflectionHelpers.getField(library, "looks");
+		until("first", () -> main.equals(
+				ReflectionHelpers.getField(looks, "ranPath")) &&
+				ReflectionHelpers.getField(looks, "undecided") == null &&
+				asked(thumbnails) != null);
+		asked(thumbnails).onThumbnail(new byte[]{1});
+		until("kept", () -> projects.previews(key).get(main) != null);
+		clear(thumbnails);
+		Consumer<Set<String>> reads =
+				ReflectionHelpers.getField(view, "weatherListener");
+		reads.accept(Set.of("weatherRain"));
+		Object row = ReflectionHelpers.getField(ReflectionHelpers.getField(
+				library, "controlPanel"), "weather");
+		ReflectionHelpers.callInstanceMethod(row, "choose",
+				ClassParameter.from(int.class, 1));
+
+		write(projects, key, "fx/colour.glsl", "#define C vec4(0.5)\n");
+		ProjectFileManager files = ReflectionHelpers.getField(library, "files");
+		files.file().getProject().refresh(read ->
+				((LibraryScreen) library).onEditPaused(""));
+		Map<?, ?> owed = ReflectionHelpers.getField(looks, "tuned");
+		until("built again", () -> asked(thumbnails) != null ||
+				!owed.isEmpty());
+		assertNull("of tried weather", asked(thumbnails));
+		ReflectionHelpers.callInstanceMethod(row, "choose",
+				ClassParameter.from(int.class, 0));
+		((LibraryScreen) library).onSheetOpens();
+		until("it is taken then", () -> asked(thumbnails) != null);
 	}
 
 	// What is chosen for a control changes the picture and not one text.

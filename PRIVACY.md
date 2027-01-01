@@ -33,11 +33,16 @@ Debug builds can give a shader the weather (the uniforms `weatherRain` and
 others) of a place you set; before that nothing is asked. While such a
 shader is shown, about once an hour, the place rounded to a tenth of a degree
 (about 10 km) goes to the weather service, Open-Meteo.com or the server you
-chose, which also sees your internet address, as every server does. No name,
-no identifier and not the app is sent.
+chose, which also sees your internet address, as every server does. The place
+is a town, or where the phone is if you choose that: then Android asks you for
+the rough location, and the app looks for it about once an hour, or every 15
+minutes while it is not found, only while such a shader or one that reads
+`location` is shown, also as the wallpaper with the app closed. While you
+search for a town, what you type goes to Open-Meteo.com with the language of the
+phone. No name, no identifier and not the app is sent.
 [Open-Meteo](https://open-meteo.com/en/terms) may keep both in its logs for
 up to 90 days. The place and the last answer stay on the device, left out of
-backups. A shader can read the rounded place (`location`), so a
+backups; **Turn off** deletes both. A shader can read the rounded place (`location`), so a
 screenshot, a film or what it keeps (`keep=`) can show it.
 
 Debug builds have Git. A token or a password you sign in with over HTTPS

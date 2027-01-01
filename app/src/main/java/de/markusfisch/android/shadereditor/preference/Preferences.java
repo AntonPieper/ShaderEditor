@@ -69,6 +69,7 @@ public class Preferences {
 	public static final String WEATHER_SERVER = "weather_server";
 	public static final String OPEN_METEO = "https://api.open-meteo.com";
 	private static final String CONTROLS_KEPT = "controls_kept";
+	private static final String WEATHER_KNOWN = "weather_known";
 	private static final String SOUND_KNOWN = "sound_known";
 	private static final String FULL_SCREEN_BAR_CALLED =
 			"full_screen_bar_called";
@@ -656,7 +657,17 @@ public class Preferences {
 	// Any thread: asked for each forecast.
 	@NonNull
 	public String getWeatherServer() {
-		return preferences.getString(WEATHER_SERVER, OPEN_METEO);
+		String own = preferences.getString(WEATHER_SERVER, "").trim();
+		return own.isEmpty() ? OPEN_METEO : own;
+	}
+
+	/** Whether somebody took or hid the offer to set a place. */
+	public boolean isWeatherKnown() {
+		return preferences.getBoolean(WEATHER_KNOWN, false);
+	}
+
+	public void setWeatherKnown() {
+		preferences.edit().putBoolean(WEATHER_KNOWN, true).apply();
 	}
 
 	private void putString(String key, String value) {

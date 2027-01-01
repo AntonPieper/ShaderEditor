@@ -85,6 +85,38 @@ public class FileFixesTest {
 	}
 
 	@Test
+	public void aLineThatMissesTheWeatherOffersWhatHelps() {
+		assertEquals("Set place", ofWeather(Said.of(
+				Said.Kind.WEATHER_NO_PLACE)));
+		assertEquals("Set place", ofWeather(Said.of(
+				Said.Kind.WEATHER_NO_PHONE)));
+		assertEquals("Try again", ofWeather(Said.of(
+				Said.Kind.WEATHER_NO_ANSWER)));
+		assertEquals("Try again", ofWeather(Said.of(
+				Said.Kind.WEATHER_OLD, "yesterday")));
+	}
+
+	private static String ofWeather(Said said) {
+		return new FileFixes(RuntimeEnvironment.getApplication(),
+				new FileFixes.Host() {
+					@Override
+					public FileLinks links() {
+						return null;
+					}
+
+					@Override
+					public Said said(String message) {
+						return said;
+					}
+
+					@Override
+					public Document document() {
+						return null;
+					}
+				}, null).fixes(0, List.of(said.english())).get(0).spoken();
+	}
+
+	@Test
 	public void quotesTheWholeNameOfASound() {
 		assertEquals("#pragma se sound \"w3sound  sound.frag\" ",
 				quoted("#pragma se sound w3sound  sound.frag "));

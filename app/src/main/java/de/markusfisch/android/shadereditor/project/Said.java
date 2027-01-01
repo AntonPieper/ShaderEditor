@@ -724,6 +724,12 @@ public record Said(Kind kind, List<Object> values) {
 				"line, not '%2$s'"),
 		BUILTIN_NAME("%1$s is the name of a built-in uniform, give this one " +
 				"another name"),
+		WEATHER_NO_PLACE("No place is set, so this reads a dry, calm day"),
+		WEATHER_NO_PHONE("This phone does not say where it is, so this " +
+				"reads a dry, calm day"),
+		WEATHER_NO_ANSWER("The weather service does not answer, so this " +
+				"reads a dry, calm day"),
+		WEATHER_OLD("No weather since %1$s, so this reads a dry, calm day"),
 		NO_SENSOR("No sensor %1$s here: %2$s is -1"),
 		TOUCHES_LINE("The touches need no line: write uniform vec4 " +
 				"touchEvents[32]; a line with axes= stays"),

@@ -202,7 +202,7 @@ public final class UniformTable {
 						out.setVec4(c[0] * x, c[1] * y, c[2] * x, c[3] * y);
 					}).on(Change.TOLD),
 			uniform("screenLocked", INT, R.string.lock_screen, LockScreen.KEY,
-					(lock, out) -> out.setInt(lock.locked ? 1 : 0))
+					(lock, out) -> out.setInt(lock.locked() ? 1 : 0))
 					.on(Change.TOLD),
 			uniform("weatherAge", FLOAT, R.string.weather_age, WeatherSource.KEY,
 					(weather, out) -> out.setFloat(weather.now.age()))

@@ -41,7 +41,8 @@ public class TranslationsTest {
 			"nav_size_kilobytes", "nav_size_megabytes", "nav_size_gigabytes",
 			"monospace", "sample_gles_300_name", "shadertoy_untitled",
 			"icon_vector", "icon_call", "icon_fold", "passes_time",
-			"git_commits_of", "said_in_brackets"),
+			"git_commits_of", "said_in_brackets", "weather_unit_celsius",
+			"weather_unit_percent", "weather_unit_none"),
 			"de", Set.of(
 			"app_name", "code", "share_as_code", "share_as_film", "faq", "details", "shader", "fix_shader", "language_text",
 			"sample_electric_fade_name", "sample_game_of_life_name",
@@ -56,7 +57,8 @@ public class TranslationsTest {
 			"git_commits_more", "git_name", "git_merge",
 			"git_merge_more", "git_token", "git_branches", "git_fetch",
 			"git_branch_spoken", "write_link", "write_code",
-			"library_version"),
+			"library_version", "weather_server", "weather_name_wind",
+			"weather_unit_mm", "weather_unit_speed", "weather_unit_km"),
 			"ru", Set.of("docs_uniform", "git_pull", "git_push", "git_fetch"),
 			"uk", Set.of("docs_uniform", "git_pull", "git_push", "git_fetch"));
 

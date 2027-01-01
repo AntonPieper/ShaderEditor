@@ -21,6 +21,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.SourceMap;
 import de.markusfisch.android.shadereditor.project.Word;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
@@ -54,6 +55,9 @@ final class PlanPass {
 	// Inputs the compiler removed, and uniforms nothing provides.
 	@NonNull
 	final List<ProjectDiagnostic> warnings;
+	// Its first line that reads the weather, else null.
+	@Nullable
+	final ProjectDiagnostic weatherLine;
 	final float fTimeMax;
 	// When what it reads changes, the pictures of other passes' frames not
 	// counted.
@@ -113,6 +117,10 @@ final class PlanPass {
 		this.table = table;
 		this.warnings = warnings;
 		this.source = source;
+		var inFragment = weatherLine(table, uniforms, source.code(),
+				source.sourceMap());
+		weatherLine = inFragment != null ? inFragment : weatherLine(table,
+				uniforms, source.vertexCode(), source.vertexSourceMap());
 		fTimeMax = source.fTimeMax();
 		changes = changes(table, uniforms, bindings, code(source),
 				glesVersion);
@@ -122,6 +130,26 @@ final class PlanPass {
 	private static TextureKind tiles(@NonNull RenderPlan.Pass pass) {
 		var mask = Tiles.of(pass);
 		return mask != null ? mask.texture() : null;
+	}
+
+	@Nullable
+	private static ProjectDiagnostic weatherLine(
+			@NonNull List<UniformDef> table,
+			@NonNull Map<String, GlUniform> uniforms,
+			@NonNull String code,
+			@Nullable SourceMap sourceMap) {
+		int first = Integer.MAX_VALUE;
+		for (var builtin : table) {
+			var uniform = uniforms.get(builtin.getName());
+			if (builtin.getSource() == WeatherSource.KEY && uniform != null &&
+					builtin.fits(uniform)) {
+				int line = UniformWarnings.declarationLine(code,
+						builtin.getName());
+				first = line > 0 ? Math.min(first, line) : first;
+			}
+		}
+		return first < Integer.MAX_VALUE
+				? UniformWarnings.locate("", first, sourceMap) : null;
 	}
 
 	// Both its shaders' code, where it has a vertex shader of its own.

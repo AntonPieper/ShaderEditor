@@ -18,6 +18,7 @@ import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.weather.WeatherKeeper;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
@@ -266,6 +267,13 @@ final class FileFixes implements CodeView.RowFix {
 	// What the row and the list of errors offer for a warning.
 	@NonNull
 	List<CodeView.Fix> ofWarning(@NonNull String message) {
+		Said.Kind weather = weather(message);
+		if (weather != null) {
+			return List.of(CodeView.Fix.of(context.getString(
+					isOfPlace(weather)
+							? R.string.weather_set_place
+							: R.string.nav_try_again)));
+		}
 		String sampler = attachable(message);
 		return sampler != null
 				? ofSampler(sampler)
@@ -273,6 +281,23 @@ final class FileFixes implements CodeView.RowFix {
 				? List.of(CodeView.Fix.of(context.getString(R.string.fix_use,
 				UniformWarnings.misnamed(message)[1])))
 				: List.of();
+	}
+
+	// What it says of the weather, or null for another warning.
+	@Nullable
+	private Said.Kind weather(@NonNull String message) {
+		Said said = host.said(message);
+		return said == null ? null : switch (said.kind()) {
+			case WEATHER_NO_PLACE, WEATHER_NO_PHONE, WEATHER_NO_ANSWER,
+					WEATHER_OLD -> said.kind();
+			default -> null;
+		};
+	}
+
+	// Whether another place, or allowing the phone's, is what helps.
+	private static boolean isOfPlace(@Nullable Said.Kind weather) {
+		return weather == Said.Kind.WEATHER_NO_PLACE ||
+				weather == Said.Kind.WEATHER_NO_PHONE;
 	}
 
 	// A channel says what it can read; any other sampler is asked.
@@ -300,6 +325,17 @@ final class FileFixes implements CodeView.RowFix {
 
 	// Returns whether the text was changed; Add to shader opens a screen.
 	boolean applyToWarning(@NonNull String message, int index) {
+		Said.Kind weather = weather(message);
+		if (isOfPlace(weather)) {
+			WeatherSheet.show(context);
+			return false;
+		} else if (weather != null) {
+			WeatherKeeper keeper = WeatherKeeper.get(context);
+			if (keeper != null) {
+				keeper.tryAgain();
+			}
+			return false;
+		}
 		String sampler = attachable(message);
 		if (sampler != null) {
 			boolean channel = readsMore(sampler);

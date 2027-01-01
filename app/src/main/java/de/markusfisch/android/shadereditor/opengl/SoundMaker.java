@@ -329,9 +329,10 @@ final class SoundMaker extends BlockMaker {
 		pixels.clear();
 		if (builtins == null) {
 			startSources();
-			if (sources.takeWarned()) {
-				tell(sources.withWarnings(built));
-			}
+		}
+		builtins.sayLate(current);
+		if (sources.takeWarned()) {
+			tell(sources.withWarnings(built));
 		}
 		sources.update(host.nanoTime());
 		var problem = current.drawBlock(builtins, frame, again, pixels);
@@ -349,6 +350,11 @@ final class SoundMaker extends BlockMaker {
 			pairs[2 * i + 1] = pixels.get(4 * i + 1);
 		}
 		return true;
+	}
+
+	// Any thread.
+	void tryWeather(@Nullable Weather.Now now) {
+		sources.tried = now;
 	}
 
 	private void startSources() {

@@ -423,7 +423,9 @@ public class SoundSwitchTest {
 		assertEquals(view(R.id.control_sound_row), list.getChildAt(0));
 		assertEquals(View.GONE, view(R.id.control_song_row).getVisibility());
 		assertEquals(View.GONE, view(R.id.control_song).getVisibility());
-		assertEquals(3, list.getChildCount());
+		assertEquals(View.GONE, view(R.id.control_weather).getVisibility());
+		// Those of the sound, the weather and one control.
+		assertEquals(4, list.getChildCount());
 		sound.performClick();
 		settle();
 		assertTrue(audible());

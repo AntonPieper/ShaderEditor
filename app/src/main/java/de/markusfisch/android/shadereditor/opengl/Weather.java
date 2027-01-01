@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.opengl;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import de.markusfisch.android.shadereditor.project.Said;
+
 // The weather at the place somebody set. Any thread.
 public interface Weather {
 	// In degrees, to a tenth.
@@ -34,13 +36,19 @@ public interface Weather {
 		return null;
 	}
 
-	// A picture that is drawn at millis reads it: what is kept may be too
-	// old. The answer comes as a change.
-	default void wanted(long millis) {
+	// Why at() knows nothing, where a person can do something about it.
+	@Nullable
+	default Said lack(long millis) {
+		return null;
 	}
 
-	// Calls changed, on any thread, when place() or at() says something
-	// else than before, until what returns runs.
+	// A picture that is drawn at millis reads the weather, or else the place
+	// alone: what is kept may be too old. The answer comes as a change.
+	default void wanted(long millis, boolean weather) {
+	}
+
+	// Calls changed, on any thread, when place() or at() or lack() says
+	// something else than before, until what returns runs.
 	@NonNull
 	default Runnable watch(@NonNull Runnable changed) {
 		return () -> {

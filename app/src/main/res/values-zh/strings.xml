@@ -197,6 +197,35 @@
 	<string name="weather_visibility">能见度，单位米；低于 1000 为雾</string>
 	<string name="weather_thunder">雷暴时为 1，否则为 0</string>
 	<string name="location">天气所属的地点：x 纬度，y 经度，单位为度，精确到十分之一；已设置时 z 为 1，否则为 0。截图可能会显示它</string>
+	<string name="weather">天气</string>
+	<string name="weather_for_shaders">着色器的天气</string>
+	<string name="weather_place">地点</string>
+	<string name="weather_town">城市</string>
+	<string name="weather_set_place">设置地点</string>
+	<string name="weather_offer">这个着色器会显示天气</string>
+	<string name="weather_phone">此手机的位置</string>
+	<string name="weather_phone_refused">Android 没有告诉应用手机在哪里。请输入城市，或在 Android 设置中开启位置信息并允许应用使用</string>
+	<string name="weather_no_town">没有这个名称的城市</string>
+	<string name="weather_search_failed">城市搜索没有响应。请检查网络连接</string>
+	<string name="weather_server">服务器</string>
+	<string name="weather_server_message">另一台运行 Open-Meteo 的服务器的地址。留空则使用 Open-Meteo.com。城市始终在那里查找</string>
+	<string name="weather_server_https">只能是 https://，不含用户名、密码、? 或 #</string>
+	<string name="weather_note">你搜索的城市、精确到约 10 公里的地点以及你的互联网地址会发送给天气服务。天气数据来自 <a href="https://open-meteo.com/">Open-Meteo.com</a>，<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</string>
+	<string name="weather_now">现在</string>
+	<string name="weather_name_rain">雨</string>
+	<string name="weather_name_snow">雪</string>
+	<string name="weather_name_fog">雾</string>
+	<string name="weather_name_storm">雷暴</string>
+	<string name="weather_name_temperature">温度</string>
+	<string name="weather_name_clouds">云量</string>
+	<string name="weather_name_wind">风</string>
+	<string name="weather_name_sight">能见度</string>
+	<string name="weather_name_thunder">雷</string>
+	<string name="weather_unit_mm">%s 毫米/时</string>
+	<string name="weather_unit_speed">%s 米/秒</string>
+	<string name="weather_unit_km">%s 公里</string>
+	<string name="weather_unit_celsius">%s °C</string>
+	<string name="weather_unit_percent">%s %%</string>
 	<string name="covered">画面中被遮挡的像素：左、下、右、上</string>
 	<string name="media_volume_level">媒体音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麦克风输入振幅 (0.0 到 1.0)</string>
@@ -692,6 +721,7 @@
 	<string name="docs_list_uncalibrated">自上次绘制本文件以来传感器的全部读数，不含 Android 对陀螺仪漂移和磁力计周围铁件的校正，最早的在前：x、y、z（rad/s 或 µT），w 为距上一行的秒数。最后一行之后那一行的 w = -1。计数（把 Readings 换成 ReadingCount）在设备没有该传感器时为 -1。</string>
 	<string name="docs_notification_events">自上次绘制本文件以来出现和消失的通知，最早的在前：x 为 0xRRGGBB 颜色（0 表示无），y 在常驻通知时为 1，z 为 4 × 编号 + 事件（0 该编号没有通知，1 出现，2 仍在，3 消失），w 为距上一行的秒数。最后一行之后那一行的 w = -1。notificationEventCount 为行数，没有通知访问权限时为 -1。绝不包含文字、标题或应用名称；但颜色和时间仍可能暗示是哪个应用。</string>
 	<string name="docs_camera_exposures">自上次绘制本文件以来摄像头为每幅画面测得的值，最早的在前：x 为曝光秒数，y 为 ISO，未知时为 -1，z 为此后又来了几幅画面（0 表示正是当前显示的画面），w 为距上一行的秒数。最后一行之后那一行的 w = -1。没有该摄像头时计数为 -1。</string>
+	<string name="docs_battery_readings">电池放出或充入的情况，着色器绘制时每秒一次，自上次绘制本文件以来，最早的在前：x 为安培（正值为流入电池，按手机所报），y 为伏特，z 为摄氏度，w 为距上一行的秒数。最后一行之后那一行的 w = -1。手机不报告电流时，数量为 -1。</string>
 	<string name="docs_sound_kind">着色器的声音</string>
 	<string name="docs_sound">为此着色器发声的着色器。它的每个像素是一个采样，范围 -1 到 1，红色为左声道，绿色为右声道：int n = soundPosition + int(gl_FragCoord.x)。在你打开之前保持静音。作为输入时：最近听到的 2048 个采样，最新的在最右边，静音时也有。</string>
 	<string name="docs_previous_kind">输入读取哪一幅画面</string>
@@ -1812,6 +1842,10 @@
 	<string name="said_write_as_vec4">请写成：uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s 的下一行需要 uniform vec4，而不是 \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s 是内置 uniform 的名称，请给它换个名字</string>
+	<string name="said_weather_no_place">未设置地点，因此这里读取的是无雨无风的一天</string>
+	<string name="said_weather_no_phone">手机没有提供所在位置，因此这里读取的是无雨无风的一天</string>
+	<string name="said_weather_no_answer">天气服务没有响应，因此这里读取的是无雨无风的一天</string>
+	<string name="said_weather_old">自 %1$s 起没有天气数据，因此这里读取的是无雨无风的一天</string>
 	<string name="said_no_sensor">这里没有传感器 %1$s：%2$s 为 -1</string>
 	<string name="said_list_sizes">此处是 %1$s[%2$s]，%4$s:%5$s 处是 %1$s[%3$s]：一个着色器只有一个 %1$s，请删掉其中一个</string>
 	<string name="said_samples_line">%1$s 不需要这一行：写 uniform highp sampler2D %1$s; 即可；带 filter= 或 wrap= 的行保留</string>

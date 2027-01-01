@@ -108,6 +108,11 @@ public interface EngineHost {
 		return true;
 	}
 
+	// False where there is no battery to read, as on a web page.
+	default boolean hasBattery() {
+		return true;
+	}
+
 	@NonNull
 	default Weather weather() {
 		return Weather.NONE;
@@ -145,11 +150,6 @@ public interface EngineHost {
 	default Runnable watchCovered(@NonNull Runnable changed) {
 		return () -> {
 		};
-	}
-
-	// Whether the lock screen shows; false where a host has none.
-	default boolean isLocked() {
-		return false;
 	}
 
 	// Whether the picture is drawn as a live wallpaper.

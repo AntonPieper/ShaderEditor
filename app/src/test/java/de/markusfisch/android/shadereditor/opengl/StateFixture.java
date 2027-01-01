@@ -40,6 +40,7 @@ abstract class StateFixture {
 	@Nullable
 	Context context;
 	boolean notifications = true;
+	boolean battery = true;
 
 	StateFixture() {
 		device.extensions = "GL_OES_texture_half_float " +
@@ -254,6 +255,11 @@ abstract class StateFixture {
 			@Override
 			public boolean hasNotifications() {
 				return notifications;
+			}
+
+			@Override
+			public boolean hasBattery() {
+				return battery;
 			}
 
 			@Override
