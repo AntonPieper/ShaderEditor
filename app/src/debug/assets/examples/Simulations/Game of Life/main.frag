@@ -31,7 +31,7 @@ void main(void) {
 	// Draw a rounded square per cell: bright while alive, a fading
 	// trail where one has died.
 	vec2 q = abs(fract(cell) - 0.5);
-	float square = smoothstep(0.45, 0.38, length(max(q - 0.2, 0.0)) + 0.2);
+	float square = 1.0 - smoothstep(0.38, 0.45, length(max(q - 0.2, 0.0)) + 0.2);
 	vec3 color = vec3(0.03, 0.04, 0.06);
 	color += square * mix(0.35 * state.g * vec3(0.2, 0.45, 0.6),
 		vec3(0.75, 0.95, 0.85), state.r);

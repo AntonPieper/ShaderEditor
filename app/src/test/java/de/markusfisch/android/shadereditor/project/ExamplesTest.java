@@ -111,6 +111,46 @@ public class ExamplesTest {
 
 	// Each example that uses a library has a whole copy in its lib/ and
 	// names it in its manifest; a picture has the same bytes everywhere.
+	// GLSL leaves smoothstep with the larger edge first undefined. A
+	// library's copy in lib/ changes with its library's next version.
+	@Test
+	public void noSmoothstepHasItsLargerEdgeFirst() throws IOException {
+		String number = "(-?(?:\\d+\\.?\\d*|\\.\\d+))";
+		Pattern call = Pattern.compile("\\bsmoothstep\\(\\s*" + number +
+				"\\s*,\\s*" + number + "\\s*,");
+		List<File> sources = new ArrayList<>();
+		collect(folder(), sources);
+		collect(new File(folder().getParentFile().getParentFile()
+				.getParentFile(), "main/res/raw"), sources);
+		List<String> swapped = new ArrayList<>();
+		for (File source : sources) {
+			Matcher found = call.matcher(new String(
+					Files.readAllBytes(source.toPath()),
+					StandardCharsets.UTF_8));
+			while (found.find()) {
+				if (Double.parseDouble(found.group(1)) >
+						Double.parseDouble(found.group(2))) {
+					swapped.add(source.getName() + " in " +
+							source.getParentFile().getName() + ": " +
+							found.group());
+				}
+			}
+		}
+		assertEquals(List.of(), swapped);
+	}
+
+	private static void collect(File folder, List<File> sources) {
+		for (File file : folder.listFiles()) {
+			if (file.isDirectory()) {
+				if (!file.getName().equals("lib")) {
+					collect(file, sources);
+				}
+			} else if (file.getName().matches(".*\\.(frag|vert|glsl)")) {
+				sources.add(file);
+			}
+		}
+	}
+
 	@Test
 	public void everyCopyIsEqualToItsLibrary() throws IOException {
 		Map<String, File> libraries = new HashMap<>();

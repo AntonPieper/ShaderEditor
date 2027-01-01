@@ -30,7 +30,7 @@ void main(void) {
 	float pulse = fract(loop * 4.0);
 	float wave = 0.006 * sin(6.2831853 * 2.0 * loop + 5.0 * x) +
 		0.004 * sin(6.2831853 * 3.0 * loop - 9.0 * x);
-	float lift = 0.02 * charging * smoothstep(0.75, 0.95, pulse) * smoothstep(1.0, 0.95, pulse);
+	float lift = 0.02 * charging * smoothstep(0.75, 0.95, pulse) * (1.0 - smoothstep(0.95, 1.0, pulse));
 	float level = charge + wave + lift;
 
 	// Draw. Red below 15 %, turning green by 40 %; deeper is darker.
