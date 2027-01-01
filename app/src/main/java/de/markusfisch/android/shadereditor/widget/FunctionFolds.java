@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -22,11 +23,11 @@ final class FunctionFolds implements Document.Folds {
 	// Of a function that goes over several lines, apart from the others.
 	static final class Fold {
 		// Its first line, which always shows, and its last.
-		private int from;
-		private int to;
-		private boolean closed;
+		int from;
+		int to;
+		boolean closed;
 		// Whether what it holds must be seen.
-		private boolean failing;
+		boolean failing;
 		// Whether what it hides was edited since the text was read.
 		private boolean edited;
 
@@ -34,23 +35,13 @@ final class FunctionFolds implements Document.Folds {
 			this.from = from;
 			this.to = to;
 		}
-
-		int from() {
-			return from;
-		}
-
-		int to() {
-			return to;
-		}
-
-		boolean isClosed() {
-			return closed;
-		}
-
-		boolean isFoldable() {
-			return !failing;
-		}
 	}
+
+	// The end of a function with no code behind it in its line.
+	private static final Pattern END = Pattern.compile(
+			"\\}\\s*(;\\s*)?(//.*)?");
+	// What may move the end of a function.
+	private static final Pattern MOVES_END = Pattern.compile("[{}/*#\\\\]");
 
 	private final CodeView view;
 	private final RenderedDocs docs;
@@ -141,13 +132,10 @@ final class FunctionFolds implements Document.Folds {
 		}
 	}
 
-	// Whether a function ends at at, with no code behind it in its line.
 	private static boolean endsAt(Text text, int at) {
 		int line = text.lineOf(at);
-		String s = text.line(line).substring(at - text.lineStart(line));
-		String rest = s.startsWith("}") ? s.substring(1).trim() : s;
-		return s.startsWith("}") && (rest.isEmpty() || rest.equals(";") ||
-				rest.startsWith("//"));
+		return END.matcher(text.line(line).substring(
+				at - text.lineStart(line))).matches();
 	}
 
 	// Moves them, and the comments, with an edit. One with an edit across an
@@ -186,11 +174,12 @@ final class FunctionFolds implements Document.Folds {
 				fold.edited |= to > head;
 				if (fold.closed && (change.start() <= head
 						? to > head || change.inserted().lineCount() > 1
-						: mayMoveEnd(change))) {
+						: MOVES_END.matcher(change.removed() + "\n" +
+								change.inserted()).find())) {
 					fold.closed = false;
 					opened = true;
 				}
-				} else if (fold.closed && !document.text().line(fold.to).equals(
+			} else if (fold.closed && !document.text().line(fold.to).equals(
 					before.line(fold.to))) {
 				// Something came behind its end, where nobody would see it.
 				fold.closed = false;
@@ -206,21 +195,6 @@ final class FunctionFolds implements Document.Folds {
 				view.moveTo(Math.round(view.lineTop(line) - y));
 			}
 		}
-	}
-
-	// Whether the function that change is in may end elsewhere after it.
-	private static boolean mayMoveEnd(Document.Change change) {
-		for (Text text : new Text[]{change.removed(), change.inserted()}) {
-			for (int i = text.lineCount(); i-- > 0; ) {
-				String s = text.line(i);
-				for (int j = s.length(); j-- > 0; ) {
-					if ("{}/*#\\".indexOf(s.charAt(j)) >= 0) {
-						return true;
-					}
-				}
-			}
-		}
-		return false;
 	}
 
 	// One that hides an error, a line of an open conflict or the line of the

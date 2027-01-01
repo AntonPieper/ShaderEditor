@@ -3076,8 +3076,8 @@ public class CodeView extends View {
 			if (fold != null) {
 				drawFold(canvas, fold, s, foldLeft(n, layout), top);
 				Arrays.fill(shown, n - first + 1,
-						Math.min(fold.to(), last) - first + 1, null);
-				n = fold.to();
+						Math.min(fold.to, last) - first + 1, null);
+				n = fold.to;
 				lineStart = n < last ? text.lineStart(n + 1) : lineStart;
 			}
 		}
@@ -4723,8 +4723,8 @@ public class CodeView extends View {
 		float left = textLeft(text.lineCount());
 		FunctionFolds.Fold fold = folds.hiding(n);
 		if (fold != null) {
-			return foldLeft(fold.from(), layoutOf(fold.from())) +
-					foldWidth(text.line(fold.from()));
+			return foldLeft(fold.from, layoutOf(fold.from)) +
+					foldWidth(text.line(fold.from));
 		}
 		LineBlocks.Block doc = docs.hiding(n);
 		if (docs.isWritten(doc)) {
@@ -4969,7 +4969,7 @@ public class CodeView extends View {
 		for (int n = first; n <= last; ++n) {
 			FunctionFolds.Fold folded = folds.hiding(n);
 			if (folded != null) {
-				n = folded.to();
+				n = folded.to;
 				continue;
 			}
 			LineBlocks.Block doc = docs.hiding(n);
@@ -4997,8 +4997,8 @@ public class CodeView extends View {
 			}
 			FunctionFolds.Fold fold = folds.at(n);
 			paint.setColor(marked ? color
-					: fold == null || !fold.isFoldable() ? a.lineNumberColor
-					: fold.isClosed() ? a.foldedColor : a.foldableColor);
+					: fold == null || fold.failing ? a.lineNumberColor
+					: fold.closed ? a.foldedColor : a.foldableColor);
 			int start = digits.length;
 			for (int number = n + 1; number > 0; number /= 10) {
 				digits[--start] = (char) ('0' + number % 10);
@@ -5008,8 +5008,8 @@ public class CodeView extends View {
 					right - count * a.digitWidth,
 					lines.top(n) - firstTop + (lines.wrapped() == null
 							? a.baseline : layoutOf(n).baseline()), paint);
-			if (fold != null && fold.isClosed()) {
-				n = fold.to();
+			if (fold != null && fold.closed) {
+				n = fold.to;
 			}
 		}
 	}
@@ -5138,7 +5138,7 @@ public class CodeView extends View {
 			FunctionFolds.Fold fold = folds.at(n);
 			if (distance <= reach && !isFolded(n) && (marks != null &&
 					marks.severity(n) != null ||
-					fold != null && fold.isFoldable())) {
+					fold != null && !fold.failing)) {
 				reach = distance;
 				found = n;
 			}
