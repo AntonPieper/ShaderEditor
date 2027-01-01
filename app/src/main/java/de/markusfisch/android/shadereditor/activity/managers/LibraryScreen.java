@@ -345,6 +345,9 @@ public final class LibraryScreen implements ShaderScreen {
 	// Whether the panel has something of what runs besides its controls: a
 	// song that plays here, or something to try.
 	private boolean bare;
+	// Whether the bar has a place for Adjust: as it was while the shader
+	// tapped is not known yet, so that the bar moves once at most.
+	private boolean adjustPlace;
 	private Trying tried;
 	private final Runnable clock = this::clockGoesOn;
 	private final ChoosingSong choosingSong;
@@ -2913,7 +2916,22 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	private boolean offersAdjust() {
-		return bare || !adjusting.controls().isEmpty();
+		return adjustPlace && !awaitsAdjust();
+	}
+
+	// The picture, its controls and a late build of the shader before go on
+	// while one tapped is read and prepared, which may take seconds: beside
+	// its name there is no way to them.
+	private boolean awaitsAdjust() {
+		if (shaderViewManager.opening() != null) {
+			return true;
+		}
+		ProjectFile file = files.file();
+		String key = files.key();
+		ProjectPath running = file != null ? file.getProject().running()
+				: null;
+		return key != null && running != null &&
+				!adjusting.isOf(new Adjusting.Shader(key, running));
 	}
 
 	// The panel of what runs: its build has the controls as uniforms while
@@ -2982,7 +3000,11 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	private void tellAdjust(boolean open) {
-		frame.setAdjust(offersAdjust(), open,
+		boolean awaited = awaitsAdjust();
+		if (!awaited) {
+			adjustPlace = bare || !adjusting.controls().isEmpty();
+		}
+		frame.setAdjust(adjustPlace, awaited, open,
 				adjusting.anyChanged() || tried.isTried());
 		frame.setTried(tried.said(activity));
 	}
@@ -3129,6 +3151,7 @@ public final class LibraryScreen implements ShaderScreen {
 				}
 				// The name of what is tapped, or again of what shows.
 				showOpenTitle();
+				tellAdjust(adjusting.isOpen());
 			}
 
 			// The shader is saved from the text the editor has.

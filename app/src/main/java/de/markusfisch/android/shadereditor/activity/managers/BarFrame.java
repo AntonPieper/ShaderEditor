@@ -549,11 +549,12 @@ public final class BarFrame implements Frame {
 	}
 
 	@Override
-	public void setAdjust(boolean wanted, boolean open, boolean changed) {
+	public void setAdjust(boolean wanted, boolean awaited, boolean open,
+			boolean changed) {
 		extraKeysManager.setAdjusting(open);
-		foot.setAdjust(wanted, open, changed);
+		foot.setAdjust(wanted, awaited, open, changed);
 		fullScreen.setAdjusting(open);
-		fullScreen.setAdjusts(wanted);
+		fullScreen.setAdjusts(wanted && !awaited);
 	}
 
 	@Override

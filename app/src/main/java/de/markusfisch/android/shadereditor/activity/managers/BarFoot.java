@@ -126,11 +126,13 @@ final class BarFoot implements FullScreenBar {
 		update();
 	}
 
-	void setAdjust(boolean wanted, boolean open, boolean changed) {
+	void setAdjust(boolean wanted, boolean awaited, boolean open,
+			boolean changed) {
 		adjusting = open;
 		adjust.setMarked(changed, activity.getText(changed
 				? R.string.adjust_changed : R.string.adjust));
 		adjusts = wanted;
+		states.setAdjustAwaited(awaited);
 		update();
 	}
 

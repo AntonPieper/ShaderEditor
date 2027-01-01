@@ -123,9 +123,12 @@ public interface Frame extends PassesSheet.Line {
 
 	/**
 	 * Take whether what runs has controls, whether their panel is open,
-	 * and whether a value differs from the author's.
+	 * and whether a value differs from the author's. While awaited, as the
+	 * controls of a shader tapped are not known yet, the way to them keeps
+	 * its place, unseen and out of reach.
 	 */
-	default void setAdjust(boolean wanted, boolean open, boolean changed) {
+	default void setAdjust(boolean wanted, boolean awaited, boolean open,
+			boolean changed) {
 	}
 
 	/** Take the words for what is tried with it, null for nothing. */
