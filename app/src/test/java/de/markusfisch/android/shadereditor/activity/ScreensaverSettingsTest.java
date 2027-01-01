@@ -48,6 +48,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.OwnNumbers;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -376,7 +377,8 @@ public class ScreensaverSettingsTest {
 		write(name);
 		ProjectPath path = ProjectPath.of(name);
 		boolean[] done = {false};
-		projects().setWallpaper(Preparation.prepare(
+		projects().setWallpaper(Copies.On.BOTH,
+				Preparation.prepare(
 				new DirectoryProjectFiles(
 						UserFilesProvider.getUserFilesDir(app)), path,
 				ProjectLimits.DEFAULT, UniformTable.builtins()), path, 1f, 0,

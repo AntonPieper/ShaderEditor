@@ -198,10 +198,11 @@ public class NavigationDrawer implements ShaderList {
 		 */
 		void onCopyElsewhere(@NonNull ProjectPath path);
 
-		/**
-		 * Make whole the wallpaper, save a copy of it or share it, never
-		 * the shader open.
-		 */
+		/** As Choosing.Host.wallpaper. */
+		void onWallpaper(@NonNull View button, @NonNull Projects.Whole whole,
+				@NonNull Runnable taken);
+
+		/** Save a copy of whole or share it, never the shader open. */
 		void onWhole(@NonNull OpenItem.Action action,
 				@NonNull Projects.Whole whole);
 	}
@@ -1368,6 +1369,12 @@ public class NavigationDrawer implements ShaderList {
 	@NonNull
 	private Choosing.Host choosingHost() {
 		return new Choosing.Host() {
+			@Override
+			public void wallpaper(@NonNull View button,
+					@NonNull Projects.Whole whole, @NonNull Runnable taken) {
+				host.onWallpaper(button, whole, taken);
+			}
+
 			@Override
 			public void whole(@NonNull OpenItem.Action action,
 					@NonNull Projects.Whole whole) {

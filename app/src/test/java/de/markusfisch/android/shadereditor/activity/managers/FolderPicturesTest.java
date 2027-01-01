@@ -29,7 +29,7 @@ public class FolderPicturesTest {
 		}
 
 		@Override
-		public ProjectPath wallpaper() {
+		public de.markusfisch.android.shadereditor.navigation.Shown wallpaper() {
 			return null;
 		}
 	};

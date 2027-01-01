@@ -70,7 +70,7 @@ public class ShaderWallpaperService extends WallpaperService {
 				.getWallpaperInfo());
 	}
 
-	private static boolean isOurs(Context context,
+	static boolean isOurs(Context context,
 			@Nullable WallpaperInfo info) {
 		return info != null && context.getPackageName().equals(
 				info.getPackageName()) && ShaderWallpaperService.class
@@ -137,6 +137,7 @@ public class ShaderWallpaperService extends WallpaperService {
 		private float offsetY;
 		private Insets covered = Insets.NONE;
 		private long runtimeShaderId;
+		private final boolean ofLock = LiveWallpaper.picksLock();
 		// Null before Android 8.1, which asks a wallpaper for no colours.
 		@Nullable
 		private final ShaderColors colors =
@@ -368,6 +369,16 @@ public class ShaderWallpaperService extends WallpaperService {
 			}
 		}
 
+		// Of the screen that Android's preview was opened for.
+		@Override
+		public WallpaperSnapshots snapshots(@NonNull File filesDir) {
+			WallpaperSnapshots lockScreen =
+					WallpaperSnapshots.lockScreen(filesDir);
+			return isPreview() && ofLock && lockScreen.current() != null
+					? lockScreen
+					: WallpaperSnapshotLoader.Host.super.snapshots(filesDir);
+		}
+
 		private void setShader() {
 			if (view != null && snapshots.load()) {
 				return;
@@ -434,10 +445,12 @@ public class ShaderWallpaperService extends WallpaperService {
 			@Nullable
 			private ShaderWallpaperView view;
 
-			// Android's preview is of the home screen.
+			// Android's preview has one view, of either screen.
 			void load() {
 				if (!isPreview()) {
 					loader.load();
+				} else if (ofLock) {
+					setShader();
 				}
 			}
 

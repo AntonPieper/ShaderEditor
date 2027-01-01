@@ -63,7 +63,7 @@ public final class Finding {
 	 * is in this place, which comes first then, or null; project says that its top can be a project's folder.
 	 */
 	public record Root(String id, String key, Set<String> unsaved,
-			Set<String> outside, Set<String> passes, String wallpaper,
+			Set<String> outside, Set<String> passes, Shown wallpaper,
 			Pictures pictures, boolean explore, String here,
 			boolean project) {
 		boolean near() {
@@ -1140,9 +1140,7 @@ public final class Finding {
 		}
 		Row row = FolderListing.dressed(listed, picture,
 				root.passes().contains(entry.path), null);
-		if (entry.path.equals(root.wallpaper())) {
-			row = row.marked(Row.Mark.WALLPAPER);
-		}
+		row = Shown.marked(row, entry.path, root.wallpaper());
 		row = FileMarks.outside(FileMarks.unsaved(List.of(row),
 				root.unsaved()), root.outside()).get(0);
 		Row.Picture face = entry.item.folder() && libraries.contains(key)

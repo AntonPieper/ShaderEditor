@@ -273,7 +273,7 @@ public class FolderEntryTest extends DrawerOnScreen {
 			}
 
 			@Override
-			public ProjectPath wallpaper() {
+			public de.markusfisch.android.shadereditor.navigation.Shown wallpaper() {
 				return null;
 			}
 		};
@@ -297,7 +297,7 @@ public class FolderEntryTest extends DrawerOnScreen {
 			}
 
 			@Override
-			public ProjectPath wallpaper() {
+			public de.markusfisch.android.shadereditor.navigation.Shown wallpaper() {
 				return null;
 			}
 		}, browser.level());

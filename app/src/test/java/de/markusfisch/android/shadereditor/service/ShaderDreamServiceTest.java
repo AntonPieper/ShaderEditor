@@ -47,6 +47,7 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.opengl.EngineHost;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.preference.Preferences;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
@@ -320,7 +321,8 @@ public class ShaderDreamServiceTest {
 			throws IOException {
 		install(RED);
 		own(BLUE);
-		done(projects::clearScreensaver);
+		done(done -> projects.removeCopy(projects.screensaver(),
+				done));
 		dream();
 		shows(RED);
 	}
@@ -467,7 +469,8 @@ public class ShaderDreamServiceTest {
 
 	private void install(String text) throws IOException {
 		var preparation = prepared(text);
-		done(done -> projects.setWallpaper(preparation, MAIN, 1f, 0, null,
+		done(done -> projects.setWallpaper(Copies.On.BOTH,
+				preparation, MAIN, 1f, 0, null,
 				null, (read, entry) -> OwnNumbers.NONE, null, done));
 	}
 

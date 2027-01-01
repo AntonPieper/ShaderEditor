@@ -76,7 +76,7 @@ public final class FolderListing {
 
 	/**
 	 * What is known of a level: its reading, the pictures by path, the
-	 * file the wallpaper shows, the manifest's line (what it runs or
+	 * files the wallpaper shows, the manifest's line (what it runs or
 	 * why not), the path of the shader the folder is by the rule of SPEC 1,
 	 * or null, what the README of the examples links, the files the running shader's last build read, whose
 	 * passes show as passes, the file that runs, whether the
@@ -90,7 +90,7 @@ public final class FolderListing {
 	 * folder before it is entered.
 	 */
 	public record Facts(Level level, Reading reading,
-			Map<String, Shot> pictures, String wallpaper,
+			Map<String, Shot> pictures, Shown wallpaper,
 			String manifestLine, String main,
 			List<Readme.Linked> readme,
 			List<OpenProject.Used> used, String running,
@@ -393,9 +393,7 @@ public final class FolderListing {
 		List<Row> marked = new ArrayList<>(rows.size());
 		for (Row row : rows) {
 			// Of a project it is the main shader's.
-			marked.add(row.file().equals(facts.wallpaper())
-					? row.marked(Row.Mark.WALLPAPER)
-					: row);
+			marked.add(Shown.marked(row, row.file(), facts.wallpaper()));
 		}
 		return FileMarks.failed(FileMarks.outside(FileMarks.unsaved(marked,
 				facts.unsaved()), facts.outside()), facts.failed());

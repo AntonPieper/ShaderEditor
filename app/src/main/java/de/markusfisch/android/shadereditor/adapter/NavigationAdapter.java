@@ -1708,6 +1708,13 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			bound.add(this);
 			this.item = item;
 			Row row = item.row();
+			boolean home = item.marks().contains(Row.Mark.HOME_SCREEN);
+			boolean lock = item.marks().contains(Row.Mark.LOCK_SCREEN);
+			// Before the row is told what to say.
+			wallpaper.setContentDescription(wallpaper.getContext().getString(
+					home ? R.string.home_screen
+							: lock ? R.string.the_lock_screen
+							: R.string.wallpaper));
 			if (place != null) {
 				bindTile(place, item, row);
 			} else {
@@ -1716,7 +1723,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			bindChoice();
 			unsaved.setVisibility(visibleIf(item, Row.Mark.UNSAVED));
 			outside.setVisibility(visibleIf(item, Row.Mark.CHANGED_OUTSIDE));
-			wallpaper.setVisibility(visibleIf(item, Row.Mark.WALLPAPER));
+			wallpaper.setVisibility(home || lock ? View.VISIBLE
+					: visibleIf(item, Row.Mark.WALLPAPER));
 			readOnly.setVisibility(visibleIf(item, Row.Mark.READ_ONLY));
 			running.setVisibility(visibleIf(item, Row.Mark.RUNNING));
 			kept.setVisibility(visibleIf(item, Row.Mark.KEPT));
@@ -2227,7 +2235,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			return switch (mark) {
 				case UNSAVED -> unsaved;
 				case CHANGED_OUTSIDE -> outside;
-				case WALLPAPER -> wallpaper;
+				case WALLPAPER, HOME_SCREEN, LOCK_SCREEN -> wallpaper;
 				case READ_ONLY -> readOnly;
 				case RUNNING -> running;
 				case KEPT -> kept;

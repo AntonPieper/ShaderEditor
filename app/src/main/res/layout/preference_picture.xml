@@ -1,0 +1,10 @@
+<!-- The picture of the shader a row of the settings names. -->
+<com.google.android.material.imageview.ShapeableImageView
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/preference_picture"
+	android:layout_width="@dimen/se_thumbnail"
+	android:layout_height="@dimen/se_thumbnail"
+	android:importantForAccessibility="no"
+	android:scaleType="centerCrop"
+	app:shapeAppearance="?attr/shapeAppearanceCornerSmall" />
