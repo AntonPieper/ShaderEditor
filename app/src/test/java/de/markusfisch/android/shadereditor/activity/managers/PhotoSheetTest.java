@@ -126,6 +126,34 @@ public class PhotoSheetTest extends DrawerOnScreen {
 		assertNothingCached();
 	}
 
+	// Android cannot choose such a file among the pictures.
+	@Test
+	public void theChooserOpensAllFilesForOpenExrButNotForACubemap()
+			throws Exception {
+		open(SHADER, 4096);
+		page = screens.build(AddUniformActivity.class, request.intent)
+				.setup();
+		for (boolean around : new boolean[]{false, true}) {
+			page.get().startPickPhoto(around);
+			Intent chooser = Shadows.shadowOf(page.get())
+					.getNextStartedActivityForResult().intent;
+			assertEquals("image/*", chooser.<Intent>getParcelableExtra(
+					Intent.EXTRA_INTENT).getType());
+			var more = chooser.getParcelableArrayExtra(
+					Intent.EXTRA_INITIAL_INTENTS);
+			if (around) {
+				assertNull(more);
+				continue;
+			}
+			assertEquals(1, more.length);
+			var exact = (android.content.pm.LabeledIntent) more[0];
+			assertEquals(Intent.ACTION_OPEN_DOCUMENT, exact.getAction());
+			assertEquals("*/*", exact.getType());
+			assertEquals("OpenEXR", screen.getString(
+					exact.getLabelResource()));
+		}
+	}
+
 	// Without highp GLSL may round what it reads.
 	@Test
 	public void floatsAreDeclaredHighp() throws Exception {

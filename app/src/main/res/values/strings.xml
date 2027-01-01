@@ -2312,6 +2312,7 @@
 		<item quantity="other">%d conflicts</item>
 	</plurals>
 	<string name="from_phone">From the phone</string>
+	<string name="photo_exact" translatable="false">OpenEXR</string>
 	<string name="photo_add">Add picture</string>
 	<string name="photo_loading">Loading the picture…</string>
 	<string name="photo_adding">Adding the picture…</string>
