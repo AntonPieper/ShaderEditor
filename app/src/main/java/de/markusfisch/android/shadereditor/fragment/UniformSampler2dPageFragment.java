@@ -246,15 +246,25 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		if (inputs.already().contains(path)) {
 			return;
 		}
-		ImageFaces.Small face = faces.get(path.toString());
-		InsertTexture.Lines lines = InsertTexture.of(inputs.text(),
-				inputs.edited().toString(), path.toString())
-				.ofWhole(face != null && face.whole());
+		InsertTexture.Lines any = InsertTexture.of(inputs.text(),
+				inputs.edited().toString(), path.toString());
 		if (requireActivity() instanceof AddUniformActivity activity) {
-			activity.answer(new Intent().putExtra(
-					AddUniformActivity.STATEMENT, lines.statement())
-					.putExtra(AddUniformActivity.SAMPLER, lines.name()));
-			activity.finish();
+			ProjectFiles files = inputs.project().files();
+			ExecutorService reader = inputs.reader();
+			reader.execute(() -> {
+				InsertTexture.Lines lines = any.reading(
+						files.head(path, ImageFaces.HEAD));
+				inputs.post(reader, () -> {
+					// Else it was tapped twice.
+					if (!activity.isFinishing()) {
+						activity.answer(new Intent().putExtra(
+								AddUniformActivity.STATEMENT,
+								lines.statement()).putExtra(
+								AddUniformActivity.SAMPLER, lines.name()));
+						activity.finish();
+					}
+				});
+			});
 		}
 	}
 

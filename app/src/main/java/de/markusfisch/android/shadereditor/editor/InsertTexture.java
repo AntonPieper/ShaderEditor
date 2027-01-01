@@ -9,6 +9,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.opengl.ExrFile;
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -32,16 +34,21 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
 public final class InsertTexture {
 	/** The lines to add, and the name of the sampler they declare. */
 	public record Lines(String statement, String name) {
-		/** The same where the image holds whole numbers, if it does. */
-		public Lines ofWhole(boolean whole) {
-			return whole ? new Lines(whole(statement), name) : this;
+		/** The same for an image that starts with head, null unknown. */
+		public Lines reading(byte[] head) {
+			return head != null && FileKind.EXR.equals(FileKind.picture(head))
+					? new Lines(exact(statement, ExrFile.isWhole(head)), name)
+					: this;
 		}
 	}
 
-	/** The statement of an image that holds whole numbers. */
-	public static String whole(String statement) {
+	/**
+	 * The statement of an image of exact numbers: without highp GLSL makes
+	 * the sampler lowp.
+	 */
+	public static String exact(String statement, boolean whole) {
 		return statement.replace("\nuniform sampler2D ",
-				"\nuniform highp usampler2D ");
+				"\nuniform highp " + (whole ? "usampler2D " : "sampler2D "));
 	}
 
 	/**

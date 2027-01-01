@@ -12,7 +12,6 @@ import de.markusfisch.android.shadereditor.editor.ShaderInputs;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
-import de.markusfisch.android.shadereditor.opengl.ExrFile;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.ImageSheet;
@@ -183,7 +182,6 @@ final class ImageSheets {
 		FolderSource.LOOKS.execute(() -> {
 			Boolean previous = inputs.reads(path, edited.place());
 			byte[] head = project.files().head(path, ImageFaces.HEAD);
-			boolean whole = head != null && ExrFile.isWhole(head);
 			activity.runOnUiThread(() -> {
 				if (activity.isDestroyed()) {
 					return;
@@ -207,7 +205,7 @@ final class ImageSheets {
 				}
 				InsertTexture.Lines added = InsertTexture.of(now.text().toString(),
 						now.place().toString(), path.toString(), previous)
-						.ofWhole(whole);
+						.reading(head);
 				editor.insertTexture(added.statement(), added.name());
 				inserted.run();
 			});

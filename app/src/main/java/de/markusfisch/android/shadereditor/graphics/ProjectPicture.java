@@ -34,7 +34,7 @@ public final class ProjectPicture {
 				return null;
 			}
 			return of(file, Math.max(1, options.inSampleSize));
-		} catch (ExrFile.Refused e) {
+		} catch (ExrFile.Refused | OutOfMemoryError e) {
 			options.outWidth = options.outHeight = -1;
 			return null;
 		}

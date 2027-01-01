@@ -308,6 +308,14 @@ public final class Photo implements Closeable {
 		return placed.path();
 	}
 
+	/** Exact numbers are not made smaller: that a texture holds them all. */
+	public void checkExact(int maxTexture) throws IOException {
+		if (exact != null && Math.max(width, height) > maxTexture) {
+			throw failed(Said.of(Said.Kind.IMAGE_TOO_LARGE, stem,
+					width + "x" + height, String.valueOf(maxTexture)));
+		}
+	}
+
 	/**
 	 * About what plan, one with a small {@link Wish#longest}, would write,
 	 * for a Canvas to draw: decoded in one go, pixels skipped, where that
@@ -323,6 +331,8 @@ public final class Photo implements Closeable {
 								EXACT_SEEN));
 			} catch (ExrFile.Refused e) {
 				throw failed(e.said(stem));
+			} catch (OutOfMemoryError e) {
+				throw failed(Said.of(Said.Kind.DECODE_NO_MEMORY, stem));
 			}
 		}
 		return draw(plan, true, cancel);

@@ -25,6 +25,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.project.FileKind;
 
 /**
  * An image of a folder in a sheet: its name, where it is and what uses
@@ -141,9 +142,10 @@ public final class ImageSheet {
 	 * whole numbers is read by other lines.
 	 */
 	public void setImage(@NonNull Bitmap bitmap, @NonNull String said,
-			boolean whole) {
-		if (whole) {
-			code.setText(InsertTexture.whole(code.getText().toString()));
+			@NonNull String format, boolean whole) {
+		if (FileKind.EXR.equals(format)) {
+			code.setText(InsertTexture.exact(code.getText().toString(),
+					whole));
 		}
 		BitmapDrawable drawable = new BitmapDrawable(
 				picture.getResources(), bitmap);

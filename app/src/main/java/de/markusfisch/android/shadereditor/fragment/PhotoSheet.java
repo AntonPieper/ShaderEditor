@@ -286,6 +286,13 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 							: RenderPlan.Sampling.IMAGE);
 			sampling = new String[]{read.minShortcut(), read.magShortcut(),
 					read.wrapSShortcut(), read.wrapTShortcut()};
+			if (model.photo.exact != null && sampler != null) {
+				// Its edges stay those of the line it goes into.
+				read = LegacySamplerSettings.of(AttachInput.sampling(
+						model.text, sampler));
+				sampling[2] = read.wrapSShortcut();
+				sampling[3] = read.wrapTShortcut();
+			}
 			view.<EditText>findViewById(R.id.photo_name).setText(name);
 		}
 		Photo.Plan plan = plan();
@@ -299,7 +306,9 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 		TextView add = view.findViewById(R.id.photo_add);
 		add.setText(plan.shrinks() ? R.string.photo_shrink
 				: R.string.add_uniform);
-		add.setEnabled(!busy && wrong == null);
+		// Exact numbers come in as they are, so only once they were read.
+		add.setEnabled(!busy && wrong == null &&
+				(model.photo.exact == null || model.seen != null));
 		model.look(wish(longest));
 		if (model.seenAround == around) {
 			view.<PhotoView>findViewById(R.id.photo_picture)
@@ -445,12 +454,13 @@ public final class PhotoSheet extends BottomSheetDialogFragment {
 				sampler != null ? sampler : name,
 				LegacySamplerSettings.TEXTURE.withShortcuts(sampling[0],
 						sampling[1], sampling[2], sampling[3])
-						.options(image, !around || sampler != null))
-				.ofWhole(exact != null && exact.whole);
+						.options(image, !around || sampler != null));
 		if (requireActivity() instanceof AddUniformActivity activity &&
 				!activity.isFinishing()) {
 			activity.answer(new Intent()
-					.putExtra(AddUniformActivity.STATEMENT, lines.statement())
+					.putExtra(AddUniformActivity.STATEMENT, exact != null
+							? InsertTexture.exact(lines.statement(),
+							exact.whole) : lines.statement())
 					.putExtra(AddUniformActivity.SAMPLER, lines.name())
 					.putExtra(AddUniformActivity.PHOTO,
 							model.added.toString()));

@@ -118,12 +118,107 @@ public class PhotoSheetTest extends DrawerOnScreen {
 			assertEquals(View.GONE, find(id).getVisibility());
 		}
 		draw("exact");
-		add();
+		addExact();
 		assertEquals("#pragma se input \"textures/ids.exr\"\n" +
 				"uniform highp usampler2D ids;\n" + SHADER, text());
 		org.junit.Assert.assertArrayEquals(file, java.nio.file.Files
 				.readAllBytes(new File(library, "textures/ids.exr").toPath()));
 		assertNothingCached();
+	}
+
+	// Without highp GLSL may round what it reads.
+	@Test
+	public void floatsAreDeclaredHighp() throws Exception {
+		open(SHADER, 4096);
+		pick(TEXTURES, "lut.exr", exact("zip-float-R"));
+		addExact();
+		assertEquals("#pragma se input \"textures/lut.exr\"\n" +
+				"uniform highp sampler2D lut;\n" + SHADER, text());
+	}
+
+	@Test
+	public void inPlaceOfAPngTheLineFitsTheExactFile() throws Exception {
+		assertInPlace("", "zip-uint-R", "", "usampler2D");
+		assertInPlace(" filter=linear", "zip-uint-R", "", "usampler2D");
+	}
+
+	@Test
+	public void inPlaceOfASoftPngTheFilterGoes() throws Exception {
+		assertInPlace(" filter=linear", "zip-float-R", "", "sampler2D");
+		assertInPlace(" mipmap=linear", "zip-float-R", "", "sampler2D");
+	}
+
+	@Test
+	public void inPlaceOfAPngItsEdgesStay() throws Exception {
+		assertInPlace(" wrap=repeat", "zip-half-R", " wrap=repeat",
+				"sampler2D");
+	}
+
+	@Test
+	public void inPlaceOfAPngHalfFloatsAreReadSoftWhereChosen()
+			throws Exception {
+		start("");
+		pick(0, "lut.exr", exact("zip-half-R"));
+		find(R.id.photo_sampling).performClick();
+		View sampling = child("sampling");
+		for (int id : new int[]{R.id.sampling_mag, R.id.sampling_min}) {
+			((AutoCompleteTextView) sampling.findViewById(id))
+					.getOnItemClickListener().onItemClick(null, null, 0, 0);
+		}
+		sampling.findViewById(R.id.sampling_done).performClick();
+		idle();
+		addExact();
+		assertTrue(text(), text().startsWith("#pragma se input " +
+				"\"textures/lut.exr\" filter=linear\n" +
+				"uniform highp sampler2D "));
+	}
+
+	private void start(String options) throws Exception {
+		open("#pragma se input \"a.png\"" + options +
+				"\nuniform sampler2D mine;\n" + SHADER, 4096);
+		replace("mine");
+	}
+
+	private void assertInPlace(String was, String file, String options,
+			String type) throws Exception {
+		start(was);
+		pick(0, "lut.exr", exact(file));
+		addExact();
+		assertTrue(was + " " + file + ": " + text(), text().matches(
+				"(?s)#pragma se input \"textures/lut\\.exr\"" + options +
+						"\nuniform highp " + type + " \\w+;\n.*"));
+	}
+
+	@Test
+	public void whatCannotBeReadCannotBeAdded() throws Exception {
+		byte[] good = exact("zip-half-RGBA");
+		open(SHADER, 4096);
+		pick(TEXTURES, "lut.exr", java.util.Arrays.copyOf(good,
+				good.length - 9));
+		shows(R.id.photo_note, "lut is not a whole OpenEXR file: it is " +
+				"cut off or damaged");
+		assertFalse(find(R.id.photo_add).isEnabled());
+	}
+
+	@Test
+	public void exactNumbersLargerThanTheGpuTakesAreNotAdded()
+			throws Exception {
+		open(SHADER, 16);
+		pick(TEXTURES, "lut.exr", exact("zip-half-RGBA"));
+		shows(R.id.photo_note, "lut is 21x37, larger than 16, the largest " +
+				"texture this device supports");
+		assertFalse(find(R.id.photo_add).isEnabled());
+	}
+
+	private static byte[] exact(String name) throws IOException {
+		return de.markusfisch.android.shadereditor.opengl.ExrFileTest
+				.library().get(name);
+	}
+
+	// Once its numbers were read.
+	private void addExact() {
+		Screens.until("read", () -> find(R.id.photo_add).isEnabled());
+		add();
 	}
 
 	@Test

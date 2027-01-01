@@ -52,12 +52,9 @@ import de.markusfisch.android.shadereditor.project.SafProjectFiles;
  * up to about {@link #KEPT} bytes. Call it on the main thread.
  */
 public final class ImageFaces {
-	/**
-	 * An image's face, its format, its size in pixels and whether it holds
-	 * whole numbers.
-	 */
+	/** An image's face, its format and its size in pixels. */
 	public record Small(@NonNull Bitmap bitmap, @NonNull String format, int width,
-			int height, boolean whole) {
+			int height) {
 	}
 
 	/** An image as its sheet shows it, with what is said of it. */
@@ -75,7 +72,7 @@ public final class ImageFaces {
 	/** What the pictures kept may take, in bytes: about a hundred. */
 	static final int KEPT = 4 << 20;
 	// Enough of the start of an image to know its size.
-	static final int HEAD = 64 * 1024;
+	public static final int HEAD = 64 * 1024;
 	// An image larger than this is not read to make a small picture.
 	private static final long LARGEST = 16L << 20;
 	// The key of the sheet's read: one at a time.
@@ -217,8 +214,7 @@ public final class ImageFaces {
 		return bitmap != null
 				? new Small(face(bitmap, frame), format,
 						swap ? bounds.outHeight : bounds.outWidth,
-						swap ? bounds.outWidth : bounds.outHeight,
-						ExrFile.isWhole(head))
+						swap ? bounds.outWidth : bounds.outHeight)
 				: null;
 	}
 
