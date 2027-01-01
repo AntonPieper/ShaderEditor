@@ -157,7 +157,7 @@ final class HostKeys implements HostKeyRepository {
 		return fingerprintOf(met.split(" ")[2]);
 	}
 
-	private static String fingerprintOf(String key) {
+	static String fingerprintOf(String key) {
 		try {
 			return "SHA256:" + Base64.getEncoder().withoutPadding()
 					.encodeToString(MessageDigest.getInstance("SHA-256")

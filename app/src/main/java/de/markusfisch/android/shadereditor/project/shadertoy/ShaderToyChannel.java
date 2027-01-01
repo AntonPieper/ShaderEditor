@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.project.shadertoy;
 
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Input;
@@ -18,6 +20,8 @@ import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Inp
  */
 record ShaderToyChannel(int number, String sampler, String lines,
 		Said warning) {
+	private static final Pattern AFTER = Pattern.compile("[,.] ");
+
 	/** A channel that reads a buffer, as source names it in the line. */
 	static ShaderToyChannel buffer(int number, Input input, String source,
 			String label, boolean previous) {
@@ -101,8 +105,9 @@ record ShaderToyChannel(int number, String sampler, String lines,
 		Said said = Said.of(kind, name, named);
 		String english = said.english();
 		// The comment breaks after what the channel read.
-		int end = english.indexOf(", ", english.indexOf(named) +
-				named.length());
+		Matcher after = AFTER.matcher(english);
+		int end = after.find(english.indexOf(named) + named.length())
+				? after.start() : english.length() - 1;
 		StringBuilder sb = new StringBuilder("// " +
 				english.substring(0, end + 1) + "\n// " +
 				english.substring(end + 2) + "\n");

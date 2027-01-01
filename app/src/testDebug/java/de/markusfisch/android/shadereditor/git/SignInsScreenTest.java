@@ -29,6 +29,7 @@ import org.robolectric.shadows.ShadowDialog;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.security.UnrecoverableKeyException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -60,7 +61,7 @@ public class SignInsScreenTest {
 	private void keepOneOfEach() throws Exception {
 		logins.keep(new Login("https://github.com", "git", "secret-token"));
 		logins.keep(new Login("https://git.example.org", "anna", "secret"));
-		PhoneKey.of("github.com/anna/dusk");
+		PhoneKey.of();
 		hosts.check("git.example.org", hostKey());
 		hosts.trust();
 	}
@@ -88,7 +89,7 @@ public class SignInsScreenTest {
 		assertTrue(texts.toString(), texts.containsAll(List.of(
 				"Angemeldet bei", "git.example.org",
 				"anna, Passwort oder Token",
-				"SSH-Schlüssel dieses Geräts", "anna/dusk",
+				"SSH-Schlüssel", "Dieses Gerät", PhoneKey.of().fingerprint(),
 				"Bekannte SSH-Hosts")));
 		assertTrue(texts.toString(), texts.stream()
 				.anyMatch(text -> text.startsWith("Token vom ")));
@@ -120,18 +121,18 @@ public class SignInsScreenTest {
 	public void aKeyIsDeletedOnceAskedAndAHostForgotten() throws Exception {
 		keepOneOfEach();
 		open();
-		until("listed", () -> texts().contains("anna/dusk"));
-		action("Löschen, anna/dusk, GitHub").performClick();
+		until("listed", () -> texts().contains("Dieses Gerät"));
+		action("Löschen, SSH-Schlüssel").performClick();
 		shadowOf(Looper.getMainLooper()).idle();
 		AlertDialog asked = (AlertDialog) ShadowDialog.getLatestDialog();
 		assertEquals("Schlüssel löschen?", String.valueOf(
 				shadowOf(asked).getTitle()));
 		assertTrue(((TextView) asked.findViewById(android.R.id.message))
-				.getText().toString().contains("anna/dusk"));
+				.getText().toString().startsWith("Klonen, Pull und Push"));
 		asked.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-		until("gone", () -> !texts().contains("anna/dusk") &&
+		until("gone", () -> !texts().contains("Dieses Gerät") &&
 				action("Vergessen, git.example.org") != null);
-		assertEquals(List.of(), PhoneKey.repositories());
+		assertNull(PhoneKey.kept());
 		action("Vergessen, git.example.org").performClick();
 		until("forgotten", () -> texts().contains("git.example.org") &&
 				!texts().contains("Bekannte SSH-Hosts"));
@@ -157,25 +158,30 @@ public class SignInsScreenTest {
 	}
 
 	@Test
-	public void twoUsersOfAHostAreToldApart() throws Exception {
-		PhoneKey.of("anna@git.example.org/~/sky");
-		PhoneKey.of("bob@git.example.org/~/sky");
+	public void aKeyThatCannotBeReadCanBeDeleted() throws Exception {
+		keepOneOfEach();
+		FakeKeyStore.fault = new UnrecoverableKeyException();
 		open();
-		until("listed", () -> texts().contains("bob@git.example.org"));
-		assertNotNull(action("Löschen, ~/sky, anna@git.example.org"));
-		assertNotNull(action("Löschen, ~/sky, bob@git.example.org"));
+		until("listed", () -> texts().contains(
+				"Androids Schlüsselspeicher antwortet nicht"));
+		action("Löschen, SSH-Schlüssel").performClick();
+		shadowOf(Looper.getMainLooper()).idle();
+		((AlertDialog) ShadowDialog.getLatestDialog())
+				.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		until("gone", () -> texts().contains("GitHub") &&
+				!texts().contains("Dieses Gerät"));
+		FakeKeyStore.fault = null;
+		assertNull(PhoneKey.kept());
 	}
 
 	@Test
-	public void theKeyAskedAboutIsTheOneStillAskedAfterATurn()
-			throws Exception {
-		PhoneKey.of("github.com/anna/sky");
-		PhoneKey.of("git@gitlab.com/anna/sky");
+	public void theKeyIsStillAskedAboutAfterATurn() throws Exception {
+		keepOneOfEach();
 		ActivityController<SignInsActivity> controller =
 				screens.build(SignInsActivity.class).setup();
 		activity = controller.get();
-		until("listed", () -> texts().contains("gitlab.com"));
-		action("Löschen, anna/sky, GitHub").performClick();
+		until("listed", () -> texts().contains("Dieses Gerät"));
+		action("Löschen, SSH-Schlüssel").performClick();
 		shadowOf(Looper.getMainLooper()).idle();
 		Dialog first = ShadowDialog.getLatestDialog();
 		controller.recreate();
@@ -183,9 +189,10 @@ public class SignInsScreenTest {
 		until("asked again", () -> ShadowDialog.getLatestDialog() != first);
 		((AlertDialog) ShadowDialog.getLatestDialog())
 				.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-		until("gone", () -> !texts().contains("GitHub"));
-		assertEquals(List.of("git@gitlab.com/anna/sky"),
-				PhoneKey.repositories());
+		until("gone", () -> texts().contains("GitHub") &&
+				!texts().contains("Dieses Gerät"));
+		assertNull(PhoneKey.kept());
+		assertNotNull(logins.of("https://github.com"));
 	}
 
 	@Test

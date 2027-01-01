@@ -2821,6 +2821,12 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onGoTo() {
+						showCode();
+						editorFragment.goTo();
+					}
+
+					@Override
 					public void onSaveCopyOfOpen(int before,
 							@Nullable String failed) {
 						if (open instanceof ProjectFile file) {
@@ -2889,9 +2895,18 @@ public final class LibraryScreen implements ShaderScreen {
 				});
 	}
 
+	private boolean offersAdjust() {
+		return bare || !adjusting.controls().isEmpty();
+	}
+
 	// The panel of what runs: its build has the controls as uniforms while
 	// it is open, and keeps what is chosen beside the shader.
 	private void openAdjust() {
+		// A tap may come as the shader loses its last control: what stood open
+		// then, with nothing in it, nothing could close.
+		if (!offersAdjust()) {
+			return;
+		}
 		if (!frame.fullScreen().isActive()) {
 			files.endTuning(true);
 			passes.close();
@@ -2950,7 +2965,7 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	private void tellAdjust(boolean open) {
-		frame.setAdjust(bare || !adjusting.controls().isEmpty(), open,
+		frame.setAdjust(offersAdjust(), open,
 				adjusting.anyChanged() || tried.isTried());
 		frame.setTried(tried.said(activity));
 	}

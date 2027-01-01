@@ -90,19 +90,19 @@ inactive 4
 off 0 0 0
 on 45 1
 end
-case examples/First_steps/Touch/main.frag#0 1c273d7aa1f7b17f
+case examples/First_steps/Touch/main.frag#0 df1c3925f2318849
 clean
-active 0-2,6-90
+active 0-2,6-102
 inactive 4
 off 0 0 0
-on 89 1
+on 101 1
 end
-case examples/First_steps/Touch/main.frag#1 ded21fa5eb7983b9
+case examples/First_steps/Touch/main.frag#1 851740586230ad45
 clean
-active 0-2,6-38,41,43-59,62,64-100
+active 0-2,6-38,41,43-59,62-77,79-115
 inactive 4,39
 off 0 0 0
-on 93 1
+on 108 1
 end
 case examples/Patterns/Blobs/main.frag#0 aae89c5a35d72182
 clean
@@ -699,14 +699,14 @@ inactive 4
 off 0 0 0
 on 47 1
 end
-case shadertoy/media.json#0 00f7900487910eed
+case shadertoy/media.json#0 457fbe1b66ca7033
 clean
 active 1-59
 inactive -
 off 0 0 0
 on 59 0
 end
-case shadertoy/media.json#1 024e12e47ce601df
+case shadertoy/media.json#1 a13fee5e857d6c5b
 clean
 active 1-60
 inactive -
