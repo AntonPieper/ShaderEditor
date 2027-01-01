@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.opengl;
 import static org.junit.Assert.assertEquals;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Looper;
@@ -22,13 +23,6 @@ import java.util.TimeZone;
 @RunWith(RobolectricTestRunner.class)
 public class TimeAndLockTest {
 	private static final class Host implements EngineHost {
-		boolean locked;
-
-		@Override
-		public boolean isLocked() {
-			return locked;
-		}
-
 		@NonNull
 		@Override
 		public Context context() {
@@ -89,11 +83,10 @@ public class TimeAndLockTest {
 
 	@Test
 	public void lockedIsToldOnUnlockAndAskedWhenInSight() {
-		var host = new Host();
-		host.locked = true;
-		var sources = new UniformSources(host);
+		var sources = new UniformSources(new Host());
 		var changes = new int[1];
 		sources.setOnChange(change -> ++changes[0]);
+		keyguard(true);
 		var lock = sources.start(SystemSources.LockScreen.KEY);
 		assertEquals(true, lock.locked);
 
@@ -104,19 +97,23 @@ public class TimeAndLockTest {
 
 		send(Intent.ACTION_SCREEN_OFF);
 		assertEquals(true, lock.locked);
-		host.locked = false;
+		keyguard(false);
 		send(Intent.ACTION_SCREEN_ON);
 		assertEquals(false, lock.locked);
 
-		host.locked = true;
-		sources.comeBack(false, false);
+		keyguard(true);
+		sources.comeBack(false, false, false);
 		assertEquals(true, lock.locked);
 		assertEquals(4, changes[0]);
 
 		sources.stop();
-		host.locked = false;
 		send(Intent.ACTION_USER_PRESENT);
 		assertEquals(true, lock.locked);
+	}
+
+	private static void keyguard(boolean locked) {
+		shadowOf(RuntimeEnvironment.getApplication().getSystemService(
+				KeyguardManager.class)).setKeyguardLocked(locked);
 	}
 
 	private static void send(String action) {
