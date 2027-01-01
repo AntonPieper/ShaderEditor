@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
@@ -23,7 +24,8 @@ import java.util.regex.Pattern;
  * What a ZIP held: a later one is known by it as of the same shader, and an
  * update of the folder merges from it. It is kept for the folder the ZIP was
  * unpacked into, a file for each beside what else is kept by path, which it
- * follows (FILES 5.1c). One that is not whole counts as none.
+ * follows (FILES 5.1c). One that is not whole counts as none. Each ZIP the
+ * folder was shared as has one beside that, and none takes another's place.
  *
  * @param folder   null for a ZIP that is not unpacked
  * @param zip      the ZIP's own name
@@ -93,6 +95,36 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		return keepAs(file(state, folder));
 	}
 
+	/** Beside that of the ZIP the folder came from, which stays. */
+	boolean keepBeside(File state) {
+		return keepAs(beside(state));
+	}
+
+	private File beside(File state) {
+		return new File(file(state, folder).getPath() + "-" + name(
+				bare(zip) + "\n" + new TreeMap<>(files)));
+	}
+
+	/**
+	 * Keep now, of the same folder, in the place of was, or beside it where
+	 * was is of a ZIP the folder was shared as: another answer to that one
+	 * may still come. back: all is as before that.
+	 */
+	static boolean replace(File state, ZipRecord was, ZipRecord now,
+			boolean back) throws IOException {
+		ZipRecord first = read(file(state, now.folder));
+		if (first != null && (first.is(was) || first.is(now))) {
+			return (back ? was : now).keep(state);
+		}
+		return back ? StateFile.remove(now.beside(state))
+				: now.keepBeside(state);
+	}
+
+	private boolean is(ZipRecord other) {
+		return other != null && unpacked == other.unpacked &&
+				zip.equals(other.zip) && files.equals(other.files);
+	}
+
 	boolean keepAs(File as) {
 		return StateFile.replace(as, to -> {
 			DataOutputStream out = new DataOutputStream(to);
@@ -141,9 +173,12 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 
 	/** Of folder: a new one there replaces what was left of another. */
 	static File file(File state, ProjectPath folder) {
-		return new File(new File(state, "unzipped"), ProjectFiles.revision(
-				folder.toString().getBytes(StandardCharsets.UTF_8))
-				.replace("sha256:", ""));
+		return new File(new File(state, "unzipped"), name(folder.toString()));
+	}
+
+	private static String name(String of) {
+		return ProjectFiles.revision(of.getBytes(StandardCharsets.UTF_8))
+				.replace("sha256:", "");
 	}
 
 	// To be read one by one: together they may be more than the memory.
@@ -160,10 +195,7 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		for (File file : all(state)) {
 			ZipRecord is = read(file);
 			for (ZipRecord record : records) {
-				if (is != null && record != null &&
-						is.unpacked == record.unpacked &&
-						is.zip.equals(record.zip) &&
-						is.files.equals(record.files)) {
+				if (is != null && is.is(record)) {
 					return is.folder;
 				}
 			}
@@ -184,11 +216,15 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 						continue;
 					}
 					ProjectPath now = move.moved(record.folder);
+					// What tells those of one folder apart stays.
+					String own = file.getName().replaceFirst("^[^-]*", "");
 					// The old one last: a process may end in between.
 					if (!record.folder.equals(now) &&
-							(now != null && !record.in(now).keep(state) ||
-									!StateFile.remove(file(state,
-											record.folder)))) {
+							(now != null && !record.in(now).keepAs(new File(
+									file(state, now).getPath() + own)) ||
+									!StateFile.remove(new File(file(state,
+											record.folder).getPath() +
+											own)))) {
 						return false;
 					}
 				}
@@ -201,8 +237,9 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 
 	/**
 	 * The record of the folder of files, whose facts are in store, that this
-	 * ZIP is of, or null. Of several that of the same ZIP, then of the
-	 * latest, then the one unpacked last.
+	 * ZIP is of, or null. Of several folders that of the same ZIP, then of
+	 * the latest, then of the one unpacked last; of it the record this ZIP
+	 * was made from, see {@link #nearest}.
 	 */
 	ZipRecord find(PictureStore store, ProjectFiles files)
 			throws IOException {
@@ -221,7 +258,59 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 				best = record.in(folder);
 			}
 		}
-		return best;
+		return best == null || this.files.isEmpty() ? best
+				: nearest(store, following, best);
+	}
+
+	// Of the records of the folder of found the one this ZIP differs least
+	// from, whatever it is called. From a later one what the user changed in
+	// between would look undone by others, so of two as near it is the older.
+	private ZipRecord nearest(PictureStore store, Following following,
+			ZipRecord found) throws IOException {
+		ZipRecord nearest = found;
+		int least = distance(found);
+		for (File file : all(store.folder())) {
+			ZipRecord record = read(file);
+			if (record == null || !found.folder.equals(
+					following.current(record.folder))) {
+				continue;
+			}
+			int distance = distance(record);
+			if (distance < least || distance == least &&
+					record.unpacked < nearest.unpacked) {
+				nearest = record.in(found.folder);
+				least = distance;
+			}
+		}
+		return nearest;
+	}
+
+	// How many files differ, and how many lines of those only one has.
+	private int distance(ZipRecord other) {
+		Set<String> all = new HashSet<>(files.keySet());
+		all.addAll(other.files.keySet());
+		int distance = 0;
+		for (String file : all) {
+			if (Objects.equals(files.get(file), other.files.get(file))) {
+				continue;
+			}
+			++distance;
+			Set<String> lines = lines(file);
+			Set<String> others = other.lines(file);
+			if (lines != null && others != null) {
+				Set<String> both = new HashSet<>(lines);
+				both.retainAll(others);
+				distance += lines.size() + others.size() - 2 * both.size();
+			}
+		}
+		return distance;
+	}
+
+	// None of a file that is not there, null of one that is no text.
+	private Set<String> lines(String file) {
+		byte[] text = texts.get(file);
+		return text != null ? new HashSet<>(SourceText.split(text))
+				: files.containsKey(file) ? null : Set.of();
 	}
 
 	private boolean isNearer(ZipRecord one, ZipRecord other) {

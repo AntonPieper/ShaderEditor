@@ -334,6 +334,19 @@ public final class Projects {
 		return zip;
 	}
 
+	/**
+	 * Keep what zip holds, which was made of files of the library: when
+	 * somebody changed it, it is known by that. Nobody is told if it fails.
+	 */
+	public void shared(File zip) {
+		Unzip read = new Unzip(new File(Leftovers.staging(context),
+				Process.myPid() + "-" + unzips++));
+		QUEUE.execute(() -> guarded(() -> {
+			read.keepShared(zip, library());
+			return null;
+		}, problem -> null));
+	}
+
 	// Whether the ZIP at uri says that it carries a state. Off the main
 	// thread.
 	private static boolean carriesState(ContentResolver resolver, Uri uri) {

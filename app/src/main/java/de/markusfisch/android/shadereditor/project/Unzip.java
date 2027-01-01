@@ -4,6 +4,7 @@ import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FilterInputStream;
 import java.io.FilterOutputStream;
 import java.io.IOException;
@@ -184,6 +185,28 @@ public final class Unzip {
 	/** What it holds, once it was read, or null. */
 	ZipRecord record() {
 		return record;
+	}
+
+	/**
+	 * Keep what zip holds, which library was shared as, for the one folder
+	 * it is of, if any: that is not all the folder does.
+	 */
+	void keepShared(File zip, Library library) {
+		try (InputStream in = new FileInputStream(zip)) {
+			read(in, zip.getName(), "");
+		} catch (IOException e) {
+			// As one that holds nothing.
+		} finally {
+			discard();
+		}
+		recordIn(library.store());
+		if (record != null && records != null && !top.isEmpty()) {
+			ProjectPath folder = ProjectPath.of(
+					top.substring(0, top.length() - 1));
+			if (library.files().list(folder) instanceof ProjectStore.Entries) {
+				record.in(folder).keepBeside(records);
+			}
+		}
 	}
 
 	/** Where the file is that goes to path in the folder. */

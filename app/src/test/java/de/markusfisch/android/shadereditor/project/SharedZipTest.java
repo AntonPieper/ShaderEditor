@@ -1,0 +1,505 @@
+package de.markusfisch.android.shadereditor.project;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+import de.markusfisch.android.shadereditor.project.LibraryUpdate.State;
+
+/**
+ * A folder that was shared as a ZIP knows that ZIP when it comes back, also
+ * changed by somebody, and no answer writes over what the user changed.
+ */
+@RunWith(RobolectricTestRunner.class)
+public class SharedZipTest {
+	// A day before, as the times of a ZIP are only good to two seconds.
+	private static final long FIRST = System.currentTimeMillis() -
+			86_400_000L;
+	private static final String MAIN = """
+			precision mediump float;
+			uniform vec2 resolution;
+			#include "sea.glsl"
+			float one = 1.0;
+			float two = 2.0;
+			float three = 3.0;
+			float four = 4.0;
+			float five = 5.0;
+			void main() {
+				vec2 at = gl_FragCoord.xy / resolution;
+				gl_FragColor = vec4(at, sea(one), two + three + four + five);
+			}
+			""";
+	private static final String SEA = "float sea(float x) { return x; }\n";
+
+	private static final class Killed extends Error {
+	}
+
+	@Rule
+	public final TemporaryFolder temp = new TemporaryFolder();
+
+	private final Runnable stepped = StateFile.stepped;
+	private Library library;
+	private File shared;
+	private int shares;
+
+	@Before
+	public void setUp() throws IOException {
+		library = new Library(temp.newFolder("root"), temp.newFolder("app"));
+		shared = temp.newFolder("share");
+		write("Walk/main.frag", MAIN);
+		write("Walk/sea.glsl", SEA);
+		write("Walk/notes.txt", "mine alone\n");
+	}
+
+	@After
+	public void goOn() {
+		StateFile.stepped = stepped;
+	}
+
+	@Test
+	public void sharedAndOpenedAgainItIsUpToDate() throws Exception {
+		File zip = share("Walk");
+		assertTrue(find(read(zip)).same());
+		assertEquals(path("Walk/main.frag"), find(read(zip)).runs());
+		// What was changed here since is newer than the ZIP.
+		write("Walk/main.frag", change("one", "9.0"));
+		assertTrue(find(read(zip)).same());
+	}
+
+	@Test
+	public void beforeItIsSharedItIsNotKnown() throws Exception {
+		assertNull(find(answer("Walk", Map.of())));
+		share("Walk");
+		assertNotNull(find(answer("Walk", Map.of("Walk/sea.glsl", "s\n"))));
+	}
+
+	@Test
+	public void whatWasChangedThereComesAndUndoTakesItBack()
+			throws Exception {
+		share("Walk");
+		Map<String, String> before = all();
+		Unzip zip = answer("Walk", Map.of("Walk/main.frag",
+				change("five", "6.0"), "Walk/new.glsl", "n\n"));
+		ZipFound found = find(zip);
+		// The file that was not in the ZIP is the user's, not deleted there.
+		assertEquals(Map.of("main.frag", State.CHANGES, "new.glsl", State.NEW,
+				"notes.txt", State.KEPT), found.update().files());
+		ZipWriting writing = update(zip, found);
+		assertEquals(change("five", "6.0"), text("Walk/main.frag"));
+		assertEquals("mine alone\n", text("Walk/notes.txt"));
+		assertTrue(find(zip).same());
+		assertNull(writing.undo(library.files(), library.store()));
+		assertEquals(before, all());
+	}
+
+	@Test
+	public void whatWasChangedHereStays() throws Exception {
+		share("Walk");
+		write("Walk/sea.glsl", SEA + "// mine\n");
+		assertEquals(Map.of("main.frag", State.CHANGES, "sea.glsl",
+				State.KEPT, "notes.txt", State.KEPT), find(answer("Walk",
+				Map.of("Walk/main.frag", change("five", "6.0")))).update()
+				.files());
+	}
+
+	@Test
+	public void bothInOtherPlacesComeTogetherInTheSameTheyAreAsked()
+			throws Exception {
+		share("Walk");
+		write("Walk/main.frag", change("one", "9.0"));
+		Unzip zip = answer("Walk", Map.of("Walk/main.frag",
+				change("five", "6.0")));
+		update(zip, find(zip));
+		assertEquals(change("one", "9.0").replace("5.0", "6.0"),
+				text("Walk/main.frag"));
+
+		ZipFound found = find(answer("Walk", Map.of("Walk/main.frag",
+				change("one", "8.0"))));
+		assertEquals("main.frag", found.open().file());
+	}
+
+	// It came in the author's ZIP, was changed here, and shared.
+	@Test
+	public void theAuthorsNextIsComparedWithTheAuthorsLast()
+			throws Exception {
+		unpackTide();
+		write("Tide/main.frag", change("one", "9.0"));
+		share("Tide");
+		Unzip next = answer("Tide", Map.of("Tide/main.frag",
+				change("five", "6.0"), "Tide/extra.glsl", "e2\n"));
+		ZipFound found = find(next);
+		assertEquals(Map.of("main.frag", State.MERGED, "extra.glsl",
+				State.CHANGES), found.update().files());
+		assertTrue(found.clashes().isEmpty());
+		update(next, found);
+		assertEquals(change("one", "9.0").replace("5.0", "6.0"),
+				text("Tide/main.frag"));
+	}
+
+	@Test
+	public void aFriendsAnswerIsComparedWithWhatTheyGotThenTheAuthorsNext()
+			throws Exception {
+		unpackTide();
+		String mine = change("one", "9.0");
+		write("Tide/main.frag", mine);
+		share("Tide");
+		// extra.glsl was not sent, and the same place may change again.
+		String friends = mine.replace("9.0", "8.0").replace("5.0", "6.0");
+		Unzip answer = zip("Tide.zip", FIRST + 9_000, Map.of(
+				"Tide/main.frag", friends, "Tide/sea.glsl", SEA));
+		ZipFound found = find(answer);
+		assertEquals(Map.of("main.frag", State.CHANGES, "extra.glsl",
+				State.KEPT), found.update().files());
+		ZipWriting writing = update(answer, found);
+		assertEquals(friends, text("Tide/main.frag"));
+		// The author knows of neither.
+		Unzip next = answer("Tide", Map.of("Tide/main.frag",
+				change("three", "4.5"), "Tide/extra.glsl", "e\n"));
+		found = find(next);
+		assertEquals(Map.of("main.frag", State.MERGED),
+				found.update().files());
+		assertTrue(found.clashes().isEmpty());
+		assertNull(writing.undo(library.files(), library.store()));
+		assertEquals(mine, text("Tide/main.frag"));
+	}
+
+	// The author's ZIP has the name of the user's, and theirs had another.
+	@Test
+	public void theNameDoesNotChooseWhatItIsComparedWith() throws Exception {
+		unpackTide();
+		write("Tide/main.frag", change("one", "9.0"));
+		share("Tide", "Walk");
+		Unzip next = zip("Walk.zip", FIRST + 9_000, Map.of("Tide/main.frag",
+				change("five", "6.0"), "Tide/sea.glsl", SEA,
+				"Tide/extra.glsl", "e\n"));
+		assertEquals(Map.of("main.frag", State.MERGED),
+				find(next).update().files());
+	}
+
+	@Test
+	public void sharedTwiceBothAnswersAreKnown() throws Exception {
+		File first = share("Walk");
+		write("Walk/main.frag", change("one", "9.0"));
+		File second = share("Walk");
+		assertTrue(find(read(first)).same());
+		assertTrue(find(read(second)).same());
+		// Of the first: what was changed here in between stays.
+		ZipFound found = find(answer("Walk", Map.of("Walk/main.frag",
+				change("five", "6.0"))));
+		assertEquals(State.MERGED, found.update().files().get("main.frag"));
+		assertTrue(found.clashes().isEmpty());
+		// Of the second.
+		assertEquals(State.CHANGES, find(answer("Walk", Map.of(
+				"Walk/main.frag", change("one", "9.0").replace("5.0", "6.0"))))
+				.update().files().get("main.frag"));
+		// The same once more is one.
+		share("Walk");
+		assertEquals(2, records());
+	}
+
+	// A chooser that was put away: nobody has that ZIP.
+	@Test
+	public void oneNobodyGotDoesNoHarm() throws Exception {
+		share("Walk");
+		write("Walk/main.frag", change("one", "9.0"));
+		share("Walk");
+		Unzip zip = answer("Walk", Map.of("Walk/main.frag",
+				change("five", "6.0")));
+		update(zip, find(zip));
+		assertEquals(change("one", "9.0").replace("5.0", "6.0"),
+				text("Walk/main.frag"));
+	}
+
+	@Test
+	public void aRenamedFolderIsFoundAndBothItsNames() throws Exception {
+		share("Walk");
+		write("Walk/main.frag", change("one", "9.0"));
+		share("Walk");
+		rename("Walk", "Stroll");
+		assertEquals(2, records());
+		Map<String, String> change = Map.of("Walk/main.frag",
+				change("five", "6.0"));
+		assertEquals(path("Stroll"), find(answer("Walk", change)).folder());
+		share("Stroll");
+		assertEquals(path("Stroll"), find(answer("Walk", change)).folder());
+		assertEquals(path("Stroll"), find(zip("Stroll.zip", FIRST + 9_000,
+				Map.of("Stroll/main.frag", change("five", "6.0"),
+						"Stroll/sea.glsl", SEA))).folder());
+		Library.remove(new File(library.folder(), "Stroll"));
+		library.store().kept().follow(new Journal.Move(path("Stroll"), null));
+		assertEquals(0, records());
+	}
+
+	@Test
+	public void aRecordThatCannotBeWrittenStopsNothing() throws Exception {
+		File kept = new File(library.store().folder(), "unzipped");
+		assertTrue(kept.getParentFile().isDirectory() ||
+				kept.getParentFile().mkdirs());
+		assertTrue(kept.createNewFile());
+		File zip = share("Walk");
+		assertTrue(zip.isFile());
+		assertNull(find(read(zip)));
+		assertTrue(kept.delete());
+		// Nor does a ZIP that went meanwhile.
+		Sharing.discard(zip);
+		keep(zip);
+		assertEquals(0, records());
+	}
+
+	@Test
+	public void aProcessThatEndsInBetweenLeavesAllOfItOrNone()
+			throws Exception {
+		File zip = pack("Walk", "Walk");
+		assertNull(find(read(zip)));
+		for (int steps = 0; steps < 3; ++steps) {
+			int[] left = {steps};
+			StateFile.stepped = () -> {
+				if (left[0]-- == 0) {
+					throw new Killed();
+				}
+			};
+			assertThrows(Killed.class, () -> keep(zip));
+			StateFile.stepped = stepped;
+			ZipFound found = find(read(zip));
+			assertEquals(steps == 2, found != null);
+			assertTrue(found == null || found.same());
+		}
+	}
+
+	// Cut off anywhere, the next start ends it, and no record is lost.
+	@Test
+	public void anAnswerCutOffIsFinished() throws Exception {
+		share("Walk");
+		Unzip zip = answer("Walk", Map.of("Walk/main.frag",
+				change("five", "6.0")));
+		Map<String, String> before = all();
+		boolean done = false;
+		for (int steps = 0; !done; ++steps) {
+			ZipFound found = find(zip);
+			ZipWriting writing = ready(zip, found);
+			int[] left = {steps};
+			StateFile.stepped = () -> {
+				if (left[0]-- == 0) {
+					throw new Killed();
+				}
+			};
+			try {
+				assertNull(writing.write(library.files(), library.store()));
+				done = true;
+			} catch (Killed e) {
+				StateFile.stepped = stepped;
+				assertNull(ZipWriting.resume(updating(), stores(), null));
+			}
+			StateFile.stepped = stepped;
+			if (find(zip).same()) {
+				assertEquals(change("five", "6.0"), text("Walk/main.frag"));
+				assertEquals(2, records());
+				restore(before);
+			} else {
+				assertEquals(before, all());
+			}
+		}
+		assertFalse(new File(updating(), "plan").exists());
+	}
+
+	// Puts the folder and its records as they were.
+	private void restore(Map<String, String> before) throws IOException {
+		for (String path : all().keySet()) {
+			if (!before.containsKey(path)) {
+				Files.delete(new File(path).toPath());
+			}
+		}
+		for (Map.Entry<String, String> file : before.entrySet()) {
+			Files.write(new File(file.getKey()).toPath(), file.getValue()
+					.getBytes(StandardCharsets.ISO_8859_1));
+		}
+	}
+
+	// A shader of one file in the library's top reads beside it: that ZIP is
+	// of no folder.
+	@Test
+	public void whatIsOfNoOneFolderIsNotKept() throws Exception {
+		write("lone.frag", MAIN);
+		write("sea.glsl", SEA);
+		keep(pack(sharing("lone.frag"), "lone"));
+		assertEquals(0, records());
+	}
+
+	private static String change(String name, String to) {
+		return MAIN.replaceFirst("(float " + name + " = )[0-9.]+", "$1" + to);
+	}
+
+	// The author's, with a file the shader does not read.
+	private void unpackTide() throws IOException {
+		Unzip zip = zip("Tide.zip", FIRST, Map.of("Tide/main.frag", MAIN,
+				"Tide/sea.glsl", SEA, "Tide/extra.glsl", "e\n"));
+		zip.recordIn(library.store());
+		Unzip.Writing writing = zip.into(library.files(), null, List.of(),
+				() -> null, null, new Unzip.Unfinished(new File(
+						temp.getRoot(), "notes"), "key"));
+		Unzip.Result result = null;
+		while (result == null && !writing.isFailed()) {
+			result = writing.step();
+		}
+		assertNotNull(result);
+		assertEquals(path("Tide"), result.folder());
+	}
+
+	private File share(String folder) throws IOException {
+		return share(folder, folder);
+	}
+
+	private File share(String folder, String name) throws IOException {
+		File zip = pack(folder, name);
+		keep(zip);
+		return zip;
+	}
+
+	private File pack(String folder, String name) throws IOException {
+		return pack(sharing(folder + "/main.frag"), name);
+	}
+
+	private Sharing sharing(String file) throws IOException {
+		return Sharing.of(library.files(), null, path(file), BuiltinNames.ALL);
+	}
+
+	private File pack(Sharing sharing, String name) throws IOException {
+		return sharing.write(shared, name, null, library.settings(), 1f, "1",
+				FIRST + 2000L * ++shares);
+	}
+
+	private void keep(File zip) throws IOException {
+		File staging = temp.newFolder();
+		new Unzip(staging).keepShared(zip, library);
+		assertFalse(staging.exists());
+	}
+
+	// The shader's two files, or what there is in their place.
+	private Unzip answer(String folder, Map<String, String> changed)
+			throws IOException {
+		Map<String, String> files = new TreeMap<>(Map.of(
+				folder + "/main.frag", MAIN, folder + "/sea.glsl", SEA));
+		files.putAll(changed);
+		return zip(folder + " (1).zip", FIRST + 60_000, files);
+	}
+
+	private Unzip zip(String name, long time, Map<String, String> files)
+			throws IOException {
+		List<String> contents = new ArrayList<>();
+		for (Map.Entry<String, String> file : new TreeMap<>(files)
+				.entrySet()) {
+			contents.add(file.getKey());
+			contents.add(file.getValue());
+		}
+		Unzip unzip = new Unzip(temp.newFolder());
+		assertNull(unzip.read(new ByteArrayInputStream(ZipRecordTest.zip(time,
+				contents.toArray(new String[0]))), name, "Untitled"));
+		return unzip;
+	}
+
+	private Unzip read(File zip) throws IOException {
+		Unzip unzip = new Unzip(temp.newFolder());
+		assertNull(unzip.read(new ByteArrayInputStream(Files.readAllBytes(
+				zip.toPath())), zip.getName(), "Untitled"));
+		return unzip;
+	}
+
+	private ZipFound find(Unzip zip) throws IOException {
+		return ZipFound.of("key", library.store(), library.files(),
+				zip.record(), BuiltinNames.ALL);
+	}
+
+	private File updating() {
+		return new File(temp.getRoot(), "updating");
+	}
+
+	private ZipWriting ready(Unzip zip, ZipFound found) throws Exception {
+		return ZipWriting.of(updating(), "key", library.store(),
+				library.files(), found.update(), found.came(), zip, 1L << 40);
+	}
+
+	private ZipWriting update(Unzip zip, ZipFound found) throws Exception {
+		ZipWriting writing = ready(zip, found);
+		assertNull(writing.write(library.files(), library.store()));
+		return writing;
+	}
+
+	private ZipWriting.Stores stores() {
+		return new ZipWriting.Stores() {
+			@Override
+			public ProjectStore files(String key) {
+				return library.files();
+			}
+
+			@Override
+			public PictureStore store(String key) {
+				return library.store();
+			}
+		};
+	}
+
+	private void rename(String from, String to) {
+		assertTrue(new File(library.folder(), from).renameTo(new File(
+				library.folder(), to)));
+		library.store().kept().follow(new Journal.Move(path(from), path(to)));
+	}
+
+	private int records() {
+		String[] records = new File(library.store().folder(), "unzipped")
+				.list((in, name) -> !name.endsWith(".tmp"));
+		return records != null ? records.length : 0;
+	}
+
+	private void write(String name, String text) throws IOException {
+		File file = new File(library.folder(), name);
+		assertTrue(file.getParentFile().isDirectory() ||
+				file.getParentFile().mkdirs());
+		Files.writeString(file.toPath(), text);
+	}
+
+	private String text(String name) throws IOException {
+		return Files.readString(new File(library.folder(), name).toPath());
+	}
+
+	private Map<String, String> all() throws IOException {
+		Map<String, String> all = new TreeMap<>();
+		for (File folder : new File[]{library.folder(),
+				new File(library.store().folder(), "unzipped")}) {
+			try (var paths = Files.walk(folder.toPath())) {
+				for (var file : (Iterable<java.nio.file.Path>) paths
+						.filter(Files::isRegularFile)
+						.filter(one -> !one.toString().endsWith(".tmp"))
+						::iterator) {
+					all.put(file.toString(), new String(Files.readAllBytes(
+							file), StandardCharsets.ISO_8859_1));
+				}
+			}
+		}
+		return all;
+	}
+
+	private static ProjectPath path(String path) {
+		return ProjectPath.of(path);
+	}
+}

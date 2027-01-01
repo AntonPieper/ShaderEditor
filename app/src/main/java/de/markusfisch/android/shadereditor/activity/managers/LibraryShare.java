@@ -321,7 +321,7 @@ final class LibraryShare {
 									BuildConfig.VERSION_NAME,
 									System.currentTimeMillis(), () -> true,
 									UniformTable.builtins()),
-									null);
+									library, null);
 							// Once that is through the same queue.
 							holds.hold(project);
 							projects.onLibrary(files -> null, why -> null,
@@ -463,7 +463,8 @@ final class LibraryShare {
 						}
 						String name = Naming.stem(title, "Shader");
 						ShareSheet from = sheet;
-						send(from, list, more, again, false, (shared, files) ->
+						send(from, list, more, again, library, false,
+								(shared, files) ->
 								list.write(more, shared, name, root, library
 												? files.settings() : null, quality,
 										BuildConfig.VERSION_NAME,
@@ -487,10 +488,10 @@ final class LibraryShare {
 	}
 
 	// With more, unless a shader among them reads what does not go along
-	// and that was not agreed to.
+	// and that was not agreed to. library: of its files.
 	private void send(@NonNull ShareSheet from, @NonNull ShareList list,
-			@NonNull List<String> more, @NonNull Bundle again, boolean agreed,
-			@NonNull Writing writing) {
+			@NonNull List<String> more, @NonNull Bundle again, boolean library,
+			boolean agreed, @NonNull Writing writing) {
 		from.setPacking(true);
 		File folder = new File(activity.getCacheDir(), FOLDER);
 		List<String> lacks = new ArrayList<>();
@@ -520,6 +521,9 @@ final class LibraryShare {
 			} else if (written.zip() != null) {
 				from.dismiss();
 				share(written.zip(), null, again);
+				if (library) {
+					projects.shared(written.zip());
+				}
 			} else if (written.problem() != null) {
 				from.again(SaidWords.of(activity, written.problem()));
 			} else {
@@ -531,7 +535,7 @@ final class LibraryShare {
 				unticked.retainAll(new HashSet<>(lacks));
 				lacks.removeAll(unticked);
 				ask(lacks, unticked, () ->
-						send(from, list, more, again, true,
+						send(from, list, more, again, library, true,
 								writing));
 			}
 		});
@@ -889,14 +893,15 @@ final class LibraryShare {
 		pack(files -> shared.write(new File(activity.getCacheDir(), FOLDER),
 				name, root, library ? files.settings() : null, quality,
 				BuildConfig.VERSION_NAME, System.currentTimeMillis()),
-				more);
+				library, more);
 	}
 
 	private interface Packing {
 		File pack(@NonNull Library files) throws IOException;
 	}
 
-	private void pack(@NonNull Packing packing, @Nullable Bundle more) {
+	private void pack(@NonNull Packing packing, boolean library,
+			@Nullable Bundle more) {
 		projects.onLibrary(files -> {
 			try {
 				return new Written(packing.pack(files), null);
@@ -911,6 +916,9 @@ final class LibraryShare {
 				return;
 			}
 			share(written.zip(), null, more);
+			if (library) {
+				projects.shared(written.zip());
+			}
 		});
 	}
 

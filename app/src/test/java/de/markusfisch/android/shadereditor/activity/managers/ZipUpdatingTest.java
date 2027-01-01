@@ -131,7 +131,15 @@ public class ZipUpdatingTest {
 		share(() -> new ByteArrayInputStream(zip));
 	}
 
+	private void share(Uri uri, byte[] zip) {
+		share(uri, () -> new ByteArrayInputStream(zip));
+	}
+
 	private void share(Supplier<InputStream> zip) {
+		share(uri, zip);
+	}
+
+	private void share(Uri uri, Supplier<InputStream> zip) {
 		Shadows.shadowOf(RuntimeEnvironment.getApplication()
 				.getContentResolver()).registerInputStreamSupplier(uri, zip);
 		screen.newIntent(new Intent(Intent.ACTION_SEND)
@@ -536,6 +544,30 @@ public class ZipUpdatingTest {
 		assertNull(job());
 		assertFalse(second().exists());
 		awaitOpen();
+	}
+
+	// A folder of one's own, which no ZIP brought: from Share and back.
+	@Test
+	public void oneSharedFromHereIsKnownWhenItComesBack() throws IOException {
+		File walk = new File(file("").getParentFile(), "Walk");
+		assertTrue(walk.mkdir());
+		Files.writeString(new File(walk, "main.frag").toPath(),
+				"#include \"sea.glsl\"\n" + MAIN);
+		Files.writeString(new File(walk, "sea.glsl").toPath(), "// s\n");
+		LibraryShare sharing = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "share");
+		sharing.share(open().getProject().id(), List.of(ProjectPath.of(
+				"Walk/main.frag")), "Walk");
+		until("it is shared", () -> Shadows.shadowOf(screen.get())
+				.peekNextStartedActivity() != null);
+		awaitQueue();
+		File[] shared = new File(RuntimeEnvironment.getApplication()
+				.getCacheDir(), "share").listFiles();
+		byte[] zip = Files.readAllBytes(new File(Objects.requireNonNull(
+				shared)[0], "Walk.zip").toPath());
+		share(Uri.parse("content://mail/8/Walk.zip"), zip);
+		until("it is told", () -> "Walk is up to date".equals(message()));
+		assertFalse(new File(walk.getParentFile(), "Walk 2").exists());
 	}
 
 	@Test
