@@ -1,9 +1,11 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -41,6 +43,7 @@ import androidx.annotation.AttrRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.widget.TextViewCompat;
@@ -52,16 +55,22 @@ import com.google.android.material.shape.MaterialShapeDrawable;
 import com.google.android.material.shape.ShapeAppearanceModel;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.community.Address;
+import de.markusfisch.android.shadereditor.community.Site;
+import de.markusfisch.android.shadereditor.community.SiteTrust;
 import de.markusfisch.android.shadereditor.graphics.ProjectPicture;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender.Block;
@@ -77,8 +86,8 @@ import de.markusfisch.android.shadereditor.project.Said;
  * A Markdown page, one row per block, so that only what shows is laid
  * out. A picture of the folder is read off the main thread at no more
  * than it shows, and never more than half the pictures kept; a picture
- * on the web is never loaded: its row names it and its address, and a
- * tap opens the address in the browser.
+ * on the web stands as a row with its name and address until a tap on it
+ * loads it, if the app may use the network; else the tap opens the browser.
  */
 public final class MarkdownView extends RecyclerView {
 	/**
@@ -111,6 +120,19 @@ public final class MarkdownView extends RecyclerView {
 	private static final int PICTURE_LIMIT = 8 << 20;
 	private static final Executor READING = Executors.newSingleThreadExecutor();
 	private static final Executor PARSING = Executors.newSingleThreadExecutor();
+	// A server may hang for a while, which no other picture waits for.
+	private static final Executor LOADING = Executors.newCachedThreadPool();
+	// The files of the web pictures loaded last, for the page after a turn
+	// of the phone; used on the main thread. Any one of them fits.
+	private static final LruCache<String, byte[]> LOADED =
+			new LruCache<>(PICTURE_LIMIT) {
+		@Override
+		protected int sizeOf(String address, byte[] bytes) {
+			return bytes.length;
+		}
+	};
+	// Made at the first tap.
+	private static Site site;
 
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final LruCache<String, Bitmap> pictures = new LruCache<>(
@@ -122,6 +144,9 @@ public final class MarkdownView extends RecyclerView {
 	};
 	private final Set<String> unreadable = new HashSet<>();
 	private final Set<String> reading = new HashSet<>();
+	private final Set<String> loading = new HashSet<>();
+	// Why web pictures did not load, by address.
+	private final Map<String, String> failed = new HashMap<>();
 	private final float dp = getResources().getDisplayMetrics().density;
 	private final Rows rows = new Rows();
 	private List<Block> blocks = new ArrayList<>();
@@ -213,6 +238,7 @@ public final class MarkdownView extends RecyclerView {
 		cut = false;
 		pictures.evictAll();
 		unreadable.clear();
+		failed.clear();
 		rows.notifyDataSetChanged();
 	}
 
@@ -243,10 +269,74 @@ public final class MarkdownView extends RecyclerView {
 		this.file = file;
 	}
 
-	// The one place a tap on a picture goes: a later "tap to load" for
-	// pictures on the web replaces the browser here.
+	// The one place a tap on a picture goes.
 	private void tapPicture(@NonNull Block block) {
-		go(block.link() != null ? block.link() : block.source());
+		String path = block.source().path();
+		URI address = block.source().web() && pictures.get(path) == null &&
+				!unreadable.contains(path) && ContextCompat
+				.checkSelfPermission(getContext(), Manifest.permission.INTERNET)
+				== PackageManager.PERMISSION_GRANTED
+				? Address.outside(path) : null;
+		if (address == null) {
+			go(block.link() != null ? block.link() : block.source());
+		} else if (LOADED.get(path) != null) {
+			// By a page that was left before it came.
+			read(path, true);
+		} else if (loading.add(path)) {
+			load(path, address);
+		}
+	}
+
+	private void load(@NonNull String path, @NonNull URI address) {
+		Context app = getContext().getApplicationContext();
+		if (site == null) {
+			site = new Site(null, null, null, new SiteTrust(app.getResources()));
+		}
+		Site from = site;
+		failed.remove(path);
+		showPicture(path, true);
+		announceForAccessibility(app.getString(R.string.photo_loading));
+		LOADING.execute(() -> {
+			byte[] bytes = null;
+			int why = R.string.nav_other_failed;
+			try {
+				bytes = from.fromAnywhere(address, PICTURE_LIMIT);
+			} catch (Site.Failure e) {
+				why = SaidWords.why(e);
+			} catch (RuntimeException | OutOfMemoryError e) {
+				// An address no connection can be made of, or no room.
+			}
+			byte[] loaded = bytes;
+			int said = why;
+			main.post(() -> {
+				loading.remove(path);
+				if (loaded != null) {
+					LOADED.put(path, loaded);
+					read(path, true);
+					return;
+				}
+				String name = Uri.parse(path).getLastPathSegment();
+				String words = getContext().getString(said,
+						name != null ? name : address.getHost());
+				failed.put(path, words);
+				showPicture(path, true);
+				if (!gone) {
+					announceForAccessibility(words);
+				}
+			});
+		});
+	}
+
+	// Only its rows: others would bind and read again. One of the web
+	// changes in place, under the finger or the screen reader's focus.
+	private void showPicture(@NonNull String path, boolean web) {
+		for (int i = 0; i < blocks.size(); ++i) {
+			Target source = blocks.get(i).source();
+			if (source != null && source.web() == web &&
+					source.path().equals(path)) {
+				rows.notifyItemChanged(i, web ? path : null);
+			}
+		}
 	}
 
 	private void go(@NonNull Target target) {
@@ -447,9 +537,13 @@ public final class MarkdownView extends RecyclerView {
 		ImageView image = (ImageView) row.getChildAt(0);
 		TextView named = (TextView) row.getChildAt(1);
 		String path = block.source().path();
-		Bitmap bitmap = block.source().web() ? null : pictures.get(path);
-		boolean byName = bitmap == null && (block.source().web() ||
-				unreadable.contains(path));
+		boolean web = block.source().web();
+		Bitmap bitmap = pictures.get(path);
+		boolean byName = bitmap == null && (web || unreadable.contains(path));
+		if (web && byName && !unreadable.contains(path) &&
+				LOADED.get(path) != null) {
+			read(path, true);
+		}
 		image.setVisibility(bitmap != null ? VISIBLE : GONE);
 		named.setVisibility(byName ? VISIBLE : GONE);
 		row.setOnClickListener(v -> tapPicture(block));
@@ -466,20 +560,28 @@ public final class MarkdownView extends RecyclerView {
 			image.setImageBitmap(bitmap);
 			image.setContentDescription(alt.isEmpty() ? path : alt);
 		} else if (byName) {
+			String state = !web ? null
+					: loading.contains(path) || reading.contains(path)
+					? getContext().getString(R.string.photo_loading)
+					: unreadable.contains(path)
+					? getContext().getString(R.string.markdown_picture_unknown)
+					: failed.get(path);
 			SpannableString text = new SpannableString((alt.isEmpty()
 					? getContext().getString(R.string.markdown_picture)
-					: alt) + "\n" + path);
+					: alt) + "\n" + path + (state != null ? "\n" + state : ""));
+			int end = text.length() - (state != null ? state.length() + 1 : 0);
 			text.setSpan(new ForegroundColorSpan(color(
 							androidx.appcompat.R.attr.colorPrimary)),
-					text.length() - path.length(), text.length(),
+					end - path.length(), end,
 					Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			named.setText(text);
 		} else {
-			read(path);
+			read(path, false);
 		}
 	}
 
-	private void read(@NonNull String path) {
+	// web: one that is in LOADED.
+	private void read(@NonNull String path, boolean web) {
 		if (!reading.add(path)) {
 			return;
 		}
@@ -491,6 +593,7 @@ public final class MarkdownView extends RecyclerView {
 		long pixels = Math.min((long) shown * metrics.heightPixels / 2,
 				pictures.maxSize() / 8);
 		Files from = files;
+		byte[] loaded = web ? LOADED.get(path) : null;
 		READING.execute(() -> {
 			Bitmap bitmap = null;
 			if (gone) {
@@ -498,7 +601,8 @@ public final class MarkdownView extends RecyclerView {
 				return;
 			}
 			try {
-				byte[] bytes = from.read(path, PICTURE_LIMIT);
+				byte[] bytes = web ? loaded
+						: from.read(path, PICTURE_LIMIT);
 				BitmapFactory.Options options = new BitmapFactory.Options();
 				options.inJustDecodeBounds = true;
 				ProjectPicture.decode(bytes, options);
@@ -517,15 +621,12 @@ public final class MarkdownView extends RecyclerView {
 					pictures.put(path, read);
 				} else if (from == files) {
 					unreadable.add(path);
-				}
-				// Only its rows: others would bind and read again.
-				for (int i = 0; i < blocks.size(); ++i) {
-					Target source = blocks.get(i).source();
-					if (source != null && !source.web() &&
-							source.path().equals(path)) {
-						rows.notifyItemChanged(i);
+					if (web && !gone) {
+						announceForAccessibility(getContext().getString(
+								R.string.markdown_picture_unknown));
 					}
 				}
+				showPicture(path, web);
 			});
 		});
 	}

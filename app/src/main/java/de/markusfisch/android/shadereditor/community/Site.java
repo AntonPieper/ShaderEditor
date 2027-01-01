@@ -35,10 +35,11 @@ import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 
 /**
- * The door to the network of Community and the weather: the only class
- * that opens a connection for them. Community does when somebody asks for
- * a file; the weather by itself, through {@link #answer}, while a shader
- * shows it and a place is set. For Community everything is
+ * The door to the network of Community, the weather and the pictures of a
+ * Markdown page: the only class that opens a connection for them. Community
+ * does when somebody asks for a file; the weather by itself, through {@link
+ * #answer}, while a shader shows it and a place is set; a picture at a tap,
+ * through {@link #fromAnywhere}. For Community everything is
  * https and stays inside the site; a file is asked again by its ETag
  * once the stored one is older than {@link Shelf#FRESH_MS}; when the
  * site cannot be reached the stored file is given, marked. Work runs on
@@ -359,10 +360,27 @@ public final class Site {
 	 * the caller's thread. Nothing is kept, and the app is not named.
 	 */
 	public byte[] answer(URI url, int limit) throws Failure {
-		Download d = download(url, limit, null, new Flight(""), ANYBODY);
+		return answer(url, limit, false);
+	}
+
+	/**
+	 * As {@link #answer}, from any host and with redirects to any other, but
+	 * each of them https: the root, which may be null, does not count.
+	 */
+	public byte[] fromAnywhere(URI url, int limit) throws Failure {
+		return answer(url, limit, true);
+	}
+
+	private byte[] answer(URI url, int limit, boolean anywhere)
+			throws Failure {
+		Download d = download(url, limit, null, new Flight(""), ANYBODY,
+				anywhere);
 		if (d.status != 200) {
-			throw new Failure(Failure.Why.STATUS, d.status,
+			Failure failure = new Failure(Failure.Why.STATUS, d.status,
 					"the server answered " + d.status, null, false);
+			throw anywhere && failure.isMissing()
+					? new Failure(Failure.Why.GONE, failure.getMessage(), null)
+					: failure;
 		}
 		return d.bytes;
 	}
@@ -879,17 +897,18 @@ public final class Site {
 	// are failures here.
 	private Download download(URI url, int limit, String etag, Flight abort)
 			throws Failure {
-		return download(url, limit, etag, abort, USER_AGENT);
+		return download(url, limit, etag, abort, USER_AGENT, false);
 	}
 
 	private Download download(URI url, int limit, String etag, Flight abort,
-			String agent) throws Failure {
+			String agent, boolean anywhere) throws Failure {
 		URI current = url;
 		for (int hops = 0; hops <= REDIRECTS; ++hops) {
 			if (abort.aborted) {
 				throw new Failure(Failure.Why.OFFLINE, "cancelled", null);
 			}
-			if (!Address.isInside(root, current)) {
+			if (anywhere ? Address.outside(current.toString()) == null
+					: !Address.isInside(root, current)) {
 				throw new Failure(Failure.Why.REFUSED,
 						"not https or not inside the site", null);
 			}
