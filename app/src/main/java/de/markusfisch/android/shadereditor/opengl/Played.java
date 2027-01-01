@@ -4,14 +4,16 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.hardware.InputLog;
 
 /**
- * A shader as it was after one picture, and all that came in from then on,
- * each thing at its own time, however few pictures were drawn meanwhile: for
- * an ExactRun that draws it again. In memory alone. See ShaderEngine.play().
+ * A shader as it was after one picture, what each picture after it was drawn
+ * with, and all that came in meanwhile, each thing at its own time: for an
+ * ExactRun that draws the same pictures again, and others between two that
+ * are far apart. In memory alone. See ShaderEngine.play().
  */
 public final class Played {
 	// Where Touch.AXES has what a pointer's size is.
@@ -20,9 +22,10 @@ public final class Played {
 	@NonNull
 	final InputLog log;
 	private final EngineHost host;
-	// The picture it begins behind, by both clocks.
-	private volatile long from;
-	private volatile long millis;
+	// The first is the one it begins behind. Guarded by this.
+	private final List<LivePicture> pictures = new ArrayList<>();
+	// By the clock on the wall, less that of the pictures.
+	private volatile long wall;
 	@Nullable
 	volatile Consumer<ShaderEngine> shader;
 
@@ -33,8 +36,7 @@ public final class Played {
 
 	// fingers: what they did so far.
 	void begin(@NonNull List<Touch> fingers, long now) {
-		from = now;
-		millis = host.wallClock().millis();
+		wall = host.wallClock().millis() - now / 1000000;
 		log.begin(Touch.class, this, null);
 		for (var touch : fingers) {
 			log.add(Touch.class, this, Long.MIN_VALUE, touch);
@@ -66,21 +68,61 @@ public final class Played {
 		}
 	}
 
-	/** Any thread. Ends it: how many pictures of so many a second it has. */
+	// GL thread, before one is drawn that goes on from the last, or does not:
+	// then it ends before that. Null where it is over.
+	@Nullable
+	synchronized LivePicture picture(@NonNull FrameInputs frame, long nanos,
+			boolean goesOn) {
+		if (!goesOn && !pictures.isEmpty()) {
+			log.end();
+			return null;
+		}
+		return log.holds(nanos) ? new LivePicture(frame, nanos) : null;
+	}
+
+	// Once it was drawn.
+	synchronized void add(@NonNull LivePicture picture) {
+		if (log.holds(picture.nanos)) {
+			pictures.add(picture);
+		}
+	}
+
+	/** Any thread. Ends it: how many pictures its film has, see again(). */
 	public int pictures(int fps) {
-		return (int) ((log.end() - from) * fps / 1000000000L);
+		log.end();
+		return Math.max(0, again(fps).size() - 1);
+	}
+
+	// The one it begins behind, then each that one saw, at its time, and
+	// before it as many others, evenly, as fps a second lack there.
+	@NonNull
+	synchronized List<LivePicture.Again> again(int fps) {
+		var all = new ArrayList<LivePicture.Again>();
+		for (int i = 0; i < pictures.size(); ++i) {
+			var next = pictures.get(i);
+			var before = pictures.get(Math.max(0, i - 1));
+			int parts = (int) Math.max(1, Math.round(
+					(next.nanos - before.nanos) * (double) fps / 1e9));
+			for (int p = 1; p <= parts; ++p) {
+				all.add(new LivePicture.Again(before, next,
+						p / (float) parts));
+			}
+		}
+		return all;
 	}
 
 	/** Any thread, also while it is drawn: nothing of it is left. */
 	public void forget() {
 		shader = null;
 		log.forget();
+		synchronized (this) {
+			pictures.clear();
+		}
 	}
 
-	// The first picture follows the one it begins behind.
 	@NonNull
-	ExactRun.Start start(int fps) {
-		long first = ExactRun.nanos(1, fps);
-		return new ExactRun.Start(from + first, millis + first / 1000000, 0);
+	ExactRun.Start start(@NonNull LivePicture.Again first) {
+		return new ExactRun.Start(first.nanos(),
+				wall + first.nanos() / 1000000, 0);
 	}
 }

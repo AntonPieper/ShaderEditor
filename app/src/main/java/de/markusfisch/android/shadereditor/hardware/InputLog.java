@@ -41,6 +41,11 @@ public final class InputLog {
 			channel.rows.clear();
 		}
 		channels.clear();
+		until = Long.MIN_VALUE;
+	}
+
+	public synchronized boolean holds(long nanos) {
+		return nanos <= until;
 	}
 
 	long now() {
@@ -62,7 +67,7 @@ public final class InputLog {
 			long at, @NonNull Object said) {
 		var channel = channels.get(key);
 		if (channel != null && channel.from == from &&
-				clock.get() <= until) {
+				holds(clock.get())) {
 			channel.rows.add(new Row(at, said));
 		}
 	}

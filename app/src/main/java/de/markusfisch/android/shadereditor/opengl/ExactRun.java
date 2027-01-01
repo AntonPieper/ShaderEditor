@@ -12,6 +12,7 @@ import androidx.core.util.Consumer;
 import androidx.lifecycle.LifecycleOwner;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
@@ -28,8 +29,9 @@ import de.markusfisch.android.shadereditor.project.Said;
 /**
  * Draws a shader picture by picture, off the screen: an engine of its own
  * whose every clock stands while a picture and the sound until then are made,
- * however long that takes. Fingers, sensors and the microphone say what was
- * Played, each at its time; where nothing was, no finger touches it, sensors
+ * however long that takes. Of what was Played it draws the pictures one saw,
+ * as they were, and others between them, for which fingers, sensors and the
+ * microphone say what they did until then. Else no finger touches it, sensors
  * stay as they are at the start, and it hears nothing. Once.
  */
 public final class ExactRun implements EngineHost, SoundPlayer.Opener,
@@ -78,6 +80,9 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 	private Played played;
 	@Nullable
 	private InputLog.Replay replay;
+	// Of what was played: the picture before the first, then each.
+	@NonNull
+	private List<LivePicture.Again> again = List.of();
 	// Since the first picture.
 	private volatile long nanos;
 	private volatile boolean camera;
@@ -100,11 +105,17 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 		rate = host.speaker().rate();
 	}
 
-	/** Of what was played, in its own time. */
+	/** Of what was played, in its own time: played.pictures(fps), not none. */
 	public ExactRun(@NonNull EngineHost host, @NonNull Played played,
 			int fps) {
-		this(host, played.start(fps), fps, 1);
+		this(host, played, played.again(fps), fps);
+	}
+
+	private ExactRun(@NonNull EngineHost host, @NonNull Played played,
+			@NonNull List<LivePicture.Again> again, int fps) {
+		this(host, played.start(again.get(1)), fps, 1);
 		this.played = played;
+		this.again = again;
 		replay = played.log.new Replay();
 	}
 
@@ -155,8 +166,11 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 			}
 			shader.accept(engine);
 		}
-		for (int i = 0; i < count; ++i) {
+		for (int i = again.isEmpty() ? 0 : -1; i < count; ++i) {
 			goTo(i);
+			if (!again.isEmpty()) {
+				engine.setAgain(again.get(i + 1));
+			}
 			boolean cold = true;
 			while (cold) {
 				asked.drainPermits();
@@ -169,7 +183,7 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 					asked.acquire();
 				}
 			}
-			if (!taker.take(i, nanos)) {
+			if (i >= 0 && !taker.take(i, nanos)) {
 				return End.ENDED;
 			}
 		}
@@ -183,6 +197,12 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 		return fps;
 	}
 
+	/** How long a film of its first count pictures is, in nanoseconds. */
+	public long lasts(int count) {
+		return again.isEmpty() ? nanos(count, fps)
+				: again.get(count).nanos() - start.nanos + nanos(1, fps);
+	}
+
 	/** Any thread. It stops before its next picture. */
 	public synchronized void end() {
 		over = true;
@@ -191,13 +211,21 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 	}
 
 	synchronized void goTo(long picture) {
-		if (replay != null && picture > 0) {
-			// Before its sound is made. The first follows what was there: what
-			// came until then is in the second.
-			replay.goTo(start.nanos + nanos(picture, fps));
+		if (replay == null) {
+			nanos = nanos(picture, fps);
+			due = picture * rate / fps;
+		} else if (picture + 1 < again.size()) {
+			var what = again.get((int) picture + 1);
+			nanos = what.nanos() - start.nanos;
+			replay.goTo(what.nanos());
+			// What was heard then, from the block on that it begins with.
+			int from = again.get(0).next().in.soundPosition;
+			int to = what.next().in.soundPosition;
+			int before = what.before().in.soundPosition;
+			due = Math.max(0, before + Math.round((to - before) * what.part()) -
+					(from + SoundPlayer.BLOCK - 1) / SoundPlayer.BLOCK *
+							SoundPlayer.BLOCK);
 		}
-		nanos = nanos(picture, fps);
-		due = picture * rate / fps;
 		notifyAll();
 	}
 

@@ -50,7 +50,7 @@ public final class ExactFilm {
 			int height, int rate, @NonNull Consumer<ShaderEngine> shader,
 			@NonNull Listener listener) {
 		var film = Film.of(width, height, rate, run.fps(),
-				ExactRun.nanos(all, run.fps()), host.context(), name, run::end,
+				run.lasts(all), host.context(), name, run::end,
 				listener);
 		if (film == null) {
 			return null;

@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -13,7 +12,6 @@ import android.hardware.Sensor;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.util.Consumer;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -22,11 +20,11 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -37,24 +35,72 @@ import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.InputLog;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.SensorEvents;
-import de.markusfisch.android.shadereditor.hardware.Song;
-import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
-import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.Preparation;
-import de.markusfisch.android.shadereditor.project.ProjectFiles;
-import de.markusfisch.android.shadereditor.project.ProjectLimits;
 
-// Played on a phone that takes 300 ms for a picture, and drawn again at 30.
+// Played on a phone that takes long for a picture, and drawn again: each
+// picture one saw, and others between them.
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class PlayedTest extends StateFixture {
 	private static final long MS = 1000000L;
-	private static final long SLOW = 300 * MS;
 	private static final int FPS = 30;
 
-	// By picture, what the film's engine was given.
-	private final List<TreeMap<String, String>> said = new ArrayList<>();
-	private final FakeGlDevice films = new FakeGlDevice();
+	// A GPU whose pictures are made of all that is given to draw them: each
+	// uniform, and each picture read. So two are the same only if all that
+	// ever went into them is.
+	private static final class Painter extends FakeGlDevice {
+		// On the surface.
+		long shown;
+
+		@Override
+		void draw(@NonNull FullScreenQuad quad) {
+			super.draw(quad);
+			var draw = draws.get(draws.size() - 1);
+			var program = programs.get(draw.program());
+			if (program == null || compares(draw)) {
+				return;
+			}
+			var said = new TreeMap<String, Object>();
+			for (var uniform : program.getUniforms().values()) {
+				var texture = uniform.isSampler() ? draw.units().get(
+						program.getTextureUnit(uniform.name())) : null;
+				var value = uniform.isSampler() ? texels.get(texture)
+						: draw.uniforms().get(uniform.name());
+				said.put(uniform.name(), Arrays.toString(value));
+			}
+			if (draw.framebuffer() == 0) {
+				shown = said.containsKey("frame") && said.size() < 5
+						? hash(texels.get(draw.units().get(
+								program.getTextureUnit("frame"))))
+						: hash(painted(said.toString()));
+				return;
+			}
+			texels.put(draw.target(), painted(said.toString()));
+		}
+
+		private float[] painted(String of) {
+			var random = new Random(of.hashCode());
+			var pixels = new float[viewport[2] * viewport[3] * 4];
+			for (int i = 0; i < pixels.length; ++i) {
+				pixels[i] = random.nextInt(256) / 255f;
+			}
+			return pixels;
+		}
+
+		private static long hash(float[] pixels) {
+			return Arrays.hashCode(pixels);
+		}
+	}
+
+	private final Painter screen = new Painter();
+	private Painter films = new Painter();
+	// Of each picture one saw after the first: when, what, and its draws.
+	private final List<Long> times = new ArrayList<>();
+	private final List<Long> saw = new ArrayList<>();
+	private final List<Map<String, String>> live = new ArrayList<>();
+	// Of each of the film, by when.
+	private final TreeMap<Long, Long> filmed = new TreeMap<>();
+	private final TreeMap<Long, Map<String, String>> said = new TreeMap<>();
 	private Played played;
 	private long from;
 	// The most it writes down.
@@ -62,47 +108,68 @@ public class PlayedTest extends StateFixture {
 	// After each picture of the film.
 	private Runnable seen = () -> {
 	};
-	private SoundPlayer.Tap tap;
 
 	private interface At {
 		void at(long millis);
 	}
 
-	// Plays for so many pictures of 300 ms, and does what at says in each
-	// millisecond of them.
-	private void play(@NonNull Preparation shader, int pictures, At at) {
-		engine = engine();
-		show(shader, 3);
+	// Plays pictures that take so many ms, and does what at says in each
+	// of those.
+	private void play(@NonNull Preparation shader, At at, int... lasting) {
+		screen.extensions = films.extensions = device.extensions;
+		engine = new ShaderEngine(host(), screen);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		assertNotNull("" + shader.diagnostics(), shader.plan());
+		engine.setPlan(shader, 1f, "main.frag", null);
+		for (int i = 0; i < 3; ++i) {
+			engine.drawFrame();
+			now += SECOND / 4;
+		}
 		from = now;
 		played = engine.play(longest);
 		assertNotNull(played);
-		for (int i = 0; i < pictures; ++i) {
+		for (int lasts : lasting) {
 			long begins = now;
-			for (long ms = 1; ms <= SLOW / MS; ++ms) {
+			for (long ms = 1; ms <= lasts; ++ms) {
 				now = begins + ms * MS;
 				at.at((now - from) / MS);
 			}
+			screen.draws.clear();
+			long drawn = now;
 			engine.drawFrame();
+			times.add(drawn - from);
+			saw.add(screen.shown);
+			live.add(uniforms(screen));
 		}
+		engine.stopPlaying();
 	}
 
-	private void film() throws InterruptedException {
+	// By name, of the pass that reads it: what its last run was given.
+	private static Map<String, String> uniforms(Painter gpu) {
+		var all = new TreeMap<String, String>();
+		for (var draw : gpu.draws) {
+			if (!gpu.compares(draw)) {
+				draw.uniforms().forEach((name, value) ->
+						all.put(name, Arrays.toString(value)));
+			}
+		}
+		return all;
+	}
+
+	private void film(int fps) throws InterruptedException {
+		filmed.clear();
 		said.clear();
 		films.draws.clear();
-		films.extensions = device.extensions;
-		var run = new ExactRun(host(), played, FPS);
+		int all = played.pictures(fps);
+		long first = played.again(fps).get(1).nanos() - from;
+		var run = new ExactRun(host(), played, fps);
 		var engine = new ShaderEngine(run, films);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
-		engine.setSoundTap(tap);
-		int all = played.pictures(FPS);
 		var end = run.run(engine, all, (number, nanos) -> {
-			var uniforms = new TreeMap<String, String>();
-			for (var draw : films.draws) {
-				draw.uniforms().forEach((name, value) ->
-						uniforms.put(name, Arrays.toString(value)));
-			}
-			said.add(uniforms);
+			filmed.put(first + nanos, films.shown);
+			said.put(first + nanos, uniforms(films));
 			seen.run();
 			films.draws.clear();
 			return true;
@@ -110,23 +177,30 @@ public class PlayedTest extends StateFixture {
 		run.end();
 		engine.onDetached();
 		assertEquals(ExactRun.End.WHOLE, end);
-		assertEquals(all, said.size());
+		assertEquals(all, filmed.size());
 	}
 
-	private float[] of(int picture, String name) {
-		var text = said.get(picture).get(name);
-		assertNotNull(name + " in " + picture, text);
+	private void assertEveryPictureOneSawIsThere() {
+		for (int k = 0; k < times.size(); ++k) {
+			var then = said.get(times.get(k));
+			assertNotNull("no picture at " + times.get(k), then);
+			for (var uniform : live.get(k).entrySet()) {
+				assertEquals(k + " " + uniform.getKey(), uniform.getValue(),
+						then.get(uniform.getKey()));
+			}
+			assertEquals("" + k, saw.get(k), filmed.get(times.get(k)));
+		}
+	}
+
+	private static float[] of(Map<String, String> picture, String name) {
+		var text = picture.get(name);
+		assertNotNull(name, text);
 		var parts = text.substring(1, text.length() - 1).split(", ");
 		var values = new float[parts.length];
 		for (int i = 0; i < parts.length; ++i) {
 			values[i] = Float.parseFloat(parts[i]);
 		}
 		return values;
-	}
-
-	// The first picture that has all that came until then.
-	private static int picture(long millis) {
-		return Math.max(1, (int) Math.ceil(millis * FPS / 1000.) - 1);
 	}
 
 	private void touch(int action, int what, float x, long... nanos) {
@@ -141,88 +215,45 @@ public class PlayedTest extends StateFixture {
 				x + 4 * (nanos.length - 1), 1, 0}, 1, null, places));
 	}
 
-	private static Preparation touched() {
-		return prepare("main.frag", lines("uniform vec2 touch;",
-				"uniform int pointerCount;", "uniform float time;",
-				"uniform vec4 touchEvents[32];",
-				"uniform int touchEventsCount;", "void main() {}"));
+	private static final At NOTHING = ms -> {
+	};
+
+	// A past of its own, one that runs three times, one slower than the
+	// pictures and one faster, with a past or not; a finger, a sensor.
+	private static Preparation everything() {
+		String paints = "uniform int frame; uniform float time; " +
+				"uniform float timeDelta; uniform float frameRate;";
+		return prepare("main.frag", lines("#pragma se input \"sim.frag\"",
+						"uniform sampler2D sim;",
+						"#pragma se input \"slow.frag\"",
+						"uniform sampler2D slow;",
+						"#pragma se input \"slowPast.frag\"",
+						"uniform sampler2D slowPast;",
+						"#pragma se input \"fast.frag\" frame=previous",
+						"uniform sampler2D fast;",
+						"uniform vec4 gyroscopeReadings[16];",
+						"uniform int gyroscopeReadingCount;",
+						"uniform vec4 date;", "uniform vec2 resolution;",
+						paints, "void main() {}"),
+				"sim.frag", lines("#pragma se pass steps=3",
+						"#pragma se input self frame=previous",
+						"uniform sampler2D self;", "uniform vec2 touch;",
+						"uniform int pointerCount;", "uniform vec4 mouse;",
+						"uniform vec4 touchEvents[32];",
+						"uniform int touchEventCount;",
+						"uniform vec3 gravity;", paints, "void main() {}"),
+				"slow.frag", lines("#pragma se pass fps=2", paints,
+						"uniform vec3 gravity;", "void main() {}"),
+				"slowPast.frag", lines("#pragma se pass fps=3",
+						"#pragma se input self frame=previous",
+						"uniform sampler2D self;", paints, "void main() {}"),
+				"fast.frag", lines("#pragma se pass fps=10", paints,
+						"uniform int pointerCount;", "void main() {}"));
 	}
 
-	@Test
-	public void aTapBetweenTwoPicturesIsInTheFilm() throws Exception {
-		play(touched(), 5, ms -> {
-			if (ms == 700) {
-				touch(Touch.DOWN, Touch.COMES, 3, now);
-			} else if (ms == 740) {
-				touch(Touch.UP, Touch.GOES, 3, now);
-			}
-		});
-		film();
-		assertEquals(45, said.size());
-		for (int n = 0; n < said.size(); ++n) {
-			assertEquals("" + n, n >= picture(700) && n <= picture(740)
-					? 1 : 0, of(n, "pointerCount")[0], 0);
-			assertEquals("" + n, n < picture(700) ? 0 : 3,
-					of(n, "touch")[0], 0);
-		}
-	}
-
-	// A move each 4 ms, of which Android hands on four at once; x is when it
-	// was, in ms.
-	@Test
-	public void aPathHasTheTimesOfItsEvents() throws Exception {
-		play(touched(), 5, ms -> {
-			if (ms == 20) {
-				touch(Touch.DOWN, Touch.COMES, 0, now);
-			} else if (ms >= 40 && ms % 16 == 0) {
-				touch(2, Touch.THERE, ms - 12, now - 12 * MS, now - 8 * MS,
-						now - 4 * MS, now);
-			}
-		});
-		film();
-		// What came after 1488 ms was not handed on before the end.
-		for (int n = 2; n < picture(1488); ++n) {
-			double due = (n + 1) * 1000. / FPS;
-			assertEquals("" + n, Math.floor(due / 4 + 1e-6) * 4,
-					of(n, "touch")[0], 0);
-		}
-		// Each event is one row, in one picture.
-		var rows = new ArrayList<Float>();
-		for (int n = 0; n < said.size(); ++n) {
-			int count = (int) of(n, "touchEventsCount")[0];
-			for (int i = 0; i < count; ++i) {
-				rows.add(of(n, "touchEvents[0]")[4 * i]);
-			}
-		}
-		assertEquals(0, rows.get(0), 0);
-		for (int i = 1; i < rows.size(); ++i) {
-			assertEquals(32 + 4 * i, rows.get(i), 0);
-		}
-		assertEquals(1 + 4 * ((1488 - 48) / 16 + 1), rows.size());
-	}
-
-	@Test
-	public void aSensorHasEveryReadingAtItsTime() throws Exception {
-		var sensors = new FakeSensors(Sensor.TYPE_GRAVITY);
-		phone = sensors;
-		play(prepare("main.frag", lines("uniform vec3 gravity;",
-				"void main() {}")), 5, ms -> {
-			if (ms % 5 == 0) {
-				sensors.listeners.get(Sensor.TYPE_GRAVITY).onSensorChanged(
-						SensorEvents.of(now, ms, 0, 0));
-			}
-		});
-		film();
-		for (int n = 1; n < said.size(); ++n) {
-			double due = (n + 1) * 1000. / FPS;
-			float heard = of(n, "gravity")[0];
-			assertEquals(Math.floor(due / 5 + 1e-6) * 5, heard, 0);
-		}
-	}
-
-	@Test
-	public void theReadingsOfASensorAreRowsEachOnce() throws Exception {
-		var sensors = new FakeSensors(Sensor.TYPE_GYROSCOPE) {
+	private FakeSensors sensors() {
+		var sensors = new FakeSensors(Sensor.TYPE_GYROSCOPE,
+				Sensor.TYPE_GRAVITY) {
 			@Override
 			public Found find(@NonNull String word) {
 				return word.equals("gyroscopeReadings") ? new Found(
@@ -230,78 +261,195 @@ public class PlayedTest extends StateFixture {
 			}
 		};
 		phone = sensors;
-		play(prepare("main.frag", lines("uniform vec4 gyroscopeReadings[32];",
-				"uniform int gyroscopeReadingsCount;",
-				"void main() { gl_FragColor = gyroscopeReadings[0]; }")), 5,
-				ms -> {
-			if (ms % 5 == 0) {
-				sensors.listeners.get(Sensor.TYPE_GYROSCOPE).onSensorChanged(
-						SensorEvents.of(now, ms, 0, 0));
-			}
-		});
-		film();
-		var rows = new ArrayList<Float>();
-		for (int n = 0; n < said.size(); ++n) {
-			int count = (int) of(n, "gyroscopeReadingsCount")[0];
-			for (int i = 0; i < count; ++i) {
-				rows.add(of(n, "gyroscopeReadings[0]")[4 * i]);
-			}
-		}
-		assertEquals(300, rows.size());
-		for (int i = 0; i < rows.size(); ++i) {
-			assertEquals(5 * (i + 1), rows.get(i), 0);
+		return sensors;
+	}
+
+	private void tell(FakeSensors sensors, int type, float x) {
+		var listener = sensors.listeners.get(type);
+		if (listener != null) {
+			listener.onSensorChanged(SensorEvents.of(now, x, 0, 0));
 		}
 	}
 
-	// As the pass was when the play began, whatever was painted since.
-	@Test
-	public void theFilmBeginsWithThePixelsOfThen() throws Exception {
-		for (var format : new String[]{"rgba8", "rgba16f", "rgba32f"}) {
-			engine = engine();
-			show(sim("#pragma se output format=" + format), 3);
-			write(format, readBySim());
-			float[] pixels = write(format, completed());
-			from = now;
-			played = engine.play(longest);
-			assertNotNull(played);
-			for (int i = 0; i < 4; ++i) {
-				now += SLOW;
-				device.texels.get(completed())[0] = .5f;
-				engine.drawFrame();
+	private void playEverything() {
+		var sensors = sensors();
+		// A reading that comes while the picture is drawn already is in it.
+		meanwhile = () -> {
+			if (played != null) {
+				now += MS / 2;
+				tell(sensors, Sensor.TYPE_GRAVITY, -now / MS);
 			}
-			var first = new ArrayList<float[]>();
-			films.texels.clear();
-			seen = () -> {
-				if (first.isEmpty()) {
-					var draw = films.draws.stream().filter(one ->
-							films.programs.get(one.program())
-									.getTextureUnit("self") > -1)
-							.findFirst().orElseThrow();
-					first.add(films.texels.get(draw.units().get(
-							films.programs.get(draw.program())
-									.getTextureUnit("self"))).clone());
-				}
-			};
-			film();
-			assertTexels(format, pixels, first.get(0));
+		};
+		play(everything(), ms -> {
+			if (ms % 5 == 0) {
+				tell(sensors, Sensor.TYPE_GYROSCOPE, ms);
+				tell(sensors, Sensor.TYPE_GRAVITY, ms);
+			}
+			if (ms == 100 || ms == 1500) {
+				touch(Touch.DOWN, Touch.COMES, 3, now);
+			} else if (ms == 900 || ms == 1540) {
+				touch(Touch.UP, Touch.GOES, 3, now);
+			} else if (ms > 100 && ms < 900 && ms % 16 == 0) {
+				touch(2, Touch.THERE, ms, now - 12 * MS, now - 8 * MS,
+						now - 4 * MS, now);
+			}
+		}, 300, 290, 310, 40, 20, 500, 300, 16, 17, 300, 130, 700, 300, 310);
+		meanwhile = () -> {
+		};
+	}
+
+	@Test
+	public void everyPictureOneSawIsInTheFilmBitForBit() throws Exception {
+		playEverything();
+		film(FPS);
+		assertTrue("" + filmed.size(), filmed.size() > 90);
+		assertEveryPictureOneSawIsThere();
+	}
+
+	// None at all, more, or only some between them.
+	@Test
+	public void thoseBetweenChangeNoneOfThem() throws Exception {
+		playEverything();
+		for (int fps : new int[]{1, 60, 4}) {
+			films = new Painter();
+			films.extensions = device.extensions;
+			film(fps);
+			assertEquals(fps == 1, filmed.size() == times.size());
+			assertEveryPictureOneSawIsThere();
 		}
+	}
+
+	@Test
+	public void twoFilmsOfOnePlayAreTheSame() throws Exception {
+		playEverything();
+		film(FPS);
+		var one = Map.copyOf(filmed);
+		films = new Painter();
+		films.extensions = device.extensions;
+		film(FPS);
+		assertEquals(one, Map.copyOf(filmed));
+	}
+
+	private static Preparation touched() {
+		return prepare("main.frag", lines("uniform vec2 touch;",
+				"uniform int pointerCount;", "uniform float time;",
+				"uniform vec4 mouse;", "uniform float timeDelta;",
+				"uniform int frame;", "uniform vec4 touchEvents[32];",
+				"uniform int touchEventCount;", "void main() {}"));
+	}
+
+	// 300 ms a picture, and a tap of 40 between two.
+	@Test
+	public void aTapBetweenTwoPicturesIsInOneBetween() throws Exception {
+		play(touched(), ms -> {
+			if (ms == 700) {
+				touch(Touch.DOWN, Touch.COMES, 3, now);
+			} else if (ms == 740) {
+				touch(Touch.UP, Touch.GOES, 3, now);
+			}
+		}, 300, 300, 300, 300);
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		int down = 0;
+		for (var picture : said.entrySet()) {
+			double ms = picture.getKey() / 1e6;
+			var is = picture.getValue();
+			// In those from then to the next one saw, as it is in that.
+			boolean in = ms >= 700 && ms < 901;
+			assertEquals("" + ms, in ? 1 : 0, of(is, "pointerCount")[0], 0);
+			assertEquals("" + ms, ms < 700 ? 0 : 3, of(is, "touch")[0], 0);
+			assertEquals("" + ms, !in ? 0 : ms < 740 ? 1 : 2,
+					of(is, "touchEventCount")[0], 0);
+			down += in ? 1 : 0;
+		}
+		assertTrue("" + down, down > 5);
+	}
+
+	// A move each 4 ms, of which Android hands on four at once; x is when it
+	// was, in ms.
+	@Test
+	public void aPathHasTheTimesOfItsEvents() throws Exception {
+		play(touched(), ms -> {
+			if (ms == 20) {
+				touch(Touch.DOWN, Touch.COMES, 0, now);
+			} else if (ms >= 48 && ms % 16 == 0) {
+				touch(2, Touch.THERE, ms - 12, now - 12 * MS, now - 8 * MS,
+						now - 4 * MS, now);
+			}
+		}, 304, 304, 304, 304);
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		for (var picture : said.entrySet()) {
+			long ms = picture.getKey() / MS;
+			if (ms > 50) {
+				assertEquals("" + ms, ms / 4 * 4,
+						of(picture.getValue(), "touch")[0], 0);
+			}
+			// Each event once, in the one saw after it, and until then in
+			// those between: what came since the one before.
+			if (ms > 304) {
+				assertEquals("" + ms, Math.min(32, ms / 4 - (ms - 1) / 304 *
+						76), of(picture.getValue(), "touchEventCount")[0], 0);
+			}
+		}
+	}
+
+	@Test
+	public void timeGoesOnBetweenAndAPictureIsCountedOnce() throws Exception {
+		play(touched(), NOTHING, 300, 290, 400);
+		film(FPS);
+		float before = -1;
+		long last = 0;
+		int saw = 0;
+		for (var picture : said.entrySet()) {
+			var is = picture.getValue();
+			float time = of(is, "time")[0];
+			if (before >= 0) {
+				assertEquals((picture.getKey() - last) / 1e9, time - before,
+						1e-4);
+			}
+			// It took as long as since the one saw before it.
+			assertEquals(saw + 3 + 1, of(is, "frame")[0], 0);
+			long since = picture.getKey() - (saw == 0 ? 0
+					: times.get(saw - 1));
+			assertEquals(since / 1e9, of(is, "timeDelta")[0], 1e-4);
+			saw += times.contains(picture.getKey()) ? 1 : 0;
+			before = time;
+			last = picture.getKey();
+		}
+		assertEquals(9 + 9 + 12, said.size());
+	}
+
+	// What comes late, or hangs on what the GPU said some frames before, is
+	// not the same a second time.
+	@Test
+	public void aWorldIsNotPlayed() {
+		engine = engine();
+		show(prepare("main.frag", lines("#pragma se input \"map.frag\"",
+						"uniform sampler2D map;", "void main() {}"),
+				"eye.frag", lines("#version 300 es",
+						"#pragma se pass size=1x1", "out uvec2 corner;",
+						"void main() { corner = uvec2(0); }"),
+				"map.frag", lines("#pragma se pass size=4x2 world=64x64 " +
+								"window=\"eye.frag\"",
+						"#pragma se input self frame=previous",
+						"uniform sampler2D self;", "void main() {}")), 3);
+		assertNull(engine.play(longest));
 	}
 
 	// The play ends there; the film is of what there is.
 	@Test
 	public void aPlayThatReachesItsBoundEndsThere() throws Exception {
 		longest = SECOND;
-		play(touched(), 5, ms -> {
+		play(touched(), ms -> {
 			if (ms % 50 == 0) {
 				touch(ms == 50 ? Touch.DOWN : 2, ms == 50 ? Touch.COMES
 						: Touch.THERE, ms, now);
 			}
-		});
-		int rows = rows();
-		film();
-		assertEquals(FPS, said.size());
-		assertEquals(1000, of(FPS - 1, "touch")[0], 0);
-		assertEquals(20, rows);
+		}, 300, 300, 300, 300, 300);
+		assertEquals(20, rows());
+		film(FPS);
+		assertEquals(900 * MS, (long) filmed.lastKey());
 	}
 
 	private int rows() {
@@ -318,27 +466,34 @@ public class PlayedTest extends StateFixture {
 	// As where the encoder fails while it is drawn: the run is not over yet.
 	@Test
 	public void nothingIsLeftOnceItIsForgotten() throws Exception {
-		play(touched(), 5, ms -> {
+		play(touched(), ms -> {
 			if (ms % 50 == 0) {
 				touch(ms == 50 ? Touch.DOWN : 2, ms == 50 ? Touch.COMES
 						: Touch.THERE, ms, now);
 			}
-		});
+		}, 300, 300, 300, 300, 300);
 		assertEquals(30, rows());
 		seen = () -> {
-			if (said.size() == 10) {
+			if (filmed.size() == 10) {
 				played.forget();
 			}
 		};
-		film();
+		film(FPS);
 		assertEquals(0, rows());
 		assertNull(played.shader);
-		// What the last picture before had.
-		assertEquals(of(9, "touch")[0], of(44, "touch")[0], 0);
-		// Nor does what it is still told stay.
-		now += SLOW;
-		touch(2, Touch.THERE, 1, now);
-		assertEquals(0, rows());
+		assertEquals(0, played.pictures(FPS));
+	}
+
+	// A new shader, or a Restart: the film is of what was before.
+	@Test
+	public void itEndsWhereTheShaderBeginsAnew() throws Exception {
+		play(touched(), ms -> {
+			if (ms == 700) {
+				engine.restart(false, false);
+			}
+		}, 300, 300, 300, 300);
+		film(FPS);
+		assertEquals(600 * MS, (long) filmed.lastKey());
 	}
 
 	// What the phone hears or plays; a read lasts until the test has more.
@@ -407,165 +562,38 @@ public class PlayedTest extends StateFixture {
 		microphone = room;
 		playback = others;
 		play(prepare("main.frag", lines("uniform float micAmplitude;",
+				"#pragma se input playbackSamples filter=nearest",
 				"uniform sampler2D playbackSamples;",
-				"uniform int playbackSamplesCount;",
-				"void main() { gl_FragColor = texture2D(playbackSamples, " +
-						"vec2(0.0)) * micAmplitude * " +
-						"float(playbackSamplesCount); }")), 5, ms -> {
+				"uniform int playbackSampleCount;",
+				"void main() {}")), ms -> {
 			if (ms % 16 == 0) {
 				room.say((int) ms, 3);
 				others.say((int) ms, 3);
 			}
-		});
-		film();
-		int samples = 0;
-		for (int n = 1; n < said.size(); ++n) {
-			samples += (int) of(n, "playbackSamplesCount")[0];
-			double due = (n + 1) * 1000. / FPS;
-			assertEquals("" + n, due,
-					of(n, "micAmplitude")[0] * Short.MAX_VALUE, 17);
-			assertEquals("" + n, due * 48, samples, 17 * 48);
+		}, 320, 320, 320);
+		film(FPS);
+		for (int k = 0; k < times.size(); ++k) {
+			for (var name : List.of("micAmplitude", "playbackSampleCount")) {
+				assertEquals(live.get(k).get(name),
+						said.get(times.get(k)).get(name));
+			}
+			assertEquals(320 * 48,
+					of(live.get(k), "playbackSampleCount")[0], 768);
+		}
+		for (var picture : said.entrySet()) {
+			double ms = picture.getKey() / 1e6;
+			if (ms > 32) {
+				assertEquals("" + ms, ms, of(picture.getValue(),
+						"micAmplitude")[0] * Short.MAX_VALUE, 17);
+				double since = (ms - .001) % 320;
+				assertEquals("" + ms, since * 48, of(picture.getValue(),
+						"playbackSampleCount")[0], 17 * 48);
+			}
 		}
 		assertEquals(1, room.opened.get());
 		assertEquals(1, others.opened.get());
 		room.blocks.add(-1);
 		others.blocks.add(-1);
-	}
-
-	// A loudspeaker that stands after so many pairs, and a song whose right
-	// side says where it is.
-	@Test
-	public void aSongGoesOnWhereItWas() throws Exception {
-		int stands = 20000;
-		int most = 48000;
-		var full = new Semaphore(0);
-		var on = new Semaphore(0);
-		speaker = new SoundPlayer.Opener() {
-			@Override
-			public int rate() {
-				return 48000;
-			}
-
-			@Override
-			public SoundPlayer.Speaker open(
-					@NonNull Consumer<SoundPlayer.Loss> lost) {
-				return new SoundPlayer.Speaker() {
-					private int written;
-
-					@Override
-					public int buffer() {
-						return 0;
-					}
-
-					@Override
-					public boolean write(@NonNull short[] pairs) {
-						written += pairs.length / 2;
-						if (written >= stands) {
-							full.release();
-							on.acquireUninterruptibly();
-						}
-						return true;
-					}
-
-					@Override
-					public long played() {
-						return Math.min(written, stands);
-					}
-
-					@Override
-					public void close() {
-					}
-				};
-			}
-		};
-		songs = file -> new Song() {
-			private int at;
-
-			@Override
-			public long micros() {
-				return 10000000;
-			}
-
-			@Override
-			public void seek(long micros) {
-				at = (int) (micros * 48 / 1000);
-			}
-
-			@Override
-			public Piece read() {
-				var pairs = new float[2000];
-				for (int i = 0; i < 1000; ++i) {
-					pairs[2 * i + 1] = (at + i) / (float) most;
-				}
-				var piece = new Piece(pairs, 48000,
-						Math.round(at * 1000 / 48.));
-				at += 1000;
-				return piece;
-			}
-
-			@Override
-			public void close() {
-			}
-		};
-		var song = new byte[1000];
-		song[0] = song[1] = (byte) 0xff;
-		ProjectFiles files = path -> new ProjectFiles.Content(
-				path.toString().endsWith("mp3") ? song
-						: lines("#pragma se sound \"a.mp3\"", "void main() {}")
-						.getBytes(StandardCharsets.UTF_8), "1");
-		engine.setAudible(true);
-		show(Preparation.prepare(files, TestProjects.path("main.frag"),
-				ProjectLimits.DEFAULT, BuiltinNames.ALL), 1);
-		full.acquireUninterruptibly();
-		from = now;
-		played = engine.play(longest);
-		assertNotNull(played);
-		now += SLOW;
-		var heard = new ArrayList<Integer>();
-		tap = (place, pairs) -> {
-			for (int i = 1; i < pairs.length; i += 2) {
-				heard.add(Math.round(pairs[i] / 32767f * most));
-			}
-		};
-		film();
-		on.release(1000000);
-		engine.onDetached();
-		// It fades in, and from the beginning of a block.
-		assertTrue("" + heard.size(), heard.size() >= 14400);
-		for (int i = 2 * SoundPlayer.BLOCK; i < 14400; ++i) {
-			assertEquals("" + i, stands + i, heard.get(i),
-					SoundPlayer.BLOCK + 1);
-		}
-	}
-
-	// What was painted and the clock go on; nothing is begun anew.
-	@Test
-	public void itBeginsWhereThePlayBegan() throws Exception {
-		play(sim(""), 5, ms -> {
-		});
-		film();
-		float first = of(0, "time")[0];
-		assertEquals(.75 + 1. / FPS, first, 1e-4);
-		for (int n = 1; n < said.size(); ++n) {
-			assertEquals(first + n / (float) FPS, of(n, "time")[0], 1e-4);
-			assertEquals(of(0, "frame")[0] + n, of(n, "frame")[0], 0);
-		}
-		assertEquals(4, of(0, "frame")[0], 0);
-	}
-
-	@Test
-	public void twoFilmsOfOnePlayAreTheSame() throws Exception {
-		play(touched(), 5, ms -> {
-			if (ms % 50 == 0) {
-				touch(ms == 50 ? Touch.DOWN : 2, ms == 50 ? Touch.COMES
-						: Touch.THERE, ms / 300f, now);
-			}
-		});
-		film();
-		var one = List.copyOf(said);
-		film();
-		assertFalse(one.isEmpty());
-		assertEquals(one, List.copyOf(said));
 	}
 
 	// Blocks that come four at once have the times of their samples.

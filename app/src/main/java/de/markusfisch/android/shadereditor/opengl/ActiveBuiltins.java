@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -126,6 +127,11 @@ final class ActiveBuiltins {
 	// Per program.
 	@NonNull
 	private final Slot[][] slots;
+	// What a play writes down of the frame, or what this one draws again.
+	@Nullable
+	LivePicture live;
+	@Nullable
+	LivePicture.Again again;
 
 	// Of the passes that build draws: one that is never drawn starts no
 	// source.
@@ -340,8 +346,46 @@ final class ActiveBuiltins {
 		inputs.write = WRITES.incrementAndGet();
 		for (var slot : slots[program]) {
 			output.setLocation(slot.location());
-			slot.uniform().write(inputs, slot.source(), output);
+			if ((live == null && again == null) || inputs.begins ||
+					output.lists() != UniformOutput.Lists.TAKE ||
+					!(slot.source() != null || isList(slot.uniform()))) {
+				slot.uniform().write(inputs, slot.source(), output);
+			} else {
+				slot.uniform().write(given(program, slot, inputs), output);
+			}
 		}
+	}
+
+	private static boolean isList(@NonNull UniformDef uniform) {
+		return !UniformTable.BUILTINS.contains(uniform);
+	}
+
+	// Lists are for the first run alone; what sources say, for all.
+	@NonNull
+	private int[] given(int program, @NonNull Slot slot,
+			@NonNull FrameInputs inputs) {
+		var uniform = slot.uniform();
+		boolean between = again != null && again.isBetween();
+		var values = new Rest.Values(between ? UniformOutput.Lists.LOOK
+				: UniformOutput.Lists.TAKE);
+		uniform.write(inputs, slot.source(), values);
+		var own = values.bits();
+		if (live != null && inputs.first) {
+			live.say(program, uniform, own);
+		}
+		if (again == null || isList(uniform) && !inputs.first) {
+			return own;
+		}
+		var before = again.before().value(program, uniform);
+		var next = again.next().value(program, uniform);
+		if (next == null) {
+			// Live it was not drawn, as nothing it reads changed.
+			return before == null || isList(uniform) ? own : before;
+		}
+		// Between two that say the same nothing happened; but each of them
+		// has rows of its own.
+		return between && (isList(uniform) || !Arrays.equals(before, next))
+				? own : next;
 	}
 
 	// Into a program of no pass, whose uniforms these are. It may read what

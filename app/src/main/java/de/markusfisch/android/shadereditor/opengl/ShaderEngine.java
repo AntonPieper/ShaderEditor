@@ -318,6 +318,8 @@ public final class ShaderEngine {
 	private final UniformSources sources;
 	private final EngineHost host;
 	private final EngineSound sound;
+	@Nullable
+	private LivePicture.Again again;
 	private final Builder builder;
 	// GL thread: the build whose programs are being made, one at a time.
 	@Nullable
@@ -796,8 +798,8 @@ public final class ShaderEngine {
 		try {
 			var build = shaders.current();
 			var pasts = build == null || build.needsFrame() ? null
-					: build.capturePasts(false);
-			if (pasts != null) {
+					: build.capturePasts(false, true);
+			if (pasts != null && build.canDrawAgain()) {
 				played.shader = again(state(build, pasts));
 				return played;
 			}
@@ -893,7 +895,7 @@ public final class ShaderEngine {
 				build.needsFrame()) {
 			return null;
 		}
-		var pasts = build.capturePasts(paused);
+		var pasts = build.capturePasts(paused, false);
 		// Paused, also the clock of a picture that is drawn again.
 		if (pasts == null || pasts.isEmpty() && !paused) {
 			return null;
@@ -1386,6 +1388,12 @@ public final class ShaderEngine {
 		}
 	}
 
+	// GL thread. What drawExactly() draws from now on, for an engine that
+	// again() set up with what was played.
+	void setAgain(@NonNull LivePicture.Again again) {
+		this.again = again;
+	}
+
 	// GL thread, for a host whose clock waits for the picture: draws the
 	// frame once its sound is made, and waits for the GPU, so that what comes
 	// back from it comes with the same frame every time. False where nothing
@@ -1673,10 +1681,21 @@ public final class ShaderEngine {
 			watch(build, now, pauseChanged);
 			return;
 		}
-		var frame = inputs.capture(draw, now, fTimeMax);
-		frame.soundPosition = sound.heard(draw, soundSeconds(frame));
+		var film = this.again;
+		var frame = film != null ? inputs.again(film)
+				: inputs.capture(draw, now, fTimeMax);
+		int heard = sound.heard(draw, soundSeconds(frame));
+		frame.soundPosition = film != null ? frame.soundPosition : heard;
 		// Once for every program the frame draws.
 		sources.update(now);
+		builtins.again = film;
+		var played = inputs.played();
+		var live = builtins.live = played == null ? null : played.picture(
+				frame, now, draw == Playback.Draw.FRAME && frame.frame > 0 &&
+						swap == Playback.Swap.NONE);
+		if (film != null) {
+			build.drawAgain(film.stays());
+		}
 		// Not where something was asked for until here, which this frame may
 		// have; nor is the next, which may have it first.
 		build.drawSame(this.asks.get() == asksSeen && now < sameUntil);
@@ -1699,6 +1718,9 @@ public final class ShaderEngine {
 		}
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
+		if (live != null) {
+			played.add(live);
+		}
 		build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),
 				lookView);
 		// The touch of this very frame, or one posted since, may have

@@ -57,6 +57,10 @@ abstract class StateFixture {
 	@Nullable
 	Song.Opener songs;
 	Executor encoder = Runnable::run;
+	// Once a frame, after its time was taken and before its sources are
+	// asked.
+	Runnable meanwhile = () -> {
+	};
 
 	StateFixture() {
 		device.extensions = "GL_OES_texture_half_float " +
@@ -348,7 +352,10 @@ abstract class StateFixture {
 			@NonNull
 			@Override
 			public WallClock wallClock() {
-				return () -> 0;
+				return () -> {
+					meanwhile.run();
+					return 0;
+				};
 			}
 
 			@NonNull

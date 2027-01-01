@@ -4,6 +4,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
+import java.util.Arrays;
+
 import de.markusfisch.android.shadereditor.project.Word;
 
 public class UniformDef {
@@ -280,5 +282,33 @@ public class UniformDef {
 			throw new IllegalStateException(name + " is a declaration only");
 		}
 		body.write(in, source, out);
+	}
+
+	// What write() gave Rest.Values, once more.
+	void write(@NonNull int[] bits, @NonNull UniformOutput out) {
+		var f = new float[bits.length];
+		for (int i = 0; i < f.length; ++i) {
+			f[i] = Float.intBitsToFloat(bits[i]);
+		}
+		if (arrayLength > 0) {
+			// Behind how many there are.
+			var all = Arrays.copyOfRange(f, 1, f.length);
+			if (type == GlslType.VEC4) {
+				out.setVec4Array(all, bits[0]);
+			} else {
+				out.setVec3Array(all, bits[0]);
+			}
+			return;
+		}
+		switch (type) {
+			case IVEC2 -> out.setIvec2(bits[0], bits[1]);
+			case FLOAT -> out.setFloat(f[0]);
+			case VEC2 -> out.setVec2(f[0], f[1]);
+			case VEC3 -> out.setVec3(f[0], f[1], f[2]);
+			case VEC4 -> out.setVec4(f[0], f[1], f[2], f[3]);
+			case MAT2 -> out.setMat2(f);
+			case MAT3 -> out.setMat3(f);
+			default -> out.setInt(bits[0]);
+		}
 	}
 }

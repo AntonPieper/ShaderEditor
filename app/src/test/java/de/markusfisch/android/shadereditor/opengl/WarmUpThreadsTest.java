@@ -61,6 +61,7 @@ import de.markusfisch.android.shadereditor.widget.ShaderView;
 		shadows = {WarmUpThreadsTest.FakeEgl.class,
 				WarmUpThreadsTest.Driver.class,
 				WarmUpThreadsTest.Encoders.class,
+				WarmUpThreadsTest.NoContext.class,
 				WarmUpThreadsTest.Pauses.class})
 public class WarmUpThreadsTest {
 	// Only what never comes takes this long.
@@ -106,6 +107,21 @@ public class WarmUpThreadsTest {
 		protected MediaCodecInfo[] getCodecInfos() {
 			onAsked.run();
 			return all;
+		}
+
+		// Android 6 asks it for each encoder's sizes.
+		@Implementation
+		protected static Map<String, Object> getGlobalSettings() {
+			return Map.of();
+		}
+	}
+
+	// For a film of its own; Robolectric's is only half a one.
+	@Implements(value = SoundContext.Egl.class, isInAndroidSdk = false)
+	public static class NoContext {
+		@Implementation
+		protected int open() {
+			return 0;
 		}
 	}
 
@@ -375,7 +391,8 @@ public class WarmUpThreadsTest {
 				view, "played").get();
 		engine.pointer(new Touch(Touch.DOWN, new float[]{1, 1, 0}, 1, null,
 				List.of()));
-		onMain("the play has a picture", () -> played.pictures(1000) > 0);
+		// The one it begins behind, and one more.
+		onMain("the play has a picture", () -> played.again(30).size() > 1);
 		assertFalse(isForgotten(played));
 		return played;
 	}
@@ -429,8 +446,8 @@ public class WarmUpThreadsTest {
 		draws();
 	}
 
-	// Given up, no place for it, and no context to draw it in. FilmEndsTest
-	// has that each other way to end is said too.
+	// No place for it, and no context to draw it in. FilmEndsTest has that
+	// each other way to end is said too, ExactFilmTest one that is given up.
 	@Test
 	public void howeverThePlayedFilmEndsThePlayIsForgotten()
 			throws IOException {
@@ -438,10 +455,11 @@ public class WarmUpThreadsTest {
 		Encoders.onAsked = () -> {
 		};
 		Encoders.all = new MediaCodecInfo[]{avc()};
+		// A film is not smaller than 160.
+		view.layout(0, 0, 320, 640);
 		var films = new File(RuntimeEnvironment.getApplication()
 				.getFilesDir(), "film");
-		for (var why : new Film.Problem[]{null, Film.Problem.SPACE,
-				Film.Problem.SHADER}) {
+		for (var why : List.of(Film.Problem.SPACE, Film.Problem.SHADER)) {
 			var played = played();
 			var ended = new Ended();
 			if (why == Film.Problem.SPACE) {
@@ -449,10 +467,7 @@ public class WarmUpThreadsTest {
 				assertTrue(!films.exists() || films.delete());
 				assertTrue(films.createNewFile());
 			}
-			assertTrue(view.startPlayedFilm("film", 30, ended));
-			if (why == null) {
-				view.endExactFilm();
-			}
+			assertTrue("" + why, view.startPlayedFilm("film", 30, ended));
 			onMain("the film ends", () -> ended.times > 0);
 			if (why == Film.Problem.SPACE) {
 				assertTrue(films.delete());

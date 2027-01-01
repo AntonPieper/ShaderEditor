@@ -113,6 +113,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// its fps= says.
 	@NonNull
 	private final PassClock[] clocks;
+	// As they were before the frame drawn last, and whether that goes
+	// (drawAgain()).
+	private final PassClock[] clocksBefore;
+	private boolean goesBack;
 	// By pass: how many turns its loop makes, null where that is fixed, and
 	// each once.
 	@NonNull
@@ -269,6 +273,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 								? targets[pass].completed(location)
 								: targets[pass].drawn(location);
 		clocks = new PassClock[passes.size()];
+		clocksBefore = new PassClock[passes.size()];
 		counts = new TurnCount[passes.size()];
 		goesOn = new boolean[passes.size()];
 		for (int i = 0; i < clocks.length; ++i) {
@@ -2417,6 +2422,38 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
+	// Whether what it draws is made of nothing but the frame's numbers and
+	// its past: not of pages from the storage, nor of turns that the GPU
+	// tells some frames late.
+	boolean canDrawAgain() {
+		return window == null && turnCounts.isEmpty();
+	}
+
+	// GL thread, before a frame of a film of what was played. Where stays is
+	// false the next one is drawn in its place, from the same past.
+	void drawAgain(boolean stays) {
+		if (goesBack) {
+			for (int pass : schedule.frame) {
+				if (!held[pass]) {
+					targets[pass].swap();
+					targets[pass].again();
+				}
+			}
+		}
+		for (int pass : schedule.frame) {
+			if (clocks[pass] != null && goesBack) {
+				clocks[pass] = clocksBefore[pass];
+			}
+			clocksBefore[pass] = clocks[pass] != null ? clocks[pass].copy()
+					: null;
+		}
+		goesBack = !stays;
+		if (rest != null) {
+			// What it knows is of the picture that went.
+			rest.wake();
+		}
+	}
+
 	// GL thread. Draws no pass, as while paused.
 	void present(
 			@NonNull ShaderRenderPipeline pipeline,
@@ -2546,15 +2583,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// without; null when this device cannot read one back. Paused, the
 	// pictures of the passes that cannot be drawn again the same too: what
 	// they were drawn from may be gone when they are shown again, as a
-	// camera's frame is.
+	// camera's frame is. heldToo: also what fps= holds, to be held on.
 	@Nullable
-	List<ShaderState.Past> capturePasts(boolean paused) {
+	List<ShaderState.Past> capturePasts(boolean paused, boolean heldToo) {
 		if (paused) {
 			keepPicture();
 		}
 		var pasts = new ArrayList<ShaderState.Past>();
 		for (int pass : schedule.frame) {
-			boolean carried = schedule.carries(pass);
+			boolean carried = schedule.carries(pass) ||
+					heldToo && isHeldByFps(pass);
 			if (!carried && !(paused && !redraws(pass))) {
 				continue;
 			}
@@ -2611,7 +2649,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		for (int pass : schedule.frame) {
-			if (schedule.carries(pass) && !isOf(left.remove(fileOf(pass)),
+			var past = left.remove(fileOf(pass));
+			if ((past != null || schedule.carries(pass)) && !isOf(past,
 					targets[pass], paused && camera != null)) {
 				return false;
 			}
@@ -2698,7 +2737,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				clocks[pass] = PassClock.goOn(clocks[pass],
 						state.clocks.get(fileOf(pass)),
 						state.clock);
-				if (!schedule.carries(pass)) {
+				if (!schedule.carries(pass) && (paused || !written[pass])) {
 					clocks[pass].dueNow();
 				}
 			}

@@ -61,6 +61,8 @@ final class EngineInputs {
 	private Played playedNext;
 	// How many touches began: a frame compares it with the frame before.
 	private int touches;
+	// When a picture that stays was drawn again last.
+	private int touchesSeen;
 	private float offsetX;
 	private float offsetY;
 	private float quality = 1f;
@@ -128,7 +130,7 @@ final class EngineInputs {
 		frame = clock.frame;
 		lastTime = clock.time;
 		lastFrame = clock.lastFrame;
-		lastDelta = clockRate > 0 ? firstDelta() : clock.delta;
+		lastDelta = clock.delta;
 		lastSpeed = clock.speed;
 		lastRuntime = clock.runtime;
 		rate = wanted;
@@ -218,6 +220,14 @@ final class EngineInputs {
 		synchronized (lock) {
 			playedNext = played;
 			this.played = null;
+		}
+	}
+
+	// GL thread, after capture(). What the frame belongs to.
+	@Nullable
+	Played played() {
+		synchronized (lock) {
+			return played;
 		}
 	}
 
@@ -547,6 +557,46 @@ final class EngineInputs {
 				played.begin(strokes, now);
 			}
 		}
+		return in;
+	}
+
+	// GL thread, instead of capture(): the frame of a picture drawn again. Of
+	// one between two the fingers are as they are now, those that came and
+	// left since the one before with them, which stay for the next.
+	@NonNull
+	FrameInputs again(@NonNull LivePicture.Again what) {
+		var in = frameInputs;
+		var next = what.next().in;
+		restarted = false;
+		synchronized (lock) {
+			in.touches = touchesSeen;
+			fill(in, next.fTimeMax);
+			if (!what.isBetween()) {
+				touchesSeen = touches;
+				forget();
+			}
+		}
+		if (!what.isBetween()) {
+			// Its numbers; the lists go by this engine's own.
+			next.places = places;
+			next.placed.set(in.placed);
+			in.scale(next, (int) next.width, (int) next.height);
+			in.timeDelta = what.stays() ? in.timeDelta : 0;
+			return in;
+		}
+		var before = what.before().in;
+		float part = what.part();
+		in.time = before.time + (next.time - before.time) * part;
+		in.runtime = before.runtime + (next.runtime - before.runtime) * part;
+		in.timeDelta = next.timeDelta * part;
+		in.soundPosition = before.soundPosition + Math.round(
+				(next.soundPosition - before.soundPosition) * part);
+		in.offsetX = before.offsetX + (next.offsetX - before.offsetX) * part;
+		in.offsetY = before.offsetY + (next.offsetY - before.offsetY) * part;
+		in.speed = next.speed;
+		in.frame = next.frame;
+		in.frameRate = next.frameRate;
+		in.startRandom = next.startRandom;
 		return in;
 	}
 

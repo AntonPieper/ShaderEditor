@@ -39,6 +39,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -524,9 +525,10 @@ public class ExactFilmTest {
 		return longest;
 	}
 
-	// By picture, where the middle of the bar is, of 1 across.
-	private List<Double> bars(String name, File film) throws IOException {
-		var all = new ArrayList<Double>();
+	// By the time of each picture, in microseconds, where the middle of the
+	// bar is, of 1 across.
+	private TreeMap<Long, Double> bars(String name, File film) throws IOException {
+		var all = new TreeMap<Long, Double>();
 		decode(film, "video/", (codec, index, info) -> {
 			Image image = codec.getOutputImage(index);
 			var plane = image.getPlanes()[0];
@@ -543,20 +545,24 @@ public class ExactFilmTest {
 					++count;
 				}
 			}
-			all.add(count == 0 ? -1 : (sum + .5 * count) / count / width);
+			all.put(info.presentationTimeUs,
+					count == 0 ? -1 : (sum + .5 * count) / count / width);
 			image.close();
 		});
 		int steps = 0;
-		for (int i = 1; i < all.size(); ++i) {
-			steps += Math.abs(all.get(i) - all.get(i - 1)) > .002 ? 1 : 0;
+		double before = -1;
+		for (double bar : all.values()) {
+			steps += Math.abs(bar - before) > .002 ? 1 : 0;
+			before = bar;
 		}
 		say(name + " pictures " + all.size() + ", the bar moved in " + steps +
 				": " + all);
 		return all;
 	}
 
-	// One stroke, filmed from the screen and drawn again from what was
-	// played: there the bar is where the finger was at each picture's time.
+	// One stroke, filmed from the screen and drawn from what was played: in
+	// that the bar is where the finger was at each picture's time, also
+	// between two pictures one saw.
 	@Test
 	public void aStrokeOverAHeavyShader() throws Exception {
 		int millis = 3000;
@@ -587,11 +593,16 @@ public class ExactFilmTest {
 				listener -> view.startPlayedFilm("stroke-played", FPS,
 						listener)), "stroke-played"));
 		say("longest between two events ms " + longest);
-		double step = .8 * 1000 / FPS / millis;
 		var from = new ArrayList<Double>();
-		for (int i = 0; i < bars.size(); ++i) {
-			if (bars.get(i) > .12 && bars.get(i) < .88) {
-				from.add(bars.get(i) - i * step);
+		long last = 0;
+		for (var picture : bars.entrySet()) {
+			// None is missing between two.
+			assertTrue("" + picture.getKey(),
+					picture.getKey() - last < 1500000 / FPS);
+			last = picture.getKey();
+			double bar = picture.getValue();
+			if (bar > .12 && bar < .88) {
+				from.add(bar - .8 * last / 1000 / millis);
 			}
 		}
 		// Without the 2 % at both ends, and a picture or two.
@@ -610,7 +621,8 @@ public class ExactFilmTest {
 		stroke(1500);
 		var film = kept(exact("bound", -1, listener ->
 				view.startPlayedFilm("bound", FPS, listener)), "bound");
-		assertEquals(FPS, bars("bound", film).size());
+		long last = bars("bound", film).lastKey();
+		assertTrue("" + last, last > 500000 && last <= 1000000);
 		play(1);
 		stroke(1000);
 		var ended = exact("given-up", 5, listener ->
