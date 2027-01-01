@@ -526,6 +526,8 @@
 		<item quantity="many">%d исчезнут</item>
 		<item quantity="other">%d исчезнет</item>
 	</plurals>
+	<string name="zip_wallpaper">Обновить и обои</string>
+	<string name="zip_updated_wallpaper">%1$s и обои: обновлено</string>
 	<string name="zip_new_folder">В новую папку…</string>
 	<string name="nav_pop_up_menu">всплывающее меню</string>
 	<string name="nav_single_file">отдельный файл</string>
@@ -1000,6 +1002,8 @@
 	<string name="passes_gpu_of">%1$s из %2$s мс</string>
 	<string name="passes_gpu_of_spoken">%1$s из %2$s миллисекунды</string>
 	<string name="passes_gpu_unavailable">недоступно на этом телефоне</string>
+	<string name="passes_memory_label">Память</string>
+	<string name="passes_memory_about">около %1$s</string>
 	<string name="passes_time">%1$s мс</string>
 	<string name="passes_time_spoken">%1$s миллисекунды на кадр</string>
 	<string name="passes_time_none">сейчас не рисуется</string>

@@ -508,6 +508,8 @@
 		<item quantity="one">%d fällt weg</item>
 		<item quantity="other">%d fallen weg</item>
 	</plurals>
+	<string name="zip_wallpaper">Hintergrundbild auch aktualisieren</string>
+	<string name="zip_updated_wallpaper">%1$s und Hintergrundbild aktualisiert</string>
 	<string name="zip_new_folder">Als neuer Ordner…</string>
 	<string name="nav_pop_up_menu">Kontextmenü</string>
 	<string name="nav_single_file">einzelne Datei</string>
@@ -948,6 +950,8 @@
 	<string name="passes_gpu_of">%1$s von %2$s ms</string>
 	<string name="passes_gpu_of_spoken">%1$s von %2$s Millisekunden</string>
 	<string name="passes_gpu_unavailable">auf diesem Gerät nicht verfügbar</string>
+	<string name="passes_memory_label">Speicher</string>
+	<string name="passes_memory_about">etwa %1$s</string>
 	<string name="passes_time">%1$s ms</string>
 	<string name="passes_time_spoken">%1$s Millisekunden pro Frame</string>
 	<string name="passes_time_none">wird gerade nicht gezeichnet</string>

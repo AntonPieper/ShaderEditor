@@ -118,7 +118,7 @@ public class ZipUpdateResumedTest {
 		cut();
 		ReflectionHelpers.setStaticField(Projects.class, "swept", false);
 		String[] stays = {null};
-		projects.sweepUnzips(why -> stays[0] = why.english());
+		projects.sweepUnzips(BuiltinNames.ALL, why -> stays[0] = why.english());
 		awaitQueue();
 		assertNull(stays[0]);
 		assertFalse(new File(updates, "1-0").exists());
@@ -166,7 +166,7 @@ public class ZipUpdateResumedTest {
 		projects.find(zip, BuiltinNames.ALL, is -> found[0] = is);
 		until("it is found", () -> found[0] != null);
 		Projects.Updated[] updated = {null};
-		projects.update(zip, found[0], BuiltinNames.ALL,
+		projects.update(zip, found[0], false, BuiltinNames.ALL,
 				is -> updated[0] = is);
 		until("it is written", () -> updated[0] != null);
 		assertNull(updated[0].why());

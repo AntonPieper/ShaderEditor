@@ -25,8 +25,9 @@ import de.markusfisch.android.shadereditor.project.LibraryUpdate.State;
  * From the moment its plan is there the update goes on, whoever was cut off
  * where ({@link #resume}), and the plan goes last. Where the storage refuses
  * a file, all is put back by the same way. What is there and is neither as it
- * was nor as it is to be is somebody's and stays. On the projects' queue, each
- * call as one task.
+ * was nor as it is to be is somebody's and stays. Where asked to ({@link
+ * #renew}), the wallpaper's copies of it follow last. On the projects' queue,
+ * each call as one task.
  */
 final class ZipWriting {
 	/** Null for a session that is no more. */
@@ -34,6 +35,25 @@ final class ZipWriting {
 		ProjectStore files(String key);
 
 		PictureStore store(String key);
+	}
+
+	/** The wallpaper's copies of files of the library. */
+	interface Wallpapers {
+		WallpaperSnapshots of(Copies.On on);
+
+		/** Install file as it is stored; returns why not, or null. */
+		Said install(Copies.On on, ProjectPath file);
+
+		/** Another copy is installed on on. */
+		void changed(Copies.On on);
+
+		/** What an earlier process began is done, but for a copy: why not. */
+		void stays(Said why);
+	}
+
+	// A copy to be renewed, by the names of WallpaperSnapshots: the one that
+	// was there, and the one made of it, null before.
+	record Renewed(Copies.On on, String was, String now) {
 	}
 
 	// The revisions, null for no file.
@@ -51,6 +71,10 @@ final class ZipWriting {
 	private final String key;
 	private ProjectPath folder;
 	private final List<One> files = new ArrayList<>();
+	final List<Renewed> renewed = new ArrayList<>();
+	private Wallpapers wallpapers;
+	// Why a copy of the wallpaper stayed as it was at the last way, or null.
+	Said notRenewed;
 	// What was chosen, and what is then, see ChosenValues.held.
 	private String had = "";
 	private String has = "";
@@ -164,16 +188,29 @@ final class ZipWriting {
 		}
 	}
 
+	/** Have the wallpaper's copies come along, which are of its files. */
+	void renew(Wallpapers in, Copies copies) {
+		wallpapers = in;
+		for (Copies.On on : List.of(Copies.On.HOME, Copies.On.LOCK)) {
+			String is = installed(in.of(on).current());
+			if (is != null && (on == Copies.On.HOME ? copies.home()
+					: copies.lock()) != null) {
+				renewed.add(new Renewed(on, is, null));
+			}
+		}
+	}
+
 	/** Write it. Returns why not, and then all is as it was. */
 	Said write(ProjectStore stored, PictureStore store) {
 		return run(stored, store, false);
 	}
 
 	/**
-	 * Take it back, once it was written: files, values and record are as they
-	 * were. Not where one of the files was changed since, as that would be
-	 * lost; what else is in the folder stays, and so does a value chosen
-	 * since. Returns why not, and then nothing is changed.
+	 * Take it back, once it was written: files, values, record and wallpaper
+	 * are as they were, but for a wallpaper that was set since. Not where one
+	 * of the files was changed since, as that would be lost; what else is in
+	 * the folder stays, and so does a value chosen since. Returns why not, and
+	 * then nothing is changed.
 	 */
 	Said undo(ProjectStore stored, PictureStore store) {
 		Said no = store.enter();
@@ -185,6 +222,7 @@ final class ZipWriting {
 				return Said.of(Said.Kind.CHANGED_AFTER, one.path.toString());
 			}
 		}
+		notRenewed = null;
 		return run(stored, store, true);
 	}
 
@@ -208,7 +246,7 @@ final class ZipWriting {
 	 * End what a process left in dir, which goes once it is done. Returns why
 	 * it cannot be done now, or null.
 	 */
-	static Said resume(File dir, Stores stores) {
+	static Said resume(File dir, Stores stores, Wallpapers wallpapers) {
 		ZipWriting writing = new ZipWriting(dir, "", null);
 		try {
 			byte[] plan = StateFile.read(new File(dir, PLAN));
@@ -224,6 +262,11 @@ final class ZipWriting {
 					writing.files.add(new One(ProjectPath.of(in.readUTF()),
 							revision(in), revision(in)));
 				}
+				writing.wallpapers = wallpapers;
+				for (int i = in.readInt(); i > 0; --i) {
+					writing.renewed.add(new Renewed(Copies.On.valueOf(
+							in.readUTF()), in.readUTF(), revision(in)));
+				}
 				ProjectStore stored = stores.files(writing.key);
 				PictureStore store = stores.store(writing.key);
 				if (stored != null && store != null) {
@@ -235,6 +278,8 @@ final class ZipWriting {
 					}
 					if (why != null) {
 						return why;
+					} else if (writing.notRenewed != null) {
+						wallpapers.stays(writing.notRenewed);
 					}
 				}
 			}
@@ -303,9 +348,14 @@ final class ZipWriting {
 				}
 			}
 			ZipRecord record = ZipRecord.read(record(back));
-			return why != null || record != null &&
-					record.in(folder).keep(store.folder())
-					? why : full().said();
+			if (why == null && (record == null ||
+					!record.in(folder).keep(store.folder()))) {
+				why = full().said();
+			}
+			if (why == null) {
+				renew(back);
+			}
+			return why;
 		} catch (IOException e) {
 			return StoreProblem.said(e);
 		} catch (RuntimeException e) {
@@ -313,6 +363,44 @@ final class ZipWriting {
 		} catch (OutOfMemoryError e) {
 			return ProjectFiles.NO_MEMORY;
 		}
+	}
+
+	// The wallpaper, which changes in one step of its own. One that was set
+	// since is neither the old nor the new; one that cannot be made stays as it
+	// is, and the files are written all the same.
+	private void renew(boolean back) {
+		for (int i = 0; i < renewed.size(); ++i) {
+			Renewed one = renewed.get(i);
+			WallpaperSnapshots copies = wallpapers.of(one.on);
+			WallpaperSnapshots.Snapshot is = copies.current();
+			if (is == null && back && one.now != null) {
+				// The GPU refused the lock screen's.
+				if (!copies.putBack(one.was)) {
+					continue;
+				}
+			} else if (is == null ||
+					!installed(is).equals(back ? one.now : one.was)) {
+				continue;
+			} else if (!back) {
+				Said no = wallpapers.install(one.on, is.origin());
+				if (no != null) {
+					notRenewed = no;
+					continue;
+				}
+				renewed.set(i, new Renewed(one.on, one.was,
+						installed(copies.current())));
+			} else if (!copies.reject(is)) {
+				if (one.now.equals(installed(copies.current()))) {
+					notRenewed = Said.of(Said.Kind.SNAPSHOT_NOT_PUBLISHED);
+				}
+				continue;
+			}
+			wallpapers.changed(one.on);
+		}
+	}
+
+	private static String installed(WallpaperSnapshots.Snapshot copy) {
+		return copy != null ? copy.folder().getName() : null;
 	}
 
 	private Said put(ProjectStore stored, int i, boolean back, boolean again)
@@ -397,6 +485,12 @@ final class ZipWriting {
 			for (One one : files) {
 				out.writeUTF(one.path.toString());
 				out.writeUTF(one.was != null ? one.was : "");
+				out.writeUTF(one.now != null ? one.now : "");
+			}
+			out.writeInt(renewed.size());
+			for (Renewed one : renewed) {
+				out.writeUTF(one.on.name());
+				out.writeUTF(one.was);
 				out.writeUTF(one.now != null ? one.now : "");
 			}
 		});

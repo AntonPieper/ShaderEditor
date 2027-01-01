@@ -138,8 +138,9 @@ public final class ShaderEngine {
 
 		// Called on the GL thread right after onPictures(), at most once
 		// a second, and after every frame drawn while paused: facts of
-		// every row of passes(), in their order.
-		default void onFacts(@NonNull List<PassFacts> facts) {
+		// every row of passes(), in their order, and what they take.
+		default void onFacts(@NonNull List<PassFacts> facts,
+				@NonNull PassMemory memory) {
 		}
 
 		// Called on the GL thread at most once a second, and for a frame
@@ -2745,7 +2746,8 @@ public final class ShaderEngine {
 				now - lastFacts >= FACT_INTERVAL_NS) {
 			lastFacts = now;
 			watching.facts(watcher, inspector.facts(build.running(), now,
-					formats.glesVersion() >= 3, shown, shownLocation));
+					formats.glesVersion() >= 3, shown, shownLocation),
+					build.memory());
 		}
 		if (!fresh && !first && now - lastTimes < FACT_INTERVAL_NS) {
 			return timer.isAvailable()

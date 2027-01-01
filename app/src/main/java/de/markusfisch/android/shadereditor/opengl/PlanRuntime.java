@@ -73,6 +73,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private final List<ProjectDiagnostic> late = new ArrayList<>();
 	private final Map<PlanBindings.Texture, GlTexture> textures =
 			new HashMap<>();
+	private final Map<PlanBindings.Texture, Long> imageBytes =
+			new HashMap<>();
 	private final TextureHandOver<DecodedImages> decoded =
 			new TextureHandOver<>();
 	// What the pass drawing reads: of itself what its target says, of
@@ -1242,6 +1244,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 				errors.add(locate(key.image(), Said.of(Said.Kind.NAMED,
 						key.image().toString(), GlDevice.said(message))));
 			}
+			imageBytes.put(key, PassMemory.bytes(texture.getWidth(),
+					texture.getHeight(), needsMipmaps(key) ? Integer.SIZE : 1,
+					key.cubemap() ? 4 * CubemapStrip.FACES
+							: image.whole() > 0 ? image.whole() : 4));
 		}
 	}
 
@@ -1889,6 +1895,32 @@ final class PlanRuntime implements ShaderSwap.Build {
 			sum += Math.max(0, cost);
 		}
 		return new PassTimes(true, costs, sum);
+	}
+
+	// GL thread. What the textures take. They are apart while somebody looks
+	// at the passes, so that the turns are taken here once more.
+	@NonNull
+	PassMemory memory() {
+		var files = new HashMap<ProjectPath, Long>();
+		long sum = 0;
+		var turns = new TurnTextures();
+		for (int pass = 0; pass < targets.length; ++pass) {
+			if (targets[pass] != null) {
+				files.put(fileOf(pass), targets[pass].bytes(
+						new TurnTextures()));
+				turns.next(pass, until[pass]);
+				sum += targets[pass].bytes(until[pass] != null ? turns
+						: new TurnTextures());
+			}
+		}
+		for (var image : imageBytes.entrySet()) {
+			// One may be read as a picture and as a cube.
+			Long other = files.get(image.getKey().image());
+			files.put(image.getKey().image(), image.getValue() +
+					(other != null ? other : 0));
+			sum += image.getValue();
+		}
+		return new PassMemory(files, sum);
 	}
 
 	// GL thread, before the texture of the running pass is read. A frame

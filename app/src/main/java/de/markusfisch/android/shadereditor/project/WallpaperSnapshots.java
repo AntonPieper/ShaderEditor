@@ -195,16 +195,22 @@ public final class WallpaperSnapshots {
 	/**
 	 * Follows the renames and deletions of the library's files like its
 	 * settings: the origin of the installed snapshot is the file's path now,
-	 * or none when the file was deleted. Nothing else in the manifest
+	 * or none when the file was deleted, also of the one before, which may be
+	 * installed again. Nothing else in the manifest
 	 * changes, so the wallpaper is not loaded again.
 	 */
 	static PictureStore.Follower follower(File root) {
 		return new PictureStore.Follower() {
 			@Override
 			public boolean follow(Journal.Move move) {
+				return follow(new File(root, CURRENT), move) &&
+						follow(new File(root, PREVIOUS), move);
+			}
+
+			private boolean follow(File manifest, Journal.Move move) {
 				String[] lines;
 				try {
-					lines = lines(root);
+					lines = lines(manifest);
 				} catch (java.io.IOException e) {
 					// It is there and cannot be read: not followed.
 					return false;
@@ -212,26 +218,17 @@ public final class WallpaperSnapshots {
 				ProjectPath origin = origin(lines);
 				return lines == null || origin == null
 						|| !move.touches(origin)
-						|| write(root, lines, move.moved(origin));
+						|| write(manifest, lines, move.moved(origin));
 			}
 		};
 	}
 
 	// The manifest's lines, or null when there is none; throws when it is
 	// there and cannot be read.
-	private static String[] lines(File root) throws java.io.IOException {
-		byte[] bytes = StateFile.read(new File(root, CURRENT));
+	private static String[] lines(File manifest) throws java.io.IOException {
+		byte[] bytes = StateFile.read(manifest);
 		return bytes == null ? null
 				: new String(bytes, StandardCharsets.UTF_8).split("\n", -1);
-	}
-
-	// An unreadable one is taken as none.
-	private static String[] linesOrNull(File root) {
-		try {
-			return lines(root);
-		} catch (java.io.IOException e) {
-			return null;
-		}
 	}
 
 	private static ProjectPath origin(String[] lines) {
@@ -242,10 +239,10 @@ public final class WallpaperSnapshots {
 		return origin != null && origin.isSuccess() ? origin.value() : null;
 	}
 
-	private static boolean write(File root, String[] lines,
+	private static boolean write(File manifest, String[] lines,
 			ProjectPath origin) {
 		lines[3] = origin != null ? origin.toString() : "";
-		return StateFile.replace(new File(root, CURRENT),
+		return StateFile.replace(manifest,
 				String.join("\n", lines).getBytes(StandardCharsets.UTF_8));
 	}
 
@@ -440,22 +437,57 @@ public final class WallpaperSnapshots {
 		}
 	}
 
+	/**
+	 * Where the one installed last was refused and nothing is installed
+	 * since, install the one before it again if that is was, the name of its
+	 * folder. Returns whether it is.
+	 */
+	boolean putBack(String was) {
+		synchronized (PUBLISHING) {
+			File previous = new File(root, PREVIOUS);
+			byte[] bytes = readOrNull(previous);
+			if (new File(root, CURRENT).exists() || bytes == null ||
+					!new File(root, was).isDirectory() ||
+					!new String(bytes, StandardCharsets.UTF_8).split("\n",
+							-1)[0].equals(was) ||
+					!StateFile.replace(new File(root, CURRENT), bytes)) {
+				return false;
+			}
+			previous.delete();
+			return true;
+		}
+	}
+
 	// The wallpaper shows the database shader again. The files of the one
 	// installed stay for who reads them, until the next install. Returns why
 	// it is still installed, or null.
 	public Said uninstall() {
+		synchronized (PUBLISHING) {
+			Said why = remove();
+			if (why == null) {
+				// Nobody is to bring back what the user took off.
+				new File(root, PREVIOUS).delete();
+			}
+			return why;
+		}
+	}
+
+	private Said remove() {
 		File current = new File(root, CURRENT);
 		return !current.exists() || current.delete()
 				? null
 				: Said.of(Said.Kind.SNAPSHOT_NOT_REMOVED);
 	}
 
-	/** As uninstall(), of failed only: false where another is installed. */
+	/**
+	 * As uninstall(), of failed only, which the GPU refused: false where
+	 * another is installed. The one before can be {@link #putBack put back}.
+	 */
 	public boolean uninstall(Snapshot failed) {
 		synchronized (PUBLISHING) {
 			Snapshot now = current();
 			return now != null && now.folder().equals(failed.folder()) &&
-					uninstall() == null;
+					remove() == null;
 		}
 	}
 

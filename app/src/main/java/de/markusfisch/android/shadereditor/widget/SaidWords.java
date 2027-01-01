@@ -87,6 +87,7 @@ public final class SaidWords {
 			case SNAPSHOT_NOT_MADE -> R.string.said_snapshot_not_made;
 			case SNAPSHOT_NOT_COPIED -> R.string.said_snapshot_not_copied;
 			case SNAPSHOT_NOT_PUBLISHED -> R.string.said_snapshot_not_published;
+			case WALLPAPER_NOT_SET -> R.string.cannot_install_wallpaper;
 			case SNAPSHOT_NOT_REMOVED -> R.string.said_snapshot_not_removed;
 			case AS_VALUES -> R.string.said_as_values;
 			case AS_WORD -> R.string.said_as_word;

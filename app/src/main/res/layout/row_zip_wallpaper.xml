@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The wallpaper is of the shader that is updated. Its box and words stand
+	under the icons and words of the other rows. -->
+<com.google.android.material.checkbox.MaterialCheckBox
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:layout_marginStart="-4dp"
+	android:minHeight="48dp"
+	android:paddingStart="12dp"
+	android:paddingEnd="0dp"
+	android:text="@string/zip_wallpaper"
+	android:textAppearance="?attr/textAppearanceBodyMedium"
+	android:textColor="?attr/colorOnSurface" />
