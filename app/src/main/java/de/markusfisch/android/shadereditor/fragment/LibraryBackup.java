@@ -541,6 +541,10 @@ public final class LibraryBackup {
 					database.shader.getShaderRows()) {
 				unmoved += note.wasMoved(row.id()) ? 0 : 1;
 			}
+			for (DataRecords.TextureRow row :
+					database.texture.getTextureRows()) {
+				unmoved += note.hasTexture(row.id()) ? 0 : 1;
+			}
 			return new Exported(written, id != null
 					? sessions.unsaved(id).size()
 					: 0, unmoved);

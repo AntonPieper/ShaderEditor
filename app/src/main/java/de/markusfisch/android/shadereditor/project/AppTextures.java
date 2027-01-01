@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.database.DataRecords.TextureInfo;
+import de.markusfisch.android.shadereditor.database.DataRecords.TextureRow;
 import de.markusfisch.android.shadereditor.database.dao.TextureDao;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
@@ -65,14 +66,17 @@ public final class AppTextures {
 
 	/**
 	 * As {@link #bring(LegacyShaderConverter.Result, ProjectFiles,
-	 * ProjectStore, ProjectPath)} for statement, the text of Add
+	 * ProjectStore, ProjectPath, TextureDao, MoveNote)} for statement, the text of Add
 	 * uniform; it is returned as it is when it reads no texture of the
 	 * app, except that one of the pass itself says so. Reads the database: use it off the main thread.
+	 *
+	 * @param note where target is the library: no start makes the copy again
 	 */
 	@NonNull
 	public static Brought bring(@NonNull TextureDao textures,
 			@NonNull String statement, @NonNull Set<String> reserved,
-			@NonNull ProjectStore target, @NonNull ProjectPath edited) {
+			@NonNull ProjectStore target, @NonNull ProjectPath edited,
+			@Nullable MoveNote note) {
 		if (statement.startsWith(BACKBUFFER) &&
 				!statement.contains("p:")) {
 			String options = LegacySamplerSettings.BACKBUFFER.parse(
@@ -85,7 +89,8 @@ public final class AppTextures {
 				statement, ProjectLimits.DEFAULT, reserved);
 		return files.conversion().textures().isEmpty()
 				? new Brought(statement, null, null)
-				: bring(files.conversion(), files, target, edited);
+				: bring(files.conversion(), files, target, edited,
+						textures, note);
 	}
 
 	/**
@@ -95,10 +100,11 @@ public final class AppTextures {
 	 * @param edited     the file the statement is for
 	 */
 	@NonNull
-	public static Brought bring(
+	static Brought bring(
 			@NonNull LegacyShaderConverter.Result conversion,
 			@NonNull ProjectFiles source, @NonNull ProjectStore target,
-			@NonNull ProjectPath edited) {
+			@NonNull ProjectPath edited, @Nullable TextureDao textures,
+			@Nullable MoveNote note) {
 		String text = conversion.shader();
 		for (TextureFile file : conversion.textures()) {
 			ProjectFiles.Read read = source.read(file.path());
@@ -113,6 +119,9 @@ public final class AppTextures {
 			if (placed.path() == null) {
 				return new Brought(null, file.name(), placed.problem());
 			}
+			if (note != null) {
+				note(note, textures, file, placed.path(), picture.bytes());
+			}
 			text = text.replace("\"" + file.path() + "\"", "\"" +
 					InsertTexture.relative(edited.toString(),
 							placed.path().toString()) + "\"");
@@ -120,6 +129,19 @@ public final class AppTextures {
 		// The options are in the directive: the old comment is not kept.
 		return new Brought(text.replaceAll(";[ \\t]*///.*", ";"), null,
 				null);
+	}
+
+	// As the move does. What cannot be noted costs a second copy at most.
+	private static void note(MoveNote note, TextureDao textures,
+			TextureFile file, ProjectPath path, byte[] bytes) {
+		for (TextureRow row : textures.getTextureRows()) {
+			if (row.name().equals(file.name()) &&
+					row.cubeMap() == file.cubemap() &&
+					!path.equals(note.texture(row.id())) &&
+					note.noteFile(ProjectFiles.revision(bytes), path)) {
+				note.noteTexture(row.id(), path);
+			}
+		}
 	}
 
 	/**
@@ -166,18 +188,26 @@ public final class AppTextures {
 	 * was renamed or deleted is none, and its texture is listed again.
 	 * Reads files: off the main thread.
 	 *
+	 * @param note  in the library, which file a texture became: renamed
+	 *              or painted over, it is its copy still; null elsewhere
 	 * @param bytes the image of a texture as stored, by its id
 	 */
 	@NonNull
 	public static List<TextureInfo> uncopied(
 			@NonNull List<TextureInfo> textures,
 			@NonNull List<ProjectPath> pictures,
-			@NonNull ProjectFiles files, @NonNull Images bytes) {
+			@NonNull ProjectFiles files, @Nullable MoveNote note,
+			@NonNull Images bytes) {
 		List<TextureInfo> left = new ArrayList<>();
 		for (TextureInfo texture : textures) {
+			ProjectPath moved = note != null
+					? note.texture(texture.id()) : null;
 			boolean copied = false;
 			byte[] stored = null;
 			for (ProjectPath picture : pictures) {
+				if (copied || (copied = picture.equals(moved))) {
+					break;
+				}
 				String name = picture.getFileName();
 				int dot = name.lastIndexOf('.');
 				if (!texture.name().equals(dot > 0
@@ -189,9 +219,6 @@ public final class AppTextures {
 				copied = stored != null && files.read(picture) instanceof
 						Content content &&
 						Arrays.equals(content.bytes(), stored);
-				if (copied) {
-					break;
-				}
 			}
 			if (!copied) {
 				left.add(texture);

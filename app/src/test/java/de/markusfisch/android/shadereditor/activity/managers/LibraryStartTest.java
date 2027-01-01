@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.LibraryMove;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 
 public class LibraryStartTest {
 	// Where nothing is moved, every shader of the database is a row,
@@ -33,6 +34,17 @@ public class LibraryStartTest {
 						converted.add(id);
 						return null;
 					}
+
+					@Override
+					public List<LibraryMove.Texture> textures() {
+						throw new AssertionError();
+					}
+
+					@Override
+					public ProjectFiles.Read read(
+							LibraryMove.Texture texture) {
+						throw new AssertionError();
+					}
 				});
 		assertEquals(List.of(
 				new LibraryMove.Failed(3, "Waves", null),
@@ -54,6 +66,16 @@ public class LibraryStartTest {
 			@Override
 			public LibraryMove.Converted convert(long id) {
 				return null;
+			}
+
+			@Override
+			public List<LibraryMove.Texture> textures() {
+				throw new AssertionError();
+			}
+
+			@Override
+			public ProjectFiles.Read read(LibraryMove.Texture texture) {
+				throw new AssertionError();
 			}
 		}).isEmpty());
 	}

@@ -708,7 +708,7 @@
 	<string name="import_library_summary">添加 zip 文件或旧数据库备份中的着色器</string>
 	<string name="library_no_chooser">此设备上没有可选择保存位置的应用。</string>
 	<string name="library_exported">已导出文件：%1$d。</string>
-	<string name="library_exported_unmoved">仍在数据库中、不在此文件中的着色器：%1$d。</string>
+	<string name="library_exported_unmoved">仍在数据库中、不在此文件中的着色器和纹理：%1$d。</string>
 	<string name="library_exported_unsaved">有未保存更改、按上次保存内容导出的文件：%1$d。</string>
 	<string name="library_hidden_left_out">未包含的隐藏文件：%1$d。</string>
 	<string name="library_not_exported">库未导出：%1$s</string>
