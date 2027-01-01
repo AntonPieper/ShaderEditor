@@ -427,6 +427,11 @@ public final class ShaderTree {
 		return unset;
 	}
 
+	/** Those declared without a value (UnsetGlobals.plain); at: behind the name. */
+	public List<Unset> plainVariables() {
+		return UnsetGlobals.plain(pieces, starts);
+	}
+
 	/**
 	 * Where the first ERROR or MISSING node stands: the first token an
 	 * ERROR skips, or the empty range behind the token before a MISSING

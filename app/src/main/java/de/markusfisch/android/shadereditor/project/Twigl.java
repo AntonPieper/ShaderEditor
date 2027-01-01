@@ -1,11 +1,12 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
@@ -13,8 +14,8 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree.Meaning.Kind;
 
 /**
  * A shader in the short form of twigl.app (its modes geeker and geekest,
- * also with two outputs), converted: the author's code untouched, above it
- * only what it uses. twigl's names are ordinary variables that main fills,
+ * also with two outputs), converted: above the author's code only what it
+ * uses, and in it the 0 WebGL gives variables without a value. twigl's names are ordinary variables that main fills,
  * as a name of the author's own may hide one.
  *
  * @param text  the converted file
@@ -31,10 +32,12 @@ public record Twigl(String text, int code, int line, boolean sound) {
 	private static final Pattern OTHER = Pattern.compile("\\b(?:uniform|" +
 			"precision|mainImage|varying)\\b|#\\s*(?:version|include|pragma)\\b");
 	private static final Pattern OLD = Pattern.compile("\\bgl_FragColor\\b");
-	private static final Pattern WORD = Pattern.compile("[A-Za-z_]\\w*");
+	// The hashtag that ends a copied post.
+	private static final Pattern TAG = Pattern.compile(
+			"(?m)^[ \\t]*#(?=[^\\x00-\\x7F])[^\\n]*\\s*\\z");
 	private static final String AUTHORS = "twiglMain";
 
-	// The app's uniform, and the variable it fills.
+	// What declares each, and what main fills it with.
 	private static final Map<String, String[]> INPUTS = new LinkedHashMap<>();
 	// What geekest declares besides, by name.
 	private static final Map<String, String> HELPERS = new LinkedHashMap<>();
@@ -44,12 +47,11 @@ public record Twigl(String text, int code, int line, boolean sound) {
 	private static final Set<String> NAMES = new HashSet<>(UNIFORMS);
 
 	static {
-		INPUTS.put("r", new String[]{"vec2 resolution", "vec2", "resolution"});
-		INPUTS.put("m", new String[]{"vec2 mouse", "vec2", "mouse"});
-		INPUTS.put("t", new String[]{"float time", "float", "time"});
+		INPUTS.put("r", new String[]{"vec2 resolution;\nvec2", "resolution"});
+		INPUTS.put("m", new String[]{"vec2 mouse;\nvec2", "mouse"});
+		INPUTS.put("t", new String[]{"float time;\nfloat", "time"});
 		// twigl counts from 1.
-		INPUTS.put("f", new String[]{"highp int frame", "float",
-				"float(frame + 1)"});
+		INPUTS.put("f", new String[]{"highp int frame;\nfloat", "float(frame + 1)"});
 		HELPERS.put("FC", "#define FC gl_FragCoord\n");
 		HELPERS.put("PI", "const float PI = 3.141592653589793;\n");
 		HELPERS.put("PI2", "const float PI2 = 6.283185307179586;\n");
@@ -59,9 +61,8 @@ public record Twigl(String text, int code, int line, boolean sound) {
 					return v * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), s);
 				}
 				""");
-		HELPERS.put("rotate2D", """
-				mat2 rotate2D(float r) { return mat2(cos(r), sin(r), -sin(r), cos(r)); }
-				""");
+		HELPERS.put("rotate2D", "mat2 rotate2D(float r) { " +
+				"return mat2(cos(r), sin(r), -sin(r), cos(r)); }\n");
 		HELPERS.put("rotate3D", """
 				mat3 rotate3D(float angle, vec3 axis) {
 					float c = cos(angle);
@@ -137,8 +138,7 @@ public record Twigl(String text, int code, int line, boolean sound) {
 							i.x + vec4(i1.x, i2.x, i3.x, 1.0));
 					vec3 m = max(0.6 - vec3(dot(x0, x0), dot(x1, x1), dot(x2, x2)), 0.0);
 					vec2 n = max(0.6 - vec2(dot(x3, x3), dot(x4, x4)), 0.0);
-					m = m * m;
-					n = n * n;
+					m = m * m, n = n * n;
 					return 49.0 * (dot(m * m, vec3(dot(grad4(j), x0), dot(grad4(k.x), x1), dot(grad4(k.y), x2))) +
 							dot(n * n, vec2(dot(grad4(k.z), x3), dot(grad4(k.w), x4))));
 				}
@@ -156,40 +156,61 @@ public record Twigl(String text, int code, int line, boolean sound) {
 		if (src.length() > LONGEST || OTHER.matcher(src).find()) {
 			return null;
 		}
+		src = TAG.matcher(src).replaceFirst("//$0");
 		boolean old = OLD.matcher(src).find();
 		ShaderTree tree = ShaderTree.readIn(src, old ? 100 : 300);
 		boolean main = tree.definesMain();
 		if (!main && !tree.isBroken()) {
-			// Declarations alone, as of an include.
-			return null;
+			return null; // Declarations alone, as of an include.
 		}
 		String open = main ? "" : "void main() {\n";
-		if (!main) {
-			tree = ShaderTree.readIn(open + src + "\n}\n", old ? 100 : 300);
-		}
+		String close = main ? "" : "\n}\n";
+		tree = main ? tree : ShaderTree.readIn(open + src + close, old ? 100 : 300);
 		Set<String> used = new HashSet<>();
 		int first = Integer.MAX_VALUE;
 		for (ShaderTree.Reference at : tree.references(NAMES)) {
 			ShaderTree.Meaning meaning = at.meaning();
 			int start = at.start() - open.length();
 			String name = src.substring(start, at.end() - open.length());
-			if (meaning != null && meaning.kind() == Kind.NOT_DECLARED) {
+			boolean none = meaning != null && meaning.kind() == Kind.NOT_DECLARED;
+			if (none && !meaning.guess()) {
 				used.add(name);
 				first = Math.min(first, start);
-			} else if (meaning != null && meaning.global() &&
-					UNIFORMS.contains(name)) {
-				// The app's uniform of that name could not stand above it.
+			} else if (none || meaning != null && (UNIFORMS.contains(name)
+					? meaning.global() : HELPERS.containsKey(name) &&
+					at.start() == meaning.start() && src.substring(at.end() -
+					open.length()).trim().startsWith("("))) {
+				// The device may leave the name out; or the app's uniform of
+				// that name, or a helper, meets one of the author's.
 				return null;
 			}
 		}
-		boolean two = used.contains("o0") || used.contains("o1");
 		boolean one = used.contains("o");
-		if (old ? one || two || !used.contains("r") && !used.contains("t") &&
-				!used.contains("FC") : one == two) {
+		boolean two = used.contains("o0") || used.contains("o1");
+		// One name alone may be a variable somebody forgot to declare.
+		if (used.size() < 2 && !used.contains("FC") ||
+				(old ? one || two || !used.contains("r") &&
+						!used.contains("t") && !used.contains("FC")
+						: one == two)) {
 			return null;
 		}
+		// Nor may a global get its value from what main fills later. Read as
+		// ES 3.00, where no header of a for has to be a constant.
+		ShaderTree globals = ShaderTree.readIn(main ? src : "", 300);
+		for (String name : INPUTS.keySet()) {
+			if (used.contains(name) && globals.placeOf(name, Set.of()) ==
+					ShaderTree.Place.CONSTANT) {
+				return null;
+			}
+		}
+		StringBuilder code = new StringBuilder(src);
+		List<ShaderTree.Unset> plain = tree.plainVariables();
+		for (int i = plain.size(); i-- > 0; ) {
+			code.insert(plain.get(i).at() - open.length(),
+					"=" + plain.get(i).zero());
+		}
 		String head = head(used, old, two, main);
-		String text = head + src + (main ? "" : "\n}\n");
+		String text = head + code + close;
 		return runs(text) ? new Twigl(text, head.length(),
 				SourceText.lines(src.substring(0, first) + "|").size(),
 				used.contains("s")) : null;
@@ -201,14 +222,10 @@ public record Twigl(String text, int code, int line, boolean sound) {
 		if (tree.isBroken()) {
 			return false;
 		}
-		Set<String> words = new HashSet<>();
-		for (Matcher word = WORD.matcher(text); word.find(); ) {
-			words.add(word.group());
-		}
-		for (ShaderTree.Reference at : tree.references(words)) {
+		for (ShaderTree.Reference at : tree.references(new HashSet<>(
+				Arrays.asList(("main " + text).split("\\W+"))))) {
 			Kind kind = at.meaning() != null ? at.meaning().kind() : null;
-			if (kind == Kind.NOT_DECLARED || kind == Kind.NOT_READ ||
-					kind == Kind.DECLARED_TWICE) {
+			if (kind == Kind.NOT_DECLARED || kind == Kind.NOT_READ || kind == Kind.DECLARED_TWICE) {
 				return false;
 			}
 		}
@@ -225,10 +242,8 @@ public record Twigl(String text, int code, int line, boolean sound) {
 			String name = input.getKey();
 			String[] of = input.getValue();
 			if (used.contains(name)) {
-				sb.append("uniform ").append(of[0]).append(";\n")
-						.append(of[1]).append(' ').append(name).append(";\n");
-				fill.append('\t').append(name).append(" = ").append(of[2])
-						.append(";\n");
+				sb.append("uniform " + of[0] + " " + name + ";\n");
+				fill.append("\t" + name + " = " + of[1] + ";\n");
 			}
 		}
 		if (used.contains("s")) {
@@ -239,24 +254,18 @@ public record Twigl(String text, int code, int line, boolean sound) {
 		for (String name : two ? List.of("b0", "b1") : List.of("b")) {
 			if (used.contains(name)) {
 				past = true;
-				sb.append("#pragma se input self frame=previous ")
-						.append(two ? "output=o" + name.charAt(1) + " " : "")
-						.append("filter=linear\nuniform highp sampler2D ")
-						.append(name).append(";\n");
+				sb.append("#pragma se input self frame=previous " +
+						(two ? "output=o" + name.charAt(1) + " " : "") +
+						"filter=linear\nuniform highp sampler2D " + name + ";\n");
 			}
 		}
 		// twigl keeps the frame before in floats.
 		String format = past ? "#pragma se output format=rgba16f\n" : "";
-		if (old) {
-			sb.append(format);
-			fill.append("\tgl_FragColor = vec4(0.0);\n");
-		} else {
-			for (String name : two ? List.of("o0", "o1") : List.of("o")) {
-				sb.append(format).append(two ? "layout(location = " +
-						name.charAt(1) + ") " : "").append("out vec4 ")
-						.append(name).append(";\n");
-				fill.append('\t').append(name).append(" = vec4(0.0);\n");
-			}
+		for (String name : old ? List.of("gl_FragColor")
+				: two ? List.of("o0", "o1") : List.of("o")) {
+			sb.append(format + (two ? "layout(location = " + name.charAt(1) +
+					") " : "") + (old ? "" : "out vec4 " + name + ";\n"));
+			fill.append("\t" + name + " = vec4(0.0);\n");
 		}
 		helpers(sb.append('\n'), used);
 		if (main) {
@@ -268,13 +277,12 @@ public record Twigl(String text, int code, int line, boolean sound) {
 	}
 
 	private static void helpers(StringBuilder sb, Set<String> used) {
-		if (used.contains("snoise2D") || used.contains("snoise3D") ||
-				used.contains("snoise4D")) {
+		if (!Collections.disjoint(used, List.of("snoise2D", "snoise3D", "snoise4D"))) {
 			sb.append("""
-					// Simplex noise by Ian McEwan, Ashima Arts.
+					// Simplex noise by Ian McEwan, Ashima Arts. Distributed under the MIT License.
 					// Copyright (C) 2011 Ashima Arts. All rights reserved.
-					// Distributed under the MIT License.
 					// https://github.com/ashima/webgl-noise
+					vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
 					""");
 			for (String type : List.of("float", "vec2", "vec3", "vec4")) {
 				sb.append("""
@@ -282,8 +290,6 @@ public record Twigl(String text, int code, int line, boolean sound) {
 						T permute(T x) { return mod289((x * 34.0 + 1.0) * x); }
 						""".replace("T ", type + " "));
 			}
-			sb.append("vec4 taylorInvSqrt(vec4 r) { " +
-					"return 1.79284291400159 - 0.85373472095314 * r; }\n");
 		}
 		for (Map.Entry<String, String> helper : HELPERS.entrySet()) {
 			if (used.contains(helper.getKey())) {

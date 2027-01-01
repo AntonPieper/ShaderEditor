@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 import android.content.ContentValues;
 import android.content.Context;
@@ -30,6 +31,7 @@ import java.util.TreeSet;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.database.DatabaseContract.TextureColumns;
+import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 
 // The textures of a real database, moved with no shader that reads them,
 // are the pictures a shader that reads them would have got.
@@ -72,6 +74,20 @@ public class DatabaseTexturesTest {
 					((ProjectFiles.Content) files.read(path)).bytes(),
 					Files.readAllBytes(new File(library.folder(),
 							path.toString()).toPath()));
+		}
+	}
+
+	// The app that has a database keeps twigl's form out: no row, no fix.
+	@Test
+	public void aShaderOfTheDatabaseIsNeverTwigls() {
+		String tweet = "void main(){gl_FragColor=texture2D(b," +
+				"gl_FragCoord.xy/r)*.9+t;}";
+		DatabaseProjectFiles files = DatabaseProjectFiles.convert(
+				database.texture, tweet, ProjectLimits.DEFAULT, Set.of());
+		for (ProjectDiagnostic told : Preparation.prepare(files,
+				LegacyShaderConverter.SHADER, ProjectLimits.DEFAULT,
+				BuiltinNames.ALL).diagnostics()) {
+			assertFalse(ProjectDiagnostic.TWIGL_FORMS.contains(told.message()));
 		}
 	}
 

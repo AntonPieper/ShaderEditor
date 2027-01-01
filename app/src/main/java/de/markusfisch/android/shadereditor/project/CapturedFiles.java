@@ -120,6 +120,11 @@ final class CapturedFiles implements ProjectFiles {
 		return read;
 	}
 
+	// Whether they are a shader of the database, as in a release.
+	boolean ofDatabase() {
+		return stored instanceof DatabaseProjectFiles;
+	}
+
 	@Override
 	public String noProject() {
 		return files.noProject();

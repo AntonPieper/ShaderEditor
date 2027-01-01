@@ -188,8 +188,8 @@ final class PassGraph {
 			ProjectLimits limits,
 			Builtins builtins) {
 		PassGraph graph = new PassGraph(files, entry, limits, builtins);
-		Twigl twigl = graph.entry.source != null && files.read(
-				graph.entry.file) instanceof ProjectFiles.Content content
+		Twigl twigl = graph.entry.source != null && !files.ofDatabase() &&
+				files.read(graph.entry.file) instanceof ProjectFiles.Content content
 				? Twigl.of(SourceText.decode(content.bytes())) : null;
 		if (graph.entry.source == null) {
 			graph.error(graph.entry.file, 0, about(graph.entry.problem));

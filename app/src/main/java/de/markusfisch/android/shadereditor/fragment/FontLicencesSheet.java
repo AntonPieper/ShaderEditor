@@ -25,8 +25,8 @@ import de.markusfisch.android.shadereditor.R;
 
 /**
  * The licence text of every bundled font, from assets/fonts/ (which is
- * licenses/fonts/ in the repository), under the font's name; and of the
- * libraries in assets/licences/, which only the debug build has.
+ * licenses/fonts/ in the repository), under the font's name; and those in
+ * assets/licences/: of twigl's helpers, and of the debug build's libraries.
  */
 public class FontLicencesSheet extends BottomSheetDialogFragment {
 	public static final String TAG = "FontLicencesSheet";

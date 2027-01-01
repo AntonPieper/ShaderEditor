@@ -108,6 +108,46 @@ final class UnsetGlobals {
 		return unset;
 	}
 
+	// The locals and globals of those types without a value, also in the
+	// first part of a for, not in its others nor in a parameter list. One
+	// out of a macro is left: its text may stand for more than that.
+	static List<ShaderTree.Unset> plain(Piece[] pieces, int[] starts) {
+		var plain = new ArrayList<ShaderTree.Unset>();
+		for (int k = 0; k < pieces.length; ++k) {
+			Piece piece = pieces[k];
+			CompiledTokens tokens = piece.tokens;
+			Names names = piece.names;
+			for (int s = 0, q = 0, depth = 0; s < names.size; ++s) {
+				int type = -2 - names.b[s];
+				int name = names.a[s];
+				if (names.step[s] != Names.VARIABLE || type < 0) {
+					continue;
+				}
+				for (; q < type; ++q) {
+					depth += tokens.symbol[q] == Words.LEFT_PAREN ? 1
+							: tokens.symbol[q] == Words.RIGHT_PAREN ? -1 : 0;
+				}
+				int to = type - 1;
+				while (isPrecision(symbol(tokens, to))) {
+					--to;
+				}
+				int before = Math.max(0, symbol(tokens, to));
+				int next = symbol(tokens, name + 1);
+				if (NUMBERS.contains(piece.spelling(type)) && tokens.via[name] < 0 &&
+						symbol(tokens, type + 1) != Words.LEFT_BRACKET &&
+						(next == Words.COMMA || next == Words.SEMICOLON) &&
+						(Words.cls(before, 300) & Words.QUALIFIER) == 0 &&
+						(depth == 0 || depth == 1 && before == Words.LEFT_PAREN &&
+								symbol(tokens, to - 1) == Words.FOR)) {
+					plain.add(new ShaderTree.Unset(piece.spelling(name),
+							zero(piece.spelling(type)), starts[k] +
+							piece.raw.end[tokens.raw[name]]));
+				}
+			}
+		}
+		return plain;
+	}
+
 	// For each piece, its tokens in functions that main never calls, as
 	// those of a library that is included but not used, or of an overload
 	// no call is sure to mean.

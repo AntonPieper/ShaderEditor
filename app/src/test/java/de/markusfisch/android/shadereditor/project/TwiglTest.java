@@ -46,6 +46,13 @@ public class TwiglTest {
 				"gl_FragColor=texture2D(b,p)*.9+vec4(.1*sin(t+p.x*9.));}");
 		FORMS.put("geeker-300", "void main(void) {\n\tfloat r_=r.x/r.y;\r\n" +
 				"\to=mix(texture(b,gl_FragCoord.xy/r),vec4(m,f,r_),.1);\n}\n");
+		FORMS.put("geekest-unset", "for(float i,d;i++<50.;" +
+				"o+=.02*hsv(d,.5,1.).xyzz)d+=i/r.x*FC.x*.01;");
+		FORMS.put("geeker-unset", "highp vec3 c;float a[2],k;\n" +
+				"float g(vec2 p,int n){bool z;ivec2 j;mat2 w;return p.x;}\n" +
+				"void main(){vec2 p,q=gl_FragCoord.xy/r;int n;" +
+				"gl_FragColor=vec4(c+g(p+q,n)*sin(t),1);}");
+		FORMS.put("geekest-tag", "o+=sin(t);\n #つぶやきGLSL\n");
 		FORMS.put("geeker-two", "void main(){o0=vec4(r.x);o1=vec4(t);}");
 	}
 
@@ -55,7 +62,12 @@ public class TwiglTest {
 			String src = form.getValue();
 			Twigl twigl = Twigl.of(src);
 			assertNotNull(form.getKey(), twigl);
-			assertTrue(twigl.text().startsWith(src, twigl.code()));
+			// The author's code to the byte, but for the values it lacks
+			// and the slashes before the hashtag of a post.
+			String code = twigl.text().substring(twigl.code())
+					.replaceAll("=(0\\.0|0|false|(i?vec|mat)\\d\\(0\\))(?=[,;])", "")
+					.replace("// #", " #");
+			assertTrue(code, code.startsWith(src));
 			assertEquals(form.getKey().equals("geekest-macro"), twigl.sound());
 			assertTrue(ShaderTree.read(twigl.text()).definesMain());
 			Preparation ready = prepare(twigl.text());
@@ -96,19 +108,22 @@ public class TwiglTest {
 				// twigl's names, filled from the app's in main().
 				uniform float time;
 				float t;
+				uniform highp int frame;
+				float f;
 
 				void twiglMain();
 
 				void main() {
 					t = time;
+					f = float(frame + 1);
 					gl_FragColor = vec4(0.0);
 					twiglMain();
 				}
 
 				#define main twiglMain
 
-				void main(){gl_FragColor+=sin(t);}""",
-				Twigl.of("void main(){gl_FragColor+=sin(t);}").text());
+				void main(){gl_FragColor+=sin(t+f);}""",
+				Twigl.of("void main(){gl_FragColor+=sin(t+f);}").text());
 	}
 
 	@Test
@@ -147,9 +162,56 @@ public class TwiglTest {
 				"#include \"a.glsl\"\no+=t;", "a note: o is for t.",
 				"o+=vec4(hsb(t,1.,1.),1);", "gl_FragColor=vec4(1,0,0,1);",
 				"o0+=t;o+=t;", "gl_FragColor+=t;o+=t;",
-				"float time;void main(){o+=t;}"}) {
+				"float time;void main(){o+=t;}",
+				// A variable somebody forgot.
+				"void main(){gl_FragColor=vec4(r,0.,0.,1.);}",
+				"void main(){float c=step(1.,r);gl_FragColor=vec4(c);}",
+				"o=vec4(1.);", "gl_FragColor=vec4(r,1.);",
+				"vec3 col=vec3(0.);o=vec4(col,1.);",
+				// A global set before main fills what it reads.
+				"float k=t*2.;void main(){gl_FragColor=vec4(k,r,1);}",
+				"#define T (t*2.)\nfloat k=T;void main(){o=vec4(k);}",
+				// twigl's helper would be a second one.
+				"float hsv (float x){return x;}\n" +
+						"void main(){o.rgb=hsv(.1,.2,hsv(t));}"}) {
 			assertNull(src, Twigl.of(src));
 		}
+	}
+
+	// The device says which branch is compiled: this one runs.
+	@Test
+	public void aNameTheDeviceMayLeaveOutIsNotTwigls() {
+		String src = "void main(){\n#ifdef GL_FRAGMENT_PRECISION_HIGH\n" +
+				"gl_FragColor=vec4(1.);\n#else\ngl_FragColor=vec4(r,t,1);\n" +
+				"#endif\n}\n";
+		assertNull(Twigl.of(src));
+		assertEquals(List.of(), prepare(src).diagnostics());
+	}
+
+	// As WebGL does; an array, a struct, a parameter, what is read-only
+	// and the text of a macro stay.
+	@Test
+	public void whatHasNoValueStartsAtZero() {
+		String src = "struct S{float a;};\n#define D float y;\n" +
+				"float e;highp vec2 h,l=vec2(1);\n" +
+				"float g(float a,float c){S s;float[2] u;float v[2],w;" +
+				"uint x;bvec2 z;D return a;}\n" +
+				"void main(){for(float i,d;i++<9.;){int k;}" +
+				"o+=g(t,e);}";
+		String text = Twigl.of(src).text();
+		assertEquals("struct S{float a;};\n#define D float y;\n" +
+				"float e=0.0;highp vec2 h=vec2(0),l=vec2(1);\n" +
+				"float g(float a,float c){S s;float[2] u;float v[2],w=0.0;" +
+				"uint x=0u;bvec2 z=bvec2(false);D return a;}\n" +
+				"void main(){for(float i=0.0,d=0.0;i++<9.;){int k=0;}" +
+				"o+=g(t,e);}", text.substring(Twigl.of(src).code()));
+	}
+
+	// A header of a for is a constant in ES 1.00 only.
+	@Test
+	public void anInputInTheHeaderOfALoopIsNoGlobal() {
+		assertNotNull(Twigl.of("void main(){for(float i=0.;i<r.x;i+=99.)" +
+				"gl_FragColor+=sin(t);}"));
 	}
 
 	// As it is while somebody types or cuts it: an answer, never a fault.
@@ -160,7 +222,7 @@ public class TwiglTest {
 				String cut = src.substring(0, end);
 				Twigl twigl = Twigl.of(cut);
 				assertTrue(twigl == null ||
-						twigl.text().startsWith(cut, twigl.code()));
+						ShaderTree.read(twigl.text()).definesMain());
 			}
 		}
 	}
