@@ -112,9 +112,10 @@ public final class ControlPanel extends LinearLayout {
 		reset.setOnClickListener(v -> {
 			if (adjusting != null && adjusting.canUndoReset()) {
 				adjusting.undoReset();
+				tries.undoReset();
 			} else if (adjusting != null) {
 				adjusting.resetAll();
-				tries.end();
+				tries.reset();
 			}
 			showValues();
 		});
