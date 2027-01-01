@@ -7,6 +7,8 @@ import android.hardware.SensorEventListener;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.List;
+
 public abstract class AbstractListener implements SensorEventListener {
 	public final Sample sample;
 
@@ -23,6 +25,8 @@ public abstract class AbstractListener implements SensorEventListener {
 	// Hears of every reading that publish() finds new.
 	@Nullable
 	private Runnable onChange;
+	@Nullable
+	private volatile InputLog log;
 
 	AbstractListener(@Nullable SensorRegistry sensors, int sampleSize) {
 		this.sensors = sensors;
@@ -36,9 +40,43 @@ public abstract class AbstractListener implements SensorEventListener {
 
 	// Any thread.
 	public void publish(@NonNull float[] values) {
+		if (log != null) {
+			say(values.clone());
+		}
 		if (sample.publish(values) && onChange != null) {
 			onChange.run();
 		}
+	}
+
+	// Any thread. What it hears from now on goes to log too, until null.
+	public void writeDown(@Nullable InputLog log) {
+		if (log != null) {
+			log.begin(key(type, period), this, state());
+		}
+		this.log = log;
+	}
+
+	final void say(@NonNull Object said) {
+		var log = this.log;
+		if (log != null) {
+			log.add(key(type, period), this, log.now(), said);
+		}
+	}
+
+	@NonNull
+	Object key(int type, int period) {
+		return List.of(getClass(), type, period);
+	}
+
+	// As it would say() what holds now, or null.
+	@Nullable
+	Object state() {
+		return sample.copy();
+	}
+
+	// What another one said.
+	void hearAgain(@NonNull Object said) {
+		publish((float[]) said);
 	}
 
 	// Registers again as before, after unregister(): the next reading is

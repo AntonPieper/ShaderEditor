@@ -17,6 +17,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
+import de.markusfisch.android.shadereditor.hardware.AbstractListener;
+import de.markusfisch.android.shadereditor.hardware.InputLog;
+import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.hardware.Song;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
@@ -25,8 +28,9 @@ import de.markusfisch.android.shadereditor.project.Said;
 /**
  * Draws a shader picture by picture, off the screen: an engine of its own
  * whose every clock stands while a picture and the sound until then are made,
- * however long that takes. No finger touches it, sensors stay as they are at
- * the start, and it hears nothing. Once.
+ * however long that takes. Fingers, sensors and the microphone say what was
+ * Played, each at its time; where nothing was, no finger touches it, sensors
+ * stay as they are at the start, and it hears nothing. Once.
  */
 public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 		SoundPlayer.Speaker {
@@ -70,6 +74,10 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 	private final int rate;
 	// A permit when the engine asks for a frame.
 	private final Semaphore asked = new Semaphore(0);
+	@Nullable
+	private Played played;
+	@Nullable
+	private InputLog.Replay replay;
 	// Since the first picture.
 	private volatile long nanos;
 	private volatile boolean camera;
@@ -90,6 +98,14 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 		this.fps = fps;
 		this.day = day;
 		rate = host.speaker().rate();
+	}
+
+	/** Of what was played, in its own time. */
+	public ExactRun(@NonNull EngineHost host, @NonNull Played played,
+			int fps) {
+		this(host, played.start(fps), fps, 1);
+		this.played = played;
+		replay = played.log.new Replay();
 	}
 
 	/**
@@ -131,6 +147,10 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 			throws InterruptedException {
 		engine.setRenderRequester(asked::release);
 		engine.setAudible(true);
+		if (played != null) {
+			replay.give(Touch.class, said -> engine.pointer((Touch) said));
+			played.shader.accept(engine);
+		}
 		for (int i = 0; i < count; ++i) {
 			goTo(i);
 			boolean cold = true;
@@ -163,6 +183,11 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 	}
 
 	synchronized void goTo(long picture) {
+		if (replay != null && picture > 0) {
+			// Before its sound is made. The first follows what was there: what
+			// came until then is in the second.
+			replay.goTo(start.nanos + nanos(picture, fps));
+		}
 		nanos = nanos(picture, fps);
 		due = picture * rate / fps;
 		notifyAll();
@@ -259,6 +284,10 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 			@Override
 			public boolean register(@NonNull SensorEventListener listener,
 					int sensorType, int period) {
+				if (replay != null && replay.give((AbstractListener) listener,
+						sensorType, period)) {
+					return true;
+				}
 				var came = new CountDownLatch(1);
 				var first = new SensorEventListener() {
 					@Override
@@ -289,7 +318,10 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 
 			@Override
 			public void unregister(@NonNull SensorEventListener listener) {
-				phone.unregister(firsts.remove(listener));
+				var first = firsts.remove(listener);
+				if (first != null) {
+					phone.unregister(first);
+				}
 			}
 
 			@NonNull
@@ -316,12 +348,27 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 
 	@Override
 	public boolean hasMicrophone() {
-		return false;
+		return replay != null;
+	}
+
+	@NonNull
+	@Override
+	public MicInputListener.Opener microphone() {
+		return host.microphone();
+	}
+
+	@Override
+	public boolean feeds(@NonNull MicInputListener listener) {
+		if (!replay.give(listener, 0, 0)) {
+			// It heard nothing then either.
+			listener.end();
+		}
+		return true;
 	}
 
 	@Override
 	public boolean hasPlayback() {
-		return false;
+		return replay != null;
 	}
 
 	@Override

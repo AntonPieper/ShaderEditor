@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.hardware.InputLog;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -565,6 +566,7 @@ public final class ShaderEngine {
 		timer = new PassTimer(device);
 		look = new KeepLook(device);
 		sources = new UniformSources(host);
+		sources.ears = inputs.ears;
 		sources.setOnChange(this::changed);
 		sources.onPicture = this::requestRender;
 		sound = new EngineSound(host, inputs, SoundContext.Egl::new,
@@ -730,6 +732,12 @@ public final class ShaderEngine {
 	 */
 	@Nullable
 	public Consumer<ShaderEngine> again() {
+		return again(null);
+	}
+
+	// From state on, if that is not null.
+	@Nullable
+	private Consumer<ShaderEngine> again(@Nullable ShaderState state) {
 		var offer = shaders.drew();
 		if (offer == null) {
 			return null;
@@ -739,14 +747,61 @@ public final class ShaderEngine {
 		Object picture = keep == null ? new Object()
 				: (Keep.Holder) () -> keep;
 		var same = new Offer(offer.shader().unheard(), picture, 0,
-				offer.reporting(), picture, new Object());
+				offer.reporting(), picture,
+				state != null ? state.world : new Object());
 		float speed = this.speed;
 		var tried = sources.triedNext;
 		return other -> {
 			other.setSpeed(speed);
 			other.tryOut(tried);
+			if (state != null) {
+				other.kept = state.again();
+				other.sound.beginAt(state.sample);
+			}
 			other.shaders.offer(same, null);
 		};
+	}
+
+	/**
+	 * GL thread. Draws a frame, and writes down what the shader is then and
+	 * what comes in from there on, for at most nanos, until stopPlaying().
+	 * It runs on as before. Null where it cannot be drawn again: nothing
+	 * plays, it reads the camera, or its past cannot be copied.
+	 */
+	@Nullable
+	public Played play(long nanos) {
+		if (paused || hidden || sources.get(CameraSource.KEY) != null) {
+			return null;
+		}
+		var played = new Played(host, nanos);
+		inputs.writeDown(played);
+		writeDown(played.log);
+		drawFrame();
+		try {
+			var build = shaders.current();
+			var pasts = build == null || build.needsFrame() ? null
+					: build.capturePasts(false);
+			if (pasts != null) {
+				played.shader = again(state(build, pasts));
+				return played;
+			}
+		} catch (OutOfMemoryError e) {
+			// There is no room for them.
+		}
+		stopPlaying();
+		return null;
+	}
+
+	/** Any thread. Nothing is written down any more. */
+	public void stopPlaying() {
+		inputs.writeDown(null);
+		writeDown(null);
+	}
+
+	private void writeDown(@Nullable InputLog log) {
+		for (var ear : sources.ears) {
+			ear.writeDown(log);
+		}
 	}
 
 	// GL thread, before another state of keep is gone to, or one is copied:
@@ -823,17 +878,24 @@ public final class ShaderEngine {
 			return null;
 		}
 		var pasts = build.capturePasts(paused);
-		var offer = revision.shader();
 		// Paused, also the clock of a picture that is drawn again.
 		if (pasts == null || pasts.isEmpty() && !paused) {
 			return null;
 		}
+		var state = state(build, pasts);
+		state.ofCamera = ofCamera();
+		state.drawnIn(build.keep(), build.stateTurn());
+		return state;
+	}
+
+	@NonNull
+	private ShaderState state(@NonNull PlanRuntime build,
+			@NonNull List<ShaderState.Past> pasts) {
+		var offer = shaders.currentRevision().shader();
 		var state = new ShaderState(offer.world(),
 				offer.shader().unheard(), pasts, build.copyClocks(),
 				inputs.keep(), sound.position());
 		state.window = build.keepWindow();
-		state.ofCamera = ofCamera();
-		state.drawnIn(build.keep(), build.stateTurn());
 		return state;
 	}
 

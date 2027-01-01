@@ -38,6 +38,11 @@ public final class Sample {
 		return changed;
 	}
 
+	@NonNull
+	synchronized float[] copy() {
+		return values.clone();
+	}
+
 	public synchronized void read(@NonNull float[] target) {
 		System.arraycopy(values, 0, target, 0, values.length);
 	}

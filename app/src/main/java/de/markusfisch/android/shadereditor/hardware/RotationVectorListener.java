@@ -31,7 +31,7 @@ public class RotationVectorListener extends AbstractListener {
 			return;
 		}
 		quaternion(event.values, quaternion);
-		sample.publish(quaternion);
+		publish(quaternion);
 	}
 
 	// Sensors send three numbers, four, or on Android 6 and some phones

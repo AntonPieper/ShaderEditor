@@ -1,7 +1,14 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.util.Supplier;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import de.markusfisch.android.shadereditor.hardware.AbstractListener;
 
 // Clock, pointers, wallpaper offset and surface size. Other threads post
 // values; the GL thread captures them into FrameInputs once per frame.
@@ -27,6 +34,8 @@ final class EngineInputs {
 	private final Object lock = new Object();
 	// The host's (EngineHost).
 	float clockRate;
+	// See UniformSources.
+	final List<AbstractListener> ears = new CopyOnWriteArrayList<>();
 	Supplier<Float> random = () -> (float) Math.random();
 	// Guarded by lock. Touches as the surface reports them, from its
 	// top left; a frame takes them to the render size it is drawn at.
@@ -44,6 +53,12 @@ final class EngineInputs {
 	// Until the first touch, and the first touch down, they read 0.
 	private boolean touched;
 	private boolean started;
+	// What was posted since the first finger came down last.
+	private final List<Touch> strokes = new ArrayList<>();
+	@Nullable
+	private Played played;
+	@Nullable
+	private Played playedNext;
 	// How many touches began: a frame compares it with the frame before.
 	private int touches;
 	private float offsetX;
@@ -113,7 +128,7 @@ final class EngineInputs {
 		frame = clock.frame;
 		lastTime = clock.time;
 		lastFrame = clock.lastFrame;
-		lastDelta = clock.delta;
+		lastDelta = clockRate > 0 ? firstDelta() : clock.delta;
 		lastSpeed = clock.speed;
 		lastRuntime = clock.runtime;
 		rate = wanted;
@@ -149,6 +164,18 @@ final class EngineInputs {
 
 	void post(@NonNull Touch touch) {
 		synchronized (lock) {
+			if (touch.action() == Touch.DOWN) {
+				strokes.clear();
+			}
+			// Of moves the newest.
+			if (strokes.size() > 1 && strokes.get(strokes.size() - 1)
+					.action() == touch.action()) {
+				strokes.remove(strokes.size() - 1);
+			}
+			strokes.add(touch);
+			if (played != null) {
+				played.add(touch);
+			}
 			list(touch);
 			float[] p = touch.pointers();
 			if (touch.count() > 0) {
@@ -182,6 +209,15 @@ final class EngineInputs {
 			if (left != null) {
 				lift(left, 0);
 			}
+		}
+	}
+
+	// Any thread. From the next frame on, which has all that was posted
+	// until then, the touches go to played too, until this is null.
+	void writeDown(@Nullable Played played) {
+		synchronized (lock) {
+			playedNext = played;
+			this.played = null;
 		}
 	}
 
@@ -505,6 +541,11 @@ final class EngineInputs {
 			fill(in, fTimeMax);
 			// This frame has seen them.
 			forget();
+			if (playedNext != null) {
+				played = playedNext;
+				playedNext = null;
+				played.begin(strokes, now);
+			}
 		}
 		return in;
 	}

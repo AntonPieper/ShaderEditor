@@ -40,7 +40,7 @@ public class MagneticFieldListener extends AbstractListener {
 		values[0] = event.values[0];
 		values[1] = event.values[1];
 		values[2] = event.values[2];
-		sample.publish(values);
+		publish(values);
 	}
 }
 

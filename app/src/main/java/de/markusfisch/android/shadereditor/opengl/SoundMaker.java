@@ -89,6 +89,7 @@ final class SoundMaker extends BlockMaker {
 		this.silenced = silenced;
 		device = context.device();
 		sources = new UniformSources(host);
+		sources.ears = inputs.ears;
 		rate = host.speaker().rate();
 	}
 
