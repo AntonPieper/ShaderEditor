@@ -15,7 +15,11 @@ import java.util.List;
 public final class TextEvents extends View.AccessibilityDelegate {
 	public final List<String> changes = new ArrayList<>();
 	public final List<String> announced = new ArrayList<>();
-	public int selections;
+	// What TalkBack reads of moves: the text of a selection event between the
+	// index of the one before and its own. It takes no index from an event
+	// without text or item count.
+	public String passed = "";
+	private int last;
 
 	public static TextEvents of(View view) {
 		Shadows.shadowOf(view.getContext().getSystemService(
@@ -23,6 +27,17 @@ public final class TextEvents extends View.AccessibilityDelegate {
 		TextEvents events = new TextEvents();
 		((View) view.getParent()).setAccessibilityDelegate(events);
 		return events;
+	}
+
+	private void passed(String text, AccessibilityEvent event) {
+		if (text.isEmpty() || event.getItemCount() <= 0) {
+			return;
+		}
+		int to = event.getToIndex();
+		if (Math.max(last, to) <= text.length()) {
+			passed += text.substring(Math.min(last, to), Math.max(last, to));
+		}
+		last = to;
 	}
 
 	@Override
@@ -36,7 +51,7 @@ public final class TextEvents extends View.AccessibilityDelegate {
 							from + event.getRemovedCount()) + ">" +
 							text.substring(from, from + event.getAddedCount()));
 			case AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED ->
-					++selections;
+					passed(text, event);
 			case AccessibilityEvent.TYPE_ANNOUNCEMENT -> announced.add(text);
 			default -> {
 			}

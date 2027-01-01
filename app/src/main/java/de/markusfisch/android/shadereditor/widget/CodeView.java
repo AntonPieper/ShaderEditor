@@ -3488,7 +3488,7 @@ public class CodeView extends View {
 			recordClip();
 		}
 		action("contextMenu", id);
-		boolean done = keys.run(command, false, 0);
+		boolean done = tells(command) || keys.run(command, false, 0);
 		bringCaretIntoView();
 		return done;
 	}
@@ -4172,8 +4172,20 @@ public class CodeView extends View {
 				Context.INPUT_METHOD_SERVICE);
 	}
 
+	// Undo and Redo, told as those of the row; false for another.
+	private boolean tells(KeyCommands.Command command) {
+		boolean undo = command == KeyCommands.Command.UNDO;
+		if (undo || command == KeyCommands.Command.REDO) {
+			tell(undo ? R.string.a11y_undone : R.string.a11y_redone,
+					undo ? document::undo : document::redo);
+			return true;
+		}
+		return false;
+	}
+
 	private boolean key(int keyCode, int meta, String typed) {
-		if (!keys.keyDown(keyCode, meta, typed, pageLines())) {
+		if (!tells(KeyCommands.command(keyCode, meta)) &&
+				!keys.keyDown(keyCode, meta, typed, pageLines())) {
 			return false;
 		}
 		bringCaretIntoView();

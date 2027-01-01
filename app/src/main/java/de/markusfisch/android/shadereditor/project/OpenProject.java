@@ -4592,7 +4592,7 @@ public final class OpenProject {
 				record.adoptSaved(request, checked.revision());
 			} else if (checked.text() != null && record.adoptStored(
 					request, request.document(), request.revision(),
-					checked.text(), checked.revision(), -1, -1)) {
+					checked.text(), checked.revision(), -1, -1, false)) {
 				reread.add(path);
 			} else {
 				record.observe(request, checked.found(),
@@ -4663,7 +4663,8 @@ public final class OpenProject {
 						? take(record, request, opened)
 						: record.adoptStored(request, asked, at,
 								opened.text(), opened.revision(),
-								reloaded.aside(), held);
+								// The bar that showed it says so.
+								reloaded.aside(), held, expect);
 			}
 			// What was read and not taken is what storage was seen to hold.
 			if (!took && opening instanceof FileTexts.Opened opened) {

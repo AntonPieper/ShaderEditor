@@ -261,7 +261,7 @@ public class UpdateMergeTest {
 		press(R.id.merge_bar_undo);
 		assertTrue(code().getDocument().text().toString().contains("<<<"));
 		assertEquals(List.of(), events.changes);
-		assertEquals(0, events.selections);
+		assertEquals("", events.passed.trim());
 	}
 
 	// Full screen hides the screen without a layout, and shows it again

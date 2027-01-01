@@ -3,9 +3,12 @@ package de.markusfisch.android.shadereditor.widget;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -66,7 +69,7 @@ public class WholeTextHeardTest {
 	}
 
 	private void replaceAll(String text) {
-		document.replace(0, document.text().length(), Text.of(text));
+		document.take(Text.of(text), false);
 	}
 
 	private void undoByKey() {
@@ -78,7 +81,7 @@ public class WholeTextHeardTest {
 	@Test
 	public void aReloadAndItsUndoAreToldInWords() {
 		document.select(12, 12);
-		events.selections = 0;
+		events.passed = "";
 		document.beginBatch();
 		replaceAll(NEW);
 		document.select(3, 3);
@@ -87,12 +90,8 @@ public class WholeTextHeardTest {
 		assertEquals(OLD, document.text().toString());
 		assertEquals(List.of(), events.changes);
 		assertEquals(List.of("4 lines replaces 3 lines",
-				"3 lines replaces 4 lines"), events.announced);
-		// A service reads what a selection passed over.
-		assertEquals(0, events.selections);
-		// The next move is heard again.
-		document.select(1, 1);
-		assertEquals(1, events.selections);
+				"Undone: 3 lines replaces 4 lines"), events.announced);
+		assertEquals("", events.passed.trim());
 	}
 
 	@Test
@@ -119,11 +118,77 @@ public class WholeTextHeardTest {
 		assertEquals(List.of(OLD + ">x"), events.changes);
 	}
 
+	// The service knows where the caret is without a word of what it passed.
+	@Test
+	public void theNextMoveAfterAnEditToldInWordsReadsItsPiece() {
+		document.select(12, 12);
+		document.beginBatch();
+		document.take(Text.of("int i;\nint j;\n"), false);
+		document.select(4, 4);
+		document.endBatch();
+		assertEquals("i", next(
+				AccessibilityNodeInfo.MOVEMENT_GRANULARITY_CHARACTER));
+		view.onCreateInputConnection(new EditorInfo()).commitText("xyz", 1);
+		events.passed = "";
+		view.tell(R.string.a11y_undone, document::undo);
+		assertEquals("", events.passed.trim());
+		assertEquals(";", next(
+				AccessibilityNodeInfo.MOVEMENT_GRANULARITY_CHARACTER));
+		replaceAll("a;\n<<<<<<< 1,1\nmine;\n=======\n>>>>>>> 1,1\nb;\nc;\n");
+		document.select(25, 25);
+		events.passed = "";
+		view.hear(() -> document.replace(3, document.text().length() - 6,
+				Text.of("mine;\n")));
+		assertEquals("", events.passed.trim());
+		assertEquals("b;\n", next(
+				AccessibilityNodeInfo.MOVEMENT_GRANULARITY_LINE));
+	}
+
+	private String next(int unit) {
+		events.passed = "";
+		Bundle by = new Bundle();
+		by.putInt(AccessibilityNodeInfo
+				.ACTION_ARGUMENT_MOVEMENT_GRANULARITY_INT, unit);
+		assertTrue(view.performAccessibilityAction(AccessibilityNodeInfo
+				.ACTION_NEXT_AT_MOVEMENT_GRANULARITY, by));
+		return events.passed;
+	}
+
+	@Test
+	public void whatTheKeyboardWritesOverAllInABatchIsHeard() {
+		InputConnection keyboard = view.onCreateInputConnection(
+				new EditorInfo());
+		keyboard.beginBatchEdit();
+		keyboard.setSelection(0, OLD.length());
+		keyboard.commitText("x", 1);
+		keyboard.endBatchEdit();
+		assertEquals(List.of(OLD + ">x"), events.changes);
+	}
+
+	@Test
+	public void aReloadWhileAllIsSelectedIsToldInWords() {
+		document.select(0, OLD.length());
+		replaceAll(NEW);
+		assertEquals(List.of(), events.changes);
+		assertEquals(List.of("4 lines replaces 3 lines"), events.announced);
+	}
+
+	@Test
+	public void aReloadThatItsBarSaysIsNotSaidTwice() {
+		document.take(Text.of(NEW), true);
+		assertEquals(List.of(), events.changes);
+		assertEquals(List.of(), events.announced);
+	}
+
 	@Test
 	public void theOnlyWordOfATextIsHeard() {
-		replaceAll("vec");
+		replace(OLD.length(), "vec");
 		events.changes.clear();
-		replaceAll("vec2");
+		replace(3, "vec2");
 		assertEquals(List.of("vec>vec2"), events.changes);
+	}
+
+	private void replace(int to, String text) {
+		document.replace(0, to, Text.of(text));
 	}
 }

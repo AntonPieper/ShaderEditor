@@ -41,7 +41,7 @@ public class FileRecordTest {
 		record.document().replace(0, 6, Text.of("mine"));
 
 		assertFalse(record.adoptStored(check, check.document(),
-				check.revision(), Text.of("theirs"), "r2", -1, -1));
+				check.revision(), Text.of("theirs"), "r2", -1, -1, false));
 
 		assertEquals("mine", record.document().text().toString());
 		assertTrue(record.document().isModified());
@@ -61,7 +61,7 @@ public class FileRecordTest {
 
 		Request check = record.start(Kind.CHECK);
 		assertTrue(record.adoptStored(check, check.document(),
-				check.revision(), Text.of("theirs"), "r2", -1, -1));
+				check.revision(), Text.of("theirs"), "r2", -1, -1, false));
 
 		assertEquals(List.of("theirs at r2"), heard);
 		assertFalse(record.document().isModified());
@@ -77,7 +77,7 @@ public class FileRecordTest {
 
 		Request reload = record.start(Kind.RELOAD);
 		assertTrue(record.adoptStored(reload, document, document.revision(),
-				Text.of("zero\none two"), "r2", -1, -1));
+				Text.of("zero\none two"), "r2", -1, -1, false));
 		record.end(reload);
 
 		assertEquals(new Document.Selection(9, 12), document.selection());
@@ -273,11 +273,11 @@ public class FileRecordTest {
 		// Unsaved text is replaced only with its journal put aside.
 		Request reload = record.start(Kind.RELOAD);
 		assertFalse(record.adoptStored(reload, document,
-				document.revision(), Text.of("theirs"), "r2", -1, -1));
+				document.revision(), Text.of("theirs"), "r2", -1, -1, false));
 		int mine = document.state();
 		assertTrue(record.adoptStored(reload, document,
 				document.revision(), Text.of("theirs"), "r2", 7,
-				held.to()));
+				held.to(), false));
 		record.end(reload);
 
 		// The file has no journal now: nothing is to remove, and what

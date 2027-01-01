@@ -870,7 +870,7 @@ final class UpdatingLibrary {
 				String text = LibraryAdding.named(there, manifest,
 						log.names(says));
 				if (!text.equals(there)) {
-					document.replace(0, there.length(), Text.of(text));
+					document.take(Text.of(text), false);
 				}
 				Said other = log.saysElse(says) ? Said.of(
 						Said.Kind.CHANGED_SINCE, manifest.toString()) : null;

@@ -176,6 +176,8 @@ public final class Document {
 	private boolean finishing;
 	private boolean finishes;
 	private boolean updated;
+	// See take.
+	private boolean taking, said;
 	// Becomes a step of the history when the batch ends.
 	private Step batchStep;
 	// The step batchStep continues if it is typing.
@@ -528,6 +530,25 @@ public final class Document {
 	// MAX_BYTES; false too when the document is read-only.
 	public boolean replace(int from, int to, Text text) {
 		return replace(from, to, text, bytes(text));
+	}
+
+	// Another text takes the place of all, by a reload and not by typing; said
+	// where the caller tells of it.
+	public boolean take(Text text, boolean said) {
+		taking = true;
+		this.said = said;
+		boolean took = replace(0, this.text.length(), text);
+		taking = false;
+		return took;
+	}
+
+	// For a listener, while it hears of a change.
+	public boolean isTaking() {
+		return taking;
+	}
+
+	public boolean isSaid() {
+		return said;
 	}
 
 	// bytes is what bytes(Text) counts, so the text need not be counted.

@@ -187,8 +187,8 @@ public final class Deciding {
 
 	/** text is the file's now, as one step: Undo has what was there. */
 	public void put(@NonNull String text) {
-		document.replace(0, document.text().length(),
-				Text.ofLines(Arrays.asList(text.split("\n", -1))));
+		document.take(Text.ofLines(Arrays.asList(text.split("\n", -1))),
+				false);
 	}
 
 	/** Show the first conflict of the file in the editor. */

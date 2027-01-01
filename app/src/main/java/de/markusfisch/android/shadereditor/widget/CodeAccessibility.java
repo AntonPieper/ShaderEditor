@@ -374,6 +374,13 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		if (document == null) {
 			return;
 		}
+		if (inWords && event.getEventType() ==
+				AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) {
+			// The indices alone: TalkBack takes them from no event without
+			// text, and finds nothing to read in a blank.
+			event.getText().add(" ");
+			return;
+		}
 		Document.Selection selection = document.selection();
 		Text all = document.text();
 		String text = event.getEventType() ==
@@ -454,17 +461,17 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		if (telling && told == null) {
 			told = change;
 		}
-		boolean whole = isWhole(change, before);
-		inWords |= telling || whole;
 		ViewParent parent = view.getParent();
 		Document document = view.getDocument();
+		boolean taken = document != null && document.isTaking();
+		inWords |= telling || taken;
 		if (parent == null || document == null || !view.isFocused() ||
 				!view.isShown() || !isEnabled()) {
 			return;
 		}
-		if (telling || whole) {
+		if (telling || taken) {
 			textChanged();
-			if (!telling) {
+			if (!telling && !document.isSaid()) {
 				view.announceForAccessibility(describe(change));
 			}
 			return;
@@ -486,18 +493,12 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		parent.requestSendAccessibilityEvent(view, event);
 	}
 
-	// Another text in the place of all lines, as by a reload or its undo; not
-	// what one puts in the place of a selection of all.
-	private boolean isWhole(Document.Change change, Text before) {
-		return change.removed().length() == before.length() &&
-				before.lineCount() > 1 && change.inserted().length() > 0 &&
-				(reported == null || reported.start() > 0 ||
-						reported.end() < before.length());
+	void updated() {
+		tellSelection();
+		inWords = false;
 	}
 
-	void updated() {
-		boolean said = inWords;
-		inWords = false;
+	private void tellSelection() {
 		Document document = view.getDocument();
 		if (document == null || !isEnabled()) {
 			return;
@@ -507,7 +508,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			return;
 		}
 		reported = selection;
-		if (jumping || said) {
+		if (jumping) {
 			return;
 		}
 		// A service reads the selection of a view with neither focus only

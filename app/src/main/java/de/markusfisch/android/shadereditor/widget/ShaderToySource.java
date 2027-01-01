@@ -91,7 +91,7 @@ public final class ShaderToySource {
 	public static void replace(@NonNull Document document,
 			@NonNull String converted, int caret) {
 		document.beginBatch();
-		document.replace(0, document.text().length(), Text.of(converted));
+		document.take(Text.of(converted), false);
 		document.select(caret, caret);
 		document.endBatch();
 	}
