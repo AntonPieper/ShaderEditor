@@ -612,6 +612,9 @@ public class LockScreenWallpaperTest {
 		ShaderEditorApp.preferences.setBatterySaver(false);
 		BatteryLevelReceiver.updateRenderMode();
 		assertTrue(warms(lock()));
+		ShaderEditorApp.preferences.setBatterySaver(true);
+		BatteryLevelReceiver.updateRenderMode();
+		assertFalse(warms(lock()));
 	}
 
 	@Test

@@ -324,6 +324,9 @@ public class ShaderWallpaperService extends WallpaperService {
 
 		private void setRenderMode(int renderMode) {
 			each(view -> view.setRenderMode(renderMode));
+			if (renderMode == ShaderView.RENDERMODE_WHEN_DIRTY) {
+				each(ShaderView::endWarmUp);
+			}
 			lock.warmUp();
 		}
 

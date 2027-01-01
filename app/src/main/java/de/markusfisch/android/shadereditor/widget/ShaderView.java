@@ -274,6 +274,12 @@ public class ShaderView extends GLSurfaceView {
 		if (warming) {
 			super.onPause();
 			warming = false;
+			if (surface) {
+				// GLSurfaceView would take the holder's surface for bad too
+				// if the unseen one was, until another comes.
+				super.surfaceDestroyed(getHolder());
+				super.surfaceCreated(getHolder());
+			}
 		}
 	}
 
@@ -1044,7 +1050,14 @@ public class ShaderView extends GLSurfaceView {
 
 	// The engine asks this view for frames.
 	private void connect() {
-		engine.setRenderRequester(this::requestRender);
+		engine.setRenderRequester(() -> {
+			if (warming) {
+				// No display makes the unseen surface wait.
+				main.postDelayed(this::requestRender, 16);
+			} else {
+				requestRender();
+			}
+		});
 		engine.setPacer(new ShaderEngine.Pacer() {
 			@Override
 			public void onPace(int fps, boolean rests) {
