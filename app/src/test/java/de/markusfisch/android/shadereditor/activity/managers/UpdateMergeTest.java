@@ -62,6 +62,7 @@ import java.util.stream.Stream;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.TextEvents;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -246,6 +247,21 @@ public class UpdateMergeTest {
 		assertEquals(decided, read(FILE));
 		assertTrue(read(FILE).contains("return 0.5;"));
 		Screens.until("the bar goes", () -> !bar());
+	}
+
+	// The bar says what was kept, and what came back: the marks are not read.
+	@Test
+	public void aServiceHearsNoMarksOfAConflictThatIsDecided() {
+		decide();
+		code().requestFocus();
+		assertTrue(code().isFocused());
+		TextEvents events = TextEvents.of(code());
+		press(R.id.merge_bar_yours);
+		assertEquals(List.of(), events.changes);
+		press(R.id.merge_bar_undo);
+		assertTrue(code().getDocument().text().toString().contains("<<<"));
+		assertEquals(List.of(), events.changes);
+		assertEquals(0, events.selections);
 	}
 
 	// Full screen hides the screen without a layout, and shows it again

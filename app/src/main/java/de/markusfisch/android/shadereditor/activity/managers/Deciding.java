@@ -584,8 +584,8 @@ public final class Deciding {
 		if (at < 0 || reckoned[at] == null || reckoned[at].combined() == null) {
 			return;
 		}
-		conflicts.decide(document, at, reckoned[at].combined(),
-				words != null && words.cut);
+		code.hear(() -> conflicts.decide(document, at,
+				reckoned[at].combined(), words != null && words.cut));
 		kept(activity.getString(R.string.merge_combined), R.id.merge_bar_next);
 	}
 
@@ -633,8 +633,9 @@ public final class Deciding {
 			Conflicts.Side side) {
 		FileMerge.Side yours = merge.yours();
 		FileMerge.Side theirs = merge.theirs();
-		conflicts.decide(document, from, to, side,
-				(side == Conflicts.Side.OURS ? yours : theirs).cut());
+		// The bar says it: the marks that go are not read out.
+		code.hear(() -> conflicts.decide(document, from, to, side,
+				(side == Conflicts.Side.OURS ? yours : theirs).cut()));
 		return activity.getString(R.string.merge_kept, switch (side) {
 			case OURS -> yours.name();
 			case THEIRS -> theirs.name();

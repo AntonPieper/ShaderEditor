@@ -67,6 +67,9 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 	// The first change of an edit told by tell.
 	private boolean telling;
 	private Document.Change told;
+	// Whether the edit that goes on is told in words: a service reads what
+	// its selection passes over, too.
+	private boolean inWords;
 	// The number of errors announced, or held until a landing is said.
 	private final ErrorsHeard errors = new ErrorsHeard();
 	// The first line with an error in the last results.
@@ -394,7 +397,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 
 	// A service drops a text change of a view in a window that is not
 	// active, as the code's is while the menu that asked for an undo is
-	// open: what done changed is announced instead.
+	// open: what done changed is announced instead, and only that.
 	void tell(int done, Runnable edit) {
 		String heard = hear(edit);
 		if (heard != null && isEnabled()) {
@@ -443,10 +446,19 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		if (telling && told == null) {
 			told = change;
 		}
+		boolean whole = isWhole(change, before);
+		inWords |= telling || whole;
 		ViewParent parent = view.getParent();
 		Document document = view.getDocument();
 		if (parent == null || document == null || !view.isFocused() ||
 				!view.isShown() || !isEnabled()) {
+			return;
+		}
+		if (telling || whole) {
+			textChanged();
+			if (!telling) {
+				view.announceForAccessibility(describe(change));
+			}
 			return;
 		}
 		Text after = document.text();
@@ -466,7 +478,18 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		parent.requestSendAccessibilityEvent(view, event);
 	}
 
+	// Another text in the place of all lines, as by a reload or its undo; not
+	// what one puts in the place of a selection of all.
+	private boolean isWhole(Document.Change change, Text before) {
+		return change.removed().length() == before.length() &&
+				before.lineCount() > 1 && change.inserted().length() > 0 &&
+				(reported == null || reported.start() > 0 ||
+						reported.end() < before.length());
+	}
+
 	void updated() {
+		boolean said = inWords;
+		inWords = false;
 		Document document = view.getDocument();
 		if (document == null || !isEnabled()) {
 			return;
@@ -476,7 +499,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			return;
 		}
 		reported = selection;
-		if (jumping) {
+		if (jumping || said) {
 			return;
 		}
 		// A service reads the selection of a view with neither focus only
