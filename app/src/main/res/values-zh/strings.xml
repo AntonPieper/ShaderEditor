@@ -692,6 +692,7 @@
 	<string name="docs_list_uncalibrated">自上次绘制本文件以来传感器的全部读数，不含 Android 对陀螺仪漂移和磁力计周围铁件的校正，最早的在前：x、y、z（rad/s 或 µT），w 为距上一行的秒数。最后一行之后那一行的 w = -1。计数（把 Readings 换成 ReadingCount）在设备没有该传感器时为 -1。</string>
 	<string name="docs_notification_events">自上次绘制本文件以来出现和消失的通知，最早的在前：x 为 0xRRGGBB 颜色（0 表示无），y 在常驻通知时为 1，z 为 4 × 编号 + 事件（0 该编号没有通知，1 出现，2 仍在，3 消失），w 为距上一行的秒数。最后一行之后那一行的 w = -1。notificationEventCount 为行数，没有通知访问权限时为 -1。绝不包含文字、标题或应用名称；但颜色和时间仍可能暗示是哪个应用。</string>
 	<string name="docs_camera_exposures">自上次绘制本文件以来摄像头为每幅画面测得的值，最早的在前：x 为曝光秒数，y 为 ISO，未知时为 -1，z 为此后又来了几幅画面（0 表示正是当前显示的画面），w 为距上一行的秒数。最后一行之后那一行的 w = -1。没有该摄像头时计数为 -1。</string>
+	<string name="docs_battery_readings">电池放出或充入的情况，着色器绘制时每秒一次，自上次绘制本文件以来，最早的在前：x 为安培（正值为流入电池，按手机所报），y 为伏特，z 为摄氏度，w 为距上一行的秒数。最后一行之后那一行的 w = -1。手机不报告电流时，数量为 -1。</string>
 	<string name="docs_sound_kind">着色器的声音</string>
 	<string name="docs_sound">为此着色器发声的着色器。它的每个像素是一个采样，范围 -1 到 1，红色为左声道，绿色为右声道：int n = soundPosition + int(gl_FragCoord.x)。在你打开之前保持静音。作为输入时：最近听到的 2048 个采样，最新的在最右边，静音时也有。</string>
 	<string name="docs_previous_kind">输入读取哪一幅画面</string>

@@ -108,6 +108,11 @@ public interface EngineHost {
 		return true;
 	}
 
+	// False where there is no battery to read, as on a web page.
+	default boolean hasBattery() {
+		return true;
+	}
+
 	@NonNull
 	default Weather weather() {
 		return Weather.NONE;

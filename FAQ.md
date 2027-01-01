@@ -113,6 +113,17 @@ row before. A picture's light divided by `x * y` stays the same while the
 camera brightens or darkens by itself. The colour you read has the camera's
 curve on it, so undo that first, roughly with `pow(color, vec3(2.2))`.
 
+## How does a shader know what a picture costs the battery?
+
+`uniform vec4 batteryReadings[32];` has a row a second while the shader is
+drawn: `x` is amperes, positive into the battery, `y` volts, `z` degrees
+Celsius, `w` the seconds since the row before. `x * y` is watts. The current is
+what the phone says, not corrected: Android asks for microamperes and positive
+for charging, and some phones give milliamperes (a thousandth of the value) or
+the other sign. It is what the whole phone draws, so compare two pictures at the
+same brightness, and unplugged. `uniform int batteryReadingCount;` says how many
+rows there are, -1 where the phone does not tell the current.
+
 ## How does a shader know the weather?
 
 In debug builds, once a place is set. `uniform float weatherRain;` and

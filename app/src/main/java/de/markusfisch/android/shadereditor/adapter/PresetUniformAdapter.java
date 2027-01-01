@@ -106,6 +106,7 @@ public class PresetUniformAdapter extends BaseAdapter implements Filterable {
 					R.string.docs_list_uncalibrated;
 			case "cameraBackExposures", "cameraFrontExposures" ->
 					R.string.docs_camera_exposures;
+			case ListWords.BATTERY -> R.string.docs_battery_readings;
 			default -> R.string.docs_list;
 		};
 	}

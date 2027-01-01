@@ -248,6 +248,9 @@ final class UniformSources {
 		if (camera != null) {
 			camera.rest();
 		}
+		if (get(BatteryReadings.KEY) instanceof BatteryReadings battery) {
+			battery.rest(hidden || stands || paused);
+		}
 	}
 
 	boolean paused() {
