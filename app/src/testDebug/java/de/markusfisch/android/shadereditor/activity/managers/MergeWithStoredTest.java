@@ -127,9 +127,27 @@ public class MergeWithStoredTest {
 		assertBarIsReached();
 	}
 
+	// The tap is heard only after the finger is up, and the shader may have
+	// lost its controls by then. The panel opened empty: nothing closed it,
+	// and the code and the bar stayed away.
+	@Test
+	public void aTapOnAdjustThatComesTooLateHidesNoConflict() {
+		awaitAdjust();
+		document().replace(0, document().text().length(),
+				Text.of("void main() {}\n"));
+		Screens.untilOnClock("nothing to adjust", () -> !offersAdjust());
+		click(R.id.bar_adjust);
+		assertFalse(shown(R.id.control_panel));
+		assertTrue(code().isShown());
+		merge();
+		assertBarIsReached();
+	}
+
 	// Both take the place at the foot, so the bar waits until they close.
 	@Test
 	public void theBarGoesForThePassesSheetAndForAdjustAndComesBack() {
+		// The text with both in it does not build.
+		awaitAdjust();
 		merge();
 		String merged = document().text().toString();
 		passes().toggle();
@@ -161,9 +179,19 @@ public class MergeWithStoredTest {
 		return ReflectionHelpers.getField(library(), "passes");
 	}
 
+	private boolean offersAdjust() {
+		return view(R.id.bar_adjust).getVisibility() == View.VISIBLE;
+	}
+
+	// A build says what there is to adjust. Typing may have ended the first,
+	// and the next waits for the clock.
+	private void awaitAdjust() {
+		Screens.untilOnClock("Adjust is offered", this::offersAdjust);
+	}
+
 	private void adjust() {
-		ReflectionHelpers.callInstanceMethod(library(), "openAdjust");
-		settle();
+		awaitAdjust();
+		click(R.id.bar_adjust);
 		assertTrue(shown(R.id.control_panel));
 	}
 
