@@ -60,6 +60,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -324,6 +325,49 @@ public class LockScreenWallpaperTest {
 		wallpaper();
 		assertNull(lock());
 		assertSame(home(), front());
+		assertEquals("0.0", drawnFirst(home()));
+	}
+
+	// Somebody chose another shader there: home's would look like a mistake.
+	@Test
+	public void thePreviewOpenedForTheLockScreenIsOfItsCopy()
+			throws IOException {
+		both();
+		Unbound.preview = true;
+		var activity = screens.build(android.app.Activity.class).setup().get();
+		assertTrue(LiveWallpaper.pick(activity, true));
+		try {
+			wallpaper();
+			assertEquals("1.0", drawnFirst(home()));
+			assertNull(lock());
+			// The wallpaper that runs behind it stays as it was.
+			Unbound.preview = false;
+			loaded();
+			wallpaper.onDestroy();
+			wallpaper();
+			assertEquals("0.0", drawnFirst(home()));
+			assertNotNull(lock());
+		} finally {
+			LiveWallpaper.picked();
+		}
+		loaded();
+		wallpaper.onDestroy();
+		Unbound.preview = true;
+		wallpaper();
+		assertEquals("0.0", drawnFirst(home()));
+		LiveWallpaper.pick(activity, false);
+		loaded();
+		wallpaper.onDestroy();
+		wallpaper();
+		assertEquals("0.0", drawnFirst(home()));
+	}
+
+	// Which of AT_HOME and LOCKED view was given, by what it is at the start.
+	private static String drawnFirst(ShaderView view) {
+		Preparation given = ReflectionHelpers.getField(view, "runtimeOwner");
+		return String.join("\n", given.plan().programs().get(0)
+				.lines()).contains("1.0 - time")
+				? "1.0" : "0.0";
 	}
 
 	// The process started again behind the keyguard: the home screen's shader

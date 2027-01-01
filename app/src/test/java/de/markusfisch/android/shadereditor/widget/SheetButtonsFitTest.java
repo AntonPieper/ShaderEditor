@@ -63,8 +63,6 @@ public class SheetButtonsFitTest {
 					RuntimeEnvironment.getApplication(),
 					R.style.Theme_ShaderEditor))
 					.inflate(R.layout.sheet_rest, null);
-			((Button) sheet.findViewById(R.id.sheet_wallpaper))
-					.setText(R.string.update_wallpaper);
 			sheet.<FittingLinearLayout>findViewById(R.id.sheet_large)
 					.setFits(row -> {
 						try {
@@ -73,7 +71,13 @@ public class SheetButtonsFitTest {
 							throw new AssertionError(e);
 						}
 					});
-			assertWholeIn(sheet, 960, R.id.sheet_share, R.id.sheet_wallpaper);
+			for (int word : new int[]{R.string.update_wallpaper,
+					R.string.update_lock_screen}) {
+				((Button) sheet.findViewById(R.id.sheet_wallpaper))
+						.setText(word);
+				assertWholeIn(sheet, 960, R.id.sheet_share,
+						R.id.sheet_wallpaper);
+			}
 		}
 	}
 

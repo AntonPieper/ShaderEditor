@@ -305,6 +305,46 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		}
 	}
 
+	// Two different ones run: the same sign, and a screen reader hears on
+	// which screen.
+	@Test
+	public void withTwoTheMarkSaysWhichScreen() throws IOException {
+		start();
+		file("Box/one.frag", "void main() {}\n", 1);
+		file("Box/two.frag", "void main() {}\n", 1);
+		file("Box/three.frag", "void main() {}\n", 1);
+		enter("Box");
+		ReflectionHelpers.setField(browser.folder(), "wallpaper",
+				new Shown(ProjectPath.of("Box/one.frag"),
+						ProjectPath.of("Box/two.frag"), true));
+		browser.refresh();
+		work();
+		assertMark("one.frag", screen.getString(R.string.home_screen));
+		assertMark("two.frag", screen.getString(R.string.the_lock_screen));
+		assertMark("three.frag", null);
+
+		ReflectionHelpers.setField(browser.folder(), "wallpaper",
+				new Shown(ProjectPath.of("Box/one.frag"),
+						ProjectPath.of("Box/one.frag"), false));
+		browser.refresh();
+		work();
+		assertMark("one.frag", screen.getString(R.string.wallpaper));
+		assertMark("two.frag", null);
+	}
+
+	private void assertMark(String name, String says) {
+		View row = shown(name);
+		View mark = row.findViewById(R.id.navigation_wallpaper);
+		assertEquals(name, says != null, mark.getVisibility() == View.VISIBLE);
+		String told = String.valueOf(row.getContentDescription());
+		for (int id : new int[]{R.string.home_screen, R.string.the_lock_screen,
+				R.string.wallpaper}) {
+			String word = screen.getString(id);
+			assertEquals(name + ": " + told, word.equals(says),
+					told.contains(word));
+		}
+	}
+
 	@Test
 	public void aProjectRunsAtATapBeforeTheFoldersAreRead()
 			throws IOException {

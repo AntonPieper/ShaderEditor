@@ -35,7 +35,23 @@ public class SavedStatesAgentTest {
 		assertEquals(Set.of("files", "files/library", "shared_prefs",
 				"shared_prefs/p.xml", "user-files", "user-files/a.frag",
 				"user-files/Pond", "user-files/Pond/main.frag"),
-				kept(data(), false));
+				withoutWallpapers(kept(data(), false)));
+	}
+
+	// The lock screen's copy goes where the home screen's does.
+	@Test
+	public void bothScreensCopiesAreKept() throws IOException {
+		for (boolean transfer : new boolean[]{false, true}) {
+			Set<String> kept = kept(data(), transfer);
+			assertTrue(kept.contains("files/wallpaper/current"));
+			assertTrue(kept.contains("files/lockscreen/current"));
+		}
+	}
+
+	private static Set<String> withoutWallpapers(Set<String> kept) {
+		kept.removeIf(path -> path.startsWith("files/wallpaper") ||
+				path.startsWith("files/lockscreen"));
+		return kept;
 	}
 
 	@Test
@@ -138,6 +154,7 @@ public class SavedStatesAgentTest {
 		File root = temp.newFolder();
 		for (String path : new String[]{"cache/big", "code_cache/c",
 				"no_backup/n", "lib/so", "shared_prefs/p.xml",
+				"files/wallpaper/current", "files/lockscreen/current",
 				"user-files/a.frag", "user-files/Pond/main.frag",
 				"files/library/kept/ab/list"}) {
 			File file = new File(root, path);
