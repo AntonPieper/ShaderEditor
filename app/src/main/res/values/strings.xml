@@ -922,6 +922,8 @@
 	<string name="passes_gpu_of">%1$s of %2$s ms</string>
 	<string name="passes_gpu_of_spoken">%1$s of %2$s milliseconds</string>
 	<string name="passes_gpu_unavailable">not available on this phone</string>
+	<string name="passes_memory_label">Memory</string>
+	<string name="passes_memory_about">about %1$s</string>
 	<string name="passes_time">%1$s ms</string>
 	<string name="passes_time_spoken">%1$s milliseconds a frame</string>
 	<string name="passes_time_none">not drawn now</string>
