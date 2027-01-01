@@ -813,6 +813,14 @@ public final class SheetPage extends FrameLayout {
 		int first = Math.min(window, Math.min(
 				Math.max(most, shader.getMeasuredHeight() + bars.bottom),
 				column.getMeasuredHeight() + peek + bars.bottom));
+		// Last opened, begun there, is named in whole: it says more follows.
+		View head = seen.findViewById(R.id.sheet_seen_head);
+		int above = shader.getMeasuredHeight() + bars.bottom;
+		int named = above + head.getMeasuredHeight();
+		if (head.getVisibility() != GONE && first > above && first < named &&
+				named <= window) {
+			first = named;
+		}
 		return bars.bottom + uncut(column, first - bars.bottom);
 	}
 

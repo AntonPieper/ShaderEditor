@@ -91,6 +91,25 @@ public class SheetFoldTest {
 		assertHeightAsBefore();
 	}
 
+	// With a sound and two screens' lines the sheet ends within the heading.
+	@Test
+	@Config(qualifiers = "de-w360dp-h780dp-xhdpi", fontScale = 1.3f)
+	public void theHeadingOfWhatFollowsIsSeenInWhole() {
+		world.activity().findViewById(R.id.sheet_sound)
+				.setVisibility(View.VISIBLE);
+		text(R.id.sheet_wallpaper_of, "Pond/main.frag wird Hintergrund");
+		text(R.id.sheet_ran, "Startbildschirm\n46 fps, 7 Min.\n" +
+				"Sperrbildschirm\n30 fps, 2 Min.");
+		for (int id : new int[]{R.id.sheet_seen_head,
+				R.id.sheet_seen_scroll}) {
+			world.activity().findViewById(id).setVisibility(View.VISIBLE);
+		}
+		pass();
+		assertAllSeen();
+		assertTrue(bottom(R.id.sheet_seen_title) <= fold());
+		assertTrue(bottom(R.id.sheet_all) <= fold());
+	}
+
 	// Seven tenths of the window, or all it has with a glimpse of the list.
 	private void assertHeightAsBefore() {
 		View column = (View) world.activity().findViewById(
