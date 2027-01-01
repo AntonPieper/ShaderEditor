@@ -2697,6 +2697,14 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onDecide() {
+						frame.fullScreen().end();
+						frame.closeTop();
+						closeAdjust();
+						showCode();
+					}
+
+					@Override
 					public void onPicture() {
 						files.run();
 					}
