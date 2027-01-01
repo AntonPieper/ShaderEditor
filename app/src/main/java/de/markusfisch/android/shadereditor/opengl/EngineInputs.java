@@ -53,7 +53,7 @@ final class EngineInputs {
 	// Until the first touch, and the first touch down, they read 0.
 	private boolean touched;
 	private boolean started;
-	// What was posted since the first finger came down last.
+	// The first finger down, how the others down now came, and the newest.
 	private final List<Touch> strokes = new ArrayList<>();
 	@Nullable
 	private Played played;
@@ -169,10 +169,16 @@ final class EngineInputs {
 			if (touch.action() == Touch.DOWN) {
 				strokes.clear();
 			}
-			// Of moves the newest.
-			if (strokes.size() > 1 && strokes.get(strokes.size() - 1)
-					.action() == touch.action()) {
-				strokes.remove(strokes.size() - 1);
+			for (int i = strokes.size() - 1; i >= 0; --i) {
+				var was = strokes.get(i);
+				if (!places.isDown(was)) {
+					strokes.remove(i);
+					if (i == 0) {
+						// Only where it came: the finger has left.
+						strokes.add(0, new Touch(was.action(),
+								was.pointers(), was.count()));
+					}
+				}
 			}
 			strokes.add(touch);
 			if (played != null) {
@@ -581,7 +587,6 @@ final class EngineInputs {
 			next.places = places;
 			next.placed.set(in.placed);
 			in.scale(next, (int) next.width, (int) next.height);
-			in.timeDelta = what.stays() ? in.timeDelta : 0;
 			return in;
 		}
 		var before = what.before().in;

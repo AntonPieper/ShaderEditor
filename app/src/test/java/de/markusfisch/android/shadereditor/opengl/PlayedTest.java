@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -8,7 +9,10 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 
 import android.app.Application;
+import android.content.Intent;
 import android.hardware.Sensor;
+import android.os.BatteryManager;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -17,6 +21,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -25,7 +30,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
@@ -94,7 +101,7 @@ public class PlayedTest extends StateFixture {
 
 	private final Painter screen = new Painter();
 	private Painter films = new Painter();
-	// Of each picture one saw after the first: when, what, and its draws.
+	// Of each picture one saw: when, what, and its draws.
 	private final List<Long> times = new ArrayList<>();
 	private final List<Long> saw = new ArrayList<>();
 	private final List<Map<String, String>> live = new ArrayList<>();
@@ -105,6 +112,9 @@ public class PlayedTest extends StateFixture {
 	private long from;
 	// The most it writes down.
 	private long longest = 60 * SECOND;
+	// Before the play, after some pictures.
+	private Runnable before = () -> {
+	};
 	// After each picture of the film.
 	private Runnable seen = () -> {
 	};
@@ -126,9 +136,14 @@ public class PlayedTest extends StateFixture {
 			engine.drawFrame();
 			now += SECOND / 4;
 		}
+		before.run();
 		from = now;
+		screen.draws.clear();
 		played = engine.play(longest);
 		assertNotNull(played);
+		times.add(0L);
+		saw.add(screen.shown);
+		live.add(uniforms(screen));
 		for (int lasts : lasting) {
 			long begins = now;
 			for (long ms = 1; ms <= lasts; ++ms) {
@@ -162,14 +177,13 @@ public class PlayedTest extends StateFixture {
 		said.clear();
 		films.draws.clear();
 		int all = played.pictures(fps);
-		long first = played.again(fps).get(1).nanos() - from;
 		var run = new ExactRun(host(), played, fps);
 		var engine = new ShaderEngine(run, films);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
 		var end = run.run(engine, all, (number, nanos) -> {
-			filmed.put(first + nanos, films.shown);
-			said.put(first + nanos, uniforms(films));
+			filmed.put(nanos, films.shown);
+			said.put(nanos, uniforms(films));
 			seen.run();
 			films.draws.clear();
 			return true;
@@ -360,6 +374,8 @@ public class PlayedTest extends StateFixture {
 			assertEquals("" + ms, ms < 700 ? 0 : 3, of(is, "touch")[0], 0);
 			assertEquals("" + ms, !in ? 0 : ms < 740 ? 1 : 2,
 					of(is, "touchEventCount")[0], 0);
+			// The finger came since the picture one saw before.
+			assertEquals("" + ms, in, of(is, "mouse")[3] > 0);
 			down += in ? 1 : 0;
 		}
 		assertTrue("" + down, down > 5);
@@ -409,15 +425,173 @@ public class PlayedTest extends StateFixture {
 						1e-4);
 			}
 			// It took as long as since the one saw before it.
-			assertEquals(saw + 3 + 1, of(is, "frame")[0], 0);
-			long since = picture.getKey() - (saw == 0 ? 0
-					: times.get(saw - 1));
+			assertEquals(saw + 3, of(is, "frame")[0], 0);
+			long since = saw == 0 ? SECOND / 4
+					: picture.getKey() - times.get(saw - 1);
 			assertEquals(since / 1e9, of(is, "timeDelta")[0], 1e-4);
 			saw += times.contains(picture.getKey()) ? 1 : 0;
 			before = time;
 			last = picture.getKey();
 		}
-		assertEquals(9 + 9 + 12, said.size());
+		assertEquals(1 + 9 + 9 + 12, said.size());
+	}
+
+	private void battery(int level) {
+		RuntimeEnvironment.getApplication().sendStickyBroadcast(
+				new Intent(Intent.ACTION_BATTERY_CHANGED)
+						.putExtra(BatteryManager.EXTRA_LEVEL, level)
+						.putExtra(BatteryManager.EXTRA_SCALE, 100));
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	// The phone is put to its charger before the film is drawn. A pass that
+	// reads the battery alone rests, or is drawn once a second.
+	@Test
+	public void theBatteryIsThatOfThePlay() throws Exception {
+		context = RuntimeEnvironment.getApplication();
+		for (var line : new String[]{"", "#pragma se pass fps=1"}) {
+			for (int then : new int[]{50, 60}) {
+				times.clear();
+				saw.clear();
+				live.clear();
+				battery(50);
+				play(prepare("main.frag", lines(
+								"#pragma se input \"level.frag\"",
+								"uniform sampler2D level;",
+								"uniform float time;", "void main() {}"),
+						"level.frag", lines(line, "uniform float battery;",
+								"void main() {}")), ms -> {
+					if (ms == 700 && then != 50) {
+						battery(then);
+					}
+				}, 300, 300, 300, 300, 300);
+				battery(80);
+				film(FPS);
+				assertEveryPictureOneSawIsThere();
+				var levels = new TreeSet<String>();
+				for (var is : said.values()) {
+					if (is.containsKey("battery")) {
+						levels.add(is.get("battery"));
+					}
+				}
+				assertEquals(line, then == 50 ? Set.of("[0.5]")
+						: Set.of("[0.5]", "[0.6]"), levels);
+			}
+		}
+	}
+
+	// A pass that fingers alone wake, and a tap that no picture one saw has.
+	@Test
+	public void whatABetweenWokeRestsAgain() throws Exception {
+		play(prepare("main.frag", lines("#pragma se input \"calm.frag\"",
+						"uniform sampler2D calm;", "uniform float time;",
+						"void main() {}"),
+				"calm.frag", lines("uniform vec2 touch;",
+						"uniform int pointerCount;", "void main() {}")), ms -> {
+			if (ms == 700 || ms == 1000) {
+				touch(Touch.DOWN, Touch.COMES, ms, now);
+			} else if (ms == 740 || ms == 1100) {
+				touch(Touch.UP, Touch.GOES, ms, now);
+			}
+		}, 300, 300, 300, 300, 300, 300, 300);
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+	}
+
+	// The tiles that are quiet would all be drawn in the film's first picture.
+	@Test
+	public void aPassInTilesIsNotPlayed() {
+		engine = engine();
+		show(prepare("main.frag", lines("#version 300 es",
+						"#pragma se input \"sim.frag\"",
+						"uniform sampler2D sim;", "out vec4 color;",
+						"void main() { color = texelFetch(sim, ivec2(0), 0); }"),
+				"busy.frag", lines("#version 300 es",
+						"#pragma se pass size=2x1", "out vec4 color;",
+						"uniform float time;",
+						"void main() { color = vec4(time); }"),
+				"sim.frag", lines("#version 300 es",
+						"#pragma se pass where=\"busy.frag\"",
+						"#pragma se input self frame=previous",
+						"uniform sampler2D self;", "out vec4 color;",
+						"void main() { color = " +
+								"texelFetch(self, ivec2(0), 0) + 1.; }")), 3);
+		assertNull(engine.play(longest));
+	}
+
+	// Swapped in by the very frame the play would begin with.
+	@Test
+	public void aNewShaderThatReadsTheCameraIsNotPlayed() {
+		engine = engine();
+		show(touched(), 3);
+		engine.setPlan(prepare("main.frag", lines(
+				"uniform vec2 cameraAddent;", "void main() {}")), 1f,
+				"main.frag", null);
+		assertNull(engine.play(longest));
+	}
+
+	// A thumb that rests while another finger taps, with nobody filming.
+	@Test
+	public void tapsBesideAFingerAreNotKept() throws Exception {
+		engine = engine();
+		show(touched(), 1);
+		for (int i = 0; i < 1000; ++i) {
+			if (i == 0) {
+				touch(Touch.DOWN, Touch.COMES, 1, now);
+			}
+			finger(5, Touch.COMES, 2, i);
+			finger(2, Touch.THERE, 2, i);
+			finger(6, Touch.GOES, 1, i);
+		}
+		finger(5, Touch.COMES, 2, 7);
+		List<?> kept = ReflectionHelpers.getField(ReflectionHelpers.getField(
+				engine, "inputs"), "strokes");
+		assertEquals(2, kept.size());
+		// Nor where the first finger is the one that taps.
+		finger(6, Touch.GOES, 1, 7);
+		finger(5, Touch.COMES, 2, 8);
+		for (int i = 0; i < 1000; ++i) {
+			touch(6, Touch.GOES, 1, now);
+			touch(5, Touch.COMES, 1, now);
+		}
+		assertEquals("" + kept, 3, kept.size());
+	}
+
+	// Its lift is before the play, and so in none of its pictures.
+	@Test
+	public void aFirstFingerThatLeftBesideAnotherDoesNotLeaveAgain()
+			throws Exception {
+		before = () -> {
+			touch(Touch.DOWN, Touch.COMES, 1, now);
+			finger(5, Touch.COMES, 2, 2);
+			touch(6, Touch.GOES, 1, now);
+			finger(2, Touch.THERE, 1, 3);
+			engine.drawFrame();
+			now += SECOND / 4;
+		};
+		play(touched(), ms -> {
+			if (ms == 100) {
+				finger(Touch.UP, Touch.GOES, 1, 3);
+			} else if (ms == 150) {
+				touch(Touch.DOWN, Touch.COMES, 5, now);
+			}
+		}, 300, 300);
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		for (var picture : said.entrySet()) {
+			double ms = picture.getKey() / 1e6;
+			if (ms > 0 && ms < 301) {
+				assertEquals("" + ms, ms < 100 ? 0 : ms < 150 ? 1 : 2,
+						of(picture.getValue(), "touchEventCount")[0], 0);
+			}
+		}
+	}
+
+	private void finger(int action, int what, int count, float x) {
+		var values = new float[Touch.AXES.size()];
+		values[0] = x;
+		engine.pointer(new Touch(action, new float[]{1, 1, 0, x, 1, 0}, count,
+				null, List.of(new Touch.Place(1, what, now, values))));
 	}
 
 	// What comes late, or hangs on what the GPU said some frames before, is
@@ -577,7 +751,7 @@ public class PlayedTest extends StateFixture {
 				assertEquals(live.get(k).get(name),
 						said.get(times.get(k)).get(name));
 			}
-			assertEquals(320 * 48,
+			assertEquals(k == 0 ? 0 : 320 * 48,
 					of(live.get(k), "playbackSampleCount")[0], 768);
 		}
 		for (var picture : said.entrySet()) {

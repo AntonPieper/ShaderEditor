@@ -780,31 +780,36 @@ public final class ShaderEngine {
 	}
 
 	/**
-	 * GL thread. Draws a frame, and writes down what the shader is then and
-	 * what comes in from there on, for at most nanos, until stopPlaying().
-	 * It runs on as before. Null where it cannot be drawn again: nothing
-	 * plays, it reads the camera, or its past cannot be copied.
+	 * GL thread. Writes down what the shader is, then draws a frame, and from
+	 * that on each and what comes in, for at most nanos, until stopPlaying().
+	 * Null where it cannot be drawn again: nothing plays, it reads the camera,
+	 * has world=, count= or where=, or its past cannot be copied.
 	 */
 	@Nullable
 	public Played play(long nanos) {
-		if (paused || hidden || shaders.current() == null ||
+		var build = shaders.current();
+		if (paused || hidden || build == null || build.needsFrame() ||
+				!build.canDrawAgain() ||
 				sources.get(CameraSource.KEY) != null) {
 			return null;
 		}
 		var played = new Played(host, nanos);
+		build.beginPlay();
+		try {
+			var pasts = build.capturePasts(false);
+			if (pasts == null) {
+				return null;
+			}
+			played.shader = again(state(build, pasts));
+		} catch (OutOfMemoryError e) {
+			// There is no room for them.
+			return null;
+		}
 		inputs.writeDown(played);
 		writeDown(played.log);
 		drawFrame();
-		try {
-			var build = shaders.current();
-			var pasts = build == null || build.needsFrame() ? null
-					: build.capturePasts(false, true);
-			if (pasts != null && build.canDrawAgain()) {
-				played.shader = again(state(build, pasts));
-				return played;
-			}
-		} catch (OutOfMemoryError e) {
-			// There is no room for them.
+		if (!played.again(1).isEmpty()) {
+			return played;
 		}
 		stopPlaying();
 		return null;
@@ -895,7 +900,7 @@ public final class ShaderEngine {
 				build.needsFrame()) {
 			return null;
 		}
-		var pasts = build.capturePasts(paused, false);
+		var pasts = build.capturePasts(paused);
 		// Paused, also the clock of a picture that is drawn again.
 		if (pasts == null || pasts.isEmpty() && !paused) {
 			return null;
@@ -1694,7 +1699,7 @@ public final class ShaderEngine {
 				frame, now, draw == Playback.Draw.FRAME && frame.frame > 0 &&
 						swap == Playback.Swap.NONE);
 		if (film != null) {
-			build.drawAgain(film.stays());
+			build.drawAgain(!film.isBetween());
 		}
 		// Not where something was asked for until here, which this frame may
 		// have; nor is the next, which may have it first.
