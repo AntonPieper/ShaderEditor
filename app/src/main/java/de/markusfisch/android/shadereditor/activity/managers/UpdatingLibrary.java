@@ -9,6 +9,7 @@ import android.widget.CompoundButton;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -434,6 +435,20 @@ final class UpdatingLibrary {
 	private static void read(@NonNull OpenProject project,
 			@NonNull ProjectPath copy, @NonNull ProjectPath library,
 			@NonNull Read read) {
+		save(project, copy, library, why -> {
+			if (why != null) {
+				read.done(null, why);
+			} else {
+				project.folderTexts(() -> true,
+						texts -> read.done(texts, null));
+			}
+		});
+	}
+
+	// Save what is typed in either; then gets why some of it is not.
+	static void save(@NonNull OpenProject project,
+			@NonNull ProjectPath copy, @NonNull ProjectPath library,
+			@NonNull Consumer<Said> then) {
 		int[] left = {1};
 		Said[] problem = {null};
 		Runnable saved = () -> {
@@ -447,12 +462,7 @@ final class UpdatingLibrary {
 								path.toString());
 					}
 				}
-				if (problem[0] != null) {
-					read.done(null, problem[0]);
-				} else {
-					project.folderTexts(() -> true,
-							texts -> read.done(texts, null));
-				}
+				then.accept(problem[0]);
 			});
 		};
 		for (ProjectPath path : project.unsaved()) {
