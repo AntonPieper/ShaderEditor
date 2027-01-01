@@ -36,6 +36,9 @@ public final class Trying extends ViewModel {
 	private long moved;
 	// The step of the day it was put to, as the clock says it.
 	private int put;
+	// Brings back what Reset all took.
+	@Nullable
+	private Runnable back;
 
 	/**
 	 * Take which shader runs: what was tried with another one is over;
@@ -46,6 +49,7 @@ public final class Trying extends ViewModel {
 			return false;
 		}
 		this.shader = shader;
+		back = null;
 		end();
 		return true;
 	}
@@ -85,6 +89,33 @@ public final class Trying extends ViewModel {
 		moved = 0;
 		locked = false;
 		setKind(0);
+	}
+
+	/** End it, as Reset all does, which {@link #undoReset} takes back. */
+	void reset() {
+		int wasStep = step;
+		int wasPut = put;
+		long wasMoved = moved;
+		boolean wasLocked = locked;
+		int wasKind = kind;
+		// Not written to again: another kind has its own.
+		double[] wasValues = values;
+		back = () -> {
+			step = wasStep;
+			put = wasPut;
+			moved = wasMoved;
+			locked = wasLocked;
+			kind = wasKind;
+			values = wasValues;
+		};
+		end();
+	}
+
+	void undoReset() {
+		if (back != null) {
+			back.run();
+			back = null;
+		}
 	}
 
 	/** step: of today, at millis, or NOW. */

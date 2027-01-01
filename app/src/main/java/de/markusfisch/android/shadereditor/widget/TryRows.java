@@ -84,9 +84,15 @@ final class TryRows {
 		return tried.isTried();
 	}
 
-	void end() {
+	void reset() {
 		// Also what is not read just now.
-		tried.end();
+		tried.reset();
+		tell();
+		show();
+	}
+
+	void undoReset() {
+		tried.undoReset();
 		tell();
 		show();
 	}

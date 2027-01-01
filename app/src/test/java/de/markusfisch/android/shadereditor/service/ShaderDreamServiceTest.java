@@ -31,6 +31,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowToast;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -42,6 +43,7 @@ import java.time.Duration;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.WallpaperControlsActivityTest;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.opengl.EngineHost;
@@ -62,6 +64,7 @@ import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 // What the screensaver shows, and that it leaves the wallpaper alone.
 @RunWith(RobolectricTestRunner.class)
+@Config(shadows = WallpaperControlsActivityTest.Gate.class)
 public class ShaderDreamServiceTest {
 	private static final ProjectPath MAIN = ProjectPath.of("Pond/main.frag");
 	private static final String RED = shader("1.0, 0.0, 0.0");
@@ -91,6 +94,7 @@ public class ShaderDreamServiceTest {
 			dream.onDestroy();
 		}
 		ShaderEditorApp.preferences.setBatterySaver(false);
+		WallpaperControlsActivityTest.Gate.open = true;
 	}
 
 	@Test
@@ -343,6 +347,7 @@ public class ShaderDreamServiceTest {
 	@Test
 	public void showsItsOwnShaderOfTheDatabaseWhileThatIsThere()
 			throws IOException {
+		WallpaperControlsActivityTest.Gate.open = false;
 		choose(RED);
 		ShaderEditorApp.preferences.setScreensaverShader(
 				Database.getInstance(app).getDataSource().shader
@@ -351,6 +356,17 @@ public class ShaderDreamServiceTest {
 		shows(BLUE);
 		dream.onDetachedFromWindow();
 		ShaderEditorApp.preferences.setScreensaverShader(4711);
+		dream();
+		shows(FirstSteps.text(app));
+	}
+
+	// Where the shaders are files, the row and the list know nothing of it.
+	@Test
+	public void aShaderChosenInTheReleaseDoesNotLiveOnUnseen()
+			throws IOException {
+		ShaderEditorApp.preferences.setScreensaverShader(
+				Database.getInstance(app).getDataSource().shader
+						.insertShader(BLUE, "Own", null, 1f));
 		dream();
 		shows(FirstSteps.text(app));
 	}

@@ -65,7 +65,7 @@ import de.markusfisch.android.shadereditor.tuning.Adjusting;
 public class WallpaperControlsActivityTest {
 	@Implements(Resources.class)
 	public static class Gate extends ShadowResources {
-		static boolean open = true;
+		public static boolean open = true;
 		@RealObject
 		private Resources real;
 
