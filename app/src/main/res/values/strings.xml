@@ -1879,9 +1879,9 @@
 	<string name="said_no_compute">The app has no compute shaders, images or storage buffers</string>
 	<string name="said_no_multisample">The app has no multisample textures</string>
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s is not a number; the period is 3 seconds</string>
-	<string name="said_long_highp">%1$s passes 32767, and without highp it may be 16 bits on a phone and wrap; declare it uniform highp int %1$s;</string>
+	<string name="said_long_highp">%1$s passes 32767, and without highp it may wrap on a phone</string>
 	<string name="said_narrow_highp">%1$s needs more than 16 bits here, and without highp it may have only 16 on a phone; declare it highp</string>
-	<string name="said_frame_highp">frame counts the runs of this pass, %1$s in each frame, and without highp it may be 16 bits and wrap after %2$s seconds; declare it uniform highp int frame;</string>
+	<string name="said_frame_highp">frame counts the runs of this pass, %1$s in each frame, and without highp it may wrap after %2$s seconds</string>
 	<string name="said_whole_backbuffer">This pass draws whole numbers, write: uniform highp usampler2D backbuffer;</string>
 	<string name="said_plain_backbuffer">This pass draws no whole numbers, write: uniform sampler2D backbuffer;</string>
 	<string name="said_output_location">%1$s is at location %2$s, and this device writes at most %3$s outputs a pass (locations 0 to %4$s)</string>
@@ -2109,7 +2109,7 @@
 	<string name="said_world_follows_screen">world= needs a size that is the same on every screen, such as size=768x1408</string>
 	<string name="said_world_small">world=%1$s is smaller than this pass, which is %2$s</string>
 	<string name="said_world_large">world=%1$s is too large, a side has at most %2$s pixels</string>
-	<string name="said_world_highp">This shader\'s world is %2$s pixels long, and without highp %1$s may be 16 bits and end at 32767; declare it uniform highp ivec2 %1$s;</string>
+	<string name="said_world_highp">This shader\'s world is %2$s pixels long, and without highp %1$s may end at 32767</string>
 	<string name="said_world_twice">%1$s says world= on line %2$s already, and a shader has one</string>
 	<string name="said_world_unread">%1$s says world=, but nothing reads it, so it is not drawn and this pass is no part of its world: give a pass that is drawn an input of it</string>
 	<string name="said_world_step">The window would move by %1$s pixels at once so that this pass moves by whole ones, and 32 is the most: write a scale such as 0.5, 0.25 or 0.125</string>
