@@ -574,6 +574,11 @@ public final class ShaderEngine {
 		sound.setAudible(audible);
 	}
 
+	/** Any thread. What setAudible() was told, unless it was silenced since. */
+	public boolean isAudible() {
+		return sound.isAudible();
+	}
+
 	/** Any thread. The song that sounds, or would; null for none. */
 	@Nullable
 	public SongPlace song() {
@@ -707,6 +712,32 @@ public final class ShaderEngine {
 			return null;
 		}
 		return new Drawn(offer.unheard());
+	}
+
+	/**
+	 * Any thread. Sets what draws, or drew last, on another engine, which
+	 * starts it anew as it is now: its controls, its speed, what is tried.
+	 * What it keeps is read and not written. Null where nothing drew.
+	 */
+	@Nullable
+	public Consumer<ShaderEngine> again() {
+		var offer = shaders.drew();
+		if (offer == null) {
+			return null;
+		}
+		var keep = offer.picture() instanceof Keep.Holder holder
+				? holder.keep().onlyRead() : null;
+		Object picture = keep == null ? new Object()
+				: (Keep.Holder) () -> keep;
+		var same = new Offer(offer.shader().unheard(), picture, 0,
+				offer.reporting(), picture, new Object());
+		float speed = this.speed;
+		var tried = sources.triedNext;
+		return other -> {
+			other.setSpeed(speed);
+			other.tryOut(tried);
+			other.shaders.offer(same, null);
+		};
 	}
 
 	// GL thread, before another state of keep is gone to, or one is copied:

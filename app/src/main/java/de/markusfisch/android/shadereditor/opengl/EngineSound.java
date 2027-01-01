@@ -57,6 +57,10 @@ final class EngineSound implements SoundTexture.Samples {
 		}
 	}
 
+	synchronized boolean isAudible() {
+		return audible;
+	}
+
 	synchronized void tryOut(@NonNull Tried tried) {
 		this.tried = tried;
 		if (maker instanceof SoundMaker sounds) {

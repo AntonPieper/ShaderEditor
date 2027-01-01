@@ -68,6 +68,18 @@ public class KeepTest extends StateFixture {
 		private final Map<Integer, byte[]> steps = new LinkedHashMap<>();
 		private int stepsSaved;
 		private boolean readOnly;
+		// The last that was asked for, over what is stored here.
+		private Storage second;
+
+		@NonNull
+		@Override
+		public synchronized Keep.Storage onlyRead() {
+			second = new Storage();
+			second.stored = stored;
+			second.bytes.putAll(bytes);
+			second.readOnly = true;
+			return second;
+		}
 
 		@Override
 		public boolean isReadOnly() {
@@ -237,6 +249,39 @@ public class KeepTest extends StateFixture {
 			// The app carries bytes, no clock.
 			assertEquals(0f, last("state")[2], 0f);
 		}
+	}
+
+	// A film drawn picture by picture.
+	@Test
+	public void aFilmStartsFromWhatIsKeptAndWritesNothing()
+			throws Exception {
+		startApp(kept("rgba8"), 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		leave();
+		int writes = storage.writes;
+		var stored = storage.stored;
+		var shader = engine.again();
+		var film = new ExactRun(host(), new ExactRun.Start(SECOND, 0, .5f),
+				30, 1);
+		var engine = new ShaderEngine(film, device);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		shader.accept(engine);
+		// Longer than it takes until what runs is written.
+		assertEquals(ExactRun.End.WHOLE, film.run(engine, 300,
+				(n, nanos) -> {
+					if (n == 0) {
+						assertTexels("rgba8", pixels,
+								device.texels.get(readBySim()));
+					}
+					return true;
+				}));
+		film.end();
+		engine.onDetached();
+		settle();
+		assertEquals(writes, storage.writes);
+		assertSame(stored, storage.stored);
+		assertEquals(0, storage.second.writes);
 	}
 
 	// WorldKeepTest has all the rest of it, but looks by itself.

@@ -58,7 +58,7 @@ final class UniformSources {
 	@NonNull
 	volatile Tried tried = Tried.NONE;
 	@NonNull
-	private volatile Tried triedNext = Tried.NONE;
+	volatile Tried triedNext = Tried.NONE;
 	// The host is out of sight: all that Android asks for readings rests.
 	boolean hidden;
 	// A camera has its first picture or failed: a frame shows it.
