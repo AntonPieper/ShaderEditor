@@ -27,7 +27,7 @@ public final class ExrFile {
 		private final String[] values;
 
 		private Refused(@NonNull Said.Kind kind, @NonNull String... values) {
-			super(kind.name(), null, false, false);
+			super(kind.name());
 			this.kind = kind;
 			this.values = values;
 		}
