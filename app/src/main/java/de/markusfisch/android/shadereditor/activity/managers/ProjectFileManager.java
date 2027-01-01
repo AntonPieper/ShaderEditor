@@ -1178,6 +1178,14 @@ public final class ProjectFileManager {
 						done.done(found);
 					}
 				});
+		ProjectPath at = shown.getPath();
+		OpenProject.Build of = build;
+		shown.getProject().unusedNames(of, at, names -> {
+			if (file != null && file.getProject() == shown.getProject() &&
+					at.equals(file.getPath())) {
+				editor.setUnused(of.texts().get(at), names);
+			}
+		});
 	}
 
 	public void onDiagnostics(@NonNull List<ProjectDiagnostic> diagnostics) {

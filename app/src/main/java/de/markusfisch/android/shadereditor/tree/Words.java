@@ -52,6 +52,8 @@ final class Words {
 	static final int PRECISION_HIGH = word("GL_FRAGMENT_PRECISION_HIGH");
 	/** What the engine defines before the first line of every program. */
 	static final int SHADER_EDITOR = word("SHADER_EDITOR");
+	// A #define the engine reads in the text: the period of ftime.
+	static final int FTIME_PERIOD = word("FTIME_PERIOD");
 	static final int ZERO = word("0");
 	static final int ONE = word("1");
 	static final int NOT = word("!");

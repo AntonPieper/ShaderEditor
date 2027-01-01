@@ -824,6 +824,8 @@
 	<string name="docs_previous_kind">Which picture an input reads</string>
 	<string name="docs_previous">The picture before, in the smallest repetition that the reader and the file it names share: for its own file the run, for a file of its loop the turn, for any other the frame.</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
+	<string name="a11y_remove_name">Remove %1$s</string>
+	<string name="a11y_unused">%1$s, unused</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>
 	<string name="docs_not_declared">Not declared in this file yet, so the shader cannot read it.</string>
@@ -1188,6 +1190,8 @@
 	<string name="uses_guess">%1$s, unless the device decides an #if otherwise</string>
 	<string name="uses_or_built_in">%1$s, or the built-in one</string>
 	<string name="uses_untold">Cannot tell what %1$s means here</string>
+	<string name="unused_name">%1$s from %2$s is used nowhere</string>
+	<string name="unused_removed">%1$s removed</string>
 	<string name="uses_unbuilt">Cannot tell what the places mean until the shader\'s files fit together.</string>
 	<string name="a11y_use_meaning">%1$s. %2$s</string>
 	<string name="rename_not_compiled">Nothing is ticked: %1$s on %2$s is not compiled.</string>

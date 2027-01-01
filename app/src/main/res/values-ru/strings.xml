@@ -856,6 +856,8 @@
 	<string name="docs_previous_kind">Какую картинку читает вход</string>
 	<string name="docs_previous">Предыдущая картинка в наименьшем повторении, общем для читающего файла и названного: для самого файла — запуск, для файла из того же цикла — ход, для любого другого — кадр.</string>
 	<string name="a11y_rename_name">Переименовать %1$s</string>
+	<string name="a11y_remove_name">Убрать %1$s</string>
+	<string name="a11y_unused">%1$s, не используется</string>
 	<string name="a11y_and">%1$s и %2$s</string>
 	<string name="docs_builtin_uniform">Встроенный uniform</string>
 	<string name="docs_not_declared">В этом файле ещё не объявлено, поэтому шейдер не может это читать.</string>
@@ -1245,6 +1247,8 @@
 	<string name="uses_guess">%1$s, если устройство не решит #if иначе</string>
 	<string name="uses_or_built_in">%1$s или встроено</string>
 	<string name="uses_untold">Не понять, что здесь значит %1$s</string>
+	<string name="unused_name">%1$s из %2$s нигде не используется</string>
+	<string name="unused_removed">%1$s убрано</string>
 	<string name="uses_unbuilt">Что значат эти места, станет ясно, когда файлы шейдера сойдутся.</string>
 	<string name="a11y_use_meaning">%1$s. %2$s</string>
 	<string name="rename_not_compiled">Ничего не отмечено: %1$s (%2$s) не компилируется.</string>
