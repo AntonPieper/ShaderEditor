@@ -665,26 +665,42 @@ public final class ControlPanel extends LinearLayout {
 					content.getMeasuredHeight() <= getMeasuredHeight()) {
 				return;
 			}
-			int[] heights = new int[content.getChildCount()];
+			var rows = new ArrayList<View>();
+			addRows(content, rows);
+			int[] heights = new int[rows.size()];
 			// An ordinary row at this font is a slider's; where there is
 			// none, the lowest.
 			int slider = 0;
 			int lowest = Integer.MAX_VALUE;
 			for (int i = 0; i < heights.length; ++i) {
-				ViewGroup row = (ViewGroup) content.getChildAt(i);
-				if (row.getVisibility() == GONE) {
-					continue;
-				}
+				View row = rows.get(i);
 				heights[i] = row.getMeasuredHeight();
 				lowest = Math.min(lowest, heights[i]);
 				// Its control comes after its name.
-				if (slider == 0 && row.getChildAt(1) instanceof Slider) {
+				if (slider == 0 && row instanceof ViewGroup group &&
+						(group.getChildAt(1) instanceof Slider ||
+								row.getId() == R.id.weather_row)) {
 					slider = heights[i];
 				}
 			}
 			setMeasuredDimension(getMeasuredWidth(), cut(getMeasuredHeight(),
 					content.getPaddingTop(), heights,
 					slider > 0 ? slider : lowest));
+		}
+
+		// Those of the weather count one by one: together they are higher
+		// than the panel may be.
+		private static void addRows(@NonNull ViewGroup in,
+				@NonNull List<View> rows) {
+			for (int i = 0; i < in.getChildCount(); ++i) {
+				View row = in.getChildAt(i);
+				if (row.getId() == R.id.control_weather &&
+						row.getVisibility() != GONE) {
+					addRows((ViewGroup) row, rows);
+				} else if (row.getVisibility() != GONE) {
+					rows.add(row);
+				}
+			}
 		}
 
 		/**

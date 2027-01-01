@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Looper;
 import android.view.LayoutInflater;
@@ -137,6 +138,22 @@ public class WeatherRowTest {
 		// Nor is it there again with the first.
 		tried.of("a");
 		assertNull(tried.now());
+	}
+
+	// Higher than the panel may be, they scroll; none is out of reach.
+	@Test
+	public void allSevenValuesShowAndScroll() {
+		panel.showWeather(Set.of("weatherTemperature", "weatherRain",
+				"weatherSnow", "weatherCloudCover", "weatherWind",
+				"weatherVisibility", "weatherThunder"));
+		chip(RAIN).performClick();
+		idle();
+		assertEquals(7, sliders(panel).size());
+		ViewGroup rows = panel.findViewById(R.id.control_rows);
+		assertTrue("it scrolls", rows.canScrollVertically(1));
+		var second = new Rect();
+		assertTrue(sliders(panel).get(1).getLocalVisibleRect(second));
+		assertEquals(sliders(panel).get(1).getHeight(), second.height());
 	}
 
 	// 100 km of sight, which fog leaves no room for on a slider.
