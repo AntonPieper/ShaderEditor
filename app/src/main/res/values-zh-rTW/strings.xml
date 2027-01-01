@@ -1784,7 +1784,7 @@
 	<string name="said_toy_no_channel">%1$s 的一個輸入沒有指定 0 到 3 的通道，已略去。</string>
 	<string name="said_toy_cubemap_tab">%1$s 分頁繪製立方體貼圖，應用程式無法做到。程式碼保存在 %2$s 中，不會執行。</string>
 	<string name="said_toy_volume_tab">%1$s 分頁繪製三維紋理，應用程式無法做到。程式碼保存在 %2$s 中，不會執行。</string>
-	<string name="said_toy_sound_tab">%1$s 分頁產生聲音，應用程式不支援。程式碼保存在 %2$s 中，不會執行。</string>
+	<string name="said_toy_sound_tab">%1$s 分頁產生聲音，匯入時不會帶過來。程式碼保存在 %2$s 中，不會執行。</string>
 	<string name="said_toy_other_tab">匯入功能不認識分頁 %1$s 的類型。程式碼保存在 %2$s 中，不會執行。</string>
 	<string name="said_toy_own_main">%1$s 自己定義了 main，因此保持原樣，沒有 ShaderToy 的輸入。</string>
 	<string name="said_toy_texture">%1$s 原本讀取 ShaderToy 的紋理%2$s，它不屬於著色器。在你附加圖片之前讀到黑色；方法見檔案。</string>
@@ -1793,8 +1793,8 @@
 	<string name="said_toy_volume">%1$s 原本讀取 ShaderToy 的三維紋理%2$s，應用程式無法載入。讀到黑色。</string>
 	<string name="said_toy_keyboard">%1$s 原本讀取鍵盤，應用程式中沒有。讀到黑色：沒有任何鍵按下。</string>
 	<string name="said_toy_webcam">%1$s 原本讀取網路攝影機，匯入時不會接上應用程式的相機。讀到黑色。</string>
-	<string name="said_toy_mic">%1$s 原本讀取麥克風，應用程式不會把它轉成影像。讀到黑色。</string>
-	<string name="said_toy_music">%1$s 原本讀取音樂%2$s，應用程式不會把它轉成影像。讀到黑色。</string>
+	<string name="said_toy_mic">%1$s 原本讀取麥克風。匯入時不會接上應用程式自己的麥克風。讀到黑色。</string>
+	<string name="said_toy_music">%1$s 原本讀取音樂%2$s，它不屬於著色器。讀到黑色。</string>
 	<string name="said_toy_video">%1$s 原本讀取影片%2$s，應用程式不播放它。讀到黑色。</string>
 	<string name="said_toy_buffer">%1$s 原本讀取一個緩衝區，這個著色器沒有它。讀到黑色。</string>
 	<string name="said_toy_kind">%1$s 原本讀取類型為 \"%2$s\" 的內容，匯入功能不認識。讀到黑色。</string>
