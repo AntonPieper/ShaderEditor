@@ -38,6 +38,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import de.markusfisch.android.shadereditor.film.Film;
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.InputLog;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
@@ -628,6 +629,81 @@ public class PlayedTest extends StateFixture {
 			play(touched(), NOTHING, 33, 51, 33);
 			assertTrue(played.lacks(FPS));
 		}
+	}
+
+	private long due = Long.MAX_VALUE;
+
+	// As the view: what is due, each picture taking so long.
+	private void settle(long each) {
+		while (due <= now) {
+			engine.drawFrame();
+			now += each;
+		}
+	}
+
+	private void beginsToRest(long each) {
+		engine = new ShaderEngine(host(), device);
+		engine.setPacer(new ShaderEngine.Pacer() {
+			@Override
+			public void onPace(int fps, boolean rests) {
+			}
+
+			@Override
+			public void onFrameDue(long at) {
+				due = at;
+			}
+		});
+		show(prepare("main.frag", lines("uniform vec2 touch;",
+				"uniform vec4 touchEvents[32];",
+				"uniform int touchEventCount;", "void main() {}")), 6);
+		from = now;
+		played = engine.play(2 * Film.LONGEST);
+		assertNotNull(played);
+		now += each;
+		settle(each);
+	}
+
+	private void touchThatIsDrawn(int action, int what, long each) {
+		touch(action, what, 3, now);
+		now += 8 * MS;
+		engine.drawFrame();
+		now += each;
+		settle(each);
+	}
+
+	// Nothing in a second film would be smoother, but where each picture
+	// takes long.
+	@Test
+	public void aPictureThatRestsIsNoGap() {
+		for (long each : new long[]{16 * MS, 300 * MS}) {
+			beginsToRest(each);
+			for (int i = 0; i < 3; ++i) {
+				now += 2 * SECOND;
+				touchThatIsDrawn(Touch.DOWN, Touch.COMES, each);
+				now += SECOND / 10;
+				touchThatIsDrawn(Touch.UP, Touch.GOES, each);
+			}
+			// The last, as the view draws it at the end.
+			now += 3 * SECOND;
+			engine.drawFrame();
+			engine.stopPlaying();
+			assertEquals("" + each, each > 16 * MS, played.lacks(FPS));
+		}
+	}
+
+	// The view ends it LONGEST after its first picture, and draws what
+	// rests once more then.
+	@Test
+	public void aFilmOfFullLengthIsThatLong() {
+		beginsToRest(16 * MS);
+		now = from + 10 * SECOND;
+		touchThatIsDrawn(Touch.DOWN, Touch.COMES, 16 * MS);
+		now = from + Film.LONGEST + 2 * MS;
+		engine.drawFrame();
+		engine.stopPlaying();
+		var all = played.again(FPS);
+		assertEquals(Film.LONGEST, all.get(all.size() - 1).nanos() - from,
+				100 * MS);
 	}
 
 	// It would not be all of what one saw, or not as one saw it.
