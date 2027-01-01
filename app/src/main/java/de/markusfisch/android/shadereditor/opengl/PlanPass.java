@@ -591,13 +591,19 @@ final class PlanPass {
 			var binding = images.get(i);
 			var texture = textures.get(binding.texture());
 			int unit = binding.sampler().unit();
+			// As of a target, below.
+			boolean base = binding.input().source().format() != null &&
+					binding.sampling().mipmap() != Mipmap.NONE &&
+					texture instanceof GlTexture2D it && !it.hasMipmaps();
 			if (texture == null) {
 				continue;
-			} else if (samplers != null) {
+			} else if (samplers != null && !base) {
 				device.bindTexture(unit, texture);
 				device.bindSampler(unit, samplers[i]);
 			} else {
-				device.applySampling(unit, texture, binding.sampling());
+				device.applySampling(unit, texture, base
+						? binding.sampling().withoutMipmap()
+						: binding.sampling());
 			}
 		}
 		bind(bindings.passes, passSamplers, outputs);

@@ -1829,6 +1829,7 @@
 	<string name="said_format_half_textures">format=%1$s 需要半精度浮點紋理（OES_texture_half_float），此裝置沒有；請使用 format=%2$s</string>
 	<string name="said_mipmap_float32">format=%1$s 只能用 filter=nearest 讀取</string>
 	<string name="said_mipmap_half">OpenGL ES 2.0 只有在半精度浮點可過濾（OES_texture_half_float_linear）時才為 format=%1$s 產生 mipmap，而此裝置不支援</string>
+	<string name="said_mipmap_not_drawn">OpenGL ES 只有在裝置能繪製到 format=%1$s 時才為其產生 mipmap，而此裝置不支援</string>
 	<string name="said_mipmap_npot">OpenGL ES 2.0 只為 2 的冪尺寸產生 mipmap，而目標尺寸為 %1$s</string>
 	<string name="said_no_mipmaps_input">%1$s 以 min=%3$s 而不是 mipmap 讀取 %2$s：%4$s</string>
 	<string name="said_previous_frame">上一影格</string>

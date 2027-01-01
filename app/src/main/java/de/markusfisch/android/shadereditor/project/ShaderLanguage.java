@@ -201,7 +201,13 @@ public enum ShaderLanguage {
 
 	// As a message quotes it.
 	String declaration(TextureKind kind, String name) {
-		return Glsl.declaration(kind, name);
+		return Glsl.declaration(kind, name, false);
+	}
+
+	// Of a picture that holds exact numbers in format.
+	String declaration(HostDirective.Format format, String name) {
+		return Glsl.declaration(format.whole ? TextureKind.WHOLE
+				: TextureKind.FLAT, name, true);
 	}
 
 	// Whether the version of pass has samplers of whole numbers.

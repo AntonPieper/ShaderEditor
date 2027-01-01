@@ -1222,6 +1222,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			GlTexture texture;
 			String message;
+			boolean mipmaps = needsMipmaps(key);
 			if (key.cubemap()) {
 				var cubemap = device.createCubemap();
 				texture = cubemap;
@@ -1234,6 +1235,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 						formats.layout(image.format()),
 						formats.type(image.format()), image.data());
 				texture2D.setWhole(image.format().whole);
+				var why = mipmaps ? formats.noFileMipmaps(image.format())
+						: null;
+				mipmaps &= why == null;
+				texture2D.setMipmaps(mipmaps);
+				for (int i = 0; why != null && i < passes.size(); ++i) {
+					passes.get(i).bindings.checkMipmaps(key, why, warnings);
+				}
 			} else {
 				var texture2D = device.createTexture2D();
 				texture = texture2D;
@@ -1245,7 +1253,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 						image.height(), image.data());
 			}
 			textures.put(key, texture);
-			if (message == null && needsMipmaps(key)) {
+			if (message == null && mipmaps) {
 				message = device.generateMipmap(texture);
 			}
 			if (message != null) {
@@ -1253,7 +1261,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 						key.image().toString(), GlDevice.said(message))));
 			}
 			imageBytes.put(key, PassMemory.bytes(texture.getWidth(),
-					texture.getHeight(), needsMipmaps(key) ? Integer.SIZE : 1,
+					texture.getHeight(), mipmaps ? Integer.SIZE : 1,
 					key.cubemap() ? 4 * CubemapStrip.FACES : image.texel()));
 		}
 	}

@@ -225,6 +225,14 @@ record TargetFormats(
 		return null;
 	}
 
+	// Why a file of half floats gets none, or null: OpenGL ES 3.0 makes them
+	// only of a format it draws into, which a texture alone need not be.
+	@Nullable
+	Said noFileMipmaps(@NonNull Format format) {
+		return draws(format) ? null
+				: Said.of(Said.Kind.MIPMAP_NOT_DRAWN, name(format));
+	}
+
 	private static boolean isPowerOfTwo(int n) {
 		return n > 0 && (n & (n - 1)) == 0;
 	}

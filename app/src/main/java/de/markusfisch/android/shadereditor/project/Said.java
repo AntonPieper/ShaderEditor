@@ -589,6 +589,8 @@ public record Said(Kind kind, List<Object> values) {
 		MIPMAP_HALF("OpenGL ES 2.0 makes mipmaps of format=%1$s only where " +
 				"half floats filter (OES_texture_half_float_linear), " +
 				"which this device does not"),
+		MIPMAP_NOT_DRAWN("OpenGL ES makes mipmaps of format=%1$s only where " +
+				"the device draws into it, which this one does not"),
 		MIPMAP_NPOT("OpenGL ES 2.0 makes mipmaps only of a size that is a " +
 				"power of two, and the target is %1$s"),
 		NO_MIPMAPS_INPUT("%1$s reads %2$s with min=%3$s instead of " +

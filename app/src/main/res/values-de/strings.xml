@@ -1890,6 +1890,7 @@
 	<string name="said_format_half_textures">format=%1$s braucht Half-Float-Texturen (OES_texture_half_float), die dieses Gerät nicht hat; nimm format=%2$s</string>
 	<string name="said_mipmap_float32">format=%1$s wird nur mit filter=nearest gelesen</string>
 	<string name="said_mipmap_half">OpenGL ES 2.0 erzeugt Mipmaps von format=%1$s nur, wo Half Floats gefiltert werden (OES_texture_half_float_linear), und dieses Gerät kann das nicht</string>
+	<string name="said_mipmap_not_drawn">OpenGL ES erzeugt Mipmaps von format=%1$s nur, wo das Gerät hineinzeichnet, und dieses kann das nicht</string>
 	<string name="said_mipmap_npot">OpenGL ES 2.0 erzeugt Mipmaps nur für Größen, die Zweierpotenzen sind, und das Ziel ist %1$s</string>
 	<string name="said_no_mipmaps_input">%1$s liest %2$s mit min=%3$s statt mit Mipmaps: %4$s</string>
 	<string name="said_previous_frame">den vorigen Frame</string>

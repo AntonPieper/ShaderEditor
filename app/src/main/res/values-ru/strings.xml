@@ -1974,6 +1974,7 @@
 	<string name="said_format_half_textures">format=%1$s требует half-float-текстуры (OES_texture_half_float), которых нет на этом устройстве; используйте format=%2$s</string>
 	<string name="said_mipmap_float32">format=%1$s читается только с filter=nearest</string>
 	<string name="said_mipmap_half">OpenGL ES 2.0 строит mipmap-уровни для format=%1$s только там, где фильтруются half float (OES_texture_half_float_linear), а это устройство так не умеет</string>
+	<string name="said_mipmap_not_drawn">OpenGL ES строит mipmap-уровни для format=%1$s только там, где устройство в него рисует, а это так не умеет</string>
 	<string name="said_mipmap_npot">OpenGL ES 2.0 строит mipmap-уровни только для размеров степени двойки, а цель имеет размер %1$s</string>
 	<string name="said_no_mipmaps_input">%1$s читает %2$s с min=%3$s вместо mipmap: %4$s</string>
 	<string name="said_previous_frame">предыдущий кадр</string>
