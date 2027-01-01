@@ -175,6 +175,11 @@ final class StateWorld extends ExternalResource {
 		open(path);
 	}
 
+	// The bar says no longer that it builds.
+	void built() {
+		Screens.built(screen);
+	}
+
 	void turn() {
 		screen.recreate();
 		fake();

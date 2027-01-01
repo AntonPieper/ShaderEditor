@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -137,8 +138,31 @@ public record ZipFound(String key, ProjectPath folder, ProjectPath runs,
 		return update.half().begun();
 	}
 
+	/** Whether that is so of what was decided of another ZIP. */
+	public boolean replaces() {
+		return update.half().replaces();
+	}
+
+	/** Those of which what was decided goes, as the user changed them. */
+	public Set<String> dropped() {
+		return update.dropped();
+	}
+
+	/** Whether clash is one still, whatever else is decided since. */
+	boolean has(HalfUpdate.Clash clash) {
+		for (HalfUpdate.Clash one : update != null ? clashes()
+				: List.<HalfUpdate.Clash>of()) {
+			if (one.file().equals(clash.file()) &&
+					Arrays.equals(one.yours(), clash.yours()) &&
+					Arrays.equals(one.theirs(), clash.theirs())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private String asks() {
-		StringBuilder asks = new StringBuilder();
+		StringBuilder asks = new StringBuilder(replaces() + "" + dropped());
 		for (HalfUpdate.Clash clash : clashes()) {
 			asks.append(clash.file()).append(" ").append(clash.open())
 					.append(clash.choice()).append("\n");

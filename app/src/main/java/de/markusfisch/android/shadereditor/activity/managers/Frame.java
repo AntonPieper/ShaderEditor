@@ -128,6 +128,10 @@ public interface Frame extends PassesSheet.Line {
 	default void setAdjust(boolean wanted, boolean open, boolean changed) {
 	}
 
+	/** Take the words for what is tried with it, null for nothing. */
+	default void setTried(@Nullable String tried) {
+	}
+
 	/** Take whether a number is tuned. */
 	default void setTuning(boolean on) {
 	}

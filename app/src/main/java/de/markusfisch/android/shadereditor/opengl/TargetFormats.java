@@ -247,6 +247,10 @@ record TargetFormats(
 				: format.channels == 1 ? GLES30.GL_RED : GLES30.GL_RG;
 	}
 
+	int pixelBytes(@NonNull Format format) {
+		return (glesVersion >= 3 ? format.channels : 4) * format.bits / 8;
+	}
+
 	int type(@NonNull Format format) {
 		return format.whole ? GLES20.GL_UNSIGNED_INT
 				: format.bits == 8 ? GLES20.GL_UNSIGNED_BYTE

@@ -27,6 +27,8 @@ public final class RateText extends AppCompatTextView {
 	private String said;
 	@Nullable
 	private String after;
+	@Nullable
+	private String tried;
 	// The width last offered to the text, 0 before any.
 	private int room;
 
@@ -53,6 +55,15 @@ public final class RateText extends AppCompatTextView {
 		fit();
 	}
 
+	/**
+	 * Show after the next text what is tried, null for nothing. Where both
+	 * do not fit whole it stands alone: nothing else says it. Only a text
+	 * that is said otherwise, as it names a file, is cut instead.
+	 */
+	public void setTried(@Nullable String tried) {
+		this.tried = tried;
+	}
+
 	@Override
 	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
 		room = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED
@@ -65,16 +76,23 @@ public final class RateText extends AppCompatTextView {
 	}
 
 	private void fit() {
-		String both = after != null ? head + " \u00b7 " + after : null;
+		String after = tried != null ? tried : this.after;
+		CharSequence head = this.head;
+		if (tried != null && said != null && room > 0) {
+			head = TextUtils.ellipsize(head, getPaint(), room - 1 -
+							getPaint().measureText(" \u00b7 " + tried),
+					TextUtils.TruncateAt.END);
+		}
+		String both = after != null && head.length() > 0 ? head + " \u00b7 " + after : null;
 		boolean fits = both != null &&
 				(room == 0 || getPaint().measureText(both) <= room);
 		// A rate left out changes nothing that is read.
 		rate = running && (after == null || fits);
-		CharSequence text = fits ? both : head;
+		CharSequence text = fits ? both : tried != null ? tried : head;
 		if (!text.toString().contentEquals(getText())) {
 			setText(text);
 		}
-		String spoken = said != null && fits ? said + ", " + after : said;
+		String spoken = said != null && (fits || tried != null) ? said + ", " + after : said;
 		if (!TextUtils.equals(spoken, getContentDescription())) {
 			setContentDescription(spoken);
 		}

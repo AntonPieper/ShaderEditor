@@ -50,6 +50,8 @@ public class SoundMakerTest {
 	// blocks from being made ahead.
 	private static final String PAST = "uniform sampler2D backbuffer; " +
 			"uniform vec2 touch; uniform float time, reads;";
+	// Of the first day of 2027, in UTC.
+	private static final long NOON = 1798804800000L;
 	private static final String ES3 = "GL_EXT_color_buffer_half_float";
 
 	private static final class Host implements EngineHost, SoundPlayer.Opener,
@@ -101,6 +103,12 @@ public class SoundMakerTest {
 		@Override
 		public SoundPlayer.Opener speaker() {
 			return this;
+		}
+
+		@NonNull
+		@Override
+		public WallClock wallClock() {
+			return () -> NOON;
 		}
 
 		@Override
@@ -437,6 +445,23 @@ public class SoundMakerTest {
 		// The picture has not missed that it began.
 		assertTrue(inputs.capture(0, 3).touchBegan);
 		assertFalse(inputs.capture(1, 3).touchBegan);
+	}
+
+	@Test
+	public void aSoundHearsTheHourThatIsTried() {
+		sound.tryOut(Tried.of(null, 5 * 3600000L, false));
+		// A touch keeps it from being made ahead.
+		show("uniform vec3 daytime;", "uniform vec2 touch;");
+		sound.setAudible(true);
+		until(1);
+		float now = host.wallClock().date(NOON).hour();
+		assertEquals((now + 5) % 24, device.blocks.get(0).uniforms().get("daytime")[0],
+				0f);
+		sound.tryOut(Tried.NONE);
+		// Those under way may not have it yet.
+		until(6);
+		assertEquals(now, device.blocks.get(5).uniforms().get("daytime")[0],
+				0f);
 	}
 
 	@Test

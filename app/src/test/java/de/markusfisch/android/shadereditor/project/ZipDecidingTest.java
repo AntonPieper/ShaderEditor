@@ -18,8 +18,10 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.LibraryUpdate.State;
 
@@ -227,6 +229,196 @@ public class ZipDecidingTest {
 			}
 		}
 		assertTrue(old + ", " + done, old > 0 && done > 3);
+	}
+
+	// The user's file was empty as the first was begun: no text then.
+	@Test
+	public void aFileThatBecomesATextSinceHasItsSidesInTheEditor()
+			throws Exception {
+		unpack("main.frag", MAIN, "a.glsl", "a\n");
+		write("main.frag", MINE);
+		write("a.glsl", "");
+		Unzip zip = read("main.frag", THEIRS, "a.glsl", "theirs\n");
+		begin(zip);
+		type(THEIRS);
+		write("a.glsl", "mine\n");
+		begin(zip);
+		HalfUpdate.Shown shown = HalfUpdate.shown(files, ProjectPath.of(
+				"One/.shadereditor-update/a.glsl"));
+		assertNotNull("the editor shows its conflict", shown);
+		assertEquals("a\n", shown.base());
+		assertEquals("mine\n", shown.yours());
+		assertEquals("theirs\n", shown.theirs());
+		assertEquals(THEIRS, new String(only(zip, "main.frag").merged(),
+				StandardCharsets.UTF_8));
+	}
+
+	// Decided as a text, and emptied since: it is asked as a whole.
+	@Test
+	public void aDecidedFileThatIsNoTextSinceIsAskedAgain() throws Exception {
+		unpack("main.frag", MAIN, "a.glsl", "a\n");
+		write("a.glsl", "mine\n");
+		Unzip zip = read("main.frag", MAIN, "a.glsl", "theirs\n");
+		begin(zip);
+		ProjectPath at = ProjectPath.of("One/.shadereditor-update/a.glsl");
+		String is = ((ProjectFiles.Content) files.read(at)).revision();
+		assertTrue(files.write(at, "both\n".getBytes(StandardCharsets.UTF_8),
+				is) instanceof ProjectStore.Done);
+		assertEquals(0, only(zip).open());
+		write("a.glsl", "");
+		assertFalse(only(zip).isText());
+		assertEquals(1, only(zip).open());
+	}
+
+	@Test
+	public void marksOfTheTextItselfStayInIt() throws Exception {
+		String marks = "<<<<<<< a\n1\n=======\n2\n>>>>>>> b\n";
+		for (String end : new String[]{"\n", ""}) {
+			setUp();
+			unpack("main.frag", MAIN, "README.md", marks + "x" + end);
+			write("README.md", (marks + "mine" + end).replace("\n", "\r\n"));
+			Unzip zip = read("main.frag", MAIN, "README.md",
+					marks + "theirs" + end);
+			begin(zip);
+			assertEquals(1, only(zip).open());
+			ProjectPath at = ProjectPath.of(
+					"One/.shadereditor-update/README.md");
+			String is = ((ProjectFiles.Content) files.read(at)).revision();
+			assertTrue(files.write(at, (marks + "both" + end).getBytes(
+					StandardCharsets.UTF_8), is) instanceof
+					ProjectStore.Done);
+			assertEquals(0, only(zip).open());
+			assertNull(writing(zip).write(files, store));
+			assertEquals(marks + "both" + end, text("README.md"));
+		}
+	}
+
+	// A move takes what is decided along, and the same ZIP finds it there.
+	@Test
+	public void aRenameTakesTheDecisionAlong() throws Exception {
+		unpack("main.frag", MAIN);
+		write("main.frag", MINE);
+		Unzip zip = read("main.frag", THEIRS);
+		begin(zip);
+		type(THEIRS);
+		Journal.Move move = new Journal.Move(FOLDER, ProjectPath.of("Two"));
+		assertTrue(new File(root, "One").renameTo(new File(root, "Two")));
+		assertTrue(files.updates().follow(move));
+		assertTrue(ZipRecord.follower(store.folder()).follow(move));
+		assertEquals(0, only(zip).open());
+	}
+
+	// Each waits by its own folder, and neither ends the other.
+	@Test
+	public void aLibraryHalfDecidedInTheShaderStaysAsItIs() throws Exception {
+		String glow = "lib/glow/glow.glsl";
+		ProjectPath copy = ProjectPath.of("One/lib/glow");
+		ProjectPath at = ProjectPath.of(
+				"One/lib/glow/.shadereditor-update/glow.glsl");
+		unpack("main.frag", MAIN, glow, "glow\n");
+		write("main.frag", MINE);
+		write(glow, "mine\n");
+		File site = temp.newFolder();
+		assertTrue(new File(site, "glow").mkdir());
+		Files.writeString(new File(site, "glow/glow.glsl").toPath(),
+				"newer\n");
+		HalfUpdate library = new HalfUpdate(copy, "mira/glow@1",
+				new LibraryAdding.Source(new DirectoryProjectFiles(site),
+						ProjectPath.of("glow"), "glow", "mira/glow@2", false,
+						Set.of()),
+				Map.of("glow.glsl", bytes("glow\n")), null);
+		library.write(files, List.of(library.clash(files, "glow.glsl",
+				bytes("mine\n"), bytes("newer\n"))));
+		assertTrue(files.write(at, bytes("both\n"),
+				((ProjectFiles.Content) files.read(at)).revision())
+				instanceof ProjectStore.Done);
+		Unzip zip = read("main.frag", THEIRS, glow, "glow\n");
+		assertFalse("nothing of it goes", reckon(zip).half().replaces());
+		begin(zip);
+		type(THEIRS);
+		assertEquals(0, only(zip).open());
+		assertNull(writing(zip).write(files, store));
+		assertEquals(THEIRS, text("main.frag"));
+		assertEquals("mine\n", text(glow));
+		assertFalse(HalfUpdate.isIn(files, FOLDER));
+		assertEquals("both\n", new String(((ProjectFiles.Content)
+				files.read(at)).bytes(), StandardCharsets.UTF_8));
+		assertEquals(0, HalfUpdate.read(files, copy).clash(files,
+				"glow.glsl", bytes("mine\n"), bytes("newer\n")).open());
+		// The other way round.
+		write("main.frag", MINE);
+		Unzip next = read("main.frag", MAIN.replace("0.5", "0.1"), glow,
+				"glow\n");
+		begin(next);
+		HalfUpdate.abort(files, copy);
+		assertTrue(HalfUpdate.waits(files, FOLDER));
+		assertFalse(HalfUpdate.waits(files, copy));
+	}
+
+	// Past what is kept as text it is one question, mine or the ZIP's.
+	@Test
+	public void aTextTooLargeToMergeIsTakenWhole() throws Exception {
+		char[] many = new char[ZipRecord.TEXTS];
+		Arrays.fill(many, 'x');
+		String large = new String(many);
+		unpack("main.frag", MAIN, "a.glsl", large + "was");
+		write("a.glsl", large + "mine");
+		Unzip zip = read("main.frag", MAIN, "a.glsl", large + "theirs");
+		assertFalse(only(zip).isText());
+		choose(zip, HalfUpdate.Choice.THEIRS);
+		assertNull(writing(zip).write(files, store));
+		assertEquals(large + "theirs", text("a.glsl"));
+	}
+
+	// A text, but with more changed than the merge compares.
+	@Test
+	public void aTextWithTooMuchChangedIsTakenWhole() throws Exception {
+		StringBuilder was = new StringBuilder();
+		for (int i = 0; i < 3 * LineMerge.MOST_CHANGES; ++i) {
+			was.append("line ").append(i).append('\n');
+		}
+		String mine = was.toString().replace("line", "mine");
+		String theirs = was.toString().replace("line", "theirs");
+		unpack("main.frag", MAIN, "a.glsl", was.toString());
+		write("a.glsl", mine);
+		Unzip zip = read("main.frag", MAIN, "a.glsl", theirs);
+		assertFalse(only(zip).isText());
+		choose(zip, HalfUpdate.Choice.YOURS);
+		choose(zip, HalfUpdate.Choice.THEIRS);
+		assertNull(writing(zip).write(files, store));
+		assertEquals(theirs, text("a.glsl"));
+	}
+
+	// Decided as a text, and grown past that since: asked as a whole.
+	@Test
+	public void aDecidedTextThatGrewTooLargeIsAskedAgain() throws Exception {
+		char[] many = new char[ZipRecord.TEXTS + 1];
+		Arrays.fill(many, 'x');
+		unpack("main.frag", MAIN);
+		write("main.frag", MINE);
+		Unzip zip = read("main.frag", THEIRS);
+		begin(zip);
+		type(THEIRS);
+		assertEquals(0, only(zip).open());
+		write("main.frag", new String(many));
+		assertFalse(only(zip).isText());
+		assertEquals(1, only(zip).open());
+		choose(zip, HalfUpdate.Choice.YOURS);
+		assertNull(writing(zip).write(files, store));
+		assertEquals(many.length, text("main.frag").length());
+	}
+
+	private static byte[] bytes(String text) {
+		return text.getBytes(StandardCharsets.UTF_8);
+	}
+
+	private HalfUpdate.Clash only(Unzip zip, String file) throws Exception {
+		for (HalfUpdate.Clash clash : reckon(zip).merged().clashes()) {
+			if (clash.file().equals(file)) {
+				return clash;
+			}
+		}
+		throw new AssertionError(file);
 	}
 
 	private ZipWriting.Stores stores() {

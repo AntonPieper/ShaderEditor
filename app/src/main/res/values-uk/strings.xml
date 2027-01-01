@@ -235,6 +235,13 @@
 	<string name="weather_server_message">Адреса іншого сервера, на якому працює Open-Meteo. Порожньо — Open-Meteo.com. Міста завжди шукаються там</string>
 	<string name="weather_server_https">Лише https://, без імені, пароля, ? і #</string>
 	<string name="weather_note">Місто, яке ви шукаєте, місце, округлене приблизно до 10 км, і ваша інтернет-адреса передаються службі погоди. Погода: <a href="https://open-meteo.com/">Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</string>
+	<string name="try_only">Лише для спроби</string>
+	<string name="try_hour">Час</string>
+	<string name="try_lock">Екран</string>
+	<string name="try_unlocked">Розблокований</string>
+	<string name="try_locked">Заблокований</string>
+	<string name="tried">спроба: %1$s</string>
+	<string name="tried_several">спроб: %1$d</string>
 	<string name="weather_now">Зараз</string>
 	<string name="weather_name_rain">Дощ</string>
 	<string name="weather_name_snow">Сніг</string>
@@ -499,7 +506,7 @@
 	<string name="zip_values_stay">ваші значення залишаться</string>
 	<string name="zip_stays_deleted">залишиться видаленим</string>
 	<string name="zip_both">Змінено вами та в ZIP</string>
-	<string name="zip_both_beside">Поки цей ZIP можна розпакувати лише в нову папку. Ваш %1$s залишиться як є.</string>
+	<string name="zip_both_beside">Ці імена відрізняються від імен у ZIP лише регістром літер, тому його можна розпакувати лише в нову папку. Ваш %1$s залишиться як є.</string>
 	<string name="zip_open_again">Відкрийте ZIP ще раз, щоб продовжити. Те, що ви вирішили, до того часу збережеться.</string>
 	<string name="zip_brings">Із ZIP</string>
 	<plurals name="zip_changed">
@@ -996,6 +1003,8 @@
 	<string name="passes_gpu_of">%1$s із %2$s мс</string>
 	<string name="passes_gpu_of_spoken">%1$s із %2$s мілісекунди</string>
 	<string name="passes_gpu_unavailable">недоступний на цьому телефоні</string>
+	<string name="passes_memory_label">Пам\'ять</string>
+	<string name="passes_memory_about">близько %1$s</string>
 	<string name="passes_time">%1$s мс</string>
 	<string name="passes_time_spoken">%1$s мілісекунди на кадр</string>
 	<string name="passes_time_none">зараз не малюється</string>

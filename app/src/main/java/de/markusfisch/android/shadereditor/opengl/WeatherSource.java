@@ -83,7 +83,7 @@ final class WeatherSource implements UniformSource {
 	public void update(long nanos) {
 		var wall = host.wallClock();
 		long millis = wall.millis();
-		var tried = sources.tried;
+		var tried = sources.tried.weather();
 		if (!told && millis / MINUTE_MS == minute && tried == this.tried) {
 			return;
 		}

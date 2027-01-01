@@ -255,7 +255,17 @@ public class TurnTexturesTest {
 			boolean whole = said.contains("uvec4");
 			own.engine.resize(8, 8);
 			turns.engine.resize(8, 8);
+			long held = ((Device) turns.engine.device).held();
+			assertEquals(said, held, turns.engine.runtime.memory().sum());
 			own.engine.runtime.arrange(true);
+			// The sum is as if nobody looked, the files are apart.
+			var memory = own.engine.runtime.memory();
+			assertEquals(said, held, memory.sum());
+			long all = 0;
+			for (long bytes : memory.files().values()) {
+				all += bytes;
+			}
+			assertEquals(said, ((Device) own.engine.device).held(), all);
 			saved += ((Device) turns.engine.device).held() <
 					((Device) own.engine.device).held() ? 1 : 0;
 			// Drawn watched, no two passes share one.

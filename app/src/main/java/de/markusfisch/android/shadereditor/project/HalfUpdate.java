@@ -111,6 +111,7 @@ public final class HalfUpdate {
 	// All of it, as it is written; null: it is made then.
 	private byte[] zip;
 	private boolean begun;
+	private boolean replaces;
 	// What the person ticked of keeping the old files, else null.
 	private Boolean keeps;
 
@@ -139,18 +140,20 @@ public final class HalfUpdate {
 	}
 
 	/**
-	 * One of folder from the files base to those of a ZIP, theirs: what waits
+	 * One of folder from the ZIP it came in to another one, zip: what waits
 	 * of that, or one that did not begin. was tells these two from others. Only
 	 * the texts of which both can be asked lie there with it.
 	 */
 	static HalfUpdate byZip(ProjectStore files, ProjectPath folder,
-			String was, Map<String, byte[]> base, Map<String, byte[]> theirs)
+			String was, ZipRecord came, ZipRecord zip)
 			throws LibraryAdding.Refused {
+		boolean replaces = false;
 		try {
 			HalfUpdate half = read(files, folder);
 			if (half != null && half.was.equals(was)) {
 				return half;
 			}
+			replaces = half != null && half.hasDecided(files);
 		} catch (LibraryAdding.Refused e) {
 			if (e.said().kind() != Said.Kind.UPDATE_DAMAGED) {
 				throw e;
@@ -158,9 +161,10 @@ public final class HalfUpdate {
 		}
 		Map<String, byte[]> had = new TreeMap<>();
 		Map<String, byte[]> comes = new TreeMap<>();
-		for (Map.Entry<String, byte[]> file : theirs.entrySet()) {
-			byte[] old = base.get(file.getKey());
-			if (!ZipUpdate.isWhole(file.getValue()) &&
+		for (Map.Entry<String, byte[]> file : zip.texts().entrySet()) {
+			byte[] old = came.texts().get(file.getKey());
+			// Also one the user has none of now: it may be a text again.
+			if ((old != null || !came.files().containsKey(file.getKey())) &&
 					!Arrays.equals(old, file.getValue())) {
 				comes.put(file.getKey(), file.getValue());
 				if (old != null) {
@@ -168,8 +172,25 @@ public final class HalfUpdate {
 				}
 			}
 		}
-		return new HalfUpdate(folder, was, new LibraryAdding.Source(files,
-				folder, "zip", BY_ZIP, false, Set.of()), had, comes);
+		HalfUpdate half = new HalfUpdate(folder, was, new LibraryAdding.Source(
+				files, folder, "zip", BY_ZIP, false, Set.of()), had, comes);
+		half.replaces = replaces;
+		return half;
+	}
+
+	private boolean hasDecided(ProjectStore files)
+			throws LibraryAdding.Refused {
+		for (String file : texts(files)) {
+			if (isDecided(files, file)) {
+				return true;
+			}
+		}
+		return !choices.isEmpty();
+	}
+
+	/** Whether what is decided of another ZIP goes once this is written. */
+	public boolean replaces() {
+		return replaces && !begun;
 	}
 
 	/** Whether an update of the library in the folder copy waits. */
