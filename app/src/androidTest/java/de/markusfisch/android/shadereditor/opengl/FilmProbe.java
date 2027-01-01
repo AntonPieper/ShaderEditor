@@ -227,6 +227,8 @@ public class FilmProbe {
 	private String question = "";
 	private volatile CountDownLatch drew = new CountDownLatch(1);
 	private long began;
+	// From the decoded green to the live one: so much more, so many times.
+	private float[] line;
 
 	@Before
 	public void show() {
@@ -274,9 +276,25 @@ public class FilmProbe {
 			say("done after %.1f s", seconds());
 		} catch (Exception | Error e) {
 			say("FAILED after %.1f s: %s", seconds(),
-					Log.getStackTraceString(e).replace("\n", " | "));
+					told(e));
 			throw e;
 		}
+	}
+
+	// What and where, in a line; the whole is in the log.
+	private static String told(Throwable e) {
+		Log.e(TAG, "", e);
+		var line = new StringBuilder("" + e);
+		if (e.getCause() != null) {
+			line.append(" by ").append(e.getCause());
+		}
+		for (var at : e.getStackTrace()) {
+			if (at.getClassName().startsWith(FilmProbe.class.getPackage()
+					.getName())) {
+				return line.append(" at ").append(at).toString();
+			}
+		}
+		return line.toString();
 	}
 
 	private interface Part {
@@ -291,7 +309,7 @@ public class FilmProbe {
 			return before;
 		} catch (Exception e) {
 			say("%s FAILED: %s", name,
-					Log.getStackTraceString(e).replace("\n", " | "));
+					told(e));
 			return before != null ? before : e;
 		}
 	}
@@ -430,8 +448,11 @@ public class FilmProbe {
 		onGl(() -> say("live: %d pictures, %.1f a second, GL error %d",
 				PICTURES, (PICTURES - 1) * 1e9 / (at[1] - at[0]),
 				GLES30.glGetError()));
-		int written = played[0].pictures(1);
-		if (written != PICTURES) {
+		played[0].pictures(1);
+		long written = played[0].again(1).stream().skip(1)
+				.filter(its -> !its.isBetween()).count();
+		// The first is the one that play() draws by itself.
+		if (written != PICTURES + 1) {
 			throw new IllegalStateException("written down: " + written);
 		}
 		return played[0];
@@ -442,7 +463,7 @@ public class FilmProbe {
 		int all = played.pictures(fps);
 		var again = played.again(fps);
 		var run = new ExactRun(host(), played, fps);
-		int[] k = {0};
+		int[] k = {-1};
 		int[] differ = {0};
 		int[] first = {-1};
 		var now = ByteBuffer.allocateDirect(size);
@@ -462,6 +483,10 @@ public class FilmProbe {
 		var end = run.run(WIDTH, HEIGHT, engine -> {
 		}, all, (number, nanos) -> {
 			if (again.get(number + 1).isBetween()) {
+				return true;
+			}
+			if (k[0] < 0) {
+				k[0] = 0;
 				return true;
 			}
 			now.clear();
@@ -713,10 +738,11 @@ public class FilmProbe {
 	}
 
 	private void bind(ProcessCameraProvider provider, CameraSelector selector,
-			UseCase... cases) {
+			CameraTrack track, UseCase... cases) {
 		var wrong = new RuntimeException[1];
 		instrumentation.runOnMainSync(() -> {
 			try {
+				track.listen();
 				provider.bindToLifecycle((LifecycleOwner) activity, selector,
 						cases);
 			} catch (RuntimeException e) {
@@ -750,7 +776,7 @@ public class FilmProbe {
 		Size then;
 		List<Long> captured;
 		try {
-			bind(provider, selector, track.preview);
+			bind(provider, selector, track, track.preview);
 			track.awaitFirst();
 			with = rate();
 			then = preview();
@@ -930,21 +956,22 @@ public class FilmProbe {
 		var preview = new Preview.Builder().setTargetResolution(wanted)
 				.build();
 		var size = new Size[1];
-		preview.setSurfaceProvider(Runnable::run, request -> {
+		instrumentation.runOnMainSync(() -> preview.setSurfaceProvider(
+				Runnable::run, request -> {
 			size[0] = request.getResolution();
 			texture.setDefaultBufferSize(size[0].getWidth(),
 					size[0].getHeight());
 			var surface = new Surface(texture);
 			request.provideSurface(surface, Runnable::run,
 					result -> surface.release());
-		});
+		}));
 		var track = new CameraTrack(wanted);
 		var stamps = new ArrayList<Long>();
 		var pasts = new TreeMap<Integer, float[]>();
 		var copies = new TreeMap<Integer, Integer>();
 		try {
-			bind(provider, CameraSelector.DEFAULT_BACK_CAMERA, preview,
-					track.preview);
+			bind(provider, CameraSelector.DEFAULT_BACK_CAMERA, track,
+					preview, track.preview);
 			track.awaitFirst();
 			long until = System.nanoTime() + 15000000000L;
 			while (stamps.size() < PICTURES && System.nanoTime() < until &&
@@ -1015,50 +1042,67 @@ public class FilmProbe {
 			lives.put(copy.getKey(), painter.read(copy.getValue(), size));
 			GLES30.glDeleteTextures(1, new int[]{copy.getValue()}, 0);
 		}
-		painter.clear();
 		int camera = CameraPainter.external();
 		int target = CameraPainter.texture(GLES30.GL_RGBA8, size);
-		int[] next = {0};
-		int[] shown = {0};
 		try (var decoder = new CameraTrack.Decoder(track.format, track.size,
 				camera, track.samples())) {
-			decoder.run(0, 0, (micros, nanos) -> {
-				int index = shown[0]++;
-				byte[] its = null;
-				// That of the one before and after tell whether the times
-				// belong together.
-				for (var live : lives.entrySet()) {
-					int n = live.getKey();
-					int at = CameraTrack.nearest(encoded,
-							stamps.get(n) + offset);
-					if (Math.abs(index - at) > 1) {
-						continue;
-					}
-					if (its == null) {
-						painter.copy(camera, track.size, target, size);
-						its = painter.read(target, size);
-					}
-					if (index == at) {
-						same(n, live.getValue(), its);
-					} else {
-						say("picture %d with the decoded one %s it: mean " +
-								"%.3f", n, index < at ? "before" : "behind",
-								mean(live.getValue(), its));
-					}
-				}
-				while (next[0] < stamps.size() && CameraTrack.nearest(encoded,
-						stamps.get(next[0]) + offset) <= index) {
-					painter.step(camera, track.size);
-					var live = pasts.get(next[0]);
-					if (live != null) {
-						past(next[0], live, painter.past());
-					}
-					++next[0];
-				}
-				return true;
-			});
+			again("as decoded", painter, decoder, track.size, camera, target,
+					stamps, encoded, offset, pasts, lives, size);
+			// With its colours set right, as far as a line does that.
+			if (line != null) {
+				painter.more = line[0];
+				painter.times = line[1];
+				again("colours set right", painter, decoder, track.size,
+						camera, target, stamps, encoded, offset, pasts,
+						new TreeMap<>(), size);
+			}
 		}
-		say("stepped again %d of %d", next[0], stamps.size());
+	}
+
+	private void again(String name, CameraPainter painter,
+			CameraTrack.Decoder decoder, Size its, int camera, int target,
+			List<Long> stamps, long[] encoded, long offset,
+			TreeMap<Integer, float[]> pasts, TreeMap<Integer, byte[]> lives,
+			Size size) throws Exception {
+		painter.clear();
+		int[] next = {0};
+		int[] shown = {0};
+		decoder.run(0, 0, (micros, nanos) -> {
+			int index = shown[0]++;
+			byte[] decoded = null;
+			// That of the one before and after tell whether the times
+			// belong together.
+			for (var live : lives.entrySet()) {
+				int n = live.getKey();
+				int at = CameraTrack.nearest(encoded,
+						stamps.get(n) + offset);
+				if (Math.abs(index - at) > 1) {
+					continue;
+				}
+				if (decoded == null) {
+					painter.copy(camera, its, target, size);
+					decoded = painter.read(target, size);
+				}
+				if (index == at) {
+					same(n, live.getValue(), decoded);
+				} else {
+					say("picture %d with the decoded one %s it: mean " +
+							"%.3f", n, index < at ? "before" : "behind",
+							mean(live.getValue(), decoded));
+				}
+			}
+			while (next[0] < stamps.size() && CameraTrack.nearest(encoded,
+					stamps.get(next[0]) + offset) <= index) {
+				painter.step(camera, its);
+				var live = pasts.get(next[0]);
+				if (live != null) {
+					past(name, next[0], live, painter.past());
+				}
+				++next[0];
+			}
+			return true;
+		});
+		say("%s: stepped again %d of %d", name, next[0], stamps.size());
 	}
 
 	private static double mean(byte[] a, byte[] b) {
@@ -1107,6 +1151,10 @@ public class FilmProbe {
 				over8 += d > 8 ? counts[d] : 0;
 			}
 			double gain = bb > 0 ? ab / bb : 1;
+			if (c == 1) {
+				this.line = new float[]{(float) ((a - gain * b) / 255),
+						(float) gain};
+			}
 			line.append(String.format(Locale.ROOT, "; %c mean %.3f, worst " +
 							"%d, over 2: %.2f %%, over 8: %.3f %%, live is " +
 							"%.1f +- %.1f, less %.2f, gain %.3f, rest rms " +
@@ -1119,7 +1167,7 @@ public class FilmProbe {
 
 	// Of the four pasts: trail and chaotic in steps of 8 bit, the sum too,
 	// and how many cells of the switch stand otherwise.
-	private void past(int n, float[] live, float[] decoded) {
+	private void past(String name, int n, float[] live, float[] decoded) {
 		var line = new StringBuilder();
 		for (int c = 0; c < 4; ++c) {
 			double sum = 0;
@@ -1136,6 +1184,6 @@ public class FilmProbe {
 					worst * 255) : String.format(Locale.ROOT,
 					" switched otherwise %.2f %%", mean * 100));
 		}
-		say("past after %d pictures:%s", n + 1, line);
+		say("past after %d pictures, %s:%s", n + 1, name, line);
 	}
 }

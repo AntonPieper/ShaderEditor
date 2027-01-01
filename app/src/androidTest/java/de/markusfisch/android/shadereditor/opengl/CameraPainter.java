@@ -31,6 +31,7 @@ final class CameraPainter {
 			uniform sampler2D past;
 			uniform vec2 crop;
 			uniform vec2 size;
+			uniform vec2 line;
 			out vec4 color;
 			vec3 seen() {
 				return texture(cam, gl_FragCoord.xy / size * crop /
@@ -47,7 +48,7 @@ final class CameraPainter {
 	private static final String STEP = HEAD + """
 			void main() {
 				vec4 s = texelFetch(past, ivec2(gl_FragCoord.xy), 0);
-				float c = seen().g;
+				float c = line.x + line.y * seen().g;
 				color = vec4(mix(s.r, c, .1), s.g + c - .5,
 						mix(3.9 * s.b * (1. - s.b), c, .05),
 						abs(s.a - step(.5, c)));
@@ -58,6 +59,9 @@ final class CameraPainter {
 	private final int step = program(STEP);
 	private final int[] framebuffer = new int[1];
 	private final int[] pasts = new int[2];
+	// What step() makes of green first: so much more, and so many times.
+	float more = 0;
+	float times = 1;
 
 	CameraPainter() {
 		GLES30.glGenFramebuffers(1, framebuffer, 0);
@@ -148,6 +152,8 @@ final class CameraPainter {
 				crop.getWidth(), crop.getHeight());
 		GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "size"),
 				size.getWidth(), size.getHeight());
+		GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "line"), more,
+				times);
 		GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3);
 	}
 

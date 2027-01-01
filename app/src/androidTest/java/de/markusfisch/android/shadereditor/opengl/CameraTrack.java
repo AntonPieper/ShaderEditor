@@ -95,6 +95,10 @@ final class CameraTrack {
 			}
 		});
 		preview = builder.build();
+	}
+
+	// Main thread, as CameraX asks for.
+	void listen() {
 		preview.setSurfaceProvider(Runnable::run, this::provide);
 	}
 
@@ -215,7 +219,6 @@ final class CameraTrack {
 
 	// Once its use case is unbound.
 	void close() throws InterruptedException {
-		preview.setSurfaceProvider(null);
 		if (codec != null) {
 			// Until the camera has let go of the surface.
 			let.await(4, TimeUnit.SECONDS);
