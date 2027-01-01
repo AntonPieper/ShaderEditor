@@ -13,10 +13,11 @@
 //
 // A tap came down on the button and was lifted on it, however long it took;
 // it is told in one frame. So ask in a small pass that remembers what was
-// tapped, without fps= or steps=: between its draws a tap would be lost, and
-// two runs would count it twice. That also costs less than to ask in each pixel.
-// Not told: a tap whose finger lifts in the same frame in which another comes
-// down, as that one takes its number.
+// tapped, which also costs less than to ask in each pixel. With fps= or steps=
+// that pass is drawn less or more often than once a frame: let it remember
+// lifts() too, one byte is enough, and ask with the one of its last draw:
+//   buttonTapped(ok, before)
+// Of several fingers with one number that lift between two draws the last counts.
 // Nothing is drawn here: draw with buttonAway(), or with sdf and text.
 // TalkBack cannot press what a shader paints. What everybody must reach is
 // better a control, a uniform with a slider or a switch in the app.
@@ -83,11 +84,28 @@ bool buttonHeld(Button b) {
 	return false;
 }
 
+// Whether it began there and was lifted there.
+bool buttonLifted(Button b, Lift l) {
+	return buttonAway(b, l.from * b.screen) < 0.0 && buttonAway(b, l.at * b.screen) < 0.0;
+}
+
 /// Whether a finger that came down on the button was lifted on it just now.
 bool buttonTapped(Button b) {
 	for (int i = 0; i < 10; ++i) {
-		Finger f = finger(i);
-		if (f.goes && buttonUnder(b, f)) { return true; }
+		Lift l = lastLift(i);
+		if (l.now && buttonLifted(b, l)) { return true; }
+	}
+	return false;
+}
+
+/// Whether that happened since `lifts()` was `before`, of which the remainder
+/// by 256 will do: for a pass that is not drawn once a frame.
+bool buttonTapped(Button b, highp int before) {
+	// Not with fresh / 256 * 256: a Mac's compiler makes that fresh.
+	highp int all = lifts(), fresh = int(mod(float(all - before), 256.0) + 0.5);
+	for (int i = 0; i < 10; ++i) {
+		Lift l = lastLift(i);
+		if (l.order > all - fresh && buttonLifted(b, l)) { return true; }
 	}
 	return false;
 }
