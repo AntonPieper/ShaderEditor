@@ -109,8 +109,6 @@ public class ExamplesTest {
 		return libraries;
 	}
 
-	// Each example that uses a library has a whole copy in its lib/ and
-	// names it in its manifest; a picture has the same bytes everywhere.
 	// GLSL leaves smoothstep with the larger edge first undefined. A
 	// library's copy in lib/ changes with its library's next version.
 	@Test
@@ -151,6 +149,8 @@ public class ExamplesTest {
 		}
 	}
 
+	// Each example that uses a library has a whole copy in its lib/ and
+	// names it in its manifest; a picture has the same bytes everywhere.
 	@Test
 	public void everyCopyIsEqualToItsLibrary() throws IOException {
 		Map<String, File> libraries = new HashMap<>();
