@@ -26,6 +26,8 @@ final class BatteryReadings implements ListSource {
 	private HandlerThread thread;
 	private Handler handler;
 	private boolean resting = true;
+	// Its thread: whether the phone told a current once.
+	private boolean tells;
 
 	@Override
 	public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
@@ -73,14 +75,19 @@ final class BatteryReadings implements ListSource {
 		// Android 6 says 0 for none where an int is asked for.
 		long microamperes = battery.getLongProperty(
 				BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
-		if (microamperes == Long.MIN_VALUE ||
-				microamperes == Integer.MIN_VALUE) {
-			readings.setMissing(true);
+		boolean told = microamperes != Long.MIN_VALUE &&
+				microamperes != Integer.MIN_VALUE;
+		tells |= told;
+		if (readings.isMissing() == tells) {
+			readings.setMissing(!tells);
+			sources.lacking = true;
+		}
+		if (!tells) {
 			sources.changed();
 			return;
 		}
-		readings.setMissing(false);
-		Intent state = context.registerReceiver(null,
+		// A phone that tells it now and then has no row for the other times.
+		Intent state = !told ? null : context.registerReceiver(null,
 				new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
 		if (state != null) {
 			readings.add(new float[]{

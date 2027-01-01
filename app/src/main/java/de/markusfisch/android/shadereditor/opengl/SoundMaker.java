@@ -329,9 +329,10 @@ final class SoundMaker extends BlockMaker {
 		pixels.clear();
 		if (builtins == null) {
 			startSources();
-			if (sources.takeWarned()) {
-				tell(sources.withWarnings(built));
-			}
+		}
+		builtins.sayLate(current);
+		if (sources.takeWarned()) {
+			tell(sources.withWarnings(built));
 		}
 		sources.update(host.nanoTime());
 		var problem = current.drawBlock(builtins, frame, again, pixels);
