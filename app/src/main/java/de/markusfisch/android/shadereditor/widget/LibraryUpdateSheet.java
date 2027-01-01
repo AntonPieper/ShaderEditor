@@ -222,43 +222,24 @@ public final class LibraryUpdateSheet {
 		ConflictRow.count(list, clashes.size());
 		for (int i = 0; i < clashes.size(); ++i) {
 			HalfUpdate.Clash clash = clashes.get(i);
-			View row = list.getChildAt(i);
-			boolean open = clash.open() > 0;
-			ConflictRow.bind(row, clash.file(), !open
-					? context.getString(R.string.merge_decided)
-					: clash.isText()
-					? context.getResources().getQuantityString(
-							R.plurals.merge_conflicts, clash.open(),
-							clash.open())
-					: context.getString(R.string.merge_open), open,
-					clash.isText() ? () -> {
-						dialog.dismiss();
-						chosen.decide(clash.file());
-					} : null, true);
-			boolean gone = clash.theirs() == null;
-			side(row, clash, HalfUpdate.Choice.YOURS, gone
-					? context.getString(R.string.merge_keep_it) + "\n" +
-							context.getString(R.string.library_changed_by_you)
-					: merges() ? project : context.getString(
-							R.string.merge_yours));
-			side(row, clash, HalfUpdate.Choice.THEIRS, gone
-					? context.getString(R.string.merge_delete_it) + "\n" +
-							context.getString(R.string.library_not_in_version,
-									version)
-					: merges() ? context.getString(R.string.library_side)
-					: context.getString(R.string.library_version, version));
+			ConflictRow.clash(list.getChildAt(i), clash, merges() ? project
+					: context.getString(R.string.merge_yours), merges()
+					? context.getString(R.string.library_side)
+					: context.getString(R.string.library_version, version),
+					context.getString(R.string.library_not_in_version,
+							version), choice -> {
+				if (choice != null) {
+					chosen.choose(clash, choice);
+				} else {
+					dialog.dismiss();
+					chosen.decide(clash.file());
+				}
+			});
 		}
 		((TextView) view.findViewById(R.id.library_cancel)).setText(
 				!compared.canAbort() ? android.R.string.cancel : merges()
 						? R.string.library_merge_abort
 						: R.string.library_abort);
-	}
-
-	private void side(@NonNull View row, @NonNull HalfUpdate.Clash clash,
-			@NonNull HalfUpdate.Choice choice, @NonNull String what) {
-		ConflictRow.side(row, choice == HalfUpdate.Choice.YOURS, clash.file(),
-				what, clash.choice() == choice, true,
-				() -> chosen.choose(clash, choice));
 	}
 
 	private void sides(@NonNull String name) {

@@ -38,6 +38,8 @@ public final class HalfUpdate {
 	 */
 	static final String COPY = ".mine/library@0";
 	static final String LIBRARY = ".mine/library@1";
+	/** What updates the folder of a shader by another ZIP, likewise. */
+	static final String BY_ZIP = ".zip/update@1";
 	private static final LibraryArchive.Limits LIMITS =
 			new LibraryArchive.Limits(LibraryArchive.Limits.DEFAULT.entries(),
 					3 * ZipProjectFiles.LIMITS.bytes());
@@ -87,6 +89,10 @@ public final class HalfUpdate {
 		public boolean isOwn() {
 			return name.equals(LIBRARY);
 		}
+
+		public boolean isZip() {
+			return name.equals(BY_ZIP);
+		}
 	}
 
 	/** The new version, with the libraries it needs. */
@@ -105,6 +111,7 @@ public final class HalfUpdate {
 	// All of it, as it is written; null: it is made then.
 	private byte[] zip;
 	private boolean begun;
+	private boolean replaces;
 	// What the person ticked of keeping the old files, else null.
 	private Boolean keeps;
 
@@ -130,6 +137,60 @@ public final class HalfUpdate {
 				theirs);
 		live.line = line;
 		return of(copy, live.zip());
+	}
+
+	/**
+	 * One of folder from the ZIP it came in to another one, zip: what waits
+	 * of that, or one that did not begin. was tells these two from others. Only
+	 * the texts of which both can be asked lie there with it.
+	 */
+	static HalfUpdate byZip(ProjectStore files, ProjectPath folder,
+			String was, ZipRecord came, ZipRecord zip)
+			throws LibraryAdding.Refused {
+		boolean replaces = false;
+		try {
+			HalfUpdate half = read(files, folder);
+			if (half != null && half.was.equals(was)) {
+				return half;
+			}
+			replaces = half != null && half.hasDecided(files);
+		} catch (LibraryAdding.Refused e) {
+			if (e.said().kind() != Said.Kind.UPDATE_DAMAGED) {
+				throw e;
+			}
+		}
+		Map<String, byte[]> had = new TreeMap<>();
+		Map<String, byte[]> comes = new TreeMap<>();
+		for (Map.Entry<String, byte[]> file : zip.texts().entrySet()) {
+			byte[] old = came.texts().get(file.getKey());
+			// Also one the user has none of now: it may be a text again.
+			if ((old != null || !came.files().containsKey(file.getKey())) &&
+					!Arrays.equals(old, file.getValue())) {
+				comes.put(file.getKey(), file.getValue());
+				if (old != null) {
+					had.put(file.getKey(), old);
+				}
+			}
+		}
+		HalfUpdate half = new HalfUpdate(folder, was, new LibraryAdding.Source(
+				files, folder, "zip", BY_ZIP, false, Set.of()), had, comes);
+		half.replaces = replaces;
+		return half;
+	}
+
+	private boolean hasDecided(ProjectStore files)
+			throws LibraryAdding.Refused {
+		for (String file : texts(files)) {
+			if (isDecided(files, file)) {
+				return true;
+			}
+		}
+		return !choices.isEmpty();
+	}
+
+	/** Whether what is decided of another ZIP goes once this is written. */
+	public boolean replaces() {
+		return replaces && !begun;
 	}
 
 	/** Whether an update of the library in the folder copy waits. */
@@ -178,6 +239,10 @@ public final class HalfUpdate {
 	/** Whether it merges a copy with the library of one's own it is of. */
 	boolean isOwn() {
 		return source.value().equals(LIBRARY);
+	}
+
+	private boolean isZip() {
+		return source.value().equals(BY_ZIP);
 	}
 
 	/** Whether it is written, so that Abort has something to lose. */
@@ -258,7 +323,12 @@ public final class HalfUpdate {
 					Said.of(Said.Kind.UPDATE_DAMAGED));
 		}
 		Map<String, byte[]> base = new TreeMap<>();
+		Map<String, byte[]> theirs = says[1].equals(BY_ZIP)
+				? new TreeMap<>() : null;
 		for (ProjectPath path : all.paths()) {
+			if (theirs != null && path.toString().startsWith("new/zip/")) {
+				theirs.put(path.toString().substring(8), bytes(all, path));
+			}
 			if (says.length < 4 && path.toString().startsWith("base/")) {
 				base.put(path.toString().substring(5), bytes(all, path));
 			}
@@ -267,7 +337,7 @@ public final class HalfUpdate {
 				// One of one's own lies where it was: its paths lead from there.
 				new LibraryAdding.Source(all, ProjectPath.of(says.length > 3
 						? says[3] : "new/" + says[2]), says[2], says[1],
-						says.length > 3, Set.of()), base, null);
+						says.length > 3, Set.of()), base, theirs);
 		half.line = says.length > 4 ? says[4] : null;
 		half.zip = zip;
 		return half;
@@ -517,7 +587,8 @@ public final class HalfUpdate {
 	 */
 	public List<ProjectPath> write(ProjectStore files, List<Clash> clashes)
 			throws LibraryAdding.Refused {
-		if (begun ? UpdateLog.lies(files, copy) : isIn(files, copy)) {
+		if (begun ? UpdateLog.lies(files, copy)
+				: !isZip() && isIn(files, copy)) {
 			// Another window began it, or writes it.
 			throw new LibraryAdding.Refused(Said.of(
 					Said.Kind.CHANGED_SINCE, copy.toString()));
@@ -695,8 +766,10 @@ public final class HalfUpdate {
 				StandardCharsets.UTF_8));
 		Map<String, byte[]> whole = new TreeMap<>();
 		List<String> missing = new ArrayList<>();
-		Sharing.add(source.files(), source.folder(), whole, missing,
-				Integer.MAX_VALUE, null);
+		if (!isZip()) {
+			Sharing.add(source.files(), source.folder(), whole, missing,
+					Integer.MAX_VALUE, null);
+		}
 		String folder = source.folder() + "/";
 		for (String path : whole.keySet()) {
 			String file = path.startsWith(folder)

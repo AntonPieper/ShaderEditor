@@ -1227,7 +1227,7 @@ final class UpdatingLibrary {
 		});
 	}
 
-	private static void reload(@NonNull OpenProject project,
+	static void reload(@NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull Runnable done) {
 		if (paths.isEmpty()) {
 			project.refresh(read -> done.run());

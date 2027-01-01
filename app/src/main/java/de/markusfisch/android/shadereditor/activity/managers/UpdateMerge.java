@@ -19,6 +19,8 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.UpdatePicture;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Unzip;
+import de.markusfisch.android.shadereditor.project.ZipFound;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
@@ -38,6 +40,14 @@ final class UpdateMerge implements FileMerge {
 
 		/** Show the sheet of the update of copy, a folder of key. */
 		void compare(@NonNull String key, @NonNull ProjectPath copy);
+
+		/** What a ZIP does to folder of key, where it is that, or null. */
+		@Nullable
+		ZipFound byZip(@NonNull String key, @NonNull ProjectPath folder);
+
+		/** That ZIP, where {@link #byZip} finds what it does. */
+		@NonNull
+		Unzip unpacked();
 
 		@Nullable
 		CodeView code();
@@ -186,12 +196,22 @@ final class UpdateMerge implements FileMerge {
 			if (project == null) {
 				return;
 			}
+			ZipFound zip = host.byZip(of, HalfUpdate.copyOf(path));
+			Unzip from = zip != null ? host.unpacked() : null;
+			if (zip == null && shown != null && shown.isZip()) {
+				// Its sheet stands, or went: the picture stays as it was.
+				host.picture();
+				holds.release(project);
+				return;
+			}
 			project.folderTexts(() -> true, texts -> {
 						UpdatePicture[] found = {null};
 						holds.projects().change(of, store -> {
 							try {
-								found[0] = UpdatePicture.of(store, texts,
-										path);
+								found[0] = zip != null
+										? UpdatePicture.of(store, zip, from)
+										: UpdatePicture.of(store, texts,
+												path);
 							} catch (LibraryAdding.Refused |
 									OutOfMemoryError e) {
 								// The picture stays as it is without it.
@@ -271,6 +291,7 @@ final class UpdateMerge implements FileMerge {
 	public Side theirs() {
 		return new Side(shown.isOwn()
 				? activity.getString(R.string.library_side)
+				: shown.isZip() ? activity.getString(R.string.zip_side)
 				: activity.getString(R.string.library_version,
 						shown.version()), shown.isOwn()
 				? R.drawable.ic_book_2 : R.drawable.ic_package, "", cut(shown.theirs()));

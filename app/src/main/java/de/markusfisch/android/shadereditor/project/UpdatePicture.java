@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +21,8 @@ public final class UpdatePicture {
 	private final HalfUpdate half;
 	// What Update writes; null: the file goes.
 	private final Map<ProjectPath, byte[]> written;
+	// Likewise, but too large to be held: read where they lie.
+	private final Map<ProjectPath, File> whole = new HashMap<>();
 	// By the files of the copy.
 	private final Map<ProjectPath, Text> texts = new HashMap<>();
 
@@ -45,18 +48,46 @@ public final class UpdatePicture {
 		if (compared == null) {
 			return null;
 		}
-		UpdatePicture picture = new UpdatePicture(copy, compared.half(),
-				compared.take().written());
-		for (HalfUpdate.Clash clash : compared.take().clashes()) {
-			byte[] was = clash.isText()
-					? compared.half().was(stored, clash.file()) : null;
-			if (was != null) {
-				ProjectPath at = compared.half().merged(clash.file());
-				picture.texts.put(HalfUpdate.target(at),
-						new Text(at, clash, was));
+		return new UpdatePicture(copy, compared.half(),
+				compared.take().written()).with(stored,
+				compared.take().clashes());
+	}
+
+	/** As that, of an update by a ZIP, which lies in from. */
+	public static UpdatePicture of(ProjectStore stored, ZipFound zip,
+			Unzip from) throws LibraryAdding.Refused {
+		Map<ProjectPath, File> whole = new HashMap<>();
+		Map<ProjectPath, byte[]> written = new HashMap<>();
+		for (Map.Entry<String, LibraryUpdate.State> file :
+				zip.update().files().entrySet()) {
+			byte[] comes = zip.update().merged().files().get(file.getKey());
+			if (file.getValue() != LibraryUpdate.State.KEPT &&
+					(comes == null || !ZipUpdate.isWhole(comes))) {
+				written.put(LibraryUpdate.below(zip.folder(), file.getKey()),
+						comes);
+			} else if (file.getValue() != LibraryUpdate.State.KEPT &&
+					ZipUpdate.takes(comes, zip.zip(), file.getKey())) {
+				whole.put(LibraryUpdate.below(zip.folder(), file.getKey()),
+						from.file(file.getKey()));
 			}
 		}
-		return picture;
+		UpdatePicture picture = new UpdatePicture(zip.folder(),
+				zip.update().half(), written);
+		picture.whole.putAll(whole);
+		return picture.with(stored, zip.clashes());
+	}
+
+	private UpdatePicture with(ProjectStore stored,
+			List<HalfUpdate.Clash> clashes) throws LibraryAdding.Refused {
+		for (HalfUpdate.Clash clash : clashes) {
+			byte[] was = clash.isText()
+					? half.was(stored, clash.file()) : null;
+			if (was != null) {
+				ProjectPath at = half.merged(clash.file());
+				texts.put(HalfUpdate.target(at), new Text(at, clash, was));
+			}
+		}
+		return this;
 	}
 
 	ProjectPath copy() {
@@ -67,6 +98,7 @@ public final class UpdatePicture {
 	boolean changes(List<SourceAssembly.Dependency> read) {
 		for (SourceAssembly.Dependency one : read) {
 			if (written.containsKey(one.path()) ||
+					whole.containsKey(one.path()) ||
 					texts.containsKey(one.path())) {
 				return true;
 			}
@@ -77,6 +109,18 @@ public final class UpdatePicture {
 	/** files, the editor's, with the library as Update would leave it. */
 	ProjectFiles over(ProjectFiles files) {
 		return new ProjectFiles() {
+			// Null for a file that is none of whole, or went with the ZIP.
+			private ProjectFiles at(ProjectPath path) {
+				File file = whole.get(path);
+				return file != null && file.isFile()
+						? new DirectoryProjectFiles(file.getParentFile())
+						: null;
+			}
+
+			private ProjectPath in(ProjectPath path) {
+				return ProjectPath.of(whole.get(path).getName());
+			}
+
 			@Override
 			public ProjectFiles walk() {
 				return over(files.walk());
@@ -93,13 +137,15 @@ public final class UpdatePicture {
 					byte[] bytes = written.get(path);
 					return bytes != null ? content(bytes) : null;
 				}
-				return files.read(path);
+				return at(path) != null ? at(path).read(in(path))
+						: files.read(path);
 			}
 
 			@Override
 			public Read read(ProjectPath path, long limit) {
 				return texts.containsKey(path) || written.containsKey(path)
 						? ProjectFiles.super.read(path, limit)
+						: at(path) != null ? at(path).read(in(path), limit)
 						: files.read(path, limit);
 			}
 
@@ -107,19 +153,20 @@ public final class UpdatePicture {
 			public byte[] head(ProjectPath path, int count) {
 				return texts.containsKey(path) || written.containsKey(path)
 						? ProjectFiles.super.head(path, count)
+						: at(path) != null ? at(path).head(in(path), count)
 						: files.head(path, count);
 			}
 
 			@Override
 			public boolean exists(ProjectPath path) {
 				return written.containsKey(path) ? written.get(path) != null
-						: files.exists(path);
+						: at(path) != null || files.exists(path);
 			}
 
 			@Override
 			public boolean marks(ProjectPath path) {
 				return written.containsKey(path) ? written.get(path) != null
-						: files.marks(path);
+						: at(path) != null || files.marks(path);
 			}
 
 			@Override
