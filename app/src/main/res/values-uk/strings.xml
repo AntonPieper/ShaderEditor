@@ -1247,6 +1247,8 @@
 	<string name="share_as_code">Код</string>
 	<string name="share_as_zip">ZIP-файл</string>
 	<string name="share_as_picture">Зображення</string>
+	<string name="share_as_values">Точні значення</string>
+	<string name="share_values_for">для інших програм</string>
 	<string name="share_as_film">Відео</string>
 	<string name="share_with_song">з %1$s · %2$s МБ</string>
 	<string name="share_film_from">з %1$s, з піснею %2$s</string>
@@ -1686,6 +1688,7 @@
 	<string name="said_not_followed">%1$s тепер називається %2$s, але %3$s перейменувати не вдалося (%4$s), а %2$s не вдалося повернути: %5$s</string>
 	<string name="said_folder_closed">папку закрили</string>
 	<string name="said_out_of_memory">це не вміщується в пам’ять</string>
+	<string name="said_values_not_read">на цьому пристрої не вдалося прочитати значення</string>
 	<string name="said_nothing_created">у цій папці нічого не можна створити</string>
 	<string name="said_not_open_in_editor">не відкрито в редакторі</string>
 	<string name="said_not_a_shader">%1$s — не шейдер</string>

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import android.app.Application;
@@ -58,5 +59,8 @@ public class ZipStagingTest {
 		until("it was unpacked", () -> result[0] != null);
 
 		assertNull(result[0].problem());
+		// What it held is kept beside the library's other facts.
+		assertEquals(1, new File(app.getFilesDir(), "library/unzipped")
+				.list().length);
 	}
 }

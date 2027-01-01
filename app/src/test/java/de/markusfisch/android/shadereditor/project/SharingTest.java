@@ -224,4 +224,17 @@ public class SharingTest {
 	private static ProjectPath path(String path) {
 		return ProjectPath.parse(path).value();
 	}
+
+	@Test
+	public void whatIsHalfWrittenHasTheNameTheSweepKnows() throws IOException {
+		File shared = temp.getRoot();
+		File file = Sharing.file(shared, "Low tide.exr", 5);
+		Sharing.write(file, out -> {
+			String[] there = file.getParentFile().list();
+			assertEquals(1, there.length);
+			assertTrue(there[0], there[0].endsWith(".part"));
+		}, 5);
+		assertEquals(1, file.getParentFile().list().length);
+		assertTrue(file.isFile());
+	}
 }

@@ -36,6 +36,7 @@ import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.opengl.Keep;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
+import de.markusfisch.android.shadereditor.opengl.PassValues;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.SongPlace;
 import de.markusfisch.android.shadereditor.opengl.ValueAsk;
@@ -798,6 +799,12 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void requestPicture(@NonNull Object picture,
 			@NonNull Consumer<ShaderEngine.Screenshot> taken) {
 		shaderView.requestPicture(picture, taken);
+	}
+
+	public void requestValues(@Nullable Object picture,
+			@Nullable PassValues.Pass pass,
+			@NonNull Consumer<PassValues> read) {
+		shaderView.requestValues(picture, pass, read);
 	}
 
 	public void requestThumbnail(@NonNull ShaderEngine.ThumbnailCallback callback) {

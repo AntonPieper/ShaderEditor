@@ -278,7 +278,7 @@ public class LibraryUpdateCutTest {
 
 	@Test
 	public void anEmptyCopyThatWasCutOffStillTakesAll() throws Exception {
-		for (int version = 1; version <= 2; ++version) {
+		for (int version = 1; version <= 3; ++version) {
 			int is = version;
 			assertEquals(5, cutAnywhere("drag", version, () -> {
 				for (String file : all().keySet()) {
@@ -291,7 +291,7 @@ public class LibraryUpdateCutTest {
 
 	@Test
 	public void anEmptyFileHasNothingOfTheUsers() throws Exception {
-		open("drag", 2);
+		open("drag", 3);
 		Map<String, String> end = all();
 		write(copy() + "/drag.glsl", "");
 		Applying.take(files(), compared(), false);
@@ -317,7 +317,7 @@ public class LibraryUpdateCutTest {
 
 	@Test
 	public void aFolderWithTheNameOfTheMarkStays() throws Exception {
-		open("drag", 2);
+		open("drag", 3);
 		write(copy() + "/.updating/mine.glsl", "float mine;\n");
 		assertTrue(compare(texts()).same());
 		assertEquals("float mine;\n", read(new File(root, copy() +

@@ -216,6 +216,7 @@ public record Said(Kind kind, List<Object> values) {
 				"nor %2$s go back: %5$s"),
 		FOLDER_CLOSED("the folder was closed"),
 		OUT_OF_MEMORY("it does not fit into memory"),
+		VALUES_NOT_READ("the values could not be read back on this device"),
 		NOTHING_CREATED("nothing can be created in this folder"),
 		// Refusals that were told in English alone.
 		NOT_OPEN_IN_EDITOR("not open in the editor"),

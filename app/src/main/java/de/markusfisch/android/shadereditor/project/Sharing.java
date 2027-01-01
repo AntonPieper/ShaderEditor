@@ -578,21 +578,30 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		throw new LibraryArchive.Refused(CapturedFiles.said(file, read));
 	}
 
-	/** Where the picture of a shader called name lies among what is shared. */
-	public static File pictureFile(File shared, String name, long time) {
-		return new File(new File(shared, String.valueOf(time)), name + ".png");
+	/** Where a file called name goes that is shared at time. */
+	public static File file(File shared, String name, long time) {
+		return new File(new File(shared, String.valueOf(time)), name);
 	}
 
-	/** Write the picture at {@link #pictureFile}. */
-	public static void writePicture(File picture, byte[] png, long time)
+	public interface Content {
+		void write(OutputStream out) throws IOException;
+	}
+
+	/** Write the file at {@link #file}. */
+	public static void write(File file, Content content, long time)
 			throws IOException {
-		sweep(picture.getParentFile().getParentFile(), time);
-		picture.getParentFile().mkdirs();
-		try (OutputStream out = new FileOutputStream(picture)) {
-			out.write(png);
-		} catch (IOException e) {
-			discard(picture);
+		sweep(file.getParentFile().getParentFile(), time);
+		file.getParentFile().mkdirs();
+		File making = new File(file.getParentFile(), Process.myPid() + MAKING);
+		try (OutputStream out = new FileOutputStream(making)) {
+			content.write(out);
+		} catch (IOException | OutOfMemoryError e) {
+			discard(file);
 			throw e;
+		}
+		if (!making.renameTo(file)) {
+			discard(file);
+			throw new IOException(file.getName());
 		}
 	}
 

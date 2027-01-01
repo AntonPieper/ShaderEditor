@@ -171,6 +171,18 @@ public final class SafProjectFiles implements ProjectStore {
 	}
 
 	@Override
+	public String digest(ProjectPath path) {
+		try {
+			Document file = document(path);
+			return file == null || file.folder()
+					? null
+					: resolver.revision(file.id());
+		} catch (IOException | RuntimeException e) {
+			return null;
+		}
+	}
+
+	@Override
 	public Listing list(ProjectPath folder) {
 		for (boolean retry = remembers(); ; retry = false) {
 			try {

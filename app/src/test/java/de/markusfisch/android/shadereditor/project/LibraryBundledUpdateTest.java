@@ -299,7 +299,7 @@ public class LibraryBundledUpdateTest {
 	// As Add ... of the line that includes it asks, in each version.
 	@Test
 	public void whatTheShaderNeedsOfAHalfFolderComesBack() throws Exception {
-		for (String version : new String[]{"1", "2"}) {
+		for (String version : new String[]{"1", "3"}) {
 			for (String left : new String[]{"LICENSE", "drag.frag",
 					"drag.glsl", "read.glsl"}) {
 				open();
@@ -308,7 +308,7 @@ public class LibraryBundledUpdateTest {
 					File at = new File(root, COPY + "/" + file);
 					if (!file.equals(left)) {
 						at.delete();
-					} else if (version.equals("2")) {
+					} else if (version.equals("3")) {
 						put(file, now(file));
 					}
 				}

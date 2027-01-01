@@ -5,6 +5,7 @@ import android.opengl.GLES20;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
+import androidx.core.util.Supplier;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -28,6 +29,7 @@ import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.Said;
 
 // The only class a host talks to. Hosts set the plan and post input
 // from any thread; the GL thread calls the context, surface and frame
@@ -2166,12 +2168,11 @@ public final class ShaderEngine {
 		}
 	}
 
-	/** The pixels taken off the screen. */
-	public interface Screenshot {
-		// Any thread but the main one, as it takes long. An opaque PNG, or
-		// null where there is no memory for it.
-		@Nullable
-		byte[] png();
+	/**
+	 * The pixels off the screen. png: opaque, null without the memory for
+	 * it; it takes long. rounded: whether a pass holds more (readValues()).
+	 */
+	public record Screenshot(@NonNull Supplier<byte[]> png, boolean rounded) {
 	}
 
 	// GL thread, between frames. What is on the screen, at the surface's
@@ -2180,11 +2181,8 @@ public final class ShaderEngine {
 	// the screen is drawn once more into its texture, as for a thumbnail.
 	public void takePicture(@NonNull Object picture,
 			@NonNull Consumer<Screenshot> taken) {
-		var build = shaders.current();
-		var revision = shaders.currentRevision();
-		if (build == null || revision == null ||
-				!revision.shader().picture().equals(picture) ||
-				standing != null && standingOfAnother) {
+		var build = drawing(picture);
+		if (build == null) {
 			taken.accept(null);
 			return;
 		}
@@ -2192,8 +2190,30 @@ public final class ShaderEngine {
 		int width = inputs.getSurfaceWidth();
 		int height = inputs.getSurfaceHeight();
 		var pixels = renderPipeline.readScreen(width, height);
-		taken.accept(pixels == null ? null : () ->
-				ShaderRenderPipeline.encodeScreen(pixels, width, height));
+		taken.accept(pixels == null ? null : new Screenshot(() ->
+				ShaderRenderPipeline.encodeScreen(pixels, width, height),
+				build.isExact()));
+	}
+
+	// The build that draws picture, null while another is on the screen.
+	@Nullable
+	private PlanRuntime drawing(@Nullable Object picture) {
+		var revision = shaders.currentRevision();
+		return revision == null ||
+				!revision.shader().picture().equals(picture) ||
+				standing != null && standingOfAnother
+				? null : shaders.current();
+	}
+
+	// GL thread, between frames. The numbers of pass as its frame drawn last
+	// left them, all of one frame; null for the only exact one. Nothing
+	// moves on, as with takePicture().
+	public void readValues(@Nullable Object picture,
+			@Nullable PassValues.Pass pass,
+			@NonNull Consumer<PassValues> read) {
+		var build = drawing(picture);
+		read.accept(build != null ? build.exactValues(pass)
+				: PassValues.notRead(Said.Kind.VALUES_NOT_READ));
 	}
 
 	// A picture that goes on from the one before, such as a simulation's,

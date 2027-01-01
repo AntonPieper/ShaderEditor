@@ -1,7 +1,7 @@
-examples/3D/Planet/main.frag 835ee775bc69146b
+examples/3D/Planet/main.frag f32a1c00d205e11f
 examples/3D/Shadow box/main.frag d34309e48d278c03
 examples/3D/Skybox/main.frag f9f0b68c9102476c
-examples/3D/Still life/main.frag 016fdcaaa3640fe0
+examples/3D/Still life/main.frag 93929ad9a1d1abce
 examples/First steps/GLES 3/main.frag d8ee6de1e03955b1
 examples/First steps/Loop/main.frag ce300197b40c86f2
 examples/First steps/Menu/main.frag 8692265dc46f1bf1

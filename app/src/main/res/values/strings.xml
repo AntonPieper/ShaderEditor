@@ -1189,6 +1189,8 @@
 	<string name="share_as_code">Code</string>
 	<string name="share_as_zip">ZIP file</string>
 	<string name="share_as_picture">Picture</string>
+	<string name="share_as_values">Exact values</string>
+	<string name="share_values_for">for other programs</string>
 	<string name="share_as_film">Film</string>
 	<string name="share_with_song">with %1$s · %2$s MB</string>
 	<string name="share_film_from">from %1$s, with %2$s</string>
@@ -1603,6 +1605,7 @@
 	<string name="said_not_followed">%1$s is %2$s now, but %3$s could not follow (%4$s) nor %2$s go back: %5$s</string>
 	<string name="said_folder_closed">the folder was closed</string>
 	<string name="said_out_of_memory">it does not fit into memory</string>
+	<string name="said_values_not_read">the values could not be read back on this device</string>
 	<string name="said_nothing_created">nothing can be created in this folder</string>
 	<string name="said_not_open_in_editor">not open in the editor</string>
 	<string name="said_not_a_shader">%1$s is no shader</string>
