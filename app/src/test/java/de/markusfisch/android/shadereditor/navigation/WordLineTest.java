@@ -164,8 +164,9 @@ public class WordLineTest {
 				File::isDirectory);
 		assertNotNull(libraries);
 		for (File library : libraries) {
-			// Which says what is seen, too.
+			// These say what is seen, too.
 			if (!library.getName().equals("glow") &&
+					!library.getName().equals("sky") &&
 					!library.getName().equals("touch")) {
 				assertTrue(library.getName(), WordLine.NEVER.contains(
 						library.getName()));
