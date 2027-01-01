@@ -672,8 +672,10 @@ public class ZipUpdatingTest {
 	private static String read(ProjectFileManager files, String name) {
 		ProjectFiles.Content content = files.build().preparation().files()
 				.get(ProjectPath.of("Low tide/" + name));
+		// The lines of the bands are empty in it, so errors keep their line.
 		return content == null ? null
-				: new String(content.bytes(), StandardCharsets.UTF_8);
+				: new String(content.bytes(), StandardCharsets.UTF_8)
+						.replaceAll("\n+", "\n");
 	}
 
 	@Test
