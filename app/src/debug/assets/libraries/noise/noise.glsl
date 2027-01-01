@@ -42,7 +42,9 @@ vec4 hash14(float p) {
 
 /// Four numbers in 0..1 for each `p`, for what stands in a grid. At whole
 /// numbers their pattern comes round after 10000 along each axis: use it up
-/// to 10000 either way. At 10000000 only a few hundred numbers are left.
+/// to 10000 either way. At 10000000 only some 100 to 250 numbers are left.
+/// hash24(vec2(n)) is hash14(n): where a shader uses both for different
+/// things, shift one, as in hash14(n + 0.5).
 vec4 hash24(vec2 p) {
 	vec4 q = fract(p.xyxy * vec4(0.1031, 0.1030, 0.0973, 0.1099));
 	q += dot(q, q.wzxy + 33.33);

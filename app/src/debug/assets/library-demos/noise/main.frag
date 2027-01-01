@@ -27,7 +27,7 @@ void main(void) {
 	// Leaves: hash14 gives each its place, height, speed and size, hash11 its
 	// colour.
 	for (int i = 1; i <= 9; ++i) {
-		vec4 leaf = hash14(float(i));
+		vec4 leaf = hash14(float(i) + 0.5); // not the numbers of a star
 		vec2 pos = vec2(leaf.x * resolution.x / unit + 0.05 * sin(0.7 * time + 6.28 * leaf.y),
 			fract(leaf.y - (0.02 + 0.03 * leaf.z) * time) * (resolution.y / unit + 0.1) - 0.05);
 		float size = 0.02 + 0.02 * leaf.w;
