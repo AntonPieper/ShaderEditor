@@ -24,7 +24,7 @@ public final class GreyNames {
 	private final Document.Listener listener = new Document.Listener() {
 		@Override
 		public void onChange(Document.Change change, Text before) {
-			move(change);
+			move(change, before);
 		}
 	};
 	// In the order of the text.
@@ -118,7 +118,7 @@ public final class GreyNames {
 		return columns;
 	}
 
-	private void move(Document.Change change) {
+	private void move(Document.Change change, Text before) {
 		if (names.isEmpty()) {
 			return;
 		}
@@ -140,13 +140,37 @@ public final class GreyNames {
 					name.start + by - from)) {
 				continue;
 			}
-			// An edit in it, or at the end of the line above, may be of it.
-			next.add(name.from < 0 || start <= name.to && end >= name.from - 1
+			next.add(name.from < 0 || start <= name.to &&
+					end >= above(before, name.from)
 					? stays(name, by)
 					: new Name(name.word, name.start + by, name.from + by,
 					name.to + by, name.grey));
 		}
 		names = next;
+	}
+
+	// Where the last code above the line of from ends: an edit from there on
+	// may make what is at from a part of it, as "if (x)" does over empty
+	// lines, comments and directives.
+	private static int above(Text text, int from) {
+		boolean comment = false;
+		for (int n = text.lineOf(from); n-- > 0; ) {
+			String line = text.line(n);
+			comment |= line.trim().endsWith("*/");
+			int open = line.indexOf("/*");
+			int cut = comment ? open : line.indexOf("//");
+			String code = comment && open < 0 ? ""
+					: cut < 0 ? line : line.substring(0, cut);
+			int end = code.length();
+			while (end > 0 && code.charAt(end - 1) <= ' ') {
+				--end;
+			}
+			if (end > 0 && !code.trim().startsWith("#")) {
+				return text.lineStart(n) + end;
+			}
+			comment &= open < 0;
+		}
+		return 0;
 	}
 
 	// Whether word is in code anywhere but at own.

@@ -71,6 +71,32 @@ public class GreyNamesTest {
 	}
 
 	@Test
+	public void itCannotGoOnceTheCodeAboveItChanged() {
+		// Below white space, comments and directives it is still the body.
+		for (String gap : new String[]{"\n", "\n  \n\n", "\n// x\n",
+				" // x\n\n/* x\n\ny */\n", "\n#if 1\n"}) {
+			String text = "float c;\nfloat b;" + gap + "float a;\nfloat d;\n";
+			int b = text.indexOf("float b;") + 8;
+			for (int at : new int[]{b, b + 1, text.indexOf("float a;") - 1}) {
+				Document edited = new Document(Text.of(text));
+				GreyNames all = new GreyNames(edited);
+				int a = text.indexOf("a;");
+				all.set(edited.text(), List.of(new GreyNames.Name("a", a, a - 6,
+						a + 3, false)));
+				edited.replace(at, at, Text.of(" if (x)"));
+				assertEquals(gap + at, -1, all.at(a + 7).from());
+				// Further up it is another statement's.
+				edited = new Document(Text.of(text));
+				all = new GreyNames(edited);
+				all.set(edited.text(), List.of(new GreyNames.Name("a", a, a - 6,
+						a + 3, false)));
+				edited.replace(0, 0, Text.of("if (x) "));
+				assertEquals(a + 1, all.at(a + 7).from());
+			}
+		}
+	}
+
+	@Test
 	public void onlyTheNameHasTheColourOfComments() {
 		LineStyles styles = new LineStyles(document, GlslSyntax.INSTANCE,
 				LineStyles.BUDGET);
