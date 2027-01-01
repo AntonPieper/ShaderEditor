@@ -1398,7 +1398,9 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	// If nothing else was opened meanwhile.
-	private void showNewest(@NonNull String key) {
+	// asked counts the files asked for when the one went: one asked for
+	// since, also one still read, is not replaced.
+	private void showNewest(@NonNull String key, int asked) {
 		Projects projects = holds.projects();
 		try {
 			newest.execute(() -> {
@@ -1408,7 +1410,7 @@ public final class LibraryScreen implements ShaderScreen {
 						: ProjectPath.parse(root.get(0).name());
 				handler.post(() -> {
 					if (!destroyed && open instanceof NothingOpen &&
-							path != null && path.isSuccess()) {
+							files.asked() == asked && path != null && path.isSuccess()) {
 						// As tapped: it runs, and if it cannot be opened that is said, and
 						// nothing more follows.
 						files.open(key, path.value(), false);
@@ -3190,7 +3192,7 @@ public final class LibraryScreen implements ShaderScreen {
 				// No shader of the database stands in for a file.
 				showNoFile();
 				if (gone != null && holds.projects().isLibrary(gone)) {
-					showNewest(gone);
+					showNewest(gone, files.asked());
 				}
 			}
 
@@ -3199,9 +3201,10 @@ public final class LibraryScreen implements ShaderScreen {
 			@Override
 			public void onWentWhileStopped(@NonNull String key) {
 				onGone();
+				int asked = files.asked();
 				holds.projects().openLibrary(library -> {
 					if (holds.projects().isLibrary(key)) {
-						showNewest(key);
+						showNewest(key, asked);
 					}
 				});
 			}
