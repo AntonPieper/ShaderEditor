@@ -1952,7 +1952,7 @@ public final class ShaderEngine {
 	// a newer shader is built meanwhile.
 	private boolean showsLast() {
 		var build = shaders.current();
-		if (build == null || build.getBack(false, renderRequester)) {
+		if (build == null || build.getBack(false, this::requestRender)) {
 			return false;
 		}
 		buildNewest();
@@ -2357,7 +2357,8 @@ public final class ShaderEngine {
 		}
 		boolean samePicture = shaders.nextIsSamePicture();
 		// Its targets go with it: what it showed stays for the next one.
-		if (paused && drawing != null && !drawing.needsFrame()) {
+		if (paused && drawing != null && drawing.hasTargets() &&
+				!drawing.needsFrame()) {
 			releaseStanding();
 			standing = drawing.keepOutput();
 			standingOfAnother = !samePicture;

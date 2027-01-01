@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.KeptStore;
@@ -41,6 +42,10 @@ import de.markusfisch.android.shadereditor.project.Said;
 // it owns its GL objects, its targets among them, and is built again
 // from the plan in a new context.
 final class PlanRuntime implements ShaderSwap.Build {
+	// A thread for each build. A test may hold it back.
+	static Executor decoder = run ->
+			new Thread(run, "PlanImageDecoder").start();
+
 	private final float quality;
 	@NonNull
 	private final List<Tuning> tunings;
@@ -1063,7 +1068,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			decoded.deliver(generation, decodeImages(files));
 			return;
 		}
-		new Thread(() -> {
+		decoder.execute(() -> {
 			if (keep != null) {
 				keep.load(toLoad);
 			}
@@ -1074,7 +1079,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 					onDecoded != null) {
 				onDecoded.run();
 			}
-		}, "PlanImageDecoder").start();
+		});
 	}
 
 	@NonNull
@@ -1634,6 +1639,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// one that was held changed only when it was its turn (drawTurns), so
 	// who came before it read its newest picture.
 	private void redraw(@NonNull boolean[] passes) {
+		// A list has the rows it had then, as what is new was told.
+		drawnAgain = true;
 		for (int pass : schedule.frame) {
 			if (!held[pass] && targets[pass] != null) {
 				targets[pass].swap();

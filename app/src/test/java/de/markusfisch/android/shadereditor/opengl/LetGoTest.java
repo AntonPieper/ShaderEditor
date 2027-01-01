@@ -36,6 +36,8 @@ public class LetGoTest extends StateFixture {
 						"uniform highp usampler2D words;",
 						"uniform highp float time;",
 						"uniform highp int frame;",
+						"uniform vec4 touchEvents[4];",
+						"uniform int touchEventCount;",
 						"out highp vec4 color;", "void main() {}"),
 				"sim.frag", past("#pragma se pass size=4x2"),
 				"words.txt", text);
@@ -310,6 +312,84 @@ public class LetGoTest extends StateFixture {
 		back();
 		frames(2);
 		assertTrue(told.toString(), told.contains(1));
+		assertFalse(shownAlone());
+	}
+
+	// Paused in the frame of a touch: its rows are in the picture, and in
+	// what is drawn of it again.
+	@Test
+	public void aPausedListHasItsRowsAgain() {
+		showProject();
+		var values = new float[Touch.AXES.size()];
+		values[0] = 2;
+		values[1] = 1;
+		engine.pointer(new Touch(Touch.DOWN, new float[]{2, 1, 1}, 1, null,
+				List.of(new Touch.Place(0, Touch.COMES, 0, values))));
+		frame();
+		var one = new float[]{1};
+		assertArrayEquals(one, value(), 0f);
+		engine.setPaused(true);
+		frame();
+		leave();
+		device.draws.clear();
+		back();
+		assertArrayEquals(one, value(), 0f);
+		device.draws.clear();
+		engine.applyTuning();
+		frame();
+		assertArrayEquals(one, value(), 0f);
+	}
+
+	private float[] value() {
+		return lastOf("words").uniforms().get("touchEventCount");
+	}
+
+	// Paused and changed while away: no room for the textures of the old
+	// one, but for those of the new one.
+	@Test
+	public void pausedAndChangedWithoutRoomForTheOldOne() {
+		showProject();
+		engine.setPaused(true);
+		frame();
+		leave();
+		engine.setPlan(project("xyz"), 1f, "main.frag", null);
+		engine.onSurfaceChanged(8, 4);
+		frame();
+		awaitImages();
+		device.failAt = "allocateTexture2D";
+		frames(3);
+		assertEquals(List.of((int) 'x', (int) 'y', (int) 'z'),
+				device.wholes.get(device.wholes.size() - 1).numbers());
+		assertEquals(image(), readBy("words"));
+	}
+
+	// The screen is made anew at the same size while the picture stands.
+	@Test
+	public void theNextScreenIsAskedForTheFrame() {
+		showProject();
+		engine.setPaused(true);
+		frame();
+		leave();
+		int[] asked = {0, 0};
+		var decoder = PlanRuntime.decoder;
+		var held = new ArrayList<Runnable>();
+		try {
+			PlanRuntime.decoder = held::add;
+			engine.setRenderRequester(() -> ++asked[0]);
+			engine.onSurfaceChanged(8, 4);
+			assertTrue(shownAlone());
+			engine.endScreen();
+			engine.leaveScreen();
+			engine.setRenderRequester(() -> ++asked[1]);
+			engine.onSurfaceChanged(8, 4);
+			assertTrue(shownAlone());
+			asked[0] = asked[1] = 0;
+			assertEquals(1, held.size());
+			held.get(0).run();
+		} finally {
+			PlanRuntime.decoder = decoder;
+		}
+		assertArrayEquals(new int[]{0, 1}, asked);
 		assertFalse(shownAlone());
 	}
 
