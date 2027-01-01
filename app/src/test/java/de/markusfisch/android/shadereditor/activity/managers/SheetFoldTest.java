@@ -10,6 +10,10 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -61,6 +65,24 @@ public class SheetFoldTest {
 	@Test
 	@Config(qualifiers = "de-w360dp-h640dp-xhdpi", fontScale = 2f)
 	public void inTheLargestLettersAllOfItIsSeen() {
+		assertAllSeen();
+	}
+
+	// Android 6 lays the window out under its bar of buttons, and counts
+	// its height without it.
+	@Test
+	@Config(qualifiers = "de-w360dp-h640dp-xhdpi", fontScale = 2f)
+	public void whereAndroidCountsTheWindowWithoutItsBarToo() {
+		Insets bars = Insets.of(0, 48, 0, 96);
+		world.activity().getResources().getDisplayMetrics().heightPixels -=
+				bars.bottom;
+		ViewCompat.dispatchApplyWindowInsets(page(),
+				new WindowInsetsCompat.Builder()
+						.setInsets(WindowInsetsCompat.Type.systemBars(), bars)
+						.setInsetsIgnoringVisibility(
+								WindowInsetsCompat.Type.systemBars(), bars)
+						.build());
+		pass();
 		assertAllSeen();
 	}
 

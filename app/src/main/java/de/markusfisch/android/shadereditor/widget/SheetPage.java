@@ -717,9 +717,9 @@ public final class SheetPage extends FrameLayout {
 			perLine = Tiles.perLine(within / getResources()
 							.getDisplayMetrics().density,
 					getResources().getConfiguration().fontScale);
-			// Under the path there is room for the shader's part always.
-			int window = getResources().getDisplayMetrics().heightPixels;
-			int first = first(window - begins);
+			// Under the path there is room for the shader's part always. Not
+			// heightPixels: old Android takes its bar of buttons off that.
+			int first = first(height - begins);
 			whole = raised ? height : first;
 			room = beside ? 0 : Math.max(0, whole - first);
 			// Lying, it is the same but for the room above.
