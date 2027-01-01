@@ -29,8 +29,9 @@ final class KeyList {
 		this.context = context;
 	}
 
-	// code is null while it is not in sight, fileBefore where Ctrl+Tab
-	// goes nowhere.
+	// code is null before there is one, fileBefore where Ctrl+Tab goes
+	// nowhere. The keys the code takes itself need its focus, which it does
+	// not have out of sight; the screen takes the others wherever it is.
 	static void add(@NonNull Context context,
 			@NonNull List<KeyboardShortcutGroup> groups,
 			@NonNull MainMenuManager.EditorActions actions, boolean canSave,
@@ -49,7 +50,7 @@ final class KeyList {
 		list.key(actions.canFind() && edits, R.string.replace, KEYCODE_H,
 				META_CTRL_ON);
 		list.key(actions.canGoTo(), R.string.go_to, KEYCODE_G, META_CTRL_ON);
-		if (code != null) {
+		if (code != null && code.isFocused()) {
 			list.key(edits && actions.canUndo(), R.string.undo, KEYCODE_Z,
 					META_CTRL_ON);
 			list.key(edits && actions.canRedo(), R.string.redo, KEYCODE_Z,

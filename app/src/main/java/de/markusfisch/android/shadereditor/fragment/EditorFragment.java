@@ -1193,11 +1193,10 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		return codeShown.shown();
 	}
 
-	/** The code while it is in sight and has its keys, else null. */
+	/** The view of the code, in sight or not; null before there is one. */
 	@Nullable
-	public CodeView keyedCode() {
-		return editor != null && isCodeShown() && !isPageShown()
-				? editor.getView() : null;
+	public CodeView codeView() {
+		return editor != null ? editor.getView() : null;
 	}
 
 	/** Whether nothing is open, so that no picture runs behind. */

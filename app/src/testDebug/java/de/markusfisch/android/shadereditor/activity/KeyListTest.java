@@ -119,6 +119,45 @@ public class KeyListTest {
 		}
 	}
 
+	// The keys the code takes itself need its focus, those the screen takes
+	// do not, and Ctrl+H also shows the code again.
+	@Test
+	public void withoutTheFocusInTheCodeOnlyTheScreensKeysAreListed()
+			throws IOException {
+		folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		assertTrue(folder.isDirectory() || folder.mkdirs());
+		write("main.frag", CODE);
+		write("other.glsl", "float g() { return 1.0; }\n");
+		start();
+		prepare();
+		List<String> screens = List.of("Save", "Back to other.glsl", "Find",
+				"Replace", "Go to");
+
+		press(keys().get(2));
+		Screens.settle(activity);
+		assertTrue("in Find", !code.isFocused());
+		assertEquals(screens, labels(keys()));
+
+		ReflectionHelpers.callInstanceMethod(
+				activity.findViewById(R.id.find_bar), "close");
+		code.clearFocus();
+		assertTrue(!code.isFocused());
+		assertEquals(screens, labels(keys()));
+
+		ReflectionHelpers.callInstanceMethod(ReflectionHelpers.getField(
+				activity, "screen"), "toggleCode");
+		Screens.settle(activity);
+		assertTrue(!code.isShown());
+		assertEquals(screens, labels(keys()));
+		press(keys().get(3));
+		Screens.settle(activity);
+		View find = activity.findViewById(R.id.find_bar);
+		assertTrue(code.isShown() && find.getVisibility() == View.VISIBLE);
+		assertTrue(ReflectionHelpers.<Boolean>callInstanceMethod(
+				ReflectionHelpers.getField(find, "state"), "replacing"));
+	}
+
 	@Test
 	public void aTextThatCannotBeEditedListsNothingThatEdits()
 			throws IOException {
@@ -130,6 +169,7 @@ public class KeyListTest {
 		Document document = Document.readOnly(Text.of(CODE));
 		code.setDocument(document, new LineStyles(document,
 				GlslSyntax.INSTANCE, LineStyles.BUDGET), null);
+		assertTrue(code.requestFocus());
 
 		List<String> labels = labels(keys());
 

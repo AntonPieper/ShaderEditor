@@ -457,7 +457,7 @@ public class MainActivity extends AppCompatActivity {
 		if (frame.isCodeInFront()) {
 			KeyList.add(this, data, createEditorActions(),
 					screen.open().offers(OpenItem.Action.SAVE),
-					screen.fileBefore(), editorFragment.keyedCode());
+					screen.fileBefore(), editorFragment.codeView());
 		}
 	}
 

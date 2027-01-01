@@ -346,8 +346,8 @@ work right now.
 | Alt+Left | Back to where the last jump came from |
 | Alt+Enter | The first fix of the caret's line |
 
-Where your shaders are not files, there are only Ctrl+S, Ctrl+Z, Redo and
-Ctrl+Q.
+Where your shaders are not files, there are only Ctrl+S, Ctrl+Z, Redo, Ctrl+Q
+and Alt+Enter.
 
 ## How do I import or export shaders?
 
