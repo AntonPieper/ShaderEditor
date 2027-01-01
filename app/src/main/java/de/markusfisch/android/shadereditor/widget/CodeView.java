@@ -368,12 +368,10 @@ public class CodeView extends View {
 				lines.wrapped().change(change, document.text());
 			}
 			folds.changed(change, before);
-			if ((!docs.isEmpty() || !folds.isEmpty() || lines.wrapped() != null) &&
-					change.removed().lineCount() !=
-							change.inserted().lineCount()) {
-				// The gutter leaves out the lines of a page and those that
-				// are folded, and the lines that wrap are not all of one
-				// height.
+			if (change.removed().lineCount() !=
+					change.inserted().lineCount()) {
+				// The gutter leaves out lines of pages and folded ones, and
+				// the lines that wrap are not all of one height.
 				gutterLast = -1;
 			}
 			invalidate();
@@ -1235,8 +1233,7 @@ public class CodeView extends View {
 		showHiddenCaret();
 	}
 
-	// For a service, as the next three: the function that starts in the
-	// caret's line and can be folded or opened, or null.
+	// The function that starts in the caret's line and can fold, or null.
 	@Nullable
 	FunctionFolds.Fold caretLineFold() {
 		FunctionFolds.Fold fold = folds.at(caretLine());
@@ -1271,7 +1268,7 @@ public class CodeView extends View {
 	void foldsChanged() {
 		// The place it was left at is not this one any more.
 		restored = null;
-		accessibility.foldsChanged();
+		accessibility.textChanged();
 		drawAnew();
 	}
 
@@ -2940,7 +2937,6 @@ public class CodeView extends View {
 		caretClipLeft = clipLeft;
 		int lineStart = text.lineStart(first);
 		int[] located = marks != null ? marks.located() : null;
-		// Fewer where some between them are folded.
 		int recordable = RecordBudget.lines(Math.min(last - first,
 				getHeight() / a.lineHeight + 1) + 1);
 		boolean unrecorded = false;
@@ -3858,7 +3854,6 @@ public class CodeView extends View {
 			int count = Math.min(out.length - i, length - from + 1);
 			FunctionFolds.Fold fold = folds.hiding(n);
 			if (fold != null) {
-				// At what stands for it.
 				float start = foldLeft(fold.from, layoutOf(fold.from)) + dx;
 				float top = lineTop(n) + dy;
 				RectF at = new RectF(start, top, start + foldWidth(
@@ -5052,9 +5047,6 @@ public class CodeView extends View {
 					right - count * a.digitWidth,
 					lines.top(n) - firstTop + (lines.wrapped() == null
 							? a.baseline : layoutOf(n).baseline()), paint);
-			if (fold != null && fold.closed) {
-				n = fold.to;
-			}
 		}
 	}
 

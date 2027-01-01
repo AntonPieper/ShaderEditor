@@ -5,7 +5,6 @@ import android.content.Context;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
 
 import de.markusfisch.android.shadereditor.R;
 
@@ -70,14 +69,6 @@ public record Act(@NonNull CharSequence title, @DrawableRes int icon,
 			@NonNull Runnable run) {
 		return new Act(context.getString(merge ? R.string.library_merge_go_on
 				: R.string.library_go_on), R.drawable.kind_library, run);
-	}
-
-	/** title is what CodeView.foldsAll says. */
-	@NonNull
-	static Act folds(@NonNull Context context, @StringRes int title,
-			@NonNull Runnable run) {
-		return new Act(context.getString(title), title == R.string.fold_all
-				? R.drawable.ic_fold : R.drawable.ic_unfold, run);
 	}
 
 	@NonNull

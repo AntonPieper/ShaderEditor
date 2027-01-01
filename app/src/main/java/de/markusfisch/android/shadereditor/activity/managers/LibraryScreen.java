@@ -2815,15 +2815,14 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public int foldsAll() {
+					public Act folds() {
 						CodeView code = editorFragment.findableCode();
-						return code != null ? code.foldsAll() : 0;
-					}
-
-					@Override
-					public void onToggleFolds() {
-						showCode();
-						editorFragment.whenFindable(CodeView::toggleFolds);
+						int all = code != null ? code.foldsAll() : 0;
+						return all == 0 ? null : new Act(
+								activity.getString(all), R.drawable.ic_fold, () -> {
+							showCode();
+							editorFragment.whenFindable(CodeView::toggleFolds);
+						});
 					}
 
 					@Override

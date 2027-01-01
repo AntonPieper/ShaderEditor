@@ -199,14 +199,14 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		if (back != null) {
 			info.addAction(new AccessibilityAction(R.id.way_back, back));
 		}
-		// The strip offers it only while the caret is in the path, which
-		// reading by lines or words seldom leaves it in.
 		FunctionFolds.Fold fold = view.caretLineFold();
 		if (fold != null) {
 			info.addAction(new AccessibilityAction(R.id.fold, host
 					.getContext().getString(fold.closed ? R.string.unfold
 							: R.string.fold)));
 		}
+		// The strip offers it only while the caret is in the path, which
+		// reading by lines or words seldom leaves it in.
 		String link = view.caretLineLink();
 		if (link != null) {
 			info.addAction(new AccessibilityAction(R.id.open_link, host
@@ -378,6 +378,13 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 	void documentChanged() {
 		Document document = view.getDocument();
 		reported = document != null ? document.selection() : null;
+		textChanged();
+	}
+
+	// Other text, or what is folded is said in other words.
+	void textChanged() {
+		windowOf = null;
+		toldOf = null;
 		ViewParent parent = view.getParent();
 		if (parent != null && isEnabled()) {
 			parent.notifySubtreeAccessibilityStateChanged(view, view,
@@ -617,17 +624,6 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				view.folds().over(text.lineOf(selection.end()) + 1, true));
 	}
 
-	// What is folded is said in other words.
-	void foldsChanged() {
-		windowOf = null;
-		toldOf = null;
-		ViewParent parent = view.getParent();
-		if (parent != null && isEnabled()) {
-			parent.notifySubtreeAccessibilityStateChanged(view, view,
-					AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT);
-		}
-	}
-
 	// Returns the text of window of text, kept while they stay the same.
 	private String text(Text text, AccessibleText.Window window) {
 		if (text != windowOf || !window.equals(this.window)) {
@@ -670,8 +666,8 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				unit != AccessibleText.Unit.WORD) {
 			// Back over a folded function, its line is read whole.
 			int line = text.lineOf(head);
-			int shown = view.folds().over(line, false);
-			head = shown < line ? text.lineStart(shown) : head;
+			head = view.isFolded(line) ? text.lineStart(
+					view.folds().over(line, false)) : head;
 		}
 		view.selectForAccessibility(extend ? selection.anchor() : head, head,
 				false);

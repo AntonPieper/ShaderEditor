@@ -184,7 +184,7 @@ public class FileMenuTest extends DrawerOnScreen {
 		assertEquals(R.string.unfold_all, read().foldsAll());
 		tab("wide.frag").performClick();
 		assertEquals("Unfold all", entries().get(0));
-		pick(R.drawable.ic_unfold);
+		pick(R.drawable.ic_fold);
 		assertEquals(R.string.fold_all, read().foldsAll());
 		assertEquals(TEXT, text("Water/Pond/wide.frag"));
 	}

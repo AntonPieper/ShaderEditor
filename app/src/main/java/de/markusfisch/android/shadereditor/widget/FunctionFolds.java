@@ -100,26 +100,18 @@ final class FunctionFolds implements Document.Folds {
 					was = fold;
 				}
 			}
-			if (to > from && from > last && endsAt(text, symbol.to() - 1)) {
-				Fold fold = new Fold(from, to);
-				fold.closed = was != null && was.closed;
-				now.add(fold);
+			if (to > from && from > last && END.matcher(text.line(to).substring(
+					symbol.to() - 1 - text.lineStart(to))).matches()) {
+				was = was != null ? was : new Fold(from, to);
+				was.edited = false;
+				now.add(was);
 			}
 			last = Math.max(last, to);
 		}
 		for (; k < folds.size(); ++k) {
 			keep(folds.get(k), now);
 		}
-		boolean same = now.size() == folds.size();
-		for (int i = 0; same && i < now.size(); ++i) {
-			Fold a = now.get(i);
-			Fold b = folds.get(i);
-			same = a.from == b.from && a.to == b.to && a.closed == b.closed;
-		}
-		if (same) {
-			for (Fold fold : folds) {
-				fold.edited = false;
-			}
+		if (now.equals(folds)) {
 			return;
 		}
 		keeping(() -> {
@@ -132,12 +124,6 @@ final class FunctionFolds implements Document.Folds {
 		if (fold.closed && !fold.edited) {
 			now.add(fold);
 		}
-	}
-
-	private static boolean endsAt(Text text, int at) {
-		int line = text.lineOf(at);
-		return END.matcher(text.line(line).substring(
-				at - text.lineStart(line))).matches();
 	}
 
 	// Moves them, and the comments, with an edit. One with an edit across an
@@ -171,21 +157,20 @@ final class FunctionFolds implements Document.Folds {
 					to > end && change.start() < end) {
 				opened |= fold.closed;
 				folds.remove(i);
-			} else if (change.start() < end) {
-				fold.to += moved;
-				fold.edited |= to > head;
-				if (fold.closed && (change.start() <= head
+			} else {
+				boolean inside = change.start() < end;
+				fold.to += inside ? moved : 0;
+				fold.edited |= inside && to > head;
+				// Behind its end nobody would see what came there.
+				if (fold.closed && (!inside ? !document.text().line(fold.to)
+						.equals(before.line(fold.to))
+						: change.start() <= head
 						? to > head || change.inserted().lineCount() > 1
 						: MOVES_END.matcher(change.removed() + "\n" +
 								change.inserted()).find())) {
 					fold.closed = false;
 					opened = true;
 				}
-			} else if (fold.closed && !document.text().line(fold.to).equals(
-					before.line(fold.to))) {
-				// Something came behind its end, where nobody would see it.
-				fold.closed = false;
-				opened = true;
 			}
 		}
 		if (opened || moved != 0) {
@@ -244,10 +229,6 @@ final class FunctionFolds implements Document.Folds {
 		return fold != null && fold.closed ? fold : null;
 	}
 
-	boolean isEmpty() {
-		return folds.isEmpty();
-	}
-
 	// Its first line stays where it is on screen.
 	void toggle(@NonNull Fold fold) {
 		if (fold.closed) {
@@ -285,15 +266,8 @@ final class FunctionFolds implements Document.Folds {
 	// of the first line.
 	private void close(List<Fold> closing, int line) {
 		for (Fold fold : closing) {
-			if (fold.failing || fold.closed) {
-				continue;
-			}
-			Document.Selection selection = document.selection();
-			int first = endOf(fold.from);
-			int last = endOf(fold.to);
-			if (!selects(fold) && (isIn(selection.anchor(), first, last) ||
-					isIn(selection.head(), first, last))) {
-				document.select(first, first);
+			if (!fold.failing && !fold.closed && holdsSelection(fold)) {
+				document.select(endOf(fold.from), endOf(fold.from));
 			}
 		}
 		keeping(() -> {
@@ -303,21 +277,30 @@ final class FunctionFolds implements Document.Folds {
 		}, line);
 	}
 
-	private static boolean isIn(int offset, int first, int last) {
-		return offset > first && offset <= last;
+	// Whether fold would hide an end of a selection that does not take it
+	// whole, or the caret.
+	private boolean holdsSelection(Fold fold) {
+		Document.Selection selection = document.selection();
+		int first = endOf(fold.from);
+		int last = endOf(fold.to);
+		return !selects(fold) &&
+				(selection.start() > first && selection.start() <= last ||
+						selection.end() > first && selection.end() <= last);
 	}
 
 	// Tells where the lines are now.
 	private void hide() {
 		int count = 0;
-		int[] hidden = new int[2 * folds.size()];
+		int[] firsts = new int[folds.size()];
+		int[] lasts = new int[folds.size()];
 		for (Fold fold : folds) {
 			if (fold.closed) {
-				hidden[count++] = fold.from + 1;
-				hidden[count++] = fold.to;
+				firsts[count] = fold.from + 1;
+				lasts[count++] = fold.to;
 			}
 		}
-		lines.setHidden(Arrays.copyOf(hidden, count));
+		lines.setHidden(Arrays.copyOf(firsts, count),
+				Arrays.copyOf(lasts, count));
 	}
 
 	// The function line is in, or null.

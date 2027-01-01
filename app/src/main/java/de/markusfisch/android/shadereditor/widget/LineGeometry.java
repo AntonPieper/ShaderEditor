@@ -1,7 +1,8 @@
 package de.markusfisch.android.shadereditor.widget;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import java.util.Arrays;
 
 // Where the lines of a CodeView are, from the top of line 0: every line has the
 // same height, and at most one row of another height may follow a line and move
@@ -21,12 +22,13 @@ final class LineGeometry {
 	private RowHeights wrapped;
 	// The first and the last line of each hidden run, in order, apart and
 	// none at line 0.
-	@NonNull
-	private int[] hidden = new int[0];
-	// How high the first i runs are together, for the blocks cutOf at
-	// cutChanges; null before it is known.
+	private int[] firsts = new int[0];
+	private int[] lasts = firsts;
+	// How high the first i runs are together, and where run i is, for the
+	// blocks cutOf at cutChanges; null before it is known.
 	@Nullable
 	private float[] cut;
+	private float[] tops;
 	@Nullable
 	private LineBlocks cutOf;
 	private int cutChanges;
@@ -44,32 +46,23 @@ final class LineGeometry {
 		this.blocks = blocks;
 	}
 
-	// See hidden; none where lines wrap.
-	void setHidden(@NonNull int[] hidden) {
-		this.hidden = hidden;
+	// See firsts; none where lines wrap.
+	void setHidden(int[] firsts, int[] lasts) {
+		this.firsts = firsts;
+		this.lasts = lasts;
 		cut = null;
 	}
 
 	// Line, or the one above its run if it is hidden.
 	private int shown(int line) {
-		int i = runs(line);
-		return i > 0 && line <= hidden[2 * i - 1] ? hidden[2 * i - 2] - 1
-				: line;
+		int i = runs(line) - 1;
+		return i >= 0 && line <= lasts[i] ? firsts[i] - 1 : line;
 	}
 
 	// How many runs begin at line or above it.
 	private int runs(int line) {
-		int low = 0;
-		int high = hidden.length / 2;
-		while (low < high) {
-			int mid = (low + high) >>> 1;
-			if (hidden[2 * mid] <= line) {
-				low = mid + 1;
-			} else {
-				high = mid;
-			}
-		}
-		return low;
+		int i = Arrays.binarySearch(firsts, line);
+		return i < 0 ? -i - 1 : i + 1;
 	}
 
 	// The top of line n where nothing is hidden, without the row.
@@ -80,10 +73,11 @@ final class LineGeometry {
 	private float[] cut() {
 		int changes = blocks != null ? blocks.changes() : 0;
 		if (cut == null || cutOf != blocks || cutChanges != changes) {
-			cut = new float[hidden.length / 2 + 1];
-			for (int i = 1; i < cut.length; ++i) {
-				cut[i] = cut[i - 1] + whole(hidden[2 * i - 1] + 1) -
-						whole(hidden[2 * i - 2]);
+			cut = new float[firsts.length + 1];
+			tops = new float[firsts.length];
+			for (int i = 0; i < firsts.length; ++i) {
+				tops[i] = whole(firsts[i]) - cut[i];
+				cut[i + 1] = whole(lasts[i] + 1) - tops[i];
 			}
 			cutOf = blocks;
 			cutChanges = changes;
@@ -94,17 +88,8 @@ final class LineGeometry {
 	// Where y, among the lines that show, is where nothing is hidden.
 	private float uncut(float y) {
 		float[] cut = cut();
-		int low = 0;
-		int high = cut.length - 1;
-		while (low < high) {
-			int mid = (low + high) >>> 1;
-			if (whole(hidden[2 * mid]) - cut[mid] <= y) {
-				low = mid + 1;
-			} else {
-				high = mid;
-			}
-		}
-		return y + cut[low];
+		int i = Arrays.binarySearch(tops, y);
+		return y + cut[i < 0 ? -i - 1 : i + 1];
 	}
 
 	// The y that uncut gives; one in a hidden run is at its place.
@@ -112,8 +97,7 @@ final class LineGeometry {
 		float[] cut = cut();
 		int i = runs(blocks != null ? blocks.lineAt(whole)
 				: (int) Math.floor(whole / lineHeight));
-		return i == 0 ? whole : Math.max(whole - cut[i],
-				whole(hidden[2 * i - 2]) - cut[i - 1]);
+		return i == 0 ? whole : Math.max(whole - cut[i], tops[i - 1]);
 	}
 
 	// Null where no line wraps.
@@ -177,19 +161,20 @@ final class LineGeometry {
 		return (wrapped != null ? wrapped.top(lineCount)
 				: lineCount * (float) lineHeight) +
 				(blocks != null ? blocks.total() : 0) -
-				cut()[hidden.length / 2] +
+				cut()[firsts.length] +
 				(rowLine >= 0 && rowLine < lineCount ? rowHeight : 0);
 	}
 
 	// Where scrollY would be with nothing hidden, every block open and every
-	// line one row: a place that holds over other heights of them, to be put back by placed.
+	// line one row: a place that holds over other heights of them, to be put
+	// back by placed.
 	int plain(int scrollY) {
 		if (wrapped != null) {
 			int row = underRow(scrollY) ? rowHeight : 0;
 			int line = wrapped.lineAt(scrollY - row);
 			return Math.round((line + (scrollY - row - wrapped.top(line)) /
 					(float) wrapped.height(line)) * lineHeight) + row;
-		} else if (blocks == null && hidden.length == 0) {
+		} else if (blocks == null && firsts.length == 0) {
 			return scrollY;
 		}
 		int row = underRow(scrollY) ? rowHeight : 0;
@@ -198,7 +183,7 @@ final class LineGeometry {
 	}
 
 	int placed(int plain) {
-		if (blocks == null && wrapped == null && hidden.length == 0) {
+		if (blocks == null && wrapped == null && firsts.length == 0) {
 			return plain;
 		}
 		int row = rowLine >= 0 &&
