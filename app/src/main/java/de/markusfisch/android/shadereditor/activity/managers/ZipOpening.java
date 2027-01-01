@@ -558,9 +558,11 @@ final class ZipOpening {
 			ShaderEditorApp.preferences.setUnpacked(of.id);
 			projects.discard(of.zip);
 			if (of.updated == null) {
-				Message.show(activity, activity.getString(
+				// Held, as the file that opens may take long to be read.
+				Message.hold(Message.make(activity, activity.getString(
 						R.string.library_up_to_date,
-						of.found.folder().getFileName()));
+						of.found.folder().getFileName()),
+						Snackbar.LENGTH_LONG));
 			} else {
 				offer(of.updated);
 				offerUndo(last);
