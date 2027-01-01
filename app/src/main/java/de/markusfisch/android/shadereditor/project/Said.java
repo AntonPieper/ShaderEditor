@@ -725,6 +725,8 @@ public record Said(Kind kind, List<Object> values) {
 		BUILTIN_NAME("%1$s is the name of a built-in uniform, give this one " +
 				"another name"),
 		WEATHER_NO_PLACE("No place is set, so this reads a dry, calm day"),
+		WEATHER_NO_PHONE("This phone does not say where it is, so this " +
+				"reads a dry, calm day"),
 		WEATHER_NO_ANSWER("The weather service does not answer, so this " +
 				"reads a dry, calm day"),
 		WEATHER_OLD("No weather since %1$s, so this reads a dry, calm day"),

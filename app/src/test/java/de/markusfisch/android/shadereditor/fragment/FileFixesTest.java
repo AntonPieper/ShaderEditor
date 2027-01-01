@@ -88,6 +88,8 @@ public class FileFixesTest {
 	public void aLineThatMissesTheWeatherOffersWhatHelps() {
 		assertEquals("Set place", ofWeather(Said.of(
 				Said.Kind.WEATHER_NO_PLACE)));
+		assertEquals("Set place", ofWeather(Said.of(
+				Said.Kind.WEATHER_NO_PHONE)));
 		assertEquals("Try again", ofWeather(Said.of(
 				Said.Kind.WEATHER_NO_ANSWER)));
 		assertEquals("Try again", ofWeather(Said.of(

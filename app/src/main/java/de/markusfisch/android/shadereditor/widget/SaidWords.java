@@ -494,6 +494,7 @@ public final class SaidWords {
 			case ASKS_VEC4 -> R.string.said_asks_vec4;
 			case BUILTIN_NAME -> R.string.said_builtin_name;
 			case WEATHER_NO_PLACE -> R.string.said_weather_no_place;
+			case WEATHER_NO_PHONE -> R.string.said_weather_no_phone;
 			case WEATHER_NO_ANSWER -> R.string.said_weather_no_answer;
 			case WEATHER_OLD -> R.string.said_weather_old;
 			case NO_SENSOR -> R.string.said_no_sensor;

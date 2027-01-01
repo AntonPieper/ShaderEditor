@@ -64,7 +64,8 @@ final class WeatherRows {
 		place.setSummaryProvider(preference -> {
 			Town town = keeper.town();
 			return town == null ? fragment.getString(R.string.state_off)
-					: town.region().isEmpty() ? town.name()
+					: town.region().isEmpty()
+					? WeatherSheet.name(fragment.requireContext(), town)
 					: town.name() + ", " + town.region();
 		});
 		fragment.getLifecycle().addObserver(new DefaultLifecycleObserver() {

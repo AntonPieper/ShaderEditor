@@ -42,9 +42,9 @@ public interface Weather {
 		return null;
 	}
 
-	// A picture that is drawn at millis reads it: what is kept may be too
-	// old. The answer comes as a change.
-	default void wanted(long millis) {
+	// A picture that is drawn at millis reads the weather, or else the place
+	// alone: what is kept may be too old. The answer comes as a change.
+	default void wanted(long millis, boolean weather) {
 	}
 
 	// Calls changed, on any thread, when place() or at() or lack() says

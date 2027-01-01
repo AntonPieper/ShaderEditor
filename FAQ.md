@@ -120,6 +120,17 @@ row before. A picture's light divided by `x * y` stays the same while the
 camera brightens or darkens by itself. The colour you read has the camera's
 curve on it, so undo that first, roughly with `pow(color, vec3(2.2))`.
 
+## How does a shader know what a picture costs the battery?
+
+`uniform vec4 batteryReadings[32];` has a row a second while the shader is
+drawn: `x` is amperes, positive into the battery, `y` volts, `z` degrees
+Celsius, `w` the seconds since the row before. `x * y` is watts. The current is
+what the phone says, not corrected: Android asks for microamperes and positive
+for charging, and some phones give milliamperes (a thousandth of the value) or
+the other sign. It is what the whole phone draws, so compare two pictures at the
+same brightness, and unplugged. `uniform int batteryReadingCount;` says how many
+rows there are, -1 where the phone does not tell the current.
+
 ## How does a shader know the weather?
 
 In debug builds, once a place is set: in Settings, Weather, or with **Set place**
@@ -129,8 +140,8 @@ where a shader that shows the weather offers it. `uniform float weatherRain;` an
 second and points where it blows to, `uniform highp float weatherVisibility;` is in
 metres, `uniform int weatherThunder;` is 1 in a thunderstorm. Without weather
 they read a dry, calm day of 15 degrees, and `uniform highp float weatherAge;` is
--1. `uniform vec3 location;` is the latitude and longitude, with `z` 1 if a place
-is set. The weather comes from [Open-Meteo.com](https://open-meteo.com/)
+-1. `uniform vec3 location;` is the latitude and longitude, with `z` 1 if the
+place is known. The weather comes from [Open-Meteo.com](https://open-meteo.com/)
 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 ## How does a sound follow what the picture works out?

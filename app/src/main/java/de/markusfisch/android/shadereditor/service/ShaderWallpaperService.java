@@ -129,6 +129,10 @@ public class ShaderWallpaperService extends WallpaperService {
 		// The one of the two on the surface; the other is paused.
 		private ShaderWallpaperView front;
 		private boolean visible;
+		// Whether the picture on the surface is of a locked phone.
+		private boolean shownLocked;
+		private final LockWatch watch = ShaderEditorApp.lockWatch;
+		private final Runnable follows = this::follow;
 		private float offsetX;
 		private float offsetY;
 		private Insets covered = Insets.NONE;
@@ -159,6 +163,7 @@ public class ShaderWallpaperService extends WallpaperService {
 			view = new ShaderWallpaperView();
 			view.begin(snapshots);
 			front = view;
+			watch.add(follows);
 			lock.load();
 			setShader();
 		}
@@ -173,6 +178,7 @@ public class ShaderWallpaperService extends WallpaperService {
 			if (view != null) {
 				visible = false;
 				pauseFront();
+				watch.remove(follows);
 				lock.drop();
 				view.destroy();
 				view = null;
@@ -214,15 +220,14 @@ public class ShaderWallpaperService extends WallpaperService {
 			}
 			if (visible) {
 				lifecycle.setCurrentState(Lifecycle.State.STARTED);
-				if (lock.watch != null) {
-					lock.watch.look();
-				}
 				this.visible = true;
+				watch.look();
 				front.onResume();
 			} else {
 				this.visible = false;
 				pauseFront();
 				lifecycle.setCurrentState(Lifecycle.State.CREATED);
+				watch.look();
 			}
 		}
 
@@ -233,13 +238,37 @@ public class ShaderWallpaperService extends WallpaperService {
 			}
 		}
 
-		// Shows the picture of the screen that is in front. The surface is
-		// let go of before the other takes it, as one GL thread at a time can
-		// have it; each keeps its context, so nothing is compiled.
-		private void choose() {
+		// Whatever may have locked or unlocked the phone. Out of sight
+		// nothing is drawn by itself, and Android shows what is on the
+		// surface: on the always-on display, and as the screen comes on.
+		private void follow() {
+			if (view == null || visible && watch.isDark()) {
+				// Out of sight in a moment, where this is asked again.
+				return;
+			}
+			boolean locked = watch.isLocked();
+			boolean changed = shownLocked != locked;
+			shownLocked = locked;
+			if (!choose() && changed && !visible &&
+					front.getEngine().readsLock()) {
+				drawStill();
+			}
+		}
+
+		private void drawStill() {
+			if (getSurfaceHolder().getSurface().isValid()) {
+				front.drawStill();
+			}
+		}
+
+		// Shows the picture of the screen that is in front; false where it
+		// did already. The surface is let go of before the other takes it, as
+		// one GL thread at a time can have it; each keeps its context, so
+		// nothing is compiled.
+		private boolean choose() {
 			ShaderWallpaperView next = lock.isInFront() ? lock.view : view;
 			if (next == front) {
-				return;
+				return false;
 			}
 			if (visible || front.isStill()) {
 				pauseFront();
@@ -247,12 +276,10 @@ public class ShaderWallpaperService extends WallpaperService {
 			front = next;
 			if (visible) {
 				front.onResume();
-			} else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-					getSurfaceHolder().getSurface().isValid()) {
-				// Android shows what is on the surface as the screen comes
-				// on, before it says that the wallpaper is in sight.
-				front.drawStill();
+			} else {
+				drawStill();
 			}
+			return true;
 		}
 
 		@Override
@@ -267,9 +294,7 @@ public class ShaderWallpaperService extends WallpaperService {
 		@Override
 		public Bundle onCommand(String action, int x, int y, int z,
 				Bundle extras, boolean resultRequested) {
-			if (lock.watch != null) {
-				lock.watch.told(action);
-			}
+			watch.told(action);
 			return super.onCommand(action, x, y, z, extras, resultRequested);
 		}
 
@@ -419,9 +444,6 @@ public class ShaderWallpaperService extends WallpaperService {
 							this);
 			@Nullable
 			private ShaderWallpaperView view;
-			// While there is a view.
-			@Nullable
-			private LockWatch watch;
 
 			// Android's preview has one view, of either screen.
 			void load() {
@@ -435,7 +457,7 @@ public class ShaderWallpaperService extends WallpaperService {
 			// From Android 14 on an engine is told which screens it is for;
 			// one for both, and any before, goes by the keyguard.
 			boolean isInFront() {
-				if (view == null || watch == null) {
+				if (view == null) {
 					return false;
 				}
 				int screens = Build.VERSION.SDK_INT >=
@@ -448,12 +470,10 @@ public class ShaderWallpaperService extends WallpaperService {
 
 			void drop() {
 				var gone = view;
-				if (gone == null || watch == null) {
+				if (gone == null) {
 					return;
 				}
 				view = null;
-				watch.end();
-				watch = null;
 				choose();
 				getSurfaceHolder().removeCallback(gone);
 				gone.destroy();
@@ -467,8 +487,6 @@ public class ShaderWallpaperService extends WallpaperService {
 					view = new ShaderWallpaperView();
 					view.begin(loader);
 					view.getEngine().offset(offsetX, offsetY);
-					watch = new LockWatch(ShaderWallpaperService.this,
-							ShaderWallpaperEngine.this::choose);
 					// A surface that is there already is told to nobody new.
 					var holder = getSurfaceHolder();
 					if (holder.getSurface().isValid()) {

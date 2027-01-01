@@ -15,7 +15,6 @@ import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.RequiresApi;
 import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 import androidx.core.graphics.Insets;
@@ -123,7 +122,8 @@ public class ShaderView extends GLSurfaceView {
 	// While an earlier picture is looked at.
 	private boolean held;
 	// While one frame is drawn out of sight.
-	private boolean still;
+	private volatile boolean still;
+	private final Runnable stillDrawn = this::onPause;
 	// What moves over it gets the time its frames take.
 	private boolean yields;
 	// Frames a second, 0 for as fast as the screen: what the user chose,
@@ -226,19 +226,18 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	/**
-	 * While paused, put the picture on the surface as it stood last, and
-	 * pause again; no camera and no microphone starts for it.
+	 * While paused, put the next frame on the surface, a moment after the
+	 * last one, and pause again; no camera, microphone or sensor starts for
+	 * it.
 	 */
-	@RequiresApi(Build.VERSION_CODES.O)
 	public void drawStill() {
+		if (still) {
+			onPause();
+		}
 		setHeld(true);
-		onResume();
+		engine.stepUnseen();
 		still = true;
-		surfaceRedrawNeededAsync(getHolder(), () -> main.post(() -> {
-			if (still) {
-				onPause();
-			}
-		}));
+		resume();
 	}
 
 	/** Whether that frame is still to come. */
@@ -249,6 +248,7 @@ public class ShaderView extends GLSurfaceView {
 	private void endStill() {
 		if (still) {
 			still = false;
+			main.removeCallbacks(stillDrawn);
 			setHeld(false);
 		}
 	}
@@ -388,7 +388,14 @@ public class ShaderView extends GLSurfaceView {
 
 	@Override
 	public void onResume() {
-		endStill();
+		if (still) {
+			// Its sensors rest until it was paused.
+			onPause();
+		}
+		resume();
+	}
+
+	private void resume() {
 		super.onResume();
 		resumed = true;
 		applyRenderMode();
@@ -993,6 +1000,10 @@ public class ShaderView extends GLSurfaceView {
 			@Override
 			public void onDrawFrame(GL10 gl) {
 				engine.drawFrame();
+				if (still && !engine.isMaking()) {
+					// Pausing waits until this frame is on the surface.
+					main.post(stillDrawn);
+				}
 			}
 		});
 		setRenderMode(renderMode);

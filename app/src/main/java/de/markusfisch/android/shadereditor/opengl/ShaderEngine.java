@@ -497,6 +497,10 @@ public final class ShaderEngine {
 	// From onHidden() until the next frame: the context may be there, but
 	// is not current. Written while the GL thread is paused, and by it.
 	private volatile boolean hidden;
+	// From stepUnseen() until onHidden().
+	private volatile boolean unseen;
+	// Whether what draws reads screenLocked.
+	private volatile boolean readsLock;
 	// GL thread. The first frame after onHidden() is the last one drawn.
 	private boolean cameBack;
 	// GL thread. A tuned value changed since onHidden().
@@ -671,6 +675,12 @@ public final class ShaderEngine {
 		lookAtVertex(-1);
 		setLookView(1f, 0f, 0f);
 		limitPicture(255, false);
+	}
+
+	// GL thread, after a frame. Whether what was set last is still built or
+	// waits for its images; a frame is asked for once it goes on.
+	public boolean isMaking() {
+		return making != null || shaders.hasNext();
 	}
 
 	// Main thread, right after leaveScreen() by the next screen: whether
@@ -929,6 +939,18 @@ public final class ShaderEngine {
 			steps.incrementAndGet();
 			requestRender();
 		}
+	}
+
+	// Any thread, while hidden and paused. As step(), for a frame out of
+	// sight: no sensor starts for it. Ends with onHidden().
+	public void stepUnseen() {
+		unseen = true;
+		step();
+	}
+
+	// Any thread.
+	public boolean readsLock() {
+		return readsLock;
 	}
 
 	// Any thread. The picture and the sound read now in place of the weather
@@ -1482,6 +1504,7 @@ public final class ShaderEngine {
 			all.addAll(late);
 			built = all;
 		}
+		builtins.sayLate(build);
 		if (sources.takeWarned() || !late.isEmpty()) {
 			report(revision, diagnostics());
 		}
@@ -1839,6 +1862,7 @@ public final class ShaderEngine {
 			hiddenAt = host.nanoTime();
 		}
 		hidden = true;
+		unseen = false;
 		sound.setHidden(true);
 		sources.hide();
 		inputs.setPaused(true, host.nanoTime());
@@ -1854,7 +1878,7 @@ public final class ShaderEngine {
 		inputs.setPaused(paused, host.nanoTime());
 		wasStands = stands;
 		wasSourcesPaused = paused;
-		sources.comeBack(stands, paused);
+		sources.comeBack(stands, paused, unseen);
 		inputs.skipPlaces();
 		sound.rest(stands, paused);
 		sound.setHidden(false);
@@ -2643,6 +2667,7 @@ public final class ShaderEngine {
 	private void runSources(@Nullable PlanRuntime build) {
 		if (build == null) {
 			activeBuiltins = null;
+			readsLock = false;
 			sources.stop();
 			sources.setCameraBinding(null);
 			still = true;
@@ -2654,6 +2679,7 @@ public final class ShaderEngine {
 		// Before they start: what rests opens nothing new.
 		sources.rest(stands, paused);
 		activeBuiltins = new ActiveBuiltins(device, build, sources);
+		readsLock = sources.get(SystemSources.LockScreen.KEY) != null;
 		tellWeather(build);
 		wasStands = stands;
 		wasSourcesPaused = paused;

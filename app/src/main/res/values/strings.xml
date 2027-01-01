@@ -227,6 +227,8 @@
 	<string name="weather_town">Town</string>
 	<string name="weather_set_place">Set place</string>
 	<string name="weather_offer">This shader shows the weather</string>
+	<string name="weather_phone">This phone\'s place</string>
+	<string name="weather_phone_refused">Android does not tell the app where the phone is. Type a town, or turn on Location in Android\'s settings and allow it for the app</string>
 	<string name="weather_no_town">No town of that name</string>
 	<string name="weather_search_failed">The town search does not answer. Check the connection</string>
 	<string name="weather_server">Server</string>
@@ -775,6 +777,7 @@
 	<string name="docs_list_uncalibrated">Every reading of the sensor since this file was drawn last, without Android\'s correction of the gyroscope\'s drift or of the iron around the magnet, the oldest first: x, y, z (rad/s or µT) and in w the seconds since the row before. The row after the last has w = -1. The count, ReadingCount in place of Readings, is -1 where the device has no such sensor.</string>
 	<string name="docs_notification_events">The notifications that came and went since this file was drawn last, the oldest first: x colour as 0xRRGGBB (0 none), y 1 if ongoing, z 4 × number + what (0 this number has none, 1 comes, 2 is there, 3 goes), w seconds since the row before. The row after the last has w = -1. notificationEventCount says how many rows there are, -1 without notification access. Never a text, title or app name; colour and time can still hint at the app.</string>
 	<string name="docs_camera_exposures">What the camera measured with each picture since this file was drawn last, the oldest first: x seconds of exposure, y ISO, -1 where not known, z how many pictures came since (0: it is the picture shown now), w seconds since the row before. The row after the last has w = -1. The count is -1 without this camera.</string>
+	<string name="docs_battery_readings">What the battery gives or takes, once a second while the shader is drawn, since this file was drawn last, the oldest first: x amperes (positive into the battery, as the phone says it), y volts, z degrees Celsius, w seconds since the row before. The row after the last has w = -1. The count is -1 where the phone does not tell the current.</string>
 	<string name="docs_sound_kind">Sound of a shader</string>
 	<string name="docs_sound">The shader that makes the sound of this one. Each of its pixels is one sample, from -1 to 1, red for the left and green for the right: int n = soundPosition + int(gl_FragCoord.x). Silent until you turn it on. As an input: the 2048 samples heard last, the newest at the right, heard or silent.</string>
 	<string name="docs_previous_kind">Which picture an input reads</string>
@@ -1912,6 +1915,7 @@
 	<string name="said_asks_vec4">#pragma se input %1$s needs a uniform vec4 on the next line, not \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s is the name of a built-in uniform, give this one another name</string>
 	<string name="said_weather_no_place">No place is set, so this reads a dry, calm day</string>
+	<string name="said_weather_no_phone">This phone does not say where it is, so this reads a dry, calm day</string>
 	<string name="said_weather_no_answer">The weather service does not answer, so this reads a dry, calm day</string>
 	<string name="said_weather_old">No weather since %1$s, so this reads a dry, calm day</string>
 	<string name="said_no_sensor">No sensor %1$s here: %2$s is -1</string>

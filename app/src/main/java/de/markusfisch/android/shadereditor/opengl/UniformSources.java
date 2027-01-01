@@ -25,6 +25,8 @@ final class UniformSources {
 	// What the running sources cannot provide on this host.
 	private final ArrayList<ProjectDiagnostic> warnings = new ArrayList<>();
 	private boolean warned;
+	// Any thread: a list came to be missing, or to be there, after the build.
+	volatile boolean lacking;
 	@NonNull
 	private final EngineHost host;
 	// The keys run() started, or null when they must start again.
@@ -185,10 +187,13 @@ final class UniformSources {
 		return moving;
 	}
 
-	// What the sensors said until now is told to nobody.
+	// What the sensors said until now is told to nobody. The battery is
+	// asked only while it is drawn, and what it said since it woke stays:
+	// a state that is put back then must not drop that row.
 	void skipLists() {
 		for (var source : running) {
-			if (source instanceof ListSource list) {
+			if (source instanceof ListSource list &&
+					!(source instanceof BatteryReadings)) {
 				list.readings().skip();
 			}
 		}
@@ -221,9 +226,9 @@ final class UniformSources {
 	}
 
 	// GL thread. In sight again, all wake but what rests now, and what was
-	// refused is tried again.
-	void comeBack(boolean stands, boolean paused) {
-		hidden = false;
+	// refused is tried again; unseen, for a frame out of sight, none wakes.
+	void comeBack(boolean stands, boolean paused, boolean unseen) {
+		hidden = unseen;
 		rest(stands, paused);
 		for (int i = 0, size = running.size(); i < size; ++i) {
 			running.get(i).retry();
@@ -242,6 +247,9 @@ final class UniformSources {
 		if (idle && !(hidden || stands || paused)) {
 			// A list does not tell what came while nothing was drawn.
 			skipLists();
+			if (get(BatteryReadings.KEY) != null) {
+				get(BatteryReadings.KEY).readings().skip();
+			}
 		}
 		idle = hidden || stands || paused;
 		rest(motion, hidden || stands);
@@ -250,6 +258,9 @@ final class UniformSources {
 		var camera = get(CameraSource.KEY);
 		if (camera != null) {
 			camera.rest();
+		}
+		if (get(BatteryReadings.KEY) instanceof BatteryReadings battery) {
+			battery.rest(hidden || stands || paused);
 		}
 	}
 

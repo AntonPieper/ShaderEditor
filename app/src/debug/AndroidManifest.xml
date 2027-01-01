@@ -8,6 +8,11 @@
 		question. -->
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 
+	<!-- For the weather of where the phone is. Asked for only when somebody
+		chooses that place, and never for the time the app is closed: a
+		wallpaper has it as long as it shows. -->
+	<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+
 	<!-- Android 17: for Git to a server in the local network. Asked for only
 		when an address is one there. -->
 	<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>
