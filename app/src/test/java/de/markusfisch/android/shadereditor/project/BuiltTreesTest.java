@@ -354,6 +354,72 @@ public class BuiltTreesTest {
 		return text.toString();
 	}
 
+	// Of the files, as "name text name text", what nothing uses in file.
+	private static String unused(String file, String... files) {
+		MemoryProjectFiles all = new MemoryProjectFiles();
+		String text = null;
+		for (int i = 0; i < files.length; i += 2) {
+			all.put(files[i], files[i + 1]);
+			text = files[i].equals(file) ? files[i + 1] : text;
+		}
+		StringBuilder names = new StringBuilder();
+		for (BuiltTrees.Unused name : BuiltTrees.of(Preparation.programs(all,
+				path("main.frag"), ProjectLimits.DEFAULT, BuiltinNames.ALL),
+				null).unusedNames(path(file), List.of(text.split("\n")))) {
+			names.append(name.at().spelled()).append(':')
+					.append(name.at().line() + 1).append(' ');
+		}
+		return names.toString();
+	}
+
+	@Test
+	public void anUnusedNameIsToldInTheFileThatStartsAProgram() {
+		String lib = "float spare() { return K; }\nfloat used() { return 1.0; }\n";
+		String main = "precision highp float;\n#define K 1.0\n" +
+				"#include \"lib.glsl\"\nuniform vec2 resolution;\n" +
+				"uniform float time;\n" +
+				"void main() { gl_FragColor = vec4(used(), resolution, 1); }\n";
+		// What an include uses is used, and what it has is for others.
+		assertEquals("time:5 ", unused("main.frag", "main.frag", main,
+				"lib.glsl", lib));
+		assertEquals("", unused("lib.glsl", "main.frag", main, "lib.glsl", lib));
+		// What the missing include uses is not known.
+		assertEquals("", unused("main.frag", "main.frag", main));
+	}
+
+	@Test
+	public void aUniformAPragmaIsForIsNotTold() {
+		String main = "precision highp float;\n" +
+				"#pragma se control min=0 max=2\n\n// The clock.\n" +
+				"uniform float time;\n#pragma se input \"a.frag\"\n" +
+				"uniform sampler2D a;\n#pragma se control min=0.0 max=2.0\n" +
+				"const float GLOW = 1.0;\nuniform vec2 resolution;\n" +
+				"void main() { gl_FragColor = vec4(1.0); }\n";
+		String pass = "precision highp float;\nuniform float time;\n" +
+				"void main() { gl_FragColor = vec4(1.0); }\n";
+		// The constant's slider moves nothing.
+		assertEquals("GLOW:9 resolution:10 ", unused("main.frag", "main.frag",
+				main, "a.frag", pass));
+		// Each pass by itself.
+		assertEquals("time:2 ", unused("a.frag", "main.frag", main, "a.frag",
+				pass));
+	}
+
+	@Test
+	public void aUniformTheOtherStageNamesIsNotTold() {
+		String head = "#version 300 es\nprecision highp float;\n" +
+				"uniform float time;\nuniform vec2 resolution;\n";
+		String vertex = "#version 300 es\n#pragma se draw points vertices=3\n" +
+				"uniform highp float time;\nout highp float size;\n" +
+				"void main() { size = time; gl_Position = vec4(time); }\n";
+		String fragment = head + "in float size;\nout vec4 color;\n" +
+				"void main() { color = vec4(1.0); }\n";
+		assertEquals("resolution:4 size:5 ", unused("main.frag", "main.frag",
+				fragment, "main.vert", vertex));
+		assertEquals("", unused("main.vert", "main.frag", fragment, "main.vert",
+				vertex));
+	}
+
 	private static BuiltTrees build(String main, String shapes,
 			BuiltTrees before) {
 		MemoryProjectFiles files = new MemoryProjectFiles();

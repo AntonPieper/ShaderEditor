@@ -259,6 +259,88 @@ public final class BuiltTrees implements BuiltLines {
 		return ProjectDiagnostic.distinct(found);
 	}
 
+	/** A name of a file that nothing uses, where it is declared. */
+	public record Unused(Place at, ShaderTree.Unused.Kind kind,
+			boolean namesake) {
+	}
+
+	/**
+	 * The names of file, whose text is lines, that no program it starts
+	 * uses (ShaderTree.unusedNames). None for a file that is included, as
+	 * what it has is for others, or whose program lacks something.
+	 */
+	public List<Unused> unusedNames(ProjectPath file, List<String> lines) {
+		PreprocessorScan scan = null;
+		List<Unused> unused = null;
+		for (int p = 0; p < programs.size(); ++p) {
+			Program program = programs.get(p);
+			boolean has = false;
+			for (SourceLocation origin : program.compiled.sourceMap().lines()) {
+				if (!origin.isGenerated() && origin.file().equals(file)) {
+					if (origin.includedFrom() != null ||
+							program.plan.lacks() != null) {
+						return List.of();
+					}
+					has = true;
+				}
+			}
+			if (!has) {
+				continue;
+			}
+			List<Unused> found = new ArrayList<>();
+			for (ShaderTree.Unused name : program.tree.unusedNames()) {
+				Place at = program.place(name.start(), name.end());
+				if (at == null || !at.file().equals(file)) {
+					continue;
+				}
+				if (name.kind() == ShaderTree.Unused.Kind.UNIFORM) {
+					scan = scan != null ? scan : PreprocessorScan.scan(lines, file);
+					if (inOtherStage(p, name.name()) ||
+							isBelowPragma(scan, at.line())) {
+						continue;
+					}
+				}
+				found.add(new Unused(at, name.kind(), name.namesake()));
+			}
+			if (unused == null) {
+				unused = found;
+			} else {
+				unused.retainAll(found);
+			}
+		}
+		return unused != null ? unused : List.of();
+	}
+
+	// An input written in one of a pass's two shaders is that of both.
+	private boolean inOtherStage(int program, String name) {
+		for (int[] stage : stages) {
+			int other = stage[0] == program ? stage[1]
+					: stage[1] == program ? stage[0] : -1;
+			if (other >= 0 && Word.find(programs.get(other).compiled.text(),
+					name, 0) >= 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Whether a #pragma is for the declaration in line, from 0: an input
+	// has a pass drawn and a control of time sets the clock of all passes,
+	// whether the shader reads the uniform or not.
+	private static boolean isBelowPragma(PreprocessorScan scan, int line) {
+		for (int l = line; l-- > 0; ) {
+			for (PreprocessorScan.Directive directive : scan.directives()) {
+				if (directive.line() <= l + 1 && l < directive.end()) {
+					return directive.kind() == PreprocessorScan.Kind.PRAGMA;
+				}
+			}
+			if (!scan.code().get(l).isBlank()) {
+				return false;
+			}
+		}
+		return false;
+	}
+
 	// Without the trees, so that what keeps it does not keep them.
 	public BuiltLines lines() {
 		BuiltTrees lines = new BuiltTrees();

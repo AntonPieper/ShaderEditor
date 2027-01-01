@@ -66,6 +66,7 @@ public final class ShaderTree {
 	// Read when first asked for, so that a text that did not change, which
 	// keeps its tree, is not looked through again.
 	private List<Unset> unset;
+	private List<Unused> unused;
 
 	private ShaderTree(String text, Symbols symbols, List<Piece> pieces,
 			int reused, int openConditionals, int minimum, boolean large) {
@@ -428,6 +429,28 @@ public final class ShaderTree {
 	}
 
 	/**
+	 * A name nothing uses, from start to end of the text. namesake: places
+	 * spelled like it mean another declaration.
+	 */
+	public record Unused(String name, Kind kind, boolean namesake, int start,
+			int end) {
+		public enum Kind {UNIFORM, INPUT, FUNCTION, LOCAL, GLOBAL, DEFINE, STRUCT}
+	}
+
+	/**
+	 * The names the text declares and nothing in it uses (UnusedNames).
+	 * None where anything is broken or in doubt, and none of a text
+	 * without a main, which others put in.
+	 */
+	public List<Unused> unusedNames() {
+		if (unused == null) {
+			unused = large || isBroken() || readInDoubt() || !definesMain()
+					? List.of() : UnusedNames.of(pieces, starts, means());
+		}
+		return unused;
+	}
+
+	/**
 	 * Where the first ERROR or MISSING node stands: the first token an
 	 * ERROR skips, or the empty range behind the token before a MISSING
 	 * node. Null for none and where the place cannot be trusted
@@ -700,12 +723,16 @@ public final class ShaderTree {
 		return false;
 	}
 
-	// Adds what compiled token i of piece j means.
-	private void compiled(int j, int i, boolean guess, List<Meaning> meanings) {
+	private Meanings means() {
 		if (means == null) {
 			means = Meanings.of(Arrays.asList(pieces));
 		}
-		Meanings.Declared d = means.declared[j][i];
+		return means;
+	}
+
+	// Adds what compiled token i of piece j means.
+	private void compiled(int j, int i, boolean guess, List<Meaning> meanings) {
+		Meanings.Declared d = means().declared[j][i];
 		guess |= means.guess[j] != null && means.guess[j][i];
 		if (d != null && d.heads != null) {
 			for (Meanings.Declared head : d.heads) {
