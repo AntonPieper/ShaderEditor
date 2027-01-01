@@ -44,10 +44,11 @@ final class LibraryImport {
 	/**
 	 * A checked archive: its files in their order, the folders it has
 	 * that hold nothing, what its text file says, how many entries
-	 * with a dot name were skipped, and the state it carries, or null.
+	 * with a dot name were skipped, the state it carries, or null, and
+	 * what it says it was made from, or null.
 	 */
 	record Archive(List<Staged> files, List<ProjectPath> folders,
-			Facts facts, int hidden, SharedState state) {
+			Facts facts, int hidden, SharedState state, ZipOrigin from) {
 	}
 
 	// Where the bytes of each file go, as the entries come.
@@ -57,7 +58,8 @@ final class LibraryImport {
 	}
 
 	// What an archive has beside its files.
-	private record Rest(List<ProjectPath> folders, Facts facts, int hidden) {
+	private record Rest(List<ProjectPath> folders, Facts facts, int hidden,
+			ZipOrigin from) {
 	}
 
 	// The end record of a zip without its comment, and with the longest.
@@ -103,7 +105,7 @@ final class LibraryImport {
 			paths.add(staged.path());
 		}
 		return new Archive(files, rest.folders(), rest.facts(),
-				rest.hidden(), parts.state(paths));
+				rest.hidden(), parts.state(paths), rest.from());
 	}
 
 	/**
@@ -150,6 +152,7 @@ final class LibraryImport {
 		Facts facts = Facts.NONE;
 		int entries = 0;
 		int hidden = 0;
+		ZipOrigin from = null;
 		Tail tail = new Tail(in);
 		try {
 			ZipInputStream zip = new ZipInputStream(tail);
@@ -168,7 +171,14 @@ final class LibraryImport {
 					facts = LibraryArchive.facts(text(zip));
 				} else if (path == null) {
 					++hidden;
-					if (state == null || !state.take(name, zip, this::copy)) {
+					if (ZipOrigin.isFile(name)) {
+						try {
+							from = ZipOrigin.of(name, text(zip));
+						} catch (Refused e) {
+							// Too large: as any hidden file.
+							copy(zip, null);
+						}
+					} else if (state == null || !state.take(name, zip, this::copy)) {
 						copy(zip, null);
 					}
 				} else {
@@ -197,7 +207,7 @@ final class LibraryImport {
 		if (files == 0 && folders.isEmpty()) {
 			throw new Refused(Said.of(Said.Kind.HOLDS_NO_FILES));
 		}
-		return new Rest(folders, facts, hidden);
+		return new Rest(folders, facts, hidden, from);
 	}
 
 	private void stage(InputStream in, ProjectPath path, long modified)

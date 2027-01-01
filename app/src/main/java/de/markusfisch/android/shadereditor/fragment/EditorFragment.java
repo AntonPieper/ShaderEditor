@@ -786,6 +786,13 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/** See CodeViewSourceEditor.done. */
+	public void done() {
+		if (editor != null) {
+			editor.done();
+		}
+	}
+
 	/** See CodeViewSourceEditor.forgetBuilt. */
 	public void forgetBuilt() {
 		if (editor != null) {

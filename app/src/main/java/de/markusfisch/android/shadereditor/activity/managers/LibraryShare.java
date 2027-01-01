@@ -317,7 +317,7 @@ final class LibraryShare {
 									list.others().get(0).files(),
 									new File(activity.getCacheDir(), FOLDER),
 									Naming.stem(name, "Shader"), root,
-									library ? files.settings() : null, 1f,
+									library ? files : null, 1f,
 									BuildConfig.VERSION_NAME,
 									System.currentTimeMillis(), () -> true,
 									UniformTable.builtins()),
@@ -465,7 +465,7 @@ final class LibraryShare {
 						ShareSheet from = sheet;
 						send(from, list, more, again, false, (shared, files) ->
 								list.write(more, shared, name, root, library
-												? files.settings() : null, quality,
+												? files : null, quality,
 										BuildConfig.VERSION_NAME,
 										System.currentTimeMillis(),
 										from::isShowing,
@@ -520,6 +520,7 @@ final class LibraryShare {
 			} else if (written.zip() != null) {
 				from.dismiss();
 				share(written.zip(), null, again);
+				projects.shared(written.zip());
 			} else if (written.problem() != null) {
 				from.again(SaidWords.of(activity, written.problem()));
 			} else {
@@ -887,7 +888,7 @@ final class LibraryShare {
 		}
 		sharing = true;
 		pack(files -> shared.write(new File(activity.getCacheDir(), FOLDER),
-				name, root, library ? files.settings() : null, quality,
+				name, root, library ? files : null, quality,
 				BuildConfig.VERSION_NAME, System.currentTimeMillis()),
 				more);
 	}
@@ -911,6 +912,7 @@ final class LibraryShare {
 				return;
 			}
 			share(written.zip(), null, more);
+			projects.shared(written.zip());
 		});
 	}
 

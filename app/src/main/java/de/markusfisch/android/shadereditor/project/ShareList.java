@@ -34,9 +34,9 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 		OwnNumbers.Source source, Set<ProjectPath> chosen) {
 	/** The most bytes that are sent with chosen files: a mail takes less. */
 	public static final long MOST_BYTES = 100_000_000;
-	/** The most files; the archive keeps its own beside them. */
+	/** The most files; the archive keeps two of its own beside them. */
 	public static final int MOST_FILES =
-			LibraryArchive.Limits.DEFAULT.entries() - 1;
+			LibraryArchive.Limits.DEFAULT.entries() - 2;
 
 	private static final String OWN = ProjectPath.of(LibraryArchive.FACTS)
 			.getFolder();
@@ -362,7 +362,7 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 	 * the numbers that what goes then has.
 	 */
 	public File write(Collection<String> more, File shared, String name,
-			String project, LibrarySettings library, float quality,
+			String project, Library library, float quality,
 			String app, long time, Wanted wanted, Builtins builtins)
 			throws IOException {
 		Set<String> going = new LinkedHashSet<>(plain.files().keySet());

@@ -150,7 +150,8 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 		for (String file : all) {
 			byte[] is = mine.get(file);
 			byte[] result = plan.files().get(file);
-			if (plan.told().get(file) == State.MERGED) {
+			if (plan.told().get(file) == State.MERGED &&
+					!LineMerge.same(result, theirs.get(file))) {
 				states.put(file, State.MERGED);
 			} else if (!LineMerge.same(result, is)) {
 				states.put(file, result == null ? State.GOES

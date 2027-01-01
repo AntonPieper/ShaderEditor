@@ -367,15 +367,16 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 	 *
 	 * @param name    of the file, without its ending
 	 * @param project the name of the project's folder, or null
-	 * @param quality of entry where library, null for another folder,
-	 *                keeps none
+	 * @param library what the files are of, which then says in the archive
+	 *                what it was made from, or null for another folder
+	 * @param quality of entry where library is null
 	 * @throws IOException with why there is none; then nothing is left
 	 */
 	public File write(File shared, String name, String project,
-			LibrarySettings library, float quality, String app, long time)
+			Library library, float quality, String app, long time)
 			throws IOException {
 		return write(null, List.of(), OwnNumbers.NONE, () -> true, shared,
-				name, project, library, quality, app, time, null);
+				name, project, library, quality, app, time);
 	}
 
 	/**
@@ -387,7 +388,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			SharedState.Outgoing state, ShareList.Wanted wanted)
 			throws IOException {
 		return write(null, List.of(), OwnNumbers.NONE, wanted, shared, name,
-				project, library, quality, app, time, state);
+				project, null, library, quality, app, time, state);
 	}
 
 	// With the files at the paths of more, hidden ones too, each read from
@@ -396,15 +397,16 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 	File write(ProjectStore store, Collection<String> more,
 			OwnNumbers numbers, ShareList.Wanted wanted, File shared,
 			String name, String project,
-			LibrarySettings library, float quality, String app, long time)
+			Library library, float quality, String app, long time)
 			throws IOException {
 		return write(store, more, numbers, wanted, shared, name, project,
-				library, quality, app, time, null);
+				library, library != null ? library.settings() : null, quality,
+				app, time, null);
 	}
 
 	private File write(ProjectStore store, Collection<String> more,
 			OwnNumbers numbers, ShareList.Wanted wanted, File shared,
-			String name, String project,
+			String name, String project, Library of,
 			LibrarySettings library, float quality, String app, long time,
 			SharedState.Outgoing state) throws IOException {
 		sweep(shared, time);
@@ -455,7 +457,18 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			}
 			Map<String, KeptStore.Value> pictures =
 					state != null ? add(state, in, zipped) : Map.of();
-			LibraryExport.zip(new ArrayList<>(zipped.keySet()),
+			List<String> paths = new ArrayList<>(zipped.keySet());
+			// Last, as it tells what the others held. One that was in the
+			// folder is of another ZIP.
+			String top = of != null ? ZipOrigin.common(paths.get(0),
+					paths.get(paths.size() - 1)) : "";
+			String from = top + ZipOrigin.FILE;
+			Map<String, String> held = new TreeMap<>();
+			if (!top.isEmpty()) {
+				paths.remove(from);
+				paths.add(from);
+			}
+			LibraryExport.zip(paths,
 					new LibraryArchive.Facts(null, qualities), app, time,
 					more.isEmpty() ? LibraryArchive.Limits.DEFAULT.bytes()
 							: ShareList.MOST_BYTES,
@@ -474,10 +487,18 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 							}
 							byte[] bytes = pictures.containsKey(path)
 									? picture(state, pictures.get(path))
+									: !top.isEmpty() && path.equals(from)
+									? origin(of, top, zip.getName(), held)
 									: zipped.get(path);
-							return new ByteArrayInputStream(bytes != null ? bytes
-									: read(store, numbers,
-											path.substring(in.length()))) {
+							if (bytes == null) {
+								bytes = read(store, numbers,
+										path.substring(in.length()));
+							}
+							if (!top.isEmpty() && !("/" + path).contains("/.")) {
+								held.put(path.substring(top.length()),
+										ProjectFiles.revision(bytes));
+							}
+							return new ByteArrayInputStream(bytes) {
 								@Override
 								public int read(byte[] buffer, int at, int most) {
 									return wanted.still()
@@ -504,6 +525,30 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				remove(folder);
 			}
 		}
+	}
+
+	// What the archive zip of the folder top says it was made from.
+	private static byte[] origin(Library library, String top, String zip,
+			Map<String, String> held) {
+		List<String> ids;
+		try {
+			ProjectPath folder = ProjectPath.of(top.substring(0,
+					top.length() - 1));
+			Map<String, byte[]> there = new TreeMap<>();
+			add(library.files().walk(), folder, there, new ArrayList<>(),
+					Integer.MAX_VALUE, null);
+			boolean part = false;
+			for (String path : there.keySet()) {
+				part |= !held.containsKey(path.substring(top.length()));
+			}
+			ids = ZipRecord.ids(library.store().folder(), folder, zip, held,
+					part);
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+			// It goes out all the same: an answer is asked about more.
+			ids = ZipOrigin.next(List.of());
+			ids.add(ZipOrigin.PART);
+		}
+		return ZipOrigin.text(ids, held);
 	}
 
 	// The parts of state into zipped, its names with the paths of the ZIP;

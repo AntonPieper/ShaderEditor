@@ -86,6 +86,11 @@ public final class Message {
 			@Override
 			public void onShown(Snackbar shown) {
 				View view = shown.getView();
+				// Material says so at the end of its animation, also of one
+				// dismissed and taken out of the window meanwhile.
+				if (!view.isAttachedToWindow()) {
+					return;
+				}
 				view.addOnLayoutChangeListener(place);
 				place.onLayoutChange(view, 0, 0, 0, 0, 0, 0, 0, 0);
 			}

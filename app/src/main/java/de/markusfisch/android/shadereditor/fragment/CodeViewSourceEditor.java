@@ -1027,6 +1027,14 @@ final class CodeViewSourceEditor {
 		complete();
 	}
 
+	/** The user ran the text: what is unused in the caret's line shows. */
+	public void done() {
+		if (grey.done()) {
+			view.invalidate();
+			complete();
+		}
+	}
+
 	// The unused name at the caret that can be taken out, or null.
 	@Nullable
 	private GreyNames.Name removable() {

@@ -67,6 +67,9 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 	// The first change of an edit told by tell.
 	private boolean telling;
 	private Document.Change told;
+	// Whether the edit that goes on is told in words: a service reads what
+	// its selection passes over, too.
+	private boolean inWords;
 	// The number of errors announced, or held until a landing is said.
 	private final ErrorsHeard errors = new ErrorsHeard();
 	// The first line with an error in the last results.
@@ -371,6 +374,13 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		if (document == null) {
 			return;
 		}
+		if (inWords && event.getEventType() ==
+				AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) {
+			// The indices alone: TalkBack takes them from no event without
+			// text, and finds nothing to read in a blank.
+			event.getText().add(" ");
+			return;
+		}
 		Document.Selection selection = document.selection();
 		Text all = document.text();
 		String text = event.getEventType() ==
@@ -402,7 +412,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 
 	// A service drops a text change of a view in a window that is not
 	// active, as the code's is while the menu that asked for an undo is
-	// open: what done changed is announced instead.
+	// open: what done changed is announced instead, and only that.
 	void tell(int done, Runnable edit) {
 		String heard = hear(edit);
 		if (heard != null && isEnabled()) {
@@ -453,8 +463,17 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		}
 		ViewParent parent = view.getParent();
 		Document document = view.getDocument();
+		boolean taken = document != null && document.isTaking();
+		inWords |= telling || taken;
 		if (parent == null || document == null || !view.isFocused() ||
 				!view.isShown() || !isEnabled()) {
+			return;
+		}
+		if (telling || taken) {
+			textChanged();
+			if (!telling && !document.isSaid()) {
+				view.announceForAccessibility(describe(change));
+			}
 			return;
 		}
 		Text after = document.text();
@@ -475,6 +494,11 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 	}
 
 	void updated() {
+		tellSelection();
+		inWords = false;
+	}
+
+	private void tellSelection() {
 		Document document = view.getDocument();
 		if (document == null || !isEnabled()) {
 			return;

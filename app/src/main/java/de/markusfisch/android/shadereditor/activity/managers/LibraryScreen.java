@@ -1866,6 +1866,18 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
+	/** What folds the file in the editor, or null without functions. */
+	@Nullable
+	Act folds() {
+		CodeView code = editorFragment.findableCode();
+		int all = code != null ? code.foldsAll() : 0;
+		return all == 0 ? null : new Act(activity.getString(all),
+				R.drawable.ic_fold, () -> {
+			showCode();
+			editorFragment.whenFindable(CodeView::toggleFolds);
+		});
+	}
+
 	private void showConflict() {
 		frame.fullScreen().end();
 		frame.closeTop();
@@ -2842,13 +2854,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public Act folds() {
-						CodeView code = editorFragment.findableCode();
-						int all = code != null ? code.foldsAll() : 0;
-						return all == 0 ? null : new Act(
-								activity.getString(all), R.drawable.ic_fold, () -> {
-							showCode();
-							editorFragment.whenFindable(CodeView::toggleFolds);
-						});
+						return LibraryScreen.this.folds();
 					}
 
 					@Override
@@ -3956,6 +3962,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private void runFile() {
 		host.clearErrors();
 		open.save(false);
+		editorFragment.done();
 		runHeld();
 	}
 

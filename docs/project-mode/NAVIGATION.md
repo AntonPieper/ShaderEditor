@@ -967,7 +967,7 @@ Anton's "Ja" to holding a file where one works, so that renaming another file ta
 
 - In the row over the code, **holding any file** shows its menu; so does a tap on the open file, which has a small arrow for it. A finger that moves first scrolls the row. The Menu key of a keyboard shows that of the open file, and a screen reader has the entries as actions of each file.
 - **Go to** is first, apart from the rest, for the open file where it is GLSL (owner, 2027-01-01; EDITOR, "Go to").
-- **Fold all**, or **Unfold all**, is behind it in the same group, where the open file has functions to fold (EDITOR, "Folding functions").
+- **Fold all**, or **Unfold all**, is behind it in the same group, where the open file has functions to fold (EDITOR, "Folding functions"). The ⋮ of the sheet has it behind its **Go to**, too.
 - The other entries, words and signs are choose's: **Run this file** (only for one that offers it, SPEC 2.1, and does not run), **Rename**, **Save a copy** (beside the file), **Move…**, and apart from them **Delete**. Where nothing can be changed, as with an example or a shader of somebody else, there are only **Run this file**, which changes nothing, and **Save a copy**, of the whole shader.
 - **A shader of one file has no row:** holding its name in the bar shows the same menu, with **New file here**: a shader made at once beside it under a free name, open, with **Rename** offered in the message. A project keeps its "+". A lone file while nothing runs, such as a `.glsl` opened by itself, has neither.
 - A hold opens a menu for one file here, while in the lists it marks many: the row has no choosing.

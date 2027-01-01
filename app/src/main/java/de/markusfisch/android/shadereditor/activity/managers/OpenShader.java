@@ -377,6 +377,11 @@ public final class OpenShader implements SheetContent.Subject {
 		if (actions.canGoTo()) {
 			acts.add(Act.goTo(activity,
 					() -> actions.overCode(actions::goTo)));
+			Act folds = screen.folds();
+			if (folds != null) {
+				acts.add(new Act(folds.title(), folds.icon(),
+						() -> actions.overCode(folds.run())));
+			}
 			acts.add(new Act(activity.getString(R.string.add_uniform),
 					R.drawable.ic_add,
 					() -> actions.overCode(actions::add)));

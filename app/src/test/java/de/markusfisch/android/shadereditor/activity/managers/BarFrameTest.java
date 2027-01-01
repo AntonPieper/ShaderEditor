@@ -113,6 +113,8 @@ public class BarFrameTest {
 		write(new File(folder, "plain.frag"),
 				"void main() {\n" + "\t// line\n".repeat(2000) + "}\n");
 		write(new File(folder, "other.frag"), "void main() {}\n");
+		write(new File(folder, "folds.frag"),
+				"void main() {\n\tgl_FragColor = vec4(1.0);\n}\n");
 		write(new File(folder, "notes.md"), "# Notes\n");
 		write(new File(folder, "words.txt"), "words\n");
 		write(new File(folder, LONG), "void main() {}\n");
@@ -126,13 +128,36 @@ public class BarFrameTest {
 		Keyboard.open = false;
 	}
 
+	// As the menu of its name does.
+	@Test
+	public void theSheetFoldsAllAndOpensAllBehindGoTo() throws IOException {
+		open("folds.frag");
+		CodeView code = (CodeView) view(R.id.code_view);
+		until("it is read", () -> code.foldsAll() == R.string.fold_all);
+		openSheet();
+		assertEquals(acts().indexOf(text(R.string.go_to)) + 1,
+				acts().indexOf(text(R.string.fold_all)));
+		act(R.string.fold_all).performClick();
+		settle();
+		assertFalse(sheet().isOpen());
+		assertEquals(R.string.unfold_all, code.foldsAll());
+		openSheet();
+		assertFalse(acts().contains(text(R.string.fold_all)));
+		act(R.string.unfold_all).performClick();
+		settle();
+		assertEquals(R.string.fold_all, code.foldsAll());
+	}
+
 	@Test
 	public void theSheetOffersWhatTheFileCanDoAndNothingTwice() {
+		until("it is read", () -> ((CodeView) view(R.id.code_view))
+				.foldsAll() != 0);
 		openSheet();
 		assertEquals(List.of(text(R.string.nav_rename),
 				text(R.string.duplicate_shader), text(R.string.describe),
 				text(R.string.nav_move), text(R.string.find),
-				text(R.string.go_to), text(R.string.add_uniform),
+				text(R.string.go_to), text(R.string.fold_all),
+				text(R.string.add_uniform),
 				text(R.string.resolution), text(R.string.nav_delete)),
 				acts());
 		assertTrue(view(R.id.sheet_share).isShown());
