@@ -78,7 +78,7 @@ public final class SheetContent {
 		@Nullable
 		CharSequence wallpaperOf();
 
-		/** How it ran as the wallpaper; null for no word. */
+		/** How it ran as the wallpaper; null for none, "" until read. */
 		@Nullable
 		CharSequence howItRan();
 
@@ -144,6 +144,7 @@ public final class SheetContent {
 	// Whose lines of how it ran were asked for.
 	@Nullable
 	private Object ranOf;
+	private int ranLines;
 	// What the strip shows, which is not made again for the same.
 	private List<Projects.Seen> shown = List.of();
 	@Nullable
@@ -246,11 +247,16 @@ public final class SheetContent {
 	private void showRan(boolean open) {
 		TextView lines = find(R.id.sheet_ran);
 		CharSequence ran = subject.howItRan();
-		int visibility = ran != null ? View.VISIBLE : View.GONE;
+		if ("".equals(ran)) {
+			// After a turn the open sheet asks before it is read.
+			return;
+		}
+		int count = ran == null ? 0 : ran.toString().split("\n").length;
 		if (!open || !Objects.equals(ranOf, subject.id()) ||
-				lines.getVisibility() == visibility) {
+				count == ranLines) {
 			ranOf = subject.id();
-			lines.setVisibility(visibility);
+			ranLines = count;
+			lines.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
 			lines.setText(ran);
 			// One sentence to hear.
 			lines.setContentDescription(ran == null ? null : ran.toString()

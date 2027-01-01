@@ -48,9 +48,13 @@ public final class RanWords {
 		boolean runsOnLock = locked && own;
 		var words = new SpannableStringBuilder();
 		if (!runsAtHome && !runsOnLock) {
-			add(words, context, R.string.ran_before, home == null ||
-					lock != null && lock.at() > home.at() ? lock : home);
-		} else if (!runsAtHome || !runsOnLock || home == null ||
+			add(words, context, R.string.ran_before, seen(home == null ||
+					lock != null && lock.at() > home.at() ? lock : home));
+			return words.length() > 0 ? words : null;
+		}
+		home = seen(home);
+		lock = seen(lock);
+		if (!runsAtHome || !runsOnLock || home == null ||
 				lock == null || home.isLike(lock)) {
 			Ran ran = !runsOnLock ? home : !runsAtHome || home == null ? lock
 					: lock == null ? home : home.plus(lock);
@@ -68,10 +72,15 @@ public final class RanWords {
 			@NonNull List<Ran> all) {
 		for (Ran ran : all) {
 			if (file.equals(ran.origin())) {
-				return ran.counts()[Ran.SEEN] < MINUTE ? null : ran;
+				return ran;
 			}
 		}
 		return null;
+	}
+
+	@Nullable
+	private static Ran seen(@Nullable Ran ran) {
+		return ran == null || ran.counts()[Ran.SEEN] < MINUTE ? null : ran;
 	}
 
 	private static void add(@NonNull SpannableStringBuilder words,

@@ -77,8 +77,9 @@ public final class LibraryLooks {
 	// The files of the library the wallpaper shows, once read.
 	@NonNull
 	private Copies copies = Copies.NONE;
-	// How they and those before them ran, of each screen.
-	private List<Ran> ranAtHome = List.of();
+	// How they and those before them ran, of each screen; null until read.
+	@Nullable
+	private List<Ran> ranAtHome;
 	private List<Ran> ranOnLock = List.of();
 	private int runs;
 	private final LastRun lastRun = new LastRun();
@@ -554,12 +555,15 @@ public final class LibraryLooks {
 		return LiveWallpaper.shown(context, copies);
 	}
 
-	/** How file of the library ran as the wallpaper, null for no word. */
+	/**
+	 * How file of the library ran as the wallpaper, null for no word, empty
+	 * until it is read.
+	 */
 	@Nullable
 	CharSequence howItRan(@NonNull Context context,
 			@NonNull ProjectPath file) {
-		return RanWords.of(context, file, shown(), copies.own(), ranAtHome,
-				ranOnLock);
+		return ranAtHome == null ? "" : RanWords.of(context, file, shown(),
+				copies.own(), ranAtHome, ranOnLock);
 	}
 
 	/** The copy the home screen shows now, null where it shows none. */

@@ -24,6 +24,7 @@ import java.time.Duration;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Ran;
+import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 
 // The sheet of a shader that is or was the wallpaper says how it ran.
@@ -97,6 +98,37 @@ public class RanAtShaderTest {
 		assertEquals(View.GONE, lines().getVisibility());
 	}
 
+	@Test
+	public void aTurnKeepsTheLinesOfAnOpenSheet() {
+		set();
+		ran(5);
+		sheet(true);
+		world.turn();
+		world.work();
+		ShaderSheet sheet = StateWorld.field(StateWorld.field(
+				world.activity(), "frame"), "sheet");
+		assertTrue(sheet.isOpen());
+		assertSays("As wallpaper\n60 fps \u00b7 5 min in sight");
+	}
+
+	// Android 6 tells nothing of the lock screen, so what was chosen counts.
+	@Test
+	@Config(sdk = 23)
+	public void anOpenSheetDoesNotJumpToTwoPairs() {
+		set();
+		ran(5);
+		world.library().useOnLockScreen();
+		world.until(() -> projects.lockScreen().current() != null);
+		world.work();
+		sheet(true);
+		assertSays("As wallpaper\n60 fps \u00b7 5 min in sight");
+		ran(projects.lockScreen(), 5, 10);
+		assertSays("As wallpaper\n60 fps \u00b7 5 min in sight");
+		sheet(false);
+		assertSays("Home screen\n60 fps \u00b7 5 min in sight\n" +
+				"Lock screen\n10 fps \u00b7 5 min in sight");
+	}
+
 	private void sheet(boolean open) {
 		ShaderSheet sheet = StateWorld.field(StateWorld.field(
 				world.activity(), "frame"), "sheet");
@@ -123,13 +155,17 @@ public class RanAtShaderTest {
 				.replace('\u00a0', ' '));
 	}
 
-	// As the service keeps it once the wallpaper is out of sight.
 	private void ran(int minutes) {
+		ran(projects.wallpaper(), minutes, 60);
+	}
+
+	// As the service keeps it once the wallpaper is out of sight.
+	private void ran(WallpaperSnapshots screen, int minutes, int fps) {
 		long[] counts = new long[Ran.COUNTS];
 		counts[Ran.SEEN] = counts[Ran.MOVING] = minutes * 60_000_000_000L;
-		counts[Ran.PICTURES] = counts[Ran.MOVED] = minutes * 3600L;
-		var of = projects.wallpaper().current();
-		projects.wallpaper().saveRuntime(of, minutes, counts);
+		counts[Ran.PICTURES] = counts[Ran.MOVED] = minutes * 60L * fps;
+		var of = screen.current();
+		screen.saveRuntime(of, minutes, counts);
 		LiveWallpaper.RAN.setValue(of);
 		world.work();
 	}

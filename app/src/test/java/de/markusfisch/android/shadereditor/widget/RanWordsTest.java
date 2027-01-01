@@ -133,6 +133,28 @@ public class RanWordsTest {
 				words(BOTH, true, null, ran(5, 58, -1)));
 	}
 
+	// Of one limit, and the same known of both.
+	@Test
+	public void alikeEndsAtFiveFpsAndTenPointsOfTheGpu() {
+		Ran home = ran(60, 58, .24);
+		assertEquals(2, words(BOTH, true, home, ran(60, 54, .24))
+				.split("\n").length);
+		assertEquals(4, words(BOTH, true, home, ran(60, 52, .24))
+				.split("\n").length);
+		assertEquals(2, words(BOTH, true, home, ran(60, 58, .33))
+				.split("\n").length);
+		assertEquals(4, words(BOTH, true, home, ran(60, 58, .35))
+				.split("\n").length);
+	}
+
+	@Test
+	public void aLastTimeUnderAMinuteIsNotTheOneBefore() {
+		Ran last = ran(1, 58, .26, 0, 2);
+		--last.counts()[Ran.SEEN];
+		assertNull(words(OTHER, true, last, ran(60, 58, .26, 0, 1)));
+		assertNull(words(OTHER, true, ran(60, 58, .26, 0, 1), last));
+	}
+
 	// A sum would tell of both what is known of one.
 	@Test
 	public void whatIsKnownOfOneCopyAloneIsNotToldOfBoth() {
