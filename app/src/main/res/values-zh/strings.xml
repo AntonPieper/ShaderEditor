@@ -469,7 +469,7 @@
 	<string name="zip_values_stay">保留你的数值</string>
 	<string name="zip_stays_deleted">保持删除</string>
 	<string name="zip_both">你和 ZIP 都改动了</string>
-	<string name="zip_both_beside">此 ZIP 目前只能放入新文件夹。你的 %1$s 保持原样。</string>
+	<string name="zip_both_beside">这些名称与 ZIP 中的名称仅大小写不同，因此只能放入新文件夹。你的 %1$s 保持原样。</string>
 	<string name="zip_open_again">再次打开 ZIP 以继续。你已决定的内容会保留到那时。</string>
 	<string name="zip_brings">来自 ZIP</string>
 	<plurals name="zip_changed">

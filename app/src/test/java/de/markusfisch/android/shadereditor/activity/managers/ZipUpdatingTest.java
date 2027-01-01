@@ -561,7 +561,8 @@ public class ZipUpdatingTest {
 		share(zip(1, "main.frag", MAIN, "Sea.glsl", "s\n"));
 		awaitQuestion();
 		assertTrue(says(), says().contains("Changed by you and in the ZIP\n" +
-				"sea.glsl\nFor now this ZIP can only go into a new folder. " +
+				"sea.glsl\nThese names differ from the ZIP's only in upper " +
+				"and lower case, so it can only go into a new folder. " +
 				"Your Low tide stays as it is.\n"));
 		assertEquals("As a new folder…", button());
 		in(R.id.library_apply).performClick();
@@ -713,6 +714,45 @@ public class ZipUpdatingTest {
 	}
 
 	@Test
+	public void whatIsAskedIsNotCalledNothing() throws IOException {
+		Files.writeString(file("main.frag").toPath(), MINE);
+		share(zip(1, "main.frag", NEWER, "sea.glsl", "s\n", "old.glsl",
+				"o\n"));
+		awaitQuestion();
+		assertEquals("1 conflict", state(R.id.conflict_state));
+		assertFalse(says(), says().contains("Nothing to change there"));
+	}
+
+	// The next process may not read it any more: that is said at once.
+	@Test
+	public void aZipThatCannotBeReadAgainIsAskedFor() throws IOException {
+		shareConflict();
+		decide();
+		press(R.id.merge_bar_theirs);
+		Bundle state = new Bundle();
+		screen.pause().stop().saveInstanceState(state);
+		screen.destroy();
+		ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
+		Shadows.shadowOf(RuntimeEnvironment.getApplication()
+				.getContentResolver()).registerInputStreamSupplier(uri,
+				() -> {
+					throw new SecurityException("not any more");
+				});
+		screen = screens.build(MainActivity.class).setup(state);
+		until("the bar", this::bar);
+		until("it is refused", () -> ReflectionHelpers.getField(job(),
+				"unusable") != null);
+		press(R.id.merge_bar_next);
+		until("it is said", () -> in(android.R.id.message) != null);
+		assertEquals("Open the ZIP again to go on. What you decided stays " +
+				"until then.", state(android.R.id.message));
+		in(android.R.id.button2).performClick();
+		assertTrue(bar());
+		share(newer());
+		awaitDecided();
+	}
+
+	@Test
 	public void abortGivesUpWhatWasDecided() throws IOException {
 		shareConflict();
 		decide();
@@ -743,6 +783,104 @@ public class ZipUpdatingTest {
 		assertTrue(((CompoundButton) in(R.id.conflict_theirs)).isChecked());
 		update();
 		assertEquals("\0theirs", text("sea.glsl"));
+	}
+
+	// What is decided of one ZIP does not go for another without a word.
+	@Test
+	public void aNewerZipAsksBeforeWhatIsDecidedGoes() throws IOException {
+		shareConflict();
+		decide();
+		press(R.id.merge_bar_theirs);
+		press(R.id.merge_bar_next);
+		awaitDecided();
+		ShadowDialog.getLatestDialog().cancel();
+		until("it is forgotten", () -> job() == null);
+		share(zip(2, "main.frag", MAIN.replace("sin(x)", "exp(x)")));
+		until("it asks of the newer", () -> in(R.id.library_apply) != null &&
+				"Decide".equals(button()) && enabled(R.id.library_apply));
+		in(R.id.library_apply).performClick();
+		until("it says so, or begins", () -> in(R.id.library_apply) == null);
+		assertNotNull("nothing is begun", in(android.R.id.message));
+		assertEquals("What you decided is lost.",
+				state(android.R.id.message));
+		in(android.R.id.button2).performClick();
+		share(newer());
+		awaitDecided();
+	}
+
+	// It is asked before an update that asks nothing, too.
+	@Test
+	public void anUpdateAsksBeforeWhatIsDecidedOfAnotherGoes()
+			throws IOException {
+		shareConflict();
+		decide();
+		press(R.id.merge_bar_theirs);
+		press(R.id.merge_bar_next);
+		awaitDecided();
+		ShadowDialog.getLatestDialog().cancel();
+		until("it is forgotten", () -> job() == null);
+		share(zip(2, "main.frag", MAIN, "sea.glsl", "s\n", "old.glsl",
+				"o\n", "more.glsl", "m\n"));
+		awaitQuestion();
+		assertEquals("Update", button());
+		in(R.id.library_apply).performClick();
+		until("it says so", () -> in(android.R.id.message) != null ||
+				file("more.glsl").exists());
+		assertFalse("nothing is written", file("more.glsl").exists());
+		in(android.R.id.button1).performClick();
+		until("it is told", () -> "Updated Low tide".equals(message()));
+		assertTrue(file("more.glsl").exists());
+		assertEquals(MINE, text("main.frag"));
+	}
+
+	// Deleted in another app: the ZIP's comes, and the decision goes.
+	@Test
+	public void theSheetSaysThatADecisionGoes() throws IOException {
+		Files.writeString(file("sea.glsl").toPath(), "mine\n");
+		share(zip(1, "main.frag", MAIN, "sea.glsl", "theirs\n"));
+		awaitQuestion();
+		in(R.id.library_apply).performClick();
+		until("the bar", this::bar);
+		press(R.id.merge_bar_yours);
+		press(R.id.merge_bar_next);
+		awaitDecided();
+		ShadowDialog.getLatestDialog().cancel();
+		until("it is forgotten", () -> job() == null);
+		assertTrue(file("sea.glsl").delete());
+		share(zip(1, "main.frag", MAIN, "sea.glsl", "theirs\n"));
+		awaitQuestion();
+		assertTrue(says(), says().contains(
+				"you changed it since, what you decided goes"));
+	}
+
+	// Two taps, the second before the first is answered.
+	@Test
+	public void twoSidesTappedQuicklyAreBothTaken() throws IOException {
+		Files.writeString(file("sea.glsl").toPath(), "\0mine");
+		Files.writeString(file("old.glsl").toPath(), "\0mine");
+		share(zip(1, "main.frag", NEWER, "sea.glsl", "\0theirs",
+				"old.glsl", "\0theirs"));
+		awaitSheet();
+		ViewGroup list = (ViewGroup) parentOf(in(R.id.conflict_file));
+		View first = list.getChildAt(0).findViewById(R.id.conflict_theirs);
+		View second = list.getChildAt(1).findViewById(R.id.conflict_theirs);
+		first.performClick();
+		second.performClick();
+		awaitDecided();
+		update();
+		assertEquals("\0theirs", text("sea.glsl"));
+		assertEquals("\0theirs", text("old.glsl"));
+	}
+
+	// The list that holds a row for each conflict.
+	private static View parentOf(View view) {
+		while (!(view.getParent() instanceof ViewGroup up &&
+				up.getChildCount() == 2 && up.getChildAt(1).findViewById(
+				R.id.conflict_theirs) != null && up.getChildAt(0)
+				.findViewById(R.id.conflict_theirs) != null)) {
+			view = (View) view.getParent();
+		}
+		return (View) view.getParent();
 	}
 
 	private static void awaitSheet() {

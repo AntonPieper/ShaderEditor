@@ -727,7 +727,11 @@ public final class Projects {
 		QUEUE.execute(() -> {
 			Updated decided = guarded(() -> {
 				ZipFound now = found(zip, builtins);
-				if (now == null || !shown.shows(now)) {
+				// Of two sides tapped quickly the second counts as well.
+				if (now == null || (choice == null ? !shown.shows(now)
+						: !now.key().equals(shown.key()) ||
+						!now.folder().equals(shown.folder()) ||
+						!now.has(clash))) {
 					return changed(shown, now);
 				}
 				try {

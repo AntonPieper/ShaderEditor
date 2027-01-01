@@ -625,7 +625,8 @@ final class ZipOpening {
 		return new ZipUpdateSheet.Chosen() {
 			@Override
 			public void update() {
-				ZipOpening.this.update(of);
+				sure(of, R.string.library_update_now,
+						() -> ZipOpening.this.update(of));
 			}
 
 			@Override
@@ -641,7 +642,8 @@ final class ZipOpening {
 			@Override
 			public void decide(@NonNull HalfUpdate.Clash clash,
 					@Nullable HalfUpdate.Choice choice) {
-				ZipOpening.this.decide(of, clash, choice);
+				sure(of, R.string.merge_decide,
+						() -> ZipOpening.this.decide(of, clash, choice));
 			}
 
 			@Override
@@ -658,13 +660,34 @@ final class ZipOpening {
 		};
 	}
 
+	// Asks first where that loses what was decided of another ZIP.
+	private void sure(@NonNull Job of, int does, @NonNull Runnable then) {
+		ZipFound found = of.found;
+		if (!found.replaces()) {
+			then.run();
+			return;
+		}
+		new MaterialAlertDialogBuilder(activity)
+				.setMessage(R.string.library_abort_lost)
+				.setNegativeButton(android.R.string.cancel,
+						(d, which) -> shown())
+				.setPositiveButton(does, (d, which) -> {
+					if (job == of && of.found == found && sheet != null) {
+						then.run();
+					}
+				})
+				.setOnCancelListener(d -> shown())
+				.show();
+	}
+
 	// In its text, for no choice.
 	private void decide(@NonNull Job of, @NonNull HalfUpdate.Clash clash,
 			@Nullable HalfUpdate.Choice choice) {
 		ZipFound found = of.found;
 		settle(of, found.key(), found.folder(), () -> projects.decide(of.zip,
 				found, clash, choice, UniformTable.builtins(), done -> {
-					if (job != of || of.updating || of.found != found) {
+					if (job != of || of.updating || of.beside ||
+							choice == null && of.found != found) {
 						return;
 					} else if (done.why() != null) {
 						cannot(of, done.why());
@@ -683,14 +706,19 @@ final class ZipOpening {
 
 	/** Back from the editor: the sheet says what the update does now. */
 	void goOn(@NonNull String key, @NonNull ProjectPath folder) {
-		if (job != null && (key + "/" + folder).equals(job.decides)) {
+		boolean here = job != null &&
+				(key + "/" + folder).equals(job.decides);
+		if (here && job.unusable == null) {
 			job.decides = null;
 			job.found = null;
 			job.looks = false;
 			show();
-		} else {
-			askAbort(R.string.zip_open_again, () -> abort(key, folder));
+			return;
+		} else if (here) {
+			// Another process began it, and this one may not read the ZIP.
+			drop();
 		}
+		askAbort(R.string.zip_open_again, () -> abort(key, folder));
 	}
 
 	private void askAbort(int why, @NonNull Runnable yes) {

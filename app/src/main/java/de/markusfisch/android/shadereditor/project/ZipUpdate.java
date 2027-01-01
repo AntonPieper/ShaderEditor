@@ -29,11 +29,14 @@ import de.markusfisch.android.shadereditor.project.LibraryUpdate.State;
  * @param seen   the revision of each file as it was reckoned with
  * @param had    the values chosen then, see ChosenValues.held
  * @param half   what is decided of what both changed
+ * @param dropped the files of which what was decided goes, as the user
+ *               changed or deleted them since
  */
 record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 		Map<ProjectPath, Map<Control.Key, double[]>> values,
 		Map<ProjectPath, List<Control>> controls,
-		Map<String, String> seen, String had, HalfUpdate half) {
+		Map<String, String> seen, String had, HalfUpdate half,
+		Set<String> dropped) {
 	/** Of came, as it was found in files and store, with zip. */
 	static ZipUpdate of(PictureStore store, ProjectStore files,
 			ZipRecord came, ZipRecord zip, Builtins builtins)
@@ -91,7 +94,7 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 		HalfUpdate half = HalfUpdate.byZip(files, folder,
 				ProjectFiles.revision((new TreeMap<>(came.files()) + "\n" +
 						new TreeMap<>(zip.files())).getBytes(
-						StandardCharsets.UTF_8)), base, theirs);
+						StandardCharsets.UTF_8)), came, zip);
 		LibraryThreeWay.Plan plan = LibraryThreeWay.of("", 0, mine, base,
 				theirs, half, files);
 		Map<ProjectPath, List<Control>> controls = new HashMap<>();
@@ -103,7 +106,8 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 		}
 		return new ZipUpdate(states(mine, base, theirs, plan), plan,
 				values(store, files, folder, plan, builtins, controls),
-				controls, seen, had, half);
+				controls, seen, had, half,
+				half.dropped(files, plan));
 	}
 
 	/** Whether content of {@link #merged} only says which side it is of. */

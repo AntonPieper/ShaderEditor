@@ -494,7 +494,7 @@
 	<string name="zip_values_stay">deine Werte bleiben</string>
 	<string name="zip_stays_deleted">bleibt gelöscht</string>
 	<string name="zip_both">Von dir und in der ZIP geändert</string>
-	<string name="zip_both_beside">Diese ZIP geht vorerst nur in einen neuen Ordner. Dein %1$s bleibt, wie es ist.</string>
+	<string name="zip_both_beside">Diese Namen unterscheiden sich von denen der ZIP nur in Groß- und Kleinschreibung, darum geht sie nur in einen neuen Ordner. Dein %1$s bleibt, wie es ist.</string>
 	<string name="zip_open_again">Öffne die ZIP noch einmal, um weiterzumachen. Was du entschieden hast, bleibt bis dahin.</string>
 	<string name="zip_brings">Aus der ZIP</string>
 	<plurals name="zip_changed">

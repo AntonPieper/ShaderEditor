@@ -201,7 +201,7 @@ public final class ZipUpdateSheet {
 		List<String> yours = found.files(LibraryUpdate.State.KEPT);
 		List<String> merged = found.files(LibraryUpdate.State.MERGED);
 		if (!yours.isEmpty() || !merged.isEmpty() ||
-				!found.values().isEmpty()) {
+				!found.values().isEmpty() || !found.dropped().isEmpty()) {
 			heading(R.string.zip_yours);
 		} else if (found.lost().isEmpty() && found.clashes().isEmpty()) {
 			row(R.drawable.ic_check, context.getString(
@@ -217,6 +217,10 @@ public final class ZipUpdateSheet {
 					context.getString(found.isGone(file)
 							? R.string.zip_stays_deleted
 							: R.string.library_file_kept)));
+		}
+		for (String file : found.dropped()) {
+			row(R.drawable.ic_warning, LibraryUpdateSheet.lines(file,
+					context.getString(R.string.library_decided_goes)));
 		}
 		for (String file : merged) {
 			row(R.drawable.ic_check, LibraryUpdateSheet.lines(file,
@@ -242,6 +246,11 @@ public final class ZipUpdateSheet {
 			for (String file : files) {
 				comes.add(file + " · " + context.getString(fates[i]));
 			}
+		}
+		if (says.isEmpty() && !(found.clashes().isEmpty() &&
+				found.lost().isEmpty())) {
+			// What it changes is asked above.
+			return;
 		}
 		heading(R.string.zip_brings);
 		if (says.isEmpty()) {
