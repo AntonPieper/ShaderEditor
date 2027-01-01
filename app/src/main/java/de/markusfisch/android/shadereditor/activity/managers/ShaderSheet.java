@@ -750,7 +750,7 @@ final class ShaderSheet {
 		int most = kept.list
 				? height - signs.getPaddingTop() -
 						close.getLayoutParams().height
-				: raised ? -1 : first;
+				: -1;
 		page.setRaised(raised && !kept.list, first);
 		if (behavior.getMaxHeight() != most) {
 			behavior.setMaxHeight(most);
