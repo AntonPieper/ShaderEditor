@@ -159,13 +159,13 @@ public class SharingTest {
 		assertEquals(0, other.hidden());
 
 		// Of the library each file has its own.
-		LibrarySettings settings = new LibrarySettings(
-				temp.newFile("settings"));
+		Library own = new Library(temp.newFolder(), temp.newFolder());
+		LibrarySettings settings = own.settings();
 		assertTrue(settings.setTemplate(path("main.frag")));
 		assertTrue(settings.setQuality(path("passes/blur.frag"), .25f));
 		assertTrue(settings.setQuality(path("other.frag"), .25f));
 		LibraryImport.Archive library = read(sharing.write(shared, "Ink", null,
-				settings, .5f, "1", TIME + 1));
+				own, .5f, "1", TIME + 1));
 		assertEquals(Map.of("passes/blur.frag", .25f),
 				library.facts().qualities());
 		assertNull(library.facts().template());

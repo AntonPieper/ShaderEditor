@@ -471,10 +471,10 @@
 	<string name="zip_times">ZIP：%1$s\n手機上：%2$s</string>
 	<string name="zip_take_older">使用舊版本</string>
 	<string name="zip_nothing_yours">你沒有改動</string>
-	<string name="zip_yours">你的改動</string>
+	<string name="zip_yours">保留在這裡</string>
 	<string name="zip_values_stay">保留你的數值</string>
 	<string name="zip_stays_deleted">維持刪除</string>
-	<string name="zip_both">你和 ZIP 都改動了</string>
+	<string name="zip_both">這裡和 ZIP 都改動了</string>
 	<string name="zip_both_beside">這些名稱與 ZIP 中的名稱僅大小寫不同，因此只能放入新資料夾。你的 %1$s 維持原樣。</string>
 	<string name="zip_open_again">再次開啟 ZIP 以繼續。你已決定的內容會保留到那時。</string>
 	<string name="zip_brings">來自 ZIP</string>
@@ -1304,8 +1304,8 @@
 	<string name="library_file_changes">將變更</string>
 	<string name="library_file_new">新增</string>
 	<string name="library_file_goes">將移除</string>
-	<string name="library_file_kept">保留，含你的改動</string>
-	<string name="library_file_merged">將變更，你的改動會保留</string>
+	<string name="library_file_kept">保留這裡的版本</string>
+	<string name="library_file_merged">將變更，這裡的改動會保留</string>
 	<string name="library_file_yours">你改過它，你的改動會移除</string>
 	<string name="library_keep">同時保留舊檔案</string>
 	<string name="library_keep_in">在 %1$s 中</string>

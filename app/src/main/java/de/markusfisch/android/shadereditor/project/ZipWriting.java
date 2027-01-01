@@ -102,7 +102,7 @@ final class ZipWriting {
 			throw new LibraryAdding.Refused(changed(came.folder()));
 		}
 		try {
-			writing.prepare(store, files, update, from, free);
+			writing.prepare(store, files, update, came, from, free);
 			return writing;
 		} catch (IOException e) {
 			writing.discard();
@@ -118,7 +118,7 @@ final class ZipWriting {
 	}
 
 	private void prepare(PictureStore store, ProjectStore stored,
-			ZipUpdate update, Unzip from, long free)
+			ZipUpdate update, ZipRecord came, Unzip from, long free)
 			throws IOException, LibraryAdding.Refused {
 		Said no = store.enter();
 		if (no == null && !update.merged().lost().isEmpty()) {
@@ -185,9 +185,8 @@ final class ZipWriting {
 					update.controls().get(shader.getKey()),
 					shader.getValue());
 		}
-		save(record(true), out -> DirectoryProjectFiles.copy(
-				ZipRecord.file(store.folder(), folder), out));
-		if (!from.record().in(folder).keepAs(record(false))) {
+		if (!came.keepAs(record(true)) ||
+				!from.record().in(folder).keepAs(record(false))) {
 			throw full();
 		}
 	}
@@ -351,9 +350,11 @@ final class ZipWriting {
 					}
 				}
 			}
-			ZipRecord record = ZipRecord.read(record(back));
-			if (why == null && (record == null ||
-					!record.in(folder).keep(store.folder()))) {
+			// Beside the one before, which another ZIP may be made from.
+			ZipRecord record = ZipRecord.read(record(false));
+			if (why == null && (record == null || !(back
+					? record.in(folder).undo(store.folder())
+					: record.in(folder).keepBeside(store.folder(), false)))) {
 				why = full().said();
 			}
 			if (why == null && !back && HalfUpdate.waits(stored, folder)) {

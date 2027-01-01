@@ -25,6 +25,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
@@ -34,6 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
@@ -310,6 +312,37 @@ public class UpdatingLibraryDialogsTest {
 				((TextView) files.getChildAt(0)).getText().toString());
 		assertEquals("glow.glsl\nyou changed it, your changes go",
 				((TextView) files.getChildAt(1)).getText().toString());
+	}
+
+	// Only the user changed the first, and both the second.
+	@Test
+	public void whatTheUserChangedIsSaidToStay() throws Exception {
+		for (String[] said : new String[][]{{"en", "stays as it is here",
+				"changes, what was changed here stays in"}, {"de",
+				"bleibt, wie sie hier ist",
+				"ändert sich, was hier geändert wurde, bleibt drin"}}) {
+			RuntimeEnvironment.setQualifiers(said[0]);
+			open();
+			LibraryUpdate.Side take = compared.take();
+			dialogs.show(new LibraryUpdate.Compared(COPY,
+					ProjectPath.of("mira/glow@3"), compared.manifest(),
+					new LibraryUpdate.Side(take.target(), take.from(), null,
+							take.changed(), new TreeMap<>(Map.of("a.glsl",
+							LibraryUpdate.State.KEPT, "b.glsl",
+							LibraryUpdate.State.MERGED)), Set.of(),
+							take.keep(), "", List.of(), List.of(),
+							take.calls(), Map.of(), take.written(),
+							take.stands(), List.of(), Set.of()),
+					compared.put(), "mira/glow@2", "mira/glow@3",
+					Set.of("a.glsl", "b.glsl"), null, false, null, false),
+					"Sunset", (OnApply) (side, keep) -> {
+			});
+			ViewGroup files = dialog().findViewById(R.id.library_files);
+			assertEquals("a.glsl\n" + said[1], ((TextView) files.getChildAt(
+					0)).getText().toString());
+			assertEquals("b.glsl\n" + said[2], ((TextView) files.getChildAt(
+					1)).getText().toString());
+		}
 	}
 
 	// Old files of what the app brings are kept only where the user wrote

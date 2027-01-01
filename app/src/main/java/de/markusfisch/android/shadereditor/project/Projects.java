@@ -334,6 +334,23 @@ public final class Projects {
 		return zip;
 	}
 
+	/** Keep what zip, as which something was shared, holds of the library. */
+	public void shared(File zip) {
+		Unzip read = new Unzip(new File(Leftovers.staging(context),
+				Process.myPid() + "-" + unzips++));
+		OPENING.execute(() -> {
+			// A save does not wait for that.
+			read.readShared(zip);
+			QUEUE.execute(() -> {
+				try {
+					read.keepShared(library());
+				} catch (IOException | RuntimeException | OutOfMemoryError e) {
+					// Nobody is told: an answer is asked about more.
+				}
+			});
+		});
+	}
+
 	// Whether the ZIP at uri says that it carries a state. Off the main
 	// thread.
 	private static boolean carriesState(ContentResolver resolver, Uri uri) {
@@ -630,10 +647,18 @@ public final class Projects {
 
 	/** done gets what came in a ZIP called name, or null. */
 	public void came(String name, Callback<Came> done) {
+		came(ZipRecord.called(name), done);
+	}
+
+	/** The same of zip, once it was read, whatever it is called. */
+	public void came(Unzip zip, Callback<Came> done) {
+		came(zip.record(), done);
+	}
+
+	private void came(ZipRecord zip, Callback<Came> done) {
 		OPENING.execute(() -> {
-			Came came = look((key, store) -> {
-				ZipRecord of = ZipRecord.called(name).find(store,
-						files(key));
+			Came came = zip == null ? null : look((key, store) -> {
+				ZipRecord of = zip.find(store, files(key));
 				return of != null ? new Came(key, of.folder()) : null;
 			});
 			main.post(() -> done.done(came));

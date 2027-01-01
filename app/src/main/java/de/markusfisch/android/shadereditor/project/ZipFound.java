@@ -15,11 +15,12 @@ import java.util.Set;
  * @param runs   what the shader runs, or null
  * @param why    why it cannot be updated; update is null then, and where the
  *               ZIP is the same
+ * @param older  whether the ZIP is an earlier version
  * @param values the names of the controls that keep the value chosen
  * @param copies the wallpaper's that are of a file of it which stays
  */
 public record ZipFound(String key, ProjectPath folder, ProjectPath runs,
-		Said why, List<String> values, ZipRecord came, ZipRecord zip,
+		Said why, boolean older, List<String> values, ZipRecord came, ZipRecord zip,
 		ZipUpdate update, Copies copies) {
 	/** What came says of the shader of zip, or null where none does. */
 	static ZipFound of(String key, PictureStore store, ProjectStore files,
@@ -52,18 +53,18 @@ public record ZipFound(String key, ProjectPath folder, ProjectPath runs,
 		OpenProject.Manifest manifest = OpenProject.manifest(folder, files);
 		return new ZipFound(key, came.folder(), ProjectManifest.mainShader(
 				folder, manifest != null ? manifest.entry() : null,
-				files::isFile), why, values, came, zip, update, Copies.NONE);
+				files::isFile), why, zip.isOlder(store.folder(), came), values, came, zip, update, Copies.NONE);
 	}
 
 	/** This, but it cannot be updated. */
 	ZipFound refused(Said why) {
-		return new ZipFound(key, folder, runs, why, values, came, zip, null,
+		return new ZipFound(key, folder, runs, why, older, values, came, zip, null,
 				Copies.NONE);
 	}
 
 	/** This, where all is what the wallpaper has of the library it is in. */
 	ZipFound shownBy(Copies all) {
-		return new ZipFound(key, folder, runs, why, values, came, zip, update,
+		return new ZipFound(key, folder, runs, why, older, values, came, zip, update,
 				new Copies(stays(all.home()), stays(all.lock()), all.own()));
 	}
 
@@ -77,10 +78,6 @@ public record ZipFound(String key, ProjectPath folder, ProjectPath runs,
 
 	public boolean same() {
 		return why == null && update == null;
-	}
-
-	public boolean older() {
-		return zip.age(came) == ZipRecord.Age.OLDER;
 	}
 
 	/** The latest time in the ZIP, or in the one before. */

@@ -4,6 +4,7 @@ import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FilterInputStream;
 import java.io.FilterOutputStream;
 import java.io.IOException;
@@ -160,7 +161,8 @@ public final class Unzip {
 					? file.substring(0, file.length() - 4)
 					: file;
 			name = Naming.stem(top.isEmpty() ? stem
-					: top.substring(0, top.length() - 1), untitled);
+					: ProjectPath.of(top + "-").getFolder()
+							.replaceFirst(".*/", ""), untitled);
 			archive = read;
 			files = read.files().size();
 			record = record(file);
@@ -174,8 +176,12 @@ public final class Unzip {
 	// Null where it cannot be made: a ZIP without one is unpacked as ever.
 	private ZipRecord record(String file) {
 		try {
-			return state() != null ? null
+			ZipRecord read = state() != null ? null
 					: ZipRecord.of(file, archive.files(), top.length());
+			ZipOrigin from = archive.from();
+			// Of another folder: the paths are not those it was made with.
+			return read == null || from == null || !from.top().equals(top)
+					? read : read.from(from.of(read.files()));
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {
 			return null;
 		}
@@ -184,6 +190,29 @@ public final class Unzip {
 	/** What it holds, once it was read, or null. */
 	ZipRecord record() {
 		return record;
+	}
+
+	/** Read zip, which the library was shared as, for {@link #keepShared}. */
+	void readShared(File zip) {
+		try (InputStream in = new FileInputStream(zip)) {
+			read(in, zip.getName(), "");
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+			// As one that holds nothing.
+		} finally {
+			discard();
+		}
+	}
+
+	/** Keep what it held for the folder of library it is of, if any. */
+	void keepShared(Library library) throws IOException {
+		recordIn(library.store());
+		if (record != null && records != null && !record.ids().isEmpty()) {
+			ProjectPath folder = ProjectPath.of(
+					top.substring(0, top.length() - 1));
+			if (library.files().list(folder) instanceof ProjectStore.Entries) {
+				record.in(folder).keepBeside(records, true);
+			}
+		}
 	}
 
 	/** Where the file is that goes to path in the folder. */
@@ -338,19 +367,28 @@ public final class Unzip {
 	}
 
 	private static String top(LibraryImport.Archive archive) {
+		ZipOrigin from = archive.from();
+		if (from != null && isTop(from.top(), archive)) {
+			return from.top();
+		}
 		String first = archive.files().get(0).path().toString();
 		String top = first.substring(0, first.indexOf('/') + 1);
+		return isTop(top, archive) ? top : "";
+	}
+
+	// Whether all of it is in the folder top, which has its slash.
+	private static boolean isTop(String top, LibraryImport.Archive archive) {
 		for (Staged staged : archive.files()) {
 			if (!staged.path().toString().startsWith(top)) {
-				return "";
+				return false;
 			}
 		}
 		for (ProjectPath folder : archive.folders()) {
 			if (!folder.toString().startsWith(top)) {
-				return "";
+				return false;
 			}
 		}
-		return top;
+		return true;
 	}
 
 	/**

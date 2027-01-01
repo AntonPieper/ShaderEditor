@@ -119,6 +119,8 @@ final class ZipOpening {
 		private Projects.Came came;
 		// What it does to that, once it is looked at.
 		private boolean looks;
+		// Whether its shader was looked for by what it says, once read.
+		private boolean known;
 		@Nullable
 		private ZipFound found;
 		private boolean updating;
@@ -565,6 +567,14 @@ final class ZipOpening {
 			soon(of);
 			projects.came(of.name, came -> know(of, came));
 		}
+		if (ready && of.read && of.came == null && !of.beside && !of.known) {
+			of.known = true;
+			projects.came(of.zip, came -> {
+				if (came != null) {
+					know(of, came);
+				}
+			});
+		}
 		if (!of.asked && !of.beside) {
 			return;
 		} else if (of.came != null && !of.beside) {
@@ -646,7 +656,8 @@ final class ZipOpening {
 		}
 		if (of.read && !of.looks) {
 			of.looks = true;
-			look(of, came);
+			// By what it says it may be another of that name.
+			projects.came(of.zip, is -> look(of, is != null ? is : came));
 		}
 		sheet.show(of.found, of.updating, isWallpaper(of.found) ? of.wallpaper
 				: null);

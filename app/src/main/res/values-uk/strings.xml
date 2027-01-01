@@ -508,10 +508,10 @@
 	<string name="zip_times">ZIP: %1$s\nНа телефоні: %2$s</string>
 	<string name="zip_take_older">Взяти старішу</string>
 	<string name="zip_nothing_yours">Ви нічого не змінювали</string>
-	<string name="zip_yours">Змінено вами</string>
+	<string name="zip_yours">Залишається тут</string>
 	<string name="zip_values_stay">ваші значення залишаться</string>
 	<string name="zip_stays_deleted">залишиться видаленим</string>
-	<string name="zip_both">Змінено вами та в ZIP</string>
+	<string name="zip_both">Змінено тут і в ZIP</string>
 	<string name="zip_both_beside">Ці імена відрізняються від імен у ZIP лише регістром літер, тому його можна розпакувати лише в нову папку. Ваш %1$s залишиться як є.</string>
 	<string name="zip_open_again">Відкрийте ZIP ще раз, щоб продовжити. Те, що ви вирішили, до того часу збережеться.</string>
 	<string name="zip_brings">Із ZIP</string>
@@ -1437,8 +1437,8 @@
 	<string name="library_file_changes">зміниться</string>
 	<string name="library_file_new">новий</string>
 	<string name="library_file_goes">зникне</string>
-	<string name="library_file_kept">залишиться з вашими змінами</string>
-	<string name="library_file_merged">зміниться, ваші зміни залишаться</string>
+	<string name="library_file_kept">залишиться таким, як тут</string>
+	<string name="library_file_merged">зміниться, змінене тут залишиться</string>
 	<string name="library_file_yours">змінений вами, ваші зміни зникнуть</string>
 	<string name="library_keep">Зберегти й старі файли</string>
 	<string name="library_keep_in">у %1$s</string>
