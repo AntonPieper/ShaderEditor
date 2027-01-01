@@ -13,7 +13,7 @@ public class ShaderToyFrameReviewTest {
 						"void mainImage(out vec4 c, in vec2 p) {\n" +
 						"\tc = vec4(frame(p / iResolution.xy));\n}\n");
 		assertNotNull(converted);
-		assertFalse("declares uniform int frame beside the port's own frame()",
-				converted.contains("uniform int frame;"));
+		assertFalse("declares uniform highp int frame beside the port's own frame()",
+				converted.contains("uniform highp int frame;"));
 	}
 }

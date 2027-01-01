@@ -734,7 +734,7 @@ inactive -
 off 0 0 0
 on 75 0
 end
-case shadertoy/pace.json#0 efd5443cd353b478
+case shadertoy/pace.json#0 35a69d0859031bf6
 clean
 active 1-57,60-61
 inactive -
@@ -762,7 +762,7 @@ inactive -
 off 0 0 0
 on 47 0
 end
-case shadertoy/ripples.json#0 cb8ce40e083153c9
+case shadertoy/ripples.json#0 2321dc0f9bfaaef5
 clean
 active 1-66
 inactive -

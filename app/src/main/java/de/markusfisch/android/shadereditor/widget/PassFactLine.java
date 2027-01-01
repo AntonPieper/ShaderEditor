@@ -305,7 +305,7 @@ final class PassFactLine {
 		float size = Math.abs(value);
 		boolean zero = false;
 		if (value == Math.rint(value) && size < 1e6f) {
-			text = String.valueOf((long) size);
+			text = String.format(Locale.getDefault(), "%d", (long) size);
 			zero = size == 0;
 		} else {
 			String form = size < 10 ? "%.2f" : size < 100 ? "%.1f" : "%.0f";

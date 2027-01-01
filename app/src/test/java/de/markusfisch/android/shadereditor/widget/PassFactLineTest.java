@@ -284,6 +284,11 @@ public class PassFactLineTest {
 		assertEquals("1,50", PassFactLine.number(1.5f));
 		assertEquals("\u221212,5", PassFactLine.number(-12.5f));
 		assertEquals("0,00", PassFactLine.number(-.001f));
+		// Whole numbers have the digits the others have.
+		Locale.setDefault(Locale.forLanguageTag("ar-EG"));
+		assertEquals(String.format(Locale.getDefault(), "%d", 12),
+				PassFactLine.number(12));
+		Locale.setDefault(Locale.GERMANY);
 		// A list of such numbers is not one of commas.
 		var same = facts(new float[]{.5f, 0, 0, 1}, null, null, false,
 				67, 151);

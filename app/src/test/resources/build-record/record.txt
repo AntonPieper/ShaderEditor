@@ -193,9 +193,9 @@ raw/sample_touch.glsl@database cd1a052c216e33d4
 raw/sample_trails.glsl@project 0e8ce661aadd8f37
 raw/sample_trails.glsl@database be093c7a9256e0cf
 shadertoy/media.json bfee2bfbcc8e14ad
-shadertoy/pace.json ee7ebc829f060b95
+shadertoy/pace.json e3b3f091bf42acaa
 shadertoy/rings.json db838e11e8dbe03a
-shadertoy/ripples.json eb7008fe716bb0c9
+shadertoy/ripples.json 0ea4e4051fe08c50
 shadertoy/trail.json cf2fb1505ccf844d
 probes/active-then-elif.frag@project 532844b82c1617e6
 probes/active-then-elif.frag@database 7f84d11d4e021e8f

@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.editor.NewText;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
+import de.markusfisch.android.shadereditor.widget.ShaderToySource;
 
 // A fragment shader's int may have 16 bits, and these four pass 32767.
 public class HighpTextsTest {
@@ -61,6 +62,41 @@ public class HighpTextsTest {
 			}
 		}
 		assertEquals(List.of(), found);
+	}
+
+	// A Shadertoy paste, in the database shader and in the project.
+	@Test
+	public void aShaderToyPasteDeclaresThemHighp() {
+		String paste = "void mainImage(out vec4 c, in vec2 p) {\n" +
+				"\tc = vec4(float(iFrame));\n}\n";
+		List<String> found = new ArrayList<>();
+		check("paste", ShaderToySource.convert(paste), found);
+		check("import", ShaderToySource.tab(paste).text(), found);
+		assertEquals(List.of(), found);
+	}
+
+	// What Java writes of GLSL, also behind no precision line of its own.
+	@Test
+	public void noTextInTheCodeDeclaresThemWithout() throws IOException {
+		List<String> found = new ArrayList<>();
+		inProse(new File("src/main/java"), found);
+		assertEquals(List.of(), found);
+	}
+
+	private static void inProse(File file, List<String> found)
+			throws IOException {
+		File[] files = file.listFiles();
+		if (files != null) {
+			for (File child : files) {
+				inProse(child, found);
+			}
+		} else if (!file.getName().equals("NewText.java")) {
+			// NewText has a precision line, and is checked by its value.
+			var m = IN_PROSE.matcher(read(file));
+			while (m.find()) {
+				found.add(file.getName() + ": " + m.group());
+			}
+		}
 	}
 
 	private static void walk(File file, List<String> found)

@@ -209,7 +209,7 @@ case shadertoy/media.json#3 401c984cf44cffd8 6912ce83d56f3655 agrees
 rename agrees
 case shadertoy/media.json#4 dc11366e0b70145a 6f453c9ee6edf16b agrees
 rename agrees
-case shadertoy/pace.json#0 efd5443cd353b478 b3f737876dc08b0d agrees
+case shadertoy/pace.json#0 35a69d0859031bf6 1e9c6edb19e8a9db agrees
 rename agrees
 case shadertoy/pace.json#1 401c984cf44cffd8 6912ce83d56f3655 agrees
 rename agrees
@@ -217,7 +217,7 @@ case shadertoy/pace.json#2 f400556e6a7148eb 7928ab69e4dde7ca agrees
 rename agrees
 case shadertoy/rings.json#0 33476f7942e0469e af7c4f0c3c365449 agrees
 rename agrees
-case shadertoy/ripples.json#0 cb8ce40e083153c9 667358de627e8028 agrees
+case shadertoy/ripples.json#0 2321dc0f9bfaaef5 9aff2ac487b114f3 agrees
 rename agrees
 case shadertoy/ripples.json#1 95faac59c795e9c8 bb7ccc2c9bbef24f agrees
 rename agrees
