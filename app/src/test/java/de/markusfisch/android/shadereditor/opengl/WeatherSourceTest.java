@@ -161,6 +161,11 @@ public class WeatherSourceTest {
 		run("uniform highp float weatherRain;", "uniform vec2 location;",
 				"uniform vec2 weatherWind;", "uniform highp float time;");
 		assertEquals(Set.of("weatherRain", "weatherWind"), reads);
+		// Another screen that the same engine draws on, as after a turn.
+		reads = Set.of();
+		engine.onHidden();
+		frame(0);
+		assertEquals(Set.of("weatherRain", "weatherWind"), reads);
 		run("uniform highp float time;");
 		assertEquals(Set.of(), reads);
 	}

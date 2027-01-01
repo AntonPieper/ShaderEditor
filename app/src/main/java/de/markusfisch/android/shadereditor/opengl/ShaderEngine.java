@@ -1895,6 +1895,7 @@ public final class ShaderEngine {
 		}
 		tellOrientation(build.orientation());
 		tellSound();
+		tellWeather(build);
 		if (sources.takeWarned()) {
 			report(shaders.currentRevision(), diagnostics());
 		}
@@ -2514,6 +2515,14 @@ public final class ShaderEngine {
 	}
 
 	// GL thread.
+	private void tellWeather(@NonNull PlanRuntime build) {
+		var listener = this.listener;
+		if (listener != null && activeBuiltins != null) {
+			listener.onWeather(activeBuiltins.weather(build));
+		}
+	}
+
+	// GL thread.
 	private void tellSound() {
 		var listener = this.listener;
 		var runs = sound.runs();
@@ -2645,10 +2654,7 @@ public final class ShaderEngine {
 		// Before they start: what rests opens nothing new.
 		sources.rest(stands, paused);
 		activeBuiltins = new ActiveBuiltins(device, build, sources);
-		var listener = this.listener;
-		if (listener != null) {
-			listener.onWeather(activeBuiltins.weather(build));
-		}
+		tellWeather(build);
 		wasStands = stands;
 		wasSourcesPaused = paused;
 		sources.rest(stands, paused);
