@@ -20,7 +20,9 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
+import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
+import de.markusfisch.android.shadereditor.hardware.Song;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.Preparation;
 
@@ -46,7 +48,21 @@ abstract class StateFixture {
 	Context context;
 	boolean notifications = true;
 	boolean battery = true;
+	// The microphone, what the phone plays, the loudspeaker and the decoder
+	// of a test that needs them.
+	@Nullable
+	MicInputListener.Opener microphone;
+	@Nullable
+	MicInputListener.Opener playback;
+	@Nullable
+	SoundPlayer.Opener speaker;
+	@Nullable
+	Song.Opener songs;
 	Executor encoder = Runnable::run;
+	// Once a frame, after its time was taken and before its sources are
+	// asked.
+	Runnable meanwhile = () -> {
+	};
 
 	StateFixture() {
 		device.extensions = "GL_OES_texture_half_float " +
@@ -292,7 +308,7 @@ abstract class StateFixture {
 			@NonNull
 			@Override
 			public SoundPlayer.Opener speaker() {
-				return context != null ? EngineHost.super.speaker()
+				return speaker != null ? speaker : context != null ? EngineHost.super.speaker()
 						: new SoundPlayer.Opener() {
 					@Override
 					public int rate() {
@@ -306,6 +322,26 @@ abstract class StateFixture {
 						return null;
 					}
 				};
+			}
+
+			@NonNull
+			@Override
+			public MicInputListener.Opener microphone() {
+				return microphone != null ? microphone
+						: EngineHost.super.microphone();
+			}
+
+			@NonNull
+			@Override
+			public MicInputListener.Opener playback() {
+				return playback != null ? playback
+						: EngineHost.super.playback();
+			}
+
+			@NonNull
+			@Override
+			public Song.Opener songs() {
+				return songs != null ? songs : EngineHost.super.songs();
 			}
 
 			@Override
@@ -348,7 +384,10 @@ abstract class StateFixture {
 			@NonNull
 			@Override
 			public WallClock wallClock() {
-				return () -> 0;
+				return () -> {
+					meanwhile.run();
+					return 0;
+				};
 			}
 
 			@NonNull

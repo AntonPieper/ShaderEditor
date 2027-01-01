@@ -36,7 +36,7 @@ public class AccelerometerListener extends AbstractListener {
 			values[1] = event.values[1];
 			values[2] = event.values[2];
 			values[3] = values[4] = values[5] = 0f;
-			sample.publish(values);
+			publish(values);
 		} else if (last > 0) {
 			final float a = .8f;
 			final float b = 1f - a;
@@ -48,7 +48,7 @@ public class AccelerometerListener extends AbstractListener {
 			values[3] = event.values[0] - values[0];
 			values[4] = event.values[1] - values[1];
 			values[5] = event.values[2] - values[2];
-			sample.publish(values);
+			publish(values);
 		}
 
 		last = event.timestamp;

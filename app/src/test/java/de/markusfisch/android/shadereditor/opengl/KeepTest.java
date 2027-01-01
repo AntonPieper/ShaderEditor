@@ -296,6 +296,50 @@ public class KeepTest extends StateFixture {
 		assertEquals(0, storage.second.writes);
 	}
 
+	// Drawn again from what was played, and kept no more than any film:
+	// what was painted after that is what stays.
+	@Test
+	public void aPlayedFilmWritesNothing() throws Exception {
+		startApp(kept("rgba8"), 3);
+		float[] then = write("rgba8", 4 * 2, readBySim());
+		device.texels.put(completed(), then);
+		var played = engine.play(60 * SECOND);
+		assertNotNull(played);
+		// Longer than it takes until what runs is written.
+		for (int i = 0; i < 10; ++i) {
+			now += SECOND;
+			engine.drawFrame();
+		}
+		var last = new float[4 * 2 * 4];
+		Arrays.fill(last, 1f);
+		device.texels.put(completed(), last);
+		leave();
+		int writes = storage.writes;
+		var stored = storage.stored;
+		device.texels.clear();
+		var film = new ExactRun(host(), played, 30);
+		var engine = new ShaderEngine(film, device);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		assertEquals(301, played.pictures(30));
+		assertEquals(ExactRun.End.WHOLE, film.run(engine, 301,
+				(n, nanos) -> {
+					if (n == 0) {
+						assertTexels("rgba8", then,
+								device.texels.get(readBySim()));
+					}
+					return true;
+				}));
+		film.end();
+		engine.onDetached();
+		settle();
+		assertEquals(writes, storage.writes);
+		assertSame(stored, storage.stored);
+		assertEquals(0, storage.second.writes);
+		startApp(kept("rgba8"), 1);
+		assertTexels("rgba8", last, device.texels.get(readBySim()));
+	}
+
 	// The storage is busy as the view pauses: a film asked for right after it
 	// waits, and starts from what was on the screen.
 	@Test

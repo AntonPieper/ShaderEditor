@@ -31,7 +31,7 @@ public class GyroscopeListener extends AbstractListener {
 
 	public boolean register() {
 		rotation[0] = rotation[1] = rotation[2] = 1f;
-		sample.publish(rotation);
+		publish(rotation);
 		started = false;
 		// Set before registering: the first reading may arrive on the
 		// reading thread before register() returns.
@@ -81,7 +81,7 @@ public class GyroscopeListener extends AbstractListener {
 			rotation[2] = r0 * deltaRotationMatrix[6] +
 					r1 * deltaRotationMatrix[7] +
 					r2 * deltaRotationMatrix[8];
-			sample.publish(rotation);
+			publish(rotation);
 		}
 
 		last = event.timestamp;
@@ -102,7 +102,7 @@ public class GyroscopeListener extends AbstractListener {
 			return;
 		}
 		turned(start, quaternion, rotation);
-		sample.publish(rotation);
+		publish(rotation);
 	}
 
 	// (1, 1, 1) turned by the rotation from the quaternion start to now,

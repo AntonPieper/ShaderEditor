@@ -511,6 +511,17 @@ public class SongMakerTest {
 		assertTrue(song.filmed());
 	}
 
+	// As an engine that draws again what was played.
+	@Test
+	public void itBeginsWhereAnotherEngineWas() {
+		sound.beginAt(40 * BLOCK);
+		hear("");
+		// The state it goes on from says the same place.
+		sound.goOnAt(40 * BLOCK);
+		play(24);
+		assertSong(parts().get(0), 40 * BLOCK);
+	}
+
 	@Test
 	public void aSlowDecoderLeavesSilenceAndTheSongGoesOn() {
 		// Less than the player has room for: all that is made of it is with

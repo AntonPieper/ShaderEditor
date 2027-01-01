@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.film;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -12,7 +13,9 @@ import android.media.Image;
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
+import android.os.SystemClock;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.WindowManager;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -33,8 +36,10 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -96,6 +101,23 @@ public class ExactFilmTest {
 			"	int at = soundPosition + int(gl_FragCoord.x);",
 			"	float t = float(at % soundRate) / float(soundRate);",
 			"	color = vec4(vec2(0.5 * sin(6.2831853 * 440.0 * t)), 0.0, 1.0);",
+			"}", "");
+
+	// A white bar where the finger is.
+	private static final String FINGER = String.join("\n", "#version 300 es",
+			"precision highp float;",
+			"uniform vec2 resolution;",
+			"uniform vec2 touch;",
+			"uniform float time;",
+			"out vec4 color;",
+			"void main() {",
+			"	vec2 uv = gl_FragCoord.xy / resolution;",
+			"	float sum = 0.0;",
+			"	for (int i = 0; i < 1500; ++i) {",
+			"		sum += sin(uv.x * float(i) + time + sum);",
+			"	}",
+			"	float away = abs(uv.x - touch.x / resolution.x);",
+			"	color = vec4(vec3(step(away, 0.02) + 1e-6 * sum), 1.0);",
 			"}", "");
 
 	private record Ended(File film, Film.Problem problem) {
@@ -192,7 +214,10 @@ public class ExactFilmTest {
 	}
 
 	private static ProjectFiles heavy() {
-		var files = Map.of("main.frag", HEAVY, "tone.frag", TONE);
+		return files(Map.of("main.frag", HEAVY, "tone.frag", TONE));
+	}
+
+	private static ProjectFiles files(Map<String, String> files) {
 		return path -> {
 			var text = files.get(path.toString());
 			return text == null ? null : new ProjectFiles.Content(
@@ -247,12 +272,21 @@ public class ExactFilmTest {
 		return kept(end.get(), name);
 	}
 
+	private interface Starter {
+		boolean start(ExactFilm.Listener listener);
+	}
+
 	private Ended exact(String name, int endAt) throws Exception {
+		return exact(name, endAt, listener -> view.startExactFilm(name,
+				new ExactFilm.Shot(FPS, SECONDS, 1, START), listener));
+	}
+
+	private Ended exact(String name, int endAt, Starter starter)
+			throws Exception {
 		var ended = new CountDownLatch(1);
 		var end = new AtomicReference<Ended>();
 		long from = System.nanoTime();
-		instrumentation.runOnMainSync(() -> assertTrue(view.startExactFilm(
-				name, new ExactFilm.Shot(FPS, SECONDS, 1, START),
+		instrumentation.runOnMainSync(() -> assertTrue(starter.start(
 				new ExactFilm.Listener() {
 					@Override
 					public void onPicture(int drawn, int all) {
@@ -451,6 +485,182 @@ public class ExactFilmTest {
 		}
 		assertTrue(sound[0] < 5);
 		assertEquals(SECONDS * 1000, sound[1], 50);
+	}
+
+	private void play(int seconds) throws InterruptedException {
+		var begun = new AtomicReference<Boolean>();
+		var latch = new CountDownLatch(1);
+		instrumentation.runOnMainSync(() -> view.startPlay(seconds, can -> {
+			begun.set(can);
+			latch.countDown();
+		}));
+		await(latch);
+		assertTrue(begun.get());
+	}
+
+	// Across the picture within so many ms, evenly by the times of its
+	// events. Returns the longest time from one until the next had arrived:
+	// for so long a picture may show that one.
+	private long stroke(long millis) {
+		var at = new int[2];
+		instrumentation.runOnMainSync(() -> view.getLocationOnScreen(at));
+		float y = at[1] + view.getHeight() / 2f;
+		long down = SystemClock.uptimeMillis();
+		long longest = 0;
+		long now = down;
+		for (boolean over = false; !over; ) {
+			long before = now;
+			now = SystemClock.uptimeMillis();
+			over = now - down >= millis;
+			float x = at[0] + view.getWidth() * (.1f + .8f *
+					Math.min(now - down, millis) / millis);
+			var event = MotionEvent.obtain(down, now, longest == 0
+							? MotionEvent.ACTION_DOWN : over
+							? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE,
+					x, y, 0);
+			instrumentation.sendPointerSync(event);
+			event.recycle();
+			longest = Math.max(longest,
+					SystemClock.uptimeMillis() - before + 1);
+			SystemClock.sleep(8);
+		}
+		return longest;
+	}
+
+	// By the time of each picture, in microseconds, where the middle of the
+	// bar is, of 1 across.
+	private TreeMap<Long, Double> bars(String name, File film) throws IOException {
+		var all = new TreeMap<Long, Double>();
+		decode(film, "video/", (codec, index, info) -> {
+			Image image = codec.getOutputImage(index);
+			var plane = image.getPlanes()[0];
+			var bytes = plane.getBuffer();
+			int width = image.getCropRect().width();
+			int row = image.getCropRect().height() / 4 *
+					plane.getRowStride();
+			long sum = 0;
+			int count = 0;
+			for (int x = 0; x < width; ++x) {
+				if ((bytes.get(row + x * plane.getPixelStride()) & 0xff) >
+						128) {
+					sum += x;
+					++count;
+				}
+			}
+			all.put(info.presentationTimeUs,
+					count == 0 ? -1 : (sum + .5 * count) / count / width);
+			image.close();
+		});
+		int steps = 0;
+		double before = -1;
+		for (double bar : all.values()) {
+			steps += Math.abs(bar - before) > .002 ? 1 : 0;
+			before = bar;
+		}
+		say(name + " pictures " + all.size() + ", the bar moved in " + steps +
+				": " + all);
+		return all;
+	}
+
+	// Until a picture was drawn that began after this.
+	private void drawOn(Preparation made) throws InterruptedException {
+		var engine = view.getEngine();
+		var until = System.nanoTime() + MINUTES * 60000000000L;
+		// One may be begun, the next is drawn once there is one more.
+		for (int i = 0; i < 3; ++i) {
+			long before = engine.getRuntimeNanos(made);
+			while (engine.getRuntimeNanos(made) == before) {
+				assertTrue(System.nanoTime() < until);
+				Thread.sleep(5);
+			}
+		}
+	}
+
+	// One stroke, filmed from the screen and drawn from what was played: in
+	// that the bar is where the finger was at each picture's time, also
+	// between two pictures one saw, as far as the phone knew of it then.
+	// However slow that is, the bar never goes back.
+	@Test
+	public void aStrokeOverAHeavyShader() throws Exception {
+		int millis = 3000;
+		var made = set(files(Map.of("main.frag", FINGER)));
+		var begun = new CountDownLatch(1);
+		var ended = new CountDownLatch(1);
+		var end = new AtomicReference<Ended>();
+		instrumentation.runOnMainSync(() -> assertTrue(view.startFilm(
+				"stroke-today", new Film.Listener() {
+					@Override
+					public void onBegun() {
+						begun.countDown();
+					}
+
+					@Override
+					public void onEnded(File film, Film.Problem problem) {
+						end.set(new Ended(film, problem));
+						ended.countDown();
+					}
+				})));
+		await(begun);
+		play(60);
+		long longest = stroke(millis);
+		drawOn(made);
+		instrumentation.runOnMainSync(view::endFilm);
+		await(ended);
+		// A picture takes what came until it is drawn, before the next begins.
+		long step = 0;
+		long at = 0;
+		for (long next : bars("stroke-today", kept(end.get(),
+				"stroke-today")).keySet()) {
+			step = Math.max(step, (next - at) / 1000 + 1);
+			at = next;
+		}
+		var bars = bars("stroke-played", kept(exact("stroke-played", -1,
+				listener -> view.startPlayedFilm("stroke-played", FPS,
+						listener)), "stroke-played"));
+		say("longest until the next event arrived ms " + longest +
+				", between two pictures one saw " + step);
+		var from = new ArrayList<Double>();
+		long last = 0;
+		double furthest = 0;
+		for (var picture : bars.entrySet()) {
+			// None is missing between two.
+			assertTrue("" + picture.getKey(),
+					picture.getKey() - last < 1500000 / FPS);
+			last = picture.getKey();
+			double bar = picture.getValue();
+			// But for a pixel, and Android's guess of the next 8 ms.
+			assertTrue(last + ": " + bar + " after " + furthest,
+					bar > furthest - .005);
+			furthest = Math.max(furthest, bar);
+			if (bar > .12 && bar < .88) {
+				from.add(bar - .8 * last / 1000 / millis);
+			}
+		}
+		// It has the stroke until its end.
+		assertTrue("" + furthest, furthest > .88);
+		double apart = Collections.max(from) - Collections.min(from);
+		say("furthest from an even move, of the width: " + apart);
+		assertTrue("" + apart, apart <= .8 * (longest + step) / millis + .005);
+	}
+
+	// It ends at its bound; and given up it leaves nothing.
+	@Test
+	public void aPlayEndsAtItsBound() throws Exception {
+		set(files(Map.of("main.frag", FINGER)));
+		play(1);
+		stroke(1500);
+		var film = kept(exact("bound", -1, listener ->
+				view.startPlayedFilm("bound", FPS, listener)), "bound");
+		long last = bars("bound", film).lastKey();
+		assertTrue("" + last, last > 500000 && last <= 1000000);
+		play(1);
+		stroke(1000);
+		var ended = exact("given-up", 5, listener ->
+				view.startPlayedFilm("given-up", FPS, listener));
+		assertNull(ended.film);
+		assertNull(ended.problem);
+		instrumentation.runOnMainSync(() -> assertFalse(
+				view.startPlayedFilm("none", FPS, null)));
 	}
 
 	// Nobody plays it, yet it sounds by itself after a moment.

@@ -11,6 +11,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
+import java.util.Arrays;
+
 // The microphone: reads of BLOCK samples into a ring, while somebody
 // wants them. It opens and ends on a thread of its own, so a frame never
 // waits for it, and opens again whenever register() says it may work.
@@ -19,6 +21,7 @@ public class MicInputListener extends AbstractListener {
 	// A shader reads the newest of them.
 	public static final int SAMPLES = 2048;
 	private static final int RING = 4096;
+	private static final long GAP = 250000000L;
 
 	// One open microphone.
 	public interface Recorder {
@@ -51,6 +54,12 @@ public class MicInputListener extends AbstractListener {
 	private volatile boolean failed;
 	private boolean resting;
 	private boolean ended;
+	// It hears again what another heard, and opens nothing.
+	private volatile boolean fed;
+	@Nullable
+	private volatile InputLog log;
+	// When the last of the samples was heard.
+	private long heardUntil;
 
 	// The device's microphone.
 	@NonNull
@@ -82,7 +91,7 @@ public class MicInputListener extends AbstractListener {
 		if (ended || !opener.allowed()) {
 			return false;
 		}
-		if (!resting && (reading == null || !reading.on)) {
+		if (!fed && !resting && (reading == null || !reading.on)) {
 			failed = false;
 			reading = new Reading(reading);
 			reading.start();
@@ -131,7 +140,55 @@ public class MicInputListener extends AbstractListener {
 
 	public boolean isRecording() {
 		var current = reading;
-		return current != null && current.recording;
+		return fed || current != null && current.recording;
+	}
+
+	private void hear(@NonNull short[] block, int count) {
+		amplitude[0] = ring.append(block, count);
+		publish(amplitude);
+	}
+
+	// Each sample comes 1 / rate after the one before, though many arrive at
+	// once; not so after a gap, as when another app had the microphone.
+	private void writeDown(@NonNull short[] block, int count) {
+		var log = this.log;
+		if (log != null) {
+			long now = log.now();
+			heardUntil += count * 1000000000L / rate();
+			heardUntil = now - heardUntil > GAP ? now
+					: Math.min(now, heardUntil);
+			log.add(key(0, 0), this, heardUntil, Arrays.copyOf(block, count));
+		}
+	}
+
+	// The samples, of which the amplitude is made again.
+	@Override
+	public void writeDown(@Nullable InputLog log) {
+		synchronized (ring) {
+			if (log != null && log != this.log) {
+				var newest = new float[SAMPLES];
+				ring.newest(newest);
+				var samples = new short[SAMPLES];
+				for (int i = 0; i < SAMPLES; ++i) {
+					samples[i] = (short) (newest[i] * 32768);
+				}
+				log.begin(key(0, 0), this, samples);
+			}
+			this.log = log;
+		}
+	}
+
+	@Override
+	void hearAgain(@NonNull Object said) {
+		fed = true;
+		hear((short[]) said, ((short[]) said).length);
+	}
+
+	// The microphone, or what the phone plays.
+	@NonNull
+	@Override
+	Object key(int type, int period) {
+		return opener.getClass();
 	}
 
 	private final class Reading extends Thread {
@@ -173,8 +230,15 @@ public class MicInputListener extends AbstractListener {
 					break;
 				}
 				if (read > 0 && on) {
-					amplitude[0] = ring.append(block, read);
-					publish(amplitude);
+					// The ring's first, then the log's: a play that begins
+					// and a picture have it in both or in none.
+					synchronized (ring) {
+						var log = MicInputListener.this.log;
+						synchronized (log != null ? log : ring) {
+							hear(block, read);
+							writeDown(block, read);
+						}
+					}
 				}
 			}
 			on = false;

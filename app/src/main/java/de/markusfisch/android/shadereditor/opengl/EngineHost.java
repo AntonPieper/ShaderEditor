@@ -48,6 +48,12 @@ public interface EngineHost {
 		return true;
 	}
 
+	// Whether listener hears from here what it is to hear, and not from
+	// microphone() or playback().
+	default boolean feeds(@NonNull MicInputListener listener) {
+		return false;
+	}
+
 	// False on a host that has no such source, as a web page.
 	default boolean hasPlayback() {
 		return true;

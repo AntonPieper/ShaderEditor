@@ -400,8 +400,11 @@ final class SystemSources {
 		private final boolean playback;
 		boolean recording;
 		float amplitude;
-		// Samples appended, those of the texture where one was made.
+		// Samples appended by the frame, and its copy of the newest, once a
+		// texture is made of them: more may come while it is drawn.
 		private long total;
+		@Nullable
+		private float[] samples;
 		private final float[] sample = new float[1];
 		@Nullable
 		private MicInputListener listener;
@@ -436,6 +439,9 @@ final class SystemSources {
 					playback ? host.playback() : host.microphone());
 			this.listener = listener;
 			sources.listening(listener);
+			if (host.feeds(listener)) {
+				return;
+			}
 			if (!listener.register() && !(playback
 					? host.onPlaybackPermissionNeeded(sources::allowed,
 							() -> denied = true)
@@ -517,8 +523,12 @@ final class SystemSources {
 			if (listener == null) {
 				Arrays.fill(left, 0f);
 			} else {
-				taken = listener.ring().newest(left);
-				total = taken;
+				if (samples == null) {
+					samples = new float[left.length];
+					total = listener.ring().newest(samples);
+				}
+				System.arraycopy(samples, 0, left, 0, left.length);
+				taken = total;
 			}
 			System.arraycopy(left, 0, right, 0, left.length);
 			return taken;
@@ -547,7 +557,8 @@ final class SystemSources {
 			}
 			recording = listener != null && listener.isRecording();
 			if (listener != null) {
-				total = listener.ring().written();
+				total = samples != null ? listener.ring().newest(samples)
+						: listener.ring().written();
 			}
 			if (recording) {
 				listener.sample.read(sample);

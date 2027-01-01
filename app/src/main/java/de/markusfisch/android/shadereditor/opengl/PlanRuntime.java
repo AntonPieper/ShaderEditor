@@ -113,6 +113,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// its fps= says.
 	@NonNull
 	private final PassClock[] clocks;
+	// As they were before the frame drawn last, and whether that goes
+	// (drawAgain()).
+	private final PassClock[] clocksBefore;
+	private boolean goesBack;
 	// By pass: how many turns its loop makes, null where that is fixed, and
 	// each once.
 	@NonNull
@@ -269,6 +273,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 								? targets[pass].completed(location)
 								: targets[pass].drawn(location);
 		clocks = new PassClock[passes.size()];
+		clocksBefore = new PassClock[passes.size()];
 		counts = new TurnCount[passes.size()];
 		goesOn = new boolean[passes.size()];
 		for (int i = 0; i < clocks.length; ++i) {
@@ -2408,6 +2413,52 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if (targets[pass] != null) {
 				targets[pass].swap();
 			}
+		}
+	}
+
+	// Whether what it draws is made of nothing but the frame's numbers and
+	// its past: not of pages from the storage, nor of turns that the GPU
+	// tells some frames late, nor of tiles, which a state has all drawn.
+	boolean canDrawAgain() {
+		return window == null && turnCounts.isEmpty() &&
+				Arrays.equals(masks, new Object[masks.length]);
+	}
+
+	// GL thread, before the first frame of a play: that draws each pass, but
+	// for one with a past that fps= holds, and says what it read.
+	void beginPlay() {
+		if (rest != null) {
+			rest.wake();
+		}
+		for (int pass : schedule.frame) {
+			if (clocks[pass] != null && !schedule.carries(pass)) {
+				clocks[pass].dueNow();
+			}
+		}
+	}
+
+	// GL thread, before a frame of a film of what was played. Where stays is
+	// false the next one is drawn in its place, from the same past.
+	void drawAgain(boolean stays) {
+		if (goesBack) {
+			for (int pass : schedule.frame) {
+				if (!held[pass]) {
+					targets[pass].swap();
+					targets[pass].again();
+				}
+			}
+		}
+		for (int pass : schedule.frame) {
+			if (clocks[pass] != null && goesBack) {
+				clocks[pass] = clocksBefore[pass];
+			}
+			clocksBefore[pass] = clocks[pass] != null ? clocks[pass].copy()
+					: null;
+		}
+		goesBack = !stays;
+		if (rest != null) {
+			// What it knows is of the picture that went.
+			rest.wake();
 		}
 	}
 

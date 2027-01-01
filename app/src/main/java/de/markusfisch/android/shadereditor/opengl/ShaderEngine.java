@@ -23,6 +23,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.hardware.AbstractListener;
+import de.markusfisch.android.shadereditor.hardware.InputLog;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -317,6 +319,8 @@ public final class ShaderEngine {
 	private final UniformSources sources;
 	private final EngineHost host;
 	private final EngineSound sound;
+	@Nullable
+	private LivePicture.Again again;
 	private final Builder builder;
 	// GL thread: the build whose programs are being made, one at a time.
 	@Nullable
@@ -570,6 +574,7 @@ public final class ShaderEngine {
 		timer = new PassTimer(device);
 		look = new KeepLook(device);
 		sources = new UniformSources(host);
+		sources.ears = inputs.ears;
 		sources.setOnChange(this::changed);
 		sources.onPicture = this::requestRender;
 		sound = new EngineSound(host, inputs, SoundContext.Egl::new,
@@ -747,6 +752,12 @@ public final class ShaderEngine {
 	 */
 	@Nullable
 	public Consumer<ShaderEngine> again() {
+		return again(null);
+	}
+
+	// From state on, if that is not null.
+	@Nullable
+	private Consumer<ShaderEngine> again(@Nullable ShaderState state) {
 		var offer = shaders.drew();
 		if (offer == null) {
 			return null;
@@ -756,14 +767,68 @@ public final class ShaderEngine {
 		Object picture = keep == null ? new Object()
 				: (Keep.Holder) () -> keep;
 		var same = new Offer(offer.shader().unheard(), picture, 0,
-				offer.reporting(), picture, new Object());
+				offer.reporting(), picture,
+				state != null ? state.world : new Object());
 		float speed = this.speed;
 		var tried = sources.triedNext;
 		return other -> {
 			other.setSpeed(speed);
 			other.tryOut(tried);
+			if (state != null) {
+				other.kept = state.again();
+				other.sound.beginAt(state.sample);
+			}
 			other.shaders.offer(same, null);
 		};
+	}
+
+	/**
+	 * GL thread. Writes down what the shader is, then draws a frame, and from
+	 * that on each and what comes in, for at most nanos, until stopPlaying().
+	 * Null where it cannot be drawn again: nothing plays, it reads the camera,
+	 * has world=, count= or where=, or its past cannot be copied.
+	 */
+	@Nullable
+	public Played play(long nanos) {
+		var build = shaders.current();
+		if (paused || hidden || build == null || build.needsFrame() ||
+				!build.canDrawAgain() ||
+				sources.get(CameraSource.KEY) != null) {
+			return null;
+		}
+		var played = new Played(host, nanos);
+		build.beginPlay();
+		try {
+			var pasts = build.capturePasts(false);
+			if (pasts == null) {
+				return null;
+			}
+			played.shader = again(state(build, pasts));
+		} catch (OutOfMemoryError e) {
+			// There is no room for them.
+			return null;
+		}
+		inputs.writeDown(played);
+		sources.writeDown(played.log);
+		writeDown(played.log);
+		drawFrame();
+		if (!played.again(1).isEmpty()) {
+			return played;
+		}
+		stopPlaying();
+		return null;
+	}
+
+	/** Any thread. Nothing is written down any more. */
+	public void stopPlaying() {
+		inputs.writeDown(null);
+		writeDown(null);
+	}
+
+	private void writeDown(@Nullable InputLog log) {
+		for (var ear : sources.ears) {
+			ear.writeDown(log);
+		}
 	}
 
 	// GL thread, before another state of keep is gone to, or one is copied:
@@ -844,17 +909,24 @@ public final class ShaderEngine {
 			return null;
 		}
 		var pasts = build.capturePasts(paused);
-		var offer = revision.shader();
 		// Paused, also the clock of a picture that is drawn again.
 		if (pasts == null || pasts.isEmpty() && !paused) {
 			return null;
 		}
+		var state = state(build, pasts);
+		state.ofCamera = ofCamera();
+		state.drawnIn(build.keep(), build.stateTurn());
+		return state;
+	}
+
+	@NonNull
+	private ShaderState state(@NonNull PlanRuntime build,
+			@NonNull List<ShaderState.Past> pasts) {
+		var offer = shaders.currentRevision().shader();
 		var state = new ShaderState(offer.world(),
 				offer.shader().unheard(), pasts, build.copyClocks(),
 				inputs.keep(), sound.position());
 		state.window = build.keepWindow();
-		state.ofCamera = ofCamera();
-		state.drawnIn(build.keep(), build.stateTurn());
 		return state;
 	}
 
@@ -1329,6 +1401,12 @@ public final class ShaderEngine {
 		}
 	}
 
+	// GL thread. What drawExactly() draws from now on, for an engine that
+	// again() set up with what was played.
+	void setAgain(@NonNull LivePicture.Again again) {
+		this.again = again;
+	}
+
 	// GL thread, for a host whose clock waits for the picture: draws the
 	// frame once its sound is made, and waits for the GPU, so that what comes
 	// back from it comes with the same frame every time. False where nothing
@@ -1617,10 +1695,27 @@ public final class ShaderEngine {
 			watch(build, now, pauseChanged);
 			return;
 		}
-		var frame = inputs.capture(draw, now, fTimeMax);
-		frame.soundPosition = sound.heard(draw, soundSeconds(frame));
+		var film = this.again;
+		var frame = film != null ? inputs.again(film)
+				: inputs.capture(draw, now, fTimeMax);
+		int heard = sound.heard(draw, soundSeconds(frame));
+		frame.soundPosition = film != null ? frame.soundPosition : heard;
+		var played = inputs.played();
 		// Once for every program the frame draws.
-		sources.update(now);
+		synchronized (played != null ? played.log : sources) {
+			sources.update(now);
+			for (var ear : played != null ? sources.ears
+					: List.<AbstractListener>of()) {
+				played.log.seen(ear, now);
+			}
+		}
+		builtins.again = film;
+		var live = builtins.live = played == null ? null : played.picture(
+				frame, now, draw == Playback.Draw.FRAME && frame.frame > 0 &&
+						swap == Playback.Swap.NONE);
+		if (film != null) {
+			build.drawAgain(!film.isBetween());
+		}
 		// Not where something was asked for until here, which this frame may
 		// have; nor is the next, which may have it first.
 		build.drawSame(this.asks.get() == asksSeen && now < sameUntil);
@@ -1643,6 +1738,9 @@ public final class ShaderEngine {
 		}
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
+		if (live != null) {
+			played.add(live);
+		}
 		build.showLook(inputs.getSurfaceWidth(), inputs.getSurfaceHeight(),
 				lookView);
 		// The touch of this very frame, or one posted since, may have

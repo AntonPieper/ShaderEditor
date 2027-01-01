@@ -39,23 +39,23 @@ public final class ExactFilm {
 	 * problem. Null where the device has no encoder for it.
 	 *
 	 * @param host   of the view that shows the shader
+	 * @param run    that draws it
+	 * @param all    how many pictures it has
 	 * @param rate   of its sound, 0 for none
 	 * @param shader see ShaderEngine.again()
 	 */
 	@Nullable
 	public static ExactRun start(@NonNull EngineHost host,
-			@NonNull String name, @NonNull Shot shot, int width, int height,
-			int rate, @NonNull Consumer<ShaderEngine> shader,
+			@NonNull String name, @NonNull ExactRun run, int all, int width,
+			int height, int rate, @NonNull Consumer<ShaderEngine> shader,
 			@NonNull Listener listener) {
-		var run = new ExactRun(host, shot.start, shot.fps, shot.day);
-		var film = Film.of(width, height, rate, shot.fps,
-				shot.seconds * 1000000000L, host.context(), name, run::end,
+		var film = Film.of(width, height, rate, run.fps(),
+				run.lasts(all), host.context(), name, run::end,
 				listener);
 		if (film == null) {
 			return null;
 		}
 		var main = new Handler(Looper.getMainLooper());
-		int all = shot.seconds * shot.fps;
 		film.open(() -> new Thread(() -> {
 			ExactRun.End end;
 			try {

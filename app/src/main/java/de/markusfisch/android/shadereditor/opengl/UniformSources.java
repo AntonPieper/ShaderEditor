@@ -8,8 +8,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import de.markusfisch.android.shadereditor.hardware.AbstractListener;
+import de.markusfisch.android.shadereditor.hardware.InputLog;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -59,6 +61,9 @@ final class UniformSources {
 	volatile Tried tried = Tried.NONE;
 	@NonNull
 	volatile Tried triedNext = Tried.NONE;
+	// All that listen now, here and in the other sources of an engine.
+	@NonNull
+	List<AbstractListener> ears = new CopyOnWriteArrayList<>();
 	// The host is out of sight: all that Android asks for readings rests.
 	boolean hidden;
 	// A camera has its first picture or failed: a frame shows it.
@@ -177,6 +182,7 @@ final class UniformSources {
 	// with the host.
 	void motion(@NonNull AbstractListener listener) {
 		motion.add(listener);
+		ears.add(listener);
 	}
 
 	// A sensor of a list that reports all the time.
@@ -204,6 +210,7 @@ final class UniformSources {
 	// The microphone's listener, which Android shows the person.
 	void listening(@NonNull AbstractListener listener) {
 		listening.add(listener);
+		ears.add(listener);
 		if (stands || paused) {
 			listener.unregister();
 		}
@@ -216,8 +223,19 @@ final class UniformSources {
 		allowed = true;
 	}
 
+	// GL thread. All that listen here, before another that hears the same:
+	// one alone is written down, and a sound may end before the picture.
+	void writeDown(@NonNull InputLog log) {
+		for (var some : List.of(motion, listening, readings)) {
+			for (var listener : some) {
+				listener.writeDown(log);
+			}
+		}
+	}
+
 	void reading(@NonNull AbstractListener listener) {
 		readings.add(listener);
+		ears.add(listener);
 	}
 
 	// While the GL thread is paused. Out of sight, no sensor, microphone or
@@ -411,6 +429,9 @@ final class UniformSources {
 			running.get(i).stop();
 		}
 		running.clear();
+		ears.removeAll(motion);
+		ears.removeAll(listening);
+		ears.removeAll(readings);
 		motion.clear();
 		moving = false;
 		listening.clear();
