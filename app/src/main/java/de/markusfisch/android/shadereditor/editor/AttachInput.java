@@ -38,6 +38,9 @@ public final class AttachInput {
 	private static final Pattern FRAME_AND_SAMPLING = Pattern.compile(
 			"\\s(?:frame|filter|min|mag|mipmap|wrap)=\\S*");
 
+	private static final Pattern EXACT = Pattern.compile(
+			"\n(uniform highp u?sampler2D )");
+
 	/** Replace start to end by text; declaration is where it then starts. */
 	public record Edit(int start, int end, String text, int declaration) {
 	}
@@ -79,7 +82,7 @@ public final class AttachInput {
 		}
 		Matcher old = annotation(text, m -> sampler.equals(m.group(4)));
 		if (old != null) {
-			return rename(text, replace(text, old, spot, lines[0],
+			return rename(text, replace(text, old, spot, statement,
 							sampling),
 					sampler, old.group(2), lines[0]);
 		}
@@ -104,7 +107,8 @@ public final class AttachInput {
 			out.append(lines[i]).append(lineEnd).append(indent);
 		}
 		int declaration = spot.start() + out.length();
-		out.append(names.size() == 1
+		String exact = exact(statement);
+		out.append(exact != null ? exact + sampler + ";" : names.size() == 1
 				? text.substring(spot.start(), spot.end())
 				: declare(spot, List.of(sampler)));
 		if (after != null) {
@@ -208,7 +212,9 @@ public final class AttachInput {
 	// how it is read where that differs: what else the line says stays as
 	// written.
 	private static Edit replace(String text, Matcher old, Spot spot,
-			String directive, boolean sampling) {
+			String statement, boolean sampling) {
+		String directive = statement.substring(0, statement.indexOf('\n'));
+		String exact = exact(statement);
 		Matcher path = Pattern.compile("\"[^\"\n]*\"").matcher(directive);
 		if (!path.find()) {
 			return null;
@@ -217,7 +223,8 @@ public final class AttachInput {
 		int options = old.start(3);
 		int end = options + old.group(3).stripTrailing().length();
 		String now = directive.substring(path.end());
-		Pattern taken = sampling && !sampling(old.group(3))
+		// What a line without options means differs for exact numbers.
+		Pattern taken = exact != null || sampling && !sampling(old.group(3))
 				.equals(sampling(now)) ? FRAME_AND_SAMPLING : FRAME;
 		StringBuilder line = new StringBuilder(path.group());
 		int from = options;
@@ -229,8 +236,14 @@ public final class AttachInput {
 		for (Matcher has = taken.matcher(now); has.find(); ) {
 			line.append(has.group());
 		}
-		return new Edit(old.start(2), end, line.toString(),
-				spot.start() + line.length() - (end - old.start(2)));
+		int declaration = spot.start() + line.length() -
+				(end - old.start(2));
+		if (exact != null) {
+			line.append(text, end, spot.start()).append(exact)
+					.append(old.group(4)).append(';');
+			end = spot.end();
+		}
+		return new Edit(old.start(2), end, line.toString(), declaration);
 	}
 
 	// The sampler takes the name the app gives to the new file where
@@ -277,6 +290,13 @@ public final class AttachInput {
 		}
 		return new Edit(head, text.length() - tail,
 				all.substring(head, all.length() - tail), at);
+	}
+
+	// How a statement of exact numbers declares its sampler, up to the
+	// name; null for any other, where the declaration stays as written.
+	private static String exact(String statement) {
+		Matcher found = EXACT.matcher(statement);
+		return found.find() ? found.group(1) : null;
 	}
 
 	private static String declare(Spot spot, List<String> names) {

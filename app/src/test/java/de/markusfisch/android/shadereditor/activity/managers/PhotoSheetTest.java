@@ -106,6 +106,175 @@ public class PhotoSheetTest extends DrawerOnScreen {
 	}
 
 	@Test
+	public void exactNumbersComeInWithoutACropOrASize() throws Exception {
+		byte[] file = de.markusfisch.android.shadereditor.opengl.ExrFileTest
+				.library().get("zip-uint-R");
+		open(SHADER, 4096);
+		pick(TEXTURES, "ids.exr", file);
+		shows(R.id.photo_info, "21 × 37 · OpenEXR");
+		shows(R.id.photo_name, "ids");
+		for (int id : new int[]{R.id.photo_crop, R.id.photo_kind,
+				R.id.photo_size_layout, R.id.photo_note}) {
+			assertEquals(View.GONE, find(id).getVisibility());
+		}
+		draw("exact");
+		addExact();
+		assertEquals("#pragma se input \"textures/ids.exr\"\n" +
+				"uniform highp usampler2D ids;\n" + SHADER, text());
+		org.junit.Assert.assertArrayEquals(file, java.nio.file.Files
+				.readAllBytes(new File(library, "textures/ids.exr").toPath()));
+		assertNothingCached();
+	}
+
+	// Android cannot choose such a file among the pictures.
+	@Test
+	public void theChooserOpensAllFilesForOpenExrButNotForACubemap()
+			throws Exception {
+		open(SHADER, 4096);
+		page = screens.build(AddUniformActivity.class, request.intent)
+				.setup();
+		for (boolean around : new boolean[]{false, true}) {
+			page.get().startPickPhoto(around);
+			Intent chooser = Shadows.shadowOf(page.get())
+					.getNextStartedActivityForResult().intent;
+			assertEquals("image/*", chooser.<Intent>getParcelableExtra(
+					Intent.EXTRA_INTENT).getType());
+			var more = chooser.getParcelableArrayExtra(
+					Intent.EXTRA_INITIAL_INTENTS);
+			if (around) {
+				assertNull(more);
+				continue;
+			}
+			assertEquals(1, more.length);
+			var exact = (android.content.pm.LabeledIntent) more[0];
+			assertEquals(Intent.ACTION_OPEN_DOCUMENT, exact.getAction());
+			assertEquals("*/*", exact.getType());
+			assertEquals("OpenEXR", screen.getString(
+					exact.getLabelResource()));
+			// None here that could be named: the chooser looks itself.
+			assertNull(exact.getComponent());
+		}
+	}
+
+	// Else the chooser of Android 6 leaves the entry out.
+	@Test
+	public void theEntryForOpenExrNamesTheAppThatOpensIt() throws Exception {
+		open(SHADER, 4096);
+		page = screens.build(AddUniformActivity.class, request.intent)
+				.setup();
+		var files = new android.content.ComponentName("files", "files.Open");
+		var packages = Shadows.shadowOf(page.get().getPackageManager());
+		packages.addActivityIfNotPresent(files);
+		var filter = new android.content.IntentFilter(
+				Intent.ACTION_OPEN_DOCUMENT);
+		filter.addCategory(Intent.CATEGORY_DEFAULT);
+		filter.addCategory(Intent.CATEGORY_OPENABLE);
+		filter.addDataType("*/*");
+		packages.addIntentFilterForActivity(files, filter);
+		page.get().startPickPhoto(false);
+		var exact = (Intent) Shadows.shadowOf(page.get())
+				.getNextStartedActivityForResult().intent
+				.getParcelableArrayExtra(Intent.EXTRA_INITIAL_INTENTS)[0];
+		assertEquals(files, exact.getComponent());
+		assertEquals("*/*", exact.getType());
+	}
+
+	// Without highp GLSL may round what it reads.
+	@Test
+	public void floatsAreDeclaredHighp() throws Exception {
+		open(SHADER, 4096);
+		pick(TEXTURES, "lut.exr", exact("zip-float-R"));
+		addExact();
+		assertEquals("#pragma se input \"textures/lut.exr\"\n" +
+				"uniform highp sampler2D lut;\n" + SHADER, text());
+	}
+
+	@Test
+	public void inPlaceOfAPngTheLineFitsTheExactFile() throws Exception {
+		assertInPlace("", "zip-uint-R", "", "usampler2D");
+		assertInPlace(" filter=linear", "zip-uint-R", "", "usampler2D");
+	}
+
+	@Test
+	public void inPlaceOfASoftPngTheFilterGoes() throws Exception {
+		assertInPlace(" filter=linear", "zip-float-R", "", "sampler2D");
+		assertInPlace(" mipmap=linear", "zip-float-R", "", "sampler2D");
+	}
+
+	@Test
+	public void inPlaceOfAPngItsEdgesStay() throws Exception {
+		assertInPlace(" wrap=repeat", "zip-half-R", " wrap=repeat",
+				"sampler2D");
+	}
+
+	@Test
+	public void inPlaceOfAPngHalfFloatsAreReadSoftWhereChosen()
+			throws Exception {
+		start("");
+		pick(0, "lut.exr", exact("zip-half-R"));
+		find(R.id.photo_sampling).performClick();
+		View sampling = child("sampling");
+		for (int id : new int[]{R.id.sampling_mag, R.id.sampling_min}) {
+			((AutoCompleteTextView) sampling.findViewById(id))
+					.getOnItemClickListener().onItemClick(null, null, 0, 0);
+		}
+		sampling.findViewById(R.id.sampling_done).performClick();
+		idle();
+		addExact();
+		assertTrue(text(), text().startsWith("#pragma se input " +
+				"\"textures/lut.exr\" filter=linear\n" +
+				"uniform highp sampler2D "));
+	}
+
+	private void start(String options) throws Exception {
+		open("#pragma se input \"a.png\"" + options +
+				"\nuniform sampler2D mine;\n" + SHADER, 4096);
+		replace("mine");
+	}
+
+	private void assertInPlace(String was, String file, String options,
+			String type) throws Exception {
+		start(was);
+		pick(0, "lut.exr", exact(file));
+		addExact();
+		assertTrue(was + " " + file + ": " + text(), text().matches(
+				"(?s)#pragma se input \"textures/lut\\.exr\"" + options +
+						"\nuniform highp " + type + " \\w+;\n.*"));
+	}
+
+	@Test
+	public void whatCannotBeReadCannotBeAdded() throws Exception {
+		byte[] good = exact("zip-half-RGBA");
+		open(SHADER, 4096);
+		pick(TEXTURES, "lut.exr", java.util.Arrays.copyOf(good,
+				good.length - 9));
+		shows(R.id.photo_note, "lut is not a whole OpenEXR file: it is " +
+				"cut off or damaged");
+		assertFalse(find(R.id.photo_add).isEnabled());
+	}
+
+	@Test
+	public void exactNumbersLargerThanTheGpuTakesAreNotAdded()
+			throws Exception {
+		open(SHADER, 16);
+		pick(TEXTURES, "lut.exr", exact("zip-half-RGBA"));
+		shows(R.id.photo_note, "lut is 21x37, larger than 16, the largest " +
+				"texture this device supports");
+		assertFalse(find(R.id.photo_add).isEnabled());
+	}
+
+	private static byte[] exact(String name) throws IOException {
+		return de.markusfisch.android.shadereditor.opengl.ExrFileTest
+				.library().get(name);
+	}
+
+	// Once its numbers were read.
+	private void addExact() {
+		Screens.until("read", () -> find(R.id.photo_add).isEnabled());
+		add();
+	}
+
+	@Test
 	public void aNameThatSaysNothingIsPhotoAndNumbered() throws Exception {
 		open("uniform float photo;\n" + SHADER, 4096);
 		pick(TEXTURES, "IMG_20261231_141500.jpg",

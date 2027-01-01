@@ -28,6 +28,9 @@ public class FileKindTest {
 		assertEquals(FileKind.PICTURE, FileKind.of(JPEG));
 		assertEquals("PNG", FileKind.picture(PNG));
 		assertEquals("JPEG", FileKind.picture(JPEG));
+		assertEquals("OpenEXR", FileKind.picture(new byte[]{0x76, 0x2f,
+				0x31, 0x01, 2, 0, 0, 0}));
+		assertEquals(FileKind.PICTURE, FileKind.hint("lut.exr", null));
 		assertEquals(FileKind.TEXT, FileKind.of(bytes("void main() {}")));
 		assertEquals(FileKind.TEXT, FileKind.of(new byte[0]));
 		assertEquals(FileKind.TEXT, FileKind.of(bytes("\u00e9 \ud83d\ude00")));

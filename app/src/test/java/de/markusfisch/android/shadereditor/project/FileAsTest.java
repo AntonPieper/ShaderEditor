@@ -181,7 +181,7 @@ public class FileAsTest {
 
 	@Test
 	public void aTextMustBeUtf8AndThere() {
-		assertEquals(List.of("a.txt is neither a picture (PNG, JPEG) nor text"),
+		assertEquals(List.of("a.txt is neither a picture (PNG, JPEG, OpenEXR) nor text"),
 				errors(new MemoryProjectFiles()
 						.put("main.frag", text("a.txt", ""))
 						.put("a.txt", new byte[]{'a', (byte) 0xff})));

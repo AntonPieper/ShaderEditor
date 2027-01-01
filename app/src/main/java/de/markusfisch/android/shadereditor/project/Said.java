@@ -548,12 +548,15 @@ public record Said(Kind kind, List<Object> values) {
 		WHY_NO_HALF_FILTER(", which needs " +
 				"OES_texture_half_float_linear; this " +
 				"device does not have it"),
-		WHY_FLOAT(", which a 32-bit float target does not allow"),
+		WHY_FLOAT(", which 32-bit floats do not allow"),
 		WHY_WHOLE(", which whole numbers do not allow"),
 		WHOLE_TARGET("%1$s, which draws whole numbers"),
 		FORMAT_TARGET("%1$s, a target in format=%2$s"),
 		WHOLE_START("An output of whole numbers starts as one of whole " +
-				"numbers too: initial= names a pass that draws them"),
+				"numbers too: initial= names a pass that draws them, or an " +
+				"OpenEXR file that holds them"),
+		FLOATS_START("%1$s holds whole numbers, and only an output of whole " +
+				"numbers starts as those"),
 		STRETCH_VEC4("initial= stretches %1$s, linearly%2$s, start from a " +
 				"pass that writes a vec4"),
 		STRETCH_RGBA8("initial= stretches %1$s, linearly%2$s, start from a " +
@@ -586,6 +589,8 @@ public record Said(Kind kind, List<Object> values) {
 		MIPMAP_HALF("OpenGL ES 2.0 makes mipmaps of format=%1$s only where " +
 				"half floats filter (OES_texture_half_float_linear), " +
 				"which this device does not"),
+		MIPMAP_NOT_DRAWN("OpenGL ES makes mipmaps of format=%1$s only where " +
+				"the device draws into it, which this one does not"),
 		MIPMAP_NPOT("OpenGL ES 2.0 makes mipmaps only of a size that is a " +
 				"power of two, and the target is %1$s"),
 		NO_MIPMAPS_INPUT("%1$s reads %2$s with min=%3$s instead of " +
@@ -692,7 +697,22 @@ public record Said(Kind kind, List<Object> values) {
 				"apps that play or record, and try again"),
 		DECODE_NO_MEMORY("Cannot decode %1$s, it does not fit into memory"),
 		DECODE_FAILED_SAYS("Cannot decode %1$s: %2$s"),
-		NOT_AN_IMAGE("Cannot decode %1$s, it is not a PNG or JPEG image"),
+		NOT_AN_IMAGE("Cannot decode %1$s, it is not a PNG, JPEG or OpenEXR " +
+				"image"),
+		EXR_BROKEN("%1$s is not a whole OpenEXR file: it is cut off or " +
+				"damaged"),
+		// The kind in OpenEXR's own word, such as tiled or PIZ.
+		EXR_KIND("%1$s is an OpenEXR file of a kind that is not read (%2$s); " +
+				"save it as one part in scan lines, with ZIP or no " +
+				"compression"),
+		EXR_CHANNELS("%1$s has the channels %2$s; save it with R, RG, RGB, " +
+				"RGBA or a single one, all of one type and of full size"),
+		EXR_TOO_LARGE("%1$s takes %2$s MB as a texture, more than the limit " +
+				"of %3$s MB"),
+		EXR_ES3("%1$s is an OpenEXR file, whose numbers need OpenGL ES 3.0, " +
+				"and this device only has OpenGL ES 2.0"),
+		EXR_CUBE("%1$s is an OpenEXR file, which is not read as a cubemap; " +
+				"read it as %2$s"),
 		TOO_MANY_PIXELS("%1$s has %2$s pixels, more than the limit of %3$s"),
 		DECODE_FAILED("Cannot decode %1$s"),
 		TOO_LARGE_TO_RUN("too large to run on this device"),
@@ -1085,7 +1105,8 @@ public record Said(Kind kind, List<Object> values) {
 		IS_MODEL("%1$s is a model, which this version does not use yet; " +
 				"it cannot be an input"),
 		WITHOUT_QUOTES("%1$s (the %2$s is read without quotes)"),
-		NEITHER("%1$s is neither a picture (PNG, JPEG) nor text"),
+		NEITHER("%1$s is neither a picture (PNG, JPEG, OpenEXR) nor " +
+				"text"),
 		TOY_INPUT("%1$s is Shadertoy's form; open it to convert it"),
 		NO_ENTRY_INPUT("%1$s defines no %2$s, so it cannot be an input; " +
 				"include " +
@@ -1098,6 +1119,7 @@ public record Said(Kind kind, List<Object> values) {
 		PICTURE_NOT_WHOLE("%1$s is a picture and holds no whole numbers, " +
 				"read it " +
 				"as %2$s"),
+		PICTURE_WHOLE("%1$s holds whole numbers, read it as %2$s"),
 		FRAME_ONLY_PASS("frame= applies only to a pass, %1$s is a picture; " +
 				"remove it"),
 		OUTPUT_ONLY_PASS_PICTURE("output= applies only to a pass, %1$s is a " +

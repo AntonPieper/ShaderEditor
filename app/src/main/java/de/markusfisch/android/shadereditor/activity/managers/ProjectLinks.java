@@ -36,6 +36,7 @@ import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.fragment.WordDocs;
 import de.markusfisch.android.shadereditor.graphics.PictureSize;
+import de.markusfisch.android.shadereditor.graphics.ProjectPicture;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -1015,7 +1016,7 @@ final class ProjectLinks implements FileLinks {
 		byte[] bytes = content.bytes();
 		BitmapFactory.Options options = new BitmapFactory.Options();
 		options.inJustDecodeBounds = true;
-		BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+		ProjectPicture.decode(bytes, options);
 		int sample = 1;
 		while (Math.min(options.outWidth, options.outHeight) / sample / 2 >=
 				size) {
@@ -1023,8 +1024,7 @@ final class ProjectLinks implements FileLinks {
 		}
 		options.inJustDecodeBounds = false;
 		options.inSampleSize = sample;
-		return BitmapFactory.decodeByteArray(bytes, 0, bytes.length,
-				options);
+		return ProjectPicture.decode(bytes, options);
 	}
 
 	private static int last(@NonNull List<OpenProject.Event> events) {

@@ -410,4 +410,28 @@ public class AttachInputTest {
 				text.substring(edit.end());
 		assertTrue(done.substring(edit.declaration()).startsWith("uniform"));
 	}
+
+	// A file of exact numbers has a type of its own.
+	@Test
+	public void exactNumbersChangeTheDeclarationToo() {
+		String statement = "#pragma se input \"lut.exr\"\n" +
+				"uniform highp usampler2D x;";
+		for (String[] one : new String[][]{
+				{"#pragma se input \"a.png\" filter=linear\n// c\n" +
+						"uniform sampler2D mine;\n",
+						"#pragma se input \"lut.exr\"\n// c\n" +
+								"uniform highp usampler2D mine;\n"},
+				{"uniform sampler2D a, mine, b;\n",
+						"uniform sampler2D a;\n#pragma se input " +
+								"\"lut.exr\"\nuniform highp usampler2D " +
+								"mine;\nuniform sampler2D b;\n"}}) {
+			AttachInput.Edit edit = AttachInput.edit(one[0], "mine",
+					statement, true);
+			String done = one[0].substring(0, edit.start()) + edit.text() +
+					one[0].substring(edit.end());
+			assertEquals(one[1], done);
+			assertTrue(done.substring(edit.declaration()).startsWith(
+					"uniform highp usampler2D mine;"));
+		}
+	}
 }
