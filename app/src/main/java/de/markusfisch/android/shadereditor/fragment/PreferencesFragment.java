@@ -221,6 +221,7 @@ public class PreferencesFragment
 		wireFirstSteps();
 		ScreensaverRows.wire(this);
 		LibraryChoice.wire(this);
+		WeatherRows.wire(this);
 		if (state == null &&
 				getActivity() instanceof ScreensaverSettingsActivity) {
 			scrollToPreference("screensaver");

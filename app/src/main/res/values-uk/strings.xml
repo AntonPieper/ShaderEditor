@@ -221,6 +221,18 @@
 	<string name="weather_visibility">Видимість у метрах; менше 1000 — туман</string>
 	<string name="weather_thunder">1 під час грози, інакше 0</string>
 	<string name="location">Місце, для якого погода: x широта, y довгота в градусах, до десятої; z 1, якщо його задано, інакше 0. Його може видати знімок екрана</string>
+	<string name="weather">Погода</string>
+	<string name="weather_for_shaders">Погода для шейдерів</string>
+	<string name="weather_place">Місце</string>
+	<string name="weather_town">Місто</string>
+	<string name="weather_set_place">Задати місце</string>
+	<string name="weather_offer">Цей шейдер показує погоду</string>
+	<string name="weather_no_town">Міста з такою назвою немає</string>
+	<string name="weather_search_failed">Пошук міста не відповідає. Перевірте з’єднання</string>
+	<string name="weather_server">Сервер</string>
+	<string name="weather_server_message">Адреса іншого сервера, на якому працює Open-Meteo. Порожньо — Open-Meteo.com. Міста завжди шукаються там</string>
+	<string name="weather_server_https">Лише https://, без імені, пароля, ? і #</string>
+	<string name="weather_note">Місто, яке ви шукаєте, місце, округлене приблизно до 10 км, і ваша інтернет-адреса передаються службі погоди. Погода: <a href="https://open-meteo.com/">Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</string>
 	<string name="covered">Пікселі зображення, поверх яких щось лежить: ліворуч, знизу, праворуч, зверху</string>
 	<string name="media_volume_level">Рівень гучності медіа від 0,0 до 1,0</string>
 	<string name="microphone_amplitude">Амплітуда вхідного сигналу мікрофона від 0,0 до 1,0</string>
@@ -1964,6 +1976,9 @@
 	<string name="said_write_as_vec4">напишіть так: uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s потребує в наступному рядку uniform vec4, а не \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s — назва вбудованої uniform-змінної, назвіть цю інакше</string>
+	<string name="said_weather_no_place">Місце не задано, тому тут читається сухий, тихий день</string>
+	<string name="said_weather_no_answer">Служба погоди не відповідає, тому тут читається сухий, тихий день</string>
+	<string name="said_weather_old">Немає погоди з %1$s, тому тут читається сухий, тихий день</string>
 	<string name="said_no_sensor">Тут немає датчика %1$s: %2$s дорівнює -1</string>
 	<string name="said_list_sizes">%1$s[%2$s] тут і %1$s[%3$s] у %4$s:%5$s: у шейдера один %1$s, приберіть один з них</string>
 	<string name="said_samples_line">%1$s рядок не потрібен: напишіть uniform highp sampler2D %1$s; рядок з filter= або wrap= лишається</string>

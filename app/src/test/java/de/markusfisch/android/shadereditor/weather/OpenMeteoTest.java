@@ -8,6 +8,7 @@ import org.junit.After;
 import org.junit.Test;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 
 import de.markusfisch.android.shadereditor.community.TestServer;
@@ -49,6 +50,40 @@ public class OpenMeteoTest {
 				.contains("shader"));
 	}
 
+	// Also with a server of one's own, whose program knows no towns.
+	@Test
+	public void aTownIsLookedUpAndNothingElseIsSaid() throws IOException {
+		address = "https://weather.example";
+		server.on("/geocoding-api.open-meteo.com/v1/search?" +
+				"name=S%C3%A3o+P%26&count=10&language=de&format=json",
+				"{\"results\":[{\"name\":\"S\u00e3o Paulo\"," +
+						"\"latitude\":-23.5475,\"longitude\":-46.63611," +
+						"\"country\":\"Brasilien\",\"admin1\":\"SP\"}," +
+						"{\"name\":\"X\",\"latitude\":1.0,\"longitude\":2," +
+						"\"country\":\"Y\"}," +
+						"{\"name\":\"Z\",\"latitude\":1,\"longitude\":2}," +
+						"{\"name\":\"nowhere\"},7]}");
+		assertEquals(List.of(
+				new Town("S\u00e3o Paulo", "SP, Brasilien", -23.5, -46.6),
+				new Town("X", "Y", 1, 2), new Town("Z", "", 1, 2)),
+				service.towns("S\u00e3o P&", "de"));
+		assertEquals("Mozilla/5.0", server.seen().get(0).headers()
+				.getFirst("User-Agent"));
+	}
+
+	@Test
+	public void noTownIsAnEmptyListAndNoAnswerAFailure() throws IOException {
+		String path = "/geocoding-api.open-meteo.com/v1/search?" +
+				"name=qqq&count=10&language=en&format=json";
+		server.on(path, "{\"generationtime_ms\":0.5}");
+		assertEquals(List.of(), service.towns("qqq", "en"));
+		for (String wrong : new String[]{"{\"error\":true}", "<html>", "[]"}) {
+			server.on(path, wrong);
+			assertThrows(wrong, IOException.class,
+					() -> service.towns("qqq", "en"));
+		}
+	}
+
 	@Test
 	public void anotherServerIsAskedBelowItsAddress() throws IOException {
 		address = "https://weather.example/open-meteo";
@@ -71,5 +106,23 @@ public class OpenMeteoTest {
 			assertThrows(IOException.class, () -> service.forecast(TOWN));
 		}
 		assertEquals(0, server.seen().size());
+	}
+
+	// Two of the ten that Open-Meteo gave for it on 1 Jan. 2027.
+	@Test
+	public void twoOfOneNameInOneRegionAreToldApart() throws IOException {
+		String one = "{\"name\":\"Neustadt\",\"country\":\"Deutschland\"," +
+				"\"admin1\":\"Niedersachsen\",";
+		server.on("/geocoding-api.open-meteo.com/v1/search?" +
+				"name=Neustadt&count=10&language=de&format=json",
+				"{\"results\":[" + one + "\"admin3\":\"Landkreis Wesermarsch\"," +
+				"\"latitude\":53.3465,\"longitude\":8.35784}," + one +
+				"\"admin3\":\"Landkreis Diepholz\"," +
+				"\"latitude\":52.56185,\"longitude\":8.59406}]}");
+		var towns = service.towns("Neustadt", "de");
+		assertEquals("Landkreis Wesermarsch, Niedersachsen, Deutschland",
+				towns.get(0).region());
+		assertEquals("Landkreis Diepholz, Niedersachsen, Deutschland",
+				towns.get(1).region());
 	}
 }

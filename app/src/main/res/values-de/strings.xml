@@ -220,6 +220,18 @@
 	<string name="weather_visibility">Sichtweite in Metern; unter 1000 ist Nebel</string>
 	<string name="weather_thunder">1 bei Gewitter, sonst 0</string>
 	<string name="location">Der Ort des Wetters: x Breite, y Länge in Grad, auf ein Zehntel; z 1, wenn einer gesetzt ist, sonst 0. Ein Screenshot kann ihn zeigen</string>
+	<string name="weather">Wetter</string>
+	<string name="weather_for_shaders">Wetter für Shader</string>
+	<string name="weather_place">Ort</string>
+	<string name="weather_town">Stadt</string>
+	<string name="weather_set_place">Ort festlegen</string>
+	<string name="weather_offer">Dieser Shader zeigt das Wetter</string>
+	<string name="weather_no_town">Keine Stadt mit diesem Namen</string>
+	<string name="weather_search_failed">Die Ortssuche antwortet nicht. Prüfe die Verbindung</string>
+	<string name="weather_server">Server</string>
+	<string name="weather_server_message">Die Adresse eines anderen Servers, auf dem Open-Meteo läuft. Leer für Open-Meteo.com. Städte werden immer dort gesucht</string>
+	<string name="weather_server_https">Nur https://, ohne Namen, Passwort, ? oder #</string>
+	<string name="weather_note">Die gesuchte Stadt, der auf etwa 10 km gerundete Ort und deine Internetadresse gehen an den Wetterdienst. Wetter von <a href="https://open-meteo.com/">Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</string>
 	<string name="covered">Pixel des Bildes, über denen etwas liegt: links, unten, rechts, oben</string>
 	<string name="media_volume_level">Medienlautstärke von 0.0 bis 1.0</string>
 	<string name="microphone_amplitude">Pegel am Mikrofon von 0.0 bis 1.0</string>
@@ -1886,6 +1898,9 @@
 	<string name="said_write_as_vec4">schreibe es so: uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s braucht in der nächsten Zeile ein uniform vec4, nicht \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s ist der Name eines eingebauten Uniforms, gib diesem einen anderen Namen</string>
+	<string name="said_weather_no_place">Es ist kein Ort festgelegt, daher liest dies einen trockenen, ruhigen Tag</string>
+	<string name="said_weather_no_answer">Der Wetterdienst antwortet nicht, daher liest dies einen trockenen, ruhigen Tag</string>
+	<string name="said_weather_old">Kein Wetter seit %1$s, daher liest dies einen trockenen, ruhigen Tag</string>
 	<string name="said_no_sensor">Hier gibt es keinen Sensor %1$s: %2$s ist -1</string>
 	<string name="said_list_sizes">%1$s[%2$s] hier und %1$s[%3$s] in %4$s:%5$s: ein Shader hat ein %1$s, entferne eines davon</string>
 	<string name="said_samples_line">%1$s braucht keine Zeile: schreibe uniform highp sampler2D %1$s; eine Zeile mit filter= oder wrap= bleibt</string>

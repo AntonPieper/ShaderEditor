@@ -213,6 +213,18 @@
 	<string name="weather_visibility">能见度，单位米；低于 1000 为雾</string>
 	<string name="weather_thunder">雷暴时为 1，否则为 0</string>
 	<string name="location">天气所属的地点：x 纬度，y 经度，单位为度，精确到十分之一；已设置时 z 为 1，否则为 0。截图可能会显示它</string>
+	<string name="weather">天气</string>
+	<string name="weather_for_shaders">着色器的天气</string>
+	<string name="weather_place">地点</string>
+	<string name="weather_town">城市</string>
+	<string name="weather_set_place">设置地点</string>
+	<string name="weather_offer">这个着色器会显示天气</string>
+	<string name="weather_no_town">没有这个名称的城市</string>
+	<string name="weather_search_failed">城市搜索没有响应。请检查网络连接</string>
+	<string name="weather_server">服务器</string>
+	<string name="weather_server_message">另一台运行 Open-Meteo 的服务器的地址。留空则使用 Open-Meteo.com。城市始终在那里查找</string>
+	<string name="weather_server_https">只能是 https://，不含用户名、密码、? 或 #</string>
+	<string name="weather_note">你搜索的城市、精确到约 10 公里的地点以及你的互联网地址会发送给天气服务。天气数据来自 <a href="https://open-meteo.com/">Open-Meteo.com</a>，<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</string>
 	<string name="covered">画面中被遮挡的像素：左、下、右、上</string>
 	<string name="media_volume_level">媒体音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麦克风输入振幅 (0.0 到 1.0)</string>
@@ -1828,6 +1840,9 @@
 	<string name="said_write_as_vec4">请写成：uniform vec4 name[32];</string>
 	<string name="said_asks_vec4">#pragma se input %1$s 的下一行需要 uniform vec4，而不是 \'%2$s\'</string>
 	<string name="said_builtin_name">%1$s 是内置 uniform 的名称，请给它换个名字</string>
+	<string name="said_weather_no_place">未设置地点，因此这里读取的是无雨无风的一天</string>
+	<string name="said_weather_no_answer">天气服务没有响应，因此这里读取的是无雨无风的一天</string>
+	<string name="said_weather_old">自 %1$s 起没有天气数据，因此这里读取的是无雨无风的一天</string>
 	<string name="said_no_sensor">这里没有传感器 %1$s：%2$s 为 -1</string>
 	<string name="said_list_sizes">此处是 %1$s[%2$s]，%4$s:%5$s 处是 %1$s[%3$s]：一个着色器只有一个 %1$s，请删掉其中一个</string>
 	<string name="said_samples_line">%1$s 不需要这一行：写 uniform highp sampler2D %1$s; 即可；带 filter= 或 wrap= 的行保留</string>

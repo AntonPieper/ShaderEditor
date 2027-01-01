@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity;
 
 import static org.junit.Assert.assertEquals;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.Application;
 import android.graphics.Insets;
@@ -69,6 +70,7 @@ import de.markusfisch.android.shadereditor.activity.managers.NavigationDrawer;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderViewManager;
 import de.markusfisch.android.shadereditor.activity.managers.Frame;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.fragment.WeatherSheet;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -323,6 +325,13 @@ public class ScreensFitTest {
 			at.open(PreferencesActivity.class);
 			at.await(() -> at.find(v -> v instanceof RecyclerView &&
 					v.getId() == androidx.preference.R.id.recycler_view));
+		}),
+		WEATHER_PLACE(at -> {
+			Shadows.shadowOf(RuntimeEnvironment.getApplication())
+					.grantPermissions(Manifest.permission.INTERNET);
+			WeatherSheet.show(at.screen.get());
+			at.await(() -> at.find(v -> v.getId() == R.id.weather_town));
+			at.settle();
 		}),
 		// The tuning bar on a number, and with its value being typed.
 		TUNING(at -> {

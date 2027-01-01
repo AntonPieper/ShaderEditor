@@ -209,7 +209,13 @@ final class ActiveBuiltins {
 	private void sayLacking(@NonNull PlanRuntime build) {
 		sources.takeBack(Said.Kind.NO_SENSOR);
 		var passes = build.passes();
+		var weather = sources.get(WeatherSource.KEY);
 		for (int i = 0; i < passes.size(); ++i) {
+			var line = passes.get(i).weatherLine;
+			if (weather != null && line != null && build.draws(i)) {
+				weather.sayAt(line);
+				weather = null;
+			}
 			for (var ask : passes.get(i).asks) {
 				// Of a camera its own source says what is wrong.
 				var sensor = ask.isTouches() || !build.draws(i) ||
