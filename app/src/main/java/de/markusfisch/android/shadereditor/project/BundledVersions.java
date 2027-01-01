@@ -27,7 +27,9 @@ public final class BundledVersions {
 					MIT + "95ebeaf337b4a908 df3bedf0a77385d8 " +
 					"e5d53a7d4f6dfd7b",
 					MIT + "95ebeaf337b4a908 ac7a00854f29c866 " +
-					"3b4961f9cd04c616 168f5ace6ad49e94"}),
+					"3b4961f9cd04c616 168f5ace6ad49e94",
+					MIT + "95ebeaf337b4a908 ac7a00854f29c866 " +
+					"8b61db5270911335 168f5ace6ad49e94"}),
 			Map.entry("fft", new String[]{
 					MIT + "714e8c27e54b8efb",
 					MIT + "47a448895f67a0bc e62ff0c7010cc9b1",
