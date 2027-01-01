@@ -109,7 +109,8 @@ highp vec4 moonLit(highp vec3 sun, highp vec3 moon) {
 /// Today's sunrise (x) and sunset (y) in hours of local time, 0 to 24; below 0
 /// it was yesterday, above 24 it is tomorrow. The sun is up at `hour` if
 /// mod(hour - x, 24.0) < y - x. Where it does not set, y is x + 24; where it
-/// does not rise, both are the same, the hour it is highest.
+/// does not rise, both are the same, the hour it is highest. It goes by the
+/// `utcOffset` of now, also on a day the clocks change.
 // The hour angle of Meeus, chapter 15, with the sun as it stands at noon. The
 // sun rises when its middle is 0.833 degrees down: its edge, and the air.
 highp vec2 sunHours(highp vec4 date, highp int utcOffset, highp vec3 location) {
