@@ -6,8 +6,13 @@ import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -15,8 +20,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 
+import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
@@ -29,6 +36,9 @@ public class RunOrderTest {
 	private static final Control SPEED = new Control(MAIN, 1, 2,
 			Control.TIME, "Speed", Control.Kind.SPEED, 0, 2, List.of(),
 			List.of(1.0), null, null);
+
+	@Rule
+	public final TemporaryFolder temp = new TemporaryFolder();
 
 	private final List<String> engine = new ArrayList<>();
 	private final Queue<Runnable> answers = new ArrayDeque<>();
@@ -102,6 +112,22 @@ public class RunOrderTest {
 		run.asked(null);
 		assertFalse(run.missed("library", "folder"));
 		assertFalse(run.missed("library", null));
+	}
+
+	// On a worker that nothing else tells of the OutOfMemoryError.
+	@Test
+	public void withoutRoomToLookNoPictureIsMissing() throws Exception {
+		Previews previews = ReflectionHelpers.callConstructor(Previews.class,
+				ClassParameter.from(File.class, temp.newFolder()));
+		boolean kept = ReflectionHelpers.callInstanceMethod(previews, "put",
+				ClassParameter.from(ProjectPath.class, MAIN),
+				ClassParameter.from(String.class, "old"),
+				ClassParameter.from(byte[].class, new byte[64]));
+		assertTrue(kept);
+		assertFalse(LibraryLooks.missing(previews, MAIN, "old"));
+		assertTrue(LibraryLooks.missing(previews, MAIN, "new"));
+		RoomKept.none(() -> assertFalse(
+				LibraryLooks.missing(previews, MAIN, "new")));
 	}
 
 	private static ProjectFileManager.Chosen chosen(String text, float speed) {

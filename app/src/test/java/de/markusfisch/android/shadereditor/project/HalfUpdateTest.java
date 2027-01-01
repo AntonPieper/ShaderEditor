@@ -410,6 +410,33 @@ public class HalfUpdateTest {
 		assertEquals("nothing is written", before, copy());
 	}
 
+	// What is large is not read for it: the files below tell it.
+	@Test
+	public void thePictureAsksTheFilesForADigest() throws Exception {
+		LibraryUpdate.Compared compared = compare(2);
+		compared.half().write(files(), compared.take().clashes());
+		ProjectFiles over = UpdatePicture.of(files(), texts(), ProjectPath
+				.of(HalfUpdate.folder(COPY) + "/glow.glsl")).over(
+				new ProjectFiles() {
+					@Override
+					public Read read(ProjectPath path) {
+						return path.toString().endsWith(".exr")
+								? new Failed(TOO_LARGE) : files().read(path);
+					}
+
+					@Override
+					public String digest(ProjectPath path) {
+						return "of " + path;
+					}
+				});
+		assertEquals("of lut.exr", over.digest(ProjectPath.of("lut.exr")));
+		for (String file : List.of("glow.glsl", "calm.glsl")) {
+			ProjectPath path = ProjectPath.of(COPY + "/" + file);
+			assertEquals(((ProjectFiles.Content) over.read(path)).revision(),
+					over.digest(path));
+		}
+	}
+
 	@Test
 	public void thePictureDecidedIsWhatUpdateWrites() throws Exception {
 		decide(2, new TreeSet<>());

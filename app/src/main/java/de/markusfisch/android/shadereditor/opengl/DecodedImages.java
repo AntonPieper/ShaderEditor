@@ -11,6 +11,7 @@ import java.nio.ByteOrder;
 import java.util.HashMap;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.graphics.BitmapEditor;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
@@ -42,6 +43,15 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 		}
 	}
 
+	interface Waiting {
+		// Whether somebody still takes the images.
+		boolean still();
+	}
+
+	// Held while a large file is read and unpacked, so that of several
+	// builds, as while somebody types, only one has its file in memory.
+	private static final Object LARGE = new Object();
+
 	@NonNull
 	final Map<ProjectPath, Image> images;
 	// Why an image could not be decoded, by path.
@@ -55,11 +65,12 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 		this.problems = problems;
 	}
 
-	// Never throws: what fails is a problem of its image.
+	// Never throws: what fails is a problem of its image. Where nobody waits
+	// any more, a large file is left out.
 	@NonNull
 	static DecodedImages decode(
 			@NonNull Map<ProjectPath, ProjectFiles.Content> files,
-			int maxPixels) {
+			int maxPixels, @NonNull Waiting waiting) {
 		var images = new HashMap<ProjectPath, Image>();
 		var problems = new HashMap<ProjectPath, Said>();
 		for (var file : files.entrySet()) {
@@ -71,7 +82,7 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 				var image = kind == null
 						? text(bytes, maxPixels)
 						: kind.equals(FileKind.EXR) ? exact(path,
-						file.getValue(), problems)
+						file.getValue(), problems, waiting)
 						: decode(path, bytes, maxPixels, problems);
 				if (image != null) {
 					images.put(path, image);
@@ -152,22 +163,35 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 		return new Image(width, height, data, whole, null);
 	}
 
-	// Returns null after adding why. Only the texels stay of a large file.
+	// Returns null after adding why, or where nobody waits for a large file,
+	// of which only the texels stay.
 	@Nullable
 	private static Image exact(@NonNull ProjectPath path,
 			@NonNull ProjectFiles.Content content,
-			@NonNull Map<ProjectPath, Said> problems)
-			throws ExrFile.Refused {
-		var file = ExrFile.of(content.bytes());
-		file.checkSize();
-		if (content.whole() != null) {
-			var read = content.all();
-			if (!(read instanceof ProjectFiles.Content all)) {
-				problems.put(path, FileKind.unread(path, read));
+			@NonNull Map<ProjectPath, Said> problems,
+			@NonNull Waiting waiting) throws ExrFile.Refused {
+		var head = ExrFile.of(content.bytes());
+		head.checkSize();
+		// A small file may unpack to much.
+		if (content.whole() == null && head.size() <= Document.MAX_BYTES) {
+			return exact(head);
+		}
+		synchronized (LARGE) {
+			if (!waiting.still()) {
 				return null;
 			}
-			file = ExrFile.of(all.bytes());
+			var read = content.all();
+			if (read instanceof ProjectFiles.Content all) {
+				return exact(ExrFile.of(all.bytes()));
+			}
+			problems.put(path, FileKind.unread(path, read));
+			return null;
 		}
+	}
+
+	@NonNull
+	private static Image exact(@NonNull ExrFile file)
+			throws ExrFile.Refused {
 		return new Image(file.width, file.height, file.texels(), 0,
 				file.format);
 	}

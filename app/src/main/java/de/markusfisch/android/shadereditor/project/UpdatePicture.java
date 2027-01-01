@@ -158,6 +158,14 @@ public final class UpdatePicture {
 			}
 
 			@Override
+			public String digest(ProjectPath path) {
+				return texts.containsKey(path) || written.containsKey(path)
+						? ProjectFiles.super.digest(path)
+						: at(path) != null ? at(path).digest(in(path))
+						: files.digest(path);
+			}
+
+			@Override
 			public boolean exists(ProjectPath path) {
 				return written.containsKey(path) ? written.get(path) != null
 						: at(path) != null || files.exists(path);
