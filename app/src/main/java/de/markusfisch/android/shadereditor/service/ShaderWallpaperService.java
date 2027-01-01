@@ -33,6 +33,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
@@ -600,6 +601,11 @@ public class ShaderWallpaperService extends WallpaperService {
 			// Main thread, once. Draws after onResume() only.
 			void begin(@NonNull WallpaperSnapshotLoader loader) {
 				tellCovered();
+				// Nobody saves those of the database's shaders.
+				if (!isPreview() && getResources().getBoolean(
+						R.bool.project_mode)) {
+					getEngine().startCounts();
+				}
 				getEngine().setListener(new ShaderEngine.Listener() {
 					@Override
 					public void onDiagnostics(

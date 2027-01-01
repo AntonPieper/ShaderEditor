@@ -24,6 +24,8 @@ import java.io.RandomAccessFile;
 import java.util.Set;
 import java.util.TreeSet;
 
+import de.markusfisch.android.shadereditor.project.Ran;
+
 @RunWith(RobolectricTestRunner.class)
 @Config(application = android.app.Application.class)
 public class SavedStatesAgentTest {
@@ -45,6 +47,19 @@ public class SavedStatesAgentTest {
 			Set<String> kept = kept(data(), transfer);
 			assertTrue(kept.contains("files/wallpaper/current"));
 			assertTrue(kept.contains("files/lockscreen/current"));
+		}
+	}
+
+	@Test
+	public void howTheWallpapersRanIsInNoBackup() throws IOException {
+		File root = data();
+		File ran = new File(root, "files/wallpaper/runtimes/ab/" + Ran.FILE);
+		assertTrue(ran.getParentFile().mkdirs() && ran.createNewFile());
+		for (boolean transfer : new boolean[]{false, true}) {
+			Set<String> kept = kept(root, transfer);
+			assertTrue(kept.contains("files/wallpaper/runtimes/ab"));
+			assertFalse(kept.contains(
+					"files/wallpaper/runtimes/ab/" + Ran.FILE));
 		}
 	}
 

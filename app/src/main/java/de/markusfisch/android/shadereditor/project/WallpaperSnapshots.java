@@ -2,6 +2,9 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -125,8 +128,9 @@ public final class WallpaperSnapshots {
 	/**
 	 * Keeps how long of ran, for the file it is of now: of may be older than
 	 * a rename. Where two engines show it, the one that ran longer counts.
+	 * counts: what to add to how it ran, see Ran, or null.
 	 */
-	public void saveRuntime(Snapshot of, long nanos) {
+	public void saveRuntime(Snapshot of, long nanos, long[] counts) {
 		synchronized (PUBLISHING) {
 			for (String name : new String[]{CURRENT, PREVIOUS}) {
 				String[] lines = linesOrNone(new File(root, name));
@@ -140,9 +144,26 @@ public final class WallpaperSnapshots {
 					StateFile.replace(new File(place, RUNTIME), (nanos + "\n" +
 							copy).getBytes(StandardCharsets.UTF_8));
 				}
+				if (place != null && counts != null &&
+						counts[Ran.PICTURES] > 0) {
+					Ran.add(place, copy(of), of.source() != null
+							? of.source() : of.entry().toString(), counts);
+				}
 				return;
 			}
 		}
+	}
+
+	/** How the last eight of this screen ran, the newest first. */
+	public List<Ran> ran() {
+		List<Ran> all = new ArrayList<>();
+		all.add(Ran.read(root, null, null));
+		for (File place : runtimes(root).all()) {
+			all.add(Ran.read(place, ShaderPlaces.shader(place), null));
+		}
+		all.removeAll(Collections.singleton(null));
+		Collections.sort(all, (a, b) -> Long.compare(b.at(), a.at()));
+		return all.subList(0, Math.min(8, all.size()));
 	}
 
 	private static long runtime(File place, String copy) {
@@ -164,7 +185,7 @@ public final class WallpaperSnapshots {
 		return of.folder().getParentFile().getName() + "/" + of.setAs();
 	}
 
-	private static String[] linesOrNone(File file) {
+	static String[] linesOrNone(File file) {
 		byte[] bytes = readOrNull(file);
 		return bytes != null
 				? new String(bytes, StandardCharsets.UTF_8).split("\n", -1)

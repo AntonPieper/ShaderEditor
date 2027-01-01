@@ -408,6 +408,9 @@ public final class ShaderEngine {
 	private long lastPictures;
 	private long lastFacts;
 	private final PassTimer timer;
+	// Null but for a wallpaper.
+	@Nullable
+	private volatile FrameCount count;
 	// GL thread: reads what the shader keeps (keep=yes), when it began to
 	// last, and whether anything came since that may have changed it, so a
 	// picture that rests is not drawn for looking alone.
@@ -603,6 +606,18 @@ public final class ShaderEngine {
 	public void setStands(boolean stands) {
 		this.stands = stands;
 		requestRender();
+	}
+
+	/** Before it draws: count the pictures from now on, for Ran. */
+	public void startCounts() {
+		count = new FrameCount();
+	}
+
+	/** Any thread. What was counted since this was asked last, or null. */
+	@Nullable
+	public long[] takeCounts() {
+		var count = this.count;
+		return count != null ? count.take(host.nanoTime()) : null;
 	}
 
 	// Any thread, for a host that changes the size by itself. With it the
@@ -1578,6 +1593,14 @@ public final class ShaderEngine {
 		// What is kept is looked at once more: no frame comes for it.
 		stirred |= cameToRest;
 		rests = rests();
+		var count = this.count;
+		if (count != null && draw == Playback.Draw.FRAME) {
+			if (swap == Playback.Swap.NEW) {
+				// Of the shader before, while this one was made.
+				count.take(now);
+			}
+			count.drew(now, rests, stands, frameLimit);
+		}
 		tellValue(build);
 		if (timed) {
 			timer.finish();
