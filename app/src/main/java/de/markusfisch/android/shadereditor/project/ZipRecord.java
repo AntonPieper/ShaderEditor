@@ -171,6 +171,10 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		return null;
 	}
 
+	static boolean any(PictureStore store) {
+		return all(store.folder()).length > 0;
+	}
+
 	static PictureStore.Follower follower(File state) {
 		return move -> {
 			try {
@@ -210,7 +214,8 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 			ZipRecord record = read(file);
 			ProjectPath folder = record == null ? null
 					: following.current(record.folder);
-			if (folder != null && !Asides.holds(folder) && isOf(record) &&
+			if (folder != null && !Asides.holds(folder) &&
+					isOf(record) &&
 					record.in(folder).isIn(walk) &&
 					(best == null || isNearer(record, best))) {
 				best = record.in(folder);
@@ -232,11 +237,18 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 				: newest < before.newest ? Age.OLDER : Age.NEWER;
 	}
 
+	/** One of which only the name is known: it is of any called alike. */
+	static ZipRecord called(String zip) {
+		return new ZipRecord(null, zip, ProjectStore.UNKNOWN, 0, Map.of(),
+				Map.of());
+	}
+
 	// One half: no two of 53 strangers share as much, versions nearly always.
 	boolean isOf(ZipRecord before) {
 		return bare(zip).equals(bare(before.zip)) &&
-				(age(before) == Age.SAME || isHalf(paths(), before.paths()) &&
-						isHalf(lines(), before.lines()));
+				(files.isEmpty() || age(before) == Age.SAME ||
+						isHalf(paths(), before.paths()) &&
+								isHalf(lines(), before.lines()));
 	}
 
 	private static String bare(String zip) {

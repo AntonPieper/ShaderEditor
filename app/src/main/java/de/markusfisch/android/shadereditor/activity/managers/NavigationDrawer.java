@@ -88,6 +88,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Unzip;
+import de.markusfisch.android.shadereditor.project.ZipFound;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Shot;
@@ -534,6 +535,46 @@ public class NavigationDrawer implements ShaderList {
 			@Override
 			public void onState(@NonNull Unzip zip, @NonNull Runnable done) {
 				host.onTakeState(zip, done);
+			}
+
+			@Override
+			public void settle(@NonNull String key,
+					@NonNull ProjectPath folder,
+					@NonNull Consumer<Said> then) {
+				holds.look(key, opened -> {
+					OpenProject project = opened.project();
+					if (project == null) {
+						then.accept(opened.problem());
+						return;
+					}
+					UpdatingLibrary.save(project, folder, folder, why -> {
+						holds.release(project);
+						then.accept(why);
+					});
+				});
+			}
+
+			@Override
+			public void onUpdated(@NonNull ZipFound found, boolean open) {
+				holds.look(found.key(), opened -> {
+					OpenProject project = opened.project();
+					if (project == null) {
+						return;
+					}
+					project.refresh(read -> {
+						holds.release(project);
+						host.onPicture();
+						lookAgain();
+						reread(found.key());
+						if (open && found.runs() == null) {
+							onUnpacked(found.key(), found.folder());
+						} else if (open) {
+							host.onOpenFile(found.key(), found.runs(), false,
+									null, null);
+							close();
+						}
+					});
+				});
 			}
 		});
 

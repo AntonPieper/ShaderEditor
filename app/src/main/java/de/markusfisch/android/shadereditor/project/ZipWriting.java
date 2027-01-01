@@ -197,6 +197,10 @@ final class ZipWriting {
 
 	/** Whether it is neither written nor put back: the next start goes on. */
 	boolean isHalf() {
+		return isHalf(dir);
+	}
+
+	static boolean isHalf(File dir) {
 		return new File(dir, PLAN).exists();
 	}
 

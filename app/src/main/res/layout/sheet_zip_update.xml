@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A ZIP is another version of a shader that is there: what an update keeps
+	and brings. The buttons stay below what scrolls. -->
+<de.markusfisch.android.shadereditor.widget.SheetColumn
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content">
+
+	<androidx.core.widget.NestedScrollView
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_weight="1">
+
+		<LinearLayout
+			android:id="@+id/library_content"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:orientation="vertical"
+			android:paddingHorizontal="@dimen/se_margin_sheet">
+
+			<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content" />
+
+			<TextView
+				android:id="@+id/library_name"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:accessibilityHeading="true"
+				android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+			<TextView
+				android:id="@+id/library_from"
+				android:accessibilityLiveRegion="polite"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:textAppearance="?attr/textAppearanceBodyMedium"
+				android:textColor="?attr/colorOnSurfaceVariant" />
+
+			<com.google.android.material.progressindicator.LinearProgressIndicator
+				android:id="@+id/zip_progress"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginVertical="@dimen/se_margin_screen"
+				android:contentDescription="@string/nav_unpacking"
+				android:indeterminate="true" />
+		</LinearLayout>
+	</androidx.core.widget.NestedScrollView>
+
+	<de.markusfisch.android.shadereditor.widget.ButtonRow
+		android:id="@+id/library_buttons"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:paddingHorizontal="@dimen/se_margin_sheet"
+		android:paddingVertical="8dp">
+
+		<Button
+			android:id="@+id/library_cancel"
+			style="@style/Widget.Material3.Button.TextButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@android:string/cancel" />
+
+		<Button
+			android:id="@+id/library_apply"
+			style="@style/Widget.Material3.Button"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="8dp" />
+	</de.markusfisch.android.shadereditor.widget.ButtonRow>
+</de.markusfisch.android.shadereditor.widget.SheetColumn>

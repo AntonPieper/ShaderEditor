@@ -490,6 +490,36 @@
 	<string name="nav_unpacking_files">Розпакування… %1$d / %2$d</string>
 	<string name="nav_not_unpacked">Не вдалося розпакувати %1$s: %2$s</string>
 	<string name="nav_unpack_waits">%1$s ще розпаковується</string>
+	<string name="zip_other">%1$s уже є, і це інший шейдер</string>
+	<string name="zip_older_title">Старіша версія %1$s?</string>
+	<string name="zip_times">ZIP: %1$s\nНа телефоні: %2$s</string>
+	<string name="zip_take_older">Взяти старішу</string>
+	<string name="zip_nothing_yours">Ви нічого не змінювали</string>
+	<string name="zip_yours">Змінено вами</string>
+	<string name="zip_values_stay">ваші значення залишаться</string>
+	<string name="zip_stays_deleted">залишиться видаленим</string>
+	<string name="zip_both">Змінено вами та в ZIP</string>
+	<string name="zip_both_beside">Поки цей ZIP можна розпакувати лише в нову папку. Ваш %1$s залишиться як є.</string>
+	<string name="zip_brings">Із ZIP</string>
+	<plurals name="zip_changed">
+		<item quantity="one">зміниться %d файл</item>
+		<item quantity="few">зміняться %d файли</item>
+		<item quantity="many">зміняться %d файлів</item>
+		<item quantity="other">зміниться %d файлу</item>
+	</plurals>
+	<plurals name="zip_new">
+		<item quantity="one">%d новий</item>
+		<item quantity="few">%d нові</item>
+		<item quantity="many">%d нових</item>
+		<item quantity="other">%d нового</item>
+	</plurals>
+	<plurals name="zip_goes">
+		<item quantity="one">%d зникне</item>
+		<item quantity="few">%d зникнуть</item>
+		<item quantity="many">%d зникнуть</item>
+		<item quantity="other">%d зникне</item>
+	</plurals>
+	<string name="zip_new_folder">У нову папку…</string>
 	<string name="nav_pop_up_menu">спливне меню</string>
 	<string name="nav_single_file">окремий файл</string>
 	<string name="nav_cannot_pick">На пристрої немає застосунку для вибору файлів</string>
