@@ -618,7 +618,7 @@ public class ZipUpdatingTest {
 		Files.writeString(file("sea.glsl").toPath(), "mine\n");
 		share(zip(1, "main.frag", MAIN, "Sea.glsl", "s\n"));
 		awaitQuestion();
-		assertTrue(says(), says().contains("Changed by you and in the ZIP\n" +
+		assertTrue(says(), says().contains("Changed here and in the ZIP\n" +
 				"sea.glsl\nThese names differ from the ZIP's only in upper " +
 				"and lower case, so it can only go into a new folder. " +
 				"Your Low tide stays as it is.\n"));
@@ -1157,8 +1157,8 @@ public class ZipUpdatingTest {
 		share(newer());
 		awaitQuestion();
 		assertTrue(says(), says().contains("Changed by you\nown.glsl\n" +
-				"stays, with your changes\nsea.glsl\n" +
-				"stays, with your changes\n"));
+				"stays as it is here\nsea.glsl\n" +
+				"stays as it is here\n"));
 		update();
 		assertEquals("mine\n", text("sea.glsl"));
 		assertEquals("own\n", text("own.glsl"));

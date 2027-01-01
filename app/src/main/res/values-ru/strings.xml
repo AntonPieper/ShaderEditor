@@ -505,7 +505,7 @@
 	<string name="zip_yours">Изменено вами</string>
 	<string name="zip_values_stay">ваши значения останутся</string>
 	<string name="zip_stays_deleted">останется удалённым</string>
-	<string name="zip_both">Изменено вами и в ZIP</string>
+	<string name="zip_both">Изменено здесь и в ZIP</string>
 	<string name="zip_both_beside">Эти имена отличаются от имён в ZIP только регистром букв, поэтому его можно распаковать только в новую папку. Ваш %1$s останется как есть.</string>
 	<string name="zip_open_again">Откройте ZIP ещё раз, чтобы продолжить. То, что вы решили, до тех пор сохранится.</string>
 	<string name="zip_brings">Из ZIP</string>
@@ -1413,7 +1413,7 @@
 	<string name="library_file_changes">изменится</string>
 	<string name="library_file_new">новый</string>
 	<string name="library_file_goes">исчезнет</string>
-	<string name="library_file_kept">останется с вашими изменениями</string>
+	<string name="library_file_kept">останется таким, как здесь</string>
 	<string name="library_file_merged">изменится, ваши изменения останутся</string>
 	<string name="library_file_yours">изменён вами, ваши изменения исчезнут</string>
 	<string name="library_keep">Сохранить и старые файлы</string>

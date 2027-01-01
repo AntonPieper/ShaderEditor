@@ -496,7 +496,7 @@
 	<string name="zip_yours">Changed by you</string>
 	<string name="zip_values_stay">your values stay</string>
 	<string name="zip_stays_deleted">stays deleted</string>
-	<string name="zip_both">Changed by you and in the ZIP</string>
+	<string name="zip_both">Changed here and in the ZIP</string>
 	<string name="zip_both_beside">These names differ from the ZIP\'s only in upper and lower case, so it can only go into a new folder. Your %1$s stays as it is.</string>
 	<string name="zip_side" translatable="false">ZIP</string>
 	<string name="zip_open_again">Open the ZIP again to go on. What you decided stays until then.</string>
@@ -1346,7 +1346,7 @@
 	<string name="library_file_changes">changes</string>
 	<string name="library_file_new">new</string>
 	<string name="library_file_goes">goes</string>
-	<string name="library_file_kept">stays, with your changes</string>
+	<string name="library_file_kept">stays as it is here</string>
 	<string name="library_file_merged">changes, your changes stay in</string>
 	<string name="library_file_yours">you changed it, your changes go</string>
 	<string name="library_keep">Keep the old files too</string>
