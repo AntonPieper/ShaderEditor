@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class NarrowNumbersTest {
 	private static final String HEAD = "#version 300 es\n" +
@@ -91,6 +92,53 @@ public class NarrowNumbersTest {
 		assertEquals("", narrow("precision highp int;\n" +
 				"float f() { return 1.; }\n".repeat(200)
 						.replace("f()", "f(int a)") + "uint h;", use));
+	}
+
+	@Test
+	public void aPrecisionThatIsNotCompiledIsNone() {
+		String use = "uint h = 1u; h ^= h >> 16;";
+		assertEquals("h", narrow("#if 0\nprecision highp int;\n#endif", use));
+		assertEquals("h", narrow("#if 0\nprecision mediump int;\n#endif",
+				use));
+		assertEquals("h", narrow("#if 0\n#define INT int\n" +
+				"precision highp INT;\n#endif", use));
+		// A name only a driver defines: it may be.
+		String main = "void main() { int i = 100000; }\n";
+		assertEquals(1, ShaderTree.read(main).narrowNumbers().size());
+		assertEquals(List.of(), ShaderTree.read("#ifdef GL__HIGH\n" +
+				"precision highp int;\n#endif\n" + main).narrowNumbers());
+	}
+
+	@Test
+	public void aMacroForThePrecisionOrTheTypeIsNotTold() {
+		String use = "uint h = 1u; h ^= h >> 16;";
+		for (String macro : new String[]{
+				"#define PREC highp\nprecision PREC int;",
+				"#define PREC mediump\nprecision PREC int;",
+				"#define INT int\nprecision highp INT;",
+				"#define P precision highp int;\nP",
+				"#define P precision highp\nP int;",
+				"#define P \\\n precision highp \\\n int;\nP",
+				"#define P(p,t) precision p t;\nP(highp,int)",
+				"#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define PREC highp\n" +
+						"#else\n#define PREC mediump\n#endif\n" +
+						"precision PREC int;"}) {
+			assertEquals(macro, "", narrow(macro, use));
+		}
+		String read = "g ^= g >> 16;";
+		assertEquals("", narrow("#define HP highp\nHP uint g;", read));
+		assertEquals("", narrow("#define LOW mediump\nLOW uint g;", read));
+		assertEquals("", narrow("#define U highp uint\nU g;", read));
+		assertEquals("", narrow("#define U uint\nU g;", read));
+		assertEquals(List.of(), ShaderTree.read(HEAD +
+				"void main() { uint h = 70000u; }\n#define P precision")
+				.narrowNumbers());
+		// One that is surely empty says nothing.
+		assertEquals("g", narrow("#define HP\nHP uint g;", read));
+		// Nor does one of another type.
+		assertEquals("h", narrow("#define PREC highp\n" +
+				"precision PREC float;\nprecision PREC usampler2D;", use));
+		assertEquals("h", narrow("#define P precision highp float;\nP", use));
 	}
 
 	@Test

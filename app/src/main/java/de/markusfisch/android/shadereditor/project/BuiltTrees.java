@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 
+import de.markusfisch.android.shadereditor.editor.AddPrecision;
 import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
@@ -266,15 +267,17 @@ public final class BuiltTrees implements BuiltLines {
 				}
 			}
 			// A vertex shader has all the bits.
-			for (ShaderTree.Narrow number : isVertex(program)
-					? List.<ShaderTree.Narrow>of()
-					: program.tree.narrowNumbers()) {
+			List<ShaderTree.Narrow> numbers = isVertex(program) ? List.of()
+					: program.tree.narrowNumbers();
+			boolean cured = !numbers.isEmpty() &&
+					AddPrecision.takesInt(program.plan.lines());
+			for (ShaderTree.Narrow number : numbers) {
 				Place at = program.place(number.at(), number.at());
 				if (at != null) {
 					found.add(new ProjectDiagnostic(
 							ProjectDiagnostic.Severity.WARNING,
 							Said.of(Said.Kind.NARROW_HIGHP, number.name(),
-									number.byHand() ? ""
+									number.byHand() || !cured ? ""
 											: program.plan.file().toString()),
 							at.file(), at.line() + 1));
 				}

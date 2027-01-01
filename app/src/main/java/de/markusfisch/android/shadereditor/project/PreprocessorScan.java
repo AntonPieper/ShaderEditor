@@ -134,6 +134,33 @@ public record PreprocessorScan(
 		return depths.get(line - 1);
 	}
 
+	// The 1-based line after head and the last #extension, or after the
+	// #endif that closes the outermost conditional around it, so the
+	// declaration is never left out; at the end of that directive, past a
+	// comment or a backslash continuation from it, so it is not swallowed.
+	public int behindExtensions(int head) {
+		int after = head;
+		for (int i = 0; i < directives.size(); ++i) {
+			var directive = directives.get(i);
+			if (directive.kind() != Kind.EXTENSION) {
+				continue;
+			}
+			int line = directive.end();
+			if (directive.depth() > 0) {
+				for (int j = i + 1; j < directives.size(); ++j) {
+					var closing = directives.get(j);
+					if (closing.kind() == Kind.ENDIF &&
+							closing.depth() == 0) {
+						line = closing.end();
+						break;
+					}
+				}
+			}
+			after = Math.max(after, line);
+		}
+		return after;
+	}
+
 	// The text after a "#" that starts a directive.
 	private static Directive parse(String text, int line, int last,
 			int open) {

@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.editor.AddPrecision;
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
@@ -485,13 +486,15 @@ final class PlanPass {
 				continue;
 			}
 			// What is compiled of it, once something may be wrong.
-			String compiles = UniformWarnings.compiled(code,
-					ShaderTree.read(code).offLines());
-			if (!UniformWarnings.lacksHighp(compiles, name)) {
+			var tree = ShaderTree.read(code);
+			String compiles = UniformWarnings.compiled(code, tree.offLines());
+			if (tree.isPrecisionByMacro() ||
+					!UniformWarnings.lacksHighp(compiles, name)) {
 				continue;
 			}
 			// The file a line at the top of cures it, as the fix adds one.
-			String file = UniformWarnings.isNarrowByHand(compiles, name) ? ""
+			String file = UniformWarnings.isNarrowByHand(compiles, name) ||
+					!AddPrecision.takesInt(compiled.lines()) ? ""
 					: compiled.file().toString();
 			Said said = place ? Said.of(Said.Kind.WORLD_HIGHP, name, world, file)
 					: name.equals("frame") && runs > 1

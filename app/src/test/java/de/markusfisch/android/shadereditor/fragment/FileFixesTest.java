@@ -145,6 +145,15 @@ public class FileFixesTest {
 			built.undo();
 			assertEquals(text, built.text().toString());
 		}
+		// Too low it cures nothing above it, and without a place none does.
+		Document low = new Document(Text.of("#version 300 es\nuint h;\n" +
+				"precision highp int;\n"));
+		assertEquals(1, highp(said, main, main, low, low, new ArrayList<>())
+				.ofWarning(said.english()).size());
+		Document none = new Document(Text.of("uniform int h;\n" +
+				"#extension GL_OES_x : enable\n"));
+		assertEquals(List.of(), highp(said, main, main, none, none,
+				new ArrayList<>()).ofWarning(said.english()));
 		// Written mediump by hand, the line would not change it.
 		Said byHand = Said.of(Said.Kind.NARROW_HIGHP, "h", "");
 		Document built = new Document(Text.of(text));

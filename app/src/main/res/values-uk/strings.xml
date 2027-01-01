@@ -1950,7 +1950,7 @@
 	<string name="said_no_multisample">У застосунку немає мультисемпл-текстур</string>
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s не число; період становить 3 секунди</string>
 	<string name="said_long_highp">%1$s перевищує 32767 і без highp може бути на телефоні 16-бітним і переповнитися; оголосіть uniform highp int %1$s;</string>
-	<string name="said_narrow_highp">%1$s тут потребує понад 16 біт, а без highp на телефоні їх може не бути; оголосіть із highp</string>
+	<string name="said_narrow_highp">%1$s тут потребує понад 16 біт, а без highp на телефоні їх може бути лише 16; оголосіть із highp</string>
 	<string name="said_frame_highp">frame рахує запуски цього проходу, по %1$s у кожному кадрі, і без highp може бути 16-бітним і переповнитися через %2$s с; оголосіть uniform highp int frame;</string>
 	<string name="said_whole_backbuffer">Цей прохід малює цілі числа, напишіть: uniform highp usampler2D backbuffer;</string>
 	<string name="said_plain_backbuffer">Цей прохід не малює цілі числа, напишіть: uniform sampler2D backbuffer;</string>

@@ -10,7 +10,8 @@ import java.util.Set;
 // of a whole number that is not highp, and so may have no more: a shift by
 // 16 or more, a literal over 65535, the bits of a float. Only what is sure:
 // every name of an operand is such a variable, since one that is highp has
-// the whole operation highp; a function's value and a const are not looked at.
+// the whole operation highp; a function's value and a const are not looked at,
+// nor what a macro says of a precision or a type.
 final class NarrowNumbers {
 	private static final Set<String> WHOLE = Set.of("int", "uint", "ivec2",
 			"ivec3", "ivec4", "uvec2", "uvec3", "uvec4");
@@ -69,6 +70,7 @@ final class NarrowNumbers {
 				boolean counts = true;
 				int i = nodes.first[n];
 				for (; (Words.cls(symbol[i], 300) & Words.QUALIFIER) != 0; ++i) {
+					counts &= piece.tokens.via[i] < 0;
 					own = symbol[i] == Words.LOWP || symbol[i] == Words.MEDIUMP ||
 							symbol[i] == Words.HIGHP ? symbol[i] : own;
 					counts &= symbol[i] != Words.CONST || parameter;
@@ -78,7 +80,8 @@ final class NarrowNumbers {
 						}
 					}
 				}
-				counts &= own != Words.HIGHP && WHOLE.contains(piece.spelling(i));
+				counts &= own != Words.HIGHP && piece.tokens.via[i] < 0 &&
+						WHOLE.contains(piece.spelling(i));
 				for (; counts && i < nodes.end[n]; ++i) {
 					var declared = means.declared[k][i];
 					if (declared != null && declared.piece == piece &&
@@ -89,6 +92,28 @@ final class NarrowNumbers {
 			}
 			highp |= highpAt < piece.raw.size;
 		}
+	}
+
+	// Whether a macro may give int a precision: a statement, also one in a
+	// macro's text, that is not in plain words, but for those of another type.
+	static boolean byMacro(Piece[] pieces) {
+		for (Piece piece : pieces) {
+			RawTokens raw = piece.raw;
+			for (int r = 0; r < raw.size; ++r) {
+				if (raw.symbol[r] != Words.PRECISION ||
+						raw.is(r, RawTokens.OFF) && !raw.is(r, RawTokens.UNDECIDED)) {
+					continue;
+				}
+				int how = r + 2 < raw.size ? raw.symbol[r + 1] : -1;
+				if (how < 0 ||
+						(Words.cls(raw.symbol[r + 2], 310) & Words.TYPE) == 0 ||
+						how != Words.LOWP && how != Words.MEDIUMP && how != Words.HIGHP &&
+								"int".equals(piece.symbols.name(raw.symbol[r + 2]))) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	// The raw token where int is given highp, or another precision, by a
@@ -156,8 +181,7 @@ final class NarrowNumbers {
 					i > first && tokens.symbol[i - 1] == Words.DOT &&
 							(declared == null || declared == Meanings.LANGUAGE)) {
 				continue;
-			} else if (!narrow.containsKey(declared) ||
-					means.guess[k] != null && means.guess[k][i]) {
+			} else if (!narrow.containsKey(declared)) {
 				return null;
 			}
 			found = found != null ? found : declared;

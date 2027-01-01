@@ -363,16 +363,17 @@ final class FileFixes implements CodeView.RowFix {
 		return use != null;
 	}
 
-	// The file that lacks "precision highp int;", as the message says, or
-	// null, also once the file has it: the rows stay until the next build.
+	// The file that "precision highp int;" at its top cures, as the message
+	// says, or null, also once the file has it: the rows stay until the next
+	// build.
 	@Nullable
 	private ProjectPath highpFile(@NonNull String message) {
 		Said said = host.said(message);
 		String path = said != null ? said.highpFile() : null;
 		ProjectPath file = path != null ? ProjectPath.of(path) : null;
 		Document document = file != null ? builtBy(file) : null;
-		return document == null || AddPrecision.lacksInt(
-				document.text().toString()) ? file : null;
+		return document == null || AddPrecision.takesInt(AddPrecision.lines(
+				document.text().toString())) ? file : null;
 	}
 
 	// The document of file where that is at hand; a shader of the database
@@ -390,13 +391,11 @@ final class FileFixes implements CodeView.RowFix {
 	private boolean addPrecision(@NonNull ProjectPath file) {
 		FileLinks links = host.links();
 		if (links == null || file.equals(links.file())) {
-			AddPrecision.applyInt(host.document());
-			return true;
+			return AddPrecision.applyInt(host.document());
 		}
 		links.load(List.of(file), problem -> {
 			Document document = problem == null ? links.document(file) : null;
-			if (document != null && AddPrecision.lacksInt(
-					document.text().toString())) {
+			if (document != null) {
 				AddPrecision.applyInt(document);
 				links.open(file, 1);
 			}

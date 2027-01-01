@@ -23,7 +23,11 @@ public class LongNumbersTest {
 			"\nvoid main() { gl_FragColor = vec4(float(";
 
 	private static List<ProjectDiagnostic> hints(String... texts) {
-		return NarrowHints.of(path -> {
+		return NarrowHints.of(files(texts), ProjectPath.of("main.frag"));
+	}
+
+	private static ProjectFiles files(String... texts) {
+		return path -> {
 			for (int i = 0; i < texts.length; i += 2) {
 				if (path.toString().equals(texts[i])) {
 					return new ProjectFiles.Content(texts[i + 1].getBytes(
@@ -31,7 +35,7 @@ public class LongNumbersTest {
 				}
 			}
 			return null;
-		}, ProjectPath.of("main.frag"));
+		};
 	}
 
 	// "line name file" of each, the file empty where no line cures it.
@@ -92,9 +96,76 @@ public class LongNumbersTest {
 						"out vec4 c;\nvoid main() { c = vec4(hash(3u)); }\n",
 				"hash.glsl", "uint hash(uint x) {\n\treturn x ^ (x >> 16);\n}\n");
 		assertEquals("[hash.glsl:2: x needs more than 16 bits here, and " +
-				"without highp it may have no more on a phone; declare it " +
+				"without highp it may have only 16 on a phone; declare it " +
 				"highp]", hints.toString());
 		assertEquals("main.frag", hints.get(0).said().highpFile());
+	}
+
+	@Test
+	public void afterTheTapTheWarningIsGone() {
+		String es3 = "#version 300 es\n";
+		String out = "out vec4 c;\nvoid main() { c = vec4(float(";
+		String frame = "uniform int frame;\n";
+		String hash = "uint hash(uint x) { return x ^ (x >> 16); }\n";
+		for (String[] texts : new String[][]{
+				{es3 + "#include \"u.glsl\"\nprecision highp float;\n" + out +
+						"frame)); }", frame},
+				{es3 + "#include \"u.glsl\"\nprecision highp float;\n" + out +
+						"hash(1u))); }", hash},
+				{es3 + "precision highp float;\n#include \"u.glsl\"\n" +
+						"precision highp int;\n" + out + "hash(1u))); }", hash},
+				{"#ifdef GL_ES\nprecision mediump float;\n" + frame +
+						"#endif" + MAIN + "frame)); }", ""},
+				{frame + "precision highp int;" + MAIN + "frame)); }", ""},
+				{frame + "precision mediump int;" + MAIN + "frame)); }", ""},
+				{"precision highp\n float;\n" + frame + MAIN + "frame)); }", ""},
+				{"#extension GL_OES_standard_derivatives : enable\n" + frame +
+						MAIN + "frame)); }", ""},
+				{"#ifdef GL_OES_standard_derivatives\n" +
+						"#extension GL_OES_standard_derivatives : enable\n" +
+						"#endif\n" + frame + MAIN + "frame)); }", ""},
+				{"/* a\n * b */\n\n" + frame + MAIN + "frame)); }", ""}}) {
+			ProjectFiles files = files("main.frag", texts[0], "u.glsl",
+					texts[1]);
+			var main = ProjectPath.of("main.frag");
+			var hints = NarrowHints.of(files, main);
+			assertEquals(texts[0], 1, hints.size());
+			assertEquals("main.frag", hints.get(0).said().highpFile());
+			assertEquals(texts[0], List.of(),
+					NarrowHints.of(NarrowHints.cured(files, main), main));
+		}
+	}
+
+	@Test
+	public void withoutAPlaceForTheLineNoFileIsNamed() {
+		String late = "#extension GL_OES_standard_derivatives : enable";
+		assertEquals("1 frame ", told("uniform int frame;\n" + late, "frame"));
+		assertEquals("2 frame ", told("#ifdef GL_ES\nuniform int frame;\n" +
+				"#endif\n" + late, "frame"));
+	}
+
+	@Test
+	public void aMacroForThePrecisionOrTheTypeIsNotTold() {
+		String frame = "\nuniform int frame;";
+		for (String head : new String[]{
+				"#define PREC highp\nuniform PREC int frame;",
+				"#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define HP highp\n#else\n" +
+						"#define HP\n#endif\nuniform HP int frame;",
+				"#define INT highp int\nuniform INT frame;",
+				"#define U uniform highp int\nU frame;",
+				"#define U(t, n) uniform highp t n;\nU(int, frame)",
+				"#define PREC highp\nprecision PREC int;" + frame,
+				"#define INT int\nprecision highp INT;" + frame,
+				"#define P precision highp int;\nP" + frame,
+				"#define P(p, t) precision p t;\nP(highp, int)" + frame,
+				"#define PREC highp\n#ifdef GL__HIGH\n" +
+						"precision PREC int;\n#endif" + frame,
+				"highp uniform int frame;"}) {
+			assertEquals(head, "", told(head, "frame"));
+		}
+		// Of another type it says nothing of int.
+		assertEquals("3 frame main.frag", told("#define PREC mediump\n" +
+				"precision PREC float;" + frame, "frame"));
 	}
 
 	@Test

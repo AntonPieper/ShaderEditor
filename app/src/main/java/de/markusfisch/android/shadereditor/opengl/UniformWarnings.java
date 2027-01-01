@@ -33,6 +33,9 @@ public final class UniformWarnings {
 	private static final String BLACK = ", so it reads black";
 	private static final List<String> PRECISIONS =
 			List.of("highp", "mediump", "lowp");
+	// The declaration of a whole number that no macro is in.
+	private static final Pattern PLAIN = Pattern.compile("uniform\\s+" +
+			"((lowp|mediump|highp)\\s+)?(int|ivec2)\\b");
 	// Shadertoy's channels, which its shaders declare and nothing here
 	// fills until somebody says what they read.
 	private static final Pattern CHANNEL = Pattern.compile("iChannel[0-3]");
@@ -252,7 +255,10 @@ public final class UniformWarnings {
 	static boolean lacksHighp(@NonNull String code, @NonNull String name) {
 		int[] declaration = declaration(code, name);
 		if (declaration == null || Word.find(code, name,
-				Word.end(code, declaration[1])) < 0) {
+				Word.end(code, declaration[1])) < 0 ||
+				// Another word there is a macro, which may say anything.
+				!PLAIN.matcher(code.substring(declaration[0], declaration[1]))
+						.lookingAt()) {
 			return false;
 		}
 		String own = precision(code, declaration);
@@ -272,7 +278,12 @@ public final class UniformWarnings {
 	@Nullable
 	private static String precision(@NonNull String code,
 			@NonNull int[] declaration) {
-		String words = code.substring(declaration[0], declaration[1]);
+		// GLSL ES 3.10 lets it stand before the word uniform too.
+		int start = declaration[0];
+		while (start > 0 && ";{}\n".indexOf(code.charAt(start - 1)) < 0) {
+			--start;
+		}
+		String words = code.substring(start, declaration[1]);
 		for (String precision : PRECISIONS) {
 			if (Word.find(words, precision, 0) >= 0) {
 				return precision;

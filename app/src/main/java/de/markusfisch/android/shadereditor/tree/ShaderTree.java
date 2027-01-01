@@ -423,8 +423,14 @@ public final class ShaderTree {
 	 * have (NarrowNumbers). None where anything is broken or in doubt.
 	 */
 	public List<Narrow> narrowNumbers() {
-		return isBroken() || readInDoubt() ? List.of() : NarrowNumbers.of(
-				pieces, starts, Meanings.of(Arrays.asList(pieces)));
+		return isBroken() || readInDoubt() || isPrecisionByMacro() ? List.of()
+				: NarrowNumbers.of(pieces, starts,
+				Meanings.of(Arrays.asList(pieces)));
+	}
+
+	/** Whether a macro may say the precision of int. */
+	public boolean isPrecisionByMacro() {
+		return NarrowNumbers.byMacro(pieces);
 	}
 
 	/** A global nothing gives a value; at: where its declaration names it. */
