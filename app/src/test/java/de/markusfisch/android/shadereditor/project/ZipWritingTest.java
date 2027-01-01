@@ -348,6 +348,47 @@ public class ZipWritingTest {
 		assertFalse(dir.exists());
 	}
 
+	// Of the folders the update empties and of those its Undo does: what is in
+	// no list as well, and a folder with nothing in it.
+	@Test
+	public void aFolderWithAnythingOfTheUsersInItStays() throws Exception {
+		for (String own : new String[]{".hidden", "photo.raw", "empty/"}) {
+			open(temp.newFolder());
+			begin();
+			make("old/" + own);
+			ZipWriting writing = ready(TWO);
+			assertNull(writing.write(files, store));
+			assertFalse(file("old/gone.glsl").exists());
+			assertTrue(own, file("old/" + own).exists());
+
+			make("new/" + own);
+			assertNull(writing.undo(files, store));
+			assertTrue(file("old/gone.glsl").exists());
+			assertFalse(file("new/one.glsl").exists());
+			assertTrue(own, file("old/" + own).exists());
+			assertTrue(own, file("new/" + own).exists());
+		}
+	}
+
+	private void make(String own) throws IOException {
+		assertTrue(own.endsWith("/") ? file(own).mkdir()
+				: file(own).createNewFile());
+	}
+
+	// It deletes a folder with all in it and cannot tell whether it is empty:
+	// so the folder stays, also where it is.
+	@Test
+	public void aProviderIsNeverAskedToDeleteAFolder() throws Exception {
+		FakeDocuments documents = new FakeDocuments();
+		files = new SafProjectFiles(documents, documents.root.id, true);
+		begin();
+		assertNull(ready(TWO).write(files, store));
+		assertFalse(files.exists(path("One/old/gone.glsl")));
+		assertNotNull(files.list(path("One/old")));
+		assertEquals(ProjectStore.Refusal.UNSUPPORTED, ((ProjectStore.Refused)
+				files.delete(path("One/old"), null)).refusal());
+	}
+
 	// A provider writes in place: the process may end within a file.
 	@Test
 	public void aFileOfAProviderCutInTheMiddleIsWrittenWhole()
