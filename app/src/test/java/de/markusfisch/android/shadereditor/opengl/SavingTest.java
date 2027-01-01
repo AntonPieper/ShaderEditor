@@ -304,6 +304,21 @@ public class SavingTest {
 		assertEquals(200, in(10), 2);
 	}
 
+	// As the home screen comes up again.
+	@Test
+	public void aStallAsItComesBackIntoSightDoesNotSlowItDown() {
+		save(true);
+		for (int known = 0; known <= 60; known += 60) {
+			show(0, known);
+			in(3);
+			away();
+			in(1);
+			stall(300);
+			in(2);
+			assertEquals(200, in(10), 2);
+		}
+	}
+
 	// Measured to save power, told after the charger came.
 	@Test
 	public void aRateOfAnotherLimitIsNotItsOwn() {

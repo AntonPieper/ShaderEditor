@@ -2113,9 +2113,8 @@ public final class ShaderEngine {
 			// frame: the kept state is dropped with the next one, which
 			// comes also where the picture rests.
 			requestRender();
-			// The time away is no frame's, and in no rate.
+			// The time away is no frame's.
 			timer.pause();
-			rate.start();
 			if (tunedHidden) {
 				applyTuning();
 			}
