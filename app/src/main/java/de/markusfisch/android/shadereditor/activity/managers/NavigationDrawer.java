@@ -569,6 +569,9 @@ public class NavigationDrawer implements ShaderList {
 							texts.add(found.text(clash));
 						}
 					}
+					if (found.runs() != null) {
+						project.runThisFile(found.runs());
+					}
 					UpdatingLibrary.reload(project, texts, () -> {
 						holds.release(project);
 						reread(key);
