@@ -67,6 +67,8 @@ public class WorldKeepTest {
 	// Run as a page is read from the storage.
 	private Runnable reading;
 	private boolean loading;
+	// As the wallpaper's copy.
+	private boolean copy;
 
 	@Before
 	public void setUp() throws Exception {
@@ -96,7 +98,8 @@ public class WorldKeepTest {
 				return ProjectPath.of("main.frag");
 			}
 		};
-		Keep.Storage storage = readOnly ? KeptStorage.readOnly(shader)
+		Keep.Storage storage = copy ? KeptStorage.ofCopy(shader, readOnly)
+				: readOnly ? KeptStorage.readOnly(shader)
 				: new KeptStorage(shader);
 		return new Keep(mayLackMemory(storage));
 	}
@@ -627,6 +630,25 @@ public class WorldKeepTest {
 			screen.wishX = x;
 			draw(6);
 			WorldTest.assertAt(screen, 16, 0);
+		}
+	}
+
+	// It writes what its window showed last, and has no more of the world.
+	@Test
+	public void aWallpaperStaysWhereItIsAndGoesOn() throws Exception {
+		start(WorldTest.screen(1, Format.RGBA8, Format.R8), false);
+		go(0, 0);
+		go(16, 0);
+		leave();
+		copy = true;
+		for (int run = 0; run < 3; ++run) {
+			start(like(screen), false);
+			draw(2);
+			WorldTest.assertAt(screen, 16, 0);
+			screen.wishX = 40;
+			draw(6);
+			WorldTest.assertAt(screen, 16, 0);
+			leave();
 		}
 	}
 

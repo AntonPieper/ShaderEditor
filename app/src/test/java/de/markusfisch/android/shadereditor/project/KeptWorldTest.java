@@ -194,6 +194,25 @@ public class KeptWorldTest {
 		assertHolds(2);
 	}
 
+	// A wallpaper's, which has no earlier pictures: its runtime, a piece as
+	// any other, is always that of its world.
+	@Test
+	public void norDoesItPartAWallpapersWorldFromItsRuntime()
+			throws IOException {
+		var ticks = new Tick[]{tick(1), tick(2)};
+		for (int i = 0; i < 2; ++i) {
+			ticks[i].values.put("\n.ran", ticks[i].add(
+					new byte[]{0, 0, 0, 0, 0, 0, 1, (byte) i}));
+		}
+		kept.write(kept.open(POND), ticks[0].values, ticks[0].bytes::get,
+				null);
+		killedAtEachStep(15, () -> kept.write(kept.open(POND),
+				ticks[1].values, ticks[1].bytes::get, null), after ->
+				assertTrue(holds(after, ticks[0]) || holds(after, ticks[1])));
+		assertTrue(holds(kept, ticks[1]));
+		assertEquals(List.of(), kept.earlier(kept.open(POND)));
+	}
+
 	// Of the first of all nothing is there or all.
 	@Test
 	public void aKillInTheFirstWriteLeavesNoneOrAll() throws IOException {

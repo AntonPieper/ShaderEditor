@@ -15,6 +15,7 @@ import androidx.core.util.Consumer;
 import androidx.lifecycle.LifecycleOwner;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
@@ -153,6 +154,32 @@ abstract class StateFixture {
 		now += SECOND;
 		engine.onSurfaceChanged(width, height);
 		return engine;
+	}
+
+	// What it kept is read on another thread, which then asks for a frame, as
+	// this one may for other reasons. Held until the frame that asked is
+	// over, so it is always the next one that draws the new build.
+	static void awaitKept(@NonNull ShaderEngine engine)
+			throws Exception {
+		var over = new CountDownLatch(1);
+		var ready = new CountDownLatch(1);
+		Keep.later(() -> {
+			try {
+				over.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		var draws = Thread.currentThread();
+		engine.setRenderRequester(() -> {
+			if (Thread.currentThread() != draws) {
+				ready.countDown();
+			}
+		});
+		engine.drawFrame();
+		over.countDown();
+		ready.await();
+		engine.setRenderRequester(null);
 	}
 
 	void frames(int count) {

@@ -813,7 +813,9 @@ public final class ShaderEngine {
 		} catch (OutOfMemoryError e) {
 			// It starts anew.
 		}
-		lookNow(build, state != null ? state.pasts() : null, true);
+		if (build.keep() == null || build.keep().isDue(inputs.ran())) {
+			lookNow(build, state != null ? state.pasts() : null, true);
+		}
 		saveSeconds(build);
 		captured = state;
 		took = true;
@@ -1729,7 +1731,7 @@ public final class ShaderEngine {
 	// frame waits for it; the pause between two looks is Keep's.
 	private void look(@NonNull PlanRuntime build, long now) {
 		var keep = build.keep();
-		if (keep == null || keep.isReadOnly() || preview != null) {
+		if (keep == null || !keep.looks() || preview != null) {
 			return;
 		} else if (look.isBusy()) {
 			if (!look.step()) {
@@ -1837,7 +1839,7 @@ public final class ShaderEngine {
 	// When a picture that rests is drawn next for what it keeps.
 	private long nextLook(@NonNull PlanRuntime build, long now) {
 		var keep = build.keep();
-		return keep != null && !keep.isReadOnly() && build.drewKept() &&
+		return keep != null && keep.looks() && build.drewKept() &&
 				(stirred || keep.isChanging()) && canLook()
 				// None begins while a world is written: asked again later.
 				? Math.max(looked + keep.pause(), keep.isSaving()
@@ -1855,9 +1857,10 @@ public final class ShaderEngine {
 				(build.drewKept() || look.isBusy() || keep.isChanging()) &&
 				build.hasTargets()) {
 			look.drop();
+			keep.ranTo(inputs.ran());
 			var parts = build.looksAt();
 			if (!look.now(parts, keep, build.stateTurn(), pasts, needed,
-					build.needsFrame() ? null
+					build.needsFrame() || keep.isCopy() ? null
 							: renderPipeline.shoot(build.picture()),
 					build.looksAtWorld())) {
 				build.missedKept();
@@ -2503,9 +2506,9 @@ public final class ShaderEngine {
 		}
 		long now = host.nanoTime();
 		if (!continues) {
-			inputs.showRuntime(
-					shown.shader().clock(),
-					shown.shader().runtimeNanos());
+			long ran = shown.shader().runtimeNanos();
+			inputs.showRuntime(shown.shader().clock(),
+					next.keep() != null ? next.keep().ranFrom(ran) : ran);
 			inputs.restart(next.quality(), now);
 		}
 		sources.setRenderSize(inputs.getRenderWidth(), inputs.getRenderHeight());
