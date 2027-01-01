@@ -32,7 +32,7 @@ import de.markusfisch.android.shadereditor.R;
 
 /**
  * What this device keeps for signing in, and the hosts it knows: tokens and
- * passwords, the ssh keys, and the hosts of ssh. Each can be removed.
+ * passwords, the ssh key, and the hosts of ssh. Each can be removed.
  */
 @RequiresApi(26)
 public final class SignInsFragment extends Fragment {
@@ -51,7 +51,7 @@ public final class SignInsFragment extends Fragment {
 	private Logins logins;
 	private HostKeys hosts;
 
-	private record Kept(List<Login> logins, List<String> keys,
+	private record Kept(List<Login> logins, String key,
 			List<HostKeys.Known> hosts) {
 	}
 
@@ -96,14 +96,16 @@ public final class SignInsFragment extends Fragment {
 		Logins logins = this.logins;
 		HostKeys hosts = this.hosts;
 		READ.execute(() -> {
-			List<String> keys = List.of();
+			String key;
 			try {
-				keys = PhoneKey.repositories();
+				PhoneKey kept = PhoneKey.kept();
+				key = kept != null ? kept.fingerprint() : null;
 			} catch (GeneralSecurityException | IOException |
 					RuntimeException e) {
-				// A key store that does not answer lists no key.
+				// It can be deleted all the same.
+				key = "";
 			}
-			Kept kept = new Kept(logins.all(), keys, hosts.known());
+			Kept kept = new Kept(logins.all(), key, hosts.known());
 			MAIN.post(() -> show(kept));
 		});
 	}
@@ -131,25 +133,18 @@ public final class SignInsFragment extends Fragment {
 							R.string.git_sign_out,
 							() -> logins.forget(login.origin)));
 		}
-		if (!kept.keys.isEmpty()) {
-			heading(R.string.git_keys_heading);
-		}
-		for (String repository : kept.keys) {
-			// github.com/owner/name, or user@host:port/path.
-			int slash = repository.indexOf('/');
-			String name = repository.substring(slash + 1);
-			String place = repository.substring(0, slash);
-			// Two users of a host have a key each: told apart by the user,
-			// except git, which is what all are at most hosts.
-			String forge = forge(place.startsWith("git@")
-					? place.substring("git@".length()) : place);
-			row("key " + repository, name, forge, name + ", " + forge,
+		if (kept.key != null) {
+			heading(R.string.git_key_title);
+			row("key", getString(R.string.git_key_device),
+					kept.key.isEmpty()
+							? getString(R.string.git_key_store_silent)
+							: kept.key, getString(R.string.git_key_title),
 					R.string.delete, () -> ask(
 					getString(R.string.git_delete_key_title),
-					getString(R.string.git_delete_key_message, name, forge),
+					getString(R.string.git_delete_key_message),
 					R.string.delete, () -> {
 						try {
-							PhoneKey.delete(repository);
+							PhoneKey.delete();
 						} catch (GeneralSecurityException | IOException |
 								RuntimeException e) {
 							// Then it is listed still.

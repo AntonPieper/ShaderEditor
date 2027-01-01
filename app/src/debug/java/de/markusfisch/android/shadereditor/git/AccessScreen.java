@@ -17,13 +17,16 @@ import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.os.BundleCompat;
 import androidx.core.util.Consumer;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleEventObserver;
+import androidx.lifecycle.LifecycleOwner;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Queue;
+import java.util.Deque;
 
 import de.markusfisch.android.shadereditor.R;
 
@@ -52,7 +55,7 @@ final class AccessScreen {
 	}
 
 	// One after the other. Belongs to the process, as what failed does.
-	private static final Queue<Asked> ASKED = new ArrayDeque<>();
+	private static final Deque<Asked> ASKED = new ArrayDeque<>();
 
 	private static final String STATE = "git-access";
 	private static final String QUESTIONS = "questions";
@@ -68,6 +71,15 @@ final class AccessScreen {
 
 	AccessScreen(DrawerGit git) {
 		this.git = git;
+		if (git.activity instanceof LifecycleOwner owner) {
+			// Back from the settings, where the key may be deleted.
+			owner.getLifecycle().addObserver((LifecycleEventObserver)
+					(on, event) -> {
+				if (event == Lifecycle.Event.ON_START) {
+					checkKey();
+				}
+			});
+		}
 		git.keep(STATE, state -> {
 			ArrayList<Bundle> questions = BundleCompat.getParcelableArrayList(
 					state, QUESTIONS, Bundle.class);
@@ -219,12 +231,64 @@ final class AccessScreen {
 							ssh.hosts.fingerprint()));
 			default -> builder
 					.setTitle(R.string.git_key_title)
-					.setView(keyPage(ssh, forge, ask.failure.problem,
-							ask.go == R.string.git_push))
+					.setView(keyPage(LayoutInflater.from(git.activity)
+							.inflate(R.layout.dialog_git_key, null), ask.failure))
 					.setPositiveButton(ask.go, (d, which) -> answer(
 							on -> ask.then.go(on, null, false)));
 		}
 		dialog = builder.show();
+		checkKey();
+	}
+
+	// The page stands while the key store, which may be slow, is asked.
+	private void checkKey() {
+		Asked ask = ASKED.peek();
+		if (ask == null || dialog == null ||
+				dialog.findViewById(R.id.git_key) == null) {
+			return;
+		}
+		DrawerGit.NETWORK.execute(() -> {
+			try {
+				PhoneKey kept = PhoneKey.kept();
+				if (kept == null || !kept.line().equals(
+						ask.failure.ssh.key.line())) {
+					DrawerGit.MAIN.post(() -> renewKey(ask));
+				}
+			} catch (Exception e) {
+				// It may be there all the same.
+			}
+		});
+	}
+
+	// No key is made for a question that was answered meanwhile.
+	private static void renewKey(Asked ask) {
+		if (ASKED.peek() != ask) {
+			return;
+		}
+		DrawerGit.NETWORK.execute(() -> {
+			Ssh ssh;
+			try {
+				ssh = Ssh.of(ask.failure.ssh.address.url());
+			} catch (Repo.Failure e) {
+				ssh = e.ssh;
+			}
+			Repo.Failure now = new Repo.Failure(
+					Repo.Problem.KEY_REPLACED, null, ssh);
+			DrawerGit.MAIN.post(() -> replace(ask, now));
+		});
+	}
+
+	private static void replace(Asked ask, Repo.Failure now) {
+		if (ASKED.peek() != ask || now.ssh == null) {
+			return;
+		}
+		ASKED.poll();
+		ASKED.addFirst(new Asked(now, ask.go, ask.then, ask.typed));
+		DrawerGit on = DrawerGit.screen;
+		if (on != null && on.access.dialog != null) {
+			on.access.keyPage(on.access.dialog.findViewById(R.id.git_key)
+					.getRootView(), now);
+		}
 	}
 
 	private void answer(Consumer<DrawerGit> then) {
@@ -238,47 +302,41 @@ final class AccessScreen {
 		}
 	}
 
-	private View keyPage(Ssh ssh, String forge, Repo.Problem at,
-			boolean push) {
-		View view = LayoutInflater.from(git.activity).inflate(
-				R.layout.dialog_git_key, null);
+	private View keyPage(View view, Repo.Failure failure) {
+		Ssh ssh = failure.ssh;
+		String forge = ssh.address.forge();
 		TextView problem = view.findViewById(R.id.git_key_problem);
-		problem.setText(git.activity.getString(switch (at) {
-			case NO_REPOSITORY -> R.string.git_no_repository_key;
-			case KEY_READ_ONLY -> R.string.git_key_read_only;
-			default -> R.string.git_key_unknown;
-		}, forge));
-		problem.setVisibility(at != Repo.Problem.KEY_NEW
+		problem.setText(failure.problem == Repo.Problem.KEY_REPLACED
+				? git.activity.getString(R.string.git_key_replaced)
+				: git.activity.getString(R.string.git_key_unknown, forge));
+		problem.setVisibility(failure.problem != Repo.Problem.KEY_NEW
 				? View.VISIBLE : View.GONE);
+		String page = ssh.address.keyPage();
 		TextView how = view.findViewById(R.id.git_key_how);
-		how.setText(git.activity.getString(R.string.git_key_add,
-				ssh.address.folder(), forge) +
-				" " + git.activity.getString(at == Repo.Problem.KEY_READ_ONLY
-				? R.string.git_key_write_again
-				: push ? R.string.git_key_write_push
-				: ssh.address.gitHub() ? R.string.git_key_write_now
-				: R.string.git_key_write));
+		how.setText(git.activity.getString(page != null
+				? R.string.git_key_add : R.string.git_key_add_server, forge));
 		TextView key = view.findViewById(R.id.git_key);
 		key.setText(ssh.key.line());
 		// Nobody wants to hear all of it.
 		key.setContentDescription(git.activity.getString(
-				R.string.git_key_spoken, ssh.address.folder()));
+				R.string.git_key_spoken));
 		Button copy = view.findViewById(R.id.git_key_copy);
+		copy.setText(R.string.git_key_copy);
 		copy.setOnClickListener(v -> {
 			ClipboardManager clipboard = (ClipboardManager) git.activity
 					.getSystemService(Context.CLIPBOARD_SERVICE);
 			clipboard.setPrimaryClip(ClipData.newPlainText(
-					ssh.address.folder(), ssh.key.line()));
+					git.activity.getString(R.string.git_key_title),
+					ssh.key.line()));
 			copy.setText(R.string.git_key_copied);
 		});
 		Button open = view.findViewById(R.id.git_key_open);
+		open.setVisibility(page != null ? View.VISIBLE : View.GONE);
 		open.setText(git.activity.getString(R.string.git_key_open, forge));
 		open.setOnClickListener(v -> {
 			try {
 				git.activity.startActivity(new Intent(Intent.ACTION_VIEW,
-						Uri.parse(at == Repo.Problem.KEY_READ_ONLY
-								? ssh.address.keysPage()
-								: ssh.address.keyPage())));
+						Uri.parse(page)));
 			} catch (ActivityNotFoundException e) {
 				open.setText(R.string.about_no_browser);
 			}
