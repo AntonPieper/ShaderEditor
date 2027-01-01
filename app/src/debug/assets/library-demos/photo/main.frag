@@ -34,11 +34,13 @@ void main(void) {
 	vec2 shift = ROOM * vec2(sin(0.5 * time), 0.4 * sin(0.37 * time));
 	vec3 color = texture2D(back, layer(0.1 * shift)).rgb;
 	vec4 hill = texture2D(hills, layer(0.4 * shift));
-	color = mix(color, hill.rgb, hill.a);
+	// Our layers hold their colour times alpha. Of a PNG, whose colour is not, it
+	// would be mix(color, hill.rgb, hill.a).
+	color = color * (1.0 - hill.a) + hill.rgb;
 	vec2 at = layer(shift);
 	vec3 cut = cutAt(at, PART);
-	vec4 near = texture2D(tower, cut.xy);
-	color = mix(color, near.rgb, near.a * cut.z);
+	vec4 near = texture2D(tower, cut.xy) * cut.z;
+	color = color * (1.0 - near.a) + near.rgb;
 
 	// The lamp is drawn into the photo, its edge one pixel of the screen wide.
 	float far = length(at * SIZE - LAMP), lit = 0.6 + 0.4 * sin(1.5 * time);

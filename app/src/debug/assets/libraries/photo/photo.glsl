@@ -21,7 +21,8 @@
 
 /// The place in a photo to draw at a pixel of the screen. The photo fills the
 /// screen and keeps its shape; what is too much is cut off at two sides.
-/// On the screen it is always from 0 to 1, beside it beyond.
+/// On the screen it is always from 0 to 1, beside it beyond. Read the photo with
+/// wrap=clamp, the default: wrap=repeat mixes the opposite edge into the last pixels.
 /// @param pixel gl_FragCoord.xy
 /// @param screen resolution
 /// @param size width and height of the photo, in its pixels
@@ -38,6 +39,8 @@ vec2 photoAt(vec2 pixel, vec2 screen, vec2 size, vec2 keep) {
 /// a finger or time: a nearer layer further than one behind it. It is just so
 /// much larger that no edge comes into sight.
 /// Layers with the same `size`, `keep` and `room` lie in place at shift 0.
+/// To follow the pages of the home screen evenly, give
+/// shift.x = room * (1.0 - 2.0 * offset.x); `keep` would stand still at both ends.
 /// @param shift how far it is moved to the right and up, 1 is the shorter side
 /// of the screen; it stops at `room`
 /// @param room the furthest that any of the layers is moved, as 0.05
