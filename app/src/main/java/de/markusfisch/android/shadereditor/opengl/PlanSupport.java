@@ -78,6 +78,11 @@ final class PlanSupport {
 					errors.add(error(Said.of(Said.Kind.WHERE_ES3),
 							input.file(), input.line()));
 				}
+				if (source.format() != null && formats.glesVersion() < 3) {
+					errors.add(error(Said.of(Said.Kind.EXR_ES3,
+							source.image().toString()), input.file(),
+							input.line()));
+				}
 				var sound = source.kind() == Source.Kind.WORD
 						? formats.soundRefusal(source.word(), input.sampling())
 						: null;
@@ -144,7 +149,13 @@ final class PlanSupport {
 			@NonNull Source source, boolean stretched,
 			@NonNull TargetFormats formats) {
 		boolean pass = source.kind() == Source.Kind.PASS;
-		if (whole) {
+		boolean exact = source.format() != null;
+		if (exact && formats.glesVersion() < 3) {
+			return Said.of(Said.Kind.EXR_ES3, source.image().toString());
+		} else if (exact && source.format().whole) {
+			return whole ? null : Said.of(Said.Kind.FLOATS_START,
+					source.image().toString());
+		} else if (whole) {
 			return pass && plan.format(source.pass(), source.output()).whole
 					? null : Said.of(Said.Kind.WHOLE_START);
 		} else if (!pass || filters(plan, source, formats) || !stretched &&

@@ -412,7 +412,8 @@ public record Preparation(
 				starts.add(new RenderPlan.Start(start.location(),
 						start.pass() != null ? Source.pass(
 								index.get(start.pass()), start.from())
-								: Source.image(start.image()),
+								: Source.image(start.image(),
+								graph.exact.get(start.image())),
 						start.said().file(), start.said().line()));
 			}
 			RenderPlan.Pass pass = new RenderPlan.Pass(self, inputs,
@@ -532,7 +533,7 @@ public record Preparation(
 		for (PassGraph.Edge edge : node.inputs) {
 			HostDirective.Input input = edge.input();
 			ProjectParseResult<Sampling> sampling = Sampling.of(input,
-					edge.producer() == null);
+					edge.producer() == null && edge.exact() == null);
 			if (!sampling.isSuccess()) {
 				diagnostics.add(sampling.diagnostic());
 				continue;
@@ -558,7 +559,11 @@ public record Preparation(
 			} else if (input.word() != null) {
 				from = Source.word(input.word());
 			} else if (input.source() != null) {
-				from = Source.image(input.source());
+				from = Source.image(input.source(), edge.exact());
+				// As the input's line was told.
+				if (edge.exact() != null && edge.exact().bits == 32) {
+					sampled = sampled.withoutMipmap();
+				}
 			}
 			inputs.add(new RenderPlan.Input(input.uniform(),
 					input.texture(), from, frame, sampled,

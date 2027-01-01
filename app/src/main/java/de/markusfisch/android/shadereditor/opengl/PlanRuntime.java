@@ -1226,6 +1226,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 				var cubemap = device.createCubemap();
 				texture = cubemap;
 				message = uploadCubemap(cubemap, image);
+			} else if (image.format() != null) {
+				var texture2D = device.createTexture2D();
+				texture = texture2D;
+				message = device.uploadExact(texture2D, image.width(),
+						image.height(), formats.internalFormat(image.format()),
+						formats.layout(image.format()),
+						formats.type(image.format()), image.data());
+				texture2D.setWhole(image.format().whole);
 			} else {
 				var texture2D = device.createTexture2D();
 				texture = texture2D;
@@ -1246,8 +1254,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			imageBytes.put(key, PassMemory.bytes(texture.getWidth(),
 					texture.getHeight(), needsMipmaps(key) ? Integer.SIZE : 1,
-					key.cubemap() ? 4 * CubemapStrip.FACES
-							: image.whole() > 0 ? image.whole() : 4));
+					key.cubemap() ? 4 * CubemapStrip.FACES : image.texel()));
 		}
 	}
 
@@ -3128,9 +3135,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 				if (picture instanceof GlTexture2D texture &&
 						pipeline != null) {
-					// Of a world the same size, pixel on pixel.
-					device.applySampling(texture, window != null &&
-							window.has(pass) ? Sampling.PASS : Sampling.IMAGE);
+					// Of a world the same size, pixel on pixel, and exact
+					// numbers stay what they are.
+					device.applySampling(texture, source.format() != null ||
+							window != null && window.has(pass)
+							? Sampling.PASS : Sampling.IMAGE);
 					targets[pass].seed(pipeline, texture, start.location());
 				}
 			}

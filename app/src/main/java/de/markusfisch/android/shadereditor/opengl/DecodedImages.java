@@ -13,6 +13,7 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.graphics.BitmapEditor;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -25,10 +26,18 @@ import de.markusfisch.android.shadereditor.project.SourceText;
 final class DecodedImages implements TextureHandOver.Recyclable {
 	// whole is 0 for RGBA8 rows from the bottom; else the image is a text,
 	// a whole number of that many bytes a character, a row a line from the
-	// first, and data is empty where it is past maxPixels.
-	record Image(int width, int height, @NonNull ByteBuffer data, int whole) {
+	// first, and data is empty where it is past maxPixels. format is that
+	// of exact numbers, rows from the bottom, else null.
+	record Image(int width, int height, @NonNull ByteBuffer data, int whole,
+			@Nullable Format format) {
 		Image(int width, int height, @NonNull ByteBuffer rgba) {
-			this(width, height, rgba, 0);
+			this(width, height, rgba, 0, null);
+		}
+
+		// The bytes of a pixel.
+		int texel() {
+			return format != null ? format.channels * format.bits / 8
+					: whole > 0 ? whole : 4;
 		}
 	}
 
@@ -56,8 +65,10 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 			var path = file.getKey();
 			try {
 				// Any other file an input names is one of text.
-				var image = FileKind.picture(file.getValue()) == null
+				var kind = FileKind.picture(file.getValue());
+				var image = kind == null
 						? text(file.getValue(), maxPixels)
+						: kind.equals(FileKind.EXR) ? exact(file.getValue())
 						: decode(path, file.getValue(), maxPixels, problems);
 				if (image != null) {
 					images.put(path, image);
@@ -65,6 +76,8 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 			} catch (OutOfMemoryError e) {
 				problems.put(path, Said.of(Said.Kind.DECODE_NO_MEMORY,
 						path.toString()));
+			} catch (ExrFile.Refused e) {
+				problems.put(path, e.said(path.toString()));
 			} catch (RuntimeException e) {
 				problems.put(path, Said.of(Said.Kind.DECODE_FAILED_SAYS,
 						path.toString(), e.toString()));
@@ -110,7 +123,7 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 		int whole = largest < 1 << 8 ? 1 : largest < 1 << 16 ? 2 : 4;
 		if ((long) width * height > maxPixels) {
 			return new Image(width, height, ByteBuffer.allocateDirect(0),
-					whole);
+					whole, null);
 		}
 		var data = ByteBuffer.allocateDirect(width * height * whole)
 				.order(ByteOrder.nativeOrder());
@@ -133,7 +146,15 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 				data.putInt(at, c);
 			}
 		}
-		return new Image(width, height, data, whole);
+		return new Image(width, height, data, whole, null);
+	}
+
+	@NonNull
+	private static Image exact(@NonNull byte[] bytes)
+			throws ExrFile.Refused {
+		var file = ExrFile.of(bytes);
+		return new Image(file.width, file.height, file.texels(), 0,
+				file.format);
 	}
 
 	// The buffers are plain memory that the collector frees.

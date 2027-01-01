@@ -252,8 +252,10 @@ final class PlanBindings {
 					: size;
 			int max = texture.cubemap() ? maxCubemapSize : maxTextureSize;
 			Said invalid = null;
-			// Whole numbers of a picture's input are a text.
-			boolean text = binding.input().texture() == TextureKind.WHOLE;
+			// Whole numbers of a picture's input are a text, but of a file
+			// of exact numbers.
+			boolean text = binding.input().texture() == TextureKind.WHOLE &&
+					binding.input().source().format() == null;
 			if (text && (side.width() > max || side.height() > max ||
 					(long) side.width() * side.height() >
 							ProjectLimits.DEFAULT.imagePixels())) {

@@ -1811,11 +1811,12 @@
 	<string name="said_sound_no_filter">以线性过滤读取 %1$s，需要 OES_texture_half_float_linear；此设备没有，请用 filter=nearest 读取</string>
 	<string name="said_linear_input">%1$s 以线性过滤读取 %2$s%3$s，请用 filter=nearest 读取</string>
 	<string name="said_why_no_half_filter">，需要 OES_texture_half_float_linear，此设备没有</string>
-	<string name="said_why_float">，而 32 位浮点目标不允许这样做</string>
+	<string name="said_why_float">，而 32 位浮点数不允许这样做</string>
 	<string name="said_why_whole">，而整数不允许这样做</string>
 	<string name="said_whole_target">%1$s（绘制整数）</string>
 	<string name="said_format_target">%1$s（format=%2$s 的目标）</string>
-	<string name="said_whole_start">整数输出的初始内容也必须是整数：initial= 应指向绘制整数的通道</string>
+	<string name="said_whole_start">整数输出的初始内容也必须是整数：initial= 应指向绘制整数的通道，或包含整数的 OpenEXR 文件</string>
+	<string name="said_floats_start">%1$s 包含整数，只有整数输出才能以整数作为初始内容</string>
 	<string name="said_stretch_vec4">initial= 以线性方式拉伸 %1$s%2$s，请从写 vec4 的通道开始</string>
 	<string name="said_stretch_rgba8">initial= 以线性方式拉伸 %1$s%2$s，请从 format=rgba8 的通道开始</string>
 	<string name="said_present_linear">present=linear 会缩放 %1$s%2$s，请使用 present=nearest</string>
@@ -1873,6 +1874,12 @@
 	<string name="said_decode_no_memory">无法解码 %1$s，内存放不下</string>
 	<string name="said_decode_failed_says">无法解码 %1$s：%2$s</string>
 	<string name="said_not_an_image">无法解码 %1$s，它不是 PNG 或 JPEG 图片</string>
+	<string name="said_exr_broken">%1$s 不是完整的 OpenEXR 文件：它被截断或已损坏</string>
+	<string name="said_exr_kind">%1$s 是无法读取的 OpenEXR 文件类型（%2$s）；请保存为单个部分的扫描线（scan lines）格式，使用 ZIP 压缩或不压缩</string>
+	<string name="said_exr_channels">%1$s 的通道为 %2$s；请只保存 R、RG、RGB、RGBA 或单个通道，类型须相同且为完整尺寸</string>
+	<string name="said_exr_too_large">%1$s 作为纹理占用 %2$s MB，超过上限 %3$s MB</string>
+	<string name="said_exr_es3">%1$s 是 OpenEXR 文件，其数值需要 OpenGL ES 3.0，而此设备只有 OpenGL ES 2.0</string>
+	<string name="said_exr_cube">%1$s 是 OpenEXR 文件，不能作为立方体贴图读取；请用 %2$s 读取</string>
 	<string name="said_too_many_pixels">%1$s 有 %2$s 像素，超过上限 %3$s</string>
 	<string name="said_decode_failed">无法解码 %1$s</string>
 	<string name="said_too_large_to_run">太大，无法在此设备上运行</string>
@@ -2060,13 +2067,14 @@
 	<string name="said_sound_reads_large">此声音每帧读取 %3$s KB，其中 %1$s 占 %2$s KB，而最多可读取 %4$s KB：请通过更小的通道读取它</string>
 	<string name="said_is_model">%1$s 是模型，当前版本尚不使用；不能作为输入</string>
 	<string name="said_without_quotes">%1$s（%2$s 读取时不加引号）</string>
-	<string name="said_neither">%1$s 既不是图片（PNG、JPEG）也不是文本</string>
+	<string name="said_neither">%1$s 既不是图片（PNG、JPEG、OpenEXR）也不是文本</string>
 	<string name="said_toy_input">%1$s 是 Shadertoy 格式；打开它即可转换</string>
 	<string name="said_no_entry_input">%1$s 没有定义 %2$s，因此不能作为输入；请改用 include</string>
 	<string name="said_self_once">self 是本帧上一次运行画出的内容，而此通道只运行一次：请写 self frame=previous</string>
 	<string name="said_read_whole">%1$s 绘制整数，应以 %2$s 读取，而不是 %3$s</string>
 	<string name="said_read_pass_as">通道应以 %1$s 读取，而不是 %2$s</string>
 	<string name="said_picture_not_whole">%1$s 是图片，不含整数，请以 %2$s 读取</string>
+	<string name="said_picture_whole">%1$s 包含整数，请以 %2$s 读取</string>
 	<string name="said_frame_only_pass">frame= 只适用于通道，%1$s 是图片；请移除</string>
 	<string name="said_output_only_pass_picture">output= 只适用于通道，%1$s 是图片；请移除</string>
 	<string name="said_no_out_variable">output=%1$s：%2$s 没有 out 变量</string>

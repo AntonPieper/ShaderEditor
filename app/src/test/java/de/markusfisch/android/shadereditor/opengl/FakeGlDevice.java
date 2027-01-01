@@ -427,6 +427,26 @@ class FakeGlDevice extends GlDevice {
 		return fails("uploadWholeTexture2D") ? "upload failed" : null;
 	}
 
+	// Each upload of exact numbers: the texture, its format and its bytes.
+	record Exact(int texture, int width, int height, int internalFormat,
+			int layout, int type, byte[] bytes) {
+	}
+
+	final List<Exact> exacts = new ArrayList<>();
+
+	@Nullable
+	@Override
+	String uploadExact(@NonNull GlTexture2D texture, int width, int height,
+			int internalFormat, int layout, int type, @NonNull Buffer data) {
+		++uploads;
+		texture.setSize(width, height);
+		var bytes = new byte[data.remaining()];
+		((java.nio.ByteBuffer) data).duplicate().get(bytes);
+		exacts.add(new Exact(texture.getId(), width, height, internalFormat,
+				layout, type, bytes));
+		return fails("uploadExact") ? "upload failed" : null;
+	}
+
 	// Each upload of half floats: the texture and its numbers.
 	// drawn: how many draws came before.
 	record Halves(int texture, int width, int height, short[] values,

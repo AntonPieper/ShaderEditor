@@ -475,6 +475,14 @@ public final class SaidWords {
 			case DECODE_NO_MEMORY -> R.string.said_decode_no_memory;
 			case DECODE_FAILED_SAYS -> R.string.said_decode_failed_says;
 			case NOT_AN_IMAGE -> R.string.said_not_an_image;
+			case EXR_BROKEN -> R.string.said_exr_broken;
+			case EXR_KIND -> R.string.said_exr_kind;
+			case EXR_CHANNELS -> R.string.said_exr_channels;
+			case EXR_TOO_LARGE -> R.string.said_exr_too_large;
+			case EXR_ES3 -> R.string.said_exr_es3;
+			case EXR_CUBE -> R.string.said_exr_cube;
+			case FLOATS_START -> R.string.said_floats_start;
+			case PICTURE_WHOLE -> R.string.said_picture_whole;
 			case TOO_MANY_PIXELS -> R.string.said_too_many_pixels;
 			case DECODE_FAILED -> R.string.said_decode_failed;
 			case TOO_LARGE_TO_RUN -> R.string.said_too_large_to_run;

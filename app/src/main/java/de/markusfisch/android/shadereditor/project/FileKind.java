@@ -11,6 +11,9 @@ import java.util.Locale;
 public enum FileKind {
 	PICTURE, TEXT, OTHER;
 
+	/** What {@link #picture} calls a file of exact numbers. */
+	public static final String EXR = "OpenEXR";
+
 	// The bytes its files start with tell a format; the endings only hint
 	// at it. Supporting another format is adding a row.
 	private record Format(String name, int[] signature, String... endings) {
@@ -20,6 +23,7 @@ public enum FileKind {
 			new Format("PNG", new int[]{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a,
 					0x1a, 0x0a}, ".png"),
 			new Format("JPEG", new int[]{0xff, 0xd8, 0xff}, ".jpg", ".jpeg"),
+			new Format(EXR, new int[]{0x76, 0x2f, 0x31, 0x01}, ".exr"),
 	};
 
 	/** How many of its first bytes tell whether a file is a picture. */
