@@ -97,8 +97,8 @@ public final class Played {
 	 * Any thread, once it ended. Whether there is a gap: again() has one
 	 * between two that one saw, from 1.5 / fps s on (50 ms at 30), and not for
 	 * a rest. Else the film of the screen is the film; also where this is not
-	 * all one saw (a new shader, a Restart, a control moved), and where
-	 * ShaderEngine.play() gives none: with world=, count=, where=, the camera.
+	 * all one saw (a new shader, a Restart), and where ShaderEngine.play()
+	 * gives none: with world=, count=, where=, the camera.
 	 */
 	public synchronized boolean lacks(int fps) {
 		for (int i = 1; !cut && i < pictures.size(); ++i) {

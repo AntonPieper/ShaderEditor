@@ -1180,7 +1180,7 @@ public class ShaderView extends GLSurfaceView {
 	// After the value of a tuning set with the plan changed.
 	public void applyTuning() {
 		queueEvent(engine::applyTuning);
-		requestRender();
+		engine.requestRender();
 	}
 
 	// The runtime of the shader set last while it is shown, or -1.

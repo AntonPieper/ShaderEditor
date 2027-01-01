@@ -30,6 +30,9 @@ final class LivePicture {
 	// From when on it was wanted, for a picture that rested before it.
 	long since;
 	final FrameInputs in = new FrameInputs();
+	// Its controls: the list of the one before, unless applied anew.
+	@NonNull
+	List<Tuning> tuned = List.of();
 	// By program and the uniform's name, as Rest.Values has it.
 	private final Map<List<Object>, int[]> values = new HashMap<>();
 

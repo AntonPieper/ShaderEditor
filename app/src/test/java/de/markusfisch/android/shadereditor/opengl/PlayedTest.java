@@ -28,6 +28,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.Buffer;
+import java.nio.ShortBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -67,12 +68,28 @@ public class PlayedTest extends StateFixture {
 		// While samples are on their way to a texture.
 		Runnable uploading = () -> {
 		};
+		// Where they go, in the order of their first.
+		final List<Integer> heard = new ArrayList<>();
 
 		@Override
 		String uploadHalfFloats(@NonNull GlTexture2D texture, int width,
 				int height, int type, @NonNull Buffer data) {
 			uploading.run();
+			var bits = ((ShortBuffer) data).duplicate();
+			var samples = new float[bits.remaining()];
+			for (int i = 0; i < samples.length; ++i) {
+				samples[i] = bits.get(i);
+			}
+			texels.put(texture.getId(), samples);
+			if (!heard.contains(texture.getId())) {
+				heard.add(texture.getId());
+			}
 			return super.uploadHalfFloats(texture, width, height, type, data);
+		}
+
+		float newest(int of) {
+			var samples = texels.get(heard.get(of));
+			return samples[samples.length - 1];
 		}
 
 		@Override
@@ -128,6 +145,8 @@ public class PlayedTest extends StateFixture {
 	private long from;
 	// The most it writes down.
 	private long longest = 60 * SECOND;
+	// The shader's controls.
+	private List<Tuning> controls = List.of();
 	// Before the play, after some pictures.
 	private Runnable before = () -> {
 	};
@@ -147,7 +166,7 @@ public class PlayedTest extends StateFixture {
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
 		assertNotNull("" + shader.diagnostics(), shader.plan());
-		engine.setPlan(shader, 1f, "main.frag", null);
+		engine.continuePlan(shader, 1f, "main.frag", controls, null);
 		for (int i = 0; i < 3; ++i) {
 			engine.drawFrame();
 			now += SECOND / 4;
@@ -699,6 +718,12 @@ public class PlayedTest extends StateFixture {
 	}
 
 	private void beginsToRest(long each) {
+		beginsToRest(each, prepare("main.frag", lines("uniform vec2 touch;",
+				"uniform vec4 touchEvents[32];",
+				"uniform int touchEventCount;", "void main() {}")));
+	}
+
+	private void beginsToRest(long each, Preparation shader) {
 		engine = new ShaderEngine(host(), device);
 		engine.setPacer(new ShaderEngine.Pacer() {
 			@Override
@@ -710,9 +735,10 @@ public class PlayedTest extends StateFixture {
 				due = at;
 			}
 		});
-		show(prepare("main.frag", lines("uniform vec2 touch;",
-				"uniform vec4 touchEvents[32];",
-				"uniform int touchEventCount;", "void main() {}")), 6);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		engine.continuePlan(shader, 1f, "main.frag", controls, null);
+		frames(6);
 		from = now;
 		played = engine.play(2 * Film.LONGEST);
 		assertNotNull(played);
@@ -748,6 +774,43 @@ public class PlayedTest extends StateFixture {
 		}
 	}
 
+	// The one it wakes comes at once; the next lacks where that one takes
+	// long, as it was wanted from when the control was moved on.
+	@Test
+	public void aControlMovedWakesAPictureThatRests() {
+		for (long each : new long[]{16 * MS, 300 * MS}) {
+			controls = List.of(new Tuning("se_control0",
+					Tuning.Type.FLOAT, 1));
+			beginsToRest(each, prepare("main.frag",
+					"void main() { gl_FragColor = vec4(se_control0); }"));
+			for (int i = 2; i < 4; ++i) {
+				now += 2 * SECOND;
+				controls.get(0).set(i);
+				engine.requestRender();
+				now += 8 * MS;
+				engine.applyTuning();
+				engine.drawFrame();
+				now += each;
+				settle(each);
+			}
+			now += SECOND;
+			assertFalse("" + each, played.lacks(FPS));
+			controls.get(0).set(5);
+			engine.requestRender();
+			engine.applyTuning();
+			engine.drawFrame();
+			// Moved on while that is drawn.
+			now += 4 * MS;
+			controls.get(0).set(6);
+			engine.requestRender();
+			now += each - 4 * MS;
+			engine.applyTuning();
+			engine.drawFrame();
+			engine.stopPlaying();
+			assertEquals("" + each, each > 16 * MS, played.lacks(FPS));
+		}
+	}
+
 	// The view ends it LONGEST after its first picture, and draws what
 	// rests once more then.
 	@Test
@@ -768,7 +831,6 @@ public class PlayedTest extends StateFixture {
 	public void onePlayedOtherwiseFromSomewhereOnLacksNothing() {
 		for (Runnable other : List.<Runnable>of(
 				() -> engine.restart(false, false),
-				() -> engine.applyTuning(),
 				() -> engine.setPlan(touched(), 1f, "main.frag", null))) {
 			play(touched(), ms -> {
 				if (ms == 700) {
@@ -779,6 +841,207 @@ public class PlayedTest extends StateFixture {
 		}
 		play(touched(), NOTHING, 300, 300);
 		assertTrue(played.lacks(FPS));
+	}
+
+	// A past, one that control alone wakes, one that fps= holds: a slider,
+	// a colour, a whole number.
+	private Preparation controlled() {
+		controls = List.of(new Tuning("se_control0", Tuning.Type.FLOAT, 1),
+				new Tuning("se_control1", Tuning.Type.VEC3, .25, .5, 1),
+				new Tuning("se_control2", Tuning.Type.INT, 1));
+		return prepare("main.frag", lines("#pragma se input \"sim.frag\"",
+						"uniform sampler2D sim;",
+						"#pragma se input \"calm.frag\"",
+						"uniform sampler2D calm;",
+						"#pragma se input \"slow.frag\"",
+						"uniform sampler2D slow;", "uniform float time;",
+						"void main() { gl_FragColor = vec4(se_control0); }"),
+				"sim.frag", lines("#pragma se input self frame=previous",
+						"uniform sampler2D self;", "uniform int frame;",
+						"void main() { gl_FragColor = " +
+								"vec4(se_control1, se_control0); }"),
+				"calm.frag", "void main() { gl_FragColor = " +
+						"vec4(se_control1, float(se_control2)); }",
+				"slow.frag", lines("#pragma se pass fps=2",
+						"void main() { gl_FragColor = vec4(se_control0); }"));
+	}
+
+	// Each at its ms: what the host sets; the thread that draws hears of it
+	// before the next picture, or only after that.
+	private void turn(Map<Integer, double[]> slider,
+			Map<Integer, double[]> colour, Map<Integer, double[]> number) {
+		var all = List.of(slider, colour, number);
+		var set = new boolean[1];
+		play(controlled(), ms -> {
+			for (int i = 0; i < all.size(); ++i) {
+				var value = all.get(i).get((int) ms);
+				if (value != null) {
+					controls.get(i).set(value);
+					set[0] = true;
+				}
+			}
+			// The one of 1500 is drawn before it hears of the last.
+			if (set[0] && (ms % 300 == 299 && ms != 1499 || ms == 1501)) {
+				engine.applyTuning();
+				set[0] = false;
+			}
+		}, 300, 300, 300, 300, 300, 300, 300);
+	}
+
+	private static float[] then(Map<Integer, double[]> moves, double ms) {
+		double[] last = {};
+		for (var move : new TreeMap<>(moves).entrySet()) {
+			last = move.getKey() <= ms ? move.getValue() : last;
+		}
+		var value = new float[last.length];
+		for (int i = 0; i < value.length; ++i) {
+			value[i] = (float) last[i];
+		}
+		return value;
+	}
+
+	// Once between two that one saw, twice so that neither has the first,
+	// and by a tap on reset that puts all back.
+	@Test
+	public void aControlMovedIsInTheFilmAsItWasSet() throws Exception {
+		var slider = Map.of(0, new double[]{1}, 400, new double[]{2},
+				700, new double[]{3}, 800, new double[]{4},
+				1000, new double[]{1}, 1450, new double[]{5});
+		var colour = Map.of(0, new double[]{.25, .5, 1},
+				710, new double[]{.5, .5, 1}, 820, new double[]{.5, .75, 1},
+				1000, new double[]{.25, .5, 1});
+		var number = Map.of(0, new double[]{1}, 650, new double[]{7},
+				1000, new double[]{1});
+		turn(slider, colour, number);
+		assertTrue(played.lacks(FPS));
+		// Another moves them before the film is drawn.
+		for (var control : controls) {
+			control.set(9, 9, 9);
+		}
+		film(FPS);
+		assertEquals(1 + 7 * 9, said.size());
+		assertEveryPictureOneSawIsThere();
+		// That of a pass that stands, which is not drawn.
+		var stands = Arrays.toString(then(number, 0));
+		for (var picture : said.entrySet()) {
+			double ms = picture.getKey() / 1e6;
+			stands = picture.getValue().getOrDefault("se_control2", stands);
+			if (ms > 1450 && ms <= 1500) {
+				// Nor is it in those between, or it would come and go.
+				assertEquals(1, of(picture.getValue(), "se_control0")[0], 0);
+				continue;
+			}
+			var is = picture.getValue();
+			assertEquals("" + ms, Arrays.toString(then(slider, ms)),
+					is.get("se_control0"));
+			assertEquals("" + ms, Arrays.toString(then(colour, ms)),
+					is.get("se_control1"));
+			assertEquals("" + ms, Arrays.toString(then(number, ms)), stands);
+		}
+		// Those of the screen are not the film's.
+		for (var control : controls) {
+			assertEquals(9, control.value(), 0);
+		}
+		var one = Map.copyOf(filmed);
+		films = new Painter();
+		films.extensions = device.extensions;
+		film(FPS);
+		assertEquals(one, Map.copyOf(filmed));
+	}
+
+	// The first picture is drawn before the engine hears of it.
+	@Test
+	public void aControlSetAsThePlayBeginsIsInTheNextPicture()
+			throws Exception {
+		var shader = controlled();
+		before = () -> controls.get(0).set(8);
+		play(shader, ms -> {
+			if (ms == 1) {
+				engine.applyTuning();
+			}
+		}, 300, 300);
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		assertEquals(1, of(live.get(0), "se_control0")[0], 0);
+		assertEquals(8, of(live.get(1), "se_control0")[0], 0);
+	}
+
+	private Preparation two() {
+		controls = List.of(new Tuning("se_control0", Tuning.Type.FLOAT, 1),
+				new Tuning("se_control1", Tuning.Type.FLOAT, 1));
+		return prepare("main.frag", lines("uniform float time;",
+				"void main() { gl_FragColor = vec4(se_control0, " +
+						"se_control1, time, 1.); }"));
+	}
+
+	// The first control only grows.
+	private void assertItNeverGoesBack() throws InterruptedException {
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		float last = 0;
+		for (var picture : said.entrySet()) {
+			float is = of(picture.getValue(), "se_control0")[0];
+			assertTrue(picture.getKey() + ": " + is + " after " + last,
+					is >= last);
+			last = is;
+		}
+	}
+
+	// Set while a slow picture before the play is drawn, heard of after its
+	// first; then this one moves on, or the other.
+	@Test
+	public void aControlSetBeforeThePlayStaysSet() throws Exception {
+		for (int moved : new int[]{0, 1}) {
+			playsAgain();
+			var shader = two();
+			before = () -> controls.get(0).set(8);
+			play(shader, ms -> {
+				if (ms == 1) {
+					engine.applyTuning();
+				} else if (ms == 500) {
+					controls.get(moved).set(9);
+					engine.applyTuning();
+				}
+			}, 300, 300, 300);
+			assertItNeverGoesBack();
+		}
+	}
+
+	// The play writes down already, but its first picture has no time yet.
+	@Test
+	public void aControlSetBeforeTheFirstPictureIsNotInThat()
+			throws Exception {
+		var shader = two();
+		before = () -> meanwhile = () -> {
+			meanwhile = () -> {
+			};
+			controls.get(0).set(8);
+		};
+		play(shader, ms -> {
+			if (ms == 1) {
+				engine.applyTuning();
+			}
+		}, 300, 300);
+		assertEquals(1, of(live.get(0), "se_control0")[0], 0);
+		assertItNeverGoesBack();
+	}
+
+	// The picture heard of the first alone.
+	@Test
+	public void aSecondMoveThatComesLateIsAfterThePicture()
+			throws Exception {
+		play(two(), ms -> {
+			if (ms == 400) {
+				controls.get(0).set(2);
+				engine.applyTuning();
+			} else if (ms == 540) {
+				controls.get(0).set(3);
+			} else if (ms == 601) {
+				engine.applyTuning();
+			}
+		}, 300, 300, 300);
+		assertEquals(2, of(live.get(2), "se_control0")[0], 0);
+		assertItNeverGoesBack();
 	}
 
 	// A new shader, or a Restart: the film is of what was before.
@@ -1329,6 +1592,87 @@ public class PlayedTest extends StateFixture {
 			assertEquals(heard, ear.ring().written());
 		}
 		room.blocks.add(-1);
+	}
+
+	// Blocks come while a picture is drawn already, and some that were heard
+	// before it come after it. Another that hears the same, as the sound may,
+	// does not say what the picture had.
+	@Test
+	public void eachPictureHasTheSamplesItHadThen() throws Exception {
+		context = RuntimeEnvironment.getApplication();
+		var room = new Room();
+		var others = new Others();
+		microphone = room;
+		playback = others;
+		before = () -> {
+			List<Object> ears = ReflectionHelpers.getField(ReflectionHelpers
+					.getField(engine, "inputs"), "ears");
+			ears.add(0, new MicInputListener(new Room()));
+			// More than the state holds, so that counts are apart.
+			room.say(1, 11);
+			others.say(1, 3);
+		};
+		meanwhile = () -> {
+			if (played != null) {
+				now += MS / 2;
+				room.say(2047, 4);
+				others.say(2047, 4);
+			}
+		};
+		play(prepare("main.frag", lines(
+				"#pragma se input \"past.frag\"", "uniform sampler2D past;",
+				"uniform float time;", "void main() {}"),
+				"past.frag", lines("#pragma se input self frame=previous",
+						"uniform sampler2D self;",
+						"#pragma se input microphoneSamples filter=nearest",
+						"uniform sampler2D microphoneSamples;",
+						"uniform int microphoneSampleCount;",
+						"#pragma se input playbackSamples filter=nearest",
+						"uniform sampler2D playbackSamples;",
+						"uniform int playbackSampleCount;",
+						"void main() {}")), ms -> {
+			if (ms % 16 == 0 && (ms < 880 || ms > 910) && ms < 1210) {
+				room.say((int) ms, 3);
+				others.say((int) ms, 3);
+			} else if (ms == 910) {
+				room.say(910, 6);
+				others.say(910, 6);
+			}
+		}, 300, 300, 300, 300, 300);
+		meanwhile = () -> {
+		};
+		var newest = new ArrayList<float[]>();
+		seen = () -> newest.add(new float[]{films.newest(0), films.newest(1)});
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		int i = 0;
+		int between = 0;
+		for (long nanos : said.keySet()) {
+			var is = newest.get(i++);
+			double ms = nanos / 1e6;
+			if (times.contains(nanos) || ms < 33 || ms > 1210) {
+				continue;
+			}
+			++between;
+			// The newest block heard by then: of three that come at once the
+			// first was 32 / 3 ms before.
+			for (float sample : is) {
+				double at = Math.floor((ms + 10.67) / 16) * 16;
+				assertTrue(ms + " " + sample, sample == half(at) ||
+						sample == half(at - 16));
+			}
+		}
+		assertTrue("" + between, between > 30);
+		var last = newest.get(newest.size() - 2);
+		// Nothing came after 1208 but with a picture: it stays the last.
+		assertEquals(half(2047), last[0], 0);
+		assertEquals(half(2047), last[1], 0);
+		room.blocks.add(-1);
+		others.blocks.add(-1);
+	}
+
+	private static float half(double sample) {
+		return SoundTexture.half((float) (sample / 32768));
 	}
 
 	// Blocks that come four at once have the times of their samples.

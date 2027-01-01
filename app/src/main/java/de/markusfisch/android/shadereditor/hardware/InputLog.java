@@ -56,7 +56,7 @@ public final class InputLog {
 		return nanos <= until;
 	}
 
-	long now() {
+	public long now() {
 		return clock.get();
 	}
 

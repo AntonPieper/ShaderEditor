@@ -576,6 +576,31 @@ public class WarmUpThreadsTest {
 				"played").get());
 	}
 
+	// While a picture is drawn, and not once that is done.
+	@Test
+	public void aPictureIsWantedFromWhenAControlIsSet() {
+		plays();
+		var goesOn = new CountDownLatch(1);
+		var stands = new CountDownLatch(1);
+		view.queueEvent(() -> {
+			stands.countDown();
+			try {
+				goesOn.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		until("the GL thread stands", () -> stands.getCount() == 0);
+		Object engine = ReflectionHelpers.getField(view, "engine");
+		AtomicInteger asks = ReflectionHelpers.getField(engine, "asks");
+		int before = asks.get();
+		view.applyTuning();
+		int after = asks.get();
+		goesOn.countDown();
+		assertEquals(before + 1, after);
+		draws();
+	}
+
 	private static MediaCodecInfo avc() {
 		var format = MediaFormat.createVideoFormat(
 				MediaFormat.MIMETYPE_VIDEO_AVC, 1920, 1920);
