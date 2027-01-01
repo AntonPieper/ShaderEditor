@@ -446,11 +446,12 @@ public class ExamplesTest {
 			if (main.isFile()) {
 				examples.append(text(main));
 			}
-			// So is its demo.
-			File demo = new File(library.getParentFile().getParentFile(),
-					"library-demos/" + library.getName() + "/main.frag");
-			if (demo.isFile()) {
-				examples.append(text(demo));
+			// So is its demo, with its passes and the code beside it.
+			File[] demo = new File(library.getParentFile().getParentFile(),
+					"library-demos/" + library.getName()).listFiles(
+					(dir, name) -> name.matches(".*\\.(frag|glsl)"));
+			for (File part : demo != null ? demo : new File[0]) {
+				examples.append(text(part));
 			}
 			// And its passes call its functions.
 			for (File part : library.listFiles()) {

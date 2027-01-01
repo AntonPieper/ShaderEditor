@@ -8,7 +8,7 @@ examples/First steps/Menu/main.frag 8692265dc46f1bf1
 examples/First steps/Plot/main.frag 89812b10dae95411
 examples/First steps/Shapes/main.frag 432693929f113f7e
 examples/First steps/Texture/main.frag 32583d124e2be67d
-examples/First steps/Touch/main.frag fa969155b12f0bab
+examples/First steps/Touch/main.frag b0e241073b4a631b
 examples/Patterns/Blobs/main.frag 7066f6126091a431
 examples/Patterns/Julia/main.frag e547f8c5b3aeb6dd
 examples/Patterns/Swirl/main.frag aa1958c2e1949f2d
