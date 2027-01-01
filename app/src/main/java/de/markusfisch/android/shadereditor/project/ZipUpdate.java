@@ -1,0 +1,163 @@
+package de.markusfisch.android.shadereditor.project;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+import de.markusfisch.android.shadereditor.project.LibraryUpdate.State;
+
+/**
+ * What a ZIP would do to the folder an earlier one was unpacked into, by the
+ * rules of a library's update ({@link LibraryThreeWay}) with the earlier ZIP
+ * as the base; nothing is written. What is no text is told apart by its
+ * revision, read as a stream, and is taken whole from one side.
+ *
+ * @param files  what becomes of each file: CHANGES where only the ZIP changed
+ *               it, KEPT where only the user did, also by deleting it, MERGED
+ *               where both did, NEW, GOES; not one that nobody changed
+ * @param merged what the folder is to hold, see {@link #isWhole}; a text of
+ *               clashes is not to be written before it is decided
+ * @param values what stays chosen for the controls of each shader: a number
+ *               that comes with the ZIP is not one the user typed after it
+ */
+record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
+		Map<ProjectPath, Map<Control.Key, double[]>> values) {
+	/** Of came, as it was found in files and store, with zip. */
+	static ZipUpdate of(PictureStore store, ProjectStore files,
+			ZipRecord came, ZipRecord zip, Builtins builtins)
+			throws LibraryAdding.Refused {
+		ProjectPath folder = came.folder();
+		ProjectStore walk = files.walk();
+		Map<String, byte[]> there = new TreeMap<>();
+		Sharing.add(walk, folder, there, new ArrayList<>(),
+				Integer.MAX_VALUE, null);
+		Map<String, byte[]> mine = new HashMap<>();
+		Map<String, byte[]> base = new HashMap<>();
+		Map<String, byte[]> theirs = new HashMap<>();
+		Set<String> all = new TreeSet<>(came.files().keySet());
+		all.addAll(zip.files().keySet());
+		for (String path : there.keySet()) {
+			// A folder that cannot be listed stands for its files.
+			if (!walk.isFile(ProjectPath.of(path))) {
+				throw unread(path);
+			}
+			String file = path.substring(folder.toString().length() + 1);
+			if (!all.contains(file)) {
+				mine.put(file, whole(""));
+			}
+		}
+		for (String file : all) {
+			ProjectPath path = LibraryUpdate.below(folder, file);
+			boolean text = isText(came, file) && isText(zip, file);
+			if (there.containsKey(path.toString())) {
+				byte[] is = text && walk.read(path, ZipRecord.TEXTS) instanceof
+						ProjectFiles.Content read ? read.bytes() : null;
+				text = is != null && LineMerge.isText(is);
+				String digest = text ? "" : walk.digest(path);
+				if (digest == null) {
+					throw unread(path.toString());
+				}
+				mine.put(file, text ? is : whole(digest));
+			}
+			put(base, came, file, text);
+			put(theirs, zip, file, text);
+		}
+		// Its marks end with what no text says.
+		LibraryThreeWay.Plan plan = LibraryThreeWay.of("", 0, mine, base,
+				theirs, new HalfUpdate(folder, "", new LibraryAdding.Source(
+						files, folder, "", ".zip/update@1", false, Set.of()),
+						base, theirs), files);
+		return new ZipUpdate(states(mine, base, theirs, plan), plan,
+				values(store, files, folder, plan, builtins));
+	}
+
+	/** Whether content of {@link #merged} only says which side it is of. */
+	static boolean isWhole(byte[] content) {
+		return content.length > 0 && content[0] == 0;
+	}
+
+	private static byte[] whole(String revision) {
+		return ("\0" + revision).getBytes(StandardCharsets.UTF_8);
+	}
+
+	private static boolean isText(ZipRecord zip, String file) {
+		return zip.texts().containsKey(file) || !zip.files().containsKey(file);
+	}
+
+	private static void put(Map<String, byte[]> side, ZipRecord zip,
+			String file, boolean text) {
+		if (zip.files().containsKey(file)) {
+			side.put(file, text ? zip.texts().get(file)
+					: whole(zip.files().get(file)));
+		}
+	}
+
+	private static LibraryAdding.Refused unread(String path) {
+		return new LibraryAdding.Refused(Said.of(Said.Kind.NOT_READ, path));
+	}
+
+	private static Map<String, State> states(Map<String, byte[]> mine,
+			Map<String, byte[]> base, Map<String, byte[]> theirs,
+			LibraryThreeWay.Plan plan) {
+		Map<String, State> states = new TreeMap<>();
+		Set<String> all = new TreeSet<>(mine.keySet());
+		all.addAll(theirs.keySet());
+		for (String file : all) {
+			byte[] is = mine.get(file);
+			byte[] result = plan.files().get(file);
+			if (plan.told().get(file) == State.MERGED) {
+				states.put(file, State.MERGED);
+			} else if (!LineMerge.same(result, is)) {
+				states.put(file, result == null ? State.GOES
+						: is == null ? State.NEW : State.CHANGES);
+			} else if (!LineMerge.same(is, theirs.get(file)) &&
+					!LineMerge.same(is, base.get(file))) {
+				states.put(file, State.KEPT);
+			}
+		}
+		for (HalfUpdate.Clash clash : plan.clashes()) {
+			states.put(clash.file(), State.MERGED);
+		}
+		return states;
+	}
+
+	// First as the folder is, where a number typed since ends a value, then
+	// those left against the numbers to come.
+	private static Map<ProjectPath, Map<Control.Key, double[]>> values(
+			PictureStore store, ProjectFiles files, ProjectPath folder,
+			LibraryThreeWay.Plan plan, Builtins builtins) {
+		String top = folder + "/";
+		ProjectFiles after = path -> {
+			byte[] text = !path.toString().startsWith(top) ? whole("")
+					: plan.files().get(path.toString().substring(
+							top.length()));
+			return text == null ? null : isWhole(text) ? files.read(path)
+					: new ProjectFiles.Content(text,
+							ProjectFiles.revision(text));
+		};
+		Map<ProjectPath, Map<Control.Key, double[]>> values = new HashMap<>();
+		for (ProjectPath shader : ChosenValues.shaders(store,
+				new Journal.Move(folder, null))) {
+			Map<Control.Key, double[]> held = ChosenValues.take(store, shader,
+					() -> controls(after, shader, builtins), false, Set.of(),
+					false);
+			held.keySet().retainAll(ChosenValues.take(store, shader,
+					() -> controls(files, shader, builtins), true, Set.of(),
+					false).keySet());
+			values.put(shader, held);
+		}
+		return values;
+	}
+
+	private static List<Control> controls(ProjectFiles files,
+			ProjectPath shader, Builtins builtins) {
+		return PassGraph.discover(new CapturedFiles(files,
+				ProjectLimits.DEFAULT), shader, ProjectLimits.DEFAULT,
+				builtins).controls;
+	}
+}

@@ -137,6 +137,16 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		}
 	}
 
+	@Override
+	public String digest(ProjectPath path) {
+		try {
+			File file = find(path);
+			return file == null || file.isDirectory() ? null : revision(file);
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
 	static byte[] head(InputStream in, int count) throws IOException {
 		byte[] head = new byte[count];
 		int total = 0;
