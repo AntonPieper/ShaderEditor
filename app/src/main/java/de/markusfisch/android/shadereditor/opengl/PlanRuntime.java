@@ -1148,6 +1148,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 							image.height(), image.data());
 				}
 				textures.put(key, texture);
+				device.bytes.kind("t" + texture.getId(), "image");
 				if (message == null && needsMipmaps(key)) {
 					message = device.generateMipmap(texture);
 				}

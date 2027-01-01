@@ -59,6 +59,7 @@ class GlDevice {
 	private static final int PROBE_SIZE = 4;
 	private static final int[] ZEROS = new int[4];
 
+	final GlBytes bytes = new GlBytes();
 	private float[] clearColor = new float[4];
 	private int maxTextureUnits;
 	private int maxTextureSize;
@@ -94,6 +95,7 @@ class GlDevice {
 	// Call once for every new context of this GLES major version, before
 	// anything else.
 	void createContextResources(int glesVersion) {
+		bytes.clear(false);
 		// Of the context, which may be newer than the 3.0 asked for.
 		int[] minor = new int[1];
 		if (glesVersion >= 3) {
@@ -343,6 +345,7 @@ class GlDevice {
 		if (texture == null || !texture.isValid()) {
 			return;
 		}
+		bytes.remove("t" + texture.getId());
 		GLES20.glDeleteTextures(1, new int[]{texture.getId()}, 0);
 		texture.invalidate();
 	}
@@ -445,6 +448,8 @@ class GlDevice {
 				layout,
 				type,
 				null);
+		bytes.put("t" + texture.getId(), null,
+				(long) width * height * pixel(internalFormat, type));
 		texture.setSize(width, height);
 		return takeError("glTexImage2D");
 	}
@@ -465,6 +470,12 @@ class GlDevice {
 						? GLES30.GL_RGBA8 : internalFormat, width, height);
 		texture.setSize(width, height);
 		texture.setLevels(0, levels - 1);
+		long all = 0;
+		for (int i = 0; i < levels; ++i) {
+			all += (long) Math.max(1, width >> i) * Math.max(1, height >> i) *
+					pixel(internalFormat, 0);
+		}
+		bytes.put("t" + texture.getId(), null, all);
 		return takeError("glTexStorage2D");
 	}
 
@@ -546,6 +557,8 @@ class GlDevice {
 				flipY);
 		if (message == null) {
 			texture.setSize(bitmap.getWidth(), bitmap.getHeight());
+			bytes.put("t" + texture.getId(), null,
+					4L * bitmap.getWidth() * bitmap.getHeight());
 		}
 		return message;
 	}
@@ -563,6 +576,7 @@ class GlDevice {
 		bindTexture(0, texture);
 		String message = uploadRgba(GLES20.GL_TEXTURE_2D, width, height, rgba);
 		if (message == null) {
+			bytes.put("t" + texture.getId(), null, 4L * width * height);
 			texture.setSize(width, height);
 		}
 		return message;
@@ -591,6 +605,8 @@ class GlDevice {
 		if (message == null) {
 			texture.setSize(width, height);
 			texture.setWhole(true);
+			this.bytes.put("t" + texture.getId(), null,
+					(long) bytes * width * height);
 		}
 		return message;
 	}
@@ -611,6 +627,7 @@ class GlDevice {
 				side, side, rgba);
 		if (message == null) {
 			cubemap.setSideLength(side);
+			bytes.put("t" + cubemap.getId(), null, 24L * side * side);
 		}
 		return message;
 	}
@@ -625,6 +642,7 @@ class GlDevice {
 		}
 		clearGlErrors();
 		bindTexture(0, texture);
+		bytes.mipmaps("t" + texture.getId());
 		GLES20.glGenerateMipmap(texture.getTarget());
 		return takeError("glGenerateMipmap");
 	}
@@ -762,11 +780,13 @@ class GlDevice {
 		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, buffer[0]);
 		GLES20.glBufferData(GLES30.GL_PIXEL_PACK_BUFFER, size, null,
 				GLES30.GL_STREAM_READ);
+		bytes.put("b" + buffer[0], null, size);
 		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0);
 		return buffer[0];
 	}
 
 	void deleteReadBuffer(int buffer) {
+		bytes.remove("b" + buffer);
 		GLES20.glDeleteBuffers(1, new int[]{buffer}, 0);
 	}
 
@@ -843,11 +863,13 @@ class GlDevice {
 		GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer[0]);
 		GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, size, data, data != null
 				? GLES20.GL_STATIC_DRAW : GLES30.GL_DYNAMIC_COPY);
+		bytes.put("b" + buffer[0], null, size);
 		GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
 		return buffer[0];
 	}
 
 	void deleteBuffer(int buffer) {
+		bytes.remove("b" + buffer);
 		GLES20.glDeleteBuffers(1, new int[]{buffer}, 0);
 	}
 
@@ -1448,6 +1470,19 @@ class GlDevice {
 		}
 		ProjectDiagnostic error = DriverLog.firstError(refusal);
 		return error != null ? error.line() : 0;
+	}
+
+	private static int pixel(int format, int type) {
+		return switch (format) {
+			case GLES30.GL_R8, GLES30.GL_R8UI -> 1;
+			case GLES30.GL_RG8, GLES30.GL_R16F, GLES30.GL_R16UI,
+					GLES30.GL_RG8UI -> 2;
+			case GLES30.GL_RGBA16F, GLES30.GL_RG32F, GLES30.GL_RGBA16UI,
+					GLES30.GL_RG32UI -> 8;
+			case GLES30.GL_RGBA32F, GLES30.GL_RGBA32UI -> 16;
+			default -> type == GLES20.GL_FLOAT ? 16
+					: type == GLES30.GL_HALF_FLOAT || type == 0x8D61 ? 8 : 4;
+		};
 	}
 
 	// 0 when none could be made.

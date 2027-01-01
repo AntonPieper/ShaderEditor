@@ -108,6 +108,12 @@ public class ShaderWallpaperService extends WallpaperService {
 	}
 
 	@Override
+	protected void dump(java.io.FileDescriptor fd, java.io.PrintWriter out,
+			String[] args) {
+		de.markusfisch.android.shadereditor.opengl.GlBytes.dump(out);
+	}
+
+	@Override
 	public Engine onCreateEngine() {
 		ShaderWallpaperEngine engine = new ShaderWallpaperEngine();
 		engines.add(engine);

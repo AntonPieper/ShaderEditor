@@ -159,6 +159,8 @@ final class PassTarget {
 								size.height(), formats.internalFormat(format),
 								formats.layout(format), formats.type(format));
 				message = message != null ? message : made;
+				device.bytes.kind("t" + texture.getId(), count > 1
+						? "pass, " + (history ? "past" : "runs") : "pass");
 				texture.setWhole(format.whole);
 				device.applySampling(texture, Sampling.PASS);
 			}

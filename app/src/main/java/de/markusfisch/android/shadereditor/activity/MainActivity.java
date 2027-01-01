@@ -498,6 +498,12 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	@Override
+	public void dump(@NonNull String prefix, java.io.FileDescriptor fd,
+			@NonNull java.io.PrintWriter writer, String[] args) {
+		de.markusfisch.android.shadereditor.opengl.GlBytes.dump(writer);
+	}
+
+	@Override
 	protected void onStart() {
 		super.onStart();
 		screen.onStart();

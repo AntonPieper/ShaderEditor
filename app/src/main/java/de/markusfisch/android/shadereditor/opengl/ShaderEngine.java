@@ -494,6 +494,7 @@ public final class ShaderEngine {
 	// GL thread only.
 	private final FrameRateReport rate = new FrameRateReport();
 	private boolean wasPaused;
+	private volatile String surface = "no size";
 	// From onHidden() until the next frame: the context may be there, but
 	// is not current. Written while the GL thread is paused, and by it.
 	private volatile boolean hidden;
@@ -543,6 +544,13 @@ public final class ShaderEngine {
 		this.builder = builder;
 		this.host = host;
 		this.device = device;
+		device.bytes.owner(() -> {
+			var context = host.context();
+			var size = surface;
+			return (context == null ? "?" : context.getClass().getSimpleName()) +
+					" engine@" + Integer.toHexString(hashCode()) + " " + size +
+					(hidden ? " out of sight" : " in sight");
+		});
 		renderPipeline = new ShaderRenderPipeline(device, host.thumbnailWidth());
 		timer = new PassTimer(device);
 		look = new KeepLook(device);
@@ -1119,6 +1127,7 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void onSurfaceChanged(int width, int height) {
+		surface = width + "x" + height;
 		// It draws again: what was taken before is of an older frame.
 		took = false;
 		captured = null;
@@ -1937,6 +1946,7 @@ public final class ShaderEngine {
 		keepTaken();
 		sound.lost();
 		discardContextResources();
+		device.bytes.clear(true);
 		shaders.cancel();
 		answerThumbnails(thumbnails.close(), null);
 		for (var keep : heard) {
