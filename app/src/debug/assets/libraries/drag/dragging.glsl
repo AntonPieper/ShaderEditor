@@ -8,7 +8,7 @@
 //     gl_FragColor = dragging(self, START, WAY, LOW, HIGH, 0.8);
 //   }
 // It has the uniforms it needs, and sets the precision: do not declare
-// frame, timeDelta, mouse and pointerCount again in that file.
+// frame, timeDelta and touchEvents again in that file.
 //
 // MIT licence. Runs in GLSL ES 1.00 and 3.00, also where a fragment shader
 // has no highp.
@@ -26,8 +26,9 @@ precision highp int;
 
 uniform int frame; // frames drawn since load
 uniform float timeDelta; // seconds since the frame before
-uniform vec2 mouse; // last touch, 0..1 of the screen
-uniform int pointerCount; // fingers on the screen now
+// What came since the last frame, the oldest first: x, y, 4 * finger + what (0 taken away,
+// 1 comes, 2 is there or moves, 3 goes), seconds since the one before; -1 ends the list.
+uniform vec4 touchEvents[32];
 
 // The bytes that keep `v`, rounded to the nearest step.
 vec3 dragBytes(float v) {
@@ -59,16 +60,37 @@ vec4 dragging(sampler2D self, vec2 start, vec2 way,
 	vec2 value = first ? start : dragged(self);
 	vec2 last = vec2(dragNumber(self, 2.0), dragNumber(self, 3.0));
 	vec2 speed = first ? vec2(0.0) : vec2(dragNumber(self, 4.0), dragNumber(self, 5.0));
-	// As it will be kept, or a finger that rests would push a bit each frame.
-	vec2 now = vec2(dragValue(dragBytes(mouse.x)), dragValue(dragBytes(mouse.y)));
 	float dt = clamp(timeDelta, 0.001, 0.05);
 
-	// Where fingers come or go, the first one may be another: it has only
-	// been put down, and moved nothing yet. Alpha counts them.
-	float count = 1.0 - float(pointerCount) / 255.0;
-	bool same = !first && abs(DRAG_READ(self, vec2(0.5)).a - count) < 0.002;
-	if (pointerCount > 0) {
-		vec2 moved = same ? way * (now - last) : vec2(0.0);
+	// One finger drags, the first that comes; alpha says which, counted from 1.
+	// Each place it was at is taken in its turn, so the value keeps up with it
+	// from the first. A place is rounded as it will be kept: no error adds up.
+	float held = first ? 0.0 : floor((1.0 - DRAG_READ(self, vec2(0.5)).a) * 255.0 + 0.5);
+	vec2 moved = vec2(0.0);
+	bool same = true; // not once the system took it away: nobody threw it
+	for (int i = 0; i < 32; ++i) {
+		vec4 t = touchEvents[i];
+		if (t.w < 0.0) { break; }
+		float finger = floor(t.z / 4.0) + 1.0, what = t.z - 4.0 * finger + 4.0;
+		vec2 now = t.xy / vec2(6.0, 1.0); // the size of this pass
+		now = vec2(dragValue(dragBytes(now.x)), dragValue(dragBytes(now.y)));
+		if (what > 0.5 && what < 2.5 && (held == 0.0 || (held == finger && what < 1.5))) {
+			held = finger;
+			last = now;
+			speed = vec2(0.0);
+			same = true;
+		}
+		if (held != finger) { continue; }
+		if (what > 0.5) {
+			moved += way * (now - last);
+			last = now;
+		} else {
+			same = false;
+			speed = vec2(0.0);
+		}
+		if (what < 0.5 || what > 2.5) { held = 0.0; }
+	}
+	if (held > 0.0 || moved != vec2(0.0)) {
 		value += moved;
 		speed = same ? mix(moved / dt, speed, exp(-dt / 0.047)) : vec2(0.0);
 	} else if (coast > 0.0) {
@@ -84,9 +106,9 @@ vec4 dragging(sampler2D self, vec2 start, vec2 way,
 	value = clamp(value, low, high);
 
 	float i = floor(gl_FragCoord.x);
-	vec2 pair = i < 2.0 ? value : i < 4.0 ? now : speed;
+	vec2 pair = i < 2.0 ? value : i < 4.0 ? last : speed;
 	float n = mod(i, 2.0) < 0.5 ? pair.x : pair.y;
-	return vec4(dragBytes(n) / 255.0, count);
+	return vec4(dragBytes(n), 255.0 - held) / 255.0;
 }
 
 #endif

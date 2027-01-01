@@ -256,10 +256,13 @@ public class LibraryPassTest {
 
 	// What the app brings, as Add to shader copies it.
 	@Test
-	public void theBundledTouchAndSenseLibrariesBuild() throws IOException {
+	public void theBundledLibrariesWithAPassBuild() throws IOException {
 		for (String[] use : new String[][]{
 				{"", "touch/touch", "finger(0).at"},
 				{"#version 300 es\n", "touch/touch", "finger(0).at"},
+				{"", "look/look", "shownAt(looked(vec2(lookedZoom())))"},
+				{"#version 300 es\n", "look/look",
+						"shownAt(looked(vec2(lookedZoom())))"},
 				{"", "was/touch", "wasTouch(vec2(1.0))"},
 				{"#version 300 es\n", "was/touch", "wasTouch(vec2(1.0))"},
 				{"", "sense/attitude", "attitude().xy"},

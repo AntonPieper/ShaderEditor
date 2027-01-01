@@ -1,5 +1,5 @@
 # Written by tools/tree/oracle.sh from Mesa's glsl_compiler; do not edit.
-case examples/3D/Planet/main.frag#0 df0a32b9c59e6b7a 71f7e0b7e5203a8a agrees
+case examples/3D/Planet/main.frag#0 81b62e890577fa00 4ef41a32d36fac72 agrees
 rename agrees
 case examples/3D/Planet/main.frag#1 d2047be7dfc347e3 49f58246c98786e6 agrees
 rename agrees
@@ -9,7 +9,7 @@ case examples/3D/Shadow_box/main.frag#0 95d99a88d6646e0e 22aebd4ed6e0165a agrees
 rename agrees
 case examples/3D/Skybox/main.frag#0 33f2ba10f9a78fdc 2da9267a3c3c28b3 agrees
 rename agrees
-case examples/3D/Still_life/main.frag#0 bc2d6af854d07281 5f3a44c3b1b3a144 agrees
+case examples/3D/Still_life/main.frag#0 1d7cac4df35d66a1 2aab7d53091dd914 agrees
 rename agrees
 case examples/3D/Still_life/main.frag#1 c619f9860dd281f9 f15f1c78ec3e6391 agrees
 rename agrees

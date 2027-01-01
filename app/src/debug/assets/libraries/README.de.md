@@ -5,6 +5,7 @@
 - [drag](drag/) Ein Wert zum Ziehen mit dem Finger; er bleibt, wo du ihn lässt.
 - [fft](fft/) Zerlegt ein Bild oder Zahlen in Wellen, etwa zum starken Weichzeichnen.
 - [glow](glow/) Lässt Helles in die Umgebung leuchten.
+- [look](look/) Umsehen: Ein Finger bewegt das Bild, zwei zoomen.
 - [march](march/) Beleuchtet Körper im Raum; du schreibst map, den Abstand zu ihnen.
 - [noise](noise/) Zufallszahlen und weiches Rauschen, für Wolken und Körnung.
 - [pack](pack/) Eine Zahl in zwei Farbkanälen, viel feiner als in einem.
