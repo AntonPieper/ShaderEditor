@@ -226,9 +226,9 @@ final class UniformSources {
 	}
 
 	// GL thread. In sight again, all wake but what rests now, and what was
-	// refused is tried again.
-	void comeBack(boolean stands, boolean paused) {
-		hidden = false;
+	// refused is tried again; unseen, for a frame out of sight, none wakes.
+	void comeBack(boolean stands, boolean paused, boolean unseen) {
+		hidden = unseen;
 		rest(stands, paused);
 		for (int i = 0, size = running.size(); i < size; ++i) {
 			running.get(i).retry();

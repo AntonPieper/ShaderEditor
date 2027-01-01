@@ -23,9 +23,11 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
+import de.markusfisch.android.shadereditor.service.LockWatch;
 import de.markusfisch.android.shadereditor.service.NotificationList;
 import de.markusfisch.android.shadereditor.service.NotificationService;
 
@@ -133,52 +135,41 @@ final class SystemSources {
 		}
 	}
 
-	// Whether the lock screen shows. Told on unlock; asked again when the
-	// screen turns on or off, as where the picture stays in sight, and
-	// when the host comes into sight.
+	// Whether the phone is locked; asked again when the host comes into sight.
 	static final class LockScreen implements UniformSource {
 		static final Key<LockScreen> KEY = LockScreen::new;
 
-		volatile boolean locked;
-		private EngineHost host;
-		private UniformSources sources;
-		private BroadcastReceiver receiver;
+		private final LockWatch watch = ShaderEditorApp.lockWatch;
+		// What a frame was asked for last.
+		private volatile boolean told;
+		private Runnable changed;
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
-			this.host = host;
-			this.sources = sources;
-			receiver = new BroadcastReceiver() {
-				@Override
-				public void onReceive(Context context, Intent intent) {
-					// Who unlocked is present, whatever the keyguard
-					// still says.
-					set(!Intent.ACTION_USER_PRESENT.equals(intent.getAction()) &&
-							host.isLocked());
+			changed = () -> {
+				boolean now = locked();
+				if (told != now) {
+					told = now;
+					sources.changed();
 				}
 			};
-			var filter = new IntentFilter(Intent.ACTION_USER_PRESENT);
-			filter.addAction(Intent.ACTION_SCREEN_ON);
-			filter.addAction(Intent.ACTION_SCREEN_OFF);
-			host.context().registerReceiver(receiver, filter);
-			locked = host.isLocked();
+			watch.add(changed);
+			told = locked();
 		}
 
 		@Override
 		public void stop() {
-			host.context().unregisterReceiver(receiver);
+			watch.remove(changed);
 		}
 
 		@Override
 		public void retry() {
-			set(host.isLocked());
+			watch.ask();
+			changed.run();
 		}
 
-		private void set(boolean now) {
-			if (locked != now) {
-				locked = now;
-				sources.changed();
-			}
+		boolean locked() {
+			return watch.isLocked();
 		}
 	}
 
