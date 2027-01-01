@@ -19,6 +19,8 @@ public final class BundledVersions {
 
 	// By name: the hashes of version 1, of version 2 and so on.
 	private static final Map<String, String[]> SHIPPED = Map.ofEntries(
+			Map.entry("buttons", new String[]{
+					MIT + "0f3c4388646f53ef"}),
 			Map.entry("color", new String[]{
 					MIT + "d72a2bfe02ddb63e ceeb6ce0766316ce"}),
 			Map.entry("digits", new String[]{
