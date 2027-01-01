@@ -105,6 +105,7 @@ final class MergeWithStored implements FileMerge {
 					: merged + ". " + taken);
 			return;
 		}
+		listener.onDecide();
 		deciding.showFirst();
 	}
 

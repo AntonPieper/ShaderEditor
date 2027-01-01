@@ -154,6 +154,64 @@ public class AddUniformTest {
 		}
 	}
 
+	// Whatever precision either says: declared twice it would not build.
+	@Test
+	public void takesThePlaceOfOneWithAnotherPrecision() {
+		for (String name : new String[]{"int second", "int frame",
+				"int soundRate", "int soundPosition", "int utcOffset",
+				"ivec2 worldOrigin", "float weatherAge",
+				"vec4 touchEvents[32]"}) {
+			for (String was : new String[]{"", "lowp ", "mediump ",
+					"highp "}) {
+				for (String now : new String[]{"", "highp "}) {
+					String old = "uniform " + was + name + ";";
+					String statement = "uniform " + now + name + ";";
+					for (String head : new String[]{
+							"precision mediump float;\n",
+							"#version 300 es\nprecision highp float;\n"}) {
+						assertEquals(head + statement + "\nvoid main() {}\n",
+								add(head + old + "\nvoid main() {}\n",
+										statement));
+					}
+				}
+			}
+		}
+	}
+
+	@Test
+	public void aPrecisionMakesNoOtherUniformTheSame() {
+		for (String other : new String[]{"uniform int seconds;",
+				"uniform mediump float second;", "uniform highpint second;"}) {
+			assertEquals(other + "\nuniform highp int second;\n",
+					add(other + "\n", "uniform highp int second;"));
+		}
+	}
+
+	@Test
+	public void keepsWhatStandsBehindTheOldOne() {
+		for (String behind : new String[]{" // since load",
+				"\t/* since load */", " uniform int frame; // both",
+				" /* since\nload */", " /// 0..1"}) {
+			assertEquals("uniform highp int second;" + behind +
+							"\nvoid main() {}\n",
+					add("uniform mediump int second;" + behind +
+							"\nvoid main() {}\n", "uniform highp int second;"));
+		}
+	}
+
+	// As the release writes them.
+	@Test
+	public void theOldSettingsOfASamplerGo() {
+		String old = "uniform sampler2D noise; ///min:n;mag:n;\n";
+		assertEquals("uniform sampler2D noise;\n",
+				add(old, "uniform sampler2D noise;"));
+		assertEquals("uniform sampler2D noise; ///min:l;\n",
+				add(old, "uniform sampler2D noise; ///min:l;"));
+		assertEquals("uniform sampler2D noise; // mine\n",
+				add("uniform sampler2D noise; // mine\n",
+						"uniform sampler2D noise;"));
+	}
+
 	private static String add(String text, String statement) {
 		Document document = new Document(Text.of(text));
 		AddUniform.apply(document, statement);
