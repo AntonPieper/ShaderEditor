@@ -90,19 +90,19 @@ inactive 4
 off 0 0 0
 on 45 1
 end
-case examples/First_steps/Touch/main.frag#0 1c273d7aa1f7b17f
+case examples/First_steps/Touch/main.frag#0 dbdf865129cca962
 clean
-active 0-2,6-90
+active 0-2,6-101
 inactive 4
 off 0 0 0
-on 89 1
+on 100 1
 end
-case examples/First_steps/Touch/main.frag#1 ded21fa5eb7983b9
+case examples/First_steps/Touch/main.frag#1 16853dd172620124
 clean
-active 0-2,6-38,41,43-59,62,64-100
+active 0-2,6-38,41,43-59,62-76,78-114
 inactive 4,39
 off 0 0 0
-on 93 1
+on 107 1
 end
 case examples/Patterns/Blobs/main.frag#0 aae89c5a35d72182
 clean
