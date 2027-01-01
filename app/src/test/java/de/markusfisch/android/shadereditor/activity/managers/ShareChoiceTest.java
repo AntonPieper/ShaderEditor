@@ -40,17 +40,21 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.opengl.PassValues;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 
 // What Share asks of the shader that runs, at the largest text of a small
 // screen.
@@ -74,6 +78,9 @@ public class ShareChoiceTest {
 	private boolean films;
 	private String filmSays;
 	private final List<String> filmed = new ArrayList<>();
+	// The exact numbers the preview has, null for none but the picture's.
+	private PassValues values;
+	private final List<PassValues.Pass> read = new ArrayList<>();
 	// What the preview is given to draw.
 	private ProjectHolds.Picture drawn;
 
@@ -124,7 +131,8 @@ public class ShareChoiceTest {
 	private LibraryShare screen() {
 		return screen(taken -> {
 			byte[] now = onScreen;
-			taken.accept(now == null ? null : () -> now);
+			taken.accept(now == null ? null
+					: new ShaderEngine.Screenshot(() -> now, values != null));
 		});
 	}
 
@@ -148,6 +156,14 @@ public class ShareChoiceTest {
 							Consumer<ShaderEngine.Screenshot> taken) {
 						++shots;
 						camera.accept(taken);
+					}
+
+					@Override
+					public void read(PassValues.Pass pass,
+							Consumer<PassValues> hears) {
+						read.add(pass);
+						hears.accept(pass == null ? values : numbers(
+								values.passes(), pass));
 					}
 
 					@Override
@@ -367,14 +383,14 @@ public class ShareChoiceTest {
 	@Test
 	public void theChoiceDoesNotWaitForThePng() throws InterruptedException {
 		var written = new CountDownLatch(1);
-		LibraryShare slow = screen(taken -> taken.accept(() -> {
+		LibraryShare slow = screen(taken -> taken.accept(new ShaderEngine.Screenshot(() -> {
 			try {
 				written.await();
 			} catch (InterruptedException e) {
 				throw new AssertionError(e);
 			}
 			return onScreen;
-		}));
+		}, false)));
 		slow.share(file, projects.libraryKey());
 		AlertDialog dialog = choice();
 		tap(dialog, 1);
@@ -488,6 +504,105 @@ public class ShareChoiceTest {
 				Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
 		Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
 		assertEquals("Low tide.mp4", uri.getLastPathSegment());
+	}
+
+	private static PassValues.Pass pass(String file, String output) {
+		return new PassValues.Pass(ProjectPath.of(file), 0, output, 2, 1);
+	}
+
+	private static PassValues numbers(List<PassValues.Pass> passes,
+			PassValues.Pass pass) {
+		return new PassValues(passes, pass, Format.R32F, new byte[8], null);
+	}
+
+	private String sentValues() throws IOException {
+		Intent intent = sent();
+		assertEquals("application/octet-stream", intent.getType());
+		Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+		try (InputStream in = activity.getContentResolver()
+				.openInputStream(uri)) {
+			assertEquals(0x76, in.read());
+		}
+		return uri.getLastPathSegment();
+	}
+
+	@Test
+	public void theOnlyExactPassGoesOutAtOnce() throws IOException {
+		films = true;
+		var main = pass("main.frag", null);
+		values = numbers(List.of(main), main);
+		share.share(file, projects.libraryKey());
+		AlertDialog dialog = choice();
+		assertEquals(List.of("Code", "Picture",
+				"Exact values\nfor other programs", "Film"), rows(dialog));
+		tap(dialog, 2);
+		assertEquals("Low tide-main.exr", sentValues());
+		assertEquals(Collections.singletonList(null), read);
+		// Of what Share wrote only that is left.
+		behind();
+		assertEquals(1, shared().length);
+		Bundle state = new Bundle();
+		share.save(state);
+		assertTrue(state.isEmpty());
+	}
+
+	@Test
+	public void aShaderOfOneFileIsNotNamedTwice() throws IOException {
+		var tide = pass("Low tide.frag", null);
+		values = numbers(List.of(tide), tide);
+		share.share(file, projects.libraryKey());
+		tap(choice(), 2);
+		assertEquals("Low tide.exr", sentValues());
+	}
+
+	@Test
+	public void ofSeveralItAsksWhichAlsoAfterATurn() throws IOException {
+		var passes = List.of(pass("main.frag", null), pass("sim.frag", "ink"));
+		values = new PassValues(passes, null, null, null, null);
+		share.share(file, projects.libraryKey());
+		tap(choice(), 2);
+		AlertDialog which = choice();
+		assertEquals(List.of("main.frag\n2 × 1", "sim.frag · ink\n2 × 1"),
+				rows(which));
+		Bundle state = new Bundle();
+		share.save(state);
+		share.close();
+		screen().restore(state, true);
+		tap(choice(), 2);
+		tap(choice(), 1);
+		assertEquals("Low tide-sim-ink.exr", sentValues());
+		assertEquals(passes.get(1), read.get(read.size() - 1));
+		behind();
+		assertEquals(1, shared().length);
+	}
+
+	@Test
+	public void cancelledAtThePassesNothingIsLeft() {
+		values = new PassValues(List.of(pass("a.frag", null),
+				pass("b.frag", null)), null, null, null, null);
+		share.share(file, projects.libraryKey());
+		tap(choice(), 2);
+		choice().getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		behind();
+		assertEquals(0, shared().length);
+		assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+		share.share(file, projects.libraryKey());
+		assertEquals(3, rows(choice()).size());
+	}
+
+	@Test
+	public void valuesThatCannotBeReadSaySo() {
+		for (var why : List.of(Said.Kind.VALUES_NOT_READ,
+				Said.Kind.OUT_OF_MEMORY)) {
+			values = PassValues.notRead(why);
+			share.share(file, projects.libraryKey());
+			tap(choice(), 2);
+			String said = activity.getString(R.string.not_shared,
+					Said.of(why).toString());
+			until("the sentence", () -> shownText(said));
+			assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+		}
 	}
 
 	private boolean shownText(String said) {

@@ -1183,6 +1183,8 @@
 	<string name="share_as_code">Code</string>
 	<string name="share_as_zip">ZIP-Datei</string>
 	<string name="share_as_picture">Bild</string>
+	<string name="share_as_values">Genaue Werte</string>
+	<string name="share_values_for">für andere Programme</string>
 	<string name="share_as_film">Film</string>
 	<string name="share_with_song">mit %1$s · %2$s MB</string>
 	<string name="share_film_from">ab %1$s, mit %2$s</string>
@@ -1608,6 +1610,7 @@
 	<string name="said_not_followed">%1$s heißt jetzt %2$s, aber %3$s ließ sich nicht mit umbenennen (%4$s) und %2$s nicht zurück: %5$s</string>
 	<string name="said_folder_closed">der Ordner wurde geschlossen</string>
 	<string name="said_out_of_memory">dafür reicht der Arbeitsspeicher nicht</string>
+	<string name="said_values_not_read">die Werte ließen sich auf diesem Gerät nicht zurücklesen</string>
 	<string name="said_nothing_created">in diesem Ordner lässt sich nichts anlegen</string>
 	<string name="said_not_open_in_editor">nicht im Editor geöffnet</string>
 	<string name="said_not_a_shader">%1$s ist kein Shader</string>

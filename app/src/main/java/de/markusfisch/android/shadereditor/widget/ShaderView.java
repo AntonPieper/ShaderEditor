@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.film.Film;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.Pace;
+import de.markusfisch.android.shadereditor.opengl.PassValues;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.ValueAsk;
 import de.markusfisch.android.shadereditor.opengl.Touch;
@@ -405,6 +406,17 @@ public class ShaderView extends GLSurfaceView {
 			queueEvent(() -> engine.takePicture(picture, taken));
 		} else {
 			taken.accept(null);
+		}
+	}
+
+	/** The same for ShaderEngine.readValues(). */
+	public void requestValues(@Nullable Object picture,
+			@Nullable PassValues.Pass pass,
+			@NonNull Consumer<PassValues> read) {
+		if (surface) {
+			queueEvent(() -> engine.readValues(picture, pass, read));
+		} else {
+			read.accept(PassValues.notRead(Said.Kind.VALUES_NOT_READ));
 		}
 	}
 

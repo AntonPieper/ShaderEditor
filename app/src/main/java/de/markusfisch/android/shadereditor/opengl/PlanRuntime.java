@@ -2299,6 +2299,53 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
+	// Whether a pass holds more than the 8 bits of a picture.
+	boolean isExact() {
+		for (int i = 0; i < targets.length; ++i) {
+			for (var format : schedule.draws(i) && targets[i] != null
+					? targets[i].formats() : List.<HostDirective.Format>of()) {
+				if (format.bits > 8) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	// GL thread. The numbers of pass as the frame drawn last left them, or
+	// of the only one that is exact; of several, null gives none.
+	@NonNull
+	PassValues exactValues(@Nullable PassValues.Pass pass) {
+		var sources = new PassInspector.Sources();
+		lastFrames(sources);
+		var exact = new ArrayList<PassValues.Pass>();
+		PassInspector.Source found = null;
+		for (int i = 0; i < sources.size(); ++i) {
+			var source = sources.get(i);
+			if (source.format.bits > 8) {
+				var each = new PassValues.Pass(source.file, source.location,
+						running().outputName(source.file, source.location),
+						source.width, source.height);
+				exact.add(each);
+				found = pass == null || each.equals(pass) ? source : found;
+			}
+		}
+		if (pass == null && exact.size() > 1) {
+			return new PassValues(exact, null, null, null, null);
+		}
+		try {
+			var texels = found != null ? ShaderState.read(device,
+					found.texture, 0, found.format) : null;
+			return texels == null
+					? PassValues.notRead(Said.Kind.VALUES_NOT_READ)
+					: new PassValues(exact, pass != null ? pass : exact.get(0),
+							found.format, texels, null);
+		} catch (ArithmeticException | OutOfMemoryError e) {
+			// More bytes than an array has, or than there is room for.
+			return PassValues.notRead(Said.Kind.OUT_OF_MEMORY);
+		}
+	}
+
 	// GL thread. The pasts of the frame drawn last, none for a shader
 	// without; null when this device cannot read one back. Paused, the
 	// pictures of the passes that cannot be drawn again the same too: what

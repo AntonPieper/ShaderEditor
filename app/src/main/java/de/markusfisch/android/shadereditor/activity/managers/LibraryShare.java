@@ -11,7 +11,6 @@ import android.text.style.TextAppearanceSpan;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 import androidx.core.util.Consumer;
@@ -33,6 +32,7 @@ import java.util.concurrent.Executors;
 import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.opengl.PassValues;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Library;
@@ -49,8 +49,9 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Shares a file of a folder with what it reads: one file as text, more
- * as an archive; of the shader that runs also its picture or a film. Of one screen: what is ready once it is not started any
- * more is let go. Call it on the main thread.
+ * as an archive; of the shader that runs also its picture, the exact
+ * numbers of a pass or a film. Of one screen: what is ready once it is
+ * not started any more is let go. Call it on the main thread.
  */
 final class LibraryShare {
 	// Below cacheDir, as res/xml/share_paths.xml says.
@@ -61,6 +62,7 @@ final class LibraryShare {
 	private static final String AS_TEXT = "share_as_text";
 	private static final String SINGLE = "share_single";
 	private static final String FILMED = "share_filmed";
+	private static final String ROUNDED = "share_rounded";
 	// An intent takes about 1 MB, and the text is in it twice.
 	private static final int LONGEST_TEXT = 100000;
 
@@ -81,6 +83,10 @@ final class LibraryShare {
 		/** As ShaderView.requestPicture(). */
 		void take(@NonNull Object picture,
 				@NonNull Consumer<ShaderEngine.Screenshot> taken);
+
+		/** As ShaderView.requestValues(), of picture(). */
+		void read(@Nullable PassValues.Pass pass,
+				@NonNull Consumer<PassValues> read);
 
 		/** Tells whether it can be filmed, not to be asked on the main thread. */
 		@NonNull
@@ -125,11 +131,12 @@ final class LibraryShare {
 	// The choice between the picture, written at picture, a film called name
 	// where filmed says that can be, and the shader at entry of the folder
 	// key, which goes out as text or in a ZIP; single: a file opened on its
-	// own. What is said of the shader's song below the two, or null.
+	// own; rounded: whether a pass holds more than the picture. What is said
+	// of the shader's song below the two, or null.
 	private record Choice(@NonNull String key, @NonNull String entry,
 			@NonNull String picture, @NonNull String name, boolean text,
-			boolean single, boolean filmed, @Nullable String songInZip,
-			@Nullable String songInFilm) {
+			boolean single, boolean filmed, boolean rounded,
+			@Nullable String songInZip, @Nullable String songInFilm) {
 	}
 
 	private record Shot(@NonNull ShaderEngine.Screenshot screenshot,
@@ -539,6 +546,7 @@ final class LibraryShare {
 			state.putBoolean(AS_TEXT, choice.text());
 			state.putBoolean(SINGLE, choice.single());
 			state.putBoolean(FILMED, choice.filmed());
+			state.putBoolean(ROUNDED, choice.rounded());
 		}
 		if (asked != null) {
 			state.putAll(asked.save(sheet != null ? sheet.ticked()
@@ -557,7 +565,7 @@ final class LibraryShare {
 			Choice kept = new Choice(choice[0], choice[1], choice[2],
 					choice[3], state.getBoolean(AS_TEXT),
 					state.getBoolean(SINGLE), state.getBoolean(FILMED),
-					choice[4], choice[5]);
+					state.getBoolean(ROUNDED), choice[4], choice[5]);
 			ProjectPath entry = ProjectPath.of(kept.entry());
 			// Behind what the screen before may still be writing.
 			Later<Written> picture = new Later<>();
@@ -642,13 +650,17 @@ final class LibraryShare {
 				return;
 			}
 			long time = System.currentTimeMillis();
-			File picture = Sharing.pictureFile(new File(activity.getCacheDir(),
-					FOLDER), name, time);
-			Later<Written> written = write(shot.screenshot(), picture, time);
+			File picture = Sharing.file(new File(activity.getCacheDir(),
+					FOLDER), name + ".png", time);
+			Later<Written> written = write(picture, time, () -> {
+				byte[] png = shot.screenshot().png().get();
+				return png != null ? out -> out.write(png) : null;
+			});
 			Sharing.Song song = shared.song();
 			choose(new Choice(key, shared.entry().toString(),
 					picture.getPath(), name, isText(shared),
 					file != null && file.isSingle(), shot.filmed(),
+					shot.screenshot().rounded(),
 					song == null ? null : activity.getString(
 							R.string.share_with_song, song.name(),
 							ChoosingSong.megabytes(song.bytes())),
@@ -664,27 +676,41 @@ final class LibraryShare {
 				LONGEST_TEXT;
 	}
 
-	// Encodes and writes screenshot, which takes long, behind the choice.
+	// Makes the content, which takes long, and writes it behind what is
+	// seen; null where there is no memory for it.
 	@NonNull
-	private static Later<Written> write(
-			@NonNull ShaderEngine.Screenshot screenshot,
-			@NonNull File picture, long time) {
+	private static Later<Written> write(@NonNull File file, long time,
+			@NonNull Supplier<Sharing.Content> content) {
 		Later<Written> written = new Later<>();
 		BEHIND.execute(() -> {
 			try {
-				byte[] png = screenshot.png();
-				if (png == null) {
+				Sharing.Content bytes = content.get();
+				if (bytes == null) {
 					written.tell(new Written(null,
 							Said.of(Said.Kind.OUT_OF_MEMORY)));
 					return;
 				}
-				Sharing.writePicture(picture, png, time);
-				written.tell(new Written(picture, null));
+				Sharing.write(file, bytes, time);
+				written.tell(new Written(file, null));
 			} catch (IOException e) {
 				written.tell(new Written(null, StoreProblem.said(e)));
 			}
 		});
 		return written;
+	}
+
+	private void send(@NonNull Later<Written> file,
+			@NonNull Consumer<Uri> send) {
+		sharing = true;
+		file.then(written -> {
+			if (!answers()) {
+				return;
+			} else if (written.zip() == null) {
+				failed(written.problem());
+				return;
+			}
+			send.accept(uri(written.zip()));
+		});
 	}
 
 	// code: share the shader itself, as without a picture.
@@ -696,17 +722,25 @@ final class LibraryShare {
 			BEHIND.execute(() -> Sharing.discard(file));
 		};
 		List<CharSequence> rows = new ArrayList<>(List.of(
-				row(of.text() ? R.string.share_as_code
-						: R.string.share_as_zip, of.songInZip()),
+				row(activity.getString(of.text() ? R.string.share_as_code
+						: R.string.share_as_zip), of.songInZip()),
 				activity.getString(R.string.share_as_picture)));
+		if (of.rounded()) {
+			rows.add(row(activity.getString(R.string.share_as_values),
+					activity.getString(R.string.share_values_for)));
+		}
 		if (of.filmed()) {
-			rows.add(row(R.string.share_as_film, of.songInFilm()));
+			rows.add(row(activity.getString(R.string.share_as_film),
+					of.songInFilm()));
 		}
 		choice = of;
 		choosing = new MaterialAlertDialogBuilder(activity)
 				.setTitle(R.string.share_shader)
 				.setItems(rows.toArray(new CharSequence[0]), (d, which) -> {
-					if (which != 1) {
+					if (which == 2 && of.rounded()) {
+						readValues(of, null, discard);
+						return;
+					} else if (which != 1) {
 						discard.run();
 						if (which == 0) {
 							code.run();
@@ -716,17 +750,64 @@ final class LibraryShare {
 						return;
 					}
 					choice = null;
-					sharing = true;
-					picture.then(written -> {
-						if (!answers()) {
-							return;
-						} else if (written.zip() == null) {
-							failed(written.problem());
-							return;
-						}
-						navigation.sharePicture(uri(written.zip()));
-					});
+					send(picture, navigation::sharePicture);
 				})
+				.setNegativeButton(android.R.string.cancel,
+						(d, w) -> discard.run())
+				.setOnCancelListener(d -> discard.run())
+				.show();
+	}
+
+	// The numbers of pass of what runs go out as a file, or of its only exact
+	// one; where there are several, it asks which. discard: once the choice
+	// is not asked again.
+	private void readValues(@NonNull Choice of,
+			@Nullable PassValues.Pass pass, @NonNull Runnable discard) {
+		choice = null;
+		sharing = true;
+		Later<PassValues> read = new Later<>();
+		preview.read(pass, read::tell);
+		read.then(values -> {
+			boolean answers = answers();
+			if (answers && values.passes().size() > 1 && pass == null) {
+				choice = of;
+				choosePass(of, values.passes(), discard);
+				return;
+			}
+			discard.run();
+			if (answers && values.problem() != null) {
+				failed(values.problem());
+			} else if (answers) {
+				long time = System.currentTimeMillis();
+				send(write(Sharing.file(new File(activity.getCacheDir(),
+						FOLDER), fileName(of.name(), values.of()), time), time,
+						() -> values::write), navigation::shareValues);
+			}
+		});
+	}
+
+	// A shader of one file is not named twice.
+	@NonNull
+	private static String fileName(@NonNull String shader,
+			@NonNull PassValues.Pass pass) {
+		String name = Naming.stem(pass.file().getFileName(), "Shader");
+		return (name.equals(shader) ? shader : shader + "-" + name) +
+				(pass.output() != null ? "-" + pass.output() : "") + ".exr";
+	}
+
+	private void choosePass(@NonNull Choice of,
+			@NonNull List<PassValues.Pass> passes, @NonNull Runnable discard) {
+		List<CharSequence> rows = new ArrayList<>();
+		for (PassValues.Pass pass : passes) {
+			rows.add(row(pass.file() + (pass.output() != null
+							? " \u00b7 " + pass.output() : ""),
+					activity.getString(R.string.passes_size, pass.width(),
+							pass.height())));
+		}
+		choosing = new MaterialAlertDialogBuilder(activity)
+				.setTitle(R.string.share_as_values)
+				.setItems(rows.toArray(new CharSequence[0]), (d, which) ->
+						readValues(of, passes.get(which), discard))
 				.setNegativeButton(android.R.string.cancel,
 						(d, w) -> discard.run())
 				.setOnCancelListener(d -> discard.run())
@@ -735,8 +816,8 @@ final class LibraryShare {
 
 	// says stands below the name, smaller, or is null.
 	@NonNull
-	private CharSequence row(@StringRes int name, @Nullable String says) {
-		var row = new SpannableStringBuilder(activity.getString(name));
+	private CharSequence row(@NonNull String name, @Nullable String says) {
+		var row = new SpannableStringBuilder(name);
 		if (says != null) {
 			int from = row.append('\n').length();
 			row.append(says);

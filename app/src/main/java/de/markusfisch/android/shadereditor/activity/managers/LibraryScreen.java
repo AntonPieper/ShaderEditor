@@ -79,6 +79,7 @@ import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.opengl.Keep;
+import de.markusfisch.android.shadereditor.opengl.PassValues;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.SongPlace;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -607,6 +608,13 @@ public final class LibraryScreen implements ShaderScreen {
 						} else {
 							taken.accept(null);
 						}
+					}
+
+					@Override
+					public void read(@Nullable PassValues.Pass pass,
+							@NonNull Consumer<PassValues> read) {
+						shaderViewManager.requestValues(files.picture(), pass,
+								read);
 					}
 
 					@NonNull
