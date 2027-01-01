@@ -2030,11 +2030,11 @@ public final class PassesSheet {
 	}
 
 	// What a row says of the pass's cost: its time, its second line with the
-	// memory and without, and the width of time and memory in one line, 0
-	// where there is no time.
+	// memory and without, and the widths of the widest time alone and with
+	// the memory in one line, 0 where there is no time.
 	private record Costs(@NonNull String time, boolean known,
 			@Nullable String memory, @Nullable CharSequence line,
-			@Nullable String bare, int width) {
+			@Nullable String bare, int alone, int width) {
 	}
 
 	// What the pass costs a frame, under its size, and the memory it takes,
@@ -2059,12 +2059,21 @@ public final class PassesSheet {
 		boolean unknown = nanos == PassTimes.UNKNOWN;
 		String text = unknown ? "\u2013" : PassFactLine.millis(nanos);
 		String takes = error ? null : memoryOf(file);
+		String widest = activity.getString(R.string.passes_time,
+				PassFactLine.millis(1));
+		int alone = !timed ? 0 : Math.round(14 * dp +
+				time.getPaint().measureText(widest));
 		int width = !timed ? 0 : Math.round(14 * dp + time.getPaint()
-				.measureText(activity.getString(R.string.passes_time,
-						PassFactLine.millis(1)) + " \u00b7 " + megabytes("000")));
+				.measureText(widest + " \u00b7 " + megabytes("000")));
+		if (column.getTag() instanceof Costs was &&
+				!Objects.equals(was.memory(), takes)) {
+			// What did not fit the second line may now.
+			column.requestLayout();
+		}
 		column.setTag(new Costs(unknown ? text
 				: activity.getString(R.string.passes_time, text), cost != null,
-				takes, error ? more : withMemory(more, takes), more, width));
+				takes, error ? more : withMemory(more, takes), more,
+				alone, width));
 		if (column.getMinimumWidth() != width) {
 			column.setMinimumWidth(width);
 		}
@@ -2114,9 +2123,38 @@ public final class PassesSheet {
 					? View.VISIBLE : View.INVISIBLE);
 		}
 		TextView line = column.findViewById(R.id.pass_line);
-		CharSequence says = join ? costs.bare() : costs.line();
+		boolean left = !join && costs.bare() != null &&
+				column.getTag(R.id.pass_line) == Boolean.TRUE;
+		CharSequence says = join || left ? costs.bare() : costs.line();
 		say(line, says);
 		line.setVisibility(says != null ? View.VISIBLE : View.GONE);
+		TextView facts = column.findViewById(R.id.pass_facts);
+		var shown = (String) facts.getTag(
+				left ? R.id.pass_facts : R.id.pass_line);
+		say(facts, shown);
+		facts.setVisibility(shown != null ? View.VISIBLE : View.GONE);
+	}
+
+	// The memory is not worth a line more: where it does not fit after what
+	// the second line says, only the facts of the pass grown have it, the
+	// spoken text and the sum. A first frame, with nothing at its end, says
+	// the same all the time.
+	private static boolean fitLine(@NonNull FittingLinearLayout column) {
+		if (!(column.getTag() instanceof Costs costs) || isJoined(column) ||
+				costs.bare() == null) {
+			return false;
+		}
+		TextView line = column.findViewById(R.id.pass_line);
+		boolean bare = column.findViewById(R.id.pass_end).getVisibility() !=
+				View.GONE && line.getPaint().measureText(
+				costs.line().toString()) > line.getMeasuredWidth() -
+				line.getCompoundPaddingLeft() - line.getCompoundPaddingRight();
+		if (bare == (column.getTag(R.id.pass_line) == Boolean.TRUE)) {
+			return false;
+		}
+		column.setTag(R.id.pass_line, bare);
+		sayCosts(column, false);
+		return true;
 	}
 
 	@Nullable
@@ -2170,7 +2208,7 @@ public final class PassesSheet {
 				picture.getLayoutParams().height = size;
 			}
 			((FittingLinearLayout) view.findViewById(R.id.pass_column))
-					.setFits(PassesSheet::fitSize);
+					.setFits(PassesSheet::fitSize, PassesSheet::fitLine);
 			ViewCompat.setAccessibilityDelegate(
 					view.findViewById(R.id.pass_size),
 					new AccessibilityDelegateCompat() {
@@ -2593,8 +2631,10 @@ public final class PassesSheet {
 					? PassFactLine.shown(facts, state.paused, words)
 					: null;
 			TextView factsLine = view.findViewById(R.id.pass_facts);
-			say(factsLine, shown);
-			factsLine.setVisibility(shown != null ? View.VISIBLE : View.GONE);
+			// Without the memory, and with it where the second line has no room.
+			factsLine.setTag(R.id.pass_line, shown);
+			factsLine.setTag(R.id.pass_facts, grown && !error
+					? joined(shown, " \u00b7 ", memoryOf(row.file())) : shown);
 			view.findViewById(R.id.pass_actions).setVisibility(grown
 					? View.VISIBLE
 					: View.GONE);
@@ -2685,7 +2725,10 @@ public final class PassesSheet {
 			end.setTag(R.id.pass_end, end.getLayoutParams());
 		}
 		var beside = (LinearLayout.LayoutParams) end.getTag(R.id.pass_end);
-		float own = end.getMeasuredWidth() + beside.getMarginStart();
+		// Not by the time told or what is joined to it: the row would move as
+		// they change, or stand as it came there.
+		float own = Math.max(sized ? size.getMeasuredWidth() : 0,
+				((Costs) column.getTag()).alone()) + beside.getMarginStart();
 		// Not by the name, whose width may be that of a measuring before.
 		View runs = column.findViewById(R.id.pass_runs);
 		float room = header.getMeasuredWidth() - runs.getMeasuredWidth() -

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -65,6 +66,9 @@ public class PassesSheetTimesTest {
 	private int limit;
 	private List<OpenProject.Used> reads = List.of();
 	private final List<PassFacts> facts = new ArrayList<>();
+	private boolean writable = true;
+	// A first frame nothing reads is not drawn and has no tap.
+	private String undrawn = "";
 
 	@Test
 	public void eachRowHasItsTimeAndTheLineTheSum() {
@@ -223,6 +227,141 @@ public class PassesSheetTimesTest {
 		assertCosts(List.of("buffer-a.frag", "main.frag"), false);
 		assertEquals(58, row(0).getHeight());
 		assertEquals(row(1).getHeight(), row(0).getHeight());
+	}
+
+	// The values are told anew as the shader runs. Where no room is left
+	// after them, the facts of the pass have the memory once it is opened.
+	@Test
+	@Config(qualifiers = "en-w360dp-h808dp", sdk = 35)
+	public void theValuesOfAPassAndItsMemoryTakeOneLine() {
+		open("sim.frag", "main.frag");
+		tell(new PassTimes(true, Map.of(path("sim.frag"), 400_000L), 400_000));
+		for (boolean opened : new boolean[]{false, true}) {
+			if (opened) {
+				row(0).performClick();
+				ShadowLooper.idleMainLooper();
+			}
+			int height = 0;
+			for (float high : new float[]{2, 1.5f, 12.5f, 2}) {
+				values(0, high, 1080);
+				tell(new PassMemory(Map.of(path("sim.frag"), 20_900_000L),
+						60_000_000));
+				layout();
+				height = height == 0 ? row(0).getHeight() : height;
+				assertEquals(height, row(0).getHeight());
+				assertEquals(high == 2 ? "values 0 to 2 \u00b7 21\u00a0MB"
+						: high == 1.5f ? "values 0 to 1.50"
+						: "values 0 to 12.5", line(0));
+				TextView told = row(0).findViewById(R.id.pass_facts);
+				assertEquals(!opened ? "" : high == 2 ? "rgba16f"
+						: "rgba16f \u00b7 21\u00a0MB", told.getText().toString());
+				assertTrue(row(0).getContentDescription().toString()
+						.contains("21\u00a0MB"));
+			}
+			assertTrue(opened || height == 58);
+		}
+	}
+
+	@Test
+	@Config(qualifiers = "de-w360dp-h808dp", sdk = 35)
+	public void theKeptPlaceTakesNoLineOfItsOwn() {
+		open("sim.frag", "main.frag");
+		values(-1.25f, 3.4f, 64);
+		tell(new PassTimes(true, Map.of(path("sim.frag"), 400_000L), 400_000));
+		tell(new PassMemory(Map.of(path("sim.frag"), 32_768L), 60_000_000));
+		layout();
+		assertEquals(58, row(0).getHeight());
+	}
+
+	@Test
+	public void theKeptPlaceIsNotSpoken() {
+		undrawn = "seed.frag";
+		open("seed.frag", "sim.frag", "main.frag");
+		assertTrue(line(0).contains("00"));
+		assertFalse(row(0).findViewById(R.id.pass_line)
+				.isImportantForAccessibility());
+	}
+
+	// No size stands there in a project that cannot be changed.
+	@Test
+	@Config(qualifiers = "de-w360dp-h808dp", sdk = 35)
+	public void noRowJumpsWhereNothingCanBeChanged() {
+		assertNoReadOnlyRowJumps();
+	}
+
+	@Test
+	@Config(qualifiers = "de-w360dp-h808dp", fontScale = 2f, sdk = 35)
+	public void noRowJumpsWhereNothingCanBeChangedInTheLargestText() {
+		assertNoReadOnlyRowJumps();
+	}
+
+	private void assertNoReadOnlyRowJumps() {
+		writable = false;
+		var names = new ArrayList<String>();
+		for (int length : new int[]{9, 11, 13}) {
+			names.add("s".repeat(length) + ".frag");
+		}
+		assertSteady(names);
+		names.clear();
+		for (int length : new int[]{15, 17, 19}) {
+			names.add("s".repeat(length) + ".frag");
+		}
+		assertSteady(names);
+	}
+
+	private void assertSteady(List<String> files) {
+		open(files.toArray(new String[0]));
+		var bytes = new HashMap<ProjectPath, Long>();
+		for (String file : files) {
+			bytes.put(path(file), 20_900_000L);
+		}
+		tell(new PassMemory(bytes, 60_000_000));
+		layout();
+		var heights = heights();
+		for (long nanos : new long[]{400_000, 13_100_000, 40_000}) {
+			var costs = new HashMap<ProjectPath, Long>();
+			for (String file : files) {
+				costs.put(path(file), nanos);
+			}
+			tell(new PassTimes(true, costs, 3 * nanos));
+			layout();
+			assertEquals(heights, heights());
+		}
+	}
+
+	// A size that got shorter stands where it would in a sheet opened anew.
+	@Test
+	@Config(qualifiers = "de-w360dp-h808dp", fontScale = 1.3f, sdk = 35)
+	public void aRowStandsAsInASheetOpenedAnew() {
+		String name = "s".repeat(7) + ".frag";
+		var heights = new ArrayList<Integer>();
+		for (boolean wasLarge : new boolean[]{true, false}) {
+			open(name, "main.frag");
+			if (wasLarge) {
+				tell(new PassMemory(Map.of(path(name), 20_900_000L),
+						60_000_000));
+				tell(new PassTimes(true, Map.of(path(name), 1_300_000L),
+						1_300_000));
+				layout();
+			}
+			facts.set(0, new PassFacts(path(name), true, List.of(), 135, 303,
+					HostDirective.Format.RGBA8, 96, null, null, null, false,
+					0));
+			tell(new PassMemory(Map.of(path(name), 330_000L), 2_000_000));
+			tell(new PassTimes(true, Map.of(path(name), 1_300_000L),
+					1_300_000));
+			layout();
+			heights.add(row(0).getHeight());
+		}
+		assertEquals(heights.get(1), heights.get(0));
+	}
+
+	// "sim.frag" holds values from low to high.
+	private void values(float low, float high, int width) {
+		facts.set(0, new PassFacts(path("sim.frag"), true, List.of(), width,
+				width, HostDirective.Format.RGBA16F, 32, null,
+				new float[]{low, low, low, 1}, new float[]{high, high, high, 1},
+				false, 0));
 	}
 
 	private void assertCosts(List<String> files, boolean joined) {
@@ -597,7 +736,7 @@ public class PassesSheetTimesTest {
 
 	// "seed.frag" is a first frame; each of many passes reads all
 	// before it.
-	private static RunningPasses passes(String... files) {
+	private RunningPasses passes(String... files) {
 		var rows = new ArrayList<RunningPasses.Row>();
 		for (int i = 0; i < files.length; ++i) {
 			var reads = new ArrayList<RunningPasses.Read>();
@@ -608,7 +747,7 @@ public class PassesSheetTimesTest {
 			var file = path(files[i]);
 			rows.add(new RunningPasses.Row(file, files[i].equals("seed.frag")
 					? RunningPasses.Kind.FIRST_FRAME : RunningPasses.Kind.PASS,
-					i == files.length - 1, true, reads, List.of(), null,
+					i == files.length - 1, !files[i].equals(undrawn), reads, List.of(), null,
 					List.of(), new RunningPasses.SizeLine(file, 1, false, 1, 0,
 					0), 0, 1));
 		}
@@ -624,7 +763,7 @@ public class PassesSheetTimesTest {
 			}
 			case "getFrameRateLimit" -> limit;
 			case "reads" -> reads;
-			case "canResize" -> true;
+			case "canResize" -> writable;
 			default -> result == boolean.class ? (Object) false
 					: result == int.class ? (Object) 0
 					: result == float.class ? (Object) 1f : null;
