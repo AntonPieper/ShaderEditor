@@ -426,6 +426,10 @@ public final class Projects {
 							.split("/")[0]);
 				}
 			}
+			PictureStore store = store(id);
+			if (store != null) {
+				zip.recordIn(store.folder());
+			}
 			step(zip.into(files(id), in, taken,
 					own ? library::enter : () -> null,
 					own ? qualities -> library.settings().adopt(qualities,
