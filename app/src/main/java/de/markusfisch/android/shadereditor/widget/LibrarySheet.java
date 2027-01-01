@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.widget;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.RelativeSizeSpan;
@@ -11,6 +12,7 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -238,6 +240,12 @@ public final class LibrarySheet {
 				R.dimen.se_margin_sheet));
 		params.setMarginEnd(params.getMarginStart());
 		content.addView(demo, at, params);
+		// Before Android 7 the dim behind a dialog lies over a surface in
+		// it, which is what the demo draws on.
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+			dialog.getWindow().clearFlags(
+					WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+		}
 	}
 
 	/**

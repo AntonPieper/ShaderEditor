@@ -55,7 +55,7 @@ inactive 8
 off 1 1 0
 on 71 0
 end
-case examples/First_steps/Loop/main.frag#0 44b99ba48ea7796f
+case examples/First_steps/Loop/main.frag#0 45f36d0d018cc5e9
 clean
 active 0-2,6-44,46-59
 inactive 4
@@ -111,7 +111,7 @@ inactive 4
 off 0 0 0
 on 143 1
 end
-case examples/Patterns/Julia/main.frag#0 c47b534cbe41e1d3
+case examples/Patterns/Julia/main.frag#0 349dacd9561a2264
 clean
 active 0-2,6-38,40-57,59-77
 inactive 4
@@ -132,7 +132,7 @@ inactive 4
 off 0 0 0
 on 50 1
 end
-case examples/Simulations/Electric_Fade/main.frag#0 0f76c103f9e91b69
+case examples/Simulations/Electric_Fade/main.frag#0 b5feb57f0b021634
 clean
 active 0-2,6-38,41-55,57-146
 inactive 4
@@ -181,7 +181,7 @@ inactive 4
 off 0 0 0
 on 64 1
 end
-case examples/Simulations/Shoal/main.frag#0 56def27bd702c4a2
+case examples/Simulations/Shoal/main.frag#0 2befe52c84dc7d65
 clean
 active 1-42,45-59,61-116,119-149,151-152
 inactive -
@@ -279,7 +279,7 @@ inactive 4,38
 off 0 0 0
 on 136 1
 end
-case examples/Touch_&_tilt/Harp/main.frag#0 30af09a92ec3520f
+case examples/Touch_&_tilt/Harp/main.frag#0 0d22f061d092863d
 clean
 active 1-47
 inactive -
@@ -475,7 +475,7 @@ inactive 4
 off 0 0 0
 on 92 1
 end
-case examples/Wallpapers/Ink/main.frag#1 409eb840cd4a23e2
+case examples/Wallpapers/Ink/main.frag#1 16c30a50bcd79bb5
 clean
 active 0-2,6-43,45-90
 inactive 4
@@ -510,7 +510,7 @@ inactive 4
 off 0 0 0
 on 103 1
 end
-case examples/Wallpapers/Rain/main.frag#1 fc2bbcd4e2541076
+case examples/Wallpapers/Rain/main.frag#1 93fdad3e7c0c5a3a
 clean
 active 0-2,6-42,45-59,61-150
 inactive 4
@@ -615,7 +615,7 @@ inactive 4
 off 0 0 0
 on 97 1
 end
-case raw/sample_loop.glsl#0 0f213a4c265db4e1
+case raw/sample_loop.glsl#0 1b9aeffecccd7fea
 clean
 active 0-2,6-42,44-57
 inactive 4
@@ -734,7 +734,7 @@ inactive -
 off 0 0 0
 on 75 0
 end
-case shadertoy/pace.json#0 efd5443cd353b478
+case shadertoy/pace.json#0 35a69d0859031bf6
 clean
 active 1-57,60-61
 inactive -
@@ -762,7 +762,7 @@ inactive -
 off 0 0 0
 on 47 0
 end
-case shadertoy/ripples.json#0 cb8ce40e083153c9
+case shadertoy/ripples.json#0 2321dc0f9bfaaef5
 clean
 active 1-66
 inactive -

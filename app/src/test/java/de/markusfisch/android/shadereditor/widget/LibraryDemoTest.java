@@ -7,12 +7,17 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.content.res.AssetManager;
+import android.os.Build;
+import android.view.WindowManager;
+
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
 import java.io.File;
@@ -22,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -75,6 +81,21 @@ public class LibraryDemoTest {
 	private LibraryDemo demo() {
 		return LibraryDemo.bundled(Robolectric.buildActivity(Activity.class)
 				.get(), "noise");
+	}
+
+	// Before Android 7 a dialog's dim lies over a surface in it, and the
+	// demo would look at night.
+	@Test
+	@Config(sdk = {23, 35})
+	public void noDimLiesOverTheDemoInItsSheet() {
+		Activity activity = Robolectric.buildActivity(Activity.class).get();
+		activity.setTheme(R.style.Theme_ShaderEditor);
+		BottomSheetDialog dialog = new BottomSheetDialog(activity);
+		dialog.setContentView(R.layout.sheet_library);
+		LibrarySheet.demo(dialog, LibraryDemo.bundled(activity, "noise"));
+		boolean dims = (dialog.getWindow().getAttributes().flags &
+				WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0;
+		assertEquals(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N, dims);
 	}
 
 	// The engine tells a rate only when it changes.

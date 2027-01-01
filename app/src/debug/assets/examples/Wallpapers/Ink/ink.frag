@@ -28,7 +28,7 @@ uniform vec2 resolution; // size of this pass's picture in pixels
 // Seconds since load; Adjust can make them, and the ink, go faster.
 #pragma se control min=0.25 max=4.0
 uniform float time;
-uniform int frame; // how often this pass was drawn since load
+uniform highp int frame; // how often this pass was drawn since load
 uniform float timeDelta; // seconds since this pass was drawn last
 uniform int pointerCount; // fingers on the screen now, 0..10
 uniform vec3 pointers[10]; // x, y in pixels of this picture, and pressure

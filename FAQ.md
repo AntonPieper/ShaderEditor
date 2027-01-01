@@ -70,7 +70,7 @@ No app can use both front and back camera simultaneously.
 
 ## Which time is `date`, and can a shader tell the lock screen apart?
 
-`date` and `daytime` are your local time. `uniform int utcOffset;` is how many
+`date` and `daytime` are your local time. `uniform highp int utcOffset;` is how many
 seconds it is ahead of UTC, summer time included (3600 in Berlin in winter),
 so `date.w - float(utcOffset)` counts from midnight UTC, for a sun or a moon.
 
