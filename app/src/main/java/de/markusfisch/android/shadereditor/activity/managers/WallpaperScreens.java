@@ -17,6 +17,7 @@ import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.project.Copies.On;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.view.MenuFocus;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -136,10 +137,14 @@ final class WallpaperScreens {
 		String text = activity.getString(ours ? R.string.on_lock_screen
 				: R.string.for_lock_screen);
 		Shown shown = looks.shown();
-		if (shown.two() && shown.home() != null) {
+		// An example is no file of the library; its copy still has a name.
+		WallpaperSnapshots.Snapshot copy = looks.atHome();
+		if (shown.two() && (shown.home() != null || copy != null)) {
 			text = activity.getString(R.string.home_screen_keeps, text,
-					Kept.of(projects.libraryKey()).called(
-							shown.home().toString(), null));
+					Kept.of(projects.libraryKey()).called(shown.home() != null
+									? shown.home().toString()
+									: copy.entry().toString(),
+							shown.home() != null ? null : copy.source()));
 		}
 		if (!undo) {
 			tellPicked(text);

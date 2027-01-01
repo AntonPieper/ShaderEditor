@@ -16,6 +16,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.Database;
@@ -252,7 +253,10 @@ public class ShaderDreamService extends DreamService
 	@Override
 	public DataRecords.Shader getWallpaperShader() {
 		var preferences = ShaderEditorApp.preferences;
-		long own = preferences.getScreensaverShader();
+		// Only the release chooses it: where the shaders are files, the
+		// screensaver's own is a copy, and no row says this one.
+		long own = getResources().getBoolean(R.bool.project_mode) ? 0
+				: preferences.getScreensaverShader();
 		var shader = own > 0 || wallpaperIsSet(this)
 				? Database.getInstance(this).getDataSource().shader.getShader(
 						own > 0 ? own : preferences.getWallpaperShader())

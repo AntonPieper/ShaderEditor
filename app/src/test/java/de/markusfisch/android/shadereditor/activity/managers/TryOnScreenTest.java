@@ -315,7 +315,7 @@ public class TryOnScreenTest {
 		reads("date", "weatherRain");
 		click(((ViewGroup) view(R.id.control_weather_kinds)).getChildAt(0));
 		ReflectionHelpers.callInstanceMethod(ReflectionHelpers.getField(
-				view(R.id.control_panel), "tries"), "end");
+				view(R.id.control_panel), "tries"), "reset");
 		reads("date", "screenLocked", "weatherRain");
 		assertSame(Tried.NONE, drawn());
 	}
