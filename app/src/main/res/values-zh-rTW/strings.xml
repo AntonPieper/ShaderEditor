@@ -41,6 +41,12 @@
 	<string name="details">詳情</string>
 
 	<string name="wallpaper">桌布</string>
+	<string name="ran_now">作為桌布</string>
+	<string name="ran_before">上次作為桌布</string>
+	<string name="ran_at_most">%1$s (最多\u00a0%2$d)</string>
+	<string name="ran_in_sight">顯示了 %s</string>
+	<string name="ran_hours">%d\u00a0小時</string>
+	<string name="ran_minutes">%d\u00a0分鐘</string>
 	<string name="save_battery">省電模式</string>
 	<string name="save_battery_summary">電量低或開啟省電模式時停止渲染</string>
 	<string name="screensaver">螢幕保護程式</string>
