@@ -47,9 +47,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -725,7 +727,7 @@ public class LockScreenWallpaperTest {
 		wallpaper();
 		settled(home());
 		int receivers = shadowOf(app).getRegisteredReceivers().size();
-		long threads = glThreads();
+		Set<Thread> threads = glThreads();
 		for (int i = 0; i < 100; ++i) {
 			install(projects.lockScreen(), LOCKED, 0);
 			ShaderWallpaperService.lockScreenChanged();
@@ -738,13 +740,21 @@ public class LockScreenWallpaperTest {
 		}
 		assertEquals(receivers,
 				shadowOf(app).getRegisteredReceivers().size());
-		assertEquals(threads, glThreads());
+		Set<Thread> left = glThreads();
+		left.removeAll(threads);
+		assertEquals(Set.of(), left);
 	}
 
-	private static long glThreads() {
+	// Those that draw. One is of its class from its start on, and has its
+	// name only once it runs; whoever ends it waits until it says that it
+	// has, and it may live on for a moment.
+	private static Set<Thread> glThreads() {
 		return Thread.getAllStackTraces().keySet().stream()
-				.filter(thread -> thread.getName().startsWith("GLThread"))
-				.count();
+				.filter(thread -> thread.getClass().getName().equals(
+						GLSurfaceView.class.getName() + "$GLThread") &&
+						!ReflectionHelpers.<Boolean>getField(thread,
+								"mExited"))
+				.collect(Collectors.toSet());
 	}
 
 	private static boolean warms(ShaderView view) {
