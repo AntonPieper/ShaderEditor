@@ -186,9 +186,11 @@ public final class Unzip {
 		return record;
 	}
 
-	/** Keep what it held for the folder it goes into, in state. */
-	void recordIn(File state) {
-		records = state;
+	/** Keep what it held for the folder it goes into, in store, or null. */
+	void recordIn(PictureStore store) {
+		// One written while a move waits would go where that folder went.
+		records = store != null && store.enter() == null ? store.folder()
+				: null;
 	}
 
 	/**

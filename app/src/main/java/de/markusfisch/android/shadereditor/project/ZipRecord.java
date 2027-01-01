@@ -9,12 +9,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 /**
  * What a ZIP held: a later one is known by it as of the same shader, and an
@@ -41,6 +44,11 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 	private static final int MAGIC = 0x5a495031;
 	// What a browser adds to the name of what it saved before.
 	private static final String AGAIN = "( \\(\\d+\\))?(\\.zip)?$";
+	// Lines that say nothing of a shader, as the app's own new one has them.
+	private static final Pattern ANY = Pattern.compile(
+			".{0,3}|#(if|else|endif|version|extension).*|precision .*|" +
+					"void main.*|out vec4 .*|" +
+					"uniform (vec2 resolution|float time)\\b.*");
 
 	/** Of files as they were staged, without the first top characters. */
 	static ZipRecord of(String zip, List<LibraryImport.Staged> staged,
@@ -49,13 +57,21 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		Map<String, byte[]> texts = new TreeMap<>();
 		long newest = ProjectStore.UNKNOWN;
 		int left = TEXTS;
+		// The smallest first, or one large text leaves no room for the shader.
+		Map<LibraryImport.Staged, Long> sizes = new HashMap<>();
 		for (LibraryImport.Staged one : staged) {
+			sizes.put(one, one.file().length());
+		}
+		List<LibraryImport.Staged> bySize = new ArrayList<>(staged);
+		Collections.sort(bySize, (a, b) -> sizes.get(a).compareTo(
+				sizes.get(b)));
+		for (LibraryImport.Staged one : bySize) {
 			String path = one.path().toString().substring(top);
 			newest = Math.max(newest, one.modified());
 			try (InputStream in = new FileInputStream(one.file())) {
 				files.put(path, DirectoryProjectFiles.revision(in));
 			}
-			if (one.file().length() <= left && !ShaderLanguage.isSoundName(
+			if (sizes.get(one) <= left && !ShaderLanguage.isSoundName(
 					path) && FileKind.hint(path, null) != FileKind.PICTURE) {
 				byte[] text = StateFile.read(one.file());
 				if (text != null && LineMerge.isText(text)) {
@@ -126,24 +142,22 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 				.replace("sha256:", ""));
 	}
 
-	private static List<ZipRecord> all(File state) throws IOException {
-		List<ZipRecord> all = new ArrayList<>();
+	// To be read one by one: together they may be more than the memory.
+	private static File[] all(File state) {
 		// One with a dot was being written.
 		File[] files = new File(state, "unzipped").listFiles(
 				(in, name) -> name.indexOf('.') < 0);
-		for (File file : files != null ? files : new File[0]) {
-			ZipRecord record = read(file);
-			if (record != null) {
-				all.add(record);
-			}
-		}
-		return all;
+		return files != null ? files : new File[0];
 	}
 
 	static PictureStore.Follower follower(File state) {
 		return move -> {
 			try {
-				for (ZipRecord record : all(state)) {
+				for (File file : all(state)) {
+					ZipRecord record = read(file);
+					if (record == null) {
+						continue;
+					}
 					ProjectPath now = move.moved(record.folder);
 					// The old one last: a process may end in between.
 					if (!record.folder.equals(now) &&
@@ -171,8 +185,10 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		Following following = store.following().now();
 		ProjectFiles walk = files.walk();
 		ZipRecord best = null;
-		for (ZipRecord record : all(store.folder())) {
-			ProjectPath folder = following.current(record.folder);
+		for (File file : all(store.folder())) {
+			ZipRecord record = read(file);
+			ProjectPath folder = record == null ? null
+					: following.current(record.folder);
 			if (folder != null && !Asides.holds(folder) && isOf(record) &&
 					record.in(folder).isIn(walk) &&
 					(best == null || isNearer(record, best))) {
@@ -203,7 +219,8 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 	}
 
 	private static String bare(String zip) {
-		return zip.toLowerCase(Locale.ROOT).replaceFirst(AGAIN, "");
+		return StoreProblem.nfc(zip).toLowerCase(Locale.ROOT)
+				.replaceFirst(AGAIN, "");
 	}
 
 	// Whether half of the shorter one is in the other.
@@ -223,7 +240,7 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 	}
 
 	// Of the file that runs, or of all shaders where none does by itself,
-	// without those any shader has, as a brace.
+	// without those any shader has.
 	private Set<String> lines() {
 		byte[] json = texts.get(ProjectManifest.FILE.toString());
 		ProjectManifest manifest = json == null ? null : ProjectManifest
@@ -237,7 +254,7 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 					: ShaderLanguage.listed(text.getKey()) ==
 							ShaderLanguage.GLSL) {
 				for (String line : SourceText.split(text.getValue())) {
-					if (line.trim().length() > 3) {
+					if (!ANY.matcher(line.trim()).matches()) {
 						lines.add(line.trim());
 					}
 				}

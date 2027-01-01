@@ -284,6 +284,140 @@ public class ZipRecordTest {
 		assertEquals(0, records().length);
 	}
 
+	// What the app's own new shader begins with says nothing of a shader.
+	@Test
+	public void smallStrangersFromTheAppsTemplateAreTwo() throws IOException {
+		String template = """
+				#ifdef GL_FRAGMENT_PRECISION_HIGH
+				precision highp float;
+				#else
+				precision mediump float;
+				#endif
+
+				uniform vec2 resolution;
+				uniform float time;
+
+				void main(void) {
+					vec2 uv = gl_FragCoord.xy / resolution.xy;
+
+				""";
+		byte[] stripes = zip(TUESDAY, "main.frag", template + """
+					float x = fract(uv.x * 8. + time);
+					vec3 c = mix(vec3(1., 0., 0.), vec3(0., 0., 1.), step(.5, x));
+					gl_FragColor = vec4(c, 1.0);
+				}
+				""");
+		for (String name : new String[]{"One.zip", null}) {
+			unpack(zip(MONDAY, "main.frag", template + """
+						float d = length(uv - .5);
+						float ring = sin(40. * d - time);
+						gl_FragColor = vec4(vec3(ring), 1.0);
+					}
+					"""), name, null);
+			assertNull(record(stripes, name).find(store, files));
+		}
+	}
+
+	// The release's own are small: the lines left of these are half alike.
+	@Test
+	public void ofTheReleasesOwnThreePairsAreTakenForOne() throws IOException {
+		File raw = new File(ExamplesTest.folder(), "../../../main/res/raw");
+		File[] samples = raw.listFiles((in, name) -> name.endsWith(".glsl"));
+		assertEquals(23, samples.length);
+		Arrays.sort(samples);
+		List<String> alike = new ArrayList<>();
+		for (int i = 0; i < samples.length; ++i) {
+			for (int j = 0; j < i; ++j) {
+				if (sample(samples[i]).isOf(sample(samples[j]))) {
+					alike.add(samples[j].getName() + " " +
+							samples[i].getName());
+				}
+			}
+		}
+		assertEquals(List.of("new_shader.glsl sample_camera_back.glsl",
+				"sample_electric_fade.glsl sample_game_of_life.glsl",
+				"default_shader.glsl sample_touch.glsl"), alike);
+	}
+
+	private static ZipRecord sample(File file) throws IOException {
+		return ZipRecord.of("One.zip", List.of(new LibraryImport.Staged(
+				path("main.frag"), file, 0)), 0);
+	}
+
+	// Each alone: together they are more than the process may have.
+	@Test
+	public void manyLargeRecordsFollowIn64Megabytes() throws Exception {
+		ProcessBuilder java = new ProcessBuilder(new File(System.getProperty(
+				"java.home"), "bin/java").getPath(), "-Xmx64m",
+				"-XX:+UseSerialGC", Many.class.getName(),
+				temp.newFolder().getPath());
+		java.environment().put("CLASSPATH",
+				System.getProperty("java.class.path"));
+		Process process = java.redirectErrorStream(true).start();
+		String said = new String(process.getInputStream().readAllBytes(),
+				StandardCharsets.UTF_8);
+		assertEquals(said, 0, process.waitFor());
+		assertEquals("Sky 7\n", said);
+	}
+
+	/** In a process of its own. */
+	static final class Many {
+		public static void main(String[] args) throws IOException {
+			File root = new File(args[0], "root");
+			assertTrue(new File(root, "One 7").mkdirs());
+			assertTrue(new File(root, "One 7/main.frag").createNewFile());
+			PictureStore store = new Library(root, new File(args[0], "app"))
+					.store();
+			byte[] text = new byte[ZipRecord.TEXTS];
+			Arrays.fill(text, (byte) 'a');
+			ZipRecord zip = null;
+			for (int i = 0; i < 40; ++i) {
+				zip = new ZipRecord(path("One " + i), "One.zip", 1, 1,
+						Map.of("main.frag", "sha256:" + i),
+						Map.of("main.frag", text));
+				assertTrue(zip.keep(store.folder()));
+			}
+			assertTrue(new File(root, "One 7").renameTo(
+					new File(root, "Sky 7")));
+			store.kept().follow(new Journal.Move(path("One 7"),
+					path("Sky 7")));
+			assertTrue(store.follow());
+			System.out.println(zip.find(store, new DirectoryProjectFiles(
+					root)).folder());
+		}
+	}
+
+	// As in a linked folder, where nothing else stops an unpack.
+	@Test
+	public void noneIsKeptWhileAMoveOfTheSameNameWaits() throws IOException {
+		unpack(one(MONDAY, MAIN), "One.zip", null);
+		File controls = new File(store.folder(), "controls");
+		assertTrue(controls.mkdirs());
+		move("One", "Sky");
+		assertFalse(store.follow());
+		unpack(one(TUESDAY, changed()), "One.zip", null);
+		assertTrue(controls.delete());
+		assertTrue(store.follow());
+		assertEquals(1, records().length);
+		assertFound("Sky", ZipRecord.Age.SAME, one(MONDAY, MAIN));
+	}
+
+	@Test
+	public void aLargeTextLeavesRoomForTheShader() throws IOException {
+		String table = "1.0 2.0\n".repeat(ZipRecord.TEXTS / 8 - 10);
+		unpack(zip(MONDAY, "One/a.txt", table, "One/main.frag", MAIN),
+				"One.zip", null);
+		assertFound("One", ZipRecord.Age.NEWER, zip(TUESDAY, "One/a.txt",
+				table, "One/main.frag", changed()));
+	}
+
+	@Test
+	public void aNameInAnotherUnicodeFormIsTheSame() throws IOException {
+		unpack(one(MONDAY, MAIN), "Bl\u00e4tter.zip", null);
+		assertNotNull(record(one(TUESDAY, changed()), "Bla\u0308tter.zip")
+				.find(store, files));
+	}
+
 	// Every two of the app's examples, packed under one name.
 	@Test
 	public void noTwoExamplesAreTakenForOne() throws IOException {
@@ -355,7 +489,7 @@ public class ZipRecordTest {
 	}
 
 	private String write(Unzip unzip, String in) {
-		unzip.recordIn(store.folder());
+		unzip.recordIn(store);
 		Unzip.Writing writing = unzip.into(files, in != null ? path(in) : null,
 				List.of(), () -> null, null, new Unzip.Unfinished(
 						new File(temp.getRoot(), "notes"), "key"));
