@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Whether the phone is locked, to try. -->
+<com.google.android.material.chip.ChipGroup
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/control_locks"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:saveEnabled="false"
+	app:chipSpacingHorizontal="6dp"
+	app:chipSpacingVertical="0dp"
+	app:selectionRequired="true"
+	app:singleSelection="true">
+
+	<com.google.android.material.chip.Chip
+		style="@style/Widget.ShaderEditor.Chip.Output"
+		android:foreground="@drawable/focus_ring"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:text="@string/try_unlocked" />
+
+	<com.google.android.material.chip.Chip
+		style="@style/Widget.ShaderEditor.Chip.Output"
+		android:foreground="@drawable/focus_ring"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:text="@string/try_locked" />
+</com.google.android.material.chip.ChipGroup>

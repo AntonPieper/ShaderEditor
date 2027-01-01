@@ -227,6 +227,13 @@
 	<string name="weather_server_message">另一台运行 Open-Meteo 的服务器的地址。留空则使用 Open-Meteo.com。城市始终在那里查找</string>
 	<string name="weather_server_https">只能是 https://，不含用户名、密码、? 或 #</string>
 	<string name="weather_note">你搜索的城市、精确到约 10 公里的地点以及你的互联网地址会发送给天气服务。天气数据来自 <a href="https://open-meteo.com/">Open-Meteo.com</a>，<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</string>
+	<string name="try_only">仅供试用</string>
+	<string name="try_hour">时间</string>
+	<string name="try_lock">锁屏</string>
+	<string name="try_unlocked">未锁定</string>
+	<string name="try_locked">已锁定</string>
+	<string name="tried">试用：%1$s</string>
+	<string name="tried_several">试用 %1$d 项</string>
 	<string name="weather_now">现在</string>
 	<string name="weather_name_rain">雨</string>
 	<string name="weather_name_snow">雪</string>

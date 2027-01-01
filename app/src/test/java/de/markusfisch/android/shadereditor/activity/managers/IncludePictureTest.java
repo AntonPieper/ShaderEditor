@@ -3,13 +3,14 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertNull;
 
+import android.view.ViewGroup;
+
 import androidx.core.util.Consumer;
 
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.util.ReflectionHelpers.ClassParameter;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
@@ -101,12 +103,10 @@ public class IncludePictureTest {
 		until("kept", () -> projects.previews(key).get(main) != null);
 		clear(thumbnails);
 		Consumer<Set<String>> reads =
-				ReflectionHelpers.getField(view, "weatherListener");
+				ReflectionHelpers.getField(view, "triableListener");
 		reads.accept(Set.of("weatherRain"));
-		Object row = ReflectionHelpers.getField(ReflectionHelpers.getField(
-				library, "controlPanel"), "weather");
-		ReflectionHelpers.callInstanceMethod(row, "choose",
-				ClassParameter.from(int.class, 1));
+		ViewGroup kinds = activity.findViewById(R.id.control_weather_kinds);
+		kinds.getChildAt(1).performClick();
 
 		write(projects, key, "fx/colour.glsl", "#define C vec4(0.5)\n");
 		ProjectFileManager files = ReflectionHelpers.getField(library, "files");
@@ -116,8 +116,7 @@ public class IncludePictureTest {
 		until("built again", () -> asked(thumbnails) != null ||
 				!owed.isEmpty());
 		assertNull("of tried weather", asked(thumbnails));
-		ReflectionHelpers.callInstanceMethod(row, "choose",
-				ClassParameter.from(int.class, 0));
+		kinds.getChildAt(0).performClick();
 		((LibraryScreen) library).onSheetOpens();
 		until("it is taken then", () -> asked(thumbnails) != null);
 	}

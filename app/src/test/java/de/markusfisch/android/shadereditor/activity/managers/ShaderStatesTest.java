@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Bitmap;
@@ -293,6 +294,21 @@ public class ShaderStatesTest {
 		// The sheet reads it on a thread of its own.
 		world.until(() -> ((ImageView) tile(0).findViewById(
 				R.id.state_picture)).getDrawable() != null);
+	}
+
+	// What is drawn while an hour is tried in Adjust is no state's picture.
+	@Test
+	public void noTileTakesAPictureOfWhatIsTried() throws Exception {
+		start(KEEPS);
+		view().late = true;
+		ReflectionHelpers.setField(ShaderViewManager.class, view(), "tries",
+				true);
+		show();
+		assertNull(view().callback);
+		ReflectionHelpers.setField(ShaderViewManager.class, view(), "tries",
+				false);
+		show();
+		assertNotNull(view().callback);
 	}
 
 	private StateWorld.View view() {

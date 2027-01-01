@@ -9,15 +9,11 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
-import androidx.core.util.Consumer;
-import androidx.lifecycle.ViewModel;
 
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.slider.Slider;
 
 import java.text.NumberFormat;
-import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.Weather;
@@ -25,45 +21,9 @@ import de.markusfisch.android.shadereditor.opengl.Weather;
 /**
  * Other weather than the one outside, to try a shader with, in the panel of
  * its controls: a chip for each kind and, but for Now, a slider for each
- * value the shader reads. Nothing of it is kept. Main thread.
+ * value the shader reads. Main thread.
  */
 public final class WeatherRow {
-	/** What is tried, also over a turn. */
-	public static final class Tried extends ViewModel {
-		@Nullable
-		private Object shader;
-		private int kind;
-		private double[] values = KINDS[0];
-
-		/**
-		 * Take which shader runs: what was tried with another one is over,
-		 * and this is true.
-		 */
-		public boolean of(@NonNull Object shader) {
-			if (shader.equals(this.shader)) {
-				return false;
-			}
-			this.shader = shader;
-			choose(0);
-			return true;
-		}
-
-		private void choose(int kind) {
-			this.kind = kind;
-			values = KINDS[kind].clone();
-		}
-
-		/** Null for the weather outside. */
-		@Nullable
-		public Weather.Now now() {
-			double[] v = values;
-			return kind == 0 ? null : new Weather.Now(0, (float) v[0],
-					(float) v[1], (float) v[2], (float) v[3] / 100,
-					// Out of the west, as it mostly blows.
-					(float) v[4], 0, sight((float) v[5]) * 1000, v[6] > 0);
-		}
-	}
-
 	// A value a shader may read, in the numbers a person knows, with as many
 	// steps on its slider as it has between min and max.
 	private record Value(String uniform, @StringRes int name,
@@ -96,71 +56,64 @@ public final class WeatherRow {
 			{18, 15, 0, 100, 18, 5, 1},
 	};
 
+	private static final int[] NAMES = {
+			R.string.weather_now, R.string.weather_name_rain,
+			R.string.weather_name_snow, R.string.weather_name_fog,
+			R.string.weather_name_storm,
+	};
+
 	private final ControlPanel panel;
 	private final LinearLayout view;
 	private final ChipGroup chips;
 	private final NumberFormat number = NumberFormat.getInstance();
-	private Tried tried = new Tried();
-	private Consumer<Weather.Now> shows = now -> {
-	};
-	private Set<String> reads = Set.of();
+	private final TryRows rows;
+	private Trying tried = new Trying();
 
-	WeatherRow(@NonNull ControlPanel panel) {
+	WeatherRow(@NonNull ControlPanel panel, @NonNull TryRows rows) {
 		this.panel = panel;
+		this.rows = rows;
 		view = panel.findViewById(R.id.control_weather);
 		chips = panel.findViewById(R.id.control_weather_kinds);
 		number.setMaximumFractionDigits(1);
 		for (int i = 0; i < chips.getChildCount(); ++i) {
 			int kind = i;
 			chips.getChildAt(i).setOnClickListener(v -> {
-				choose(kind);
-				if (kind != 0) {
-					panel.forgetReset();
-				}
+				tried.setKind(kind);
+				rows.chosen();
 			});
 		}
 	}
 
-	/** shows: draws with it, or for null with the weather outside. */
-	void set(@NonNull Tried tried, @NonNull Consumer<Weather.Now> shows) {
+	/** What a kind begins with. */
+	static double[] start(int kind) {
+		return KINDS[kind].clone();
+	}
+
+	@StringRes
+	static int name(int kind) {
+		return NAMES[kind];
+	}
+
+	/** Null for the weather outside. */
+	@Nullable
+	static Weather.Now weather(int kind, @NonNull double[] v) {
+		return kind == 0 ? null : new Weather.Now(0, (float) v[0],
+				(float) v[1], (float) v[2], (float) v[3] / 100,
+				// Out of the west, as it mostly blows.
+				(float) v[4], 0, sight((float) v[5]) * 1000, v[6] > 0);
+	}
+
+	void set(@NonNull Trying tried) {
 		this.tried = tried;
-		this.shows = shows;
-	}
-
-	/** Take which uniforms of the weather the shader reads, or none. */
-	void setReads(@NonNull Set<String> reads) {
-		this.reads = reads;
-		show();
-	}
-
-	boolean isTried() {
-		return !reads.isEmpty() && tried.kind != 0;
-	}
-
-	void choose(int kind) {
-		tried.choose(kind);
-		shows.accept(tried.now());
-		show();
-		panel.showValues();
-	}
-
-	/** Only dragged stays in sight, or all for null. */
-	void drag(@Nullable View dragged) {
-		for (int i = 0; i < view.getChildCount(); ++i) {
-			View child = view.getChildAt(i);
-			child.setVisibility(dragged == null || child == dragged
-					? View.VISIBLE : View.INVISIBLE);
-			child.setBackground(child == dragged ? panel.card() : null);
-		}
 	}
 
 	void show() {
-		view.setVisibility(reads.isEmpty() ? View.GONE : View.VISIBLE);
+		view.setVisibility(tried.readsWeather() ? View.VISIBLE : View.GONE);
 		((Chip) chips.getChildAt(tried.kind)).setChecked(true);
 		// Below the heading and the chips.
 		view.removeViews(2, view.getChildCount() - 2);
 		for (int i = 0; i < VALUES.length && tried.kind != 0; ++i) {
-			if (reads.contains(VALUES[i].uniform)) {
+			if (tried.reads.contains(VALUES[i].uniform)) {
 				view.addView(row(i));
 			}
 		}
@@ -199,20 +152,10 @@ public final class WeatherRow {
 			if (fromUser) {
 				tried.values[index] = at;
 				say.run();
-				shows.accept(tried.now());
+				rows.tell();
 			}
 		});
-		slider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
-			@Override
-			public void onStartTrackingTouch(@NonNull Slider s) {
-				panel.drag(row);
-			}
-
-			@Override
-			public void onStopTrackingTouch(@NonNull Slider s) {
-				panel.drag(null);
-			}
-		});
+		slider.addOnSliderTouchListener(panel.drags(row));
 		return row;
 	}
 

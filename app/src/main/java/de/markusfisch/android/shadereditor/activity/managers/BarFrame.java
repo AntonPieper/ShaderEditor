@@ -554,6 +554,11 @@ public final class BarFrame implements Frame {
 	}
 
 	@Override
+	public void setTried(@Nullable String tried) {
+		line.setTried(tried);
+	}
+
+	@Override
 	public void setTuning(boolean on) {
 		foot.setTuning(on);
 		sound.update();

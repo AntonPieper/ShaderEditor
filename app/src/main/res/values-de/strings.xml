@@ -234,6 +234,13 @@
 	<string name="weather_server_message">Die Adresse eines anderen Servers, auf dem Open-Meteo läuft. Leer für Open-Meteo.com. Städte werden immer dort gesucht</string>
 	<string name="weather_server_https">Nur https://, ohne Namen, Passwort, ? oder #</string>
 	<string name="weather_note">Die gesuchte Stadt, der auf etwa 10 km gerundete Ort und deine Internetadresse gehen an den Wetterdienst. Wetter von <a href="https://open-meteo.com/">Open-Meteo.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</string>
+	<string name="try_only">Nur zum Ausprobieren</string>
+	<string name="try_hour">Uhrzeit</string>
+	<string name="try_lock">Sperre</string>
+	<string name="try_unlocked">Entsperrt</string>
+	<string name="try_locked">Gesperrt</string>
+	<string name="tried">probiert: %1$s</string>
+	<string name="tried_several">%1$d probiert</string>
 	<string name="weather_now">Jetzt</string>
 	<string name="weather_name_rain">Regen</string>
 	<string name="weather_name_snow">Schnee</string>

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
@@ -244,22 +245,32 @@ final class ActiveBuiltins {
 		}
 	}
 
-	// The uniforms of the weather that the passes of build read, by their
-	// names, and those its sound names, which is linked on another thread.
+	// Whether Tried can stand in for its source.
+	private static boolean isTriable(@NonNull UniformDef uniform) {
+		var source = uniform.getSource();
+		return source == WeatherSource.KEY ||
+				source == SystemSources.Clock.KEY ||
+				source == SystemSources.LockScreen.KEY;
+	}
+
+	// The uniforms with something to try that the passes of build read, by
+	// their names, and those its sound declares, which is linked on another
+	// thread.
 	@NonNull
-	Set<String> weather(@NonNull PlanRuntime build) {
+	Set<String> triable(@NonNull PlanRuntime build) {
 		var names = new HashSet<String>();
 		for (var program : slots) {
 			for (var slot : program) {
-				if (slot.uniform().getSource() == WeatherSource.KEY) {
+				if (isTriable(slot.uniform())) {
 					names.add(slot.uniform().getName());
 				}
 			}
 		}
 		String heard = build.soundText();
 		for (var uniform : UniformTable.BUILTINS) {
-			if (uniform.getSource() == WeatherSource.KEY &&
-					heard.contains(uniform.getName())) {
+			if (isTriable(uniform) &&
+					Pattern.compile("\\buniform\\b[^;]*\\b" +
+							uniform.getName() + "\\b").matcher(heard).find()) {
 				names.add(uniform.getName());
 			}
 		}

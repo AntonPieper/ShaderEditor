@@ -353,8 +353,8 @@ final class SoundMaker extends BlockMaker {
 	}
 
 	// Any thread.
-	void tryWeather(@Nullable Weather.Now now) {
-		sources.tried = now;
+	void tryOut(@NonNull Tried tried) {
+		sources.tryOut(tried);
 	}
 
 	private void startSources() {

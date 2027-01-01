@@ -110,6 +110,16 @@ public class WallpaperControlsActivityTest {
 	}
 
 	@Test
+	public void theWallpaperOffersNothingToTry() throws IOException {
+		wallpaper(TEXT.replace("uniform float time;",
+				"uniform float time;\nuniform vec3 daytime;"));
+		install();
+		open();
+		assertEquals(View.GONE, screen.get().findViewById(R.id.control_try)
+				.getVisibility());
+	}
+
+	@Test
 	public void doneTurnsTheWallpaperAndNothingOfTheApp()
 			throws IOException {
 		wallpaper(TEXT);

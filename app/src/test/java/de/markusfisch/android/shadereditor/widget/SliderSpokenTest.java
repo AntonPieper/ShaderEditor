@@ -80,6 +80,8 @@ public class SliderSpokenTest {
 		idle();
 
 		List<Slider> sliders = find(panel, Slider.class);
+		// That of the hour, which this shader does not read.
+		sliders.removeIf(slider -> !slider.isShown());
 		assertEquals(5, sliders.size());
 		String[] names = {"Place in Night drive", "Width", "Tint, ", "Tint, ", "Tint, "};
 		for (int i = 0; i < sliders.size(); ++i) {

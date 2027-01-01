@@ -521,10 +521,12 @@ final class ShaderSheet {
 	 * and after as {@link RateText#say} takes them.
 	 */
 	void setLine(@Nullable CharSequence text, @Nullable CharSequence barText,
-			@Nullable String said, @Nullable String after, int color,
+			@Nullable String said, @Nullable String after,
+			@Nullable String tried, int color,
 			boolean rate) {
 		for (RateText view : new RateText[]{barLine, line,
 				list.findViewById(R.id.list_line)}) {
+			view.setTried(tried);
 			view.say(view == barLine ? barText : text, said, after, rate);
 			view.setTextColor(color);
 		}
