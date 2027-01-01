@@ -76,6 +76,7 @@ public class ZipWritingTest {
 	private File app;
 	private ZipWriting.Wallpapers wallpapers;
 	private final List<Copies.On> told = new ArrayList<>();
+	private Said stays;
 	// Steps until the process ends, none for a negative.
 	private int left = -1;
 	// What the storage refuses to change, or null.
@@ -108,6 +109,11 @@ public class ZipWritingTest {
 			@Override
 			public void changed(Copies.On on) {
 				told.add(on);
+			}
+
+			@Override
+			public void stays(Said why) {
+				stays = why;
 			}
 		};
 		StateFile.stepped = this::step;
@@ -308,9 +314,111 @@ public class ZipWritingTest {
 		}
 	}
 
+	// What the service does with a lock screen's copy the GPU refuses.
+	@Test
+	public void aLockCopyTheGpuRefusedComesBackWithUndo() throws Exception {
+		begin();
+		ZipWriting writing = withWallpaper(Copies.On.LOCK);
+		assertNull(writing.write(files, store));
+		WallpaperSnapshots lock = wallpapers.of(Copies.On.LOCK);
+		assertTrue(lock.uninstall(lock.current()));
+		assertNull(writing.undo(files, store));
+		assertEquals(MAIN, read(files, "main.frag"));
+		assertEquals(HAD, shown(Copies.On.LOCK));
+		assertEquals(List.of(Copies.On.LOCK, Copies.On.LOCK), told);
+	}
+
+	@Test
+	public void aLockCopyTheUserTookOffStaysOff() throws Exception {
+		begin();
+		ZipWriting writing = withWallpaper(Copies.On.LOCK);
+		assertNull(writing.write(files, store));
+		assertNull(wallpapers.of(Copies.On.LOCK).uninstall());
+		assertNull(writing.undo(files, store));
+		assertNull(wallpapers.of(Copies.On.LOCK).current());
+	}
+
+	@Test
+	public void undoSaysThatTheWallpaperCouldNotGoBack() throws Exception {
+		begin();
+		ZipWriting writing = withWallpaper(Copies.On.HOME);
+		assertNull(writing.write(files, store));
+		File copies = new File(app, "wallpaper");
+		assertTrue(copies.setWritable(false));
+		try {
+			assertNull(writing.undo(files, store));
+			assertEquals(MAIN, read(files, "main.frag"));
+			assertEquals(HAS_NEW, shown(Copies.On.HOME));
+			assertNotNull("nothing is said", writing.notRenewed);
+		} finally {
+			assertTrue(copies.setWritable(true));
+		}
+	}
+
+	// Undo was cut off before the wallpaper, then the folder is renamed.
+	@Test
+	public void theCopyThatComesBackKnowsWhereItsFileIsNow()
+			throws Exception {
+		begin();
+		ZipWriting writing = withWallpaper(Copies.On.HOME);
+		assertNull(writing.write(files, store));
+		for (int steps = 0; ; ++steps) {
+			left = steps;
+			try {
+				writing.undo(files, store);
+				throw new AssertionError("it was not cut off");
+			} catch (Killed e) {
+				if (read(files, "main.frag").equals(MAIN)) {
+					break;
+				}
+				left = -1;
+				assertNull(ZipWriting.resume(dir, stores(), wallpapers));
+				open(temp.newFolder());
+				begin();
+				writing = withWallpaper(Copies.On.HOME);
+				assertNull(writing.write(files, store));
+			}
+		}
+		left = -1;
+		assertEquals(HAS_NEW, shown(Copies.On.HOME));
+		assertTrue(store.follow(new Journal.Move(path("One"), path("Two"))));
+		assertTrue(files.rename(path("One"), path("Two"))
+				instanceof ProjectStore.Done);
+		assertNull(ZipWriting.resume(dir, stores(), wallpapers));
+		assertEquals(HAD, shown(Copies.On.HOME));
+		assertEquals(path("Two/main.frag"),
+				wallpapers.of(Copies.On.HOME).current().origin());
+	}
+
+	// The process ended within the writing, and the next one has no room.
+	@Test
+	public void theNextStartSaysThatTheWallpaperStayed() throws Exception {
+		cutWithWallpaper();
+		File copies = new File(app, "wallpaper");
+		assertTrue(copies.setWritable(false));
+		try {
+			assertNull(ZipWriting.resume(dir, stores(), wallpapers));
+		} finally {
+			assertTrue(copies.setWritable(true));
+		}
+		assertUpdated();
+		assertEquals(HAD, shown(Copies.On.HOME));
+		assertNotNull("nothing is said", stays);
+	}
+
 	// The process ended within the writing, and the next one set another.
 	@Test
 	public void aWallpaperSetWhileThePlanWaitsStays() throws Exception {
+		cutWithWallpaper();
+		assertNull(set(Copies.On.HOME, MAIN_FILE));
+		String set = wallpapers.of(Copies.On.HOME).current().setAs();
+		assertNull(ZipWriting.resume(dir, stores(), wallpapers));
+		assertUpdated();
+		assertEquals(set, wallpapers.of(Copies.On.HOME).current().setAs());
+		assertNull(stays);
+	}
+
+	private void cutWithWallpaper() throws Exception {
 		begin();
 		ZipWriting writing = withWallpaper(Copies.On.HOME);
 		for (left = 0; ; ) {
@@ -326,11 +434,6 @@ public class ZipWritingTest {
 			}
 		}
 		left = -1;
-		assertNull(set(Copies.On.HOME, MAIN_FILE));
-		String set = wallpapers.of(Copies.On.HOME).current().setAs();
-		assertNull(ZipWriting.resume(dir, stores(), wallpapers));
-		assertUpdated();
-		assertEquals(set, wallpapers.of(Copies.On.HOME).current().setAs());
 	}
 
 	@Test

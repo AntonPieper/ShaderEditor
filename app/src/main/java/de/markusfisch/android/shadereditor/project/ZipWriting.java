@@ -46,6 +46,9 @@ final class ZipWriting {
 
 		/** Another copy is installed on on. */
 		void changed(Copies.On on);
+
+		/** What an earlier process began is done, but for a copy: why not. */
+		void stays(Said why);
 	}
 
 	// A copy to be renewed, by the names of WallpaperSnapshots: the one that
@@ -70,7 +73,7 @@ final class ZipWriting {
 	private final List<One> files = new ArrayList<>();
 	final List<Renewed> renewed = new ArrayList<>();
 	private Wallpapers wallpapers;
-	// Why a copy of the wallpaper is the old one still, or null.
+	// Why a copy of the wallpaper stayed as it was at the last way, or null.
 	Said notRenewed;
 	// What was chosen, and what is then, see ChosenValues.held.
 	private String had = "";
@@ -219,6 +222,7 @@ final class ZipWriting {
 				return Said.of(Said.Kind.CHANGED_AFTER, one.path.toString());
 			}
 		}
+		notRenewed = null;
 		return run(stored, store, true);
 	}
 
@@ -274,6 +278,8 @@ final class ZipWriting {
 					}
 					if (why != null) {
 						return why;
+					} else if (writing.notRenewed != null) {
+						wallpapers.stays(writing.notRenewed);
 					}
 				}
 			}
@@ -367,7 +373,13 @@ final class ZipWriting {
 			Renewed one = renewed.get(i);
 			WallpaperSnapshots copies = wallpapers.of(one.on);
 			WallpaperSnapshots.Snapshot is = copies.current();
-			if (is == null || !installed(is).equals(back ? one.now : one.was)) {
+			if (is == null && back && one.now != null) {
+				// The GPU refused the lock screen's.
+				if (!copies.putBack(one.was)) {
+					continue;
+				}
+			} else if (is == null ||
+					!installed(is).equals(back ? one.now : one.was)) {
 				continue;
 			} else if (!back) {
 				Said no = wallpapers.install(one.on, is.origin());
@@ -378,6 +390,9 @@ final class ZipWriting {
 				renewed.set(i, new Renewed(one.on, one.was,
 						installed(copies.current())));
 			} else if (!copies.reject(is)) {
+				if (one.now.equals(installed(copies.current()))) {
+					notRenewed = Said.of(Said.Kind.SNAPSHOT_NOT_PUBLISHED);
+				}
 				continue;
 			}
 			wallpapers.changed(one.on);

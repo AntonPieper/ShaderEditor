@@ -116,6 +116,8 @@ public final class Projects {
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private volatile Callback<Copies.On> onWallpaper = on -> {
 	};
+	private volatile Callback<Said> onStays = why -> {
+	};
 
 	public Projects(Context context) {
 		this.context = context.getApplicationContext();
@@ -789,6 +791,12 @@ public final class Projects {
 			public void changed(Copies.On on) {
 				main.post(() -> onWallpaper.done(on));
 			}
+
+			@Override
+			public void stays(Said why) {
+				main.post(() -> onStays.done(Said.of(
+						Said.Kind.WALLPAPER_NOT_SET, why)));
+			}
 		};
 	}
 
@@ -836,9 +844,11 @@ public final class Projects {
 	/**
 	 * Remove what a process that ended left of a ZIP it unpacked or a
 	 * folder it copied. Before this one makes any. stays gets why something
-	 * could not be removed, once for each.
+	 * could not be removed, once for each, and why the wallpaper did not come
+	 * along with an update that is finished then or later.
 	 */
 	public void sweepUnzips(Builtins builtins, Callback<Said> stays) {
+		onStays = stays;
 		QUEUE.execute(() -> {
 			if (!swept) {
 				swept = true;

@@ -429,6 +429,7 @@ final class ZipOpening {
 			offer(job.updated);
 			if (front != null) {
 				front.undo = null;
+				front.notWallpaper(job.updated);
 			}
 		}
 		projects.discard(job.zip);
@@ -574,9 +575,8 @@ final class ZipOpening {
 				offer(of.updated);
 				offerUndo(last);
 			}
-			if (of.updated != null && of.updated.notWallpaper() != null) {
-				say(activity.getString(R.string.cannot_install_wallpaper,
-						SaidWords.of(activity, of.updated.notWallpaper())));
+			if (of.updated != null) {
+				notWallpaper(of.updated);
 			}
 			host.onUpdated(of.found, true);
 			return;
@@ -703,6 +703,7 @@ final class ZipOpening {
 					if (front != null) {
 						front.host.onUpdated(found, false);
 						front.notUndone(problem);
+						front.notWallpaper(of);
 					}
 				});
 			});
@@ -724,6 +725,13 @@ final class ZipOpening {
 			}
 		});
 		Message.hold(bar);
+	}
+
+	private void notWallpaper(@NonNull Projects.Updated of) {
+		if (of.notWallpaper() != null) {
+			say(activity.getString(R.string.cannot_install_wallpaper,
+					SaidWords.of(activity, of.notWallpaper())));
+		}
 	}
 
 	private void notUndone(@Nullable Said why) {

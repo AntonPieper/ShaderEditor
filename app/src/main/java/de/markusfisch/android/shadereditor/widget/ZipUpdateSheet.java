@@ -41,6 +41,8 @@ public final class ZipUpdateSheet {
 	private final int above;
 	@Nullable
 	private ZipFound shown;
+	// Whether the tick is there.
+	private boolean ticks;
 	private final BottomSheetDialog dialog;
 
 	/**
@@ -92,9 +94,11 @@ public final class ZipUpdateSheet {
 	 */
 	public void show(@Nullable ZipFound found, boolean busy,
 			@Nullable Boolean too) {
-		if (found != null && found == shown && !busy) {
+		if (found != null && found == shown && !busy &&
+				ticks == (too != null)) {
 			return;
 		}
+		ticks = too != null;
 		shown = busy ? null : found;
 		dialog.setCancelable(!busy);
 		visible(R.id.library_cancel, !busy);

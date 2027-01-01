@@ -376,6 +376,33 @@ public class ZipUpdatingTest {
 		assertNull(tick());
 	}
 
+	// It is set in Android's settings while the sheet waits.
+	@Test
+	@Config(shadows = TwoScreens.class)
+	public void theTickComesAndGoesWithWhatAndroidShows()
+			throws IOException {
+		set(Copies.On.BOTH, "Low tide/main.frag");
+		TwoScreens.show(TwoScreens.On.OTHER, TwoScreens.On.SAME);
+		share(newer());
+		awaitQuestion();
+		assertNull(tick());
+		backWith(TwoScreens.On.OURS);
+		assertNotNull("it would be updated unasked", tick());
+		tick().performClick();
+		backWith(TwoScreens.On.OURS);
+		assertFalse(tick().isChecked());
+		backWith(TwoScreens.On.OTHER);
+		assertNull(tick());
+	}
+
+	private void backWith(TwoScreens.On home) {
+		screen.pause().stop();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		TwoScreens.show(home, TwoScreens.On.SAME);
+		screen.restart().start().resume();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
 	@Test
 	@Config(shadows = TwoScreens.class)
 	public void aNewShaderWithErrorsLeavesTheWallpaperAndSaysSo()
@@ -389,6 +416,27 @@ public class ZipUpdatingTest {
 		assertEquals(MAIN, shown(false));
 		assertTrue(text("main.frag").endsWith(NEWER));
 		TextView said = in(android.R.id.message);
+		assertTrue(said.getText().toString().startsWith(
+				"The wallpaper was not set: "));
+	}
+
+	// It was written while nobody looked, and the next ZIP came first.
+	@Test
+	@Config(shadows = TwoScreens.class)
+	public void thatTheWallpaperStayedIsSaidThoughAnotherZipComes()
+			throws IOException {
+		set(Copies.On.BOTH, "Low tide/main.frag");
+		share(zip(1, "main.frag", "#include \"gone.glsl\"\n" + NEWER,
+				"sea.glsl", "s\n"));
+		awaitQuestion();
+		in(R.id.library_apply).performClick();
+		screen.pause().stop();
+		Object job = job();
+		until("it is written", () -> ReflectionHelpers.getField(job,
+				"updated") != null);
+		share(newer());
+		TextView said = in(android.R.id.message);
+		assertNotNull("nothing is said", said);
 		assertTrue(said.getText().toString().startsWith(
 				"The wallpaper was not set: "));
 	}
