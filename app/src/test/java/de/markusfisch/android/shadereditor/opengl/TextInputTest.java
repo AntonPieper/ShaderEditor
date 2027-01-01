@@ -71,8 +71,10 @@ public class TextInputTest extends StateFixture {
 		var image = DecodedImages.decode(java.util.Map.of(
 				de.markusfisch.android.shadereditor.project.ProjectPath
 						.parse("a.txt").value(),
-				("x".repeat(4096) + "\n".repeat(4096))
-						.getBytes(StandardCharsets.UTF_8)), 4096 * 4096);
+				new de.markusfisch.android.shadereditor.project.ProjectFiles
+						.Content(("x".repeat(4096) + "\n".repeat(4096))
+						.getBytes(StandardCharsets.UTF_8), "r")), 4096 * 4096,
+				() -> true);
 		assertEquals(4096 * 4096, image.images.values().iterator().next()
 				.data().capacity());
 	}

@@ -11,8 +11,11 @@ import java.nio.ByteOrder;
 import java.util.HashMap;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.graphics.BitmapEditor;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -25,12 +28,29 @@ import de.markusfisch.android.shadereditor.project.SourceText;
 final class DecodedImages implements TextureHandOver.Recyclable {
 	// whole is 0 for RGBA8 rows from the bottom; else the image is a text,
 	// a whole number of that many bytes a character, a row a line from the
-	// first, and data is empty where it is past maxPixels.
-	record Image(int width, int height, @NonNull ByteBuffer data, int whole) {
+	// first, and data is empty where it is past maxPixels. format is that
+	// of exact numbers, rows from the bottom, else null.
+	record Image(int width, int height, @NonNull ByteBuffer data, int whole,
+			@Nullable Format format) {
 		Image(int width, int height, @NonNull ByteBuffer rgba) {
-			this(width, height, rgba, 0);
+			this(width, height, rgba, 0, null);
+		}
+
+		// The bytes of a pixel.
+		int texel() {
+			return format != null ? format.channels * format.bits / 8
+					: whole > 0 ? whole : 4;
 		}
 	}
+
+	interface Waiting {
+		// Whether somebody still takes the images.
+		boolean still();
+	}
+
+	// Held while a large file is read and unpacked, so that of several
+	// builds, as while somebody types, only one has its file in memory.
+	private static final Object LARGE = new Object();
 
 	@NonNull
 	final Map<ProjectPath, Image> images;
@@ -45,26 +65,33 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 		this.problems = problems;
 	}
 
-	// Never throws: what fails is a problem of its image.
+	// Never throws: what fails is a problem of its image. Where nobody waits
+	// any more, a large file is left out.
 	@NonNull
 	static DecodedImages decode(
-			@NonNull Map<ProjectPath, byte[]> files,
-			int maxPixels) {
+			@NonNull Map<ProjectPath, ProjectFiles.Content> files,
+			int maxPixels, @NonNull Waiting waiting) {
 		var images = new HashMap<ProjectPath, Image>();
 		var problems = new HashMap<ProjectPath, Said>();
 		for (var file : files.entrySet()) {
 			var path = file.getKey();
 			try {
 				// Any other file an input names is one of text.
-				var image = FileKind.picture(file.getValue()) == null
-						? text(file.getValue(), maxPixels)
-						: decode(path, file.getValue(), maxPixels, problems);
+				byte[] bytes = file.getValue().bytes();
+				var kind = FileKind.picture(bytes);
+				var image = kind == null
+						? text(bytes, maxPixels)
+						: kind.equals(FileKind.EXR) ? exact(path,
+						file.getValue(), problems, waiting)
+						: decode(path, bytes, maxPixels, problems);
 				if (image != null) {
 					images.put(path, image);
 				}
 			} catch (OutOfMemoryError e) {
 				problems.put(path, Said.of(Said.Kind.DECODE_NO_MEMORY,
 						path.toString()));
+			} catch (ExrFile.Refused e) {
+				problems.put(path, e.said(path.toString()));
 			} catch (RuntimeException e) {
 				problems.put(path, Said.of(Said.Kind.DECODE_FAILED_SAYS,
 						path.toString(), e.toString()));
@@ -110,7 +137,7 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 		int whole = largest < 1 << 8 ? 1 : largest < 1 << 16 ? 2 : 4;
 		if ((long) width * height > maxPixels) {
 			return new Image(width, height, ByteBuffer.allocateDirect(0),
-					whole);
+					whole, null);
 		}
 		var data = ByteBuffer.allocateDirect(width * height * whole)
 				.order(ByteOrder.nativeOrder());
@@ -133,7 +160,40 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 				data.putInt(at, c);
 			}
 		}
-		return new Image(width, height, data, whole);
+		return new Image(width, height, data, whole, null);
+	}
+
+	// Returns null after adding why, or where nobody waits for a large file,
+	// of which only the texels stay.
+	@Nullable
+	private static Image exact(@NonNull ProjectPath path,
+			@NonNull ProjectFiles.Content content,
+			@NonNull Map<ProjectPath, Said> problems,
+			@NonNull Waiting waiting) throws ExrFile.Refused {
+		var head = ExrFile.of(content.bytes());
+		head.checkSize();
+		// A small file may unpack to much.
+		if (content.whole() == null && head.size() <= Document.MAX_BYTES) {
+			return exact(head);
+		}
+		synchronized (LARGE) {
+			if (!waiting.still()) {
+				return null;
+			}
+			var read = content.all();
+			if (read instanceof ProjectFiles.Content all) {
+				return exact(ExrFile.of(all.bytes()));
+			}
+			problems.put(path, FileKind.unread(path, read));
+			return null;
+		}
+	}
+
+	@NonNull
+	private static Image exact(@NonNull ExrFile file)
+			throws ExrFile.Refused {
+		return new Image(file.width, file.height, file.texels(), 0,
+				file.format);
 	}
 
 	// The buffers are plain memory that the collector frees.

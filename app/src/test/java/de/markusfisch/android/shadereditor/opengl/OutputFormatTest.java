@@ -219,8 +219,8 @@ public class OutputFormatTest {
 				problems(main("#pragma se input \"a.frag\" output=id",
 						"uniform sampler2D id;"), IDS));
 		assertEquals(List.of("main.frag:3: b reads a.frag, a target in " +
-						"format=r32f, with a linear filter, which a 32-bit " +
-						"float target does not allow, read it with " +
+						"format=r32f, with a linear filter, which 32-bit " +
+						"floats do not allow, read it with " +
 						"filter=nearest"),
 				problems(main("#pragma se input \"a.frag\" output=b " +
 								"filter=linear", "uniform sampler2D b;",

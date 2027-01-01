@@ -1812,11 +1812,12 @@
 	<string name="said_sound_no_filter">以線性過濾讀取 %1$s，需要 OES_texture_half_float_linear；此裝置沒有，請用 filter=nearest 讀取</string>
 	<string name="said_linear_input">%1$s 以線性過濾讀取 %2$s%3$s，請用 filter=nearest 讀取</string>
 	<string name="said_why_no_half_filter">，需要 OES_texture_half_float_linear，此裝置沒有</string>
-	<string name="said_why_float">，而 32 位元浮點目標不允許這樣做</string>
+	<string name="said_why_float">，而 32 位元浮點數不允許這樣做</string>
 	<string name="said_why_whole">，而整數不允許這樣做</string>
 	<string name="said_whole_target">%1$s（繪製整數）</string>
 	<string name="said_format_target">%1$s（format=%2$s 的目標）</string>
-	<string name="said_whole_start">整數輸出的初始內容也必須是整數：initial= 應指向繪製整數的通道</string>
+	<string name="said_whole_start">整數輸出的初始內容也必須是整數：initial= 應指向繪製整數的通道，或包含整數的 OpenEXR 檔案</string>
+	<string name="said_floats_start">%1$s 包含整數，只有整數輸出才能以整數作為初始內容</string>
 	<string name="said_stretch_vec4">initial= 以線性方式拉伸 %1$s%2$s，請從寫 vec4 的通道開始</string>
 	<string name="said_stretch_rgba8">initial= 以線性方式拉伸 %1$s%2$s，請從 format=rgba8 的通道開始</string>
 	<string name="said_present_linear">present=linear 會縮放 %1$s%2$s，請使用 present=nearest</string>
@@ -1829,6 +1830,7 @@
 	<string name="said_format_half_textures">format=%1$s 需要半精度浮點紋理（OES_texture_half_float），此裝置沒有；請使用 format=%2$s</string>
 	<string name="said_mipmap_float32">format=%1$s 只能用 filter=nearest 讀取</string>
 	<string name="said_mipmap_half">OpenGL ES 2.0 只有在半精度浮點可過濾（OES_texture_half_float_linear）時才為 format=%1$s 產生 mipmap，而此裝置不支援</string>
+	<string name="said_mipmap_not_drawn">OpenGL ES 只有在裝置能繪製到 format=%1$s 時才為其產生 mipmap，而此裝置不支援</string>
 	<string name="said_mipmap_npot">OpenGL ES 2.0 只為 2 的冪尺寸產生 mipmap，而目標尺寸為 %1$s</string>
 	<string name="said_no_mipmaps_input">%1$s 以 min=%3$s 而不是 mipmap 讀取 %2$s：%4$s</string>
 	<string name="said_previous_frame">上一影格</string>
@@ -1873,7 +1875,13 @@
 	<string name="said_song_not_smaller">無法縮小這首歌曲；請關閉其他正在播放或錄音的應用程式，然後再試一次</string>
 	<string name="said_decode_no_memory">無法解碼 %1$s，記憶體放不下</string>
 	<string name="said_decode_failed_says">無法解碼 %1$s：%2$s</string>
-	<string name="said_not_an_image">無法解碼 %1$s，它不是 PNG 或 JPEG 圖片</string>
+	<string name="said_not_an_image">無法解碼 %1$s，它不是 PNG、JPEG 或 OpenEXR 圖片</string>
+	<string name="said_exr_broken">%1$s 不是完整的 OpenEXR 檔案：它被截斷或已損毀</string>
+	<string name="said_exr_kind">%1$s 是無法讀取的 OpenEXR 檔案類型（%2$s）；請儲存為單一部分的掃描線（scan lines）格式，使用 ZIP 壓縮或不壓縮</string>
+	<string name="said_exr_channels">%1$s 的通道為 %2$s；請只儲存 R、RG、RGB、RGBA 或單一通道，類型須相同且為完整尺寸</string>
+	<string name="said_exr_too_large">%1$s 作為紋理占用 %2$s MB，超過上限 %3$s MB</string>
+	<string name="said_exr_es3">%1$s 是 OpenEXR 檔案，其數值需要 OpenGL ES 3.0，而此裝置只有 OpenGL ES 2.0</string>
+	<string name="said_exr_cube">%1$s 是 OpenEXR 檔案，不能作為立方體貼圖讀取；請用 %2$s 讀取</string>
 	<string name="said_too_many_pixels">%1$s 有 %2$s 像素，超過上限 %3$s</string>
 	<string name="said_decode_failed">無法解碼 %1$s</string>
 	<string name="said_too_large_to_run">太大，無法在此裝置上執行</string>
@@ -2061,13 +2069,14 @@
 	<string name="said_sound_reads_large">此聲音每幀讀取 %3$s KB，其中 %1$s 佔 %2$s KB，而最多可讀取 %4$s KB：請透過更小的通道讀取它</string>
 	<string name="said_is_model">%1$s 是模型，目前版本尚不使用；不能作為輸入</string>
 	<string name="said_without_quotes">%1$s（%2$s 讀取時不加引號）</string>
-	<string name="said_neither">%1$s 既不是圖片（PNG、JPEG）也不是文字</string>
+	<string name="said_neither">%1$s 既不是圖片（PNG、JPEG、OpenEXR）也不是文字</string>
 	<string name="said_toy_input">%1$s 是 Shadertoy 格式；開啟它即可轉換</string>
 	<string name="said_no_entry_input">%1$s 沒有定義 %2$s，因此不能作為輸入；請改用 include</string>
 	<string name="said_self_once">self 是本影格上一次執行畫出的內容，而此通道只執行一次：請寫 self frame=previous</string>
 	<string name="said_read_whole">%1$s 繪製整數，應以 %2$s 讀取，而不是 %3$s</string>
 	<string name="said_read_pass_as">通道應以 %1$s 讀取，而不是 %2$s</string>
 	<string name="said_picture_not_whole">%1$s 是圖片，不含整數，請以 %2$s 讀取</string>
+	<string name="said_picture_whole">%1$s 包含整數，請以 %2$s 讀取</string>
 	<string name="said_frame_only_pass">frame= 只適用於通道，%1$s 是圖片；請移除</string>
 	<string name="said_output_only_pass_picture">output= 只適用於通道，%1$s 是圖片；請移除</string>
 	<string name="said_no_out_variable">output=%1$s：%2$s 沒有 out 變數</string>

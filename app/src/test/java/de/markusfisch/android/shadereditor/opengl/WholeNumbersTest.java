@@ -105,7 +105,8 @@ public class WholeNumbersTest {
 		// Both hold the same kind or it is an error.
 		assertEquals(List.of("main.frag:3: An output of whole numbers " +
 						"starts as one of whole numbers too: initial= " +
-						"names a pass that draws them"),
+						"names a pass that draws them, or an OpenEXR " +
+								"file that holds them"),
 				problems(cells("#pragma se output " +
 						"initial=\"cells.frag\""), cells("", "vec4")));
 		assertEquals(List.of("main.frag:3: initial= stretches cells.frag, " +
