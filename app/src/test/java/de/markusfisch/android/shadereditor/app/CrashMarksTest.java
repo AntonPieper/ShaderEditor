@@ -85,6 +85,19 @@ public class CrashMarksTest {
 		}
 	}
 
+	// Android 17 ends an app over its memory limit: told as other with this
+	// description, from 37.2 on as its reason 17.
+	@Test
+	public void anEndOverTheMemoryLimitIsACrash() {
+		ended(ApplicationExitInfo.REASON_OTHER, 100, "MemoryLimiter:AnonSwap");
+		judge();
+		kept("described");
+		setUp();
+		ended(17, 100);
+		judge();
+		kept("reason 17");
+	}
+
 	@Test
 	public void aForceStopOfAnAppTheShaderHeldUpIsACrash() {
 		ended(ApplicationExitInfo.REASON_USER_REQUESTED, CrashMarks.STUCK_MS);
@@ -165,12 +178,17 @@ public class CrashMarksTest {
 	}
 
 	private void ended(int reason, long after) {
+		ended(reason, after, null);
+	}
+
+	private void ended(int reason, long after, String description) {
 		shadowOf(context.getSystemService(ActivityManager.class))
 				.addApplicationExitInfo(ApplicationExitInfoBuilder.newBuilder()
 						.setProcessName(context.getPackageName())
 						.setPid(DIED)
 						.setReason(reason)
 						.setTimestamp(marked + after)
+						.setDescription(description)
 						.build());
 	}
 

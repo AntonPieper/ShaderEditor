@@ -81,6 +81,7 @@ final class CrashMarks {
 			// processor time a huge or endless shader takes, the marker
 			// standing only while the app is in front; a driver that gives
 			// up by ending the process; and what Android itself cannot tell.
+			// 17 is REASON_MEMORY_LIMITER, from Android 17 QPR2 on.
 			case ApplicationExitInfo.REASON_CRASH,
 					ApplicationExitInfo.REASON_CRASH_NATIVE,
 					ApplicationExitInfo.REASON_ANR,
@@ -88,7 +89,10 @@ final class CrashMarks {
 					ApplicationExitInfo.REASON_LOW_MEMORY,
 					ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE,
 					ApplicationExitInfo.REASON_EXIT_SELF,
-					ApplicationExitInfo.REASON_UNKNOWN -> true;
+					ApplicationExitInfo.REASON_UNKNOWN, 17 -> true;
+			// Before that, Android 17 tells its memory limit like this.
+			case ApplicationExitInfo.REASON_OTHER ->
+					String.valueOf(exit.getDescription()).contains("MemoryLimiter");
 			// Swiped away or force stopped, which an update also is before
 			// Android 14: the shader's only when it held up the app.
 			case ApplicationExitInfo.REASON_USER_REQUESTED ->
