@@ -139,13 +139,17 @@ public final class ImageSheet {
 	/**
 	 * Shows the image, read, with what is said of it, like
 	 * "256 × 256 · PNG · 86 KB". A tiny image keeps crisp pixels. One of
-	 * whole numbers is read by other lines.
+	 * whole numbers is read by other lines. Without bitmap it is only said.
 	 */
-	public void setImage(@NonNull Bitmap bitmap, @NonNull String said,
+	public void setImage(@Nullable Bitmap bitmap, @NonNull String said,
 			@NonNull String format, boolean whole) {
 		if (FileKind.EXR.equals(format)) {
 			code.setText(InsertTexture.exact(code.getText().toString(),
 					whole));
+		}
+		info.setText(said);
+		if (bitmap == null) {
+			return;
 		}
 		BitmapDrawable drawable = new BitmapDrawable(
 				picture.getResources(), bitmap);
@@ -153,7 +157,6 @@ public final class ImageSheet {
 		drawable.setFilterBitmap(Math.max(bitmap.getWidth(),
 				bitmap.getHeight()) > 120 * density);
 		picture.setImageDrawable(drawable);
-		info.setText(said);
 	}
 
 	/** Says that the file cannot be shown as a picture. */

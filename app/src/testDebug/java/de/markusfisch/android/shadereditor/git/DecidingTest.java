@@ -204,6 +204,25 @@ public class DecidingTest {
 		}
 	}
 
+	// The pull ended while the shader's page of the sheet was open.
+	@Test
+	public void theConflictIsNotUnderTheShadersSheet() throws Exception {
+		merge();
+		Object sheet = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "frame"), "sheet");
+		ReflectionHelpers.callInstanceMethod(sheet, "open");
+		Screens.until("the sheet opens", () -> is(sheet, "open") &&
+				!is(sheet, "moving"));
+		assertFalse(ReflectionHelpers.<Boolean>callInstanceMethod(sheet,
+				"isAtList"));
+		start();
+		Screens.until("the sheet closes", () -> !is(sheet, "open"));
+	}
+
+	private static boolean is(Object sheet, String what) {
+		return ReflectionHelpers.getField(sheet, what);
+	}
+
 	@Test
 	public void undoBringsMarksAndBandsBack() throws Exception {
 		merge();

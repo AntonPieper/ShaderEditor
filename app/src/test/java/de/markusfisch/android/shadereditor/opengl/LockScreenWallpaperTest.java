@@ -47,9 +47,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -576,12 +578,7 @@ public class LockScreenWallpaperTest {
 	@Test
 	public void oursOnTheLockScreenAloneIsActive() {
 		assertFalse(ShaderWallpaperService.isActive(app));
-		shadowOf(app).grantPermissions(
-				"android.permission.SET_WALLPAPER_COMPONENT");
-		ReflectionHelpers.callInstanceMethod(
-				WallpaperManager.getInstance(app), "setWallpaperComponent",
-				ClassParameter.from(ComponentName.class, new ComponentName(
-						app, ShaderWallpaperService.class)));
+		setOurs();
 		Manager.shows = LOCK;
 		assertTrue(ShaderWallpaperService.isActive(app));
 		// So that the home screen can still be asked for.
@@ -590,6 +587,15 @@ public class LockScreenWallpaperTest {
 		assertFalse(ShaderWallpaperService.isActive(app));
 		Manager.shows = HOME;
 		assertTrue(ShaderWallpaperService.isAtHome(app));
+	}
+
+	private void setOurs() {
+		shadowOf(app).grantPermissions(
+				"android.permission.SET_WALLPAPER_COMPONENT");
+		ReflectionHelpers.callInstanceMethod(
+				WallpaperManager.getInstance(app), "setWallpaperComponent",
+				ClassParameter.from(ComponentName.class, new ComponentName(
+						app, ShaderWallpaperService.class)));
 	}
 
 	@Test
@@ -718,6 +724,31 @@ public class LockScreenWallpaperTest {
 		assertFalse(warms(lock()));
 	}
 
+	// Once a process ended, Android 16 tells of one of the two it shows, and
+	// of none that it does not show.
+	@Test
+	public void anEngineThatRunsIsShownAlsoWhereAndroidForgotIt()
+			throws IOException {
+		setOurs();
+		int[] both = {HOME, LOCK};
+		for (int i = 0; i < 2; ++i) {
+			Unbound.screens = both[i];
+			Manager.shows = both[1 - i];
+			assertEquals(i == 1, ShaderWallpaperService.isAtHome(app));
+			wallpaper();
+			assertTrue(ShaderWallpaperService.isAtHome(app));
+			Manager.shows = 0;
+			assertEquals(i == 0, ShaderWallpaperService.isAtHome(app));
+			assertTrue(ShaderWallpaperService.isActive(app));
+			Unbound.preview = true;
+			assertFalse(ShaderWallpaperService.isActive(app));
+			Unbound.preview = false;
+			wallpaper.onDestroy();
+			wallpaper = null;
+			assertFalse(ShaderWallpaperService.isActive(app));
+		}
+	}
+
 	// Each time while the other one is being made ready.
 	@Test
 	public void aHundredChangesLeaveNothing() throws IOException {
@@ -725,7 +756,7 @@ public class LockScreenWallpaperTest {
 		wallpaper();
 		settled(home());
 		int receivers = shadowOf(app).getRegisteredReceivers().size();
-		long threads = glThreads();
+		Set<Thread> threads = glThreads();
 		for (int i = 0; i < 100; ++i) {
 			install(projects.lockScreen(), LOCKED, 0);
 			ShaderWallpaperService.lockScreenChanged();
@@ -738,13 +769,21 @@ public class LockScreenWallpaperTest {
 		}
 		assertEquals(receivers,
 				shadowOf(app).getRegisteredReceivers().size());
-		assertEquals(threads, glThreads());
+		Set<Thread> left = glThreads();
+		left.removeAll(threads);
+		assertEquals(Set.of(), left);
 	}
 
-	private static long glThreads() {
+	// Those that draw. One is of its class from its start on, and has its
+	// name only once it runs; whoever ends it waits until it says that it
+	// has, and it may live on for a moment.
+	private static Set<Thread> glThreads() {
 		return Thread.getAllStackTraces().keySet().stream()
-				.filter(thread -> thread.getName().startsWith("GLThread"))
-				.count();
+				.filter(thread -> thread.getClass().getName().equals(
+						GLSurfaceView.class.getName() + "$GLThread") &&
+						!ReflectionHelpers.<Boolean>getField(thread,
+								"mExited"))
+				.collect(Collectors.toSet());
 	}
 
 	private static boolean warms(ShaderView view) {

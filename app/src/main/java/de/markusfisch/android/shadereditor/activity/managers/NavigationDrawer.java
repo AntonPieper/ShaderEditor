@@ -143,6 +143,9 @@ public class NavigationDrawer implements ShaderList {
 		/** Show the file at path of key; what runs stays. */
 		void onShowFile(@NonNull String key, @NonNull ProjectPath path);
 
+		/** A conflict is to be seen in the code: what lies over it goes. */
+		void onDecide();
+
 		/** The picture reads other files than before. */
 		void onPicture();
 
@@ -1035,6 +1038,7 @@ public class NavigationDrawer implements ShaderList {
 
 	/** Decide the conflicts of the file at path of key, of an update. */
 	void decide(@NonNull String key, @NonNull ProjectPath path) {
+		host.onDecide();
 		updateMerge.edit(key, path);
 	}
 
@@ -1413,6 +1417,7 @@ public class NavigationDrawer implements ShaderList {
 			public void edit(@NonNull ProjectPath path) {
 				String key = projects.libraryKey();
 				if (key != null) {
+					host.onDecide();
 					host.onOpenMade(key, path);
 					close();
 				}
