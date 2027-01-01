@@ -409,6 +409,8 @@ public final class OpenProject {
 	private int moves;
 	private boolean pending;
 	private boolean closed;
+	// How many have it open, see hold().
+	private int holders;
 	// The copies whose update is over: what is typed in its texts still goes
 	// into the library's files.
 	private final Set<ProjectPath> over = new HashSet<>();
@@ -612,13 +614,22 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Keep everything typed in the journal, durably, and let the project go:
-	 * its timers stop, late results do nothing, and the next opening of its
-	 * session makes a new one. Its documents stay, but nothing follows them
-	 * anymore, and no method does anything from now on.
+	 * Whoever was handed it has it open until they close it: a screen that
+	 * ended may do so only after the next one has the same project.
+	 */
+	public void hold() {
+		++holders;
+	}
+
+	/**
+	 * Once all that {@link #hold} it closed it: keep everything typed in the
+	 * journal, durably, and let the project go: its timers stop, late
+	 * results do nothing, and the next opening of its session makes a new
+	 * one. Its documents stay, but nothing follows them anymore, and no
+	 * method does anything from now on.
 	 */
 	public void close() {
-		if (closed) {
+		if (closed || --holders > 0) {
 			return;
 		}
 		persist(true);
