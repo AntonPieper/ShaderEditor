@@ -2065,11 +2065,6 @@ public final class PassesSheet {
 				time.getPaint().measureText(widest));
 		int width = !timed ? 0 : Math.round(14 * dp + time.getPaint()
 				.measureText(widest + " \u00b7 " + megabytes("000")));
-		if (column.getTag() instanceof Costs was &&
-				!Objects.equals(was.memory(), takes)) {
-			// What did not fit the second line may now.
-			column.requestLayout();
-		}
 		column.setTag(new Costs(unknown ? text
 				: activity.getString(R.string.passes_time, text), cost != null,
 				takes, error ? more : withMemory(more, takes), more,
@@ -2081,6 +2076,10 @@ public final class PassesSheet {
 		row.findViewById(R.id.pass_end).setVisibility(
 				timed || size.getVisibility() != View.GONE
 						? View.VISIBLE : View.GONE);
+		if (column.isLaidOut()) {
+			// Another text as high as the last one is not laid out anew.
+			fitLine(column);
+		}
 		time.setTextColor(activity.getColorStateList(nanos > 0 || cost == null
 				? R.color.pass_name : R.color.pass_line));
 		String spoken = cost == null ? null
