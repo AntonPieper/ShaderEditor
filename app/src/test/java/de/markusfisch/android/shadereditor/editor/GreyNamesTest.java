@@ -41,6 +41,25 @@ public class GreyNamesTest {
 	}
 
 	@Test
+	public void aTextThatWasRunIsDoneUntilTheNextEdit() {
+		document.select(A, A);
+		// Also where the names were told before.
+		set();
+		assertTrue(names.done());
+		assertEquals("a", names.at(A).word());
+		document.replace(A, A + 1, Text.of("c"));
+		document.replace(A, A + 1, Text.of("a"));
+		document.select(A, A);
+		set();
+		assertNull(names.at(A));
+		// And where they are told after.
+		document.replace(0, 0, Text.EMPTY);
+		names.done();
+		set();
+		assertEquals("a", names.at(A).word());
+	}
+
+	@Test
 	public void itFollowsEditsAndLeavesAtTheFirstUse() {
 		set();
 		document.replace(0, 0, Text.of("// x\n"));

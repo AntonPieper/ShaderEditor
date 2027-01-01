@@ -109,6 +109,25 @@ public class UnusedNameTest {
 		}
 	}
 
+	// The caret stays in the line typed in, or that Undo brought back.
+	@Test
+	public void startSaysThatTheLineIsDone() throws IOException {
+		start();
+		int at = TEXT.indexOf("AMBER") + 2;
+		caret(at);
+		assertTrue(names().remove(true));
+		document().undo();
+		document().select(at, at);
+		pause();
+		settle();
+		assertFalse(names().unused());
+		world.library().run();
+		world.work();
+		settle();
+		assertTrue(names().unused());
+		assertTrue(names().remove(false));
+	}
+
 	// In the comment AMBER has a use, once the comment opens.
 	@Test
 	public void aUseOutOfACommentEndsIt() throws IOException {

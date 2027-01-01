@@ -3922,6 +3922,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private void runFile() {
 		host.clearErrors();
 		open.save(false);
+		editorFragment.done();
 		runHeld();
 	}
 
