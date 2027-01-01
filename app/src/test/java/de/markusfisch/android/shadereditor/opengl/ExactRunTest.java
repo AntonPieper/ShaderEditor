@@ -48,6 +48,7 @@ public class ExactRunTest {
 	private static final class Phone implements EngineHost,
 			SoundPlayer.Opener {
 		long now;
+		int rate = RATE;
 		SensorRegistry sensors = new FakeSensors();
 
 		@NonNull
@@ -69,7 +70,7 @@ public class ExactRunTest {
 
 		@Override
 		public int rate() {
-			return RATE;
+			return rate;
 		}
 
 		@Nullable
@@ -309,6 +310,19 @@ public class ExactRunTest {
 					heard.get(i / SoundPlayer.BLOCK)[
 							2 * (i % SoundPlayer.BLOCK)], 1.5);
 		}
+	}
+
+	// Headphones come in the midst of it. The film's sound has the rate it
+	// began with.
+	@Test
+	public void theSoundKeepsItsRate() throws Exception {
+		assertEquals(ExactRun.End.WHOLE, run(song(), 30, 1, 60,
+				(n, nanos) -> {
+					phone.rate = n < 30 ? RATE : 44100;
+					assertEquals(n * RATE / 30, value("soundPosition"), 0);
+					return true;
+				}));
+		assertTrue(heard.size() * SoundPlayer.BLOCK >= 2 * RATE);
 	}
 
 	// As the blocks of a shader's own sound follow, drawn in a context of

@@ -65,6 +65,8 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 	private final Start start;
 	private final int fps;
 	private final double day;
+	// Kept: the phone's may change meanwhile, as when headphones come.
+	private final int rate;
 	// A permit when the engine asks for a frame.
 	private final Semaphore asked = new Semaphore(0);
 	// Since the first picture.
@@ -86,6 +88,7 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 		this.start = start;
 		this.fps = fps;
 		this.day = day;
+		rate = host.speaker().rate();
 	}
 
 	/**
@@ -160,7 +163,7 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 
 	synchronized void goTo(long picture) {
 		nanos = nanos(picture, fps);
-		due = picture * rate() / fps;
+		due = picture * rate / fps;
 		notifyAll();
 	}
 
@@ -203,7 +206,7 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 
 	@Override
 	public int rate() {
-		return host.speaker().rate();
+		return rate;
 	}
 
 	@Nullable
@@ -339,7 +342,7 @@ public final class ExactRun implements EngineHost, SoundPlayer.Opener,
 
 	@Override
 	public int soundRate() {
-		return host.soundRate();
+		return rate;
 	}
 
 	@NonNull
