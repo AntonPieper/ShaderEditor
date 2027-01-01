@@ -112,6 +112,9 @@ public class PlayedTest extends StateFixture {
 	private long from;
 	// The most it writes down.
 	private long longest = 60 * SECOND;
+	// Before the play, after some pictures.
+	private Runnable before = () -> {
+	};
 	// After each picture of the film.
 	private Runnable seen = () -> {
 	};
@@ -133,6 +136,7 @@ public class PlayedTest extends StateFixture {
 			engine.drawFrame();
 			now += SECOND / 4;
 		}
+		before.run();
 		from = now;
 		screen.draws.clear();
 		played = engine.play(longest);
@@ -543,6 +547,44 @@ public class PlayedTest extends StateFixture {
 		List<?> kept = ReflectionHelpers.getField(ReflectionHelpers.getField(
 				engine, "inputs"), "strokes");
 		assertEquals(2, kept.size());
+		// Nor where the first finger is the one that taps.
+		finger(6, Touch.GOES, 1, 7);
+		finger(5, Touch.COMES, 2, 8);
+		for (int i = 0; i < 1000; ++i) {
+			touch(6, Touch.GOES, 1, now);
+			touch(5, Touch.COMES, 1, now);
+		}
+		assertEquals("" + kept, 3, kept.size());
+	}
+
+	// Its lift is before the play, and so in none of its pictures.
+	@Test
+	public void aFirstFingerThatLeftBesideAnotherDoesNotLeaveAgain()
+			throws Exception {
+		before = () -> {
+			touch(Touch.DOWN, Touch.COMES, 1, now);
+			finger(5, Touch.COMES, 2, 2);
+			touch(6, Touch.GOES, 1, now);
+			finger(2, Touch.THERE, 1, 3);
+			engine.drawFrame();
+			now += SECOND / 4;
+		};
+		play(touched(), ms -> {
+			if (ms == 100) {
+				finger(Touch.UP, Touch.GOES, 1, 3);
+			} else if (ms == 150) {
+				touch(Touch.DOWN, Touch.COMES, 5, now);
+			}
+		}, 300, 300);
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		for (var picture : said.entrySet()) {
+			double ms = picture.getKey() / 1e6;
+			if (ms > 0 && ms < 301) {
+				assertEquals("" + ms, ms < 100 ? 0 : ms < 150 ? 1 : 2,
+						of(picture.getValue(), "touchEventCount")[0], 0);
+			}
+		}
 	}
 
 	private void finger(int action, int what, int count, float x) {
