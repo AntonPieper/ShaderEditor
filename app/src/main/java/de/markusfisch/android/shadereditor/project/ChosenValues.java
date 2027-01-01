@@ -194,9 +194,21 @@ public final class ChosenValues implements PictureStore.Follower {
 		return format(state);
 	}
 
+	/** As held is once move was made. */
+	static String moved(String held, Journal.Move move) {
+		Map<Place, Value> state = new LinkedHashMap<>();
+		for (Map.Entry<Place, Value> value : parse(held).entrySet()) {
+			Place place = value.getKey();
+			state.put(new Place(move.moved(place.shader()),
+					move.moved(place.file()), place.constant()),
+					value.getValue());
+		}
+		return format(state);
+	}
+
 	/**
-	 * What is as was has it is as now has it; what was chosen since stays.
-	 * Return why not, or null.
+	 * What is as was has it is as now has it; what was chosen since stays,
+	 * against the author's number of now. Return why not, or null.
 	 */
 	static Said swap(PictureStore store, String was, String now) {
 		Map<Place, Value> before = parse(was);
@@ -205,12 +217,20 @@ public final class ChosenValues implements PictureStore.Follower {
 			Set<Place> places = new HashSet<>(before.keySet());
 			places.addAll(after.keySet());
 			for (Place place : places) {
-				if (!Objects.equals(state.get(place), before.get(place))) {
+				Value is = state.get(place);
+				Value old = before.get(place);
+				Value next = after.get(place);
+				if (!Objects.equals(is, old)) {
+					if (is != null && old != null && next != null &&
+							is.author().equals(old.author())) {
+						state.put(place, new Value(is.kind(), is.chosen(),
+								next.author()));
+					}
 					continue;
 				}
 				state.remove(place);
-				if (after.containsKey(place)) {
-					state.put(place, after.get(place));
+				if (next != null) {
+					state.put(place, next);
 				}
 			}
 		});

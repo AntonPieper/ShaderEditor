@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -25,10 +26,13 @@ import de.markusfisch.android.shadereditor.project.LibraryUpdate.State;
  * @param values what stays chosen for the controls of each shader: a number
  *               that comes with the ZIP is not one the user typed after it
  * @param controls those each of these shaders has then
+ * @param seen   the revision of each file as it was reckoned with
+ * @param had    the values chosen then, see ChosenValues.held
  */
 record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 		Map<ProjectPath, Map<Control.Key, double[]>> values,
-		Map<ProjectPath, List<Control>> controls) {
+		Map<ProjectPath, List<Control>> controls,
+		Map<String, String> seen, String had) {
 	/** Of came, as it was found in files and store, with zip. */
 	static ZipUpdate of(PictureStore store, ProjectStore files,
 			ZipRecord came, ZipRecord zip, Builtins builtins)
@@ -41,6 +45,7 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 		Map<String, byte[]> mine = new HashMap<>();
 		Map<String, byte[]> base = new HashMap<>();
 		Map<String, byte[]> theirs = new HashMap<>();
+		Map<String, String> seen = new HashMap<>();
 		Set<String> all = new TreeSet<>(came.files().keySet());
 		all.addAll(zip.files().keySet());
 		// What cannot be listed stands for its files, the folder itself too.
@@ -77,6 +82,7 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 					throw unread(path.toString());
 				}
 				mine.put(file, text ? is : whole(digest));
+				seen.put(file, text ? ProjectFiles.revision(is) : digest);
 			}
 			put(base, came, file, text);
 			put(theirs, zip, file, text);
@@ -87,9 +93,15 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 						files, folder, "", ".zip/update@1", false, Set.of()),
 						base, theirs), files);
 		Map<ProjectPath, List<Control>> controls = new HashMap<>();
+		String had;
+		try {
+			had = ChosenValues.held(store, folder);
+		} catch (IOException e) {
+			throw new LibraryAdding.Refused(StoreProblem.said(e));
+		}
 		return new ZipUpdate(states(mine, base, theirs, plan), plan,
 				values(store, files, folder, plan, builtins, controls),
-				controls);
+				controls, seen, had);
 	}
 
 	/** The files both changed, also where the one of the user's goes. */

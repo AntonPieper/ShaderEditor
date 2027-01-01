@@ -416,6 +416,424 @@ public class ZipWritingTest {
 		assertEquals(NEWER, read(files, "main.frag"));
 	}
 
+	private void unpackPlain(String... one) throws IOException {
+		unpack(read(one));
+	}
+
+	private static final String[] B1 = {"main.frag", MAIN, "a/b.glsl", "b\n"};
+	private static final String[] B2 = {"main.frag", NEWER, "a", "file\n"};
+
+	// A folder becomes a file, and something of the user's is in it.
+	@Test
+	public void folderBecomesFileIsPutBack() throws Exception {
+		unpackPlain(B1);
+		write("a/own.glsl", "own\n");
+		Map<String, String> before = all();
+		ZipWriting writing = ready(B2);
+		Said why = writing.write(files, store);
+		assertNotNull(why);
+		assertFalse(why.english(), writing.isHalf());
+		assertEquals(before, all());
+	}
+
+	// The same where the storage never deletes a folder.
+	@Test
+	public void folderBecomesFileIsPutBackAtAProvider() throws Exception {
+		FakeDocuments documents = new FakeDocuments();
+		files = new SafProjectFiles(documents, documents.root.id, true);
+		unpackPlain(B1);
+		ZipWriting writing = ready(B2);
+		Said why = writing.write(files, store);
+		if (why != null) {
+			assertFalse(why.english(), writing.isHalf());
+			assertEquals("b\n", read(files, "a/b.glsl"));
+			assertEquals(MAIN, read(files, "main.frag"));
+		} else {
+			assertEquals("file\n", read(files, "a"));
+		}
+	}
+
+	// A file became a folder, and the user added to that before Undo.
+	@Test
+	public void fileBecameFolderAndUndo() throws Exception {
+		unpackPlain(B2);
+		ZipWriting writing = ready(B1);
+		assertNull(writing.write(files, store));
+		write("a/own.glsl", "own\n");
+		Map<String, String> after = all();
+		assertNotNull(writing.undo(files, store));
+		assertFalse(writing.isHalf());
+		assertEquals(after, all());
+	}
+
+	// Cut off, then the folder is renamed in the app.
+	@Test
+	public void renamedWhileThePlanWaits() throws Exception {
+		begin();
+		ZipWriting cut = ready(TWO);
+		// After the first files went.
+		left = 14;
+		assertThrows(Killed.class, () -> cut.write(files, store));
+		left = -1;
+		assertFalse(file("old/gone.glsl").exists());
+		Journal.Move move = new Journal.Move(path("One"), path("Two"));
+		assertTrue(store.follow(move));
+		assertTrue(files.rename(path("One"), path("Two"))
+				instanceof ProjectStore.Done);
+		assertNull(ZipWriting.resume(dir, stores()));
+		assertEquals(NEWER, Files.readString(
+				new File(root, "Two/main.frag").toPath()));
+		assertTrue(new File(root, "Two/new/one.glsl").exists());
+		assertEquals("\0longer", Files.readString(
+				new File(root, "Two/sky.png").toPath()));
+		assertEquals("changed\n", Files.readString(
+				new File(root, "Two/mine.glsl").toPath()));
+		assertTrue(ChosenValues.held(store, path("Two")).contains("0.9"));
+		ZipRecord now = read(TWO).record().find(store, files);
+		assertEquals(path("Two"), now.folder());
+		assertEquals(ZipRecord.Age.SAME, read(TWO).record().age(now));
+		assertFalse(new File(root, "One").exists());
+		assertFalse(dir.exists());
+	}
+
+	// Another shader has the name by then.
+	@Test
+	public void anotherFolderOfThatNameStaysAsItIs() throws Exception {
+		begin();
+		ZipWriting cut = ready(TWO);
+		left = 14;
+		assertThrows(Killed.class, () -> cut.write(files, store));
+		left = -1;
+		Journal.Move gone = new Journal.Move(path("One"), null);
+		assertTrue(store.follow(gone));
+		Library.remove(new File(root, "One"));
+		put("main.frag", "another\n");
+		Map<String, String> before = all();
+		ZipWriting.resume(dir, stores());
+		assertEquals(before, all());
+	}
+
+	// After every step, and the one that goes on is cut off as well.
+	@Test
+	public void renamedAfterAnyStepIsAllOrNothing() throws Exception {
+		int whole = 0;
+		for (int steps = 0; ; ++steps) {
+			open(temp.newFolder());
+			begin();
+			left = steps;
+			try {
+				ready(TWO).write(files, store);
+				break;
+			} catch (Killed e) {
+				left = -1;
+			}
+			store.follow(new Journal.Move(path("One"), path("Two")));
+			assertTrue(files.rename(path("One"), path("Two"))
+					instanceof ProjectStore.Done);
+			left = steps % 7;
+			try {
+				ZipWriting.resume(dir, stores());
+			} catch (Killed e) {
+				// Another one goes on.
+			}
+			left = -1;
+			assertNull(ZipWriting.resume(dir, stores()));
+			assertFalse(dir.exists());
+			boolean now = Files.readString(new File(root,
+					"Two/main.frag").toPath()).equals(NEWER);
+			whole += now ? 1 : 0;
+			String at = "step " + steps;
+			assertEquals(at, now ? "\0longer" : "\0p", Files.readString(
+					new File(root, "Two/sky.png").toPath()));
+			assertEquals(at, now, new File(root, "Two/new").exists());
+			assertEquals(at, !now, new File(root,
+					"Two/old/gone.glsl").exists());
+			assertEquals(at, now ? ZipRecord.Age.SAME : ZipRecord.Age.NEWER,
+					read(TWO).record().age(read(TWO).record().find(store,
+							files)));
+			assertFalse(at, new File(root, "One").exists());
+		}
+		assertTrue("" + whole, whole > 20);
+	}
+
+	// Undo of a file that became a folder, in both storages.
+	@Test
+	public void fileBecameFolderIsTakenBack() throws Exception {
+		unpackPlain(B2);
+		Map<String, String> before = all();
+		ZipWriting writing = ready(B1);
+		assertNull(writing.write(files, store));
+		assertNull(writing.undo(files, store));
+		assertEquals(before, all());
+	}
+
+	@Test
+	public void fileBecameFolderIsTakenBackOrStaysAtAProvider()
+			throws Exception {
+		FakeDocuments documents = new FakeDocuments();
+		files = new SafProjectFiles(documents, documents.root.id, true);
+		unpackPlain(B2);
+		ZipWriting writing = ready(B1);
+		assertNull(writing.write(files, store));
+		assertNotNull(writing.undo(files, store));
+		assertFalse(writing.isHalf());
+		assertEquals("b\n", read(files, "a/b.glsl"));
+		assertEquals(MAIN, read(files, "main.frag"));
+	}
+
+	// A value chosen between the sheet and the tap.
+	@Test
+	public void aValueChosenBetweenTheSheetAndTheTapStays()
+			throws Exception {
+		begin();
+		Unzip zip = read(TWO);
+		ZipRecord came = zip.record().find(store, files);
+		ZipUpdate update = ZipUpdate.of(store, files, came, zip.record(),
+				BuiltinNames.ALL);
+		choose(MAIN, 0.7);
+		try {
+			ZipWriting.of(dir, "key", store, files, update, came, zip, ROOM)
+					.write(files, store);
+		} catch (LibraryAdding.Refused e) {
+			assertEquals(Said.Kind.CHANGED_SINCE, e.said().kind());
+		}
+		assertTrue(ChosenValues.held(store, path("One")).contains("\t0.7\t"));
+	}
+
+	// A second ZIP into the folder of one that is half.
+	@Test
+	public void aSecondZipLeavesTheCopiesOfOneThatIsHalf() throws Exception {
+		begin();
+		ZipWriting cut = ready(TWO);
+		left = 14;
+		assertThrows(Killed.class, () -> cut.write(files, store));
+		left = -1;
+		assertThrows(LibraryAdding.Refused.class, () -> ready(TWO));
+		assertNull(ZipWriting.resume(dir, stores()));
+		assertUpdated();
+	}
+
+	// Typed after the sheet was reckoned, before all was made ready.
+	@Test
+	public void typedBetweenTheSheetAndTheTap() throws Exception {
+		begin();
+		Unzip zip = read(TWO);
+		ZipRecord came = zip.record().find(store, files);
+		ZipUpdate update = ZipUpdate.of(store, files, came, zip.record(),
+				BuiltinNames.ALL);
+		write("main.frag", MAIN + "// typed\n");
+		write("case.glsl", "typed\n");
+		Map<String, String> before = all();
+		try {
+			ZipWriting.of(dir, "key", store, files, update, came, zip, ROOM)
+					.write(files, store);
+		} catch (LibraryAdding.Refused e) {
+			assertEquals(Said.Kind.CHANGED_SINCE, e.said().kind());
+		}
+		assertEquals(before, all());
+	}
+
+	// Emptied by the user while the plan waited, storage that replaces.
+	@Test
+	public void aFileEmptiedWhileThePlanWaitsStaysEmpty() throws Exception {
+		begin();
+		ZipWriting cut = ready(TWO);
+		left = 14;
+		assertThrows(Killed.class, () -> cut.write(files, store));
+		left = -1;
+		assertEquals(MAIN, Files.readString(file("main.frag").toPath()));
+		write("main.frag", "");
+		ZipWriting.resume(dir, stores());
+		assertEquals("", Files.readString(file("main.frag").toPath()));
+	}
+
+	// A file somebody else made where a new one was to come.
+	@Test
+	public void aFileMadeMeanwhileIsNotDeletedByPuttingBack()
+			throws Exception {
+		begin();
+		ZipWriting writing = ready(TWO);
+		assertTrue(file("new").mkdir());
+		write("new/one.glsl", "n");
+		assertNotNull(writing.write(files, store));
+		assertTrue(file("new/one.glsl").exists());
+	}
+
+	// A value chosen again after the update, then Undo, then a build.
+	@Test
+	public void aValueChosenAfterTheUpdateIsShownAfterUndo()
+			throws Exception {
+		begin();
+		ZipWriting writing = ready(TWO);
+		assertNull(writing.write(files, store));
+		choose(NEWER, 0.7);
+		assertNull(writing.undo(files, store));
+		Map<Control.Key, double[]> is = ChosenValues.take(store,
+				path("One/main.frag"), () -> controls(MAIN), true, Set.of(),
+				true);
+		assertEquals(1, is.size());
+		assertArrayEquals(new double[]{0.7}, is.values().iterator().next(),
+				0);
+	}
+
+	// The message goes, and with it discard, after a half put back.
+	@Test
+	public void discardKeepsWhatIsHalf() throws Exception {
+		begin();
+		Map<String, String> before = all();
+		ZipWriting writing = ready(TWO);
+		int[] changes = {0};
+		ProjectStore stored = files;
+		ProjectStore fails = (ProjectStore) Proxy.newProxyInstance(
+				getClass().getClassLoader(), new Class<?>[]{ProjectStore.class},
+				(proxy, method, args) -> method.getName().matches(
+						"write|delete") && ++changes[0] > 3
+						? new ProjectStore.Refused(
+								ProjectStore.Refusal.FAILED, "full")
+						: method.invoke(stored, args));
+		assertNotNull(writing.write(fails, store));
+		assertTrue(writing.isHalf());
+		writing.discard();
+		ZipWriting.resume(dir, stores());
+		assertEquals(before, all());
+	}
+
+	// The provider answers again at a later start.
+	@Test
+	public void aProviderThatIsAwayKeepsThePlan() throws Exception {
+		FakeDocuments documents = new FakeDocuments();
+		files = changing(new SafProjectFiles(documents, documents.root.id,
+				true));
+		begin();
+		ZipWriting cut = ready(TWO);
+		left = 14;
+		assertThrows(Killed.class, () -> cut.write(files, store));
+		left = -1;
+		for (Exception away : new Exception[]{new IOException("away"),
+				new SecurityException("no grant"),
+				new java.io.FileNotFoundException("ejected")}) {
+			documents.failure = away;
+			files = new SafProjectFiles(documents, documents.root.id, true);
+			assertNotNull(ZipWriting.resume(dir, stores()));
+			assertTrue(dir.exists());
+		}
+		documents.failure = null;
+		files.forgetListings();
+		assertNull(ZipWriting.resume(dir, stores()));
+		assertEquals(NEWER, read(files, "main.frag"));
+		assertEquals("\0longer", read(files, "sky.png"));
+	}
+
+	// A provider is cut off after every step and within each write.
+	@Test
+	public void aProviderCutAnywhereLeavesAllOrNothing() throws Exception {
+		for (int undo = 0; undo < 2; ++undo) {
+			for (int steps = 0; ; ++steps) {
+				open(temp.newFolder());
+				int[] cut = {-1};
+				FakeDocuments documents = new FakeDocuments() {
+					private void step() {
+						if (cut[0] == 0) {
+							throw new Killed();
+						}
+						--cut[0];
+					}
+
+					@Override
+					public void write(String id, byte[] bytes)
+							throws IOException {
+						for (int n : new int[]{0, bytes.length / 2}) {
+							super.write(id, java.util.Arrays.copyOf(bytes, n));
+							step();
+						}
+						super.write(id, bytes);
+						step();
+					}
+
+					@Override
+					public String create(String in, String name,
+							boolean folder) throws IOException {
+						String id = super.create(in, name, folder);
+						step();
+						return id;
+					}
+
+					@Override
+					public void delete(String id) throws IOException {
+						super.delete(id);
+						step();
+					}
+				};
+				files = new SafProjectFiles(documents, documents.root.id,
+						true);
+				begin();
+				ZipWriting writing = ready(TWO);
+				if (undo == 1) {
+					assertNull(writing.write(files, store));
+				}
+				cut[0] = steps;
+				try {
+					assertNull(undo == 1 ? writing.undo(files, store)
+							: writing.write(files, store));
+					break;
+				} catch (Killed e) {
+					cut[0] = -1;
+					assertNull(ZipWriting.resume(dir, stores()));
+				}
+				String at = undo + " " + steps;
+				assertEquals(at, undo == 1 ? MAIN : NEWER,
+						read(files, "main.frag"));
+				assertEquals(at, undo == 1 ? "\0p" : "\0longer",
+						read(files, "sky.png"));
+				assertEquals(at, undo == 1, files.exists(
+						path("One/old/gone.glsl")));
+				assertEquals(at, undo == 0, files.exists(
+						path("One/new/one.glsl")));
+				assertEquals(at, "changed\n", read(files, "mine.glsl"));
+			}
+		}
+	}
+
+	// The grant is lost as the files are copied.
+	@Test
+	public void aLostGrantIsSaidAndNotThrown() throws Exception {
+		FakeDocuments documents = new FakeDocuments();
+		files = new SafProjectFiles(documents, documents.root.id, true);
+		begin();
+		Unzip zip = read(TWO);
+		ZipRecord came = zip.record().find(store, files);
+		ZipUpdate update = ZipUpdate.of(store, files, came, zip.record(),
+				BuiltinNames.ALL);
+		documents.failure = new SecurityException("no grant");
+		Said why = assertThrows(LibraryAdding.Refused.class,
+				() -> ZipWriting.of(dir, "key", store, files, update, came,
+						zip, ROOM)).said();
+		assertNotEquals(Said.Kind.APP_STORAGE_NOT_WRITTEN, why.kind());
+	}
+
+	// A file over 16 MiB at a provider, and one that is at no revision.
+	@Test
+	public void aLargeFileOfAProviderIsReplacedAtItsRevision() {
+		FakeDocuments documents = new FakeDocuments();
+		FakeDocuments.Node node = documents.put("big.bin", "");
+		node.bytes = new byte[17 << 20];
+		ProjectStore saf = new SafProjectFiles(documents, documents.root.id,
+				true);
+		ProjectPath big = path("big.bin");
+		assertTrue(saf.write(big, new byte[1], null)
+				instanceof ProjectStore.Refused);
+		assertTrue(saf.write(big, new byte[1], "sha256:0")
+				instanceof ProjectStore.Refused);
+		assertEquals(17 << 20, node.bytes.length);
+		ProjectStore.Change half = saf.write(big, (ProjectStore.Source) out -> {
+			out.write(1);
+			throw new IOException("torn");
+		}, saf.digest(big));
+		assertTrue(half instanceof ProjectStore.Refused);
+		assertTrue(saf.write(big, new byte[1], saf.digest(big))
+				instanceof ProjectStore.Done);
+	}
+
 	// From the ZIP to the update and back, in a process that has no more.
 	@Test
 	public void sixtyFourMegabytesPassWith32Free() throws Exception {

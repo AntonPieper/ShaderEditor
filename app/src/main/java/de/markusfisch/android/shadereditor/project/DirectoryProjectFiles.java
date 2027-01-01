@@ -262,6 +262,11 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	}
 
 	@Override
+	public boolean replaces() {
+		return true;
+	}
+
+	@Override
 	public String undecided(ProjectPath path) {
 		return GitFeature.undecided(root, path);
 	}

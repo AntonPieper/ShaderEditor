@@ -44,11 +44,12 @@ final class ZipWriting {
 	}
 
 	private static final String PLAN = "plan";
-	private static final String RECORD = "record";
+	// The records, with "was" or "now".
+	private static final String RECORD = "record-";
 
 	private final File dir;
 	private final String key;
-	private final ProjectPath folder;
+	private ProjectPath folder;
 	private final List<One> files = new ArrayList<>();
 	// What was chosen, and what is then, see ChosenValues.held.
 	private String had = "";
@@ -72,14 +73,21 @@ final class ZipWriting {
 			ProjectStore files, ZipUpdate update, ZipRecord came, Unzip from,
 			long free) throws LibraryAdding.Refused {
 		ZipWriting writing = new ZipWriting(dir, key, came.folder());
+		if (writing.isHalf()) {
+			// Its copies are all there is of some files.
+			throw new LibraryAdding.Refused(changed(came.folder()));
+		}
 		try {
 			writing.prepare(store, files, update, from, free);
 			return writing;
 		} catch (IOException e) {
 			writing.discard();
 			throw new LibraryAdding.Refused(StoreProblem.said(e));
-		} catch (LibraryAdding.Refused | RuntimeException |
-				OutOfMemoryError e) {
+		} catch (RuntimeException e) {
+			// As of a provider whose grant is gone.
+			writing.discard();
+			throw new LibraryAdding.Refused(Said.caught(e));
+		} catch (LibraryAdding.Refused | OutOfMemoryError e) {
 			writing.discard();
 			throw e;
 		}
@@ -109,6 +117,10 @@ final class ZipWriting {
 			File copy = copy(contents.size(), true);
 			String was = state == State.NEW ? null
 					: save(copy, out -> stored.copy(path, out));
+			if (!Objects.equals(was, update.seen().get(file.getKey()))) {
+				// Typed after it was reckoned.
+				throw new LibraryAdding.Refused(changed(path));
+			}
 			old += copy.length();
 			byte[] text = update.merged().files().get(file.getKey());
 			if (text == null) {
@@ -136,6 +148,9 @@ final class ZipWriting {
 			}
 		}
 		had = has = ChosenValues.held(store, folder);
+		if (!had.equals(update.had())) {
+			throw new LibraryAdding.Refused(changed(folder));
+		}
 		for (Map.Entry<ProjectPath, Map<Control.Key, double[]>> shader :
 				update.values().entrySet()) {
 			has = ChosenValues.kept(has, shader.getKey(),
@@ -144,7 +159,7 @@ final class ZipWriting {
 		}
 		save(record(true), out -> DirectoryProjectFiles.copy(
 				ZipRecord.file(store.folder(), folder), out));
-		if (!from.record().in(folder).keep(dir)) {
+		if (!from.record().in(folder).keepAs(record(false))) {
 			throw full();
 		}
 	}
@@ -173,10 +188,9 @@ final class ZipWriting {
 		return run(stored, store, true);
 	}
 
-	/** Nobody takes it back any more. */
+	/** Nobody takes it back any more. One that is half stays for resume. */
 	void discard() {
-		// Without its plan the rest is nothing.
-		if (StateFile.remove(new File(dir, PLAN))) {
+		if (!isHalf()) {
 			Library.remove(dir);
 		}
 	}
@@ -208,22 +222,46 @@ final class ZipWriting {
 				}
 				ProjectStore stored = stores.files(writing.key);
 				PictureStore store = stores.store(writing.key);
-				// Else the folder went, and all of this with it.
-				if (stored != null && store != null &&
-						stored.list(writing.folder) != null) {
+				if (stored != null && store != null) {
 					Said why = store.enter();
-					why = why != null ? why
-							: writing.go(stored, store, back, true);
+					// Else the folder went, and all of this with it.
+					if (why == null && writing.follow(store) &&
+							stored.list(writing.folder) != null) {
+						why = writing.go(stored, store, back, true);
+					}
 					if (why != null) {
 						return why;
 					}
 				}
 			}
+			// Without its plan the rest is nothing.
+			StateFile.remove(new File(dir, PLAN));
 			writing.discard();
 			return null;
 		} catch (IOException e) {
 			return StoreProblem.said(e);
+		} catch (RuntimeException e) {
+			return Said.caught(e);
 		}
+	}
+
+	// To where the app moved the folder since, by the record that went with
+	// it. False where it is gone: another may have its name.
+	private boolean follow(PictureStore store) throws IOException {
+		ProjectPath now = ZipRecord.now(store.folder(),
+				ZipRecord.read(record(true)), ZipRecord.read(record(false)));
+		if (now == null) {
+			return false;
+		}
+		Journal.Move move = new Journal.Move(folder, now);
+		for (int i = 0; i < files.size(); ++i) {
+			One one = files.get(i);
+			files.set(i, new One(move.moved(one.path), one.was, one.now));
+		}
+		had = ChosenValues.moved(had, move);
+		has = ChosenValues.moved(has, move);
+		folder = now;
+		return true;
 	}
 
 	private Said run(ProjectStore stored, PictureStore store, boolean back) {
@@ -260,9 +298,9 @@ final class ZipWriting {
 					}
 				}
 			}
-			return why != null || StateFile.replace(
-					ZipRecord.file(store.folder(), folder), out ->
-							DirectoryProjectFiles.copy(record(back), out))
+			ZipRecord record = ZipRecord.read(record(back));
+			return why != null || record != null &&
+					record.in(folder).keep(store.folder())
 					? why : full().said();
 		} catch (IOException e) {
 			return StoreProblem.said(e);
@@ -281,7 +319,7 @@ final class ZipWriting {
 			return null;
 		}
 		String seen = stored.digest(one.path);
-		if (seen == null && stored.exists(one.path)) {
+		if (seen == null && stored.isFile(one.path)) {
 			return Said.of(Said.Kind.NOT_READ, one.path.toString());
 		} else if (!Objects.equals(seen, one.at(!back)) && (!again ||
 				seen == null || !isPart(stored, one.path, copy(i, true)) &&
@@ -308,14 +346,14 @@ final class ZipWriting {
 	private static boolean is(ProjectStore stored, ProjectPath path,
 			String revision) {
 		return Objects.equals(stored.digest(path), revision) &&
-				(revision != null || !stored.exists(path));
+				(revision != null || !stored.isFile(path));
 	}
 
 	// Whether path has no more than the first of whole: a provider writes in
-	// place, and a process may end within.
+	// place, and a process may end within. Elsewhere it is somebody's.
 	private static boolean isPart(ProjectStore stored, ProjectPath path,
 			File whole) throws IOException {
-		if (!whole.exists()) {
+		if (stored.replaces() || !whole.exists()) {
 			return false;
 		}
 		boolean[] part = {true};
@@ -376,7 +414,7 @@ final class ZipWriting {
 	}
 
 	private File record(boolean was) {
-		return was ? new File(dir, RECORD) : ZipRecord.file(dir, folder);
+		return new File(dir, RECORD + (was ? "was" : "now"));
 	}
 
 	// Returns the revision of what file holds now.

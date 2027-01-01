@@ -342,6 +342,11 @@ public final class WaitingUpdates implements FileTexts.Kept {
 		}
 
 		@Override
+		public boolean replaces() {
+			return stored.replaces();
+		}
+
+		@Override
 		public boolean endsWithCr(ProjectPath path) throws IOException {
 			return !isText(path) && stored.endsWithCr(path);
 		}

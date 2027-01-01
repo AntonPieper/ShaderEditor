@@ -90,7 +90,11 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 
 	/** Returns whether it is kept, in state, where the store's facts are. */
 	boolean keep(File state) {
-		return StateFile.replace(file(state, folder), to -> {
+		return keepAs(file(state, folder));
+	}
+
+	boolean keepAs(File as) {
+		return StateFile.replace(as, to -> {
 			DataOutputStream out = new DataOutputStream(to);
 			out.writeInt(MAGIC);
 			out.writeUTF(folder.toString());
@@ -110,7 +114,7 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 	}
 
 	// Null where it is not whole.
-	private static ZipRecord read(File file) throws IOException {
+	static ZipRecord read(File file) throws IOException {
 		byte[] bytes = StateFile.read(file);
 		try (DataInputStream in = new DataInputStream(
 				new ByteArrayInputStream(bytes != null ? bytes
@@ -148,6 +152,23 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		File[] files = new File(state, "unzipped").listFiles(
 				(in, name) -> name.indexOf('.') < 0);
 		return files != null ? files : new File[0];
+	}
+
+	/** The folder one of records is of by now in state, or null. */
+	static ProjectPath now(File state, ZipRecord... records)
+			throws IOException {
+		for (File file : all(state)) {
+			ZipRecord is = read(file);
+			for (ZipRecord record : records) {
+				if (is != null && record != null &&
+						is.unpacked == record.unpacked &&
+						is.zip.equals(record.zip) &&
+						is.files.equals(record.files)) {
+					return is.folder;
+				}
+			}
+		}
+		return null;
 	}
 
 	static PictureStore.Follower follower(File state) {
