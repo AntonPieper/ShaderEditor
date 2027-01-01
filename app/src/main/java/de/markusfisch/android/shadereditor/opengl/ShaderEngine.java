@@ -811,13 +811,15 @@ public final class ShaderEngine {
 		sources.writeDown(played.log);
 		writeDown(played.log);
 		for (int i = 0; i < build.tunings.size(); ++i) {
-			build.tunings.get(i).writeDown(played.log, build.tuned.get(i));
+			build.tunings.get(i).writeDown(played, build.tuned.get(i));
 		}
 		drawFrame();
 		if (!played.again(1).isEmpty()) {
 			return played;
 		}
 		stopPlaying();
+		// The controls still know it.
+		played.forget();
 		return null;
 	}
 
