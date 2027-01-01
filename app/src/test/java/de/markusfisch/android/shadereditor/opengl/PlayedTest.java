@@ -530,6 +530,73 @@ public class PlayedTest extends StateFixture {
 		}
 	}
 
+	// Dragged on a screen of 120, of which a film takes each other picture, or
+	// none for a while as the encoder has no room: the one that then stands is
+	// in it nevertheless, and nothing is asked for once it is.
+	@Test
+	public void whatRestsIsInTheFilmOfTheScreen() {
+		long frame = SECOND / 120;
+		for (int moves = 6; moves < 10; ++moves) {
+			for (long room : new long[]{0, 3}) {
+				controls = List.of(new Tuning("se_control0",
+						Tuning.Type.FLOAT, 1));
+				beginsToRest(frame, prepare("main.frag",
+						"void main() { gl_FragColor = vec4(se_control0); }"));
+				var asked = new boolean[1];
+				engine.setRenderRequester(() -> asked[0] = true);
+				var shown = new ArrayList<Long>();
+				var full = new long[]{0};
+				shown.add(0L);
+				engine.setFrameTaker(new ShaderEngine.FrameTaker() {
+					@Override
+					public boolean frame(long nanos, long soundPlace) {
+						long at = nanos - from;
+						boolean takes = --full[0] < 0 && at -
+								shown.get(shown.size() - 1) > 10 * MS;
+						if (takes) {
+							shown.add(at);
+						}
+						return takes;
+					}
+
+					@Override
+					public void lost() {
+					}
+				});
+				now += 2 * SECOND;
+				long last = 0;
+				for (int i = 0; i < moves; ++i) {
+					controls.get(0).set(i + 2);
+					engine.requestRender();
+					engine.applyTuning();
+					full[0] = i == moves - 1 ? room : 0;
+					last = now - from;
+					asked[0] = false;
+					engine.drawFrame();
+					now += frame;
+				}
+				int more = 0;
+				for (; asked[0] || due <= now; ++more) {
+					asked[0] = false;
+					due = Long.MAX_VALUE;
+					engine.drawFrame();
+					now += frame;
+				}
+				String of = moves + " " + room + ": " + last + " " + shown;
+				assertTrue(of, shown.get(shown.size() - 1) >= last);
+				assertTrue(of + " " + more, more < 8);
+				now += 3 * SECOND;
+				controls.get(0).set(1);
+				engine.requestRender();
+				engine.applyTuning();
+				engine.drawFrame();
+				engine.stopPlaying();
+				var times = shown.stream().mapToLong(at -> at).toArray();
+				assertFalse(of, played.lacks(FPS, times, 0, times.length));
+			}
+		}
+	}
+
 	private static Preparation touched() {
 		return prepare("main.frag", lines("uniform vec2 touch;",
 				"uniform int pointerCount;", "uniform float time;",

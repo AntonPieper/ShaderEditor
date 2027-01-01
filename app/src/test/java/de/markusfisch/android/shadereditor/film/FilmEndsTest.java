@@ -108,6 +108,20 @@ public class FilmEndsTest {
 		assertEnds(Film.Problem.SHORT);
 	}
 
+	// So that it comes again if it is to stand.
+	@Test
+	public void aPictureThatIsLeftOutIsSaid() throws Exception {
+		open(0);
+		assertTrue(film.begin());
+		assertTrue(film.frame(0, 0));
+		assertFalse(film.frame(FRAME / 2, 0));
+		assertTrue(film.frame(FRAME, 0));
+		film.end(FRAME);
+		// Nobody waits for one any more.
+		assertTrue(film.frame(FRAME * 3 / 2, 0));
+		assertEnds(Film.Problem.SHORT);
+	}
+
 	// The context of the screen went.
 	@Test
 	public void oneThatIsLostEndsOnce() throws Exception {

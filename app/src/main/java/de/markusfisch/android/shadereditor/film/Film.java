@@ -371,13 +371,13 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	}
 
 	@Override
-	public void frame(long nanos, long soundPlace) {
+	public boolean frame(long nanos, long soundPlace) {
 		if (surface == null || ending) {
-			return;
+			return true;
 		}
 		if (times.isOver(nanos)) {
 			end.run();
-			return;
+			return true;
 		}
 		boolean first = !times.hasBegun();
 		long at = times.frame(nanos, surface.hasRoom());
@@ -389,6 +389,7 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 			main.post(listener::onBegun);
 			main.postDelayed(end, FilmTimes.LONGEST / 1000000);
 		}
+		return at != FilmTimes.SKIPPED;
 	}
 
 	// GL thread. What was drawn is what is shown nanos into the film; waits

@@ -267,9 +267,10 @@ public final class ShaderEngine {
 	public interface FrameTaker {
 		/**
 		 * Before the frame drawn at nanos is swapped to the screen, when
-		 * the loudspeaker was at soundPlace.
+		 * the loudspeaker was at soundPlace. False where it was left out: if
+		 * the picture stands from now on, it comes again until it is taken.
 		 */
-		void frame(long nanos, long soundPlace);
+		boolean frame(long nanos, long soundPlace);
 
 		/** The context went, and with it what this made there; the last. */
 		void lost();
@@ -1408,8 +1409,9 @@ public final class ShaderEngine {
 			renderPipeline.nothingShown();
 			tellRate(rate.none());
 		}
-		if (frameTaker != null) {
-			frameTaker.frame(now, sound.place());
+		if (frameTaker != null && !frameTaker.frame(now, sound.place()) &&
+				(paused || rests())) {
+			requestRender();
 		}
 	}
 
