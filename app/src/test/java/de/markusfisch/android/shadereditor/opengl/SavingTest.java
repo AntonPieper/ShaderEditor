@@ -200,6 +200,8 @@ public class SavingTest {
 		pacer.onSteady(60, 0, before);
 		show(0, 15);
 		pacer.onSteady(60, 0, before);
+		// They arrive, too soon for a rate of its own.
+		in(1);
 		save(true);
 		in(1);
 		assertEquals(50, in(10), 1);
