@@ -393,6 +393,72 @@ public class LetGoTest extends StateFixture {
 		assertFalse(shownAlone());
 	}
 
+	// What is missing are its images: no host is to say that it builds.
+	@Test
+	public void whatStandsIsSettled() {
+		showProject();
+		var settled = new ArrayList<Boolean>();
+		engine.setListener(new ShaderEngine.Listener() {
+			@Override
+			public void onDiagnostics(
+					@NonNull List<ProjectDiagnostic> diagnostics) {
+			}
+
+			@Override
+			public void onFramesPerSecond(int fps) {
+			}
+
+			@Override
+			public void onSettled(int request, boolean drew) {
+				assertEquals(engine.requested(), request);
+				settled.add(drew);
+			}
+		});
+		leave();
+		settled.clear();
+		engine.onSurfaceChanged(8, 4);
+		assertTrue(shownAlone());
+		assertEquals(List.of(true), settled);
+	}
+
+	// The exact values asked for while the last picture stands are of a pass
+	// drawn with its images, and the frame that goes on is asked for.
+	@Test
+	public void exactValuesWaitForTheImages() {
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(8, 4);
+		engine.setPlan(prepare("main.frag", lines("#version 300 es",
+						"#pragma se input \"half.frag\"",
+						"uniform highp sampler2D half_;",
+						"out highp vec4 color;", "void main() {}"),
+				"half.frag", lines("#version 300 es",
+						"#pragma se output format=rgba16f",
+						"#pragma se input \"words.txt\"",
+						"uniform highp usampler2D words;",
+						"out highp vec4 color;", "void main() {}"),
+				"words.txt", "abc"), 1f, "main.frag", null);
+		frame();
+		awaitImages();
+		frames(3);
+		engine.setPaused(true);
+		frame();
+		leave();
+		engine.onSurfaceChanged(8, 4);
+		assertTrue(shownAlone());
+		var shots = new ArrayList<ShaderEngine.Screenshot>();
+		engine.takePicture("main.frag", shots::add);
+		assertTrue(shots.get(0).rounded());
+		awaitImages();
+		int[] asked = {0};
+		engine.setRenderRequester(() -> ++asked[0]);
+		device.draws.clear();
+		var read = new ArrayList<PassValues>();
+		engine.readValues("main.frag", null, read::add);
+		assertEquals(null, read.get(0).problem());
+		assertTrue(device.live.contains(readBy("words")));
+		assertEquals(1, asked[0]);
+	}
+
 	// Of another size the old picture is not shown at all.
 	@Test
 	public void turnedMeanwhileItIsDrawnAtOnce() {

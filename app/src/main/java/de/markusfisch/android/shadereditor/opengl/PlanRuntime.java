@@ -218,6 +218,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private boolean gone;
 	// Whether their images are on their way.
 	private boolean decoding;
+	// What isExact() was before.
+	private boolean exact;
 	private boolean complete;
 	private boolean failed;
 	// What outlives the app of the outputs that say so, null where nothing
@@ -1266,6 +1268,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (lost != null) {
 			return;
 		}
+		exact = isExact();
 		gone = true;
 		for (var texture : textures.values()) {
 			device.deleteTexture(texture);
@@ -1625,6 +1628,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// took turns in the frame drawn last is drawn again, as keepPicture()
 	// does.
 	private void keepPictures() {
+		getBack(true, null);
 		keepPicture();
 		if (lastFrame != null && !needsFrame() && arrange(true)) {
 			var turns = new boolean[targets.length];
@@ -2432,6 +2436,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	// Whether a pass holds more than the 8 bits of a picture.
 	boolean isExact() {
+		if (gone) {
+			return exact;
+		}
 		for (int i = 0; i < targets.length; ++i) {
 			for (var format : schedule.draws(i) && targets[i] != null
 					? targets[i].formats() : List.<HostDirective.Format>of()) {

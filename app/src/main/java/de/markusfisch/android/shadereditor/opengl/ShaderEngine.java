@@ -1946,6 +1946,7 @@ public final class ShaderEngine {
 		var build = shaders.current();
 		if (hidden && build != null) {
 			build.letGo(build.shown(shown));
+			settled = 0;
 		}
 	}
 
@@ -1965,6 +1966,8 @@ public final class ShaderEngine {
 		int height = inputs.getSurfaceHeight();
 		build.present(renderPipeline, width, height, build.shown(shown));
 		build.showLook(width, height, lookView);
+		// Only its images are missing: the host is not to call that a build.
+		settle();
 		return true;
 	}
 
@@ -2214,6 +2217,10 @@ public final class ShaderEngine {
 		var build = drawing(picture);
 		read.accept(build != null ? build.exactValues(pass)
 				: PassValues.notRead(Said.Kind.VALUES_NOT_READ));
+		if (hidden) {
+			// Where the last picture stood, its images are back now.
+			requestRender();
+		}
 	}
 
 	// A picture that goes on from the one before, such as a simulation's,
