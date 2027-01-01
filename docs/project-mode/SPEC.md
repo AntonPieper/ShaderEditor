@@ -522,7 +522,7 @@ Restart, successful activation of a new project revision, changed render-target 
 
 - in every frame: `time`, `runtime`, `subsecond`, `ftime`, `frame`, `timeDelta`, `frameRate`, the camera, the microphone, what the phone plays, the motion sensors, `lastNotificationTime`, and on OpenGL ES 2.0 any read of a previous picture;
 - when a second turns: `second` with `time`; `daytime` and `utcOffset` with the clock on the wall; `mediaVolume`, which Android does not announce, is looked up then. `date` too where only its year, month and day are read (`date.xyz` or fewer, by name): its last component goes on in every frame with its fraction;
-- when a minute turns, while a place is set, and when an answer comes or the place changes: the `weather` names;
+- when a minute turns, while a place is set, when an answer comes or the place changes, and when other weather is tried in Adjust: the `weather` names;
 - when it is told: the touch, a list of touches (3.2.1; the frame with its rows is followed by one without), `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`, `screenTurn`, `screenLocked`, `coveredEdges`, `windowOrigin`, `windowMoved`, `location` (a new time zone, which it goes by without a place, shows in the next frame that is drawn for something else);
 - never while it runs: `resolution`, `pictureResolution`, `wallpaperMode`, `mipLevel`, `startRandom`.
 

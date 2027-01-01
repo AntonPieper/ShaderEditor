@@ -52,6 +52,9 @@ final class UniformSources {
 	// What rest() was told last, for what starts later.
 	boolean stands;
 	boolean paused;
+	// Any thread: read in place of the weather outside, null for that one.
+	@Nullable
+	volatile Weather.Now tried;
 	// The host is out of sight: all that Android asks for readings rests.
 	boolean hidden;
 	// A camera has its first picture or failed: a frame shows it.

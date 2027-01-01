@@ -259,6 +259,11 @@ public final class Adjusting {
 		return beforeReset != null;
 	}
 
+	/** Something else was changed since, which it would not take back. */
+	public void forgetReset() {
+		beforeReset = null;
+	}
+
 	public void undoReset() {
 		Map<Control.Key, double[]> before = beforeReset;
 		if (!open || before == null) {

@@ -28,6 +28,8 @@ final class EngineSound implements SoundTexture.Samples {
 	private SoundPlayer.Tap tap;
 	// Whether the picture may be made of the room, and the sound reads it.
 	private boolean room;
+	@Nullable
+	private Weather.Now tried;
 	private boolean readsPicture;
 	private boolean audible;
 	private boolean paused;
@@ -52,6 +54,13 @@ final class EngineSound implements SoundTexture.Samples {
 		this.audible = audible;
 		if (maker != null) {
 			maker.setAudible(audible);
+		}
+	}
+
+	synchronized void tryWeather(@Nullable Weather.Now now) {
+		tried = now;
+		if (maker instanceof SoundMaker sounds) {
+			sounds.tryWeather(now);
 		}
 	}
 
@@ -157,6 +166,7 @@ final class EngineSound implements SoundTexture.Samples {
 							this::silence);
 			maker.player.setPlaying(!paused);
 			maker.setAudible(audible);
+			tryWeather(tried);
 			maker.setRead(read && !hidden);
 			maker.setRests(stands, sourcesPaused);
 		}

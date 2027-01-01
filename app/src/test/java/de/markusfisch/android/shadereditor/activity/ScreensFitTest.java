@@ -27,6 +27,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.core.util.Consumer;
 import androidx.core.view.ScrollingView;
 import androidx.preference.PreferenceManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -331,6 +332,18 @@ public class ScreensFitTest {
 					.grantPermissions(Manifest.permission.INTERNET);
 			WeatherSheet.show(at.screen.get());
 			at.await(() -> at.find(v -> v.getId() == R.id.weather_town));
+			at.settle();
+		}),
+		// Beside the controls of a shader that reads all of it.
+		WEATHER_TRIED(at -> {
+			Consumer<Set<String>> reads = ReflectionHelpers.getField(
+					ReflectionHelpers.getField(at.screen.get(),
+							"shaderViewManager"), "weatherListener");
+			reads.accept(Set.of("weatherTemperature", "weatherRain",
+					"weatherSnow", "weatherCloudCover", "weatherWind",
+					"weatherVisibility", "weatherThunder"));
+			State.FULL_SCREEN_ADJUST.way.go(at);
+			at.tap(R.string.weather_name_storm);
 			at.settle();
 		}),
 		// The tuning bar on a number, and with its value being typed.
