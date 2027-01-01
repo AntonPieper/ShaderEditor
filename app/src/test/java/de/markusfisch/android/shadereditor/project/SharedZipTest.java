@@ -797,6 +797,28 @@ public class SharedZipTest {
 		}
 	}
 
+	// Shared on with a file of the user's it is no longer as it came: the ZIP
+	// they shared is not what is here after Undo either.
+	@Test
+	public void afterUndoWhatWasSharedOnWithMoreIsNotUpToDate()
+			throws Exception {
+		share("Walk");
+		Unzip answer = answer("Walk", Map.of("Walk/main.frag",
+				change("one", "9.0")));
+		ZipWriting writing = update(answer, find(answer));
+		File zip = pack(sharing("Walk/main.frag"), "Walk",
+				List.of("Walk/notes.txt"));
+		keep(zip);
+		assertTrue(find(read(zip)).same());
+		assertNull(writing.undo(library.files(), library.store()));
+		ZipFound found = find(read(zip));
+		assertFalse(found.same());
+		assertEquals(State.CHANGES, found.update().files().get("main.frag"));
+		update(read(zip), found);
+		assertEquals(change("one", "9.0"), text("Walk/main.frag"));
+		assertEquals("mine alone\n", text("Walk/notes.txt"));
+	}
+
 	// A friend has the whole first ZIP and then one without a file that came
 	// later, the user's or another friend's: theirs says that it lacks some.
 	@Test

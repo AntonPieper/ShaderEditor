@@ -148,13 +148,12 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		return true;
 	}
 
-	/** Take it away again, and what it was passed on as, see keepBeside. */
+	/** Take it away again, and all the folder was passed on as since. */
 	boolean undo(File state) {
+		String from = file(state, folder).getName() + time(unpacked - 1);
 		boolean gone = true;
 		for (File file : of(state, folder)) {
-			String name = file.getName();
-			gone &= name.endsWith(SHARED) || !name.contains(time(unpacked)) &&
-					!name.contains(time(unpacked - 1)) ||
+			gone &= file.getName().compareTo(from) < 0 ||
 					StateFile.remove(file);
 		}
 		return gone;
