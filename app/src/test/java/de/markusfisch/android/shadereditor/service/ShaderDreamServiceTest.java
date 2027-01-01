@@ -321,6 +321,31 @@ public class ShaderDreamServiceTest {
 	}
 
 	@Test
+	public void goesOnFromTheWallpapersRuntimeAndSavesNone()
+			throws IOException {
+		install(RED);
+		var wallpaper = projects.wallpaper();
+		wallpaper.saveRuntime(wallpaper.current(), 5);
+		dream();
+		shows(RED);
+		assertEquals(5, startsAt());
+		ReflectionHelpers.callInstanceMethod(ReflectionHelpers.getField(
+				dream.view().getEngine(), "inputs"), "showRuntime",
+				ReflectionHelpers.ClassParameter.from(Object.class,
+						ReflectionHelpers.getField(dream.view(),
+								"runtimeOwner")),
+				ReflectionHelpers.ClassParameter.from(long.class, 90L));
+		assertEquals(90, dream.view().getRuntimeNanos());
+		// Another one is shown, and it ends.
+		install(BLUE);
+		ShaderEditorApp.preferences.setWallpaperShader(-1);
+		shows(BLUE);
+		dream.onDreamingStopped();
+		loaded();
+		assertEquals(0, wallpaper.runtimeNanos(wallpaper.current()));
+	}
+
+	@Test
 	public void withoutItsOwnChoiceItShowsTheWallpapersAgain()
 			throws IOException {
 		install(RED);
@@ -446,6 +471,15 @@ public class ShaderDreamServiceTest {
 				? new String(preparation.files().get(MAIN).bytes(),
 						StandardCharsets.UTF_8)
 				: ReflectionHelpers.getField(owner, "text");
+	}
+
+	// The runtime that what it was given last starts at.
+	private long startsAt() {
+		Object shaders = ReflectionHelpers.getField(
+				dream.view().getEngine(), "shaders");
+		Object offer = ReflectionHelpers.callInstanceMethod(shaders,
+				"newest");
+		return ReflectionHelpers.getField(offer, "runtimeNanos");
 	}
 
 	private void settle(boolean drew) {
