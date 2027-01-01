@@ -24,6 +24,8 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -113,6 +115,17 @@ public class JoinedFilmTest {
 		// Always there: how light the picture is.
 		GLES30.glScissor(0, 0, SIDE, SIDE / 4);
 		GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT);
+		// And at the top small coloured fields that move, for who looks.
+		int field = SIDE / 32;
+		for (int x = 0; x < 32; ++x) {
+			for (int y = 0; y < 8; ++y) {
+				int at = x + y * 5 + number / 4;
+				GLES30.glClearColor(at % 7 / 6f, at % 5 / 4f, at % 3 / 2f, 1);
+				GLES30.glScissor(x * field, SIDE - (y + 1) * field, field,
+						field);
+				GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT);
+			}
+		}
 		GLES30.glDisable(GLES30.GL_SCISSOR_TEST);
 	}
 
@@ -254,8 +267,11 @@ public class JoinedFilmTest {
 		long from = System.nanoTime();
 		var ended = film("joined", SIDE, FPS, .6f, number -> false, recorded,
 				taken, ALL);
-		Log.i("JoinedFilm", "taken " + taken.size() + " of " + ALL +
-				", ms " + (System.nanoTime() - from) / 1000000);
+		long joined = System.nanoTime();
+		film("whole", SIDE, FPS, .6f, number -> false, null, null, ALL);
+		Log.i("JoinedFilm", "joined ms " + (joined - from) / 1000000 +
+				", all drawn ms " + (System.nanoTime() - joined) / 1000000 +
+				", taken " + taken.size() + " of " + ALL + ": " + taken);
 		assertNull(ended.problem);
 		// The first is drawn to know the parameters, and taken all the same.
 		if (!taken.isEmpty()) {
@@ -267,6 +283,31 @@ public class JoinedFilmTest {
 		assertFalse(taken.contains(101));
 		assertFalse(taken.contains(251));
 		assertTrue(taken.contains(ALL - 1));
+	}
+
+	// As an app makes one, all of one light: left in the app's external files
+	// to be looked at across its seams.
+	@Test
+	public void oneToLookAt() throws Exception {
+		var taken = new ArrayList<Integer>();
+		var ended = film("look", SIDE, FPS, 1, number -> false,
+				recorded(SIDE), taken, ALL);
+		assertNull(ended.problem);
+		var all = new ArrayList<Integer>();
+		for (int i = 0; i < ALL; ++i) {
+			all.add(i);
+		}
+		var film = ended.film;
+		assertEachOnce(read(film), all);
+		var to = new File(InstrumentationRegistry.getInstrumentation()
+				.getTargetContext().getExternalFilesDir(null), "look.mp4");
+		try (var in = new FileInputStream(film);
+				var out = new FileOutputStream(to)) {
+			var some = new byte[1 << 16];
+			for (int n; (n = in.read(some)) > 0; ) {
+				out.write(some, 0, n);
+			}
+		}
 	}
 
 	// Of another size: all is drawn.
