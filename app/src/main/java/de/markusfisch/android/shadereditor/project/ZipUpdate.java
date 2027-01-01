@@ -28,11 +28,12 @@ import de.markusfisch.android.shadereditor.project.LibraryUpdate.State;
  * @param controls those each of these shaders has then
  * @param seen   the revision of each file as it was reckoned with
  * @param had    the values chosen then, see ChosenValues.held
+ * @param half   what is decided of what both changed
  */
 record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 		Map<ProjectPath, Map<Control.Key, double[]>> values,
 		Map<ProjectPath, List<Control>> controls,
-		Map<String, String> seen, String had) {
+		Map<String, String> seen, String had, HalfUpdate half) {
 	/** Of came, as it was found in files and store, with zip. */
 	static ZipUpdate of(PictureStore store, ProjectStore files,
 			ZipRecord came, ZipRecord zip, Builtins builtins)
@@ -87,11 +88,12 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 			put(base, came, file, text);
 			put(theirs, zip, file, text);
 		}
-		// Its marks end with what no text says.
+		HalfUpdate half = HalfUpdate.byZip(files, folder,
+				ProjectFiles.revision((new TreeMap<>(came.files()) + "\n" +
+						new TreeMap<>(zip.files())).getBytes(
+						StandardCharsets.UTF_8)), base, theirs);
 		LibraryThreeWay.Plan plan = LibraryThreeWay.of("", 0, mine, base,
-				theirs, new HalfUpdate(folder, "", new LibraryAdding.Source(
-						files, folder, "", ".zip/update@1", false, Set.of()),
-						base, theirs), files);
+				theirs, half, files);
 		Map<ProjectPath, List<Control>> controls = new HashMap<>();
 		String had;
 		try {
@@ -101,18 +103,7 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 		}
 		return new ZipUpdate(states(mine, base, theirs, plan), plan,
 				values(store, files, folder, plan, builtins, controls),
-				controls, seen, had);
-	}
-
-	/** The files both changed, also where the one of the user's goes. */
-	Set<String> both() {
-		Set<String> both = new TreeSet<>(merged.lost());
-		for (Map.Entry<String, State> file : files.entrySet()) {
-			if (file.getValue() == State.MERGED) {
-				both.add(file.getKey());
-			}
-		}
-		return both;
+				controls, seen, had, half);
 	}
 
 	/** Whether content of {@link #merged} only says which side it is of. */
@@ -160,7 +151,9 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 			}
 		}
 		for (HalfUpdate.Clash clash : plan.clashes()) {
-			states.put(clash.file(), State.MERGED);
+			states.put(clash.file(), clash.open() == 0 && LineMerge.same(
+					plan.files().get(clash.file()), clash.yours())
+					? State.KEPT : State.MERGED);
 		}
 		return states;
 	}

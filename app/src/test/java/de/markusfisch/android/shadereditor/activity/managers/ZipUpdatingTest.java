@@ -17,6 +17,7 @@ import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.TextView;
 
 import androidx.core.util.Consumer;
@@ -550,20 +551,198 @@ public class ZipUpdatingTest {
 		assertEquals(NEWER, text("main.frag"));
 	}
 
+	// Not every storage has room for both names.
 	@Test
-	public void whatBothChangedGoesBesideOnly() throws IOException {
-		Files.writeString(file("main.frag").toPath(), MAIN + "// mine\n");
-		share(newer());
+	public void whatWouldGoForAnotherNameGoesBesideOnly()
+			throws IOException {
+		Files.writeString(file("sea.glsl").toPath(), "mine\n");
+		share(zip(1, "main.frag", MAIN, "Sea.glsl", "s\n"));
 		awaitQuestion();
 		assertTrue(says(), says().contains("Changed by you and in the ZIP\n" +
-				"main.frag\nFor now this ZIP can only go into a new folder. " +
+				"sea.glsl\nFor now this ZIP can only go into a new folder. " +
 				"Your Low tide stays as it is.\n"));
 		assertEquals("As a new folder…", button());
 		in(R.id.library_apply).performClick();
 		until("the chooser offers a folder", () -> enabled(R.id.chooser_use));
 		in(R.id.chooser_use).performClick();
 		until("it is beside", () -> new File(second(), "main.frag").isFile());
-		assertEquals(MAIN + "// mine\n", text("main.frag"));
+		assertEquals("mine\n", text("sea.glsl"));
+	}
+
+	private static final String MINE = MAIN.replace("sin(x)", "tan(x)");
+
+	// Its sheet names the one file both changed in the same place.
+	private void shareConflict() throws IOException {
+		Files.writeString(file("main.frag").toPath(), MINE);
+		share(newer());
+		awaitQuestion();
+		assertTrue(says(), says().startsWith("Update Low tide\n"));
+		assertEquals("main.frag", state(R.id.conflict_file));
+		assertEquals("1 conflict", state(R.id.conflict_state));
+		assertEquals("Decide", button());
+	}
+
+	private static String state(int id) {
+		return ((TextView) in(id)).getText().toString();
+	}
+
+	private void decide() {
+		in(R.id.library_apply).performClick();
+		until("the bar", this::bar);
+		assertNull("the sheet is gone", in(R.id.library_apply));
+		assertEquals("ZIP", said(R.id.merge_bar_theirs));
+	}
+
+	private boolean bar() {
+		View bar = screen.get().findViewById(R.id.merge_bar);
+		return bar != null && bar.getVisibility() == View.VISIBLE;
+	}
+
+	private String said(int id) {
+		return screen.get().<TextView>findViewById(id).getText().toString();
+	}
+
+	private void press(int id) {
+		assertTrue(screen.get().findViewById(id).performClick());
+	}
+
+	private void awaitDecided() {
+		until("it is decided", () -> in(R.id.conflict_state) != null &&
+				"decided".equals(state(R.id.conflict_state)) &&
+				enabled(R.id.library_apply));
+		assertEquals("Update", button());
+	}
+
+	@Test
+	public void whatBothChangedIsDecidedInTheEditorAndThenUpdated()
+			throws IOException {
+		shareConflict();
+		decide();
+		press(R.id.merge_bar_theirs);
+		assertEquals("On to the update", said(R.id.merge_bar_next));
+		press(R.id.merge_bar_next);
+		awaitDecided();
+		assertEquals("nothing is written yet", MINE, text("main.frag"));
+		assertTrue(file("old.glsl").exists());
+		update();
+		assertEquals(NEWER, text("main.frag"));
+		assertFalse(file("old.glsl").exists());
+		until("the bar goes", () -> !bar());
+		undo();
+		until("it is taken back", () -> MINE.equals(text("main.frag")));
+		assertFalse(second().exists());
+	}
+
+	@Test
+	public void changesInOtherPlacesComeTogetherUnasked()
+			throws IOException {
+		Files.writeString(file("main.frag").toPath(), MAIN + "\n\n// mine\n");
+		share(newer());
+		awaitQuestion();
+		assertTrue(says(), says().contains("Changed by you\nmain.frag\n" +
+				"changes, your changes stay in\n"));
+		update();
+		assertEquals(NEWER + "\n\n// mine\n", text("main.frag"));
+	}
+
+	// The sheet is put away, and the ZIP comes once more.
+	@Test
+	public void leavingInTheMiddleLosesNothing() throws IOException {
+		shareConflict();
+		decide();
+		press(R.id.merge_bar_yours);
+		press(R.id.merge_bar_next);
+		awaitDecided();
+		ShadowDialog.getLatestDialog().cancel();
+		until("it is forgotten", () -> job() == null);
+		assertEquals(MINE, text("main.frag"));
+		share(newer());
+		awaitDecided();
+		update();
+		assertEquals(MINE, text("main.frag"));
+		assertTrue(file("new.glsl").exists());
+	}
+
+	// The process ended with the text in the editor.
+	@Test
+	public void theNextProcessGoesOnFromTheEditor() throws IOException {
+		shareConflict();
+		decide();
+		press(R.id.merge_bar_theirs);
+		Bundle state = new Bundle();
+		screen.pause().stop().saveInstanceState(state);
+		screen.destroy();
+		ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
+		byte[] zip = newer();
+		Shadows.shadowOf(RuntimeEnvironment.getApplication()
+				.getContentResolver()).registerInputStreamSupplier(uri,
+				() -> new ByteArrayInputStream(zip));
+		screen = screens.build(MainActivity.class).setup(state);
+		until("the bar", () -> bar() && "On to the update".equals(
+				said(R.id.merge_bar_next)));
+		assertNull("nothing asks over the editor", in(R.id.library_apply));
+		press(R.id.merge_bar_next);
+		awaitDecided();
+		update();
+		assertEquals(NEWER, text("main.frag"));
+	}
+
+	// Without the ZIP there is nothing to update with.
+	@Test
+	public void withoutTheZipItSaysSoAndCanBeGivenUp() throws IOException {
+		shareConflict();
+		decide();
+		press(R.id.merge_bar_theirs);
+		ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
+		press(R.id.merge_bar_next);
+		until("it is said", () -> in(android.R.id.message) != null);
+		assertEquals("Open the ZIP again to go on. What you decided stays " +
+				"until then.", state(android.R.id.message));
+		in(android.R.id.button1).performClick();
+		until("the bar goes", () -> !bar());
+		awaitOpen();
+		assertEquals(MINE, text("main.frag"));
+		share(newer());
+		until("it is asked anew", () -> in(R.id.conflict_state) != null &&
+				"1 conflict".equals(state(R.id.conflict_state)));
+	}
+
+	@Test
+	public void abortGivesUpWhatWasDecided() throws IOException {
+		shareConflict();
+		decide();
+		press(R.id.merge_bar_theirs);
+		press(R.id.merge_bar_next);
+		awaitDecided();
+		assertEquals("Abort update", state(R.id.library_cancel));
+		in(R.id.library_cancel).performClick();
+		in(android.R.id.button1).performClick();
+		until("the bar goes", () -> !bar() && job() == null);
+		awaitOpen();
+		assertEquals(MINE, text("main.frag"));
+		shareConflict();
+	}
+
+	@Test
+	public void ofAPictureTheSheetAsksForOneSide() throws IOException {
+		Files.writeString(file("sea.glsl").toPath(), "\0mine");
+		share(zip(1, "main.frag", NEWER, "sea.glsl", "\0theirs"));
+		awaitSheet();
+		assertEquals("open", state(R.id.conflict_state));
+		assertFalse(enabled(R.id.library_apply));
+		in(R.id.conflict_theirs).performClick();
+		awaitDecided();
+		assertTrue(((CompoundButton) in(R.id.conflict_theirs)).isChecked());
+		screen.recreate();
+		awaitDecided();
+		assertTrue(((CompoundButton) in(R.id.conflict_theirs)).isChecked());
+		update();
+		assertEquals("\0theirs", text("sea.glsl"));
+	}
+
+	private static void awaitSheet() {
+		until("the sheet asks", () -> in(R.id.zip_progress) != null &&
+				in(R.id.library_apply).getVisibility() == View.VISIBLE);
 	}
 
 	// Typed, and not saved yet: it is the user's all the same.
@@ -574,7 +753,7 @@ public class ZipUpdatingTest {
 		type("// typed\n");
 		share(newer());
 		awaitQuestion();
-		assertTrue(says(), says().contains("Changed by you and in the ZIP"));
+		assertTrue(says(), says().contains("Changed by you"));
 		assertEquals(MAIN + "// typed\n", text("main.frag"));
 	}
 
@@ -609,12 +788,11 @@ public class ZipUpdatingTest {
 	public void whatChangedSinceTheSheetIsAskedAnew() throws IOException {
 		share(newer());
 		awaitQuestion();
-		Files.writeString(file("main.frag").toPath(), MAIN + "// mine\n");
+		Files.writeString(file("main.frag").toPath(), MINE);
 		in(R.id.library_apply).performClick();
 		until("it asks anew", () -> in(R.id.library_apply) != null &&
-				"As a new folder…".equals(button()) &&
-				enabled(R.id.library_apply));
-		assertEquals(MAIN + "// mine\n", text("main.frag"));
+				"Decide".equals(button()) && enabled(R.id.library_apply));
+		assertEquals(MINE, text("main.frag"));
 	}
 
 	@Test

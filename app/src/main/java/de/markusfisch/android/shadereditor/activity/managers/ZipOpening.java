@@ -26,6 +26,8 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Copies;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -71,8 +73,15 @@ final class ZipOpening {
 		void settle(@NonNull String key, @NonNull ProjectPath folder,
 				@NonNull Consumer<Said> then);
 
-		/** The files and values of found may have changed: open it then. */
-		void onUpdated(@NonNull ZipFound found, boolean open);
+		/** Decide what the ZIP of found and the user changed, from text on. */
+		void onDecide(@NonNull ZipFound found, @NonNull ProjectPath text);
+
+		/**
+		 * The files and values in folder of key may have changed, and nothing
+		 * waits there: open what runs then.
+		 */
+		void onUpdated(@NonNull String key, @NonNull ProjectPath folder,
+				@Nullable ProjectPath runs, boolean open);
 	}
 
 	private static final class Job {
@@ -112,6 +121,10 @@ final class ZipOpening {
 		private boolean updating;
 		// Whether the wallpaper that is of it comes along.
 		private boolean wallpaper = true;
+		// The folder whose texts are decided in the editor, with its key,
+		// until the sheet is asked for again.
+		@Nullable
+		private String decides;
 		@Nullable
 		private Projects.Updated updated;
 		// It goes into a new folder, and what the chooser says of it.
@@ -135,6 +148,7 @@ final class ZipOpening {
 	private static final String CHOOSER = "chooser";
 	private static final String BESIDE = "beside";
 	private static final String WALLPAPER = "wallpaper";
+	private static final String DECIDES = "decides";
 
 	@Nullable
 	private static Job job;
@@ -196,6 +210,7 @@ final class ZipOpening {
 				start(uri, state.getString(NAME, ""), id);
 				job.beside = state.getBoolean(BESIDE);
 				job.wallpaper = state.getBoolean(WALLPAPER);
+				job.decides = state.getString(DECIDES);
 			}
 			if (job != null) {
 				saved = state.getBundle(CHOOSER);
@@ -228,6 +243,7 @@ final class ZipOpening {
 		state.putBundle(CHOOSER, chosen);
 		state.putBoolean(BESIDE, job.beside);
 		state.putBoolean(WALLPAPER, job.wallpaper);
+		state.putString(DECIDES, job.decides);
 		return state;
 	}
 
@@ -479,7 +495,7 @@ final class ZipOpening {
 			offerUndo(last);
 		}
 		Job of = job;
-		if (of == null) {
+		if (of == null || of.decides != null) {
 			return;
 		} else if (of.unusable != null) {
 			drop();
@@ -578,15 +594,15 @@ final class ZipOpening {
 			if (of.updated != null) {
 				notWallpaper(of.updated);
 			}
-			host.onUpdated(of.found, true);
+			host.onUpdated(of.found.key(), of.found.folder(),
+					of.found.runs(), true);
 			return;
 		}
 		if (sheet == null) {
 			close();
 			ZipUpdateSheet[] own = {null};
 			sheet = own[0] = new ZipUpdateSheet(activity,
-					came.folder().getFileName(), () -> update(of),
-					() -> beside(of, null), too -> of.wallpaper = too, () -> {
+					came.folder().getFileName(), chosen(of), () -> {
 				// Cancelled, unless it was closed here or with its screen.
 				if (!destroyed && sheet == own[0] && job == of) {
 					sheet = null;
@@ -600,6 +616,106 @@ final class ZipOpening {
 		}
 		sheet.show(of.found, of.updating, isWallpaper(of.found) ? of.wallpaper
 				: null);
+	}
+
+	@NonNull
+	private ZipUpdateSheet.Chosen chosen(@NonNull Job of) {
+		return new ZipUpdateSheet.Chosen() {
+			@Override
+			public void update() {
+				ZipOpening.this.update(of);
+			}
+
+			@Override
+			public void beside() {
+				ZipOpening.beside(of, null);
+			}
+
+			@Override
+			public void wallpaper(boolean too) {
+				of.wallpaper = too;
+			}
+
+			@Override
+			public void decide(@NonNull HalfUpdate.Clash clash,
+					@Nullable HalfUpdate.Choice choice) {
+				ZipOpening.this.decide(of, clash, choice);
+			}
+
+			@Override
+			public void abort() {
+				ZipFound found = of.found;
+				askAbort(R.string.library_abort_lost, () -> {
+					if (job == of) {
+						close();
+						drop();
+					}
+					ZipOpening.this.abort(found.key(), found.folder());
+				});
+			}
+		};
+	}
+
+	// In its text, for no choice.
+	private void decide(@NonNull Job of, @NonNull HalfUpdate.Clash clash,
+			@Nullable HalfUpdate.Choice choice) {
+		ZipFound found = of.found;
+		settle(of, found.key(), found.folder(), () -> projects.decide(of.zip,
+				found, clash, choice, UniformTable.builtins(), done -> {
+					if (job != of || of.updating || of.found != found) {
+						return;
+					} else if (done.why() != null) {
+						cannot(of, done.why());
+						return;
+					}
+					of.found = done.found();
+					if (choice == null && found.shows(of.found) &&
+							front != null) {
+						of.decides = found.key() + "/" + found.folder();
+						front.close();
+						front.host.onDecide(of.found, found.text(clash));
+					}
+					shown();
+				}));
+	}
+
+	/** Back from the editor: the sheet says what the update does now. */
+	void goOn(@NonNull String key, @NonNull ProjectPath folder) {
+		if (job != null && (key + "/" + folder).equals(job.decides)) {
+			job.decides = null;
+			job.found = null;
+			job.looks = false;
+			show();
+		} else {
+			askAbort(R.string.zip_open_again, () -> abort(key, folder));
+		}
+	}
+
+	private void askAbort(int why, @NonNull Runnable yes) {
+		new MaterialAlertDialogBuilder(activity)
+				.setMessage(why)
+				.setNegativeButton(R.string.library_keep_deciding, null)
+				.setPositiveButton(R.string.library_abort,
+						(d, which) -> yes.run())
+				.show();
+	}
+
+	private void abort(@NonNull String key, @NonNull ProjectPath folder) {
+		projects.change(key, store -> {
+			try {
+				HalfUpdate.abort(store, folder);
+				return new ProjectStore.Done(null);
+			} catch (LibraryAdding.Refused e) {
+				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+						e.said());
+			}
+		}, change -> {
+			if (change instanceof ProjectStore.Refused refused) {
+				say(SaidWords.of(activity, refused.said()));
+			} else {
+				host.onUpdated(key, folder, null, false);
+			}
+		});
 	}
 
 	// Whether Android shows a copy of it.
@@ -701,7 +817,8 @@ final class ZipOpening {
 				}
 				projects.undo(of, problem -> {
 					if (front != null) {
-						front.host.onUpdated(found, false);
+						front.host.onUpdated(found.key(), found.folder(),
+								null, false);
 						front.notUndone(problem);
 						front.notWallpaper(of);
 					}

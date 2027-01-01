@@ -500,6 +500,7 @@
 	<string name="zip_stays_deleted">залишиться видаленим</string>
 	<string name="zip_both">Змінено вами та в ZIP</string>
 	<string name="zip_both_beside">Поки цей ZIP можна розпакувати лише в нову папку. Ваш %1$s залишиться як є.</string>
+	<string name="zip_open_again">Відкрийте ZIP ще раз, щоб продовжити. Те, що ви вирішили, до того часу збережеться.</string>
 	<string name="zip_brings">Із ZIP</string>
 	<plurals name="zip_changed">
 		<item quantity="one">зміниться %d файл</item>

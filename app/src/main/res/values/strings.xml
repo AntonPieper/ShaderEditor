@@ -491,6 +491,8 @@
 	<string name="zip_stays_deleted">stays deleted</string>
 	<string name="zip_both">Changed by you and in the ZIP</string>
 	<string name="zip_both_beside">For now this ZIP can only go into a new folder. Your %1$s stays as it is.</string>
+	<string name="zip_side" translatable="false">ZIP</string>
+	<string name="zip_open_again">Open the ZIP again to go on. What you decided stays until then.</string>
 	<string name="zip_brings">From the ZIP</string>
 	<plurals name="zip_changed">
 		<item quantity="one">%d file changes</item>

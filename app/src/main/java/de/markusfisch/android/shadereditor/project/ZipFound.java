@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -86,10 +87,13 @@ public record ZipFound(String key, ProjectPath folder, ProjectPath runs,
 		return (before ? came : zip).newest();
 	}
 
-	/** Those an update does state to, without {@link #both}. */
+	/** Those an update does state to, without what both changed. */
 	public List<String> files(LibraryUpdate.State state) {
 		List<String> files = new ArrayList<>();
-		Set<String> both = both();
+		Set<String> both = new HashSet<>(lost());
+		for (HalfUpdate.Clash clash : clashes()) {
+			both.add(clash.file());
+		}
 		for (String file : update.files().keySet()) {
 			if (update.files().get(file) == state && !both.contains(file)) {
 				files.add(file);
@@ -98,9 +102,48 @@ public record ZipFound(String key, ProjectPath folder, ProjectPath runs,
 		return files;
 	}
 
-	/** While there is one, the ZIP can only be unpacked beside it. */
-	public Set<String> both() {
-		return update.both();
+	/**
+	 * The user's files that would go for one of another case: while there is
+	 * one, the ZIP can only be unpacked beside it.
+	 */
+	public Set<String> lost() {
+		return update.merged().lost();
+	}
+
+	/** What the user decides, also once it is decided. */
+	public List<HalfUpdate.Clash> clashes() {
+		return update.merged().clashes();
+	}
+
+	/** The first that is open, a text if there is one, or null. */
+	public HalfUpdate.Clash open() {
+		HalfUpdate.Clash open = null;
+		for (HalfUpdate.Clash clash : clashes()) {
+			if (clash.open() > 0 && (open == null ||
+					!open.isText() && clash.isText())) {
+				open = clash;
+			}
+		}
+		return open;
+	}
+
+	/** Where clash is decided in the editor. */
+	public ProjectPath text(HalfUpdate.Clash clash) {
+		return update.half().merged(clash.file());
+	}
+
+	/** Whether something is decided that Abort would lose. */
+	public boolean begun() {
+		return update.half().begun();
+	}
+
+	private String asks() {
+		StringBuilder asks = new StringBuilder();
+		for (HalfUpdate.Clash clash : clashes()) {
+			asks.append(clash.file()).append(" ").append(clash.open())
+					.append(clash.choice()).append("\n");
+		}
+		return asks.toString();
 	}
 
 	/** Whether file is not there and stays so. */
@@ -109,9 +152,10 @@ public record ZipFound(String key, ProjectPath folder, ProjectPath runs,
 	}
 
 	/** Whether now is what was shown. */
-	boolean shows(ZipFound now) {
+	public boolean shows(ZipFound now) {
 		return key.equals(now.key) && folder.equals(now.folder) &&
 				now.update != null && update.files().equals(now.update.files()) &&
-				both().equals(now.both()) && values.equals(now.values);
+				lost().equals(now.lost()) && asks().equals(now.asks()) &&
+				values.equals(now.values);
 	}
 }
