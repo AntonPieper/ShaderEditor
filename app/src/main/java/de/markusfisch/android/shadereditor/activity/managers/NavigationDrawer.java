@@ -206,6 +206,10 @@ public class NavigationDrawer implements ShaderList {
 		/** List where to go in the file in the editor. */
 		void onGoTo();
 
+		/** What folds the file in the editor, or null without functions. */
+		@Nullable
+		Act folds();
+
 		/** As Choosing.Host.wallpaper. */
 		void onWallpaper(@NonNull View button, @NonNull Projects.Whole whole,
 				@NonNull Runnable taken);
@@ -1141,7 +1145,9 @@ public class NavigationDrawer implements ShaderList {
 		List<Act> file = new ArrayList<>();
 		List<List<Act>> groups = new ArrayList<>();
 		if (isOpen && project.language(path) == ShaderLanguage.GLSL) {
-			groups.add(List.of(Act.goTo(activity, host::onGoTo)));
+			Act goTo = Act.goTo(activity, host::onGoTo);
+			Act folds = host.folds();
+			groups.add(folds == null ? List.of(goTo) : List.of(goTo, folds));
 		}
 		ProjectPath waits = can.waits();
 		if (waits != null) {

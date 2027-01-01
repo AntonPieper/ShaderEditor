@@ -46,6 +46,11 @@ public interface Syntax {
 		return false;
 	}
 
+	/** Whether its texts have functions, which the editor can fold. */
+	default boolean hasFunctions() {
+		return false;
+	}
+
 	/**
 	 * The first and last line of each comment that starts in the lines from
 	 * from to to of text and may show rendered, in order. No comment may

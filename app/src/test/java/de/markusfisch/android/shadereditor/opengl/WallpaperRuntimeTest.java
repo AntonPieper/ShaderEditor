@@ -15,7 +15,6 @@ import android.service.wallpaper.WallpaperService;
 
 import androidx.lifecycle.Observer;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -85,7 +84,6 @@ public class WallpaperRuntimeTest {
 				ShaderWallpaperService.class).create().get().onCreateEngine();
 
 		Wallpaper() {
-			all.add(this);
 			engine.onCreate(engine.getSurfaceHolder());
 			drawOnFake(home());
 			loaded();
@@ -123,7 +121,6 @@ public class WallpaperRuntimeTest {
 		void end() {
 			engine.onDestroy();
 			loaded();
-			all.remove(this);
 		}
 	}
 
@@ -133,7 +130,6 @@ public class WallpaperRuntimeTest {
 	public final TemporaryFolder folder = new TemporaryFolder();
 
 	private final Application app = RuntimeEnvironment.getApplication();
-	private final List<Wallpaper> all = new ArrayList<>();
 	private Projects projects;
 	private long now = 1;
 	// Frames a second of what is set.
@@ -147,15 +143,6 @@ public class WallpaperRuntimeTest {
 		LockScreenWallpaperTest.Unbound.preview = false;
 		LockScreenWallpaperTest.Manager.shows = WallpaperManager.FLAG_SYSTEM;
 		locked(false);
-	}
-
-	@After
-	public void end() {
-		loaded();
-		for (Wallpaper one : new ArrayList<>(all)) {
-			one.end();
-		}
-		LockScreenWallpaperTest.Unbound.preview = false;
 	}
 
 	@Test

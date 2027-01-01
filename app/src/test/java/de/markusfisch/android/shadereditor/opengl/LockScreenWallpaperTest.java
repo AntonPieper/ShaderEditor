@@ -159,10 +159,6 @@ public class LockScreenWallpaperTest {
 
 	@After
 	public void end() {
-		if (wallpaper != null) {
-			loaded();
-			wallpaper.onDestroy();
-		}
 		ShaderEditorApp.preferences.setBatterySaver(false);
 	}
 

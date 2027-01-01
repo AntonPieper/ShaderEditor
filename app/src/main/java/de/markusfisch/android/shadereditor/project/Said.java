@@ -523,13 +523,12 @@ public record Said(Kind kind, List<Object> values) {
 		// These four have as their last value the file that a line at its
 		// top cures, empty where the text itself says mediump or leaves the
 		// line no place.
-		LONG_HIGHP("%1$s passes 32767, and without highp it may be 16 bits " +
-				"on a phone and wrap; declare it uniform highp int %1$s;"),
+		LONG_HIGHP("%1$s passes 32767, and without highp it may wrap on a " +
+				"phone"),
 		NARROW_HIGHP("%1$s needs more than 16 bits here, and without highp " +
 				"it may have only 16 on a phone; declare it highp"),
 		FRAME_HIGHP("frame counts the runs of this pass, %1$s in each frame, " +
-				"and without highp it may be 16 bits and wrap after %2$s " +
-				"seconds; declare it uniform highp int frame;"),
+				"and without highp it may wrap after %2$s seconds"),
 		WHOLE_BACKBUFFER("This pass draws whole numbers, write: " +
 				"uniform highp " +
 				"usampler2D backbuffer;"),
@@ -1021,8 +1020,7 @@ public record Said(Kind kind, List<Object> values) {
 		WORLD_SMALL("world=%1$s is smaller than this pass, which is %2$s"),
 		WORLD_LARGE("world=%1$s is too large, a side has at most %2$s pixels"),
 		WORLD_HIGHP("This shader's world is %2$s pixels long, and without " +
-				"highp %1$s may be 16 bits and end at 32767; declare it " +
-				"uniform highp ivec2 %1$s;"),
+				"highp %1$s may end at 32767"),
 		WORLD_TWICE("%1$s says world= on line %2$s already, and a shader " +
 				"has one"),
 		WORLD_UNREAD("%1$s says world=, but nothing reads it, so it is not " +

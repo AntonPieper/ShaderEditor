@@ -11,6 +11,10 @@
 	<color name="code_directive">#C8CCD2</color>
 	<color name="code_invalid">#FF7B8A</color>
 	<color name="code_line_number">#8A8F96</color>
+	<!-- Of a function that can be folded (STYLE 6.10), and the ground of the
+		dots of a folded one. -->
+	<color name="code_line_number_foldable">#dfe2e7</color>
+	<color name="code_fold">#2effffff</color>
 	<!-- A dark blue that keeps the text on it readable -->
 	<color name="code_selection">#B31F4E79</color>
 	<!-- What Find found besides the selection: a dark amber, which

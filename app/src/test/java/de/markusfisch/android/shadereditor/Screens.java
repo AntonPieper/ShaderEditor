@@ -7,6 +7,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.service.wallpaper.WallpaperService;
 import android.view.ViewGroup;
 
 import androidx.core.content.FileProvider;
@@ -46,11 +47,13 @@ import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
-// The screens of a test, ended with it. All tests of an Android version run
-// in one process: a screen left alive stays in memory until the last of them,
-// as Android keeps every list it shows.
+// The screens of a test and the engines of the wallpaper, ended with it. All
+// tests of an Android version run in one process: a screen left alive stays in
+// memory until the last of them, as Android keeps every list it shows, and an
+// engine is still one of the service's, which asks it in a later test.
 public final class Screens extends ExternalResource {
 	private final List<ActivityController<?>> built = new ArrayList<>();
 	private static final List<Object> held = new ArrayList<>();
@@ -398,12 +401,31 @@ public final class Screens extends ExternalResource {
 		for (ActivityController<?> screen : built) {
 			screen.close();
 		}
+		endWallpapers();
 		storageIsDone();
 		forgetProjects();
 		// Kept for the process too: its shaders would be moved into the
 		// library of the next test.
 		ReflectionHelpers.setStaticField(Database.class, "instance", null);
 		forgetAndroid6Frame();
+	}
+
+	// Also those a test started and did not end, as where its process is
+	// killed.
+	private static void endWallpapers() {
+		Set<WallpaperService.Engine> engines = ReflectionHelpers.getStaticField(
+				ShaderWallpaperService.class, "engines");
+		if (engines.isEmpty()) {
+			return;
+		}
+		// What is being read for an engine comes to it before it ends, and
+		// what it saves as it ends is written before the next test.
+		ExecutorService loader = (ExecutorService) threads(
+				"service.WallpaperSnapshotLoader", "LOADER");
+		finish(loader);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		engines.forEach(WallpaperService.Engine::onDestroy);
+		finish(loader);
 	}
 
 	// What still waits for the storage would open a project of this test

@@ -423,7 +423,9 @@ Binding for the editor view (EDITOR 4.4).
 | --- | --- | --- |
 | Text | The user's font and size; 8 dp padding; palette of 5.4 | `code_*` |
 | Gutter | A strip that stays in place; numbers right-aligned in the code font; 8 dp to the text. No background: text is clipped at its edge | `code_line_number` |
-| Current line | Its number in `colorOnSurface`. No band | – |
+| Current line | Nothing of its own: no band, and the number as in any line | – |
+| A function that can be folded | Its first line's number brighter than the others; folded in `colorPrimary`. Yellow and red of a message come first. No arrow, nothing between number and code | `code_line_number_foldable` `#DFE2E7`, `colorPrimary` |
+| What stands for folded lines | `⋯`, three dots on a ground 2.6 characters wide with round corners, then `}`; held at the right edge where the line is longer | `code_fold` `#2EFFFFFF` |
 | Caret | 2 dp wide, line height, white, 500 ms on and off | `code_caret` `#FFFFFF` |
 | Selection | A dark blue that keeps text readable | `code_selection` `#B31F4E79` |
 | Handles | The platform's drawables, tinted | `colorPrimary` |

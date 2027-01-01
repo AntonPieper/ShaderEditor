@@ -2827,6 +2827,17 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public Act folds() {
+						CodeView code = editorFragment.findableCode();
+						int all = code != null ? code.foldsAll() : 0;
+						return all == 0 ? null : new Act(
+								activity.getString(all), R.drawable.ic_fold, () -> {
+							showCode();
+							editorFragment.whenFindable(CodeView::toggleFolds);
+						});
+					}
+
+					@Override
 					public void onSaveCopyOfOpen(int before,
 							@Nullable String failed) {
 						if (open instanceof ProjectFile file) {
