@@ -345,12 +345,12 @@ public class TypingRowTest {
 		settle();
 		PopupWindow list = list();
 		assertNotNull(list);
-		assertEquals(List.of(text(R.string.add_uniform),
-				text(R.string.find_or_go_to)), acts(list));
+		assertEquals(List.of(text(R.string.go_to), text(R.string.add_uniform),
+				text(R.string.find)), acts(list));
 		assertTrue(list.isFocusable());
 		assertEquals(PopupWindow.INPUT_METHOD_NOT_NEEDED,
 				list.getInputMethodMode());
-		act(list, R.string.find_or_go_to).performClick();
+		act(list, R.string.find).performClick();
 		settle();
 		// Find stands at the foot, and no row beside it.
 		assertTrue(shows(R.id.find_bar));
@@ -529,8 +529,8 @@ public class TypingRowTest {
 		settle();
 		view(R.id.tool_more).performClick();
 		settle();
-		assertEquals(List.of(text(R.string.add_uniform),
-				text(R.string.describe), text(R.string.find_or_go_to)),
+		assertEquals(List.of(text(R.string.go_to), text(R.string.add_uniform),
+				text(R.string.describe), text(R.string.find)),
 				acts(list()));
 		act(list(), R.string.describe).performClick();
 		settle();
@@ -553,8 +553,8 @@ public class TypingRowTest {
 		settle();
 		view(R.id.tool_more).performClick();
 		settle();
-		assertEquals(List.of(text(R.string.add_uniform),
-				text(R.string.find_or_go_to)), acts(list()));
+		assertEquals(List.of(text(R.string.go_to), text(R.string.add_uniform),
+				text(R.string.find)), acts(list()));
 	}
 
 	@Test
@@ -873,7 +873,7 @@ public class TypingRowTest {
 		assertFalse(shows(R.id.tool_more) || shows(R.id.tool_code));
 		assertTrue(shows(R.id.tool_undo));
 		assertEquals(List.of(text(R.string.find),
-				text(R.string.add_uniform)), named());
+				text(R.string.add_uniform), text(R.string.go_to)), named());
 		// The bar stays below.
 		assertTrue(shows(R.id.shader_bar));
 		assertFits("hardware");
@@ -1266,7 +1266,7 @@ public class TypingRowTest {
 		type("abc;");
 		view(R.id.tool_more).performClick();
 		settle();
-		act(list(), R.string.find_or_go_to).performClick();
+		act(list(), R.string.find).performClick();
 		settle();
 		assertFalse(shows(R.id.extra_keys));
 		String before = now();

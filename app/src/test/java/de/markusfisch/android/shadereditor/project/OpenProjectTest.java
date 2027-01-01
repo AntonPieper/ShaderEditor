@@ -1734,7 +1734,7 @@ public class OpenProjectTest {
 		Knowledge.Scope scope = scope(project, "main.frag");
 		read(scope);
 		List<GoToSheet.Row> rows = GoToSheet.outline(GlslKnowledge.of(main),
-				Text.of(main), scope, "");
+				Text.of(main), scope, "", "Functions", "Values", "Types");
 		int at = rows.indexOf(new GoToSheet.Row(GoToSheet.Row.Kind.HEADING,
 				"lib/big.glsl", "lib/big.glsl", "", -1));
 		assertEquals(2001, rows.size() - at - 1);
@@ -1772,16 +1772,17 @@ public class OpenProjectTest {
 		shown(project, "main.frag");
 		Knowledge.Scope scope = scope(project, "main.frag");
 		read(scope);
-		List<String> rows = List.of("big 6", "main() 10", "lib.glsl -1",
-				"LIBV 0", "libShade(p) 1");
+		List<String> rows = List.of("Functions -1", "main() 10",
+				"Values -1", "big 6", "lib.glsl -1", "libShade(p) 1",
+				"LIBV 0");
 		assertEquals(rows, rows(GoToSheet.outline(GlslKnowledge.of(main),
-				Text.of(main), scope, "")));
+				Text.of(main), scope, "", "Functions", "Values", "Types")));
 		assertEquals(List.of(3, 8), off(project, "main.frag", 2));
 
 		project.runThisFile(path("main.frag"));
 		read(scope);
 		assertEquals(rows, rows(GoToSheet.outline(GlslKnowledge.of(main),
-				Text.of(main), scope, "")));
+				Text.of(main), scope, "", "Functions", "Values", "Types")));
 	}
 
 	private static List<String> rows(List<GoToSheet.Row> rows) {

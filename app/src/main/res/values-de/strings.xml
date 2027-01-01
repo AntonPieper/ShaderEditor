@@ -1117,7 +1117,6 @@
 	<string name="nav_delete_changed">Geändert und im jetzigen Stand gelöscht, samt dem, was dort stand: %s</string>
 	<string name="conflict_others">Die gespeicherte Datei wurde geändert, und hier ist ungespeicherter Text: %s</string>
 	<string name="nav_changed_outside">geändert</string>
-	<string name="find_or_go_to">Suchen oder zu Zeile</string>
 	<string name="find">Suchen</string>
 	<string name="find_hint">Suchen</string>
 	<string name="find_close">Suche schließen</string>
@@ -1134,6 +1133,9 @@
 	<string name="go_to">Gehe zu</string>
 	<string name="go_to_hint">Name oder Zeile</string>
 	<string name="go_to_line_row">Zeile %1$d</string>
+	<string name="go_to_functions">Funktionen</string>
+	<string name="go_to_values">Werte</string>
+	<string name="go_to_types">Typen</string>
 	<string name="back_to_line">Zeile %1$d</string>
 	<string name="a11y_back_to_line">Zurück zu Zeile %1$d</string>
 	<string name="a11y_landed">Zeile %1$d: %2$s</string>

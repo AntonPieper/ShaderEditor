@@ -1123,7 +1123,6 @@
 	<string name="nav_delete_changed">Changed and deleted as it is now, with what was written there: %s</string>
 	<string name="conflict_others">The stored file was changed, and there is unsaved text here: %s</string>
 	<string name="nav_changed_outside">changed</string>
-	<string name="find_or_go_to">Find or go to line</string>
 	<string name="find">Find</string>
 	<string name="find_hint">Find</string>
 	<string name="find_close">Close find</string>
@@ -1141,6 +1140,9 @@
 	<string name="go_to">Go to</string>
 	<string name="go_to_hint">Name or line</string>
 	<string name="go_to_line_row">Line %1$d</string>
+	<string name="go_to_functions">Functions</string>
+	<string name="go_to_values">Values</string>
+	<string name="go_to_types">Types</string>
 	<string name="back_to_line">Line %1$d</string>
 	<string name="a11y_back_to_line">Back to line %1$d</string>
 	<string name="a11y_landed">Line %1$d: %2$s</string>

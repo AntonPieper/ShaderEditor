@@ -19,28 +19,37 @@ public class GoToSheetTest {
 			"void main(void) {\n" +
 			"\tvec3 origin;\n" +
 			"}\n";
+	private static final String[] HEADINGS = {"Functions", "Values", "Types"};
 	private static final String SDF = "#define SDF_GLSL\n" +
 			"float sdRoundBox(vec2 p, vec2 b, float r) { return 0.; }\n" +
 			"float sdCircle(vec2 p, float r) { return length(p) - r; }\n";
 
 	@Test
-	public void theFileComesFirstThenEachIncludedFileUnderItsPath() {
-		assertEquals(List.of("resolution 1", "SAT(x) 2", "Ray 3",
-				"disc(p, radius) 4", "main() 5", "# lib/sdf.glsl",
+	public void functionsComeFirstThenEachIncludedFileUnderItsPath() {
+		assertEquals(List.of("# Functions", "SAT(x) 2", "disc(p, radius) 4",
+				"main() 5", "# Values", "resolution 1", "# Types", "Ray 3",
+				"# lib/sdf.glsl",
 				"sdRoundBox(p, b, r) 2 shaders/lib/sdf.glsl",
 				"sdCircle(p, r) 3 shaders/lib/sdf.glsl"), shown(outline()));
 	}
 
 	@Test
-	public void aNameNarrowsStartingNamesFirstInEachFile() {
-		assertEquals(List.of("# lib/sdf.glsl",
-				"sdCircle(p, r) 3 shaders/lib/sdf.glsl"), shown(narrow(" Ci")));
-		assertEquals(List.of("resolution 1", "Ray 3"),
-				shown(narrow("r").subList(0, 2)));
-		// A name that starts with the text comes before one that holds
-		// it, though it stands later in the file.
-		assertEquals(List.of("SAT(x) 2", "resolution 1"),
-				shown(narrow("s").subList(0, 2)));
+	public void aNameNarrowsOverAllTheBestMatchFirst() {
+		assertEquals(List.of("sdCircle(p, r) 3 shaders/lib/sdf.glsl"),
+				shown(narrow(" Ci")));
+		// Those that start with it, an include's too, before those that
+		// hold it.
+		assertEquals(List.of("SAT(x) 2",
+				"sdRoundBox(p, b, r) 2 shaders/lib/sdf.glsl",
+				"sdCircle(p, r) 3 shaders/lib/sdf.glsl",
+				"disc(p, radius) 4", "resolution 1"), shown(narrow("s")));
+		// The name itself before one that goes on.
+		String text = "float mainland;\nvoid remain() {}\nvoid main() {}\n";
+		assertEquals(List.of("main() 3", "mainland 1", "remain() 2"),
+				shown(GoToSheet.narrow(GoToSheet.outline(
+						GlslKnowledge.of(text), Text.of(text),
+						Knowledge.Scope.NONE, "", HEADINGS), "main",
+						Text.of(text))));
 		assertEquals(List.of(), shown(narrow("zzz")));
 	}
 
@@ -56,9 +65,10 @@ public class GoToSheetTest {
 	public void aTextWithoutAFolderListsItsOwnDeclarations() {
 		List<GoToSheet.Row> outline = GoToSheet.outline(
 				GlslKnowledge.of(MAIN), Text.of(MAIN), Knowledge.Scope.NONE,
-				"");
-		assertEquals(List.of("resolution 1", "SAT(x) 2", "Ray 3",
-				"disc(p, radius) 4", "main() 5"), shown(outline));
+				"", HEADINGS);
+		assertEquals(List.of("# Functions", "SAT(x) 2", "disc(p, radius) 4",
+				"main() 5", "# Values", "resolution 1", "# Types", "Ray 3"),
+				shown(outline));
 		assertEquals(List.of("disc(p, radius) 4"), shown(GoToSheet.narrow(
 				outline, "di", Text.of(MAIN))));
 		assertEquals(List.of("line 6: vec3 origin;"), shown(GoToSheet.narrow(
@@ -104,7 +114,7 @@ public class GoToSheetTest {
 			}
 		};
 		return GoToSheet.outline(GlslKnowledge.of(MAIN), Text.of(MAIN),
-				scope, "shaders/");
+				scope, "shaders/", HEADINGS);
 	}
 
 	private static List<String> shown(List<GoToSheet.Row> rows) {
