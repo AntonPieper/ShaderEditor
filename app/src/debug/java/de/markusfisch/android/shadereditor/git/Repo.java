@@ -104,8 +104,8 @@ public final class Repo {
 		BEHIND, PARTED,
 		// The branch was never pushed: there is nothing to pull.
 		NOT_PUSHED,
-		// These four come with the ssh that is asked about.
-		KEY_NEW, KEY_UNKNOWN, HOST_UNKNOWN, HOST_CHANGED,
+		// These five come with the ssh that is asked about.
+		KEY_NEW, KEY_UNKNOWN, KEY_REPLACED, HOST_UNKNOWN, HOST_CHANGED,
 		// Android's key store did not give the key or sign with it.
 		NO_KEY_STORE,
 		// Its message is the host.

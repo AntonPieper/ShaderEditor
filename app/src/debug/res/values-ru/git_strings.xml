@@ -31,6 +31,7 @@
 	<string name="git_key_store_silent">Хранилище ключей Android не отвечает</string>
 	<string name="git_key_store_retry">Хранилище ключей Android не отвечает. Попробуйте ещё раз; если это не пройдёт, удалите ключ SSH в настройках, «Входы в Git»</string>
 	<string name="git_key_unknown">%s не знает этот ключ</string>
+	<string name="git_key_replaced">Показанный ранее ключ удалён. Скопируйте и добавьте этот</string>
 	<string name="git_key_copy">Копировать ключ</string>
 	<string name="git_key_copied">Скопировано</string>
 	<string name="git_key_open">Открыть страницу на %s</string>

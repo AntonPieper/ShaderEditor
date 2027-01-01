@@ -31,6 +31,7 @@
 	<string name="git_key_store_silent">Android 密钥库没有响应</string>
 	<string name="git_key_store_retry">Android 密钥库没有响应。请重试；如果仍然如此，请在设置的“Git 登录”中删除 SSH 密钥</string>
 	<string name="git_key_unknown">%s 不认识此密钥</string>
+	<string name="git_key_replaced">之前显示的密钥已删除。请复制并添加此密钥</string>
 	<string name="git_key_copy">复制密钥</string>
 	<string name="git_key_copied">已复制</string>
 	<string name="git_key_open">打开 %s 上的页面</string>

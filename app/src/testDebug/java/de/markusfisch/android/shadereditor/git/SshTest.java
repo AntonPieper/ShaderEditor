@@ -8,7 +8,6 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.app.Application;
-import android.security.keystore.KeyPermanentlyInvalidatedException;
 
 import com.jcraft.jsch.HostKeyRepository;
 import com.jcraft.jsch.JSch;
@@ -241,19 +240,35 @@ public class SshTest {
 		}
 	}
 
+	// Android says so only as it is to sign.
 	@Test
 	public void aKeyAndroidGaveUpForGoodIsReplacedOnce() throws Exception {
 		String url = server.url("sky.git");
 		String before = refused(Repo.Problem.KEY_NEW, url).ssh.key.line();
 		refused(Repo.Problem.HOST_UNKNOWN, url).ssh.hosts.trust();
-		FakeKeyStore.fault = (UnrecoverableKeyException)
-				new UnrecoverableKeyException().initCause(
-						new KeyPermanentlyInvalidatedException());
+		KeyPair good = FakeKeyStore.KEYS.get(PhoneKey.ALIAS);
+		Key gone = new Key(good.getPrivate());
+		gone.refuses = true;
+		FakeKeyStore.gone = true;
+		FakeKeyStore.KEYS.put(PhoneKey.ALIAS,
+				new KeyPair(good.getPublic(), gone));
 		PhoneKey made = refused(Repo.Problem.KEY_NEW, url).ssh.key;
-		FakeKeyStore.fault = null;
 		assertNotEquals(before, made.line());
 		assertEquals(made.line(), refused(
 				Repo.Problem.KEY_UNKNOWN, url).ssh.key.line());
+	}
+
+	// Asked for the key, Android 16 names no cause, as for a passing fault.
+	@Test
+	public void aKeyGivenUpWithoutAWordIsReplacedOnceItIsDeleted()
+			throws Exception {
+		File sky = known("sky.git", "sky");
+		FakeKeyStore.fault = new UnrecoverableKeyException(
+				"User changed or deleted their auth credentials");
+		fetchWithoutKeyStore(sky);
+		fetchWithoutKeyStore(sky);
+		PhoneKey.delete();
+		refused(Repo.Problem.KEY_NEW, server.url("sky.git"));
 	}
 
 	@Test

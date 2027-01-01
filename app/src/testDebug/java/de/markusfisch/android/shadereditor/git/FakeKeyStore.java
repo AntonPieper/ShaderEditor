@@ -1,22 +1,27 @@
 package de.markusfisch.android.shadereditor.git;
 
+import android.os.Looper;
 import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
 
 import org.junit.rules.ExternalResource;
 
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.security.InvalidAlgorithmParameterException;
+import java.security.InvalidKeyException;
 import java.security.Key;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.KeyPairGeneratorSpi;
 import java.security.KeyStoreException;
 import java.security.KeyStoreSpi;
+import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.Security;
+import java.security.SignatureSpi;
 import java.security.UnrecoverableKeyException;
 import java.security.cert.Certificate;
 import java.security.spec.AlgorithmParameterSpec;
@@ -27,6 +32,7 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 
 import javax.crypto.KeyGeneratorSpi;
 import javax.crypto.SecretKey;
@@ -38,6 +44,11 @@ public final class FakeKeyStore extends ExternalResource {
 	static final Map<String, SecretKey> SECRETS = new ConcurrentHashMap<>();
 	// What the store throws instead of giving a key.
 	static volatile UnrecoverableKeyException fault;
+	// The store hangs until it is counted down.
+	static volatile CountDownLatch hangs;
+	static volatile boolean askedOnMain;
+	// A key that no other provider signs with is invalidated for good.
+	static volatile boolean gone;
 	// One that cannot be deleted.
 	static volatile String stuck;
 	private static final String NAME = "AndroidKeyStore";
@@ -48,6 +59,9 @@ public final class FakeKeyStore extends ExternalResource {
 		SECRETS.clear();
 		stuck = null;
 		fault = null;
+		hangs = null;
+		gone = false;
+		askedOnMain = false;
 		Security.addProvider(new Provider(NAME, 1, "for tests") {
 			@Override
 			public Service getService(String type, String algorithm) {
@@ -55,12 +69,14 @@ public final class FakeKeyStore extends ExternalResource {
 						algorithm.equals(NAME);
 				boolean secret = type.equals("KeyGenerator") &&
 						algorithm.equals("AES");
-				return !store && !secret && !(type.equals("KeyPairGenerator") &&
+				boolean signs = type.equals("Signature") &&
+						algorithm.equals("SHA256withECDSA");
+				return !store && !secret && !signs && !(type.equals("KeyPairGenerator") &&
 						algorithm.equals("EC")) ? null
 						: new Service(this, type, algorithm, "", null, null) {
 					@Override
 					public Object newInstance(Object parameter) {
-						return store ? new Store()
+						return store ? new Store() : signs ? new Signer()
 								: secret ? new SecretMaker() : new Maker();
 					}
 				};
@@ -108,6 +124,49 @@ public final class FakeKeyStore extends ExternalResource {
 		}
 	}
 
+	// Asked last, for a key that the others do not take, and does not either.
+	private static final class Signer extends SignatureSpi {
+		@Override
+		protected void engineInitSign(PrivateKey key)
+				throws InvalidKeyException {
+			throw gone ? new KeyPermanentlyInvalidatedException()
+					: new InvalidKeyException();
+		}
+
+		@Override
+		protected void engineInitVerify(PublicKey key)
+				throws InvalidKeyException {
+			throw new InvalidKeyException();
+		}
+
+		@Override
+		protected void engineUpdate(byte b) {
+		}
+
+		@Override
+		protected void engineUpdate(byte[] bytes, int start, int count) {
+		}
+
+		@Override
+		protected byte[] engineSign() {
+			return null;
+		}
+
+		@Override
+		protected boolean engineVerify(byte[] signature) {
+			return false;
+		}
+
+		@Override
+		protected void engineSetParameter(String name, Object value) {
+		}
+
+		@Override
+		protected Object engineGetParameter(String name) {
+			return null;
+		}
+	}
+
 	private static final class SecretMaker extends KeyGeneratorSpi {
 		private KeyGenParameterSpec spec;
 
@@ -141,6 +200,16 @@ public final class FakeKeyStore extends ExternalResource {
 				throws UnrecoverableKeyException {
 			if (SECRETS.containsKey(alias)) {
 				return SECRETS.get(alias);
+			}
+			boolean main = Looper.myLooper() == Looper.getMainLooper();
+			askedOnMain |= main;
+			CountDownLatch until = hangs;
+			if (until != null && !main) {
+				try {
+					until.await();
+				} catch (InterruptedException e) {
+					throw new IllegalStateException(e);
+				}
 			}
 			KeyPair pair = KEYS.get(alias);
 			if (pair != null && fault != null) {

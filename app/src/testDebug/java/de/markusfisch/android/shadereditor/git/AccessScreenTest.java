@@ -42,6 +42,7 @@ import java.security.UnrecoverableKeyException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
@@ -178,16 +179,50 @@ public class AccessScreenTest {
 		confirm().performClick();
 		until("the key asked for", () -> find(R.id.git_key) != null);
 		String before = shownKey();
+		AlertDialog page = dialog();
 		controller.pause().stop();
 		PhoneKey.delete();
+		FakeKeyStore.hangs = new CountDownLatch(1);
 		controller.start().resume();
-		until("another key shown", () -> !shownKey().equals(before));
-		assertEquals(PhoneKey.of().line(), shownKey());
-		// One that is still there stays as it stands.
-		AlertDialog shown = dialog();
-		controller.pause().stop().start().resume();
 		shadowOf(Looper.getMainLooper()).idle();
-		assertEquals(shown, dialog());
+		// The page does not wait for the key store.
+		assertFalse(FakeKeyStore.askedOnMain);
+		assertTrue(page.isShowing());
+		find(R.id.git_key_copy).performClick();
+		assertEquals(before, copied());
+
+		FakeKeyStore.hangs.countDown();
+		until("another key shown", () -> !shownKey().equals(before));
+		assertFalse(FakeKeyStore.askedOnMain);
+		assertEquals(page, dialog());
+		assertEquals(activity.getString(R.string.git_key_replaced),
+				this.<TextView>find(R.id.git_key_problem).getText().toString());
+		assertEquals(View.VISIBLE,
+				find(R.id.git_key_problem).getVisibility());
+		assertEquals(activity.getString(R.string.git_key_copy),
+				this.<TextView>find(R.id.git_key_copy).getText().toString());
+		find(R.id.git_key_copy).performClick();
+		assertEquals(PhoneKey.of().line(), copied());
+	}
+
+	@Test
+	public void aKeyStoreThatFailsLeavesTheKeyPageAsItIs() throws Exception {
+		type("git@github.com:anna/sky");
+		confirm().performClick();
+		until("the key asked for", () -> find(R.id.git_key) != null);
+		String before = shownKey();
+		FakeKeyStore.fault = new UnrecoverableKeyException();
+		controller.pause().stop().start().resume();
+		// What the page asked for has ended once the next has its turn.
+		FakeKeyStore.fault = null;
+		assertEquals(before, PhoneKey.of().line());
+		shadowOf(Looper.getMainLooper()).idle();
+		assertEquals(before, shownKey());
+	}
+
+	private String copied() {
+		return activity.getSystemService(ClipboardManager.class)
+				.getPrimaryClip().getItemAt(0).getText().toString();
 	}
 
 	private String shownKey() {

@@ -32,6 +32,7 @@
 	<string name="git_key_store_silent">Androids Schlüsselspeicher antwortet nicht</string>
 	<string name="git_key_store_retry">Androids Schlüsselspeicher antwortet nicht. Versuche es noch einmal; bleibt es so, lösche den SSH-Schlüssel in den Einstellungen unter Git-Anmeldungen</string>
 	<string name="git_key_unknown">%s kennt diesen Schlüssel nicht</string>
+	<string name="git_key_replaced">Der zuvor gezeigte Schlüssel wurde gelöscht. Kopiere diesen und füge ihn hinzu</string>
 	<string name="git_key_copy">Schlüssel kopieren</string>
 	<string name="git_key_copied">Kopiert</string>
 	<string name="git_key_open">Seite auf %s öffnen</string>

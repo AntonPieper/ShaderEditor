@@ -75,9 +75,8 @@ final class AccessScreen {
 			// Back from the settings, where the key may be deleted.
 			owner.getLifecycle().addObserver((LifecycleEventObserver)
 					(on, event) -> {
-				if (event == Lifecycle.Event.ON_START && dialog != null &&
-						renewKey()) {
-					git.show();
+				if (event == Lifecycle.Event.ON_START) {
+					checkKey();
 				}
 			});
 		}
@@ -190,7 +189,6 @@ final class AccessScreen {
 			dialog.dismiss();
 			dialog = null;
 		}
-		renewKey();
 		Asked ask = ASKED.peek();
 		if (ask == null) {
 			return;
@@ -233,34 +231,64 @@ final class AccessScreen {
 							ssh.hosts.fingerprint()));
 			default -> builder
 					.setTitle(R.string.git_key_title)
-					.setView(keyPage(ssh, forge, ask.failure.problem))
+					.setView(keyPage(LayoutInflater.from(git.activity)
+							.inflate(R.layout.dialog_git_key, null), ask.failure))
 					.setPositiveButton(ask.go, (d, which) -> answer(
 							on -> ask.then.go(on, null, false)));
 		}
 		dialog = builder.show();
+		checkKey();
 	}
 
-	// Ask with the key there is now; false where it is still the same.
-	private static boolean renewKey() {
+	// The page stands while the key store, which may be slow, is asked.
+	private void checkKey() {
 		Asked ask = ASKED.peek();
-		if (ask == null || ask.failure.ssh == null) {
-			return false;
+		if (ask == null || dialog == null ||
+				dialog.findViewById(R.id.git_key) == null) {
+			return;
 		}
-		Ssh old = ask.failure.ssh;
-		Repo.Failure now = ask.failure;
-		try {
-			now = new Repo.Failure(now.problem, null,
-					Ssh.of(old.address.url()));
-		} catch (Repo.Failure e) {
-			now = e;
+		DrawerGit.NETWORK.execute(() -> {
+			try {
+				PhoneKey kept = PhoneKey.kept();
+				if (kept == null || !kept.line().equals(
+						ask.failure.ssh.key.line())) {
+					DrawerGit.MAIN.post(() -> renewKey(ask));
+				}
+			} catch (Exception e) {
+				// It may be there all the same.
+			}
+		});
+	}
+
+	// No key is made for a question that was answered meanwhile.
+	private static void renewKey(Asked ask) {
+		if (ASKED.peek() != ask) {
+			return;
 		}
-		if (now.ssh == null || now.ssh.key.line().equals(old.key.line())) {
-			return false;
+		DrawerGit.NETWORK.execute(() -> {
+			Ssh ssh;
+			try {
+				ssh = Ssh.of(ask.failure.ssh.address.url());
+			} catch (Repo.Failure e) {
+				ssh = e.ssh;
+			}
+			Repo.Failure now = new Repo.Failure(
+					Repo.Problem.KEY_REPLACED, null, ssh);
+			DrawerGit.MAIN.post(() -> replace(ask, now));
+		});
+	}
+
+	private static void replace(Asked ask, Repo.Failure now) {
+		if (ASKED.peek() != ask || now.ssh == null) {
+			return;
 		}
-		now.ssh.hosts.met(old.hosts.met());
 		ASKED.poll();
 		ASKED.addFirst(new Asked(now, ask.go, ask.then, ask.typed));
-		return true;
+		DrawerGit on = DrawerGit.screen;
+		if (on != null && on.access.dialog != null) {
+			on.access.keyPage(on.access.dialog.findViewById(R.id.git_key)
+					.getRootView(), now);
+		}
 	}
 
 	private void answer(Consumer<DrawerGit> then) {
@@ -274,13 +302,14 @@ final class AccessScreen {
 		}
 	}
 
-	private View keyPage(Ssh ssh, String forge, Repo.Problem at) {
-		View view = LayoutInflater.from(git.activity).inflate(
-				R.layout.dialog_git_key, null);
+	private View keyPage(View view, Repo.Failure failure) {
+		Ssh ssh = failure.ssh;
+		String forge = ssh.address.forge();
 		TextView problem = view.findViewById(R.id.git_key_problem);
-		problem.setText(git.activity.getString(
-				R.string.git_key_unknown, forge));
-		problem.setVisibility(at != Repo.Problem.KEY_NEW
+		problem.setText(failure.problem == Repo.Problem.KEY_REPLACED
+				? git.activity.getString(R.string.git_key_replaced)
+				: git.activity.getString(R.string.git_key_unknown, forge));
+		problem.setVisibility(failure.problem != Repo.Problem.KEY_NEW
 				? View.VISIBLE : View.GONE);
 		String page = ssh.address.keyPage();
 		TextView how = view.findViewById(R.id.git_key_how);
@@ -292,6 +321,7 @@ final class AccessScreen {
 		key.setContentDescription(git.activity.getString(
 				R.string.git_key_spoken));
 		Button copy = view.findViewById(R.id.git_key_copy);
+		copy.setText(R.string.git_key_copy);
 		copy.setOnClickListener(v -> {
 			ClipboardManager clipboard = (ClipboardManager) git.activity
 					.getSystemService(Context.CLIPBOARD_SERVICE);
