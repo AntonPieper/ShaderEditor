@@ -15,6 +15,7 @@ import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.Snackbar;
 
 import java.util.List;
 import java.util.UUID;
@@ -22,13 +23,16 @@ import java.util.UUID;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Unzip;
+import de.markusfisch.android.shadereditor.project.ZipFound;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
+import de.markusfisch.android.shadereditor.widget.ZipUpdateSheet;
 
 /**
  * Opens a ZIP like a folder: the chooser of a folder asks where to,
@@ -59,6 +63,13 @@ final class ZipOpening {
 		 * discards it. It goes to no folder that somebody chooses.
 		 */
 		void onState(@NonNull Unzip zip, @NonNull Runnable done);
+
+		/** Save what is typed in folder; then gets why it is not. */
+		void settle(@NonNull String key, @NonNull ProjectPath folder,
+				@NonNull Consumer<Said> then);
+
+		/** The files and values of found may have changed: open it then. */
+		void onUpdated(@NonNull ZipFound found, boolean open);
 	}
 
 	private static final class Job {
@@ -84,6 +95,21 @@ final class ZipOpening {
 		private Unzip.Result done;
 		// It says that it carries a state: nobody chooses where that goes.
 		private boolean state;
+		// Whether it is known if a ZIP of its name came before, and that.
+		private boolean asked;
+		@Nullable
+		private Projects.Came came;
+		// What it does to that, once it is looked at.
+		private boolean looks;
+		@Nullable
+		private ZipFound found;
+		private boolean updating;
+		@Nullable
+		private Projects.Updated updated;
+		// It goes into a new folder, and what the chooser says of it.
+		private boolean beside;
+		@Nullable
+		private String why;
 
 		private Job(@NonNull Uri uri, @NonNull String name,
 				@NonNull String id) {
@@ -93,6 +119,8 @@ final class ZipOpening {
 		}
 	}
 
+	// What a provider may take to say the name before it is not waited for.
+	private static final int NAME_MILLIS = 500;
 	private static final String URI = "uri";
 	private static final String ID = "id";
 	private static final String NAME = "name";
@@ -106,6 +134,9 @@ final class ZipOpening {
 	// What the process before left and could not be removed: likewise.
 	@Nullable
 	private static Said stays;
+	// The update that can be taken back, offered by each screen made since.
+	@Nullable
+	private static Projects.Updated last;
 	// The one of the screen in front.
 	@Nullable
 	private static ZipOpening front;
@@ -115,6 +146,11 @@ final class ZipOpening {
 	private final Host host;
 	@Nullable
 	private FolderChooser chooser;
+	@Nullable
+	private ZipUpdateSheet sheet;
+	// The message that offers to take the last one back, while it is there.
+	@Nullable
+	private Snackbar undo;
 	// The chooser as it was, until it is shown again.
 	@Nullable
 	private Bundle saved;
@@ -147,6 +183,7 @@ final class ZipOpening {
 			if (job == null && uri != null &&
 					!ShaderEditorApp.preferences.wasUnpacked(id)) {
 				start(uri, state.getString(NAME, ""), id);
+				job.beside = state.getBundle(CHOOSER) != null;
 			}
 			if (job != null) {
 				saved = state.getBundle(CHOOSER);
@@ -189,11 +226,18 @@ final class ZipOpening {
 	void destroy() {
 		destroyed = true;
 		unwait();
+		if (sheet != null) {
+			sheet.dismiss();
+		}
 		if (front == this) {
 			front = null;
 			// Not asked for by any screen to come.
-			if (activity.isFinishing() && job != null && job.into == null) {
+			if (activity.isFinishing() && job != null && job.into == null &&
+					!job.updating) {
 				drop();
+			} else if (job != null && job.found == null) {
+				// Its answer may not come any more.
+				job.looks = false;
 			}
 		}
 	}
@@ -205,7 +249,7 @@ final class ZipOpening {
 
 	/** Open the ZIP at uri, called name if that is known. */
 	void open(@NonNull Uri uri, @Nullable String name) {
-		if (job != null && job.into != null) {
+		if (job != null && (job.into != null || job.updating)) {
 			if (!destroyed) {
 				Message.show(activity, activity.getString(
 						R.string.nav_unpack_waits, job.name));
@@ -239,10 +283,14 @@ final class ZipOpening {
 				named();
 			}
 		}, state -> {
-			if (job == started && state) {
-				started.state = true;
-				shown();
+			if (job != started) {
+				return;
 			}
+			started.state = state;
+			if (!state) {
+				projects.came(started.name, came -> know(started, came));
+			}
+			shown();
 		}, problem -> {
 			if (job != started) {
 				return;
@@ -256,6 +304,7 @@ final class ZipOpening {
 			shown();
 		});
 		Handler main = new Handler(Looper.getMainLooper());
+		main.postDelayed(() -> know(started, null), NAME_MILLIS);
 		started.zip.setOnDone(percent -> main.post(() -> {
 			started.percent = percent;
 			if (job == started && front != null && front.waits != null) {
@@ -265,6 +314,15 @@ final class ZipOpening {
 				}
 			}
 		}));
+	}
+
+	private static void know(@NonNull Job of, @Nullable Projects.Came came) {
+		// Also where the chooser is there by then, unless it was used.
+		if (!of.asked || came != null && !of.beside) {
+			of.asked = true;
+			of.came = came;
+			shown();
+		}
 	}
 
 	private static void named() {
@@ -278,6 +336,7 @@ final class ZipOpening {
 			return;
 		}
 		job.into = level;
+		job.beside = true;
 		job.refused = null;
 		if (job.read) {
 			unpack(projects, job, level);
@@ -356,6 +415,11 @@ final class ZipOpening {
 		if (open != null) {
 			open.dismiss();
 		}
+		ZipUpdateSheet asks = sheet;
+		sheet = null;
+		if (asks != null) {
+			asks.dismiss();
+		}
 	}
 
 	private static void shown() {
@@ -376,6 +440,9 @@ final class ZipOpening {
 		if (stays != null) {
 			say(SaidWords.of(activity, stays));
 			stays = null;
+		}
+		if (last != null && undo == null) {
+			offerUndo(last);
 		}
 		Job of = job;
 		if (of == null) {
@@ -410,10 +477,19 @@ final class ZipOpening {
 			return;
 		}
 		unwait();
+		if (!of.asked && !of.beside) {
+			return;
+		} else if (of.came != null && !of.beside) {
+			if (ready) {
+				ask(of, of.came);
+			}
+			return;
+		}
 		if (chooser == null) {
 			if (!ready && saved == null) {
 				return;
 			}
+			close();
 			FolderChooser[] own = {null};
 			chooser = own[0] = host.choose(saved, this::use, () -> {
 				// Cancelled, unless it was closed here, which is heard of
@@ -426,6 +502,9 @@ final class ZipOpening {
 			});
 			chooser.unpack(of.name);
 			saved = null;
+			if (of.why != null) {
+				chooser.refuse(of.why);
+			}
 		}
 		if (of.refused != null) {
 			// Once: another folder may be shown the next time.
@@ -437,6 +516,159 @@ final class ZipOpening {
 					? activity.getString(R.string.nav_unpacking_files,
 							of.written, of.zip.files())
 					: activity.getString(R.string.nav_unpacking));
+		}
+	}
+
+	// The sheet stands from the first moment, and says more as it is known.
+	private void ask(@NonNull Job of, @NonNull Projects.Came came) {
+		if (of.updated != null || of.found != null && of.found.same()) {
+			job = null;
+			close();
+			ShaderEditorApp.preferences.setUnpacked(of.id);
+			projects.discard(of.zip);
+			if (of.updated == null) {
+				Message.show(activity, activity.getString(
+						R.string.library_up_to_date,
+						came.folder().getFileName()));
+			} else {
+				if (last != null) {
+					projects.endUpdate(last);
+				}
+				last = of.updated;
+				offerUndo(last);
+			}
+			host.onUpdated(of.found, true);
+			return;
+		}
+		if (sheet == null) {
+			close();
+			ZipUpdateSheet[] own = {null};
+			sheet = own[0] = new ZipUpdateSheet(activity,
+					came.folder().getFileName(), () -> update(of),
+					() -> beside(of, null), () -> {
+				// Cancelled, unless it was closed here or with its screen.
+				if (!destroyed && sheet == own[0] && job == of) {
+					sheet = null;
+					drop();
+				}
+			});
+		}
+		if (of.read && !of.looks) {
+			of.looks = true;
+			look(of, came);
+		}
+		sheet.show(of.found, of.updating);
+	}
+
+	private void look(@NonNull Job of, @NonNull Projects.Came came) {
+		settle(of, came.key(), came.folder(), () -> projects.find(of.zip,
+				UniformTable.builtins(), found -> {
+					if (found == null) {
+						beside(of, activity.getString(R.string.zip_other,
+								came.folder().getFileName()));
+					} else if (found.why() != null) {
+						cannot(of, found.why());
+					} else {
+						of.found = found;
+						shown();
+					}
+				}));
+	}
+
+	private void settle(@NonNull Job of, @NonNull String key,
+			@NonNull ProjectPath folder, @NonNull Runnable then) {
+		host.settle(key, folder, why -> {
+			if (why != null) {
+				cannot(of, why);
+			} else if (job == of) {
+				then.run();
+			}
+		});
+	}
+
+	private void cannot(@NonNull Job of, @NonNull Said why) {
+		beside(of, activity.getString(R.string.library_not_updated,
+				of.came.folder().getFileName(),
+				SaidWords.of(activity, why)));
+	}
+
+	private static void beside(@NonNull Job of, @Nullable String why) {
+		of.why = why;
+		of.beside = true;
+		shown();
+	}
+
+	private void update(@NonNull Job of) {
+		ZipFound found = of.found;
+		sheet.show(found, true);
+		settle(of, found.key(), found.folder(), () -> {
+			of.updating = true;
+			projects.update(of.zip, found, UniformTable.builtins(), done -> {
+				of.updating = false;
+				if (done.writing() != null) {
+					of.updated = done;
+				} else if (done.why() != null) {
+					cannot(of, done.why());
+					return;
+				} else {
+					// Asked anew, as it is now.
+					of.found = done.found();
+				}
+				shown();
+			});
+		});
+	}
+
+	private void offerUndo(@NonNull Projects.Updated of) {
+		ZipFound found = of.found();
+		Snackbar bar = Message.make(activity, activity.getString(
+				R.string.library_updated, found.folder().getFileName()),
+				Snackbar.LENGTH_LONG);
+		undo = bar;
+		bar.setAction(R.string.undo, v -> {
+			Message.letGo();
+			// What was typed since is not to be lost.
+			host.settle(found.key(), found.folder(), why -> {
+				if (last != of) {
+					return;
+				}
+				last = null;
+				if (why != null) {
+					projects.endUpdate(of);
+					notUndone(why);
+					return;
+				}
+				projects.undo(of, problem -> {
+					if (front != null) {
+						front.host.onUpdated(found, false);
+						front.notUndone(problem);
+					}
+				});
+			});
+		});
+		bar.addCallback(new Snackbar.Callback() {
+			@Override
+			public void onDismissed(Snackbar gone, int event) {
+				if (undo != bar || event == DISMISS_EVENT_ACTION) {
+					return;
+				}
+				undo = null;
+				// The screen that is left, or turned, offers it again.
+				if (last == of && !destroyed && activity.getLifecycle()
+						.getCurrentState().isAtLeast(
+								Lifecycle.State.STARTED)) {
+					last = null;
+					projects.endUpdate(of);
+				}
+			}
+		});
+		Message.hold(bar);
+	}
+
+	private void notUndone(@Nullable Said why) {
+		if (why != null) {
+			say(activity.getString(R.string.library_not_put_back,
+					SaidWords.of(activity, why)));
 		}
 	}
 

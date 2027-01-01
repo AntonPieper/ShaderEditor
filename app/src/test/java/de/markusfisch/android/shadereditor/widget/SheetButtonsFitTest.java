@@ -48,6 +48,21 @@ public class SheetButtonsFitTest {
 				R.id.image_delete, R.id.image_insert);
 	}
 
+	@Test
+	public void theSheetOfANewerZip() {
+		for (String language : new String[]{"en", "de", "ru", "uk", "zh-rCN",
+				"zh-rTW"}) {
+			RuntimeEnvironment.setQualifiers("+" + language);
+			for (int word : new int[]{R.string.library_update_now,
+					R.string.zip_take_older, R.string.zip_new_folder}) {
+				View sheet = inflate(R.layout.sheet_zip_update);
+				((Button) sheet.findViewById(R.id.library_apply)).setText(
+						RuntimeEnvironment.getApplication().getString(word));
+				assertWhole(sheet, R.id.library_apply, R.id.library_cancel);
+			}
+		}
+	}
+
 	// The open shader's two buttons, at the narrowest screen.
 	@Test
 	public void shareAndUpdateWallpaper() throws Exception {

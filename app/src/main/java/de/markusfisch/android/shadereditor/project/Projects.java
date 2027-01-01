@@ -103,6 +103,8 @@ public final class Projects {
 	private static volatile String libraryId;
 	// How many ZIPs this process read. On main.
 	private static int unzips;
+	// How many updates it wrote. On the queue.
+	private static int updates;
 
 	// The file at path of the project with the session id; single: of a
 	// project of that one file.
@@ -589,6 +591,147 @@ public final class Projects {
 		}
 	}
 
+	/** A shader that came in a ZIP. */
+	public record Came(String key, ProjectPath folder) {
+	}
+
+	private interface Look<T> {
+		T in(String key, PictureStore store) throws IOException;
+	}
+
+	// In the library first, then in the places opened last.
+	private <T> T look(Look<T> look) {
+		List<String> keys = new ArrayList<>();
+		keys.add(libraryId);
+		for (Recent place : places()) {
+			keys.add(place.id());
+		}
+		for (String key : keys) {
+			T found = guarded(() -> {
+				PictureStore store = key != null ? store(key) : null;
+				try {
+					return store != null && ZipRecord.any(store)
+							? look.in(key, store) : null;
+				} catch (IOException e) {
+					return null;
+				}
+			}, why -> null);
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	/** done gets what came in a ZIP called name, or null. */
+	public void came(String name, Callback<Came> done) {
+		OPENING.execute(() -> {
+			Came came = look((key, store) -> {
+				ZipRecord of = ZipRecord.called(name).find(store,
+						files(key));
+				return of != null ? new Came(key, of.folder()) : null;
+			});
+			main.post(() -> done.done(came));
+		});
+	}
+
+	/** done gets the shader of which zip, once read, is a version, or null. */
+	public void find(Unzip zip, Builtins builtins, Callback<ZipFound> done) {
+		QUEUE.execute(() -> {
+			ZipFound found = found(zip, builtins);
+			main.post(() -> done.done(found));
+		});
+	}
+
+	private ZipFound found(Unzip zip, Builtins builtins) {
+		endUpdates();
+		return zip.record() == null ? null : look((key, store) ->
+				ZipFound.of(key, store, files(key), zip.record(), builtins));
+	}
+
+	/**
+	 * What became of an update. Written, where there is a writing, it is to
+	 * be {@link #endUpdate ended}; else why says why not, or found is what
+	 * it would do now.
+	 */
+	public record Updated(ZipFound found, Said why, ZipWriting writing) {
+	}
+
+	/** Update what zip was found for, if that is still as it was shown. */
+	public void update(Unzip zip, ZipFound shown, Builtins builtins,
+			Callback<Updated> done) {
+		QUEUE.execute(() -> {
+			Updated updated = guarded(() -> {
+				ZipFound now = found(zip, builtins);
+				if (now == null || !shown.shows(now)) {
+					return new Updated(now, now != null ? now.why() : Said.of(
+							Said.Kind.CHANGED_SINCE,
+							shown.folder().toString()), null);
+				}
+				File dir = new File(updates(), Process.myPid() + "-" +
+						updates++);
+				ProjectStore files = files(now.key());
+				PictureStore store = store(now.key());
+				try {
+					ZipWriting writing = ZipWriting.of(dir, now.key(), store,
+							files, now.update(), now.came(), zip,
+							context.getNoBackupFilesDir().getUsableSpace());
+					Said why = writing.write(files, store);
+					if (why != null) {
+						writing.discard();
+					}
+					return new Updated(now, why, why == null ? writing
+							: null);
+				} catch (LibraryAdding.Refused e) {
+					return new Updated(now, e.said(), null);
+				}
+			}, e -> new Updated(shown, said(e), null));
+			main.post(() -> done.done(updated));
+		});
+	}
+
+	/** Take updated back, which ends it; done gets why not, or null. */
+	public void undo(Updated updated, Callback<Said> done) {
+		changeStore(updated.found().key(), store -> updated.writing().undo(
+				files(updated.found().key()), store), done);
+		endUpdate(updated);
+	}
+
+	/** It is not taken back any more. */
+	public void endUpdate(Updated updated) {
+		QUEUE.execute(updated.writing()::discard);
+	}
+
+	private File updates() {
+		return new File(context.getNoBackupFilesDir(), "zip-updates");
+	}
+
+	// Go on with what was cut off; what this process wrote whole can be taken
+	// back still. Returns why one cannot be finished.
+	private Said endUpdates() {
+		Said half = null;
+		File[] dirs = updates().listFiles();
+		for (File dir : dirs != null ? dirs : new File[0]) {
+			Said why = dir.getName().startsWith(
+					Process.myPid() + "-") && !ZipWriting.isHalf(dir)
+					? null : guarded(() ->
+					ZipWriting.resume(dir, new ZipWriting.Stores() {
+						@Override
+						public ProjectStore files(String key) {
+							return sessions.locator(key) != null
+									? Projects.this.files(key) : null;
+						}
+
+						@Override
+						public PictureStore store(String key) {
+							return Projects.this.store(key);
+						}
+					}), Projects::said);
+			half = why != null ? why : half;
+		}
+		return half;
+	}
+
 	/**
 	 * Remove what zip was written into last, when nobody wants it any more
 	 * after its last step; done gets whether all of it is gone.
@@ -639,6 +782,10 @@ public final class Projects {
 		QUEUE.execute(() -> {
 			if (!swept) {
 				swept = true;
+				Said half = endUpdates();
+				if (half != null) {
+					main.post(() -> stays.done(half));
+				}
 				// Listed here, before this process makes any; each removed
 				// beside the queue and the others, as a provider may not
 				// answer.
