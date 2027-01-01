@@ -43,6 +43,12 @@
 
 	<!-- PreferencesFragment -->
 	<string name="wallpaper">Hintergrundbild</string>
+	<string name="ran_now">Als Hintergrundbild</string>
+	<string name="ran_before">Zuletzt als Hintergrundbild</string>
+	<string name="ran_at_most">%1$s (höchstens\u00a0%2$d)</string>
+	<string name="ran_in_sight">%s zu sehen</string>
+	<string name="ran_hours">%d\u00a0Std.</string>
+	<string name="ran_minutes">%d\u00a0Min.</string>
 	<string name="save_battery">Akku sparen</string>
 	<string name="save_battery_summary">Bei niedrigem Akku oder im Energiesparmodus anhalten</string>
 	<string name="screensaver">Bildschirmschoner</string>
@@ -1111,7 +1117,6 @@
 	<string name="nav_delete_changed">Geändert und im jetzigen Stand gelöscht, samt dem, was dort stand: %s</string>
 	<string name="conflict_others">Die gespeicherte Datei wurde geändert, und hier ist ungespeicherter Text: %s</string>
 	<string name="nav_changed_outside">geändert</string>
-	<string name="find_or_go_to">Suchen oder zu Zeile</string>
 	<string name="find">Suchen</string>
 	<string name="find_hint">Suchen</string>
 	<string name="find_close">Suche schließen</string>
@@ -1128,6 +1133,9 @@
 	<string name="go_to">Gehe zu</string>
 	<string name="go_to_hint">Name oder Zeile</string>
 	<string name="go_to_line_row">Zeile %1$d</string>
+	<string name="go_to_functions">Funktionen</string>
+	<string name="go_to_values">Werte</string>
+	<string name="go_to_types">Typen</string>
 	<string name="back_to_line">Zeile %1$d</string>
 	<string name="a11y_back_to_line">Zurück zu Zeile %1$d</string>
 	<string name="a11y_landed">Zeile %1$d: %2$s</string>
@@ -1839,7 +1847,7 @@
 	<string name="said_toy_no_channel">Ein Eingang von %1$s nennt keinen Kanal von 0 bis 3 und wurde weggelassen.</string>
 	<string name="said_toy_cubemap_tab">Der Tab %1$s zeichnet eine Cubemap, das kann die App nicht. Sein Code liegt in %2$s und läuft nicht.</string>
 	<string name="said_toy_volume_tab">Der Tab %1$s zeichnet eine 3D-Textur, das kann die App nicht. Sein Code liegt in %2$s und läuft nicht.</string>
-	<string name="said_toy_sound_tab">Der Tab %1$s erzeugt Ton, das macht die App nicht. Sein Code liegt in %2$s und läuft nicht.</string>
+	<string name="said_toy_sound_tab">Der Tab %1$s erzeugt Ton, den der Import nicht übernimmt. Sein Code liegt in %2$s und läuft nicht.</string>
 	<string name="said_toy_other_tab">Den Tab %1$s kennt der Import nicht. Sein Code liegt in %2$s und läuft nicht.</string>
 	<string name="said_toy_own_main">%1$s hat ein eigenes main und blieb deshalb unverändert, ohne die Eingänge von ShaderToy.</string>
 	<string name="said_toy_texture">%1$s las eine Textur von ShaderToy%2$s, die nicht zum Shader gehört. Es liest Schwarz, bis du ein Bild anhängst; die Datei sagt, wie.</string>
@@ -1848,8 +1856,8 @@
 	<string name="said_toy_volume">%1$s las eine 3D-Textur von ShaderToy%2$s, die die App nicht laden kann. Es liest Schwarz.</string>
 	<string name="said_toy_keyboard">%1$s las die Tastatur, die es in der App nicht gibt. Es liest Schwarz: keine Taste ist gedrückt.</string>
 	<string name="said_toy_webcam">%1$s las die Webcam; die Kamera der App hängt der Import dafür nicht an. Es liest Schwarz.</string>
-	<string name="said_toy_mic">%1$s las das Mikrofon, das die App nicht in ein Bild verwandelt. Es liest Schwarz.</string>
-	<string name="said_toy_music">%1$s las Musik%2$s, die die App nicht in ein Bild verwandelt. Es liest Schwarz.</string>
+	<string name="said_toy_mic">%1$s las das Mikrofon. Das der App schließt der Import nicht an. Es liest Schwarz.</string>
+	<string name="said_toy_music">%1$s las Musik%2$s, die nicht zum Shader gehört. Es liest Schwarz.</string>
 	<string name="said_toy_video">%1$s las ein Video%2$s, das die App nicht abspielt. Es liest Schwarz.</string>
 	<string name="said_toy_buffer">%1$s las einen Buffer, den dieser Shader nicht hat. Es liest Schwarz.</string>
 	<string name="said_toy_kind">%1$s las etwas der Art \"%2$s\", die der Import nicht kennt. Es liest Schwarz.</string>

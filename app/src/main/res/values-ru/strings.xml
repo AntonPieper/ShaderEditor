@@ -44,6 +44,12 @@
 
 	<!-- PreferencesFragment -->
 	<string name="wallpaper">Обои</string>
+	<string name="ran_now">Как обои</string>
+	<string name="ran_before">В последний раз как обои</string>
+	<string name="ran_at_most">%1$s (не больше\u00a0%2$d)</string>
+	<string name="ran_in_sight">на виду %s</string>
+	<string name="ran_hours">%d\u00a0ч</string>
+	<string name="ran_minutes">%d\u00a0мин</string>
 	<string name="save_battery">Экономить батарею</string>
 	<string name="save_battery_summary">Остановить при низком заряде или экономии батареи</string>
 	<string name="screensaver">Заставка</string>
@@ -1167,7 +1173,6 @@
 	<string name="nav_delete_changed">Изменены и удаляются в нынешнем виде, со всем, что там записано: %s</string>
 	<string name="conflict_others">Сохранённый файл изменён, а здесь есть несохранённый текст: %s</string>
 	<string name="nav_changed_outside">изменён</string>
-	<string name="find_or_go_to">Найти или к строке</string>
 	<string name="find">Найти</string>
 	<string name="find_hint">Найти</string>
 	<string name="find_close">Закрыть поиск</string>
@@ -1184,6 +1189,9 @@
 	<string name="go_to">Перейти</string>
 	<string name="go_to_hint">Имя или строка</string>
 	<string name="go_to_line_row">Строка %1$d</string>
+	<string name="go_to_functions">Функции</string>
+	<string name="go_to_values">Значения</string>
+	<string name="go_to_types">Типы</string>
 	<string name="back_to_line">Стр. %1$d</string>
 	<string name="a11y_back_to_line">Назад к строке %1$d</string>
 	<string name="a11y_landed">Строка %1$d: %2$s</string>
@@ -1923,7 +1931,7 @@
 	<string name="said_toy_no_channel">У %1$s есть вход без канала от 0 до 3, он пропущен.</string>
 	<string name="said_toy_cubemap_tab">Вкладка %1$s рисует кубическую карту, приложение этого не умеет. Код сохранён в %2$s и не выполняется.</string>
 	<string name="said_toy_volume_tab">Вкладка %1$s рисует объёмную текстуру, приложение этого не умеет. Код сохранён в %2$s и не выполняется.</string>
-	<string name="said_toy_sound_tab">Вкладка %1$s создаёт звук, приложение этого не делает. Код сохранён в %2$s и не выполняется.</string>
+	<string name="said_toy_sound_tab">Вкладка %1$s создаёт звук, импорт его не переносит. Код сохранён в %2$s и не выполняется.</string>
 	<string name="said_toy_other_tab">Вкладка %1$s неизвестного импорту типа. Код сохранён в %2$s и не выполняется.</string>
 	<string name="said_toy_own_main">В %1$s есть свой main, поэтому он оставлен как есть, без входов ShaderToy.</string>
 	<string name="said_toy_texture">%1$s читал текстуру ShaderToy%2$s, которой нет в шейдере. Читается чёрный, пока вы не прикрепите картинку; как — сказано в файле.</string>
@@ -1932,8 +1940,8 @@
 	<string name="said_toy_volume">%1$s читал объёмную текстуру ShaderToy%2$s, приложение не может её загрузить. Читается чёрный.</string>
 	<string name="said_toy_keyboard">%1$s читал клавиатуру, которой в приложении нет. Читается чёрный: ни одна клавиша не нажата.</string>
 	<string name="said_toy_webcam">%1$s читал веб-камеру; камеру приложения импорт к нему не подключает. Читается чёрный.</string>
-	<string name="said_toy_mic">%1$s читал микрофон, приложение не превращает его в картинку. Читается чёрный.</string>
-	<string name="said_toy_music">%1$s читал музыку%2$s, приложение не превращает её в картинку. Читается чёрный.</string>
+	<string name="said_toy_mic">%1$s читал микрофон. Микрофон приложения импорт не подключает. Читается чёрный.</string>
+	<string name="said_toy_music">%1$s читал музыку%2$s, которой нет в шейдере. Читается чёрный.</string>
 	<string name="said_toy_video">%1$s читал видео%2$s, приложение его не воспроизводит. Читается чёрный.</string>
 	<string name="said_toy_buffer">%1$s читал буфер, которого в этом шейдере нет. Читается чёрный.</string>
 	<string name="said_toy_kind">%1$s читал нечто типа \"%2$s\", импорту он неизвестен. Читается чёрный.</string>

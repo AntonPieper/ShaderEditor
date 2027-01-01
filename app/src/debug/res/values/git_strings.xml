@@ -25,11 +25,14 @@
 	<string name="git_no_repository_key">%s has no repository for this key at this address</string>
 	<string name="git_use_key">Use a key</string>
 	<string name="git_key_title">SSH key</string>
-	<string name="git_key_add">Add this key to %1$s on %2$s, as a deploy key. It opens no other repository.</string>
-	<string name="git_key_write">To push as well, allow it write access there.</string>
-	<string name="git_key_write_now">If you want to push later, tick write access now: GitHub cannot change it afterwards.</string>
-	<string name="git_key_spoken">This phone’s key for the repository %s</string>
+	<string name="git_key_add">Add this key once to your account on %s. This app can then read and change all your repositories there.</string>
+	<string name="git_key_add_server">Add this key once to your account on %s, or on a server of your own to the file ~/.ssh/authorized_keys. This app can then do all that this account may do there.</string>
+	<string name="git_key_spoken">This device’s key</string>
+	<string name="git_key_device">This device</string>
+	<string name="git_key_store_silent">Android’s key store does not answer</string>
+	<string name="git_key_store_retry">Android’s key store does not answer. Try again; if it stays so, delete the SSH key in Settings, Git sign-ins</string>
 	<string name="git_key_unknown">%s does not know this key</string>
+	<string name="git_key_replaced">The key shown before was deleted. Copy and add this one</string>
 	<string name="git_key_copy">Copy key</string>
 	<string name="git_key_copied">Copied</string>
 	<string name="git_key_open">Open the page on %s</string>
@@ -104,9 +107,6 @@
 	<string name="git_behind">%s has newer commits</string>
 	<string name="git_parted">%s and this phone both have new commits. Your commits stay here.</string>
 	<string name="git_pushed_branch">Pushed: %s</string>
-	<string name="git_key_write_push">To push, it needs write access: allow it there.</string>
-	<string name="git_key_read_only">%s does not let this key push</string>
-	<string name="git_key_write_again">The key needs write access. If it is there without, delete it and add it again.</string>
 	<plurals name="git_pushed">
 		<item quantity="one">Pushed: %d commit</item>
 		<item quantity="other">Pushed: %d commits</item>
@@ -242,7 +242,6 @@
 	<string name="git_none_at_address">there is no repository at this address</string>
 	<string name="git_sign_ins">Git sign-ins</string>
 	<string name="git_signed_in_to">Signed in to</string>
-	<string name="git_keys_heading">SSH keys of this device</string>
 	<string name="git_hosts_heading">Known SSH hosts</string>
 	<string name="git_token_of">Token of %s</string>
 	<string name="git_password_of">%s, password or token</string>
@@ -252,7 +251,7 @@
 	<string name="git_sign_out_token">The token is deleted from this device. At %s it stays valid until you delete it there too.\n\nYour repositories stay here.</string>
 	<string name="git_sign_out_password">The password or token is deleted from this device. At %s it stays valid until you change or delete it there.\n\nYour repositories stay here.</string>
 	<string name="git_delete_key_title">Delete the key?</string>
-	<string name="git_delete_key_message">The key for %1$s is deleted from this device. At %2$s it stays entered until you remove it there. Pull and push need a new key then.\n\nYour repositories stay here.</string>
+	<string name="git_delete_key_message">Clone, Pull and Push over SSH need a new key afterwards, which you add at each host.\n\nYou remove the old one there yourself. Your repositories stay here.</string>
 	<string name="git_sign_ins_none">Nothing is kept yet.</string>
 	<string name="git_branches">Branches</string>
 	<string name="git_branch_new_more">New branch…</string>

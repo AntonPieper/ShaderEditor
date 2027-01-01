@@ -229,7 +229,7 @@ public class ScreensFitTest {
 			State.KEYS_IN_INCLUDE.way.go(at);
 			at.tapId(R.id.tool_more);
 			at.await(() -> at.find(at.saying(at.string(
-					R.string.find_or_go_to))));
+					R.string.go_to))));
 		}),
 		INCLUDE_BEING_TYPED(at -> {
 			State.KEYS_IN_INCLUDE.way.go(at);

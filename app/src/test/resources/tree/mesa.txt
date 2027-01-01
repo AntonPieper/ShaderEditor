@@ -25,9 +25,9 @@ case examples/First_steps/Shapes/main.frag#0 bd302f720edc92aa a35250f56106d0a4 a
 rename agrees
 case examples/First_steps/Texture/main.frag#0 7cd37761018e21e5 4cd4163694417c92 agrees
 rename agrees
-case examples/First_steps/Touch/main.frag#0 1c273d7aa1f7b17f 2fc3a1d35a929b88 agrees
+case examples/First_steps/Touch/main.frag#0 df1c3925f2318849 23ba4428a8baa482 agrees
 rename agrees
-case examples/First_steps/Touch/main.frag#1 ded21fa5eb7983b9 7f7cbc2e6b53a65b agrees
+case examples/First_steps/Touch/main.frag#1 851740586230ad45 101507a3b516ebb6 agrees
 rename agrees
 case examples/Patterns/Blobs/main.frag#0 aae89c5a35d72182 e4b3e164339ebf2e agrees
 rename agrees
@@ -199,9 +199,9 @@ case raw/sample_touch.glsl#0 20090147a6c009fa a8b19998f5b61f11 agrees
 rename agrees
 case raw/sample_trails.glsl#0 787da4ed89ce16ef 0b2e9f0a5dcd4737 agrees
 rename agrees
-case shadertoy/media.json#0 00f7900487910eed b7e34e8efdd68d4f agrees
+case shadertoy/media.json#0 457fbe1b66ca7033 a0b0759379539e44 agrees
 rename agrees
-case shadertoy/media.json#1 024e12e47ce601df b25022aeeeb44af1 agrees
+case shadertoy/media.json#1 a13fee5e857d6c5b 6be372b71ec8a346 agrees
 rename agrees
 case shadertoy/media.json#2 f6b709400321faf9 4518c69c469c03b5 agrees
 rename agrees

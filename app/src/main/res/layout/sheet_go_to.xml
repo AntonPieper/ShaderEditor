@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Go to: one field, a name or a line, over the declarations of the
-file and of the files it includes. -->
+file and of the files it includes. The sign is the field's own: as the
+layout's start icon it would keep a low window's field at 48 dp. -->
 <LinearLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -18,17 +19,19 @@ file and of the files it includes. -->
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:layout_marginHorizontal="@dimen/se_margin_sheet"
-		app:hintEnabled="false"
-		app:startIconContentDescription="@null"
-		app:startIconDrawable="@drawable/ic_search">
+		app:hintEnabled="false">
 
 		<com.google.android.material.textfield.TextInputEditText
 			android:id="@+id/go_to_field"
 			android:layout_width="match_parent"
-			android:layout_height="48dp"
+			android:layout_height="wrap_content"
+			android:drawableStart="@drawable/ic_search"
+			android:drawablePadding="12dp"
+			android:drawableTint="?attr/colorOnSurfaceVariant"
 			android:hint="@string/go_to_hint"
 			android:imeOptions="actionGo|flagNoExtractUi"
 			android:importantForAutofill="no"
+			android:includeFontPadding="false"
 			android:inputType="text|textNoSuggestions|textVisiblePassword"
 			android:paddingVertical="0dp"
 			android:singleLine="true"

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.git;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -30,9 +31,8 @@ public class AddressTest {
 		assertEquals("sky", Address.folderOf("git@github.com:anna/sky.git"));
 	}
 
-	// Whatever way it is written, a repository has one key.
 	@Test
-	public void namesARepositoryTheSameHoweverItIsWritten() throws Exception {
+	public void gitHubIsGitHubHoweverItIsWritten() throws Exception {
 		for (String typed : new String[]{"git@github.com:anna/sky.git",
 				"git@GitHub.com:/Anna/Sky/", "org-1@github.com:anna/sky",
 				"ssh://git@ssh.github.com:443/anna/Sky.git",
@@ -41,23 +41,22 @@ public class AddressTest {
 				"SSH://github.com:22/anna/sky"}) {
 			Address address = Address.of(typed);
 			assertEquals(typed, !typed.startsWith("https"), address.ssh());
-			assertEquals(typed, "github.com/anna/sky", address.repository());
 			assertEquals(typed, "GitHub", address.forge());
 			assertEquals(typed, "sky", address.folder().toLowerCase());
-			assertEquals(typed,
-					"https://github.com/anna/sky/settings/keys/new",
-					address.keyPage().toLowerCase());
+			assertEquals(typed, "https://github.com/settings/ssh/new",
+					address.keyPage());
 		}
 		assertEquals("ssh://git@github.com/anna/sky",
 				Address.of("ssh://github.com/anna/sky").url());
 		Address other = Address.of("ssh://anna@git.example.org:2222/~/a/sky");
-		assertEquals("anna@git.example.org:2222/~/a/sky", other.repository());
-		// Elsewhere a user and the case may name another repository.
-		assertEquals("bob@git.example.org/Sky",
-				Address.of("bob@git.example.org:Sky").repository());
 		assertEquals("Sky", Address.of("git@github.com:a/Sky").folder());
 		assertEquals("ssh://anna@git.example.org:2222/~/a/sky", other.url());
-		assertEquals("https://git.example.org/~/a/sky", other.keyPage());
+		// A key is added to the account, where the app knows the page for it.
+		assertNull(other.keyPage());
+		assertEquals("https://gitlab.com/-/user_settings/ssh_keys",
+				Address.of("git@gitlab.com:anna/sky").keyPage());
+		assertEquals("https://codeberg.org/user/settings/keys",
+				Address.of("git@codeberg.org:anna/sky").keyPage());
 		assertEquals("git@github.com:anna/sky", Address.of(
 				"https://anna@www.github.com:443/anna/sky.git").overSsh()
 				.url());

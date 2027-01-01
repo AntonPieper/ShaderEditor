@@ -153,12 +153,18 @@ public final class WallpaperSnapshots {
 		}
 	}
 
-	/** How the last eight of this screen ran, the newest first. */
+	/**
+	 * How the last eight of this screen ran, the newest first; a file whose
+	 * copy was set anew only as that one ran.
+	 */
 	public List<Ran> ran() {
+		Snapshot now = current();
 		List<Ran> all = new ArrayList<>();
 		all.add(Ran.read(root, null, null));
 		for (File place : runtimes(root).all()) {
-			all.add(Ran.read(place, ShaderPlaces.shader(place), null));
+			ProjectPath shader = ShaderPlaces.shader(place);
+			all.add(Ran.read(place, shader, now != null && shader != null &&
+					shader.equals(now.origin()) ? copy(now) : null));
 		}
 		all.removeAll(Collections.singleton(null));
 		Collections.sort(all, (a, b) -> Long.compare(b.at(), a.at()));

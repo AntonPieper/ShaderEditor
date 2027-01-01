@@ -41,6 +41,12 @@
 	<string name="details">详情</string>
 
 	<string name="wallpaper">壁纸</string>
+	<string name="ran_now">作为壁纸</string>
+	<string name="ran_before">上次作为壁纸</string>
+	<string name="ran_at_most">%1$s (最多\u00a0%2$d)</string>
+	<string name="ran_in_sight">显示了 %s</string>
+	<string name="ran_hours">%d\u00a0小时</string>
+	<string name="ran_minutes">%d\u00a0分钟</string>
 	<string name="save_battery">省电模式</string>
 	<string name="save_battery_summary">电量低或开启省电模式时停止渲染</string>
 	<string name="screensaver">屏保</string>
@@ -1064,7 +1070,6 @@
 	<string name="nav_delete_changed">已更改，将按现状删除，连同写入的内容：%s</string>
 	<string name="conflict_others">已存储的文件已更改，此处有未保存的文本：%s</string>
 	<string name="nav_changed_outside">已更改</string>
-	<string name="find_or_go_to">查找或转到行</string>
 	<string name="find">查找</string>
 	<string name="find_hint">查找</string>
 	<string name="find_close">关闭查找</string>
@@ -1081,6 +1086,9 @@
 	<string name="go_to">转到</string>
 	<string name="go_to_hint">名称或行号</string>
 	<string name="go_to_line_row">第 %1$d 行</string>
+	<string name="go_to_functions">函数</string>
+	<string name="go_to_values">值</string>
+	<string name="go_to_types">类型</string>
 	<string name="back_to_line">第 %1$d 行</string>
 	<string name="a11y_back_to_line">返回第 %1$d 行</string>
 	<string name="a11y_landed">第 %1$d 行：%2$s</string>
@@ -1778,7 +1786,7 @@
 	<string name="said_toy_no_channel">%1$s 的一个输入没有指定 0 到 3 的通道，已略去。</string>
 	<string name="said_toy_cubemap_tab">%1$s 标签页绘制立方体贴图，应用无法做到。代码保存在 %2$s 中，不会运行。</string>
 	<string name="said_toy_volume_tab">%1$s 标签页绘制三维纹理，应用无法做到。代码保存在 %2$s 中，不会运行。</string>
-	<string name="said_toy_sound_tab">%1$s 标签页生成声音，应用不支持。代码保存在 %2$s 中，不会运行。</string>
+	<string name="said_toy_sound_tab">%1$s 标签页生成声音，导入时不会带过来。代码保存在 %2$s 中，不会运行。</string>
 	<string name="said_toy_other_tab">导入功能不认识标签页 %1$s 的类型。代码保存在 %2$s 中，不会运行。</string>
 	<string name="said_toy_own_main">%1$s 自己定义了 main，因此保持原样，没有 ShaderToy 的输入。</string>
 	<string name="said_toy_texture">%1$s 原本读取 ShaderToy 的纹理%2$s，它不属于着色器。在你附加图片之前读到黑色；方法见文件。</string>
@@ -1787,8 +1795,8 @@
 	<string name="said_toy_volume">%1$s 原本读取 ShaderToy 的三维纹理%2$s，应用无法加载。读到黑色。</string>
 	<string name="said_toy_keyboard">%1$s 原本读取键盘，应用中没有。读到黑色：没有任何键按下。</string>
 	<string name="said_toy_webcam">%1$s 原本读取网络摄像头，导入时不会接上应用的相机。读到黑色。</string>
-	<string name="said_toy_mic">%1$s 原本读取麦克风，应用不会把它转成图像。读到黑色。</string>
-	<string name="said_toy_music">%1$s 原本读取音乐%2$s，应用不会把它转成图像。读到黑色。</string>
+	<string name="said_toy_mic">%1$s 原本读取麦克风。导入时不会接上应用自己的麦克风。读到黑色。</string>
+	<string name="said_toy_music">%1$s 原本读取音乐%2$s，它不属于着色器。读到黑色。</string>
 	<string name="said_toy_video">%1$s 原本读取视频%2$s，应用不播放它。读到黑色。</string>
 	<string name="said_toy_buffer">%1$s 原本读取一个缓冲区，这个着色器没有它。读到黑色。</string>
 	<string name="said_toy_kind">%1$s 原本读取类型为 \"%2$s\" 的内容，导入功能不认识。读到黑色。</string>
