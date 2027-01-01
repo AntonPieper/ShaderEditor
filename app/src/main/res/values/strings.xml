@@ -44,6 +44,12 @@
 
 	<!-- PreferencesFragment -->
 	<string name="wallpaper">Wallpaper</string>
+	<string name="ran_now">As wallpaper</string>
+	<string name="ran_before">Last time as wallpaper</string>
+	<string name="ran_at_most">%1$s (at most\u00a0%2$d)</string>
+	<string name="ran_in_sight">%s in sight</string>
+	<string name="ran_hours">%d\u00a0h</string>
+	<string name="ran_minutes">%d\u00a0min</string>
 	<string name="save_battery">Save battery</string>
 	<string name="save_battery_summary">Stop on low battery or Battery Saver</string>
 	<string name="screensaver">Screensaver</string>
@@ -1841,7 +1847,7 @@
 	<string name="said_toy_no_channel">An input of %1$s names no channel from 0 to 3 and was left out.</string>
 	<string name="said_toy_cubemap_tab">The %1$s tab draws a cubemap, which the app cannot do. Its code is kept in %2$s and is not run.</string>
 	<string name="said_toy_volume_tab">The %1$s tab draws a volume texture, which the app cannot do. Its code is kept in %2$s and is not run.</string>
-	<string name="said_toy_sound_tab">The %1$s tab makes sound, which the app does not do. Its code is kept in %2$s and is not run.</string>
+	<string name="said_toy_sound_tab">The %1$s tab makes sound, which the import does not carry over. Its code is kept in %2$s and is not run.</string>
 	<string name="said_toy_other_tab">The tab %1$s is of a kind the import does not know. Its code is kept in %2$s and is not run.</string>
 	<string name="said_toy_own_main">%1$s defines main itself, so it was kept as it is, without ShaderToy\'s inputs.</string>
 	<string name="said_toy_texture">%1$s read a texture of ShaderToy%2$s, which is not part of the shader. It reads black until you attach a picture; the file says how.</string>
@@ -1850,8 +1856,8 @@
 	<string name="said_toy_volume">%1$s read a volume texture of ShaderToy%2$s, which the app cannot load. It reads black.</string>
 	<string name="said_toy_keyboard">%1$s read the keyboard, which the app does not have. It reads black: no key is down.</string>
 	<string name="said_toy_webcam">%1$s read the webcam, which the import does not attach the app\'s camera to. It reads black.</string>
-	<string name="said_toy_mic">%1$s read the microphone, which the app does not turn into a picture. It reads black.</string>
-	<string name="said_toy_music">%1$s read music%2$s, which the app does not turn into a picture. It reads black.</string>
+	<string name="said_toy_mic">%1$s read the microphone. The import does not connect the app\'s own. It reads black.</string>
+	<string name="said_toy_music">%1$s read music%2$s, which is not part of the shader. It reads black.</string>
 	<string name="said_toy_video">%1$s read a video%2$s, which the app does not play. It reads black.</string>
 	<string name="said_toy_buffer">%1$s read a buffer, which this shader does not have. It reads black.</string>
 	<string name="said_toy_kind">%1$s read something of the kind \"%2$s\", which the import does not know. It reads black.</string>

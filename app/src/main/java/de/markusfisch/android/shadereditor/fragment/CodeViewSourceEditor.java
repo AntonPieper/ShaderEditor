@@ -1025,9 +1025,7 @@ final class CodeViewSourceEditor {
 	// The unused name at the caret that can be taken out, or null.
 	@Nullable
 	private GreyNames.Name removable() {
-		GreyNames.Name name = document.isReadOnly() ? null
-				: grey.at(document.selection().head());
-		return name != null && name.from() >= 0 ? name : null;
+		return grey.removable(document.selection().head());
 	}
 
 	// Nothing where it cannot go anymore.

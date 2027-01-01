@@ -91,6 +91,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.PassLine;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
@@ -703,6 +704,9 @@ public final class LibraryScreen implements ShaderScreen {
 		// nothing else asks the sheet again.
 		wallpaperScreens = new WallpaperScreens(activity, holds.projects(),
 				looks, host::showWallpaper, () -> frame.changed());
+		// The wallpaper goes out of sight only after this screen is back.
+		LiveWallpaper.RAN.observe(activity, of ->
+				looks.lookAgain(() -> frame.changed()));
 		shaderViewManager.setDrawingListener(drawn ->
 				handler.post(() -> setDrawing(drawn)));
 		guard = new RunGuard(new RunGuard.Store() {
@@ -1394,7 +1398,9 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	// If nothing else was opened meanwhile.
-	private void showNewest(@NonNull String key) {
+	// asked counts the files asked for when the one went: one asked for
+	// since, also one still read, is not replaced.
+	private void showNewest(@NonNull String key, int asked) {
 		Projects projects = holds.projects();
 		try {
 			newest.execute(() -> {
@@ -1404,7 +1410,7 @@ public final class LibraryScreen implements ShaderScreen {
 						: ProjectPath.parse(root.get(0).name());
 				handler.post(() -> {
 					if (!destroyed && open instanceof NothingOpen &&
-							path != null && path.isSuccess()) {
+							files.asked() == asked && path != null && path.isSuccess()) {
 						// As tapped: it runs, and if it cannot be opened that is said, and
 						// nothing more follows.
 						files.open(key, path.value(), false);
@@ -3186,7 +3192,7 @@ public final class LibraryScreen implements ShaderScreen {
 				// No shader of the database stands in for a file.
 				showNoFile();
 				if (gone != null && holds.projects().isLibrary(gone)) {
-					showNewest(gone);
+					showNewest(gone, files.asked());
 				}
 			}
 
@@ -3195,9 +3201,10 @@ public final class LibraryScreen implements ShaderScreen {
 			@Override
 			public void onWentWhileStopped(@NonNull String key) {
 				onGone();
+				int asked = files.asked();
 				holds.projects().openLibrary(library -> {
 					if (holds.projects().isLibrary(key)) {
-						showNewest(key);
+						showNewest(key, asked);
 					}
 				});
 			}
@@ -3591,6 +3598,13 @@ public final class LibraryScreen implements ShaderScreen {
 	@Nullable
 	ProjectPath runningOfLibrary() {
 		return looks.known(files.key(), running());
+	}
+
+	/** How what runs did as the wallpaper, null for no word. */
+	@Nullable
+	CharSequence howItRan() {
+		ProjectPath file = runningOfLibrary();
+		return file != null ? looks.howItRan(activity, file) : null;
 	}
 
 	@NonNull

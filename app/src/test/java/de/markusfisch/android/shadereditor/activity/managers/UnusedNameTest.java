@@ -22,12 +22,17 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 
+import com.google.android.material.snackbar.Snackbar;
+
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.PictureKey;
@@ -64,6 +69,55 @@ public class UnusedNameTest {
 		find(com.google.android.material.R.id.snackbar_action).performClick();
 		assertEquals(TEXT, text());
 		assertFalse(document().canUndo());
+	}
+
+	// Its Undo would take back the other edit.
+	@Test
+	public void theMessageGoesWithTheNextEdit() throws IOException {
+		start();
+		caret(TEXT.indexOf("AMBER") + 2);
+		assertTrue(names().remove(true));
+		Snackbar said = StateWorld.field(StateWorld.field(StateWorld.field(
+				world.library(), "editorFragment"), "editor"), "removed");
+		assertTrue(said.isShownOrQueued());
+		document().replace(0, 0, Text.of("\n"));
+		world.work();
+		assertFalse(said.isShownOrQueued());
+	}
+
+	// In the comment AMBER has a use, once the comment opens.
+	@Test
+	public void aUseOutOfACommentEndsIt() throws IOException {
+		String text = TEXT.replace("main() { ",
+				"main() {\n/*\na = AMBER.x;\n/**/\n");
+		world.write("Grey/main.frag", text);
+		start("Grey/main.frag");
+		caret(text.indexOf("AMBER") + 2);
+		assertTrue(names().remove(false));
+		int at = text.indexOf("/*");
+		document().replace(at, at + 2, Text.EMPTY);
+		pause();
+		assertFalse(names().unused());
+		assertFalse(names().remove(true));
+	}
+
+	@Test
+	public void itGoesOnlyFromTheTextAndTheFilesThatWereBuilt()
+			throws IOException {
+		start();
+		caret(TEXT.indexOf("AMBER") + 2);
+		assertTrue(names().remove(false));
+		StateWorld.<EditorFragment>field(world.library(), "editorFragment")
+				.forgetBuilt();
+		assertTrue(names().unused());
+		assertFalse(names().remove(true));
+		// The next build tells it again.
+		document().replace(TEXT.length(), TEXT.length(), Text.of("\n"));
+		pause();
+		assertTrue(names().unused());
+		assertFalse(names().remove(true));
+		settle();
+		assertTrue(names().remove(false));
 	}
 
 	@Test
@@ -258,6 +312,14 @@ public class UnusedNameTest {
 		StateWorld.<ShaderViewManager.Listener>field(manager, "listener")
 				.onShaderSettled(true);
 		world.work();
+	}
+
+	// Behind an edit: the text is analysed and built, its names are told
+	// once the picture has settled.
+	private void pause() {
+		ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS);
+		caret(document().selection().head());
+		assertEquals("AMBER", names().name());
 	}
 
 	private void caret(int at) {

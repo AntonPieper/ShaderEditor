@@ -188,7 +188,7 @@ public class NewSoundTest extends DrawerOnScreen {
 		String key = ReflectionHelpers.getField(drawer, "examplesKey");
 		openFile(key, example);
 		String before = text();
-		tapRow("sound");
+		tapRow("New sound");
 		Screens.until("why", () -> said().contains("is read-only"));
 		assertEquals(before, text());
 	}

@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -36,6 +37,7 @@ import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Ran;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceAssembly;
@@ -43,6 +45,7 @@ import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
+import de.markusfisch.android.shadereditor.widget.RanWords;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
@@ -74,6 +77,10 @@ public final class LibraryLooks {
 	// The files of the library the wallpaper shows, once read.
 	@NonNull
 	private Copies copies = Copies.NONE;
+	// How they and those before them ran, of each screen; null until read.
+	@Nullable
+	private List<Ran> ranAtHome;
+	private List<Ran> ranOnLock = List.of();
 	private int runs;
 	private final LastRun lastRun = new LastRun();
 	// What the preview was given last, made of the texts of ranGeneration.
@@ -548,6 +555,17 @@ public final class LibraryLooks {
 		return LiveWallpaper.shown(context, copies);
 	}
 
+	/**
+	 * How file of the library ran as the wallpaper, null for no word, empty
+	 * until it is read.
+	 */
+	@Nullable
+	CharSequence howItRan(@NonNull Context context,
+			@NonNull ProjectPath file) {
+		return ranAtHome == null ? "" : RanWords.of(context, file, shown(),
+				copies.own(), ranAtHome, ranOnLock);
+	}
+
 	/** The copy the home screen shows now, null where it shows none. */
 	@Nullable
 	WallpaperSnapshots.Snapshot atHome() {
@@ -722,14 +740,22 @@ public final class LibraryLooks {
 		return projects.isLibrary(key);
 	}
 
+	private record Read(Copies copies, List<Ran> atHome, List<Ran> onLock) {
+	}
+
 	private void readCopies(@NonNull Runnable then) {
 		long id = ShaderEditorApp.preferences.getWallpaperShader();
 		// On the queue the projects work on: after what follows a rename,
 		// deletion or restore, and in the order asked.
-		projects.onLibrary(library -> projects.copies(id),
-				problem -> Copies.NONE, read -> {
+		projects.onLibrary(library -> new Read(projects.copies(id),
+						projects.wallpaper().ran(),
+						projects.lockScreen().ran()),
+				problem -> new Read(Copies.NONE, List.of(), List.of()),
+				read -> {
 					if (!destroyed) {
-						copies = read;
+						copies = read.copies;
+						ranAtHome = read.atHome;
+						ranOnLock = read.onLock;
 						then.run();
 					}
 				});

@@ -44,7 +44,7 @@ public class GreyNamesTest {
 	public void itFollowsEditsAndLeavesAtTheFirstUse() {
 		set();
 		document.replace(0, 0, Text.of("// x\n"));
-		assertEquals(A - 1, names.at(A + 5).from());
+		assertEquals("a", names.at(A + 5).word());
 		assertArrayEquals(new int[]{6, 7}, names.columns(2));
 		int main = document.text().toString().indexOf("}");
 		document.replace(main, main, Text.of("\tab = 1.;\n"));
@@ -54,46 +54,47 @@ public class GreyNamesTest {
 	}
 
 	@Test
-	public void itCannotGoOnceItsDeclarationOrAnotherFileChanged() {
+	public void itCanGoOnlyFromTheTextThatWasBuilt() {
 		set();
-		document.replace(A - 1, A - 1, Text.of(" "));
-		assertEquals(-1, names.at(A + 1).from());
-		set();
+		assertEquals(A - 6, names.removable(A).from());
 		names.unsure();
-		assertEquals(-1, names.at(A + 1).from());
-		// "if (x)" at the end of the line above takes it for its body.
+		assertNull(names.removable(A));
 		set();
-		document.replace(8, 8, Text.of(" if (x)"));
-		assertEquals(-1, names.at(A + 8).from());
+		// Any edit, be it far behind it.
+		int end = document.text().length();
+		document.replace(end, end, Text.of("\n"));
+		assertEquals("a", names.at(A).word());
+		assertNull(names.removable(A));
+		set();
+		assertEquals(A - 6, names.removable(A).from());
 		// Itself changed, it is another name.
-		document.replace(A + 9, A + 9, Text.of("b"));
-		assertNull(names.at(A + 8));
+		document.replace(A + 1, A + 1, Text.of("b"));
+		assertNull(names.at(A));
 	}
 
 	@Test
-	public void itCannotGoOnceTheCodeAboveItChanged() {
-		// Below white space, comments and directives it is still the body.
-		for (String gap : new String[]{"\n", "\n  \n\n", "\n// x\n",
-				" // x\n\n/* x\n\ny */\n", "\n#if 1\n"}) {
-			String text = "float c;\nfloat b;" + gap + "float a;\nfloat d;\n";
-			int b = text.indexOf("float b;") + 8;
-			for (int at : new int[]{b, b + 1, text.indexOf("float a;") - 1}) {
-				Document edited = new Document(Text.of(text));
-				GreyNames all = new GreyNames(edited);
-				int a = text.indexOf("a;");
-				all.set(edited.text(), List.of(new GreyNames.Name("a", a, a - 6,
-						a + 3, false)));
-				edited.replace(at, at, Text.of(" if (x)"));
-				assertEquals(gap + at, -1, all.at(a + 7).from());
-				// Further up it is another statement's.
-				edited = new Document(Text.of(text));
-				all = new GreyNames(edited);
-				all.set(edited.text(), List.of(new GreyNames.Name("a", a, a - 6,
-						a + 3, false)));
-				edited.replace(0, 0, Text.of("if (x) "));
-				assertEquals(a + 1, all.at(a + 7).from());
-			}
+	public void noneStaysOnceOtherLinesMayBecomeCode() {
+		String[][] edits = {
+				// What is in the line, what is replaced in it, and by what.
+				{"/*", "/*", ""}, {"", "", "/*"}, {"*/", "*/", ""},
+				{"/", "/", "/*"}, {"/* x */", "x", "y"}, {"x */", "x", "y"},
+				{"#if 0", "0", "1"}, {" \t# endif", "endif", ""},
+				{"", "", "#else"}, {"x\n#if 0\ny", "x\n#if 0\ny", ""}};
+		for (String[] edit : edits) {
+			String text = TEXT + edit[0] + "\nfloat z;\n";
+			Document edited = new Document(Text.of(text));
+			GreyNames all = new GreyNames(edited);
+			all.set(edited.text(), List.of(new GreyNames.Name("a", A, A - 6,
+					A + 3, false)));
+			int at = text.indexOf(edit[1], TEXT.length());
+			edited.replace(at, at + edit[1].length(), Text.of(edit[2]));
+			assertNull(String.join(" ", edit), all.at(A));
 		}
+		// A '#' or a '/' within a line is none of them.
+		set();
+		int end = document.text().length();
+		document.replace(end, end, Text.of("b / 2 # * 2 // x"));
+		assertEquals("a", names.at(A).word());
 	}
 
 	@Test

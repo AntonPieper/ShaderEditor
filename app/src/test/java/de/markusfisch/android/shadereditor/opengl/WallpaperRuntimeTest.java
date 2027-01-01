@@ -12,6 +12,8 @@ import android.app.WallpaperManager;
 import android.os.Looper;
 import android.service.wallpaper.WallpaperService;
 
+import androidx.lifecycle.Observer;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -51,6 +53,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Ran;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -382,6 +385,25 @@ public class WallpaperRuntimeTest {
 	private Ran ran() {
 		assertEquals(1, projects.wallpaper().ran().size());
 		return projects.wallpaper().ran().get(0);
+	}
+
+	// The app is back before the wallpaper is out of sight, and reads again.
+	@Test
+	public void tellsOnceItIsKept() throws IOException {
+		set(Copies.On.BOTH, POND, TEXT);
+		var wallpaper = new Wallpaper();
+		wallpaper.show();
+		draw(wallpaper.home(), 61, 60);
+		List<Integer> kept = new ArrayList<>();
+		Observer<Object> told = of ->
+				kept.add(projects.wallpaper().ran().size());
+		LiveWallpaper.RAN.observeForever(told);
+		kept.clear();
+		wallpaper.hide();
+		loaded();
+		shadowOf(Looper.getMainLooper()).idle();
+		LiveWallpaper.RAN.removeObserver(told);
+		assertEquals(List.of(1), kept);
 	}
 
 	@Test

@@ -2,18 +2,23 @@ package de.markusfisch.android.shadereditor.editor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.Word;
 
 // The names of a document that nothing uses, as the last build found them in
 // the very text it read. They follow edits, and one leaves with the first
-// edit of itself, or that writes the same word in a line. A name is not grey
-// for the first time while the caret is in its line.
+// edit of itself, or that writes the same word in a line; all leave with one
+// that may change what is code elsewhere. A name is not grey for the first
+// time while the caret is in its line.
 public final class GreyNames {
 	private static final int LIMIT = 4096;
+	// What makes code of other lines, or takes it away.
+	private static final Pattern FAR = Pattern.compile(
+			"/\\*|\\*/|^[ \t]*#", Pattern.MULTILINE);
 
-	// The word at start, and what goes with it, from from to to; from is -1
-	// where it cannot go. Grey once it was shown so.
+	// The word at start, and what goes with it, from from to to of the text
+	// built; from is -1 where it cannot go. Grey once it was shown so.
 	public record Name(String word, int start, int from, int to, boolean grey) {
 		private int end() {
 			return start + word.length();
@@ -24,11 +29,13 @@ public final class GreyNames {
 	private final Document.Listener listener = new Document.Listener() {
 		@Override
 		public void onChange(Document.Change change, Text before) {
-			move(change, before);
+			names = moved(change, before);
 		}
 	};
 	// In the order of the text.
 	private List<Name> names = new ArrayList<>();
+	// The text they were found in, null once another file changed.
+	private Text built;
 
 	public GreyNames(Document document) {
 		this.document = document;
@@ -51,6 +58,7 @@ public final class GreyNames {
 			next.add(was != null && was.start == name.start ? grey(name) : name);
 		}
 		names = next;
+		built = text;
 		reveal();
 	}
 
@@ -75,13 +83,14 @@ public final class GreyNames {
 
 	// The other files changed: what goes with a name is not known for now.
 	public void unsure() {
-		for (int i = 0; i < names.size(); ++i) {
-			names.set(i, stays(names.get(i), 0));
-		}
+		built = null;
 	}
 
-	private static Name stays(Name name, int delta) {
-		return new Name(name.word, name.start + delta, -1, -1, name.grey);
+	// The grey name at offset if it can be taken out of the text, or null:
+	// only the text that was built tells what goes with it.
+	public Name removable(int offset) {
+		Name name = document.text() == built ? at(offset) : null;
+		return name != null && name.from >= 0 ? name : null;
 	}
 
 	// The grey name offset is in or at, or null.
@@ -118,59 +127,38 @@ public final class GreyNames {
 		return columns;
 	}
 
-	private void move(Document.Change change, Text before) {
+	private List<Name> moved(Document.Change change, Text before) {
+		List<Name> next = new ArrayList<>();
 		if (names.isEmpty()) {
-			return;
+			return next;
 		}
 		Text text = document.text();
 		int start = change.start();
 		int end = start + change.removed().length();
-		int delta = change.inserted().length() - change.removed().length();
-		int from = text.lineStart(text.lineOf(start));
-		int last = text.lineOf(start + change.inserted().length());
-		int to = text.lineStart(last) + text.line(last).length();
-		String edited = to - from > LIMIT ? null : text.substring(from, to);
-		List<Name> next = new ArrayList<>();
-		for (Name name : names) {
-			if (start <= name.end() && end >= name.start) {
-				continue;
-			}
-			int by = end < name.start ? delta : 0;
-			if (edited == null || writes(edited, name.word,
-					name.start + by - from)) {
-				continue;
-			}
-			next.add(name.from < 0 || start <= name.to &&
-					end >= above(before, name.from)
-					? stays(name, by)
-					: new Name(name.word, name.start + by, name.from + by,
-					name.to + by, name.grey));
+		String was = lines(before, start, end);
+		String edited = lines(text, start, start + change.inserted().length());
+		if (was == null || edited == null || FAR.matcher(was).find() ||
+				FAR.matcher(edited).find()) {
+			return next;
 		}
-		names = next;
+		int from = text.lineStart(text.lineOf(start));
+		for (Name name : names) {
+			int at = name.start + (end < name.start ? change.inserted().length() -
+					change.removed().length() : 0);
+			if ((start > name.end() || end < name.start) &&
+					!writes(edited, name.word, at - from)) {
+				next.add(new Name(name.word, at, name.from, name.to, name.grey));
+			}
+		}
+		return next;
 	}
 
-	// Where the last code above the line of from ends: an edit from there on
-	// may make what is at from a part of it, as "if (x)" does over empty
-	// lines, comments and directives.
-	private static int above(Text text, int from) {
-		boolean comment = false;
-		for (int n = text.lineOf(from); n-- > 0; ) {
-			String line = text.line(n);
-			comment |= line.trim().endsWith("*/");
-			int open = line.indexOf("/*");
-			int cut = comment ? open : line.indexOf("//");
-			String code = comment && open < 0 ? ""
-					: cut < 0 ? line : line.substring(0, cut);
-			int end = code.length();
-			while (end > 0 && code.charAt(end - 1) <= ' ') {
-				--end;
-			}
-			if (end > 0 && !code.trim().startsWith("#")) {
-				return text.lineStart(n) + end;
-			}
-			comment &= open < 0;
-		}
-		return 0;
+	// The whole lines from start to end, or null when they are too long.
+	private static String lines(Text text, int start, int end) {
+		int from = text.lineStart(text.lineOf(start));
+		int last = text.lineOf(end);
+		int to = text.lineStart(last) + text.line(last).length();
+		return to - from > LIMIT ? null : text.substring(from, to);
 	}
 
 	// Whether word is in code anywhere but at own.
