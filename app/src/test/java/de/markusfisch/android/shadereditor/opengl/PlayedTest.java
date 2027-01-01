@@ -38,6 +38,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import de.markusfisch.android.shadereditor.film.Film;
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.InputLog;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
@@ -114,7 +115,7 @@ public class PlayedTest extends StateFixture {
 	private long longest = 60 * SECOND;
 	// The shader's controls.
 	private List<Tuning> controls = List.of();
-	// Before the play begins.
+	// Before the play, after some pictures.
 	private Runnable before = () -> {
 	};
 	// After each picture of the film.
@@ -138,9 +139,9 @@ public class PlayedTest extends StateFixture {
 			engine.drawFrame();
 			now += SECOND / 4;
 		}
+		before.run();
 		from = now;
 		screen.draws.clear();
-		before.run();
 		played = engine.play(longest);
 		assertNotNull(played);
 		times.add(0L);
@@ -549,6 +550,44 @@ public class PlayedTest extends StateFixture {
 		List<?> kept = ReflectionHelpers.getField(ReflectionHelpers.getField(
 				engine, "inputs"), "strokes");
 		assertEquals(2, kept.size());
+		// Nor where the first finger is the one that taps.
+		finger(6, Touch.GOES, 1, 7);
+		finger(5, Touch.COMES, 2, 8);
+		for (int i = 0; i < 1000; ++i) {
+			touch(6, Touch.GOES, 1, now);
+			touch(5, Touch.COMES, 1, now);
+		}
+		assertEquals("" + kept, 3, kept.size());
+	}
+
+	// Its lift is before the play, and so in none of its pictures.
+	@Test
+	public void aFirstFingerThatLeftBesideAnotherDoesNotLeaveAgain()
+			throws Exception {
+		before = () -> {
+			touch(Touch.DOWN, Touch.COMES, 1, now);
+			finger(5, Touch.COMES, 2, 2);
+			touch(6, Touch.GOES, 1, now);
+			finger(2, Touch.THERE, 1, 3);
+			engine.drawFrame();
+			now += SECOND / 4;
+		};
+		play(touched(), ms -> {
+			if (ms == 100) {
+				finger(Touch.UP, Touch.GOES, 1, 3);
+			} else if (ms == 150) {
+				touch(Touch.DOWN, Touch.COMES, 5, now);
+			}
+		}, 300, 300);
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		for (var picture : said.entrySet()) {
+			double ms = picture.getKey() / 1e6;
+			if (ms > 0 && ms < 301) {
+				assertEquals("" + ms, ms < 100 ? 0 : ms < 150 ? 1 : 2,
+						of(picture.getValue(), "touchEventCount")[0], 0);
+			}
+		}
 	}
 
 	private void finger(int action, int what, int count, float x) {
@@ -634,6 +673,125 @@ public class PlayedTest extends StateFixture {
 			play(touched(), NOTHING, 33, 51, 33);
 			assertTrue(played.lacks(FPS));
 		}
+	}
+
+	private long due = Long.MAX_VALUE;
+
+	// As the view: what is due, each picture taking so long.
+	private void settle(long each) {
+		while (due <= now) {
+			engine.drawFrame();
+			now += each;
+		}
+	}
+
+	private void beginsToRest(long each) {
+		beginsToRest(each, prepare("main.frag", lines("uniform vec2 touch;",
+				"uniform vec4 touchEvents[32];",
+				"uniform int touchEventCount;", "void main() {}")));
+	}
+
+	private void beginsToRest(long each, Preparation shader) {
+		engine = new ShaderEngine(host(), device);
+		engine.setPacer(new ShaderEngine.Pacer() {
+			@Override
+			public void onPace(int fps, boolean rests) {
+			}
+
+			@Override
+			public void onFrameDue(long at) {
+				due = at;
+			}
+		});
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		engine.continuePlan(shader, 1f, "main.frag", controls, null);
+		frames(6);
+		from = now;
+		played = engine.play(2 * Film.LONGEST);
+		assertNotNull(played);
+		now += each;
+		settle(each);
+	}
+
+	private void touchThatIsDrawn(int action, int what, long each) {
+		touch(action, what, 3, now);
+		now += 8 * MS;
+		engine.drawFrame();
+		now += each;
+		settle(each);
+	}
+
+	// Nothing in a second film would be smoother, but where each picture
+	// takes long.
+	@Test
+	public void aPictureThatRestsIsNoGap() {
+		for (long each : new long[]{16 * MS, 300 * MS}) {
+			beginsToRest(each);
+			for (int i = 0; i < 3; ++i) {
+				now += 2 * SECOND;
+				touchThatIsDrawn(Touch.DOWN, Touch.COMES, each);
+				now += SECOND / 10;
+				touchThatIsDrawn(Touch.UP, Touch.GOES, each);
+			}
+			// The last, as the view draws it at the end.
+			now += 3 * SECOND;
+			engine.drawFrame();
+			engine.stopPlaying();
+			assertEquals("" + each, each > 16 * MS, played.lacks(FPS));
+		}
+	}
+
+	// The one it wakes comes at once; the next lacks where that one takes
+	// long, as it was wanted from when the control was moved on.
+	@Test
+	public void aControlMovedWakesAPictureThatRests() {
+		for (long each : new long[]{16 * MS, 300 * MS}) {
+			controls = List.of(new Tuning("se_control0",
+					Tuning.Type.FLOAT, 1));
+			beginsToRest(each, prepare("main.frag",
+					"void main() { gl_FragColor = vec4(se_control0); }"));
+			for (int i = 2; i < 4; ++i) {
+				now += 2 * SECOND;
+				controls.get(0).set(i);
+				engine.requestRender();
+				now += 8 * MS;
+				engine.applyTuning();
+				engine.drawFrame();
+				now += each;
+				settle(each);
+			}
+			now += SECOND;
+			assertFalse("" + each, played.lacks(FPS));
+			controls.get(0).set(5);
+			engine.requestRender();
+			engine.applyTuning();
+			engine.drawFrame();
+			// Moved on while that is drawn.
+			now += 4 * MS;
+			controls.get(0).set(6);
+			engine.requestRender();
+			now += each - 4 * MS;
+			engine.applyTuning();
+			engine.drawFrame();
+			engine.stopPlaying();
+			assertEquals("" + each, each > 16 * MS, played.lacks(FPS));
+		}
+	}
+
+	// The view ends it LONGEST after its first picture, and draws what
+	// rests once more then.
+	@Test
+	public void aFilmOfFullLengthIsThatLong() {
+		beginsToRest(16 * MS);
+		now = from + 10 * SECOND;
+		touchThatIsDrawn(Touch.DOWN, Touch.COMES, 16 * MS);
+		now = from + Film.LONGEST + 2 * MS;
+		engine.drawFrame();
+		engine.stopPlaying();
+		var all = played.again(FPS);
+		assertEquals(Film.LONGEST, all.get(all.size() - 1).nanos() - from,
+				100 * MS);
 	}
 
 	// It would not be all of what one saw, or not as one saw it.

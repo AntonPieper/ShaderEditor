@@ -27,6 +27,8 @@ final class LivePicture {
 	}
 
 	final long nanos;
+	// From when on it was wanted, for a picture that rested before it.
+	long since;
 	final FrameInputs in = new FrameInputs();
 	// Its controls: the list of the one before, unless applied anew.
 	@NonNull

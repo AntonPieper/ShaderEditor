@@ -507,8 +507,11 @@ public class WarmUpThreadsTest {
 		AtomicReference<Played> its = ReflectionHelpers.getField(view,
 				"played");
 		onMain("it plays", () -> its.get() != null &&
-				its.get().again(10000).size() > 10);
+				its.get().again(10000).size() > 10 &&
+				its.get().lacks(fps) == fps > 0);
 		var played = its.get();
+		// Longer than the film, which may end with what rested until then.
+		assertTrue(played.log.holds(System.nanoTime() + Film.LONGEST));
 		assertEquals(fps > 0, played.lacks(fps));
 		// Only the test says how that one ends, whose encoder is none here.
 		ReflectionHelpers.setField(film, "over", true);
@@ -516,6 +519,9 @@ public class WarmUpThreadsTest {
 		var ending = new CountDownLatch(1);
 		view.queueEvent(ending::countDown);
 		until("nothing is written down", () -> ending.getCount() == 0);
+		int had = played.again(0).size();
+		draws();
+		assertEquals(had, played.again(0).size());
 		var whole = new File(RuntimeEnvironment.getApplication()
 				.getFilesDir(), "whole/film.mp4");
 		assertTrue(whole.getParentFile().mkdirs());
@@ -532,6 +538,67 @@ public class WarmUpThreadsTest {
 		assertTrue(isForgotten(played));
 		draws();
 		assertEquals(1, ended.times);
+	}
+
+	// The encoder fails while the GL thread is about to play.
+	@Test
+	public void aPlayThatBeginsAfterItsFilmEndedIsLetGo() {
+		plays();
+		Encoders.onAsked = () -> {
+		};
+		Encoders.all = new MediaCodecInfo[]{avc()};
+		view.layout(0, 0, 320, 640);
+		var goesOn = new CountDownLatch(1);
+		var stands = new CountDownLatch(1);
+		view.queueEvent(() -> {
+			stands.countDown();
+			try {
+				goesOn.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		until("the GL thread stands", () -> stands.getCount() == 0);
+		var ended = new Ended();
+		assertTrue(view.startSmoothFilm("film", 30, ended));
+		Film film = ReflectionHelpers.getField(view, "film");
+		List<?> queued = ReflectionHelpers.getField(ReflectionHelpers
+				.getField(view, "mGLThread"), "mEventQueue");
+		until("its begin is queued", () -> !queued.isEmpty());
+		Film.Listener listener = ReflectionHelpers.getField(film, "listener");
+		listener.onEnded(null, Film.Problem.FAILED);
+		var begun = new CountDownLatch(1);
+		view.queueEvent(begun::countDown);
+		goesOn.countDown();
+		until("it began", () -> begun.getCount() == 0);
+		assertEquals(Film.Problem.FAILED, ended.problem);
+		assertNull(ReflectionHelpers.<AtomicReference<Played>>getField(view,
+				"played").get());
+	}
+
+	// While a picture is drawn, and not once that is done.
+	@Test
+	public void aPictureIsWantedFromWhenAControlIsSet() {
+		plays();
+		var goesOn = new CountDownLatch(1);
+		var stands = new CountDownLatch(1);
+		view.queueEvent(() -> {
+			stands.countDown();
+			try {
+				goesOn.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		until("the GL thread stands", () -> stands.getCount() == 0);
+		Object engine = ReflectionHelpers.getField(view, "engine");
+		AtomicInteger asks = ReflectionHelpers.getField(engine, "asks");
+		int before = asks.get();
+		view.applyTuning();
+		int after = asks.get();
+		goesOn.countDown();
+		assertEquals(before + 1, after);
+		draws();
 	}
 
 	private static MediaCodecInfo avc() {

@@ -433,9 +433,8 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	/**
-	 * As startFilm(), until endFilm(). Then, where Played.lacks() pictures at
-	 * fps a second, it is drawn with those between, as in startExactFilm(), and
-	 * with its sound. The listener gets that, or the first where that fails.
+	 * As startFilm(), until endFilm(). Then, where Played.lacks(fps), drawn with
+	 * those between and its sound. The listener gets that, else the first.
 	 */
 	public boolean startSmoothFilm(@NonNull String name, int fps,
 			@NonNull ExactFilm.Listener listener) {
@@ -460,8 +459,11 @@ public class ShaderView extends GLSurfaceView {
 			public void onEnded(@Nullable File film,
 					@Nullable Film.Problem problem) {
 				var its = mine[0];
-				// Else it was dropped, or this is the second.
-				if (its != null && played.compareAndSet(its, null)) {
+				if (its == null) {
+					// It may be about to begin.
+					dropPlay();
+				} else if (played.compareAndSet(its, null)) {
+					// Else it was dropped, or this is the second.
 					whole = film;
 					if (film != null && its.lacks(fps) && film(name,
 							new ExactRun(host, its, fps), its.pictures(fps),
@@ -477,7 +479,7 @@ public class ShaderView extends GLSurfaceView {
 				listener.onEnded(film != null ? film : whole,
 						whole != null ? null : problem);
 			}
-		}, () -> setPlayed(mine[0] = engine.play(Film.LONGEST)));
+		}, () -> setPlayed(mine[0] = engine.play(2 * Film.LONGEST)));
 	}
 
 	private void setPlayed(@Nullable Played its) {
@@ -1178,7 +1180,7 @@ public class ShaderView extends GLSurfaceView {
 	// After the value of a tuning set with the plan changed.
 	public void applyTuning() {
 		queueEvent(engine::applyTuning);
-		requestRender();
+		engine.requestRender();
 	}
 
 	// The runtime of the shader set last while it is shown, or -1.
