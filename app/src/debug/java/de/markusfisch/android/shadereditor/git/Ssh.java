@@ -29,14 +29,21 @@ import java.io.OutputStream;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.util.regex.Pattern;
 
-/** How this phone signs in to one repository over ssh: with its key only. */
+/** How this phone signs in over ssh: with its key only. */
 @RequiresApi(26)
 final class Ssh extends JschConfigSessionFactory
 		implements TransportConfigCallback {
 	final Address address;
 	final PhoneKey key;
 	final HostKeys hosts;
+	// What hosts say where they have no such repository for the key: GitHub
+	// and GitLab, Forgejo, and Git itself behind a plain sshd.
+	private static final Pattern NO_REPOSITORY = Pattern.compile(
+			"(?i)not found|not be found|cannot find|does not exist|no such|" +
+					"not authorized to read|not appear to be a git repository");
+
 	// The connection broke while signing in.
 	private volatile boolean lost;
 	// The last one asked for.
@@ -63,7 +70,7 @@ final class Ssh extends JschConfigSessionFactory
 			return null;
 		}
 		try {
-			Ssh ssh = new Ssh(address, PhoneKey.of(address.repository()));
+			Ssh ssh = new Ssh(address, PhoneKey.of());
 			if (ssh.key.fresh) {
 				throw new Repo.Failure(Repo.Problem.KEY_NEW, null, ssh);
 			}
@@ -108,11 +115,11 @@ final class Ssh extends JschConfigSessionFactory
 	}
 
 	/**
-	 * What the host says to a push to this repository, "" where it says
-	 * nothing. JGit does not tell where the host ends the command at once.
+	 * What the host says to service, Git's command for a push or a fetch, at
+	 * this repository, "" where it says nothing. JGit does not tell where the host ends the command at once.
 	 * Nothing is pushed.
 	 */
-	String refusal(int seconds) throws IOException {
+	String refusal(String service, int seconds) throws IOException {
 		int millis = seconds * 1000;
 		RemoteSession session = null;
 		try {
@@ -121,7 +128,7 @@ final class Ssh extends JschConfigSessionFactory
 			signedIn.setTimeout(millis);
 			String path = uri.getPath();
 			ChannelExec command = (ChannelExec) signedIn.openChannel("exec");
-			command.setCommand("git-receive-pack " +
+			command.setCommand(service + " " +
 					QuotedString.BOURNE.quote(uri.getScheme() != null &&
 							path.startsWith("/~") ? path.substring(1) : path));
 			command.setOutputStream(new ByteArrayOutputStream());
@@ -151,6 +158,14 @@ final class Ssh extends JschConfigSessionFactory
 				session.disconnect();
 			}
 		}
+	}
+
+	/**
+	 * Whether words, as refusal() gives them, are against the key or its
+	 * account, not that there is no such repository for it.
+	 */
+	static boolean objects(String words) {
+		return !words.isEmpty() && !NO_REPOSITORY.matcher(words).find();
 	}
 
 	// The line that gives the reason: forges mark it, some amid others.

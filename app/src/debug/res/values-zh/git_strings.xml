@@ -24,10 +24,10 @@
 	<string name="git_no_repository_key">%s 在此地址上没有此密钥可用的仓库</string>
 	<string name="git_use_key">使用密钥</string>
 	<string name="git_key_title">SSH 密钥</string>
-	<string name="git_key_add">请在 %2$s 上将此密钥添加为 %1$s 的部署密钥。它无法打开其他仓库。</string>
-	<string name="git_key_write">如需推送，请在那里允许写入权限。</string>
-	<string name="git_key_write_now">如果以后要推送，请现在就勾选写入权限：之后 GitHub 无法更改。</string>
-	<string name="git_key_spoken">本机用于仓库 %s 的密钥</string>
+	<string name="git_key_add">请将此密钥添加到你在 %s 上的账户，只需一次。之后此应用可以读取和更改你在那里的所有仓库。</string>
+	<string name="git_key_add_server">请将此密钥添加到你在 %s 上的账户，只需一次；如果是自己的服务器，请添加到文件 ~/.ssh/authorized_keys。之后此应用可以在那里执行该账户有权进行的一切操作。</string>
+	<string name="git_key_spoken">本设备的密钥</string>
+	<string name="git_key_device">本设备</string>
 	<string name="git_key_unknown">%s 不认识此密钥</string>
 	<string name="git_key_copy">复制密钥</string>
 	<string name="git_key_copied">已复制</string>
@@ -98,9 +98,6 @@
 	<string name="git_behind">%s 上有更新的提交</string>
 	<string name="git_parted">%s 和本机都有新的提交。你的提交保留在本机。</string>
 	<string name="git_pushed_branch">已推送：%s</string>
-	<string name="git_key_write_push">推送需要写入权限：请在那里允许。</string>
-	<string name="git_key_read_only">%s 不允许使用此密钥推送</string>
-	<string name="git_key_write_again">此密钥需要写入权限。如果那里已有此密钥但没有该权限，请将其删除后重新添加。</string>
 	<plurals name="git_pushed">
 		<item quantity="other">已推送：%d 个提交</item>
 	</plurals>
@@ -230,7 +227,6 @@
 	<string name="git_none_at_address">此地址没有仓库</string>
 	<string name="git_sign_ins">Git 登录</string>
 	<string name="git_signed_in_to">已登录</string>
-	<string name="git_keys_heading">本设备的 SSH 密钥</string>
 	<string name="git_hosts_heading">已知的 SSH 主机</string>
 	<string name="git_token_of">%s 的令牌</string>
 	<string name="git_password_of">%s，密码或令牌</string>
@@ -240,7 +236,7 @@
 	<string name="git_sign_out_token">令牌将从本设备删除。在 %s 上它仍然有效，直到你也在那里删除它。\n\n你的仓库仍保留在这里。</string>
 	<string name="git_sign_out_password">密码或令牌将从本设备删除。在 %s 上它仍然有效，直到你在那里更改或删除它。\n\n你的仓库仍保留在这里。</string>
 	<string name="git_delete_key_title">删除密钥？</string>
-	<string name="git_delete_key_message">%1$s 的密钥将从本设备删除。在 %2$s 上它仍然保留，直到你在那里移除。之后拉取和推送需要新密钥。\n\n你的仓库仍保留在这里。</string>
+	<string name="git_delete_key_message">之后通过 SSH 克隆、拉取和推送需要新密钥，并需在每个主机上添加。\n\n旧密钥需由你自己在那里移除。你的仓库仍保留在这里。</string>
 	<string name="git_sign_ins_none">尚未保存任何内容。</string>
 	<string name="git_branches">分支</string>
 	<string name="git_branch_new_more">新建分支…</string>

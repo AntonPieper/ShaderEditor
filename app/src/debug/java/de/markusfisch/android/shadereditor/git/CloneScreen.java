@@ -260,8 +260,8 @@ final class CloneScreen {
 					SIGN_IN, REFUSED, EXPIRED, MAY_NOT_WRITE,
 					NOT_FOR_REPOSITORY,
 					FILE_AND_FOLDER, SUBMODULE, IN_PLACE_OF_FOLDER, UNRELATED,
-					BEHIND, PARTED, KEY_NEW, KEY_UNKNOWN, KEY_READ_ONLY,
-					HOST_UNKNOWN, HOST_CHANGED, NOT_PUSHED -> null;
+					BEHIND, PARTED, KEY_NEW, KEY_UNKNOWN, HOST_UNKNOWN,
+					HOST_CHANGED, NOT_PUSHED -> null;
 		};
 	}
 
@@ -341,7 +341,7 @@ final class CloneScreen {
 		AtomicBoolean cancelled = new AtomicBoolean();
 		clone.cancelled = cancelled;
 		clone.problem = null;
-		clone.host = address.host();
+		clone.host = address.ssh() ? address.forge() : address.host();
 		clone.at = new At(Repo.Step.CONNECTING, 0, 0);
 		showClone();
 		File library = git.library;

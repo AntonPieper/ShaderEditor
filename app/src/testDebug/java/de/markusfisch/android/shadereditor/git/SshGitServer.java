@@ -48,8 +48,11 @@ final class SshGitServer implements AutoCloseable {
 	// Runs when a key is offered, while the phone waits for the answer.
 	volatile Runnable atSignIn = () -> {
 	};
-	static final String READ_ONLY = "ERROR: The key you are authenticating " +
-			"with has been marked as read only.";
+	// What GitHub says of an account without write access.
+	static final String READ_ONLY =
+			"ERROR: Permission to anna/sky.git denied to bob.";
+	// What is said where there is no such repository.
+	volatile String none = "no such repository";
 	private final SshServer server = SshServer.setUpDefaultServer();
 
 	SshGitServer(File root, String algorithm, int port) throws Exception {
@@ -84,7 +87,7 @@ final class SshGitServer implements AutoCloseable {
 						String[] parts = getCommand().split("'");
 						File folder = new File(root, parts[1]);
 						if (!folder.isDirectory()) {
-							getErrorStream().write("no such repository\n"
+							getErrorStream().write((none + "\n")
 									.getBytes(StandardCharsets.US_ASCII));
 							getErrorStream().flush();
 							return 128;

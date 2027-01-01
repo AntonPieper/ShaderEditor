@@ -104,10 +104,8 @@ public final class Repo {
 		BEHIND, PARTED,
 		// The branch was never pushed: there is nothing to pull.
 		NOT_PUSHED,
-		// These five, and NO_REPOSITORY over ssh, come with the ssh that is
-		// asked about.
-		KEY_NEW, KEY_UNKNOWN, KEY_READ_ONLY, HOST_UNKNOWN,
-		HOST_CHANGED,
+		// These four come with the ssh that is asked about.
+		KEY_NEW, KEY_UNKNOWN, HOST_UNKNOWN, HOST_CHANGED,
 		// Its message is the host.
 		HOST_ED25519,
 		// These five come with the https that is asked about: the host wants
@@ -334,7 +332,7 @@ public final class Repo {
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
 			// Out of memory: an object larger than this device can hold.
-			throw failure(e, monitor, ssh, https);
+			throw said(failure(e, monitor, ssh, https), ssh);
 		}
 	}
 
@@ -401,7 +399,7 @@ public final class Repo {
 				}
 			} catch (IOException | GitAPIException | URISyntaxException |
 					RuntimeException | OutOfMemoryError e) {
-				throw failure(e, monitor, ssh, https);
+				throw said(failure(e, monitor, ssh, https), ssh);
 			}
 		}
 	}
@@ -464,7 +462,7 @@ public final class Repo {
 				}
 			} catch (IOException | GitAPIException | RuntimeException |
 					OutOfMemoryError e) {
-				throw failure(e, monitor, ssh, https);
+				throw said(failure(e, monitor, ssh, https), ssh);
 			}
 		}
 	}
@@ -730,15 +728,31 @@ public final class Repo {
 		}
 	}
 
+	// Over ssh JGit may end before the host's words are there: asked again.
+	private static Failure said(Failure failure, Ssh ssh) {
+		if (ssh != null && failure.problem == Problem.NO_REPOSITORY) {
+			try {
+				String words = ssh.refusal("git-upload-pack",
+						TIMEOUT_SECONDS);
+				if (Ssh.objects(words)) {
+					return new Failure(Problem.OTHER, new IOException(words));
+				}
+			} catch (IOException | RuntimeException e) {
+				// What JGit found holds.
+			}
+		}
+		return failure;
+	}
+
 	// Why the host took no push. To JGit every refusal is a repository that is
 	// not there, and so is a connection lost at that moment.
 	private static Failure refused(Failure failure, Monitor monitor,
 			Ssh ssh) {
 		try {
-			String words = ssh.refusal(TIMEOUT_SECONDS);
-			// GitHub's, of a deploy key without write access.
-			if (words.contains("marked as read only")) {
-				return new Failure(Problem.KEY_READ_ONLY, failure, ssh);
+			String words = ssh.refusal("git-receive-pack",
+					TIMEOUT_SECONDS);
+			if (Ssh.objects(words)) {
+				return new Failure(Problem.OTHER, new IOException(words));
 			}
 			Git.lsRemoteRepository().setRemote(ssh.address.url())
 					.setTimeout(TIMEOUT_SECONDS)
@@ -1445,8 +1459,7 @@ public final class Repo {
 					message.contains("invalid advertisement") ||
 					message.contains("Content-Type") ||
 					message.contains("expected ")) {
-				// Over ssh the key may be another repository's there.
-				return new Failure(Problem.NO_REPOSITORY, e, ssh);
+				return new Failure(Problem.NO_REPOSITORY, e);
 			}
 			// The connection ended before any object came.
 			if (cause instanceof SocketException ||

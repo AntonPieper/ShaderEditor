@@ -18,6 +18,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
 
+import com.google.android.material.textfield.TextInputLayout;
+
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.transport.URIish;
@@ -122,14 +124,16 @@ public class AccessScreenTest {
 			assertFalse(dialog().isShowing());
 			DrawerGit git = attach(activity, projects);
 			until("the dialog shown again", () -> dialog().isShowing());
-			PhoneKey key = PhoneKey.of(Address.of(url).repository());
+			PhoneKey key = PhoneKey.of();
 			find(R.id.git_key_copy).performClick();
 			assertEquals(key.line(), activity.getSystemService(
 					ClipboardManager.class).getPrimaryClip().getItemAt(0)
 					.getText());
-			find(R.id.git_key_open).performClick();
-			assertEquals("https://127.0.0.1/sky", shadowOf(activity)
-					.getNextStartedActivity().getDataString());
+			// The app knows no page of this host.
+			assertEquals(View.GONE, find(R.id.git_key_open).getVisibility());
+			assertEquals(activity.getString(R.string.git_key_add_server,
+					"127.0.0.1"), this.<TextView>find(R.id.git_key_how)
+					.getText().toString());
 
 			// Back to what was typed, then on without having added the key.
 			dialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
@@ -154,21 +158,38 @@ public class AccessScreenTest {
 		}
 	}
 
-	// Whoever added the key to another repository needs it again.
 	@Test
-	public void aKeyInTheWrongPlaceIsShownAgain() throws Exception {
+	public void atGitHubTheKeyIsAddedToTheAccount() {
+		type("git@github.com:anna/sky");
+		// Nothing connects, as the key is new.
+		confirm().performClick();
+		until("the key asked for", () -> find(R.id.git_key) != null);
+		assertEquals(activity.getString(R.string.git_key_add, "GitHub"),
+				this.<TextView>find(R.id.git_key_how).getText().toString());
+		find(R.id.git_key_open).performClick();
+		assertEquals("https://github.com/settings/ssh/new", shadowOf(activity)
+				.getNextStartedActivity().getDataString());
+	}
+
+	// Adding the key again would not help: the address is asked for.
+	@Test
+	public void aKnownKeyWithoutTheRepositoryLeadsToTheAddress()
+			throws Exception {
 		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
 			String url = server.url("none.git");
-			server.allow(PhoneKey.of(Address.of(url).repository()));
+			server.allow(PhoneKey.of());
 			type(url);
 			confirm().performClick();
 			until("the host's key shown", () -> message().contains("SHA256:"));
 			confirm().performClick();
-			until("the key or the address asked for", () -> find(R.id.git_key) != null || find(R.id.git_address)
-					!= null);
+			until("the key or the address asked for", () -> find(R.id.git_key)
+					!= null || find(R.id.git_address) != null);
+			assertEquals(url, this.<TextView>find(R.id.git_address).getText()
+					.toString());
 			assertEquals(activity.getString(R.string.git_no_repository_key,
-					"127.0.0.1"), this.<TextView>find(R.id.git_key_problem)
-					.getText().toString());
+					"127.0.0.1"), String.valueOf(
+					this.<TextInputLayout>find(R.id.git_address_layout)
+							.getError()));
 		}
 	}
 
@@ -196,7 +217,7 @@ public class AccessScreenTest {
 		}
 	}
 
-	// The key comes with the first push, and says what a push needs.
+	// The key comes with the first push.
 	@Test
 	public void aPushLeadsToTheKeyAndGoesOnWithIt() throws Exception {
 		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
@@ -212,28 +233,22 @@ public class AccessScreenTest {
 					new Changes.Author("anna", "anna@example.org"));
 			first.pull.push("sea");
 			until("the key asked for", () -> find(R.id.git_key) != null);
-			String how = this.<TextView>find(R.id.git_key_how).getText()
-					.toString();
-			assertTrue(how, how.endsWith(activity.getString(
-					R.string.git_key_write_push)));
 			assertEquals(activity.getString(R.string.git_push),
 					((TextView) confirm()).getText().toString());
 
-			// Added, but only to read.
-			PhoneKey key = PhoneKey.of(Address.of(server.url("sky.git"))
-					.repository());
+			// Added to an account that may only read.
+			PhoneKey key = PhoneKey.of();
 			server.allow(key);
 			server.refusal = SshGitServer.READ_ONLY;
 			confirm().performClick();
 			until("the host's key shown", () -> message().contains("SHA256:"));
 			confirm().performClick();
-			until("the key asked for", () -> find(R.id.git_key) != null);
-			assertEquals(activity.getString(R.string.git_key_read_only,
-					"127.0.0.1"), this.<TextView>find(R.id.git_key_problem)
-					.getText().toString());
+			untilTold("Not pushed");
+			assertEquals("Not pushed: Permission to anna/sky.git denied to " +
+					"bob.", told());
 
 			server.refusal = null;
-			confirm().performClick();
+			first.pull.push("sea");
 			untilTold("Pushed: 1 commit");
 		}
 	}
@@ -252,7 +267,7 @@ public class AccessScreenTest {
 				}
 				commit(folder, name);
 			}
-			server.allow(PhoneKey.of(Address.of(url).repository()));
+			server.allow(PhoneKey.of());
 			first.pull.push("one");
 			until("the host's key shown", () -> message().contains("SHA256:"));
 			confirm().performClick();
@@ -303,7 +318,7 @@ public class AccessScreenTest {
 				other.setNewObjectId(git.getRepository().resolve("HEAD"));
 				other.update();
 			}
-			server.allow(PhoneKey.of(Address.of(url).repository()));
+			server.allow(PhoneKey.of());
 			first.pull.push("tide");
 			until("the host's key shown", () -> message().contains("SHA256:"));
 			confirm().performClick();
@@ -383,7 +398,7 @@ public class AccessScreenTest {
 			type(url);
 			confirm().performClick();
 			until("the key asked for", () -> find(R.id.git_key) != null);
-			server.allow(PhoneKey.of(Address.of(url).repository()));
+			server.allow(PhoneKey.of());
 			confirm().performClick();
 			until("the host's key shown",
 					() -> message().contains("SHA256:"));
@@ -415,6 +430,7 @@ public class AccessScreenTest {
 		for (String name : new String[]{"one", "two"}) {
 			String url = "git@github.com:anna/" + name;
 			try {
+				PhoneKey.delete();
 				Ssh.of(url);
 			} catch (Repo.Failure e) {
 				AccessScreen.ask(e, R.string.git_pull, null,

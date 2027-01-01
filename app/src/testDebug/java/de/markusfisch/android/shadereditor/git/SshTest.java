@@ -35,6 +35,9 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPair;
+import java.security.PrivateKey;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -43,6 +46,10 @@ import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -122,6 +129,122 @@ public class SshTest {
 	}
 
 	@Test
+	public void theKeyAddedOnceOpensEveryRepositoryOfTheHost()
+			throws Exception {
+		known("sky.git", "sky");
+		Repo.delete(new File(served, "sea.git"));
+		Git.init().setBare(true).setDirectory(new File(served, "sea.git"))
+				.call().close();
+		cloned(server.url("sea.git"), "sea");
+		// Another host has to learn it first, and it is the same.
+		try (SshGitServer other = new SshGitServer(served, "EC", 0)) {
+			String url = other.url("sky.git");
+			refused(Repo.Problem.HOST_UNKNOWN, url).ssh.hosts.trust();
+			PhoneKey key = refused(Repo.Problem.KEY_UNKNOWN, url).ssh.key;
+			assertEquals(PhoneKey.of().line(), key.line());
+			other.allow(key);
+			cloned(url, "other");
+		}
+		assertEquals(Set.of(PhoneKey.ALIAS), FakeKeyStore.KEYS.keySet());
+	}
+
+	// From the sources of GitLab, Forgejo and Git, and GitHub's docs.
+	@Test
+	public void whatTheHostSaysTellsNoRepositoryFromAnObjection()
+			throws Exception {
+		known("sky.git", "sky");
+		String url = server.url("gone.git");
+		for (String none : new String[]{
+				"ERROR: Repository not found.",
+				"remote: \nremote: ====\nremote: ERROR: The project you were " +
+						"looking for could not be found or you don't have " +
+						"permission to view it.\nremote: ====",
+				"Forgejo: Cannot find repository: anna/sky",
+				"Forgejo: User: 2:bob with Key: 3:phone is not authorized to " +
+						"read anna/sky.",
+				"fatal: '/gone.git' does not appear to be a git repository",
+				""}) {
+			server.none = none;
+			refused(Repo.Problem.NO_REPOSITORY, url);
+		}
+		for (String objection : new String[]{"Your SSH key has expired.",
+				"You are not allowed to download code from this project."}) {
+			server.none = "remote: \nremote: ERROR: " + objection;
+			assertEquals(objection,
+					refused(Repo.Problem.OTHER, url).getMessage());
+		}
+	}
+
+	// As when the screen lock is removed or Android updated.
+	@Test
+	public void aKeyTheStoreLostOrRefusesIsReplacedOnce() throws Exception {
+		String url = server.url("sky.git");
+		refused(Repo.Problem.KEY_NEW, url);
+		refused(Repo.Problem.HOST_UNKNOWN, url).ssh.hosts.trust();
+		PrivateKey refuses = new PrivateKey() {
+			@Override
+			public String getAlgorithm() {
+				return "EC";
+			}
+
+			@Override
+			public String getFormat() {
+				return null;
+			}
+
+			@Override
+			public byte[] getEncoded() {
+				return null;
+			}
+		};
+		for (PrivateKey secret : new PrivateKey[]{null, refuses}) {
+			String before = PhoneKey.of().line();
+			FakeKeyStore.KEYS.compute(PhoneKey.ALIAS, (alias, pair) ->
+					new KeyPair(pair.getPublic(), secret));
+			PhoneKey made = refused(Repo.Problem.KEY_NEW, url).ssh.key;
+			assertNotEquals(before, made.line());
+			assertEquals(made.line(), refused(
+					Repo.Problem.KEY_UNKNOWN, url).ssh.key.line());
+		}
+	}
+
+	@Test
+	public void theKeysOfSingleRepositoriesGoOnceTheOneIsMade()
+			throws Exception {
+		KeyPair old = server.key;
+		FakeKeyStore.KEYS.put("git github.com/anna/sky", old);
+		FakeKeyStore.KEYS.put("git git@git.example.org/sea", old);
+		FakeKeyStore.KEYS.put(Logins.ALIAS, old);
+		FakeKeyStore.KEYS.put("of something else", old);
+		assertNull(PhoneKey.kept());
+		assertEquals(4, FakeKeyStore.KEYS.size());
+		PhoneKey.of();
+		assertEquals(Set.of(PhoneKey.ALIAS, Logins.ALIAS,
+				"of something else"), FakeKeyStore.KEYS.keySet());
+	}
+
+	@Test
+	public void twoAtOnceMakeOneKey() throws Exception {
+		ExecutorService both = Executors.newFixedThreadPool(2);
+		try {
+			CyclicBarrier start = new CyclicBarrier(2);
+			List<Future<PhoneKey>> made = new ArrayList<>();
+			for (int i = 0; i < 2; ++i) {
+				made.add(both.submit(() -> {
+					start.await();
+					return PhoneKey.of();
+				}));
+			}
+			PhoneKey one = made.get(0).get();
+			PhoneKey two = made.get(1).get();
+			assertEquals(one.line(), two.line());
+			assertNotEquals(one.fresh, two.fresh);
+		} finally {
+			both.shutdownNow();
+		}
+	}
+
+	@Test
 	public void aKeyTheHostDoesNotKnowIsAskedForAgain() throws Exception {
 		String url = server.url("sky.git");
 		String first = refused(Repo.Problem.KEY_NEW, url).ssh.key.line();
@@ -153,7 +276,7 @@ public class SshTest {
 		for (String algorithm : new String[]{"EC", "RSA"}) {
 			server.close();
 			server = new SshGitServer(served, algorithm, port);
-			server.allow(PhoneKey.of(Address.of(url).repository()));
+			server.allow(PhoneKey.of());
 			refused(Repo.Problem.HOST_CHANGED, url);
 			try {
 				Repo.fetch(sky, QUIET);
@@ -189,7 +312,7 @@ public class SshTest {
 	@Test
 	public void gitHubIsKnownAndAnotherPortIsAnotherHost() throws Exception {
 		HostKeys hosts = new HostKeys(new File(home, "known_hosts"));
-		byte[] other = PhoneKey.of("other").getPublicKeyBlob();
+		byte[] other = PhoneKey.of().getPublicKeyBlob();
 		byte[] github = Base64.getDecoder().decode(
 				"AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENj" +
 						"QEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT" +
@@ -227,7 +350,6 @@ public class SshTest {
 		server.allow(refused(Repo.Problem.KEY_NEW, url).ssh.key);
 		refused(Repo.Problem.HOST_UNKNOWN, url).ssh.hosts.trust();
 		String none = server.url("none.git");
-		server.allow(refused(Repo.Problem.KEY_NEW, none).ssh.key);
 		refused(Repo.Problem.NO_REPOSITORY, none);
 
 		byte[] large = new byte[300_000];
@@ -241,7 +363,6 @@ public class SshTest {
 			closed = socket.getLocalPort();
 		}
 		String gone = "ssh://git@127.0.0.1:" + closed + "/sky.git";
-		refused(Repo.Problem.KEY_NEW, gone);
 		refused(Repo.Problem.UNREACHABLE, gone);
 	}
 
@@ -319,6 +440,8 @@ public class SshTest {
 					"url", https);
 			git.getRepository().getConfig().save();
 		}
+		// No key, so that nothing connects to GitHub.
+		KeyPair kept = FakeKeyStore.KEYS.remove(PhoneKey.ALIAS);
 		// An ended process left it.
 		Files.createFile(new File(sky, ".git/config.lock").toPath());
 		Repo.Failure failure = null;
@@ -328,9 +451,8 @@ public class SshTest {
 			failure = e;
 		}
 		assertEquals(Repo.Problem.KEY_NEW, failure.problem);
-		assertEquals("github.com/anna/sky", failure.ssh.address.repository());
-		assertEquals("https://github.com/Anna/Sky/settings/keys/new",
-				failure.ssh.address.keyPage());
+		assertEquals("git@github.com:Anna/Sky", failure.ssh.address.url());
+		FakeKeyStore.KEYS.put(PhoneKey.ALIAS, kept);
 		assertEquals(https, Repo.remote(sky));
 
 		// Nothing is written for a key no host has taken; and one's own
@@ -366,17 +488,17 @@ public class SshTest {
 	}
 
 	@Test
-	public void aKeyThatMayOnlyReadIsToldFromOneNobodyKnows()
+	public void anAccountThatMayOnlyReadIsToldFromAKeyNobodyKnows()
 			throws Exception {
 		File sky = known("sky.git", "sky");
 		change(sky, "b.frag", "star");
 		server.refusal = SshGitServer.READ_ONLY;
-		notPushed(Repo.Problem.KEY_READ_ONLY, sky);
+		assertEquals("Permission to anna/sky.git denied to bob.",
+				notPushed(Repo.Problem.OTHER, sky).getMessage());
 		server.allowed.clear();
 		notPushed(Repo.Problem.KEY_UNKNOWN, sky);
 		Repo.delete(new File(served, "sky.git"));
-		server.allow(PhoneKey.of(Address.of(server.url("sky.git"))
-				.repository()));
+		server.allow(PhoneKey.of());
 		notPushed(Repo.Problem.NO_REPOSITORY, sky);
 	}
 
@@ -407,7 +529,8 @@ public class SshTest {
 				throw new AssertionError(e);
 			}
 		};
-		assertEquals(SshGitServer.READ_ONLY, "ERROR: " + ssh.refusal(30));
+		assertEquals(SshGitServer.READ_ONLY, "ERROR: " + ssh.refusal(
+				"git-receive-pack", 30));
 	}
 
 	// JSch names a thread before it starts it, which takes its monitor.
@@ -618,7 +741,7 @@ public class SshTest {
 		} catch (Repo.Failure e) {
 			assertEquals(e.getMessage(), problem, e.problem);
 			assertEquals(e.getMessage(), e.ssh != null,
-					problem.name().matches("KEY_.*|NO_REPOSITORY"));
+					problem.name().matches("KEY_.*"));
 			return e;
 		}
 		throw new AssertionError("no failure");
@@ -664,7 +787,7 @@ public class SshTest {
 		} catch (Repo.Failure e) {
 			assertEquals(e.getMessage(), problem, e.problem);
 			assertEquals(e.getMessage(), e.ssh != null,
-					problem.name().matches("(KEY|HOST)_.*|NO_REPOSITORY"));
+					problem.name().matches("(KEY|HOST)_.*"));
 			return e;
 		} finally {
 			Repo.discard(into);

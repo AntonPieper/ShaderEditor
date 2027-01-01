@@ -219,8 +219,7 @@ final class AccessScreen {
 							ssh.hosts.fingerprint()));
 			default -> builder
 					.setTitle(R.string.git_key_title)
-					.setView(keyPage(ssh, forge, ask.failure.problem,
-							ask.go == R.string.git_push))
+					.setView(keyPage(ssh, forge, ask.failure.problem))
 					.setPositiveButton(ask.go, (d, which) -> answer(
 							on -> ask.then.go(on, null, false)));
 		}
@@ -238,47 +237,39 @@ final class AccessScreen {
 		}
 	}
 
-	private View keyPage(Ssh ssh, String forge, Repo.Problem at,
-			boolean push) {
+	private View keyPage(Ssh ssh, String forge, Repo.Problem at) {
 		View view = LayoutInflater.from(git.activity).inflate(
 				R.layout.dialog_git_key, null);
 		TextView problem = view.findViewById(R.id.git_key_problem);
-		problem.setText(git.activity.getString(switch (at) {
-			case NO_REPOSITORY -> R.string.git_no_repository_key;
-			case KEY_READ_ONLY -> R.string.git_key_read_only;
-			default -> R.string.git_key_unknown;
-		}, forge));
+		problem.setText(git.activity.getString(
+				R.string.git_key_unknown, forge));
 		problem.setVisibility(at != Repo.Problem.KEY_NEW
 				? View.VISIBLE : View.GONE);
+		String page = ssh.address.keyPage();
 		TextView how = view.findViewById(R.id.git_key_how);
-		how.setText(git.activity.getString(R.string.git_key_add,
-				ssh.address.folder(), forge) +
-				" " + git.activity.getString(at == Repo.Problem.KEY_READ_ONLY
-				? R.string.git_key_write_again
-				: push ? R.string.git_key_write_push
-				: ssh.address.gitHub() ? R.string.git_key_write_now
-				: R.string.git_key_write));
+		how.setText(git.activity.getString(page != null
+				? R.string.git_key_add : R.string.git_key_add_server, forge));
 		TextView key = view.findViewById(R.id.git_key);
 		key.setText(ssh.key.line());
 		// Nobody wants to hear all of it.
 		key.setContentDescription(git.activity.getString(
-				R.string.git_key_spoken, ssh.address.folder()));
+				R.string.git_key_spoken));
 		Button copy = view.findViewById(R.id.git_key_copy);
 		copy.setOnClickListener(v -> {
 			ClipboardManager clipboard = (ClipboardManager) git.activity
 					.getSystemService(Context.CLIPBOARD_SERVICE);
 			clipboard.setPrimaryClip(ClipData.newPlainText(
-					ssh.address.folder(), ssh.key.line()));
+					git.activity.getString(R.string.git_key_title),
+					ssh.key.line()));
 			copy.setText(R.string.git_key_copied);
 		});
 		Button open = view.findViewById(R.id.git_key_open);
+		open.setVisibility(page != null ? View.VISIBLE : View.GONE);
 		open.setText(git.activity.getString(R.string.git_key_open, forge));
 		open.setOnClickListener(v -> {
 			try {
 				git.activity.startActivity(new Intent(Intent.ACTION_VIEW,
-						Uri.parse(at == Repo.Problem.KEY_READ_ONLY
-								? ssh.address.keysPage()
-								: ssh.address.keyPage())));
+						Uri.parse(page)));
 			} catch (ActivityNotFoundException e) {
 				open.setText(R.string.about_no_browser);
 			}
