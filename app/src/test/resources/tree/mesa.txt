@@ -3,7 +3,7 @@ case examples/3D/Planet/main.frag#0 81b62e890577fa00 4ef41a32d36fac72 agrees
 rename agrees
 case examples/3D/Planet/main.frag#1 d2047be7dfc347e3 49f58246c98786e6 agrees
 rename agrees
-case examples/3D/Planet/main.frag#2 dfe529458febca31 511e71b0ed8490dc agrees
+case examples/3D/Planet/main.frag#2 d3dfc5fb910c14c0 6bcae10c8ba64c5c agrees
 rename agrees
 case examples/3D/Shadow_box/main.frag#0 95d99a88d6646e0e 22aebd4ed6e0165a agrees
 rename agrees
@@ -41,7 +41,7 @@ case examples/Simulations/Electric_Fade/main.frag#0 0f76c103f9e91b69 c2ba87fdbec
 rename agrees
 case examples/Simulations/Game_of_Life/main.frag#0 5092435d4f0dbf2e f205492e837dc782 agrees
 rename agrees
-case examples/Simulations/Game_of_Life/main.frag#1 185ab475d46c5bcb e0ca43b3f6298660 agrees
+case examples/Simulations/Game_of_Life/main.frag#1 56b72dc9943cf482 0313a269903e3324 agrees
 rename agrees
 case examples/Simulations/Game_of_Life/main.frag#2 8035374a81f47d62 73b5b2b7b322b173 agrees
 rename agrees
@@ -51,7 +51,7 @@ case examples/Simulations/Sand/main.frag#1 06f0b70ebc6bb8f9 ca91d74660d94bce agr
 rename agrees
 case examples/Simulations/Sand/main.frag#2 c694b98b5f271e8b 622e388817a9737e agrees
 rename agrees
-case examples/Simulations/Shoal/main.frag#0 56def27bd702c4a2 231ec14cc0c00255 agrees
+case examples/Simulations/Shoal/main.frag#0 c63eb12b1c73f368 4de4bd244a155f7a agrees
 rename agrees
 case examples/Simulations/Shoal/main.frag#1 a982e7ff080ec43a edaecaec1ea537a7 agrees
 rename agrees
@@ -65,7 +65,7 @@ case examples/Simulations/Shoal/main.frag#2.vert e3cfed20202eccce 294dfcb5047c8d
 rename agrees
 case examples/Touch_&_tilt/Back_camera/main.frag#0 1249a759ab068b07 42e238b3263a72f2 agrees
 rename agrees
-case examples/Touch_&_tilt/Battery/main.frag#0 621355b9ef9b3b14 a4d38a008bf2d8d8 agrees
+case examples/Touch_&_tilt/Battery/main.frag#0 8dffbac5990edaa8 b35eb2fbb5358725 agrees
 rename agrees
 case examples/Touch_&_tilt/Bloom/main.frag#0 3c644d6b037a15be 6ffa53a64f4c21e8 agrees
 rename agrees
@@ -81,19 +81,19 @@ case examples/Touch_&_tilt/Compass/main.frag#1 987865ef2db3edec d11bdad05c9597a1
 rename agrees
 case examples/Touch_&_tilt/Harp/main.frag#0 30af09a92ec3520f dbc3a0b9a0f3e0ef agrees
 rename agrees
-case examples/Touch_&_tilt/Harp/main.frag#1 aa625065e3428c68 508a64027f35b50b agrees
+case examples/Touch_&_tilt/Harp/main.frag#1 dd40e5ddbe5e9298 57428a1119a6ddb6 agrees
 rename agrees
 case examples/Touch_&_tilt/Harp/main.frag#2 eaebb1542cb048fb 3cdc4ff953cd373e agrees
 rename agrees
 case examples/Touch_&_tilt/Meters/main.frag#0 244f83c207adc88c ca94957f72a96eb4 agrees
 rename agrees
-case examples/Touch_&_tilt/Mirror/main.frag#0 59da7bf2c62faf4c 5b158cbfdb50dd9d agrees
+case examples/Touch_&_tilt/Mirror/main.frag#0 cf110885dac9e3ab 8a765add908ba159 agrees
 rename agrees
 case examples/Touch_&_tilt/Notifications/main.frag#0 6ba97ca58a71b398 15c74ed4ddd8c013 agrees
 rename agrees
 case examples/Touch_&_tilt/Sound/main.frag#0 d5183932ab8d7753 6e39ef9186baa7a5 agrees
 rename agrees
-case examples/Touch_&_tilt/Spectrogram/main.frag#0 254709e16a6ab5e0 f02547a69f21d7d7 agrees
+case examples/Touch_&_tilt/Spectrogram/main.frag#0 ab1886b37c90848c 63d97d0f4d3e9a3a agrees
 rename agrees
 case examples/Touch_&_tilt/Spectrogram/main.frag#1 aa42dbd0d71e55d4 3184746cf9193c71 agrees
 rename agrees
@@ -107,7 +107,7 @@ case examples/Touch_&_tilt/Spectrogram/main.frag#5 5ba323b9ba943d19 f5d9c965dca0
 rename agrees
 case examples/Touch_&_tilt/Tilt/main.frag#0 1dd4a0b058683a75 c5bec0e4e21fb29b agrees
 rename agrees
-case examples/Touch_&_tilt/Tilt/main.frag#1 d0a17b599eb8eff7 fad9c51737a2ceae agrees
+case examples/Touch_&_tilt/Tilt/main.frag#1 52270ea1480ff0ea 96d4fc15ffdc893e agrees
 rename agrees
 case examples/Touch_&_tilt/Trails/main.frag#0 4867a02bb1fad194 7679b039814affb3 agrees
 rename agrees
@@ -125,13 +125,13 @@ case examples/Touch_&_tilt/Zen_garden/main.frag#0 d50f3e902f9b802e 542ac6dc02a0a
 rename agrees
 case examples/Touch_&_tilt/Zen_garden/main.frag#1 14c918a2b7624773 216213397dc3c566 agrees
 rename agrees
-case examples/Touch_&_tilt/Zen_garden/main.frag#2 08ca9127b5efae5e 57a4d47fc1cfe745 agrees
+case examples/Touch_&_tilt/Zen_garden/main.frag#2 5f3649def5756d5f 34c7480e5b5ecd7e agrees
 rename agrees
 case examples/Touch_&_tilt/Zen_garden/main.frag#3 ef6007076af7da52 d6a508a3075b7382 agrees
 rename agrees
 case examples/Wallpapers/Contours/main.frag#0 bd9c68a5c3f85e69 def7342a9689e649 agrees
 rename agrees
-case examples/Wallpapers/Horizon/main.frag#0 eee41c080df1b8c4 662d4d62aa5c7faa agrees
+case examples/Wallpapers/Horizon/main.frag#0 44d943ed11618b6c 31b15af2cbd0a425 agrees
 rename agrees
 case examples/Wallpapers/Ink/main.frag#0 a1d94d8a3a5435fc 714851339b387ea4 agrees
 rename agrees
@@ -159,7 +159,7 @@ case raw/first_steps.glsl#0 60433ede587cc9f7 0ed0957bd7e24bb0 agrees
 rename agrees
 case raw/new_shader.glsl#0 4a6ad421ac385937 7f3e90091478e0ca agrees
 rename agrees
-case raw/sample_battery.glsl#0 3d24f00da7fb520a d135be12f95374dc agrees
+case raw/sample_battery.glsl#0 a27c239d7639642b 424ad26e9d68e8c6 agrees
 rename agrees
 case raw/sample_camera_back.glsl#0 21090adc61afbeb8 7807b26fe45010d9 agrees
 rename agrees
@@ -173,13 +173,13 @@ case raw/sample_game_of_life.glsl#0 41650f9412277980 200dc5b584693b1f agrees
 rename agrees
 case raw/sample_gles_300.glsl#0 8dee43f60054271f f4a425ae4c520b02 agrees
 rename agrees
-case raw/sample_horizon.glsl#0 39a4d53035477e5c 381a61c8f56967d9 agrees
+case raw/sample_horizon.glsl#0 dfdd4c3adc8926c5 92fd32ef62402bfc agrees
 rename agrees
 case raw/sample_loop.glsl#0 0f213a4c265db4e1 55933909762dfafc agrees
 rename agrees
 case raw/sample_meters.glsl#0 1ea4aff768959d0d 4657a02c774fac57 agrees
 rename agrees
-case raw/sample_mirror.glsl#0 636bb2e70b29b249 1ad1243466ee7eb3 agrees
+case raw/sample_mirror.glsl#0 b949c5624bbba868 ace8d7cca3e9a94a agrees
 rename agrees
 case raw/sample_notifications.glsl#0 e1906a259bc0806e 33adc6d0443d1597 agrees
 rename agrees
@@ -193,9 +193,9 @@ case raw/sample_swirl.glsl#0 8debb0578f98777d 8415669406171f8b agrees
 rename agrees
 case raw/sample_texture.glsl#0 163ba27b8a736e56 47f0175ae2ebba8f agrees
 rename agrees
-case raw/sample_tilt.glsl#0 2845ea82f8e8c709 ca0d328fbdaea384 agrees
+case raw/sample_tilt.glsl#0 9275b1a4ea532190 bdf054fa703f9824 agrees
 rename agrees
-case raw/sample_touch.glsl#0 a9d341e3e50333f2 5ed93a7abf41e369 agrees
+case raw/sample_touch.glsl#0 20090147a6c009fa a8b19998f5b61f11 agrees
 rename agrees
 case raw/sample_trails.glsl#0 787da4ed89ce16ef 0b2e9f0a5dcd4737 agrees
 rename agrees
