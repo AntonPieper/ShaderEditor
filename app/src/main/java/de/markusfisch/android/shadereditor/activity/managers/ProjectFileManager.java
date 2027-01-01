@@ -275,6 +275,8 @@ public final class ProjectFileManager {
 	// Of what runs, as built; null while nothing does.
 	@Nullable
 	private ProjectHolds.Picture picture;
+	// What the project in the editor tells: by it leave() knows its own.
+	private final Runnable changes = this::changed;
 	// Once the file asked for last is shown, or 0; the column, or -1.
 	private int line;
 	private int column;
@@ -734,8 +736,7 @@ public final class ProjectFileManager {
 		project.remember();
 		noteOpen();
 		heard = last(project.events(0));
-		project.setListener(ContextCompat.getMainExecutor(activity),
-				this::changed);
+		project.setListener(ContextCompat.getMainExecutor(activity), changes);
 		project.setBeforeReading(() -> endTuning(true));
 		project.setPaused(() -> {
 			// A save would end the tuning, whose end saves.
@@ -1222,9 +1223,13 @@ public final class ProjectFileManager {
 		}
 		++adjustAsked;
 		OpenProject project = left.getProject();
-		project.setListener(null, null);
-		project.setBeforeReading(null);
-		project.setPaused(null);
+		// The next screen may show a file of it before this one is destroyed:
+		// then they are that one's, which saves by them.
+		if (project.tells(changes)) {
+			project.setListener(null, null);
+			project.setBeforeReading(null);
+			project.setPaused(null);
+		}
 		holds.release(project);
 		noteOpen();
 		showOutside();

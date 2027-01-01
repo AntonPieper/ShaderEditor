@@ -7,7 +7,9 @@ import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -82,6 +84,8 @@ final class FolderInputs {
 	private Set<ProjectPath> already = Set.of();
 	private ShaderInputs inputs;
 	private OpenProject project;
+	// What was handed out, each to be closed: the screen below may go first.
+	private final List<OpenProject> held = new ArrayList<>();
 
 	/** Whether intent is of a file of a folder: then there is a walk. */
 	static boolean of(@NonNull Intent intent) {
@@ -113,9 +117,7 @@ final class FolderInputs {
 	 */
 	void open(@Nullable Choose choose, @NonNull Listener listener) {
 		ExecutorService walk = this.walk;
-		// The screen below has it open, and closes it.
-		projects.look(key, opened -> {
-			OpenProject found = opened.project();
+		look(found -> {
 			if (found != null && !walk.isShutdown()) {
 				found.load(file, ProjectStore.UNKNOWN, problem -> {
 					if (!walk.isShutdown()) {
@@ -131,8 +133,7 @@ final class FolderInputs {
 	/** Tell done of the shader that runs, if the folder has one. */
 	void running(@NonNull Running done) {
 		ExecutorService walk = this.walk;
-		projects.look(key, opened -> {
-			OpenProject found = opened.project();
+		look(found -> {
 			ProjectPath running = found != null ? found.running() : null;
 			if (running == null || walk.isShutdown()) {
 				return;
@@ -145,6 +146,28 @@ final class FolderInputs {
 				}
 			});
 		});
+	}
+
+	// then gets the project, open until close(), or null.
+	private void look(@NonNull Consumer<OpenProject> then) {
+		projects.look(key, opened -> {
+			OpenProject found = opened.project();
+			if (found != null) {
+				found.hold();
+				held.add(found);
+			}
+			then.accept(found);
+			if (walk.isShutdown()) {
+				letGo();
+			}
+		});
+	}
+
+	private void letGo() {
+		for (OpenProject one : held) {
+			one.close();
+		}
+		held.clear();
 	}
 
 	private void list(@NonNull OpenProject project,
@@ -258,5 +281,6 @@ final class FolderInputs {
 	void close() {
 		walk.shutdownNow();
 		reader.shutdownNow();
+		letGo();
 	}
 }

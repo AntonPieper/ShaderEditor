@@ -25,7 +25,8 @@ import de.markusfisch.android.shadereditor.project.Projects;
 /**
  * The projects a screen has open, which the editor and the drawer share:
  * one is closed once neither holds it anymore, so looking into another
- * folder does not close the project of the file in the editor. Whoever
+ * folder does not close the project of the file in the editor; nor does a
+ * screen that ended close that of the next one, see OpenProject.hold. Whoever
  * holds one lets it go, also after the screen or its model is gone: a move
  * still changes the lines that name the file. Each screen has its own,
  * over what its model shares. Main thread only.
@@ -282,6 +283,7 @@ public final class ProjectHolds {
 				held.heard = event.number();
 			}
 			shared.held.put(project, held);
+			project.hold();
 		}
 		++held.count;
 	}

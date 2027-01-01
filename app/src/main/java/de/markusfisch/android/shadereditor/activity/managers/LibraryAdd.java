@@ -430,9 +430,12 @@ public final class LibraryAdd {
 				failed(opened.problem());
 				return;
 			}
+			// The screen before may let it go meanwhile.
+			project.hold();
 			project.refresh(reread -> {
 				if (destroyed) {
 					added(path);
+					project.close();
 				} else if (place != null) {
 					project.takeCopy(place.runs(), path, place.selection(),
 							place.state(), () -> {
@@ -442,9 +445,11 @@ public final class LibraryAdd {
 									listener.onCopied(key, path, place.moment(),
 											place.copied());
 								}
+								project.close();
 							});
 				} else {
 					listener.onAdded(key, path);
+					project.close();
 				}
 			});
 		});

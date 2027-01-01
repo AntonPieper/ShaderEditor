@@ -63,6 +63,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Copies;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -748,6 +749,10 @@ public class ZipUpdatingTest {
 				screen.get(), "screen"), "files");
 	}
 
+	private ProjectHolds holds() {
+		return ReflectionHelpers.getField(pictures(), "holds");
+	}
+
 	private void type2(String what) {
 		Document document = open().getProject().document(open().getPath());
 		int end = document.text().length();
@@ -836,6 +841,30 @@ public class ZipUpdatingTest {
 		awaitDecided();
 		update();
 		assertEquals(NEWER, text("main.frag"));
+	}
+
+	// What the screen before still read for its picture, say, is done only
+	// once the next one has the library: that stays open.
+	@Test
+	public void whatTheScreenBeforeLetsGoLateStaysOpen() throws IOException {
+		shareConflict();
+		decide();
+		press(R.id.merge_bar_theirs);
+		ProjectHolds before = holds();
+		OpenProject library = open().getProject();
+		before.hold(library);
+		Bundle state = new Bundle();
+		screen.pause().stop().saveInstanceState(state);
+		screen.destroy();
+		screen = screens.build(MainActivity.class).setup(state);
+		until("the next screen has it", () ->
+				holds().held(library.id()) == library);
+		before.release(library);
+		assertFalse(library.closed());
+		until("the bar", () -> bar() && "On to the update".equals(
+				said(R.id.merge_bar_next)));
+		press(R.id.merge_bar_next);
+		awaitDecided();
 	}
 
 	// Without the ZIP there is nothing to update with.
