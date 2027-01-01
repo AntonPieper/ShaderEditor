@@ -37,6 +37,8 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.Copies;
+import de.markusfisch.android.shadereditor.project.OwnNumbers;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
@@ -97,6 +99,23 @@ public class WallpaperScreensTest {
 		undo();
 		assertCopies(POND, null);
 		assertTrue(offered());
+	}
+
+	// Home runs a copy that is no file of the library, as of an example.
+	@Test
+	public void whatStaysAtHomeIsNamedWhenTheLibraryHasNoSuchFile() {
+		atHome(POND);
+		String[] said = {"unsaid"};
+		projects.setWallpaper(Copies.On.HOME, projects.library().prepareSaved(
+						ProjectPath.of(POND), UniformTable.builtins()),
+				ProjectPath.of(POND), 1f, 0, null, "Examples",
+				(files, entry) -> OwnNumbers.NONE, null,
+				problem -> said[0] = problem == null ? null : "failed");
+		world.until(() -> said[0] == null);
+		world.comeBack();
+		world.open(SEA);
+		use();
+		assertEquals(keeps(R.string.on_lock_screen), message());
 	}
 
 	@Test

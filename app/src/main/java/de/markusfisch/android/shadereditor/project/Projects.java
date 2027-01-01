@@ -1690,10 +1690,11 @@ public final class Projects {
 
 	// Off the main thread. id: of the wallpaper's shader in the database.
 	public Copies copies(long id) {
-		ProjectPath home = library().wallpaperFile(wallpaper().current(), id);
+		WallpaperSnapshots.Snapshot atHome = wallpaper().current();
+		ProjectPath home = library().wallpaperFile(atHome, id);
 		WallpaperSnapshots.Snapshot lock = lockScreen().current();
 		return new Copies(home, lock == null ? home
-				: library().wallpaperFile(lock, id), lock != null);
+				: library().wallpaperFile(lock, id), lock != null, atHome);
 	}
 
 	private interface Install {
