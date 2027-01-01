@@ -1790,7 +1790,8 @@ public class NavigationDrawer implements ShaderList {
 									return;
 								}
 								sheet.setImage(large.bitmap(),
-										imageSheets.info(large));
+										imageSheets.info(large),
+										large.format(), large.whole());
 							})::cancel));
 		}
 	}

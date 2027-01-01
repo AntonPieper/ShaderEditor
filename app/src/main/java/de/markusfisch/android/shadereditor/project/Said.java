@@ -697,7 +697,8 @@ public record Said(Kind kind, List<Object> values) {
 				"apps that play or record, and try again"),
 		DECODE_NO_MEMORY("Cannot decode %1$s, it does not fit into memory"),
 		DECODE_FAILED_SAYS("Cannot decode %1$s: %2$s"),
-		NOT_AN_IMAGE("Cannot decode %1$s, it is not a PNG or JPEG image"),
+		NOT_AN_IMAGE("Cannot decode %1$s, it is not a PNG, JPEG or OpenEXR " +
+				"image"),
 		EXR_BROKEN("%1$s is not a whole OpenEXR file: it is cut off or " +
 				"damaged"),
 		// The kind in OpenEXR's own word, such as tiled or PIZ.

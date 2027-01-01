@@ -103,6 +103,21 @@ public class AddTextureTest extends DrawerOnScreen {
 		assertTrue(new File(library, "textures/noise.png").isFile());
 	}
 
+	// Too large for a picture in the list, so its first bytes are asked.
+	@Test
+	public void aLargeFileOfWholeNumbersIsDeclaredSo() throws Exception {
+		start();
+		byte[] some = de.markusfisch.android.shadereditor.opengl.ExrFileTest
+				.library().get("zip-uint-R");
+		File file = new File(library, "ids.exr");
+		java.nio.file.Files.write(file.toPath(),
+				java.util.Arrays.copyOf(some, (16 << 20) + 1));
+		show("Meins.frag", SHADER);
+		add(2, "ids.exr");
+		assertReads("ids.exr");
+		assertTrue(text(), text().contains("uniform highp usampler2D ids;"));
+	}
+
 	@Test
 	public void textNotYetSaved() throws Exception {
 		open("Meins.frag", SHADER);
@@ -487,6 +502,8 @@ public class AddTextureTest extends DrawerOnScreen {
 			return false;
 		});
 		list[0].performItemClick(null, at[0], 0);
+		// One of the folder is asked for its first bytes.
+		Screens.until("the answer", () -> page.get().isFinishing());
 		this.request = request;
 		answer(page);
 		work();

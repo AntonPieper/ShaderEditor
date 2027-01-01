@@ -2020,7 +2020,7 @@
 	<string name="said_song_not_smaller">Не вдалося зменшити пісню; закрийте інші програми, які відтворюють або записують звук, і повторіть спробу</string>
 	<string name="said_decode_no_memory">Не вдається декодувати %1$s: не вміщається в пам’ять</string>
 	<string name="said_decode_failed_says">Не вдається декодувати %1$s: %2$s</string>
-	<string name="said_not_an_image">Не вдається декодувати %1$s: це не PNG і не JPEG</string>
+	<string name="said_not_an_image">Не вдається декодувати %1$s: це не PNG, не JPEG і не OpenEXR</string>
 	<string name="said_exr_broken">%1$s не цілий файл OpenEXR: його обрізано або пошкоджено</string>
 	<string name="said_exr_kind">%1$s: такий вид файлу OpenEXR не читається (%2$s); збережіть його однією частиною за рядками (scan lines), зі стисненням ZIP або без стиснення</string>
 	<string name="said_exr_channels">Канали в %1$s: %2$s; збережіть R, RG, RGB, RGBA або один канал, усі одного типу й повного розміру</string>

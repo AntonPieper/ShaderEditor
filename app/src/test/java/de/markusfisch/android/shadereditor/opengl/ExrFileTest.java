@@ -265,7 +265,7 @@ public class ExrFileTest {
 				() -> ExrFile.of(file).texels()).said("a.exr").toString();
 	}
 
-	static Map<String, byte[]> library() throws IOException {
+	public static Map<String, byte[]> library() throws IOException {
 		var files = new TreeMap<String, byte[]>();
 		try (var zip = new ZipInputStream(ExrFileTest.class.getClassLoader()
 				.getResourceAsStream("exr/library.zip"))) {

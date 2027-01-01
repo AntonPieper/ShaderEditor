@@ -146,6 +146,33 @@ public class PhotoTest {
 		}
 	}
 
+	@Test
+	public void anOpenExrFileIsTakenAsItIs() throws Exception {
+		var library = de.markusfisch.android.shadereditor.opengl.ExrFileTest
+				.library();
+		for (String name : List.of("zip-half-RGB", "none-uint-R")) {
+			byte[] file = library.get(name);
+			try (Photo photo = open("My Lut.EXR", file)) {
+				assertEquals(name.contains("uint"), photo.exact.whole);
+				// Whatever is wished, and however small the GPU.
+				Photo.Plan plan = photo.plan(new Photo.Wish(90, new RectF(0, 0,
+						.5f, .5f), false, 8), 16);
+				assertEquals(new Photo.Plan(1, new Rect(0, 0, 21, 37), false,
+						21, 37, false, true), plan);
+				assertEquals(21, photo.preview(plan, cancel).getWidth());
+				ProjectPath path = add(photo, plan);
+				assertTrue(path.toString(), path.toString().endsWith(".exr"));
+				assertArrayEquals(file, ((ProjectFiles.Content) store()
+						.read(path)).bytes());
+			}
+		}
+		var said = assertThrows(IOException.class,
+				() -> open("a.exr", library.get("no-PIZ")));
+		assertTrue(StoreProblem.said(said).toString(), StoreProblem.said(said)
+				.toString().startsWith("a.exr is an OpenEXR file of a kind " +
+						"that is not read (PIZ)"));
+	}
+
 	private static byte[] join(byte[]... parts) {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		for (byte[] part : parts) {
