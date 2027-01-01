@@ -1,0 +1,420 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.graphics.SurfaceTexture;
+import android.os.Looper;
+import android.view.SurfaceHolder;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.annotation.RealObject;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import javax.microedition.khronos.egl.EGL10;
+import javax.microedition.khronos.egl.EGL11;
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.egl.EGLDisplay;
+import javax.microedition.khronos.egl.EGLSurface;
+import javax.microedition.khronos.opengles.GL;
+import javax.microedition.khronos.opengles.GL10;
+
+import de.markusfisch.android.shadereditor.widget.ShaderView;
+
+// ShaderView.warmUp() on GLSurfaceView's own GL thread, over a fake EGL.
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35}, application = Application.class,
+		shadows = {WarmUpThreadsTest.FakeEgl.class,
+				WarmUpThreadsTest.Driver.class,
+				WarmUpThreadsTest.Pauses.class})
+public class WarmUpThreadsTest {
+	// Only what never comes takes this long.
+	private static final long SECONDS = 60;
+
+	// Robolectric's own leaves onPause() and onResume() empty.
+	@Implements(android.opengl.GLSurfaceView.class)
+	public static class Pauses extends
+			org.robolectric.shadows.ShadowSurfaceView {
+	}
+
+	// Android 6 asks GL for the renderer, and Android how many contexts there
+	// may be.
+	@Implements(className = "android.opengl.GLSurfaceView$GLThreadManager",
+			isInAndroidSdk = false)
+	public static class Driver {
+		@RealObject
+		private Object real;
+
+		@Implementation(maxSdk = 23)
+		protected void checkGLDriver(GL10 gl) {
+		}
+
+		// As every phone says.
+		@Implementation(maxSdk = 23)
+		protected void checkGLESVersion() {
+			ReflectionHelpers.setField(real, "mMultipleGLESContextsAllowed",
+					true);
+		}
+	}
+
+	// All of GLSurfaceView but where it asks Android for EGL.
+	@Implements(className = "android.opengl.GLSurfaceView$EglHelper",
+			isInAndroidSdk = false)
+	public static class FakeEgl {
+		static EGL10 egl;
+		static EGLDisplay display;
+		static EGLConfig config;
+		static ShaderView view;
+		@RealObject
+		private Object real;
+
+		@Implementation
+		protected void start() {
+			ReflectionHelpers.setField(real, "mEgl", egl);
+			ReflectionHelpers.setField(real, "mEglDisplay", display);
+			ReflectionHelpers.setField(real, "mEglConfig", config);
+			ReflectionHelpers.setField(real, "mEglSurface", null);
+			ReflectionHelpers.setField(view, "contextVersion", 3);
+		}
+
+		@Implementation
+		protected GL createGL() {
+			return null;
+		}
+	}
+
+	private static final class Display extends EGLDisplay {
+	}
+
+	private static final class Conf extends EGLConfig {
+	}
+
+	private static final class Surf extends EGLSurface {
+		boolean unseen;
+	}
+
+	private final Display display = made(Display.class);
+	private final Conf config = made(Conf.class);
+	private final AtomicInteger swapsUnseen = new AtomicInteger();
+	private final AtomicInteger swapsSeen = new AtomicInteger();
+	private final AtomicInteger surfaces = new AtomicInteger();
+	private volatile int unseenError = EGL10.EGL_SUCCESS;
+	private volatile int error = EGL10.EGL_SUCCESS;
+	private volatile boolean refuseUnseen;
+
+	// The process's own. It may be older than the shadows here, and hold the
+	// GL thread of a test before, so each test gets another.
+	private Object manager;
+
+	private final Gpu gpu = new Gpu();
+	private ShaderView view;
+	private ShaderEngine engine;
+	private SurfaceHolder holder;
+
+	// Compiling waits for the latch, if any.
+	private static final class Gpu extends FakeGlDevice {
+		volatile CountDownLatch compiling;
+		final CountDownLatch entered = new CountDownLatch(1);
+		volatile boolean asked;
+		volatile boolean ready = true;
+
+		@Override
+		GlProgramBuildResult finishProgram(@androidx.annotation.NonNull
+				Started started) {
+			var wait = compiling;
+			if (wait != null) {
+				entered.countDown();
+				try {
+					wait.await();
+				} catch (InterruptedException e) {
+					throw new AssertionError(e);
+				}
+			}
+			beingMade.remove(started);
+			return super.finishProgram(started);
+		}
+
+		@Override
+		boolean isMade(@androidx.annotation.NonNull Started started) {
+			asked = true;
+			return ready;
+		}
+	}
+
+	@Before
+	public void start() throws ClassNotFoundException {
+		manager = ReflectionHelpers.getStaticField(
+				android.opengl.GLSurfaceView.class, "sGLThreadManager");
+		manager(ReflectionHelpers.callConstructor(Class.forName(
+				"android.opengl.GLSurfaceView$GLThreadManager")));
+		FakeEgl.egl = (EGL10) Proxy.newProxyInstance(
+				EGL10.class.getClassLoader(), new Class<?>[]{EGL11.class},
+				(proxy, method, args) -> egl(method, args));
+		view();
+	}
+
+	private Object egl(java.lang.reflect.Method method, Object[] args) {
+		return switch (method.getName()) {
+			case "eglGetDisplay" -> display;
+			case "eglCreateWindowSurface" -> {
+				var surface = made(Surf.class);
+				surface.unseen = args[2] instanceof SurfaceTexture;
+				if (surface.unseen && refuseUnseen) {
+					error = EGL10.EGL_BAD_ALLOC;
+					yield null;
+				}
+				surfaces.incrementAndGet();
+				yield surface;
+			}
+			case "eglDestroySurface" -> {
+				surfaces.decrementAndGet();
+				yield true;
+			}
+			case "eglSwapBuffers" -> {
+				boolean unseen = ((Surf) args[1]).unseen;
+				(unseen ? swapsUnseen : swapsSeen).incrementAndGet();
+				error = unseen ? unseenError : EGL10.EGL_SUCCESS;
+				yield error == EGL10.EGL_SUCCESS;
+			}
+			case "eglGetError" -> error;
+			default -> method.getReturnType() == boolean.class
+					? (Object) true : null;
+		};
+	}
+
+	private void view() {
+		view = new ShaderView(RuntimeEnvironment.getApplication());
+		FakeEgl.view = view;
+		FakeEgl.display = display;
+		FakeEgl.config = config;
+		holder = view.getHolder();
+		engine(Builder.IN_PLACE);
+		view.onPause();
+	}
+
+	private void engine(Builder builder) {
+		engine = new ShaderEngine(ReflectionHelpers.getField(view, "host"),
+				gpu, builder);
+		ReflectionHelpers.setField(view, "engine", engine);
+		ReflectionHelpers.callInstanceMethod(ShaderView.class, view,
+				"connect");
+	}
+
+	@After
+	public void end() {
+		if (gpu.compiling != null) {
+			gpu.compiling.countDown();
+		}
+		gpu.ready = true;
+		ReflectionHelpers.callInstanceMethod(ReflectionHelpers.getField(view,
+				"mGLThread"), "requestExitAndWait");
+		manager(manager);
+	}
+
+	private static void manager(Object manager) {
+		ReflectionHelpers.setStaticField(android.opengl.GLSurfaceView.class,
+				"sGLThreadManager", manager);
+	}
+
+	private void surface() {
+		view.surfaceCreated(holder);
+		view.surfaceChanged(holder, 1, 8, 4);
+	}
+
+	private void set(String text) {
+		view.setPlan(prepare("main.frag", lines(
+				"uniform float time; // " + text,
+				"void main() { gl_FragColor = vec4(time); }")), 1f);
+	}
+
+	@Test
+	public void itEndsByItselfAndTheUnlockDraws() {
+		surface();
+		set("");
+		view.warmUp();
+		ended();
+		assertEquals(0, surfaces.get());
+		assertEquals(0, gpu.draws.size());
+		int programs = gpu.programs.size();
+		assertTrue(programs > 0);
+		view.onResume();
+		draws();
+		assertEquals(programs, gpu.programs.size());
+	}
+
+	// The unseen surface fails once; the seen one is fine.
+	@Test
+	public void afterABadUnseenSurfaceTheUnlockDraws() {
+		unseenError = EGL10.EGL_BAD_ALLOC;
+		surface();
+		set("");
+		view.warmUp();
+		until("swapped", () -> swapsUnseen.get() > 0);
+		view.onResume();
+		draws();
+	}
+
+	@Test
+	public void afterARefusedUnseenSurfaceTheUnlockDraws() {
+		refuseUnseen = true;
+		surface();
+		set("");
+		view.warmUp();
+		until("refused", () -> error == EGL10.EGL_BAD_ALLOC);
+		view.onResume();
+		draws();
+	}
+
+	@Test
+	public void aLostContextInTheMidstOfItDraws() {
+		unseenError = EGL11.EGL_CONTEXT_LOST;
+		surface();
+		set("");
+		view.warmUp();
+		until("swapped", () -> swapsUnseen.get() > 0);
+		view.onResume();
+		draws();
+	}
+
+	@Test
+	public void theSurfaceGoesAndComesInTheMidstOfIt() {
+		surface();
+		// Nothing is set yet: it waits.
+		view.warmUp();
+		until("swapped", () -> swapsUnseen.get() > 0);
+		view.surfaceDestroyed(holder);
+		assertEquals(0, surfaces.get());
+		surface();
+		set("");
+		ended();
+		assertEquals(0, surfaces.get());
+		view.onResume();
+		draws();
+	}
+
+	// Where no second context compiles, the main thread waits for the program
+	// the GL thread is at.
+	@Test
+	public void anUnlockWhileTheGlThreadCompilesDraws() throws Exception {
+		engine(Builder.BETWEEN_FRAMES);
+		gpu.compiling = new CountDownLatch(1);
+		surface();
+		set("");
+		view.warmUp();
+		assertTrue(gpu.entered.await(SECONDS, TimeUnit.SECONDS));
+		var resumed = new CountDownLatch(1);
+		var main = new Thread(() -> {
+			ReflectionHelpers.callInstanceMethod(ShaderView.class, view,
+					"endWarmUp");
+			resumed.countDown();
+		});
+		main.start();
+		gpu.compiling.countDown();
+		assertTrue(resumed.await(SECONDS, TimeUnit.SECONDS));
+		view.onResume();
+		draws();
+	}
+
+	// Nothing else holds back the frames in which a driver is asked whether
+	// a program is made.
+	@Test
+	public void askingTheDriverWaitsBetweenFrames() throws Exception {
+		engine(Builder.BETWEEN_FRAMES);
+		gpu.tellsWhenMade = true;
+		gpu.ready = false;
+		surface();
+		set("");
+		view.warmUp();
+		until("asked", () -> gpu.asked);
+		for (int i = 0; i < 100; ++i) {
+			var ran = new CountDownLatch(1);
+			view.queueEvent(ran::countDown);
+			assertTrue(ran.await(SECONDS, TimeUnit.SECONDS));
+		}
+		assertTrue("" + swapsUnseen.get(), swapsUnseen.get() <= 3);
+		view.onResume();
+	}
+
+	// The programs are made beside the GL thread: nobody waits.
+	@Test
+	public void anUnlockWhileProgramsAreMadeGoesOnFromThere() {
+		var link = new java.util.concurrent.atomic.AtomicReference<Runnable>();
+		engine((made, version, told) -> link.set(() -> {
+			made.run(false);
+			told.run();
+		}));
+		surface();
+		set("");
+		view.warmUp();
+		until("built", () -> link.get() != null);
+		view.onResume();
+		assertEquals(0, gpu.draws.size());
+		link.get().run();
+		draws();
+	}
+
+	private interface Now {
+		boolean is();
+	}
+
+	private static void until(String what, Now now) {
+		long end = System.nanoTime() +
+				TimeUnit.SECONDS.toNanos(SECONDS);
+		while (!now.is()) {
+			assertTrue("never " + what, System.nanoTime() < end);
+			Thread.yield();
+		}
+	}
+
+	private void ended() {
+		until("made ready", () -> {
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			return !ReflectionHelpers.<Boolean>getField(view, "warming");
+		});
+	}
+
+	private void draws() {
+		assertFalse(ReflectionHelpers.<Boolean>getField(view, "warming"));
+		int swaps = swapsSeen.get();
+		long end = System.nanoTime() +
+				TimeUnit.SECONDS.toNanos(SECONDS);
+		while (System.nanoTime() < end && (swapsSeen.get() == swaps ||
+				gpu.draws.isEmpty())) {
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			Thread.yield();
+		}
+		assertTrue("nothing draws after the unlock",
+				swapsSeen.get() > swaps && !gpu.draws.isEmpty());
+	}
+
+	private static <T> T made(Class<T> type) {
+		try {
+			Class<?> maker = Class.forName("sun.misc.Unsafe");
+			Field only = maker.getDeclaredField("theUnsafe");
+			only.setAccessible(true);
+			return type.cast(maker.getMethod("allocateInstance", Class.class)
+					.invoke(only.get(null), type));
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+}

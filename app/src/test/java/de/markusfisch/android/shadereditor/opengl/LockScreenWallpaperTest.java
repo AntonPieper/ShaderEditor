@@ -349,6 +349,10 @@ public class LockScreenWallpaperTest {
 			wallpaper();
 			assertEquals("1.0", drawnFirst(home()));
 			assertNull(lock());
+			// Nor does it make the other ready.
+			settled(home());
+			assertNull(lock());
+			assertFalse(warms(home()));
 			// The wallpaper that runs behind it stays as it was.
 			Unbound.preview = false;
 			loaded();
@@ -586,6 +590,190 @@ public class LockScreenWallpaperTest {
 		assertFalse(ShaderWallpaperService.isActive(app));
 		Manager.shows = HOME;
 		assertTrue(ShaderWallpaperService.isAtHome(app));
+	}
+
+	@Test
+	public void theFirstChangeCompilesNothing() throws Exception {
+		both();
+		for (boolean locked : new boolean[]{true, false}) {
+			keyguard(locked);
+			wallpaper();
+			var front = locked ? lock() : home();
+			var other = locked ? home() : lock();
+			var gpu = new FakeGlDevice();
+			var engine = drawing(other, gpu);
+			engine.onHidden();
+			settled(front);
+			assertTrue(warms(other));
+			assertRuns(front, other);
+			// Nothing asks for frames without end.
+			assertEquals(GLSurfaceView.RENDERMODE_WHEN_DIRTY,
+					other.getRenderMode());
+			made(other);
+			assertFalse(warms(other));
+			assertRuns(front, other);
+			assertEquals(0, gpu.draws.size());
+			int programs = gpu.programs.size();
+			assertTrue(programs > 0);
+
+			keyguard(!locked);
+			tell(locked ? Intent.ACTION_USER_PRESENT
+					: Intent.ACTION_SCREEN_OFF);
+			assertRuns(other, front);
+			renderer(other).onSurfaceChanged(null, 8, 4);
+			renderer(other).onDrawFrame(null);
+			assertTrue(gpu.draws.size() > 0);
+			assertEquals(programs, gpu.programs.size());
+			wallpaper.onDestroy();
+			wallpaper = null;
+		}
+	}
+
+	@Test
+	public void anotherCopyForTheOneNotInFrontIsMadeReady()
+			throws Exception {
+		both();
+		wallpaper();
+		drawing(lock(), lockGpu).onHidden();
+		settled(home());
+		made(lock());
+		assertFalse(warms(lock()));
+		install(projects.lockScreen(), LOCKED + "\n", 0);
+		ShaderWallpaperService.lockScreenChanged();
+		loaded();
+		assertTrue(warms(lock()));
+		made(lock());
+		assertFalse(warms(lock()));
+	}
+
+	@Test
+	public void anUnlockInTheMidstOfItShowsHome() throws IOException {
+		both();
+		keyguard(true);
+		wallpaper();
+		settled(lock());
+		assertTrue(warms(home()));
+		keyguard(false);
+		tell(Intent.ACTION_USER_PRESENT);
+		assertFalse(warms(home()));
+		assertRuns(home(), lock());
+	}
+
+	@Test
+	public void aTurnInTheMidstOfItIsDrawnAtTheNewSize() throws IOException {
+		both();
+		wallpaper();
+		var engine = drawing(lock(), lockGpu);
+		engine.onHidden();
+		settled(home());
+		renderer(lock()).onSurfaceChanged(null, 8, 4);
+		renderer(lock()).onDrawFrame(null);
+		assertTrue(warms(lock()));
+		renderer(lock()).onSurfaceChanged(null, 4, 8);
+		renderer(lock()).onDrawFrame(null);
+		shadowOf(Looper.getMainLooper()).idle();
+		assertFalse(warms(lock()));
+		int programs = lockGpu.programs.size();
+		screenOffAndOn();
+		assertRuns(lock(), home());
+		renderer(lock()).onSurfaceChanged(null, 4, 8);
+		renderer(lock()).onDrawFrame(null);
+		assertTrue(lockGpu.draws.size() > 0);
+		assertEquals(programs, lockGpu.programs.size());
+	}
+
+	@Test
+	public void outOfSightNothingIsMadeReady() throws IOException {
+		both();
+		wallpaper();
+		settled(home());
+		assertTrue(warms(lock()));
+		wallpaper.onVisibilityChanged(false);
+		assertFalse(warms(lock()) || runs(lock()) || runs(home()));
+		settled(home());
+		assertTrue(warms(lock()));
+	}
+
+	@Test
+	public void toSavePowerNothingIsMadeReady() throws IOException {
+		both();
+		ShaderEditorApp.preferences.setBatterySaver(true);
+		wallpaper();
+		settled(home());
+		assertFalse(warms(lock()));
+		ShaderEditorApp.preferences.setBatterySaver(false);
+		BatteryLevelReceiver.updateRenderMode();
+		assertTrue(warms(lock()));
+		ShaderEditorApp.preferences.setBatterySaver(true);
+		BatteryLevelReceiver.updateRenderMode();
+		assertFalse(warms(lock()));
+	}
+
+	@Test
+	public void anEngineForOneScreenMakesNothingReady() throws IOException {
+		both();
+		Unbound.screens = HOME;
+		wallpaper();
+		settled(home());
+		assertFalse(warms(lock()));
+	}
+
+	// Each time while the other one is being made ready.
+	@Test
+	public void aHundredChangesLeaveNothing() throws IOException {
+		install(projects.wallpaper(), AT_HOME, 0);
+		wallpaper();
+		settled(home());
+		int receivers = shadowOf(app).getRegisteredReceivers().size();
+		long threads = glThreads();
+		for (int i = 0; i < 100; ++i) {
+			install(projects.lockScreen(), LOCKED, 0);
+			ShaderWallpaperService.lockScreenChanged();
+			loaded();
+			assertTrue(warms(lock()));
+			projects.lockScreen().uninstall();
+			ShaderWallpaperService.lockScreenChanged();
+			loaded();
+			assertRuns(home(), null);
+		}
+		assertEquals(receivers,
+				shadowOf(app).getRegisteredReceivers().size());
+		assertEquals(threads, glThreads());
+	}
+
+	private static long glThreads() {
+		return Thread.getAllStackTraces().keySet().stream()
+				.filter(thread -> thread.getName().startsWith("GLThread"))
+				.count();
+	}
+
+	private static boolean warms(ShaderView view) {
+		return ReflectionHelpers.getField(view, "warming");
+	}
+
+	private static GLSurfaceView.Renderer renderer(ShaderView view) {
+		return ReflectionHelpers.getField(view, "mRenderer");
+	}
+
+	// In sight, view drew what it was given and says so.
+	private void settled(ShaderView view) {
+		var engine = view.getEngine();
+		ReflectionHelpers.setField(engine, "framed", engine.requested());
+		wallpaper.onVisibilityChanged(true);
+		ReflectionHelpers.<ShaderEngine.Listener>getField(engine,
+				"listener").onSettled(engine.requested(), true);
+		shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	// The frames of view, which has no surface here, until all is made.
+	private static void made(ShaderView view) {
+		renderer(view).onSurfaceChanged(null, 8, 4);
+		until("made", () -> {
+			if (warms(view)) {
+				renderer(view).onDrawFrame(null);
+			}
+			return !warms(view);
+		});
 	}
 
 	private void both() throws IOException {
@@ -894,18 +1082,7 @@ public class LockScreenWallpaperTest {
 		install(projects.wallpaper(), BY_LOCK, 0);
 		install(projects.lockScreen(), BY_LOCK, 0);
 		wallpaper();
-		var builds = new ArrayList<Runnable>();
-		var engine = new ShaderEngine(ReflectionHelpers.getField(lock(),
-				"host"), lockGpu, (link, version, over) -> builds.add(() -> {
-			link.run(false);
-			over.run();
-		}));
-		ReflectionHelpers.setField(lock(), "engine", engine);
-		engine.setPlan((Preparation) ReflectionHelpers.getField(lock(),
-				"runtimeOwner"), 1f, ShaderView.ONE_PICTURE, null);
-		engine.onContextCreated(3);
-		engine.onSurfaceChanged(8, 4);
-		engine.onHidden();
+		var builds = builtLater(lock(), lockGpu);
 		surface();
 		wallpaper.onVisibilityChanged(true);
 		dark();
@@ -919,6 +1096,74 @@ public class LockScreenWallpaperTest {
 		builds.get(0).run();
 		drawn(lock());
 		assertEquals(1f, last(lockGpu, "screenLocked"), 0);
+	}
+
+	// The dark frame goes on from what was made ahead, on the real surface.
+	@Test
+	public void lockedWhileItsCopyIsMadeReadyItIsDrawn()
+			throws IOException {
+		secure(true);
+		install(projects.wallpaper(), BY_LOCK, 0);
+		install(projects.lockScreen(), BY_LOCK, 0);
+		wallpaper();
+		var builds = builtLater(lock(), lockGpu);
+		surface();
+		settled(home());
+		assertTrue(warms(lock()));
+		renderer(lock()).onSurfaceChanged(null, 8, 4);
+		renderer(lock()).onDrawFrame(null);
+		assertEquals(1, builds.size());
+		dark();
+		assertSame(lock(), front());
+		assertFalse(warms(lock()));
+		renderer(lock()).onDrawFrame(null);
+		shadowOf(Looper.getMainLooper()).idle();
+		assertTrue(lock().isStill());
+		builds.get(0).run();
+		drawn(lock());
+		assertEquals(1, builds.size());
+		assertEquals(1f, last(lockGpu, "screenLocked"), 0);
+		keyguard(true);
+		light();
+		assertRuns(lock(), home());
+	}
+
+	// It says that it stands only once, and nothing is made in the dark.
+	@Test
+	public void drawnInTheDarkItMakesTheOtherReadyAsTheScreenComesOn()
+			throws IOException {
+		secure(true);
+		install(projects.wallpaper(), BY_LOCK, 0);
+		install(projects.lockScreen(), BY_LOCK, 0);
+		wallpaper();
+		drawing(lock(), lockGpu).onHidden();
+		surface();
+		dark();
+		drawn(lock());
+		assertFalse(warms(home()));
+		keyguard(true);
+		light();
+		assertRuns(lock(), home());
+		assertTrue(warms(home()));
+	}
+
+	// The engine of view, out of sight, on gpu: its programs are made when the
+	// test runs them.
+	private static List<Runnable> builtLater(ShaderView view,
+			FakeGlDevice gpu) {
+		var builds = new ArrayList<Runnable>();
+		var engine = new ShaderEngine(ReflectionHelpers.getField(view,
+				"host"), gpu, (link, version, over) -> builds.add(() -> {
+			link.run(false);
+			over.run();
+		}));
+		ReflectionHelpers.setField(view, "engine", engine);
+		engine.setPlan((Preparation) ReflectionHelpers.getField(view,
+				"runtimeOwner"), 1f, ShaderView.ONE_PICTURE, null);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		engine.onHidden();
+		return builds;
 	}
 
 	// In sight on a surface, with a first frame drawn.

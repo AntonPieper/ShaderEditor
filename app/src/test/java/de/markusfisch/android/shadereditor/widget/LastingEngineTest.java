@@ -47,7 +47,7 @@ public class LastingEngineTest {
 
 	private final List<String> calls = new ArrayList<>();
 	private final EGLDisplay display = made(Display.class);
-	private final EGLContext context = made(Context.class);
+	private final EGLContext context = context();
 	// Its users, as a view that draws is one.
 	private int users = 1;
 	private boolean current = true;
@@ -92,8 +92,20 @@ public class LastingEngineTest {
 		}
 	}
 
+	// Robolectric has one EGLContext for all tests, but a GL of its own, once
+	// a test ran a GL thread: a class that names both is to come from where
+	// EGLContext does.
+	private static EGLContext context() {
+		try {
+			return (EGLContext) made(Class.forName(Context.class.getName(),
+					false, EGLContext.class.getClassLoader()));
+		} catch (ClassNotFoundException e) {
+			throw new AssertionError(e);
+		}
+	}
+
 	// The constructors of the SDK that tests compile with only throw.
-	private static <T> T made(Class<T> type) {
+	static <T> T made(Class<T> type) {
 		try {
 			Class<?> maker = Class.forName("sun.misc.Unsafe");
 			Field only = maker.getDeclaredField("theUnsafe");

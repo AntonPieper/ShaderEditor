@@ -508,6 +508,10 @@ public final class ShaderEngine {
 	// The request drawn last in this context, and the one told settled.
 	private volatile int framed;
 	private int settled;
+	// The request made ready last in this context, and what was wrong with its
+	// images, which is said once it replaces what draws.
+	private volatile int warmed;
+	private final List<ProjectDiagnostic> warmErrors = new ArrayList<>();
 	@NonNull
 	private volatile Limit limit = new Limit(1f, false);
 	// The limit the frames drawn last ease to, the ceiling they eased
@@ -1171,6 +1175,59 @@ public final class ShaderEngine {
 		}
 
 		rate.start();
+	}
+
+	/**
+	 * Any thread. Whether what was set last neither drew in this context nor
+	 * was made ready by warmUp(); also before anything was set.
+	 */
+	public boolean isCold() {
+		int request = shaders.requested();
+		return request == 0 || request != framed && request != warmed;
+	}
+
+	/**
+	 * GL thread, instead of a frame, while hidden: makes the programs, images
+	 * and targets of what was set last, for a surface of this size. It does not
+	 * replace what drew, so no source starts and no clock or kept state moves.
+	 * True once nothing is left to do; else it asks for the next frame itself.
+	 */
+	public boolean warmUp(int width, int height) {
+		int request = shaders.requested();
+		buildNewest();
+		var next = shaders.next();
+		if (making != null || shaders.newest() == null) {
+			return false;
+		}
+		if (next != null) {
+			next.upload(warmErrors);
+			if (!next.hasFailed() && !next.isComplete()) {
+				// Its images are still being decoded.
+				return false;
+			}
+			// What goes on from the one before takes its targets over, as it
+			// replaces that.
+			if (next.isComplete() && (shaders.current() == null ||
+					!continues(next) && next.keep() == null)) {
+				next.createTargets(
+						EngineInputs.renderSize(width, next.quality()),
+						EngineInputs.renderSize(height, next.quality()),
+						new ArrayList<>());
+			}
+		}
+		warmed = request;
+		// Tells of one that did not build.
+		settle();
+		return !isCold();
+	}
+
+	// GL thread. Whether next goes on from what draws.
+	private boolean continues(@NonNull PlanRuntime next) {
+		var drawing = shaders.current();
+		return drawing != null && shaders.nextRevision().shader().world() ==
+				shaders.currentRevision().shader().world() &&
+				next.quality() == drawing.quality() &&
+				next.stateTurn() == drawing.stateTurn();
 	}
 
 	// GL thread.
@@ -2211,14 +2268,12 @@ public final class ShaderEngine {
 			return Playback.Swap.NONE;
 		}
 		dropPreview();
-		var errors = new ArrayList<ProjectDiagnostic>();
+		var errors = new ArrayList<>(warmErrors);
+		warmErrors.clear();
 		next.upload(errors);
 		var drawing = shaders.current();
 		var before = shaders.currentRevision();
-		boolean continues = drawing != null && shaders.nextRevision()
-				.shader().world() == before.shader().world() &&
-				next.quality() == drawing.quality() &&
-				next.stateTurn() == drawing.stateTurn();
+		boolean continues = continues(next);
 		// Its targets come before the current build goes, so a build
 		// that cannot draw leaves the current one drawing.
 		var targetErrors = new ArrayList<ProjectDiagnostic>();
@@ -2437,6 +2492,7 @@ public final class ShaderEngine {
 			heard.add(build.keep());
 			asked.add(build.keep());
 		}
+		warmErrors.clear();
 		shaders.built(revision, build);
 		build.loadTextures(renderRequester);
 	}
@@ -2728,6 +2784,7 @@ public final class ShaderEngine {
 		took = false;
 		captured = null;
 		framed = 0;
+		warmed = 0;
 		settled = 0;
 		renderPipeline.discardContextResources();
 		if (standing != null) {
