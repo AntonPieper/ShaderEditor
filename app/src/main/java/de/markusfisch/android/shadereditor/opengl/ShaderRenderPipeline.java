@@ -201,17 +201,6 @@ final class ShaderRenderPipeline {
 		onScreenFit = null;
 	}
 
-	// picture is what the running pass drew last, in another texture than it
-	// was in.
-	void goOnWith(@NonNull GlTexture2D picture) {
-		if (presented != null && !presented.isValid()) {
-			presented = picture;
-		}
-		if (onScreen != null && !onScreen.isValid()) {
-			onScreen = picture;
-		}
-	}
-
 	// The screen was cleared without present().
 	void nothingShown() {
 		onScreen = null;

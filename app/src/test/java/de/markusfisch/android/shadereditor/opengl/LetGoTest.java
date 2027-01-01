@@ -19,6 +19,7 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 // The app is left for long: what of a picture goes, and that it comes back.
 public class LetGoTest extends StateFixture {
@@ -46,9 +47,32 @@ public class LetGoTest extends StateFixture {
 		now += 60 * SECOND;
 	}
 
+	// In sight, until it runs again.
 	private void back() {
 		engine.onSurfaceChanged(8, 4);
+		if (shownAlone()) {
+			awaitImages();
+			frame();
+		}
+	}
+
+	// Draws; whether that was the last picture, and no pass was drawn.
+	private boolean shownAlone() {
+		int from = device.draws.size();
 		frame();
+		var draws = device.draws.subList(from, device.draws.size());
+		if (draws.size() != 1 || draws.get(0).target() != 0 ||
+				unit(draws.get(0), "frame") < 0) {
+			return false;
+		}
+		int picture = draws.get(0).units().get(unit(draws.get(0), "frame"));
+		assertTrue(device.live.contains(picture));
+		return true;
+	}
+
+	private void leave() {
+		hide();
+		engine.letGo();
 	}
 
 	private int image() {
@@ -130,14 +154,13 @@ public class LetGoTest extends StateFixture {
 	public void leftAgainBeforeAFrame() {
 		showProject();
 		int live = device.live.size();
-		hide();
-		engine.letGo();
+		leave();
+		int kept = device.live.size();
+		assertTrue(kept < live);
 		engine.letGo();
 		engine.onSurfaceChanged(8, 4);
-		assertEquals(live, device.live.size());
-		hide();
-		engine.letGo();
-		assertTrue(device.live.size() < live);
+		leave();
+		assertEquals(kept, device.live.size());
 		back();
 		assertEquals(live, device.live.size());
 	}
@@ -156,14 +179,10 @@ public class LetGoTest extends StateFixture {
 			assertArrayEquals(plain.uniforms().get(name),
 					lastOf("words").uniforms().get(name), 0f);
 		}
-		// Its past did not go on, and the surface shows the new texture.
+		// Neither its past nor the picture was drawn again.
 		assertEquals(0, drawsOf("self", 0));
-		int shown = lastOf("plain").target();
-		var last = device.draws.get(device.draws.size() - 1);
-		assertEquals(0, last.target());
-		if (shown != 0) {
-			assertTrue(last.units().containsValue(shown));
-		}
+		assertEquals(0, drawsOf("plain", 0));
+		assertEquals(image(0), image(device.draws.size() - 1));
 	}
 
 	// A thumbnail waits for the first frame back and is taken of a texture
@@ -185,17 +204,84 @@ public class LetGoTest extends StateFixture {
 	}
 
 	@Test
-	public void noScreenshotIsTakenBeforeItIsBack() {
+	public void aScreenshotMeanwhileIsOfThePicture() {
 		showProject();
-		hide();
-		engine.letGo();
+		leave();
+		engine.onSurfaceChanged(8, 4);
+		assertTrue(shownAlone());
 		var got = new ArrayList<ShaderEngine.Screenshot>();
 		engine.takePicture("main.frag", got::add);
-		assertEquals(1, got.size());
-		assertEquals(null, got.get(0));
+		assertNotNull(got.get(0));
+		assertTrue(device.live.contains(image(device.draws.size() - 1)));
+	}
+
+	// What the surface shows first is the picture drawn last, alone; the
+	// time it stands is none of the shader's.
+	@Test
+	public void theLastPictureStandsUntilTheImagesAreBack() {
+		showProject();
+		int pictures = device.live.size();
+		float time = value("time");
+		float frame = last("")[2];
+		leave();
+		int kept = device.live.size();
+		int[] asked = {0};
+		engine.setRenderRequester(() -> ++asked[0]);
+		engine.onSurfaceChanged(8, 4);
+		assertTrue(shownAlone());
+		// Nothing more than what was held out of sight.
+		assertEquals(kept, device.live.size());
+		now += 10 * SECOND;
+		awaitImages();
+		assertEquals(1, asked[0]);
+		assertFalse(shownAlone());
+		assertEquals(pictures, device.live.size());
+		assertEquals(time + .25f, value("time"), 1e-4f);
+		assertEquals(frame + 1, last("")[2], 0f);
+		assertEquals(image(), readBy("words"));
+	}
+
+	@Test
+	public void leftAgainMeanwhileItStandsAgain() {
+		showProject();
+		int pictures = device.live.size();
+		float time = value("time");
+		leave();
+		int kept = device.live.size();
+		for (int i = 0; i < 3; ++i) {
+			engine.onSurfaceChanged(8, 4);
+			assertTrue(shownAlone());
+			awaitImages();
+			leave();
+			assertEquals(kept, device.live.size());
+		}
 		back();
-		engine.takePicture("main.frag", got::add);
-		assertNotNull(got.get(1));
+		assertEquals(pictures, device.live.size());
+		assertEquals(time + .25f, value("time"), 1e-4f);
+	}
+
+	@Test
+	public void aCallForMemoryMeanwhileLeavesNothingStanding() {
+		showProject();
+		leave();
+		Keep.trimMemory();
+		back();
+		assertFalse(shownAlone());
+		assertEquals(image(), readBy("words"));
+	}
+
+	// The pass looked at full size, not the running one, is what stands.
+	@Test
+	public void aPassShownFullSizeStands() {
+		showProject();
+		engine.showPass(ProjectPath.of("plain.frag"));
+		frames(2);
+		int plain = lastOf("words").target();
+		leave();
+		assertTrue(device.live.contains(plain));
+		engine.onSurfaceChanged(8, 4);
+		assertTrue(shownAlone());
+		assertEquals(plain, image(device.draws.size() - 1));
 	}
 
 	@Test
@@ -212,14 +298,42 @@ public class LetGoTest extends StateFixture {
 		assertEquals(image(), readBy("words"));
 	}
 
+	// The one before runs again, and what is wrong is told.
 	@Test
-	public void atAnotherSizeTheImagesAreBackToo() {
+	public void aShaderThatFailsMeanwhileIsTold() {
+		var told = told();
 		showProject();
-		hide();
-		engine.letGo();
+		leave();
+		told.clear();
+		device.failAt = "createProgram";
+		engine.setPlan(prepare("main.frag", past("")), 1f, "main.frag", null);
+		back();
+		frames(2);
+		assertTrue(told.toString(), told.contains(1));
+		assertFalse(shownAlone());
+	}
+
+	// Of another size the old picture is not shown at all.
+	@Test
+	public void turnedMeanwhileItIsDrawnAtOnce() {
+		showProject();
+		leave();
 		engine.onSurfaceChanged(4, 8);
-		frame();
+		assertFalse(shownAlone());
 		assertEquals(image(), readBy("words"));
+		assertEquals("4x8", lastOf("words").viewport());
+	}
+
+	// Nor where it is turned while the old one stands.
+	@Test
+	public void turnedWhileItStands() {
+		showProject();
+		leave();
+		engine.onSurfaceChanged(8, 4);
+		assertTrue(shownAlone());
+		engine.onSurfaceChanged(4, 8);
+		assertFalse(shownAlone());
+		assertEquals("4x8", lastOf("words").viewport());
 	}
 
 	@Test
@@ -237,6 +351,33 @@ public class LetGoTest extends StateFixture {
 
 	@Test
 	public void withoutRoomItSaysWhy() {
+		withoutRoom(8);
+	}
+
+	@Test
+	public void withoutRoomTurnedItSaysWhy() {
+		withoutRoom(4);
+	}
+
+	private void withoutRoom(int width) {
+		var told = told();
+		showProject();
+		leave();
+		told.clear();
+		device.failAt = "allocateTexture2D";
+		engine.onSurfaceChanged(width, 4);
+		frame();
+		awaitImages();
+		frame();
+		assertTrue(told.toString(), told.contains(1));
+		// Black, not the old picture.
+		int from = device.draws.size();
+		frame();
+		assertEquals(from, device.draws.size());
+	}
+
+	// How many diagnostics it was told, each time.
+	private List<Integer> told() {
 		var told = new ArrayList<Integer>();
 		engine.setListener(new ShaderEngine.Listener() {
 			@Override
@@ -249,12 +390,12 @@ public class LetGoTest extends StateFixture {
 			public void onFramesPerSecond(int fps) {
 			}
 		});
-		showProject();
-		hide();
-		engine.letGo();
-		told.clear();
-		device.failAt = "allocateTexture2D";
-		back();
-		assertTrue(told.toString(), told.contains(1));
+		return told;
+	}
+
+	// The texture the surface's draw at index shows.
+	private int image(int index) {
+		var draw = device.draws.get(index);
+		return draw.units().get(unit(draw, "frame"));
 	}
 }

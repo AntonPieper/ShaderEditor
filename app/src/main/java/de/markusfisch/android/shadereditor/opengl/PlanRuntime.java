@@ -211,6 +211,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private boolean onScreen;
 	// Whether letGo() took what getBack() makes again.
 	private boolean gone;
+	// Whether their images are on their way.
+	private boolean decoding;
 	private boolean complete;
 	private boolean failed;
 	// What outlives the app of the outputs that say so, null where nothing
@@ -1051,6 +1053,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// Decodes its images off the GL thread from the bytes the preparation
 	// captured; until upload() took them, it is not complete.
 	void loadTextures(@Nullable Runnable onDecoded) {
+		decode(keep, onDecoded);
+	}
+
+	private void decode(@Nullable Keep keep, @Nullable Runnable onDecoded) {
 		var files = imageFiles();
 		int generation = decoded.begin();
 		if (files.isEmpty() && (keep == null || keep.isLoaded(toLoad))) {
@@ -1233,11 +1239,26 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// GL thread, out of sight: frees the images, and the targets of passes
-	// without a past, until getBack(). Not where the frame drawn last could
-	// not be drawn again: before the first, or of a camera.
-	void letGo() {
-		if (gone || lastFrame == null || needsFrame() || camera != null ||
+	// without a past, until getBack(). The picture of the running pass and
+	// of the one shown stay, for present() until then. Not where the frame
+	// drawn last could not be drawn again: before the first, or of a camera.
+	void letGo(int shown) {
+		if (gone) {
+			// Left again before it was back.
+			decoded.cancel();
+			decoding = false;
+			return;
+		}
+		if (lastFrame == null || needsFrame() || camera != null ||
 				!hasTargets()) {
+			return;
+		}
+		if (until[shown] != null) {
+			keepPictures();
+		} else {
+			keepPicture();
+		}
+		if (lost != null) {
 			return;
 		}
 		gone = true;
@@ -1245,54 +1266,67 @@ final class PlanRuntime implements ShaderSwap.Build {
 			device.deleteTexture(texture);
 		}
 		for (int pass : schedule.frame) {
-			if (isMadeAgain(pass)) {
+			if (pass != shown && isMadeAgain(pass)) {
 				targets[pass].release();
 				targets[pass] = null;
 			}
 		}
 	}
 
-	boolean isGone() {
-		return gone;
-	}
-
-	// Whether redraw() gives pass the picture it has.
+	// Whether redraw() gives pass, which is not the running one, the picture
+	// it has.
 	private boolean isMadeAgain(int pass) {
-		return pass == plan.output() ? direct : schedule.until(pass) != null &&
+		return pass != plan.output() && schedule.until(pass) != null &&
 				(rest == null || !rest.keeps(pass));
 	}
 
-	// GL thread, before anything else with the context after letGo(): all is
-	// as it was. Where there is no room for it, it is lost().
-	void getBack(@NonNull ShaderRenderPipeline pipeline) {
+	// GL thread, before a frame or, where it has to wait for that, before its
+	// targets change: all is as it was before letGo(). False while the images
+	// are decoded off this thread, after which onDecoded runs. Where there is
+	// no room for it, it is lost().
+	boolean getBack(boolean wait, @Nullable Runnable onDecoded) {
 		if (!gone) {
-			return;
+			return true;
+		}
+		if (wait) {
+			decoded.cancel();
+		} else if (!decoding) {
+			decoding = true;
+			decode(null, onDecoded);
+			if (!textures.isEmpty()) {
+				return false;
+			}
+		}
+		var images = wait ? decodeImages(imageFiles()) : decoded.take();
+		if (images == null) {
+			return false;
 		}
 		gone = false;
+		decoding = false;
 		var errors = new ArrayList<ProjectDiagnostic>();
-		var images = decodeImages(imageFiles());
 		for (var problem : images.problems.entrySet()) {
 			errors.add(locate(problem.getKey(), problem.getValue()));
 		}
 		upload(images, textures.keySet(), errors);
+		images.recycle();
 		var turns = new TurnTextures();
 		var again = new boolean[targets.length];
 		for (int pass : schedule.frame) {
 			if (errors.isEmpty() && targets[pass] == null) {
 				targets[pass] = target(pass, turns, errors);
-				again[pass] = pass != plan.output() || !onScreen;
+				again[pass] = true;
 				if (rest != null) {
 					rest.lost(pass);
 				}
 			}
 		}
-		if (!errors.isEmpty()) {
+		if (errors.isEmpty()) {
+			redraw(again);
+		} else {
 			releaseTargets();
 			lost = errors;
-			return;
 		}
-		redraw(again);
-		pipeline.goOnWith(targets[plan.output()].completed(0));
+		return true;
 	}
 
 	// What the tiles of pass that rest are copied with depends on this alone.
@@ -1596,9 +1630,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
-	// Draws these passes as in the frame drawn last, between the same swaps: one that was held changed only
-	// when it was its turn (drawTurns), so who came before it read its
-	// newest picture.
+	// Draws these passes as in the frame drawn last, between the same swaps:
+	// one that was held changed only when it was its turn (drawTurns), so
+	// who came before it read its newest picture.
 	private void redraw(@NonNull boolean[] passes) {
 		for (int pass : schedule.frame) {
 			if (!held[pass] && targets[pass] != null) {
@@ -2327,12 +2361,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int surfaceWidth,
 			int surfaceHeight,
 			int shown) {
-		if (until[shown] != null) {
+		if (gone) {
+			shown = targets[shown] != null ? shown : plan.output();
+		} else if (until[shown] != null) {
 			keepPictures();
 		} else {
 			keepPicture();
 		}
-		owes = drawn && !handOn(true);
+		owes = !gone && drawn && !handOn(true);
 		var picture = last(plan.output());
 		if (picture == null) {
 			return;

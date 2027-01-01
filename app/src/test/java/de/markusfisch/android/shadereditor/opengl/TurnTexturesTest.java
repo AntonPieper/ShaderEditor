@@ -328,9 +328,9 @@ public class TurnTexturesTest {
 					one.follow();
 					long held = device.held();
 					if (one == goes) {
-						engine.runtime.letGo();
+						engine.runtime.letGo(engine.runtime.shown(null));
 						freed += device.held() < held ? 1 : 0;
-						engine.runtime.getBack(engine.pipeline);
+						assertTrue(engine.runtime.getBack(true, null));
 						assertEquals(said, held, device.held());
 						one.follow();
 					}
@@ -341,7 +341,7 @@ public class TurnTexturesTest {
 					assertEquals(said, stays.looked(), goes.looked());
 				}
 			}
-			goes.engine.runtime.letGo();
+			goes.engine.runtime.letGo(goes.engine.runtime.shown(null));
 			goes.engine.runtime.release();
 			assertEquals(said, 0, device.held());
 		}

@@ -1123,7 +1123,6 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void onSurfaceChanged(int width, int height) {
-		getBack();
 		// It draws again: what was taken before is of an older frame.
 		took = false;
 		captured = null;
@@ -1156,6 +1155,11 @@ public final class ShaderEngine {
 		}
 		// Time and frame number start again with the histories.
 		if (renderSizeChanged) {
+			if (build != null) {
+				// What stands is of the size before.
+				build.getBack(true, null);
+				build = endLost() ? null : build;
+			}
 			dropPreview();
 			if (!goesOnOverResize) {
 				// A lifted finger is not where it was.
@@ -1233,7 +1237,9 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void drawFrame() {
-		getBack();
+		if (showsLast()) {
+			return;
+		}
 		long now = host.nanoTime();
 		drawNextFrame();
 		if (endLost()) {
@@ -1931,21 +1937,33 @@ public final class ShaderEngine {
 
 	/**
 	 * GL thread, with its context, for a host that stays out of sight: what
-	 * draws frees the images and targets that can be made again, which the
-	 * first frame after that does. Programs, pasts and clocks stay.
+	 * draws frees the images and targets that can be made again. Programs,
+	 * pasts, clocks and the last picture stay. See showsLast().
 	 */
 	public void letGo() {
 		var build = shaders.current();
 		if (hidden && build != null) {
-			build.letGo();
+			build.letGo(build.shown(shown));
 		}
 	}
 
-	private void getBack() {
+	// GL thread, instead of a frame, while what letGo() freed is on its way:
+	// the last picture. It is still hidden, so the clocks and sources rest;
+	// a newer shader is built meanwhile.
+	private boolean showsLast() {
 		var build = shaders.current();
-		if (build != null) {
-			build.getBack(renderPipeline);
+		if (build == null || build.getBack(false, renderRequester)) {
+			return false;
 		}
+		buildNewest();
+		if (build != shaders.current()) {
+			return false;
+		}
+		int width = inputs.getSurfaceWidth();
+		int height = inputs.getSurfaceHeight();
+		build.present(renderPipeline, width, height, build.shown(shown));
+		build.showLook(width, height, lookView);
+		return true;
 	}
 
 	// GL thread, before the first frame after onHidden(). The host may have
@@ -2166,7 +2184,7 @@ public final class ShaderEngine {
 		var revision = shaders.currentRevision();
 		if (build == null || revision == null ||
 				!revision.shader().picture().equals(picture) ||
-				build.isGone() || standing != null && standingOfAnother) {
+				standing != null && standingOfAnother) {
 			taken.accept(null);
 			return;
 		}
