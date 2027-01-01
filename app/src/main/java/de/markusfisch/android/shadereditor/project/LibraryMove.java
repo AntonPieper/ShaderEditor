@@ -214,7 +214,9 @@ public final class LibraryMove {
 		for (Texture texture : images) {
 			textures.put(texture.name(), texture);
 			// A preset names one by its id where none is called so.
-			textures.putIfAbsent(String.valueOf(texture.id()), texture);
+			String id = String.valueOf(texture.id());
+			textures.put(id, textures.containsKey(id)
+					? textures.get(id) : texture);
 		}
 		Naming names = null;
 		Said stopped = null;
@@ -294,8 +296,7 @@ public final class LibraryMove {
 			}
 			between.run();
 			return note.noteFile(ProjectFiles.revision(bytes), placed.path()) &&
-					note.noteTexture(texture.id(), placed.path())
-					? null : NOTE_FAILED;
+					note.noteTexture(texture.id(), placed.path()) ? null : NOTE_FAILED;
 		} catch (RuntimeException | OutOfMemoryError e) {
 			return Said.of(Said.Kind.NOT_READABLE, reason(e));
 		}
