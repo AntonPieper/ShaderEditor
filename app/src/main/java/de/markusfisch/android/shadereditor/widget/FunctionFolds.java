@@ -30,8 +30,6 @@ final class FunctionFolds implements Document.Folds {
 		boolean closed;
 		// Whether what it holds must be seen.
 		boolean failing;
-		// Whether what it hides was edited since the text was read.
-		private boolean edited;
 
 		Fold(int from, int to) {
 			this.from = from;
@@ -50,6 +48,8 @@ final class FunctionFolds implements Document.Folds {
 	private final LineGeometry lines;
 	private List<Fold> folds = new ArrayList<>();
 	private Document document;
+	// The text whose lines folds has: in an edit not yet that of document.
+	private Text of;
 	@Nullable
 	private LineMarks marks;
 	private boolean on;
@@ -68,10 +68,18 @@ final class FunctionFolds implements Document.Folds {
 	void setDocument(Document document, @Nullable LineMarks marks,
 			boolean same) {
 		this.document = document;
+		of = document.text();
 		this.marks = marks;
 		if (!same) {
 			folds = new ArrayList<>();
 			hide();
+		}
+	}
+
+	// The text may have become another one while nobody told of it.
+	void connect() {
+		if (of != document.text()) {
+			setDocument(document, marks, false);
 		}
 	}
 
@@ -119,7 +127,7 @@ final class FunctionFolds implements Document.Folds {
 	}
 
 	// The text was read. A folded function that is not found while the text
-	// around it is broken stays as it is, unless what it hides was edited.
+	// around it is broken stays as it is: an edit in it has opened it.
 	void read(@NonNull Analysis analysis) {
 		if (!on || analysis.revision() != document.revision()) {
 			return;
@@ -137,8 +145,8 @@ final class FunctionFolds implements Document.Folds {
 			Fold was = null;
 			for (; k < folds.size() && folds.get(k).from <= to; ++k) {
 				Fold fold = folds.get(k);
-				if (fold.to < from) {
-					keep(fold, now);
+				if (fold.to < from && fold.closed) {
+					now.add(fold);
 				} else if (fold.from == from && fold.to == to) {
 					was = fold;
 				}
@@ -146,13 +154,14 @@ final class FunctionFolds implements Document.Folds {
 			if (to > from && from > last && END.matcher(text.line(to).substring(
 					symbol.to() - 1 - text.lineStart(to))).matches()) {
 				was = was != null ? was : new Fold(from, to);
-				was.edited = false;
 				now.add(was);
 			}
 			last = Math.max(last, to);
 		}
 		for (; k < folds.size(); ++k) {
-			keep(folds.get(k), now);
+			if (folds.get(k).closed) {
+				now.add(folds.get(k));
+			}
 		}
 		if (now.equals(folds)) {
 			return;
@@ -163,14 +172,10 @@ final class FunctionFolds implements Document.Folds {
 		}, view.caretLineInSight());
 	}
 
-	private static void keep(Fold fold, List<Fold> now) {
-		if (fold.closed && !fold.edited) {
-			now.add(fold);
-		}
-	}
-
-	// Moves them, and the comments, with an edit. One with an edit across an
-	// end is none any more until the text is read.
+	// Moves them, and the comments, with an edit. Nothing folded changes
+	// unseen: an edit in what is hidden opens it, as does one of its first
+	// line that may change what the function is. One with an edit across an end
+	// is none any more until the text is read.
 	void changed(Document.Change change, Text before) {
 		int line = before.lineOf(change.start());
 		float y = view.lineTop(line) - view.getScrollY();
@@ -191,31 +196,32 @@ final class FunctionFolds implements Document.Folds {
 			int end = before.lineStart(fold.to) +
 					before.line(fold.to).length();
 			int to = change.start() + change.removed().length();
+			boolean opens;
 			if (to <= start) {
 				// What came in front of it may be in its line now.
 				int from = document.text().lineOf(change.map(start));
+				opens = !document.text().line(from).equals(
+						before.line(fold.from));
 				fold.to += from - fold.from;
 				fold.from = from;
 			} else if (change.start() < start ||
 					to > end && change.start() < end) {
 				opened |= fold.closed;
 				folds.remove(i);
+				continue;
+			} else if (change.start() < end) {
+				fold.to += moved;
+				opens = to > head || change.inserted().lineCount() > 1 ||
+						MOVES_END.matcher(change.removed() + "\n" +
+								change.inserted()).find();
 			} else {
-				boolean inside = change.start() < end;
-				fold.to += inside ? moved : 0;
-				fold.edited |= inside && to > head;
-				// Behind its end nobody would see what came there.
-				if (fold.closed && (!inside ? !document.text().line(fold.to)
-						.equals(before.line(fold.to))
-						: change.start() <= head
-						? to > head || change.inserted().lineCount() > 1
-						: MOVES_END.matcher(change.removed() + "\n" +
-								change.inserted()).find())) {
-					fold.closed = false;
-					opened = true;
-				}
+				opens = !document.text().line(fold.to).equals(
+						before.line(fold.to));
 			}
+			opened |= opens && fold.closed;
+			fold.closed &= !opens;
 		}
+		of = document.text();
 		if (opened || moved != 0) {
 			hide();
 		}
@@ -378,6 +384,15 @@ final class FunctionFolds implements Document.Folds {
 	}
 
 	@Override
+	public int after(int line, int count) {
+		int step = count < 0 ? -1 : 1;
+		for (int i = Math.abs(count); i > 0; --i) {
+			line = over(line + step, step > 0);
+		}
+		return line;
+	}
+
+	@Override
 	public int shown(int line, boolean down) {
 		for (int to; ; line = to) {
 			to = docs.shown(over(line, down), down);
@@ -416,7 +431,7 @@ final class FunctionFolds implements Document.Folds {
 	// place of what is folded the words for it, and blanks.
 	String said(Text text, int from, int to) {
 		StringBuilder said = new StringBuilder(text.substring(from, to));
-		for (Fold fold : text == document.text() ? folds : List.<Fold>of()) {
+		for (Fold fold : text == of ? folds : List.<Fold>of()) {
 			int start = endOf(fold.from);
 			int first = Math.max(from, start);
 			int last = Math.min(to, endOf(fold.to));
@@ -433,8 +448,10 @@ final class FunctionFolds implements Document.Folds {
 	}
 
 	String words(Fold fold) {
-		return view.getContext().getString(fold.closed ? R.string.a11y_folded
-				: R.string.a11y_lines, fold.to - fold.from);
+		int count = fold.to - fold.from;
+		return fold.closed ? view.getResources().getQuantityString(
+				R.plurals.a11y_folded, count, count)
+				: view.getContext().getString(R.string.a11y_expanded);
 	}
 
 	private int endOf(int line) {
@@ -510,13 +527,8 @@ final class FunctionFolds implements Document.Folds {
 				docs.guards(text, from, to);
 	}
 
-	// What is broken off a first line would be hidden at once.
 	@Override
 	public boolean enter() {
-		int line = document.text().lineOf(document.selection().head());
-		if (hiding(line) == null) {
-			openLines(line, line + 1);
-		}
 		return docs.enter();
 	}
 

@@ -437,6 +437,9 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 
 	// As TextView does while it has focus.
 	void changed(Document.Change change, Text before) {
+		// Said in the middle of the edit, with what is folded.
+		windowOf = null;
+		toldOf = null;
 		if (telling && told == null) {
 			told = change;
 		}

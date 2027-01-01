@@ -14,6 +14,8 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityManager;
+import android.view.accessibility.AccessibilityNodeProvider;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
@@ -31,8 +33,10 @@ import org.robolectric.annotation.Config;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.R;
@@ -42,6 +46,7 @@ import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.LineTools;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.markdown.MarkdownSyntax;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 
@@ -249,6 +254,222 @@ public class FunctionFoldsTest {
 		assertEquals(CODE, document.text().toString());
 		show("float a;");
 		assertEquals(0, view.foldsAll());
+	}
+
+	private void talkBack() {
+		Shadows.shadowOf(activity.getSystemService(
+				AccessibilityManager.class)).setEnabled(true);
+	}
+
+	@Test
+	public void aServiceHearsAnEditAboveWhatIsFolded() {
+		show(CODE);
+		tapNumber(12);
+		talkBack();
+		caret(document.text().lineStart(1));
+		key(KeyEvent.KEYCODE_DEL);
+		assertEquals(14, document.text().lineCount());
+		assertTrue(view.isFolded(12));
+		show(CODE);
+		tapNumber(1);
+		talkBack();
+		caret(end(0));
+		node().getText();
+		key(KeyEvent.KEYCODE_ENTER);
+		String said = node().getText().toString();
+		assertTrue(said, said.contains("float f(float x) {"));
+		assertFalse(said, said.contains("return"));
+	}
+
+	@Test
+	public void aWordStillBeingWrittenInItOpensIt() {
+		show(CODE);
+		InputConnection keyboard = view.onCreateInputConnection(
+				new EditorInfo());
+		caret(end(4));
+		keyboard.setComposingText("ab", 1);
+		settle();
+		tapNumber(1);
+		assertTrue(view.isFolded(4));
+		keyboard.setComposingText("abc", 1);
+		assertTrue(document.text().line(4).contains("abc"));
+		assertFalse(view.isFolded(4));
+	}
+
+	@Test
+	public void anEditInItThatMovesNoCaretOpensIt() {
+		show(CODE);
+		tapNumber(1);
+		document.replace(end(3), end(3), Text.of(" "));
+		assertFalse(view.isFolded(3));
+	}
+
+	@Test
+	public void itsBraceErasedInTheFirstLineOpensIt() {
+		show(CODE);
+		tapNumber(1);
+		caret(end(1));
+		key(KeyEvent.KEYCODE_DEL);
+		assertEquals("float f(float x) ", document.text().line(1));
+		assertFalse(view.isFolded(2));
+	}
+
+	@Test
+	public void itsFirstLineCommentedOutOpensItAndALineAboveDoesNot() {
+		show(CODE);
+		tapNumber(1);
+		int at = document.text().lineStart(1);
+		document.replace(at, at, Text.of("\n"));
+		assertTrue(view.isFolded(3));
+		at = document.text().lineStart(2);
+		document.replace(at, at, Text.of("//"));
+		assertFalse(view.isFolded(3));
+	}
+
+	@Test
+	public void aFileThatIsGlslNoMoreHasNothingFolded() {
+		show(CODE);
+		tapNumber(1);
+		view.setStyles(new LineStyles(document, MarkdownSyntax.INSTANCE,
+				LineStyles.BUDGET));
+		settle();
+		assertFalse(view.isFolded(2));
+		assertEquals(0, view.foldsAll());
+	}
+
+	@Test
+	public void aTextChangedWhileTheViewWasAwayHasNothingFolded() {
+		show(CODE);
+		tapNumber(7);
+		FrameLayout parent = (FrameLayout) view.getParent();
+		parent.removeView(view);
+		document.replace(0, 0, Text.of("float n;\nfloat m;\n"));
+		parent.addView(view);
+		assertEquals(17, shown().size());
+		settle();
+		assertEquals(17, shown().size());
+	}
+
+	@Test
+	public void pageDownGoesAsManyRowsOverWhatIsFolded() {
+		StringBuilder code = new StringBuilder("float a;");
+		for (int i = 0; i < 60; ++i) {
+			code.append("\nfloat f").append(i).append("() {")
+					.append("\n\ta += 1.;".repeat(18)).append("\n}");
+		}
+		show(code.toString());
+		caret(0);
+		key(KeyEvent.KEYCODE_PAGE_DOWN);
+		int rows = document.text().lineOf(document.selection().head());
+		assertTrue(rows > 5);
+		caret(0);
+		view.toggleFolds();
+		key(KeyEvent.KEYCODE_PAGE_DOWN);
+		assertEquals(rows, shown().indexOf(document.text().lineOf(
+				document.selection().head())));
+		key(KeyEvent.KEYCODE_PAGE_UP);
+		assertEquals(0, document.selection().head());
+	}
+
+	@Test
+	public void anOpenConflictInItOpensItAndKeepsItOpen() {
+		show(CODE);
+		tapNumber(1);
+		tapNumber(7);
+		view.setBands(new CodeView.Bands() {
+			@Override
+			public boolean covers(int line) {
+				return false;
+			}
+
+			@Override
+			public int next(int line) {
+				return line <= 4 ? 4 : -1;
+			}
+
+			@Override
+			public void draw(Canvas canvas, int line, boolean band,
+					float left, float top, float right, float height) {
+			}
+
+			@Override
+			public String describe(int line) {
+				return null;
+			}
+
+			@Override
+			public int[] words(int line) {
+				return null;
+			}
+
+			@Override
+			public void drawWord(Canvas canvas, int line, float left,
+					float right, float height) {
+			}
+		});
+		assertFalse(view.isFolded(4));
+		assertTrue(view.isFolded(8));
+		tapNumber(1);
+		assertFalse(view.isFolded(4));
+	}
+
+	@Test
+	public void anOpenMessageInItKeepsItOpen() {
+		show(CODE);
+		marks.set(document.revision(), List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.WARNING, "a", null, 4)));
+		view.marksChanged();
+		tapNumber(1);
+		assertTrue("a warning alone may be hidden", view.isFolded(3));
+		tapNumber(1);
+		tapNumber(3);
+		assertEquals(3, marks.open());
+		tapNumber(1);
+		assertFalse(view.isFolded(3));
+		tapNumber(3);
+		tapNumber(1);
+		assertTrue(view.isFolded(3));
+	}
+
+	@Test
+	public void oneWithCodeBehindItsEndCannotFold() {
+		show("void a() {\n\tint c;\n} float b;\n");
+		assertEquals(0, view.foldsAll());
+		show("void a() {\n\tint c;\n} // a\n");
+		assertEquals(R.string.fold_all, view.foldsAll());
+	}
+
+	@Test
+	public void aCommentInItIsNoNodeOfAService() {
+		show(CODE);
+		assertEquals(1, view.getAccessibilityNodeProvider()
+				.createAccessibilityNodeInfo(
+						AccessibilityNodeProvider.HOST_VIEW_ID)
+				.getChildCount());
+		tapNumber(1);
+		assertEquals(0, view.getAccessibilityNodeProvider()
+				.createAccessibilityNodeInfo(
+						AccessibilityNodeProvider.HOST_VIEW_ID)
+				.getChildCount());
+	}
+
+	@Test
+	public void foldingWhatIsAtTheTopLeavesWhatFollowsThere() {
+		show("float a;\nvoid f() {" + "\n\ta;".repeat(60) + "\n}" +
+				"\nfloat b;".repeat(100));
+		view.scrollTo(0, (int) view.lineTop(40));
+		view.toggleFolds();
+		assertEquals(view.lineTop(63), view.getScrollY(), 1);
+	}
+
+	@Test
+	public void oneHiddenLineIsSaidAsOne() {
+		show("float a;\nvoid someFunction() {\n" +
+				"\t/* some longer words of it */ }\nfloat b;");
+		caret(document.text().lineStart(1));
+		assertTrue(view.performAccessibilityAction(R.id.fold, null));
+		assertTrue(node().getStateDescription().toString()
+				.endsWith("folded, 1 line"));
 	}
 
 	@Test
@@ -464,6 +685,9 @@ public class FunctionFoldsTest {
 		for (int seed = 0; seed < 4; ++seed) {
 			show(CODE + "\n" + CODE.replace("f(", "h(").replace("g(", "k(")
 					.replace("main", "other"));
+			if (seed % 2 > 0) {
+				talkBack();
+			}
 			Random random = new Random(seed);
 			int folded = 0;
 			for (int step = 0; step < 1000; ++step) {
@@ -471,6 +695,7 @@ public class FunctionFoldsTest {
 				int length = before.length();
 				int head = document.selection().head();
 				String at = seed + "/" + step;
+				Set<String> hidden = hidden();
 				switch (random.nextInt(9)) {
 					case 0, 1, 2 -> {
 						List<Integer> shown = shown();
@@ -538,6 +763,11 @@ public class FunctionFoldsTest {
 						}
 					}
 				}
+				if (!document.text().toString().equals(before)) {
+					assertTrue(at + " nothing folded changes unseen",
+							hidden.containsAll(hidden()));
+				}
+				node().getText();
 				check(at);
 				if (random.nextInt(4) == 0) {
 					settle();
@@ -550,6 +780,20 @@ public class FunctionFoldsTest {
 			}
 			assertTrue("something was folded", folded > 100);
 		}
+	}
+
+	// What each folded function hides.
+	private Set<String> hidden() {
+		Set<String> hidden = new HashSet<>();
+		for (int i = 1; i < document.text().lineCount(); ++i) {
+			FunctionFolds.Fold fold = view.folds().hiding(i);
+			if (fold != null) {
+				hidden.add(document.text().substring(end(fold.from),
+						end(fold.to)));
+				i = fold.to;
+			}
+		}
+		return hidden;
 	}
 
 	private void check(String at) {

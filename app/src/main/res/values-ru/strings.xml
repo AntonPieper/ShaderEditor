@@ -1192,7 +1192,12 @@
 	<string name="unfold_all">Развернуть всё</string>
 	<string name="fold">Свернуть</string>
 	<string name="unfold">Развернуть</string>
-	<string name="a11y_folded">свёрнуто, строк: %1$d</string>
+	<plurals name="a11y_folded">
+		<item quantity="one">свёрнуто, %1$d строка</item>
+		<item quantity="few">свёрнуто, %1$d строки</item>
+		<item quantity="many">свёрнуто, %1$d строк</item>
+		<item quantity="other">свёрнуто, %1$d строки</item>
+	</plurals>
 	<string name="go_to_hint">Имя или строка</string>
 	<string name="go_to_line_row">Строка %1$d</string>
 	<string name="back_to_line">Стр. %1$d</string>

@@ -1143,7 +1143,10 @@
 	<string name="unfold_all">Unfold all</string>
 	<string name="fold">Fold</string>
 	<string name="unfold">Unfold</string>
-	<string name="a11y_folded">folded, %1$d lines</string>
+	<plurals name="a11y_folded">
+		<item quantity="one">folded, %1$d line</item>
+		<item quantity="other">folded, %1$d lines</item>
+	</plurals>
 	<string name="go_to_hint">Name or line</string>
 	<string name="go_to_line_row">Line %1$d</string>
 	<string name="back_to_line">Line %1$d</string>

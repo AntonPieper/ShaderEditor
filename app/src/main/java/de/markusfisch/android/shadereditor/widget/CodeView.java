@@ -99,6 +99,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.syntax.DocEdit;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 // Shows a Document: the lines on screen in the colours of its LineStyles, their
@@ -358,7 +359,6 @@ public class CodeView extends View {
 	private final Document.Listener listener = new Document.Listener() {
 		@Override
 		public void onChange(Document.Change change, Text before) {
-			accessibility.changed(change, before);
 			// A drag in progress goes on in the new text.
 			touch.map(change);
 			sidewaysAt = change.map(sidewaysAt);
@@ -368,6 +368,7 @@ public class CodeView extends View {
 				lines.wrapped().change(change, document.text());
 			}
 			folds.changed(change, before);
+			accessibility.changed(change, before);
 			if (change.removed().lineCount() !=
 					change.inserted().lineCount()) {
 				// The gutter leaves out lines of pages and folded ones, and
@@ -1994,7 +1995,9 @@ public class CodeView extends View {
 	// Where the view was left in this document. Before its first size the
 	// range of the text is not known: it waits for that.
 	public void restoreScroll(@NonNull int[] scroll) {
-		folds.restore(scroll, 3);
+		if (styles.syntax() == GlslSyntax.INSTANCE) {
+			folds.restore(scroll, 3);
+		}
 		// The same lines, also where the text has another size now, as
 		// after a change of the font scale.
 		int left = scroll[2] >> 1;
@@ -5455,6 +5458,7 @@ public class CodeView extends View {
 		connected = true;
 		// It may have changed meanwhile.
 		wrapAnew(getHeight());
+		folds.connect();
 		document.setFolds(folds);
 		docs.connect();
 		restartBlink();
