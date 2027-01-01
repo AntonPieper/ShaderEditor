@@ -293,12 +293,11 @@ public final class BuiltTrees implements BuiltLines {
 				if (at == null || !at.file().equals(file)) {
 					continue;
 				}
-				if (name.kind() == ShaderTree.Unused.Kind.UNIFORM) {
-					scan = scan != null ? scan : PreprocessorScan.scan(lines, file);
-					if (inOtherStage(p, name.name()) ||
-							isBelowPragma(scan, at.line())) {
-						continue;
-					}
+				scan = scan != null ? scan : PreprocessorScan.scan(lines, file);
+				if (name.kind() == ShaderTree.Unused.Kind.UNIFORM &&
+						inOtherStage(p, name.name()) ||
+						isBelowPragma(scan, at.line())) {
+					continue;
 				}
 				found.add(new Unused(at, name.kind(), name.namesake()));
 			}
@@ -324,9 +323,10 @@ public final class BuiltTrees implements BuiltLines {
 		return false;
 	}
 
-	// Whether a #pragma is for the declaration in line, from 0: an input
-	// has a pass drawn and a control of time sets the clock of all passes,
-	// whether the shader reads the uniform or not.
+	// Whether a #pragma is for the declaration whose name is in line, from
+	// 0: an input has a pass drawn, a control of time sets the clock of all
+	// passes, and without the declaration the line has none, or takes the
+	// next one.
 	private static boolean isBelowPragma(PreprocessorScan scan, int line) {
 		for (int l = line; l-- > 0; ) {
 			for (PreprocessorScan.Directive directive : scan.directives()) {
@@ -334,7 +334,9 @@ public final class BuiltTrees implements BuiltLines {
 					return directive.kind() == PreprocessorScan.Kind.PRAGMA;
 				}
 			}
-			if (!scan.code().get(l).isBlank()) {
+			String code = scan.code().get(l);
+			if (code.indexOf(';') >= 0 || code.indexOf('{') >= 0 ||
+					code.indexOf('}') >= 0) {
 				return false;
 			}
 		}

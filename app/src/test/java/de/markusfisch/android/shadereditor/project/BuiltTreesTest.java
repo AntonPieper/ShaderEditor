@@ -388,7 +388,7 @@ public class BuiltTreesTest {
 	}
 
 	@Test
-	public void aUniformAPragmaIsForIsNotTold() {
+	public void whatAPragmaIsForIsNotTold() {
 		String main = "precision highp float;\n" +
 				"#pragma se control min=0 max=2\n\n// The clock.\n" +
 				"uniform float time;\n#pragma se input \"a.frag\"\n" +
@@ -397,12 +397,18 @@ public class BuiltTreesTest {
 				"void main() { gl_FragColor = vec4(1.0); }\n";
 		String pass = "precision highp float;\nuniform float time;\n" +
 				"void main() { gl_FragColor = vec4(1.0); }\n";
-		// The constant's slider moves nothing.
-		assertEquals("GLOW:9 resolution:10 ", unused("main.frag", "main.frag",
+		// Without GLOW its slider would have no declaration.
+		assertEquals("resolution:10 ", unused("main.frag", "main.frag",
 				main, "a.frag", pass));
 		// Each pass by itself.
 		assertEquals("time:2 ", unused("a.frag", "main.frag", main, "a.frag",
 				pass));
+		// The declaration goes up to its ';', over lines.
+		assertEquals("b:7 ", unused("main.frag", "main.frag",
+				"precision highp float;\n#pragma se input \"a.frag\"\n" +
+						"uniform sampler2D\n\n    // The pass.\n    a;\n" +
+						"float b;\nvoid main() { gl_FragColor = vec4(1.0); }\n",
+				"a.frag", pass));
 	}
 
 	@Test
