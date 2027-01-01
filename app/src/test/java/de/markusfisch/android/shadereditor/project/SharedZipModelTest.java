@@ -82,9 +82,11 @@ public class SharedZipModelTest {
 		Text text;
 		// What it received last, which is all there was before the ids.
 		ZipRecord last;
-		// What they typed themselves, and whether they ever shared it.
+		// What they typed themselves, not after another's text, and whether
+		// they ever shared more than they had received.
 		final Set<String> own = new HashSet<>();
 		boolean shared;
+		final Set<String> received = new HashSet<>();
 		long time = 1000;
 
 		Person(int i) throws IOException {
@@ -185,7 +187,6 @@ public class SharedZipModelTest {
 
 	private Sent send(Person person, boolean ticked) throws IOException {
 		person.store();
-		person.shared = true;
 		Text text = new Text(person.text);
 		text.more = ticked ? text.more : null;
 		File zip = Sharing.of(person.library.files(), null, MAIN,
@@ -200,6 +201,8 @@ public class SharedZipModelTest {
 		if (before) {
 			return new Sent(text, null);
 		}
+		// What came and is passed on as it is keeps its ids: nobody wrote.
+		person.shared |= !person.received.contains(record.ids().get(0));
 		new ZipRecord(WALK, record.zip(), record.newest(), person.time,
 				record.files(), record.texts(), record.ids())
 				.keepBeside(person.library.store().folder(), true);
@@ -237,6 +240,7 @@ public class SharedZipModelTest {
 			person.store();
 			assertTrue(record.keep(state));
 			person.last = record;
+			person.received.addAll(firstOf(record));
 			return;
 		}
 		person.store();
@@ -298,6 +302,7 @@ public class SharedZipModelTest {
 			if (loses && merged.more == null) {
 				// Counted: from here on the folder is one without it.
 				merged.deleted.add(mine.more);
+				merged.deleted.addAll(mine.had);
 			}
 			List<String> result = List.of(new String(update.merged().files()
 					.get("main.frag"), StandardCharsets.UTF_8).split("\n"));
@@ -328,6 +333,7 @@ public class SharedZipModelTest {
 		person.text = merged;
 		assertTrue(record.keepBeside(state, false));
 		person.last = record;
+		person.received.addAll(firstOf(record));
 	}
 
 	// The other file as the update leaves it.
@@ -337,6 +343,10 @@ public class SharedZipModelTest {
 				: state == LibraryUpdate.State.GOES ? null
 				: new String(update.merged().files().get("more.txt"),
 						StandardCharsets.UTF_8);
+	}
+
+	private static List<String> firstOf(ZipRecord zip) {
+		return zip.ids().isEmpty() ? List.of() : zip.ids().subList(0, 1);
 	}
 
 	private static boolean isAs(Text text, ZipRecord zip) {
@@ -399,14 +409,14 @@ public class SharedZipModelTest {
 								seen.size())));
 					} else {
 						edit(random, person.text, values);
-					}
-					for (String line : person.text.lines) {
-						if (!was.contains(line)) {
-							person.own.add(line);
+						for (String line : person.text.lines) {
+							if (!was.contains(line)) {
+								person.own.add(line);
+							}
 						}
-					}
-					if (!was.contains(person.text.more)) {
-						person.own.add(person.text.more);
+						if (!was.contains(person.text.more)) {
+							person.own.add(person.text.more);
+						}
 					}
 				} else if (what < 7 && person.text != null) {
 					Sent one = send(person, random.nextInt(3) > 0);
