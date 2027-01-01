@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -132,6 +133,8 @@ final class ActiveBuiltins {
 	LivePicture live;
 	@Nullable
 	LivePicture.Again again;
+	// By program and name, what the sources gave last in one that stayed.
+	private final Map<List<Object>, int[]> said = new HashMap<>();
 
 	// Of the passes that build draws: one that is never drawn starts no
 	// source.
@@ -376,16 +379,30 @@ final class ActiveBuiltins {
 		if (again == null || isList(uniform) && !inputs.first) {
 			return own;
 		}
-		var before = again.before().value(program, uniform);
 		var next = again.next().value(program, uniform);
+		if (isList(uniform)) {
+			// Each has rows of its own.
+			return between || next == null ? own : next;
+		}
+		var key = List.<Object>of(program, uniform.getName());
+		var before = said.get(key);
 		if (next == null) {
 			// Live it was not drawn, as nothing it reads changed.
-			return before == null || isList(uniform) ? own : before;
+			return before != null ? before : own;
 		}
-		// Between two that say the same nothing happened; but each of them
-		// has rows of its own.
-		return between && (isList(uniform) || !Arrays.equals(before, next))
-				? own : next;
+		if (!between) {
+			said.put(key, next);
+		}
+		// Between two that say the same nothing happened.
+		return !between || before == null || Arrays.equals(before, next)
+				? next : isPlayed(slot) ? own : before;
+	}
+
+	// Else the source says what the phone does now.
+	private static boolean isPlayed(@NonNull Slot slot) {
+		return !slot.uniform().isTold() &&
+				!(slot.source() instanceof SystemSources.MediaVolume) &&
+				!(slot.source() instanceof SystemSources.Notifications);
 	}
 
 	// Into a program of no pass, whose uniforms these are. It may read what

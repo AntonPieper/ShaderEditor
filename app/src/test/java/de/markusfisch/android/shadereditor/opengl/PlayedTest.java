@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -8,7 +9,10 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 
 import android.app.Application;
+import android.content.Intent;
 import android.hardware.Sensor;
+import android.os.BatteryManager;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -17,6 +21,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -25,7 +30,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
@@ -94,7 +101,7 @@ public class PlayedTest extends StateFixture {
 
 	private final Painter screen = new Painter();
 	private Painter films = new Painter();
-	// Of each picture one saw after the first: when, what, and its draws.
+	// Of each picture one saw: when, what, and its draws.
 	private final List<Long> times = new ArrayList<>();
 	private final List<Long> saw = new ArrayList<>();
 	private final List<Map<String, String>> live = new ArrayList<>();
@@ -127,8 +134,12 @@ public class PlayedTest extends StateFixture {
 			now += SECOND / 4;
 		}
 		from = now;
+		screen.draws.clear();
 		played = engine.play(longest);
 		assertNotNull(played);
+		times.add(0L);
+		saw.add(screen.shown);
+		live.add(uniforms(screen));
 		for (int lasts : lasting) {
 			long begins = now;
 			for (long ms = 1; ms <= lasts; ++ms) {
@@ -162,14 +173,13 @@ public class PlayedTest extends StateFixture {
 		said.clear();
 		films.draws.clear();
 		int all = played.pictures(fps);
-		long first = played.again(fps).get(1).nanos() - from;
 		var run = new ExactRun(host(), played, fps);
 		var engine = new ShaderEngine(run, films);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
 		var end = run.run(engine, all, (number, nanos) -> {
-			filmed.put(first + nanos, films.shown);
-			said.put(first + nanos, uniforms(films));
+			filmed.put(nanos, films.shown);
+			said.put(nanos, uniforms(films));
 			seen.run();
 			films.draws.clear();
 			return true;
@@ -409,15 +419,59 @@ public class PlayedTest extends StateFixture {
 						1e-4);
 			}
 			// It took as long as since the one saw before it.
-			assertEquals(saw + 3 + 1, of(is, "frame")[0], 0);
-			long since = picture.getKey() - (saw == 0 ? 0
-					: times.get(saw - 1));
+			assertEquals(saw + 3, of(is, "frame")[0], 0);
+			long since = saw == 0 ? SECOND / 4
+					: picture.getKey() - times.get(saw - 1);
 			assertEquals(since / 1e9, of(is, "timeDelta")[0], 1e-4);
 			saw += times.contains(picture.getKey()) ? 1 : 0;
 			before = time;
 			last = picture.getKey();
 		}
-		assertEquals(9 + 9 + 12, said.size());
+		assertEquals(1 + 9 + 9 + 12, said.size());
+	}
+
+	private void battery(int level) {
+		RuntimeEnvironment.getApplication().sendStickyBroadcast(
+				new Intent(Intent.ACTION_BATTERY_CHANGED)
+						.putExtra(BatteryManager.EXTRA_LEVEL, level)
+						.putExtra(BatteryManager.EXTRA_SCALE, 100));
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	// The phone is put to its charger before the film is drawn. A pass that
+	// reads the battery alone rests, or is drawn once a second.
+	@Test
+	public void theBatteryIsThatOfThePlay() throws Exception {
+		context = RuntimeEnvironment.getApplication();
+		for (var line : new String[]{"", "#pragma se pass fps=1"}) {
+			for (int then : new int[]{50, 60}) {
+				times.clear();
+				saw.clear();
+				live.clear();
+				battery(50);
+				play(prepare("main.frag", lines(
+								"#pragma se input \"level.frag\"",
+								"uniform sampler2D level;",
+								"uniform float time;", "void main() {}"),
+						"level.frag", lines(line, "uniform float battery;",
+								"void main() {}")), ms -> {
+					if (ms == 700 && then != 50) {
+						battery(then);
+					}
+				}, 300, 300, 300, 300, 300);
+				battery(80);
+				film(FPS);
+				assertEveryPictureOneSawIsThere();
+				var levels = new TreeSet<String>();
+				for (var is : said.values()) {
+					if (is.containsKey("battery")) {
+						levels.add(is.get("battery"));
+					}
+				}
+				assertEquals(line, then == 50 ? Set.of("[0.5]")
+						: Set.of("[0.5]", "[0.6]"), levels);
+			}
+		}
 	}
 
 	// What comes late, or hangs on what the GPU said some frames before, is
@@ -577,7 +631,7 @@ public class PlayedTest extends StateFixture {
 				assertEquals(live.get(k).get(name),
 						said.get(times.get(k)).get(name));
 			}
-			assertEquals(320 * 48,
+			assertEquals(k == 0 ? 0 : 320 * 48,
 					of(live.get(k), "playbackSampleCount")[0], 768);
 		}
 		for (var picture : said.entrySet()) {

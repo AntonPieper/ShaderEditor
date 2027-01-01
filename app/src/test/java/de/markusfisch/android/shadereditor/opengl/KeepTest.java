@@ -321,8 +321,8 @@ public class KeepTest extends StateFixture {
 		var engine = new ShaderEngine(film, device);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
-		assertEquals(300, played.pictures(30));
-		assertEquals(ExactRun.End.WHOLE, film.run(engine, 300,
+		assertEquals(301, played.pictures(30));
+		assertEquals(ExactRun.End.WHOLE, film.run(engine, 301,
 				(n, nanos) -> {
 					if (n == 0) {
 						assertTexels("rgba8", then,

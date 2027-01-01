@@ -914,7 +914,7 @@ public class WorldTest {
 			var state = new ShaderState(this, new PlanShader(
 					TestProjects.prepare("main.frag", "void main() {}"), 1f, "",
 					java.util.List.of(), null),
-					Objects.requireNonNull(was.runtime.capturePasts(false, false)),
+					Objects.requireNonNull(was.runtime.capturePasts(false)),
 					was.runtime.copyClocks(), new EngineInputs.Clock(
 					was.frame.time, was.frame.frame, was.frame.frame, 0, 1, 0,
 					0, 0), 0);

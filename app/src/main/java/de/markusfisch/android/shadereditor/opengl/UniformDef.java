@@ -284,6 +284,10 @@ public class UniformDef {
 		body.write(in, source, out);
 	}
 
+	boolean isTold() {
+		return change == Change.TOLD;
+	}
+
 	// What write() gave Rest.Values, once more.
 	void write(@NonNull int[] bits, @NonNull UniformOutput out) {
 		var f = new float[bits.length];

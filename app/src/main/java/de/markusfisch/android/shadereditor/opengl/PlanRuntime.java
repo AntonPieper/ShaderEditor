@@ -2429,6 +2429,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return window == null && turnCounts.isEmpty();
 	}
 
+	// GL thread, before the first frame of a play: that draws each pass, but
+	// for one with a past that fps= holds, and says what it read.
+	void beginPlay() {
+		if (rest != null) {
+			rest.wake();
+		}
+		for (int pass : schedule.frame) {
+			if (clocks[pass] != null && !schedule.carries(pass)) {
+				clocks[pass].dueNow();
+			}
+		}
+	}
+
 	// GL thread, before a frame of a film of what was played. Where stays is
 	// false the next one is drawn in its place, from the same past.
 	void drawAgain(boolean stays) {
@@ -2583,16 +2596,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// without; null when this device cannot read one back. Paused, the
 	// pictures of the passes that cannot be drawn again the same too: what
 	// they were drawn from may be gone when they are shown again, as a
-	// camera's frame is. heldToo: also what fps= holds, to be held on.
+	// camera's frame is.
 	@Nullable
-	List<ShaderState.Past> capturePasts(boolean paused, boolean heldToo) {
+	List<ShaderState.Past> capturePasts(boolean paused) {
 		if (paused) {
 			keepPicture();
 		}
 		var pasts = new ArrayList<ShaderState.Past>();
 		for (int pass : schedule.frame) {
-			boolean carried = schedule.carries(pass) ||
-					heldToo && isHeldByFps(pass);
+			boolean carried = schedule.carries(pass);
 			if (!carried && !(paused && !redraws(pass))) {
 				continue;
 			}
@@ -2649,8 +2661,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		for (int pass : schedule.frame) {
-			var past = left.remove(fileOf(pass));
-			if ((past != null || schedule.carries(pass)) && !isOf(past,
+			if (schedule.carries(pass) && !isOf(left.remove(fileOf(pass)),
 					targets[pass], paused && camera != null)) {
 				return false;
 			}
@@ -2737,7 +2748,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				clocks[pass] = PassClock.goOn(clocks[pass],
 						state.clocks.get(fileOf(pass)),
 						state.clock);
-				if (!schedule.carries(pass) && (paused || !written[pass])) {
+				if (!schedule.carries(pass)) {
 					clocks[pass].dueNow();
 				}
 			}
