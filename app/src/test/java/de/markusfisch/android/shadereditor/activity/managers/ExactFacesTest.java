@@ -18,6 +18,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
 
 import de.markusfisch.android.shadereditor.graphics.ProjectPicture;
@@ -115,6 +116,41 @@ public class ExactFacesTest {
 		// Of no picture nothing is said.
 		assertNull(large(path -> new ProjectFiles.Failed(
 				ProjectFiles.TOO_LARGE)));
+	}
+
+	// Each block before the size is of 64 KB at most, and there may be many.
+	@Test
+	public void aLargePhotoSaysItsSizeBehindLongPreviews() throws Exception {
+		var made = new ByteArrayOutputStream();
+		Bitmap.createBitmap(21, 37, Bitmap.Config.ARGB_8888).compress(
+				Bitmap.CompressFormat.JPEG, 90, made);
+		byte[] photo = made.toByteArray();
+		for (int blocks : new int[]{0, 1, 40}) {
+			var file = new ByteArrayOutputStream();
+			file.write(photo, 0, 2);
+			for (int i = 0; i < blocks; ++i) {
+				file.write(new byte[]{(byte) 0xff, (byte) 0xe2, (byte) 0xff,
+						(byte) 0xff});
+				file.write(new byte[0xfffd]);
+			}
+			file.write(photo, 2, photo.length - 2);
+			var large = large(new ProjectFiles() {
+				@Override
+				public Read read(ProjectPath path) {
+					return new Failed(TOO_LARGE);
+				}
+
+				@Override
+				public byte[] head(ProjectPath path, int count) {
+					return Arrays.copyOf(file.toByteArray(),
+							Math.min(count, file.size()));
+				}
+			});
+			assertEquals(blocks + " blocks", "JPEG 21 x 37", large == null
+					? null
+					: large.format() + " " + large.width() + " x " +
+							large.height());
+		}
 	}
 
 	private static ImageFaces.Large large(byte[] file) {

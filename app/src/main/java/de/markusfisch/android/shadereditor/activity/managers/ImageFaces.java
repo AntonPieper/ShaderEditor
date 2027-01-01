@@ -205,7 +205,8 @@ public final class ImageFaces {
 		if (bitmap == null) {
 			byte[] bytes = bytes(files, path);
 			if (bytes == null) {
-				return plan == null ? null : new Small(null, format,
+				bounds = bounds(untilSize(files, path, head));
+				return bounds.outWidth <= 0 ? null : new Small(null, format,
 						swap ? bounds.outHeight : bounds.outWidth,
 						swap ? bounds.outWidth : bounds.outHeight);
 			}
@@ -267,6 +268,7 @@ public final class ImageFaces {
 		if (format == null || cancel.cancelled()) {
 			return null;
 		}
+		head = bytes != null ? bytes : untilSize(files, path, head);
 		BitmapFactory.Options bounds = bounds(head);
 		if (bounds.outWidth <= 0) {
 			return null;
@@ -283,6 +285,22 @@ public final class ImageFaces {
 						bytes != null ? bytes.length : -1,
 						ExrFile.isWhole(head))
 				: null;
+	}
+
+	// The start of a file larger than LARGEST, up to where its size stands:
+	// a JPEG may have previews and profiles of any length before it.
+	@NonNull
+	private static byte[] untilSize(@NonNull ProjectFiles files,
+			@NonNull ProjectPath path, @NonNull byte[] head) {
+		for (int count = HEAD << 4; count <= LARGEST &&
+				bounds(head).outWidth <= 0; count <<= 4) {
+			byte[] more = files.head(path, count);
+			if (more == null) {
+				break;
+			}
+			head = more;
+		}
+		return head;
 	}
 
 	// Null where the file is larger than LARGEST.
