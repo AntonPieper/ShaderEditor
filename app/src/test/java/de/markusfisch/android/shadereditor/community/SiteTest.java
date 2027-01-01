@@ -291,6 +291,111 @@ public class SiteTest {
 		never.countDown();
 	}
 
+	// Where the limit can find a picture on its way, and what the connection
+	// makes of it there. The JDK's goes on, gives an error, or, cut off while
+	// it takes in the answer, now and then breaks with a
+	// NullPointerException.
+	private enum Moment {
+		OPEN, CONNECT, STATUS, STREAM, READ, END
+	}
+
+	private enum Then {
+		GOES_ON, ERROR, BREAKS
+	}
+
+	private static byte[] limitAt(Moment moment, Then then) throws Exception {
+		Runnable[] whole = {null};
+		class Cut extends HttpURLConnection {
+			int reads;
+
+			Cut(URL url) {
+				super(url);
+			}
+
+			void at(Moment here) throws IOException {
+				if (here != moment) {
+					return;
+				}
+				whole[0].run();
+				if (then == Then.ERROR) {
+					throw new java.net.SocketException("Socket closed");
+				} else if (then == Then.BREAKS) {
+					throw new NullPointerException("this.http");
+				}
+			}
+
+			@Override
+			public void connect() throws IOException {
+				at(Moment.CONNECT);
+			}
+
+			@Override
+			public int getResponseCode() throws IOException {
+				at(Moment.STATUS);
+				return 200;
+			}
+
+			@Override
+			public java.io.InputStream getInputStream() throws IOException {
+				at(Moment.STREAM);
+				return new java.io.InputStream() {
+					@Override
+					public int read() {
+						throw new AssertionError("byte by byte");
+					}
+
+					@Override
+					public int read(byte[] b) throws IOException {
+						at(reads == 0 ? Moment.READ : Moment.END);
+						return ++reads == 1 ? 3 : -1;
+					}
+				};
+			}
+
+			@Override
+			public void disconnect() {
+			}
+
+			@Override
+			public boolean usingProxy() {
+				return false;
+			}
+		}
+		return new Site(null, null, null, url -> {
+			Cut c = new Cut(url);
+			c.at(Moment.OPEN);
+			return c;
+		}, (ms, run) -> {
+			if (ms == Site.WHOLE_MS) {
+				whole[0] = run;
+			}
+			return () -> {
+			};
+		}).fromAnywhere(URI.create("https://b.test/a.png"), 8);
+	}
+
+	@Test
+	public void wheneverTheLimitComesThePictureWasNotWholeInTime()
+			throws Exception {
+		for (Moment moment : Moment.values()) {
+			for (Then then : Then.values()) {
+				String when = moment + " " + then;
+				try {
+					byte[] came = limitAt(moment, then);
+					// Only where nothing was left to come.
+					assertEquals(when, Moment.END + " " + Then.GOES_ON, when);
+					assertEquals(3, came.length);
+				} catch (Site.Failure e) {
+					assertEquals(when, "not whole in time", e.getMessage());
+					assertTrue(when, e.getCause()
+							instanceof java.net.SocketTimeoutException);
+				} catch (RuntimeException e) {
+					throw new AssertionError(when, e);
+				}
+			}
+		}
+	}
+
 	@Test
 	public void anAnswerBelowTheRootKeepsItsLimits() throws Exception {
 		server.on("/a.test/x", "1");
