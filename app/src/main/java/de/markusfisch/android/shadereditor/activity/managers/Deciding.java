@@ -344,7 +344,10 @@ public final class Deciding {
 
 	private void place() {
 		if (bar != null) {
-			visible(R.id.merge_bar, shows && code.isShown() &&
+			// Not isShown(): full screen hides the whole screen, the bar
+			// with it, and shows it again without a layout to follow.
+			visible(R.id.merge_bar, shows &&
+					code.getVisibility() != View.GONE &&
 					!host.isCodeCovered());
 			// The tools over a keyboard have one of their own.
 			// Not in a row that gave way, which has no height.

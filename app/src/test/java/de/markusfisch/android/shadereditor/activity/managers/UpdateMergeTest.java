@@ -64,6 +64,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.database.Database;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -244,6 +245,31 @@ public class UpdateMergeTest {
 		assertEquals(decided, read(FILE));
 		assertTrue(read(FILE).contains("return 0.5;"));
 		Screens.until("the bar goes", () -> !bar());
+	}
+
+	// Full screen hides the screen without a layout, and shows it again
+	// without one.
+	@Test
+	public void theBarIsThereAfterFullScreen() {
+		decide();
+		ShaderEditorApp.preferences.setFullScreenBarCalled();
+		View all = screen.get().findViewById(R.id.main_layout);
+		press(R.id.bar_code);
+		settle();
+		assertEquals(View.INVISIBLE, all.getVisibility());
+		// As the keyboard or the window's insets bring one meanwhile.
+		code().requestLayout();
+		settle();
+		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		settle();
+		press(R.id.bar_code);
+		settle();
+		assertEquals(View.VISIBLE, all.getVisibility());
+		assertTrue(bar());
+	}
+
+	private static void settle() {
+		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1));
 	}
 
 	// The text that waits is never in the editor without its bands.
