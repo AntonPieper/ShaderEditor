@@ -335,18 +335,15 @@ public final class Projects {
 	}
 
 	/**
-	 * Keep what zip holds, which was made of files of the library: when
-	 * somebody changed it, it is known by that. Nobody is told if it fails.
+	 * Keep what zip holds, which files of the library were shared as, so
+	 * that an answer to it is known. Nobody is told if it fails.
 	 */
 	public void shared(File zip) {
 		Unzip read = new Unzip(new File(Leftovers.staging(context),
 				Process.myPid() + "-" + unzips++));
 		OPENING.execute(() -> {
 			// A save does not wait for that.
-			guarded(() -> {
-				read.readShared(zip);
-				return null;
-			}, problem -> null);
+			read.readShared(zip);
 			QUEUE.execute(() -> guarded(() -> {
 				read.keepShared(library());
 				return null;

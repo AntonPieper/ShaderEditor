@@ -180,14 +180,14 @@ public class SharedZipTest {
 				State.KEPT), found.update().files());
 		ZipWriting writing = update(answer, found);
 		assertEquals(friends, text("Tide/main.frag"));
-		// The author knows of neither.
+		// The author knows of neither, and the ZIP does not say so.
 		from = null;
 		Unzip next = answer("Tide", Map.of("Tide/main.frag",
 				change("three", "4.5"), "Tide/extra.glsl", "e\n"));
 		found = find(next);
-		assertEquals(Map.of("main.frag", State.MERGED),
+		// As ever without a word: of the last received, the friend's.
+		assertEquals(Map.of("main.frag", State.CHANGES),
 				found.update().files());
-		assertTrue(found.clashes().isEmpty());
 		assertNull(writing.undo(library.files(), library.store()));
 		assertEquals(mine, text("Tide/main.frag"));
 	}
@@ -357,16 +357,52 @@ public class SharedZipTest {
 		assertEquals(0, records());
 	}
 
-	// By hand, or from an app that does not say it.
+	// By hand, or from an app that does not say it: its folder received none,
+	// and nobody knows which of those it was shared as that is made from.
 	@Test
-	public void withoutAWordTheFirstIsTheBase() throws Exception {
-		share("Walk");
-		write("Walk/main.frag", change("one", "9.0"));
+	public void withoutAWordAllThatDiffersFromWhatWasSharedIsAsked()
+			throws Exception {
 		share("Walk");
 		from = null;
+		assertTrue(find(answer("Walk", Map.of())).same());
 		ZipFound found = find(answer("Walk", Map.of("Walk/main.frag",
-				change("one", "9.0").replace("9.0", "3.5"))));
+				change("five", "6.0"))));
 		assertEquals("main.frag", found.open().file());
+		write("Walk/main.frag", change("one", "9.0"));
+		assertEquals("main.frag", find(answer("Walk", Map.of(
+				"Walk/sea.glsl", "s\n"))).open().file());
+	}
+
+	// As before there were ids: of the last it received, not of a sharing,
+	// not of an older one, and Undo brings back the one before.
+	@Test
+	public void withoutAWordItIsOfTheLastTheFolderReceived()
+			throws Exception {
+		unpackTide();
+		Unzip second = zip("Tide.zip", FIRST + 10_000, Map.of("Tide/main.frag",
+				change("five", "6.0"), "Tide/sea.glsl", SEA, "Tide/extra.glsl",
+				"e\n"));
+		ZipWriting writing = update(second, find(second));
+		for (int i = 0; i < 9; ++i) {
+			write("Tide/main.frag", change("five", "6." + i));
+			share("Tide");
+		}
+		// 9 and the one, without the first two of 9.
+		assertEquals(8, records());
+		write("Tide/main.frag", change("five", "6.0"));
+		Unzip third = zip("Tide.zip", FIRST + 20_000, Map.of("Tide/main.frag",
+				change("five", "7.0"), "Tide/sea.glsl", SEA, "Tide/extra.glsl",
+				"e\n"));
+		assertEquals(second.record().files(), find(third).came().files());
+		assertEquals(Map.of("main.frag", State.CHANGES),
+				find(third).update().files());
+		// The first again is an older one, not one that is known.
+		Unzip first = zip("Tide.zip", FIRST, Map.of("Tide/main.frag", MAIN,
+				"Tide/sea.glsl", SEA, "Tide/extra.glsl", "e\n"));
+		assertFalse(find(first).same());
+		assertTrue(find(first).older());
+		assertNull(writing.undo(library.files(), library.store()));
+		assertTrue(find(first).same());
 	}
 
 	// The user's line, which the author took one of two of by hand.
@@ -416,23 +452,18 @@ public class SharedZipTest {
 		assertEquals(path("Mine/Walk/main.frag"), found.runs());
 	}
 
-	// Somebody passed it on changed, then the first author sends theirs.
+	// It says what it was made from, and that is nothing known here.
 	@Test
 	public void whatSharesNothingKnownIsAsked() throws Exception {
 		unpackTide();
-		share("Tide");
-		String id = "0123456789abcdef".repeat(2);
-		from = id;
-		ZipFound found = find(answer("Tide", Map.of("Tide/main.frag",
-				change("five", "6.0"))));
-		// The oldest says nothing of itself, so it is taken.
-		assertTrue(found.clashes().isEmpty());
-		share("Walk");
-		from = id;
-		found = find(answer("Walk", Map.of("Walk/main.frag",
-				change("five", "6.0"))));
-		assertEquals("main.frag", found.open().file());
-		assertEquals(1, found.clashes().size());
+		for (String folder : new String[]{"Tide", "Walk"}) {
+			share(folder);
+			from = "0123456789abcdef".repeat(2);
+			ZipFound found = find(answer(folder, Map.of(folder + "/main.frag",
+					change("five", "6.0"))));
+			assertEquals("main.frag", found.open().file());
+			assertEquals(1, found.clashes().size());
+		}
 	}
 
 	@Test

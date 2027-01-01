@@ -198,7 +198,7 @@ public final class Unzip {
 	void readShared(File zip) {
 		try (InputStream in = new FileInputStream(zip)) {
 			read(in, zip.getName(), "");
-		} catch (IOException e) {
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
 			// As one that holds nothing.
 		} finally {
 			discard();
@@ -208,11 +208,11 @@ public final class Unzip {
 	/** Keep what it held for the folder of library it is of, if any. */
 	void keepShared(Library library) {
 		recordIn(library.store());
-		if (record != null && records != null && !top.isEmpty()) {
+		if (record != null && records != null && !record.ids().isEmpty()) {
 			ProjectPath folder = ProjectPath.of(
 					top.substring(0, top.length() - 1));
 			if (library.files().list(folder) instanceof ProjectStore.Entries) {
-				record.in(folder).keepBeside(records);
+				record.in(folder).keepBeside(records, true);
 			}
 		}
 	}

@@ -70,6 +70,8 @@ public class SharedZipModelTest {
 	private final class Person {
 		final Library library;
 		Text text;
+		// What it received last, which is all there was before the ids.
+		ZipRecord last;
 		long time = 1000;
 
 		Person(int i) throws IOException {
@@ -89,6 +91,13 @@ public class SharedZipModelTest {
 	private int asked;
 	private int lost;
 	private int undone;
+	// Of the answers and the losses those by a ZIP that says nothing, and
+	// what the rule before the ids would have lost in the same place.
+	private int silentAnswers;
+	private int silentLost;
+	private int beforeLost;
+	// Whether all is as before the ids: no ZIP has any, no sharing is kept.
+	private boolean before;
 	private int unknown;
 
 	private void changed(Text text, String line) {
@@ -147,9 +156,12 @@ public class SharedZipModelTest {
 		read.readShared(zip);
 		// At a time of its own, not of this fast test.
 		ZipRecord record = read.record();
+		if (before) {
+			return new Sent(new Text(person.text), null);
+		}
 		new ZipRecord(WALK, record.zip(), record.newest(), person.time,
 				record.files(), record.texts(), record.ids())
-				.keepBeside(person.library.store().folder());
+				.keepBeside(person.library.store().folder(), true);
 		try (ZipFile file = new ZipFile(zip)) {
 			for (ZipEntry entry : Collections.list(file.entries())) {
 				if (entry.getName().endsWith(ZipOrigin.FILE)) {
@@ -180,6 +192,7 @@ public class SharedZipModelTest {
 			person.text = new Text(sent.text);
 			person.store();
 			assertTrue(record.keep(state));
+			person.last = record;
 			return;
 		}
 		person.store();
@@ -195,6 +208,16 @@ public class SharedZipModelTest {
 		ZipUpdate update = ZipUpdate.of(person.library.store(),
 				person.library.files(), came, zip, BuiltinNames.ALL);
 		Text mine = person.text;
+		boolean loses = loses(update, mine, sent.text);
+		lost += loses ? 1 : 0;
+		if (zip.ids().isEmpty()) {
+			++silentAnswers;
+			silentLost += loses ? 1 : 0;
+			beforeLost += person.last != null && loses(ZipUpdate.of(
+					person.library.store(), person.library.files(),
+					person.last, zip, BuiltinNames.ALL), mine, sent.text)
+					? 1 : 0;
+		}
 		Text merged = new Text(mine);
 		merged.known.addAll(sent.text.known);
 		merged.had.addAll(sent.text.had);
@@ -238,22 +261,33 @@ public class SharedZipModelTest {
 			if (bad) {
 				++undone;
 			}
-			for (String line : mine.lines) {
-				if (!result.contains(line) && !sent.text.had.contains(line)) {
-					++lost;
-					break;
-				}
-			}
 		}
 		person.text = merged;
-		assertTrue(record.keepBeside(state));
+		assertTrue(record.keepBeside(state, false));
+		person.last = record;
+	}
+
+	// Whether a line goes unasked that nobody had who made the ZIP.
+	private static boolean loses(ZipUpdate update, Text mine, Text theirs) {
+		if (!update.merged().clashes().isEmpty()) {
+			return false;
+		}
+		List<String> result = List.of(new String(update.merged().files()
+				.get("main.frag"), StandardCharsets.UTF_8).split("\n"));
+		for (String line : mine.lines) {
+			if (!result.contains(line) && !theirs.had.contains(line)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// by hand: how often a ZIP was changed on a computer, its file left in;
 	// silent: how often without that file.
 	private String run(int runs, int values, double copies, double byHand,
 			double silent) throws Exception {
-		answers = asked = lost = undone = unknown = 0;
+		answers = asked = lost = undone = unknown = silentAnswers =
+				silentLost = beforeLost = 0;
 		for (int seed = 0; seed < runs; ++seed) {
 			Random random = new Random(seed);
 			List<Person> people = new ArrayList<>();
@@ -299,22 +333,22 @@ public class SharedZipModelTest {
 		return "MODEL values " + values + " copies " + copies + " by hand " +
 				byHand + " silent " + silent + ": answers " + answers +
 				" asked " + asked + " unknown " + unknown + " undone " + undone +
-				" lost " + lost;
+				" lost " + (lost - silentLost) + " of " +
+				(answers - silentAnswers) + " with ids, " + silentLost +
+				" of " + silentAnswers + " without, before " + beforeLost;
 	}
 
 	@Test
 	public void nothingGoesWithoutAQuestion() throws Exception {
 		int runs = 40;
-		int losses = 0;
 		for (double copies : new double[]{0, 0.25}) {
 			for (double[] kind : new double[][]{{0, 0}, {0.3, 0},
 					{0, 0.3}}) {
-				System.out.println(run(runs, 0, copies, kind[0],
-						kind[1]));
-				// One that lost its file says nothing: the first it is.
-				losses += kind[1] > 0 ? 0 : lost;
+				String said = run(runs, 0, copies, kind[0], kind[1]);
+				System.out.println(said);
+				assertEquals(said, 0, lost - silentLost);
+				assertTrue(said, silentLost <= beforeLost);
 			}
 		}
-		assertEquals(0, losses);
 	}
 }
