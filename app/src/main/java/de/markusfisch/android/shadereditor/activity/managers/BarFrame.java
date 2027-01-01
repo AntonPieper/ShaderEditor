@@ -118,6 +118,9 @@ public final class BarFrame implements Frame {
 							sheet::atRest));
 					sheet.content().opens(BarFrame.this::changed);
 					sheet.content().describe(BarFrame.this::refresh);
+				} else {
+					// What waited until nobody looks.
+					refresh();
 				}
 			}
 
@@ -263,7 +266,7 @@ public final class BarFrame implements Frame {
 	}
 
 	private void refresh() {
-		sheet.atRest(() -> sheet.content().refresh());
+		sheet.atRest(() -> sheet.content().refresh(sheet.isOpen()));
 	}
 
 	// Only while it is seen: a file that changes is read again.
@@ -445,7 +448,7 @@ public final class BarFrame implements Frame {
 			sheet.content().readSeen(sheet::atRest);
 			// Before the sheet opens, so that nothing on it moves then.
 			// Another file's line goes at once, and its actions.
-			sheet.content().refresh();
+			sheet.content().refresh(sheet.isOpen());
 			readDescription();
 		}
 		showState();
