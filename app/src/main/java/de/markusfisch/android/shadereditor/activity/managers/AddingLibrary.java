@@ -450,7 +450,7 @@ final class AddingLibrary {
 			}
 			if (link != null || !text.equals(there)) {
 				document.beginBatch();
-				document.replace(0, there.length(), Text.of(text));
+				document.take(Text.of(text), false);
 				if (link != null) {
 					document.link(link);
 				}

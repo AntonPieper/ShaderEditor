@@ -606,7 +606,7 @@ final class FileRecord {
 	 * aside; -1 for a document without unsaved text.
 	 */
 	boolean adoptStored(Request request, Document asked, int at, Text text,
-			String revision, int aside, int held) {
+			String revision, int aside, int held, boolean said) {
 		if (request != op || document == null || document != asked ||
 				document.revision() != at ||
 				document.isModified() != aside >= 0) {
@@ -624,7 +624,7 @@ final class FileRecord {
 		}
 		Text before = document.text();
 		document.beginBatch();
-		document.replace(0, before.length(), text);
+		document.take(text, said);
 		document.select(sameLine(before, selection.anchor(), text),
 				sameLine(before, selection.head(), text));
 		document.markSaved(document.state());
