@@ -1079,6 +1079,8 @@
 	<string name="replace_all_short">全部</string>
 	<string name="a11y_replace_all">全部替换</string>
 	<string name="go_to">转到</string>
+	<string name="fold_all">全部折叠</string>
+	<string name="unfold_all">全部展开</string>
 	<string name="go_to_hint">名称或行号</string>
 	<string name="go_to_line_row">第 %1$d 行</string>
 	<string name="back_to_line">第 %1$d 行</string>

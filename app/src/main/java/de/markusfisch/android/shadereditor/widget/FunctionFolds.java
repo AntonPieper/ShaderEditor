@@ -2,12 +2,14 @@ package de.markusfisch.android.shadereditor.widget;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
@@ -252,6 +254,30 @@ final class FunctionFolds implements Document.Folds {
 			keeping(() -> fold.closed = false, fold.from);
 		} else {
 			close(List.of(fold), fold.from);
+		}
+	}
+
+	// What toggleAll does: R.string.fold_all while one can be folded, else
+	// R.string.unfold_all, or 0 without one.
+	@StringRes
+	int all() {
+		int all = 0;
+		for (Fold fold : folds) {
+			if (!fold.closed && !fold.failing) {
+				return R.string.fold_all;
+			}
+			all = fold.closed ? R.string.unfold_all : all;
+		}
+		return all;
+	}
+
+	// The line of the caret stays where it is on screen, or the function that
+	// hides it then.
+	void toggleAll() {
+		if (all() == R.string.fold_all) {
+			close(folds, view.caretLineInSight());
+		} else {
+			openLines(0, document.text().lineCount());
 		}
 	}
 

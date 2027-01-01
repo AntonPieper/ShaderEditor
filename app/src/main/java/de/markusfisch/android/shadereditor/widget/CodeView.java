@@ -59,6 +59,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.graphics.Insets;
 import androidx.core.util.Supplier;
@@ -1232,6 +1233,18 @@ public class CodeView extends View {
 		toolbar.close();
 		folds.toggle(fold);
 		showHiddenCaret();
+	}
+
+	/** What toggleFolds does, in words, or 0 where nothing folds. */
+	@StringRes
+	public int foldsAll() {
+		return folds.all();
+	}
+
+	/** Fold all functions, or open them where all are folded. */
+	public void toggleFolds() {
+		toolbar.close();
+		folds.toggleAll();
 	}
 
 	void foldsChanged() {

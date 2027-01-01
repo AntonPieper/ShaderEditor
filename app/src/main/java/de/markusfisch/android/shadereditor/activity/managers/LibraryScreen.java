@@ -2815,6 +2815,18 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public int foldsAll() {
+						CodeView code = editorFragment.findableCode();
+						return code != null ? code.foldsAll() : 0;
+					}
+
+					@Override
+					public void onToggleFolds() {
+						showCode();
+						editorFragment.whenFindable(CodeView::toggleFolds);
+					}
+
+					@Override
 					public void onSaveCopyOfOpen(int before,
 							@Nullable String failed) {
 						if (open instanceof ProjectFile file) {

@@ -1182,6 +1182,8 @@
 	<string name="replace_all_short">Усі</string>
 	<string name="a11y_replace_all">Замінити всі</string>
 	<string name="go_to">Перейти</string>
+	<string name="fold_all">Згорнути все</string>
+	<string name="unfold_all">Розгорнути все</string>
 	<string name="go_to_hint">Назва або рядок</string>
 	<string name="go_to_line_row">Рядок %1$d</string>
 	<string name="back_to_line">Ряд. %1$d</string>

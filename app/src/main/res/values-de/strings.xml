@@ -1126,6 +1126,8 @@
 	<string name="replace_all_short">Alle</string>
 	<string name="a11y_replace_all">Alle ersetzen</string>
 	<string name="go_to">Gehe zu</string>
+	<string name="fold_all">Alles einklappen</string>
+	<string name="unfold_all">Alles ausklappen</string>
 	<string name="go_to_hint">Name oder Zeile</string>
 	<string name="go_to_line_row">Zeile %1$d</string>
 	<string name="back_to_line">Zeile %1$d</string>

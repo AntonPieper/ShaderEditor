@@ -230,6 +230,25 @@ public class FunctionFoldsTest {
 	}
 
 	@Test
+	public void allFoldAndOpenWithTheCaretInSight() {
+		show(CODE);
+		caret(end(4));
+		assertEquals(R.string.fold_all, view.foldsAll());
+		view.toggleFolds();
+		assertEquals(List.of(0, 1, 6, 7, 12), shown());
+		assertEquals(end(1), document.selection().head());
+		assertEquals(R.string.unfold_all, view.foldsAll());
+		tapNumber(1);
+		assertEquals(R.string.fold_all, view.foldsAll());
+		view.toggleFolds();
+		view.toggleFolds();
+		assertEquals(15, shown().size());
+		assertEquals(CODE, document.text().toString());
+		show("float a;");
+		assertEquals(0, view.foldsAll());
+	}
+
+	@Test
 	public void backspaceAgainstItOpensAndErasesNothing() {
 		show(CODE);
 		tapNumber(1);

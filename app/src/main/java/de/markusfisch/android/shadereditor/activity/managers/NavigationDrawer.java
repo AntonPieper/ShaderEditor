@@ -202,6 +202,12 @@ public class NavigationDrawer implements ShaderList {
 		 */
 		void onCopyElsewhere(@NonNull ProjectPath path);
 
+		/** See CodeView.foldsAll, for the file in the editor. */
+		@StringRes
+		int foldsAll();
+
+		void onToggleFolds();
+
 		/** As Choosing.Host.wallpaper. */
 		void onWallpaper(@NonNull View button, @NonNull Projects.Whole whole,
 				@NonNull Runnable taken);
@@ -1136,6 +1142,11 @@ public class NavigationDrawer implements ShaderList {
 			boolean isOpen, boolean alone) {
 		List<Act> file = new ArrayList<>();
 		List<List<Act>> groups = new ArrayList<>();
+		int folds = isOpen ? host.foldsAll() : 0;
+		if (folds != 0) {
+			groups.add(List.of(Act.folds(activity, folds,
+					host::onToggleFolds)));
+		}
 		ProjectPath waits = can.waits();
 		if (waits != null) {
 			String key = project.id();
