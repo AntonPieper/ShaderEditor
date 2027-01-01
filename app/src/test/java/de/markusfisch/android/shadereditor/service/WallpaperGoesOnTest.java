@@ -37,7 +37,6 @@ import java.util.Map;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.opengl.Keep;
-import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Control;
@@ -95,10 +94,15 @@ public class WallpaperGoesOnTest {
 
 		@Override
 		public void setPlan(@NonNull Preparation preparation, float quality,
-				@NonNull Object picture,
-				@Nullable ShaderEngine.Drawn earlier) {
+				@NonNull Object picture, long runtimeNanos) {
 			given.add(new Given(false, picture, text(preparation)));
-			super.setPlan(preparation, quality, picture, earlier);
+			super.setPlan(preparation, quality, picture, runtimeNanos);
+		}
+
+		// As if all that it was given drew.
+		@Override
+		public long getRuntimeNanos() {
+			return given.isEmpty() ? -1 : 0;
 		}
 
 		@Override

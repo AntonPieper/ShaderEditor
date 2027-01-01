@@ -110,7 +110,7 @@ final class ShaderPlaces implements PictureStore.Follower {
 	}
 
 	// Named by a hash of the whole path, so that no path is a name here.
-	private File place(ProjectPath shader) {
+	File place(ProjectPath shader) {
 		return new File(folder, ProjectFiles.revision(bytes(shader))
 				.substring("sha256:".length()));
 	}

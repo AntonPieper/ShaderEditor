@@ -239,6 +239,8 @@ public class ShaderWallpaperService extends WallpaperService {
 			front.onPause();
 			if (front == view) {
 				saveRuntime();
+			} else {
+				lock.saveRuntime();
 			}
 		}
 
@@ -367,7 +369,11 @@ public class ShaderWallpaperService extends WallpaperService {
 		// Saves the runtime of the shader set last while it is shown.
 		@Override
 		public void saveRuntime() {
-			if (view == null || isPreview() || snapshots.isShown()) {
+			if (view == null || isPreview()) {
+				return;
+			}
+			if (snapshots.isShown()) {
+				snapshots.saveRuntime(view);
 				return;
 			}
 			long nanos = view.getRuntimeNanos();
@@ -375,6 +381,13 @@ public class ShaderWallpaperService extends WallpaperService {
 				ShaderEditorApp.preferences.setWallpaperRuntimeNanos(
 						runtimeShaderId, nanos);
 			}
+		}
+
+		@Override
+		public long runtimeNanos(@NonNull File filesDir,
+				@NonNull WallpaperSnapshots.Snapshot snapshot) {
+			return isPreview() ? 0 : WallpaperSnapshotLoader.Host.super
+					.runtimeNanos(filesDir, snapshot);
 		}
 
 		// Of the screen that Android's preview was opened for.
@@ -443,8 +456,8 @@ public class ShaderWallpaperService extends WallpaperService {
 		/**
 		 * What the lock screen shows where a copy is installed for it: a view
 		 * of its own on the wallpaper's one surface, there only as long as
-		 * the copy. It only reads: no runtime is saved, and the phone's
-		 * colours are the home screen's.
+		 * the copy. It saves the runtime of its own; the phone's colours are
+		 * the home screen's.
 		 */
 		private final class LockScreen implements WallpaperSnapshotLoader.Host {
 			private final WallpaperSnapshotLoader loader =
@@ -532,6 +545,11 @@ public class ShaderWallpaperService extends WallpaperService {
 			@Override
 			public WallpaperSnapshots snapshots(@NonNull File filesDir) {
 				return WallpaperSnapshots.lockScreen(filesDir);
+			}
+
+			@Override
+			public void saveRuntime() {
+				loader.saveRuntime(view);
 			}
 
 			// The home screen's shader, for good.

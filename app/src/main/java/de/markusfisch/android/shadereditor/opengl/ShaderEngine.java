@@ -269,7 +269,7 @@ public final class ShaderEngine {
 	}
 
 	// Diagnostics in the project files, with the fix for project files.
-	private static final Reporting AS_PREPARED = new Reporting() {
+	public static final Reporting AS_PREPARED = new Reporting() {
 		@NonNull
 		@Override
 		public List<ProjectDiagnostic> locate(

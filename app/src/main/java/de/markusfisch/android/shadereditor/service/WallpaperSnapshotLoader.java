@@ -42,6 +42,12 @@ final class WallpaperSnapshotLoader {
 			return WallpaperSnapshots.of(filesDir);
 		}
 
+		// Off the main thread: what the runtime of snapshot starts at.
+		default long runtimeNanos(@NonNull File filesDir,
+				@NonNull WallpaperSnapshots.Snapshot snapshot) {
+			return snapshots(filesDir).runtimeNanos(snapshot);
+		}
+
 		// Off the main thread: the GPU refused snapshot. True where what is
 		// to be shown is another now.
 		default boolean refuse(@NonNull File filesDir,
@@ -93,9 +99,18 @@ final class WallpaperSnapshotLoader {
 		this.host = host;
 	}
 
-	// Its runtime is not saved.
 	boolean isShown() {
 		return shown;
+	}
+
+	// Saves the runtime of the snapshot that view shows, if it does.
+	void saveRuntime(@Nullable ShaderView view) {
+		WallpaperSnapshots.Snapshot of = last;
+		long nanos = view != null ? view.getRuntimeNanos() : -1;
+		if (of != null && nanos >= 0) {
+			LOADER.execute(() -> host.snapshots(context.getFilesDir())
+					.saveRuntime(of, nanos));
+		}
 	}
 
 	// When the shader of the database is shown.
@@ -133,6 +148,8 @@ final class WallpaperSnapshotLoader {
 		if (!context.getResources().getBoolean(R.bool.project_mode)) {
 			return false;
 		}
+		// Before it is read below: the same file set again goes on.
+		host.saveRuntime();
 		int request = ++this.request;
 		LOADER.execute(() -> {
 			// Where the files are is read from the disk too.
@@ -148,6 +165,8 @@ final class WallpaperSnapshotLoader {
 			}
 			WallpaperSnapshots.Snapshot snapshot = first;
 			Preparation preparation = prepared;
+			long runtimeNanos = snapshot != null
+					? host.runtimeNanos(context.getFilesDir(), snapshot) : 0;
 			// Without a snapshot, the shader of the database, read here as well.
 			DataRecords.Shader shader = snapshot == null
 					? host.getWallpaperShader()
@@ -176,7 +195,7 @@ final class WallpaperSnapshotLoader {
 				} else {
 					host.saveRuntime();
 					shown = true;
-					give(view, snapshot, preparation);
+					give(view, snapshot, preparation, runtimeNanos);
 					view.setFrameRateLimit(snapshot.frameRateLimit());
 					view.getEngine().setSpeed(snapshot.speed());
 					given = snapshot;
@@ -192,12 +211,12 @@ final class WallpaperSnapshotLoader {
 	}
 
 	// One turned in the panel over the wallpaper goes on from what runs, as
-	// in the editor.
+	// in the editor; if nothing of it drew yet, it starts as any.
 	private void give(@NonNull ShaderView view,
 			@NonNull WallpaperSnapshots.Snapshot snapshot,
-			@NonNull Preparation preparation) {
+			@NonNull Preparation preparation, long runtimeNanos) {
 		boolean goesOn = last != null && last.setAs().equals(
-				snapshot.setAs());
+				snapshot.setAs()) && view.getRuntimeNanos() >= 0;
 		last = snapshot;
 		if (goesOn) {
 			if (picture instanceof StartedSnapshot started) {
@@ -209,7 +228,7 @@ final class WallpaperSnapshotLoader {
 		}
 		Keep.Holder started = StartedSnapshot.of(snapshot, preparation);
 		picture = started != null ? started : ShaderView.ONE_PICTURE;
-		view.setPlan(preparation, snapshot.quality(), picture, null);
+		view.setPlan(preparation, snapshot.quality(), picture, runtimeNanos);
 	}
 
 	// LOADER thread. Null when there is no snapshot.
