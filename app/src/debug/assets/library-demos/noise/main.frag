@@ -22,7 +22,7 @@ void main(void) {
 	vec4 star = hash24(cell);
 	float twinkle = mix(hash31(vec3(cell, floor(time))), hash31(vec3(cell, floor(time) + 1.0)), fract(time));
 	float far = length(fract(14.0 * at) - 0.2 - 0.6 * star.xy);
-	color += step(0.6, star.z) * smoothstep(0.12, 0.0, far) * (0.4 + 0.6 * twinkle) * (1.0 - clouds);
+	color += step(0.6, star.z) * (1.0 - smoothstep(0.0, 0.12, far)) * (0.4 + 0.6 * twinkle) * (1.0 - clouds);
 
 	// Leaves: hash14 gives each its place, height, speed and size, hash11 its
 	// colour.
@@ -32,7 +32,7 @@ void main(void) {
 			fract(leaf.y - (0.02 + 0.03 * leaf.z) * time) * (resolution.y / unit + 0.1) - 0.05);
 		float size = 0.02 + 0.02 * leaf.w;
 		color = mix(color, mix(vec3(0.95, 0.6, 0.15), vec3(0.7, 0.2, 0.1), hash11(float(i))),
-			smoothstep(size, 0.7 * size, length((at - pos) * vec2(1.0, 1.8))));
+			1.0 - smoothstep(0.7 * size, size, length((at - pos) * vec2(1.0, 1.8))));
 	}
 	gl_FragColor = vec4(color, 1.0);
 }
