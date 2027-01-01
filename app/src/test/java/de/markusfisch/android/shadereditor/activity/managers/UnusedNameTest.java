@@ -4,12 +4,24 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Dialog;
+import android.graphics.Rect;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
 
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.recyclerview.widget.RecyclerView;
+
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
@@ -18,17 +30,25 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.PictureKey;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 // A name nothing uses, from the build to the message that takes it back.
 @RunWith(RobolectricTestRunner.class)
+@Config(qualifiers = "w360dp-h780dp-port-xhdpi",
+		shadows = TypingRowTest.Keyboard.class)
 public class UnusedNameTest {
 	private static final String AMBER = "const vec3 AMBER = vec3(1.0);\n";
 	private static final String TEXT = "precision mediump float;\n" + AMBER +
-			"float a, b;\nvoid main() { gl_FragColor = vec4(a); }\n";
+			"float a = 1.0, b;\nvoid main() { gl_FragColor = vec4(a); }\n";
 
 	@Rule
 	public final StateWorld world = new StateWorld();
+
+	@After
+	public void end() {
+		TypingRowTest.Keyboard.open = false;
+	}
 
 	@Test
 	public void removeTakesItOutAndUndoBringsItBack() throws IOException {
@@ -72,9 +92,156 @@ public class UnusedNameTest {
 		assertTrue(names().unused());
 	}
 
+	@Test
+	public void theWordIsWholeInEnglish() throws IOException {
+		theWordIsWhole("en", "Remove");
+	}
+
+	@Test
+	public void theWordIsWholeInGerman() throws IOException {
+		theWordIsWhole("de", "Entfernen");
+	}
+
+	@Test
+	public void theWordIsWholeInRussian() throws IOException {
+		theWordIsWhole("ru", "Убрать");
+	}
+
+	@Test
+	public void theWordIsWholeInUkrainian() throws IOException {
+		theWordIsWhole("uk", "Прибрати");
+	}
+
+	@Test
+	public void theWordIsWholeInChinese() throws IOException {
+		theWordIsWhole("zh-rCN", "移除");
+	}
+
+	@Test
+	public void theWordIsWholeInTraditionalChinese() throws IOException {
+		theWordIsWhole("zh-rTW", "移除");
+	}
+
+	// At the caret in an unused name it stands alone behind the signs, and
+	// the picture keeps its key.
+	private void theWordIsWhole(String language, String word)
+			throws IOException {
+		RuntimeEnvironment.setQualifiers("+" + language);
+		start();
+		// What says that it builds would take the room.
+		world.built();
+		caret(TEXT.indexOf("AMBER") + 2);
+		this.<PictureKey>find(R.id.tool_picture).setWanted(true);
+		frame();
+		TextView action = find(R.id.name_action);
+		assertTrue(action.isShown());
+		assertEquals(word, action.getText().toString());
+		assertEquals(1, action.getLineCount());
+		assertEquals(0, action.getLayout().getEllipsisCount(0));
+		assertTrue(action.getLayout().getLineWidth(0) <= action.getWidth() -
+				action.getTotalPaddingLeft() - action.getTotalPaddingRight());
+		assertTrue(find(R.id.tool_picture).isShown());
+		ViewGroup row = find(R.id.extra_keys);
+		Rect place = new Rect();
+		assertTrue(action.getGlobalVisibleRect(place));
+		assertEquals(action.getWidth(), place.width());
+		assertTrue(place.right <= row.getWidth());
+		RecyclerView signs = find(R.id.completions);
+		assertTrue(signs.getWidth() * 2 >= signs.getChildAt(0).getWidth() * 3);
+		// One that cannot go has the word of before.
+		caret(TEXT.indexOf("b;"));
+		frame();
+		assertEquals(world.activity().getString(R.string.a11y_uses_of, "b"),
+				action.getContentDescription().toString());
+	}
+
+	@Test
+	public void theSheetSaysThatNothingUsesIt() throws IOException {
+		start();
+		caret(TEXT.indexOf("b;"));
+		assertEquals("b is used nowhere", noteOfUses());
+		caret(TEXT.indexOf("a = 1"));
+		assertEquals("", noteOfUses());
+	}
+
+	private String noteOfUses() {
+		names().uses(false);
+		Dialog sheet = ShadowDialog.getLatestDialog();
+		TextView count = sheet.findViewById(R.id.uses_count);
+		String searching = world.activity().getString(R.string.uses_searching);
+		world.until(() -> !searching.contentEquals(count.getText()));
+		TextView note = sheet.findViewById(R.id.uses_note);
+		sheet.dismiss();
+		world.work();
+		return note.getText().toString();
+	}
+
+	@Test
+	public void talkBackHearsItAndHasBothActions() throws IOException {
+		start();
+		caret(TEXT.indexOf("AMBER") + 2);
+		AccessibilityNodeInfo node = code().createAccessibilityNodeInfo();
+		assertEquals("Line 2 of 5, AMBER, unused", said(node));
+		assertEquals("Remove AMBER", action(node, R.id.name_remove));
+		assertEquals("Uses of AMBER", action(node, R.id.name_uses));
+		assertTrue(code().performAccessibilityAction(R.id.name_uses, null));
+		assertTrue(ShadowDialog.getLatestDialog().isShowing());
+		ShadowDialog.getLatestDialog().dismiss();
+		assertTrue(code().performAccessibilityAction(R.id.name_remove, null));
+		assertEquals(TEXT.replace(AMBER, ""), text());
+
+		caret(text().indexOf("b;"));
+		node = code().createAccessibilityNodeInfo();
+		assertEquals("Line 2 of 4, b, unused", said(node));
+		assertEquals("", action(node, R.id.name_remove));
+		assertEquals("Uses of b", action(node, R.id.name_uses));
+		caret(text().indexOf("a = 1"));
+		assertFalse(said(code().createAccessibilityNodeInfo())
+				.contains("unused"));
+	}
+
+	private static String said(AccessibilityNodeInfo node) {
+		return String.valueOf(AccessibilityNodeInfoCompat.wrap(node)
+				.getStateDescription());
+	}
+
+	private static String action(AccessibilityNodeInfo node, int id) {
+		for (var action : node.getActionList()) {
+			if (action.getId() == id) {
+				return String.valueOf(action.getLabel());
+			}
+		}
+		return "";
+	}
+
+	// Lays the screen out, with the keyboard up.
+	private void frame() {
+		TypingRowTest.Keyboard.open = true;
+		code().requestFocus();
+		View root = world.activity().getWindow().getDecorView();
+		world.activity().findViewById(R.id.main_layout).requestLayout();
+		var metrics = root.getResources().getDisplayMetrics();
+		for (int i = 0; i < 3; ++i) {
+			root.measure(View.MeasureSpec.makeMeasureSpec(metrics.widthPixels,
+					View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(
+					metrics.heightPixels, View.MeasureSpec.EXACTLY));
+			root.layout(0, 0, root.getMeasuredWidth(),
+					root.getMeasuredHeight());
+			world.work();
+		}
+	}
+
 	private void start() throws IOException {
 		world.write("Grey/main.frag", TEXT);
-		world.start("Grey/main.frag");
+		start("Grey/main.frag");
+	}
+
+	private void start(String path) {
+		world.start(path);
+		settle();
+	}
+
+	private void settle() {
 		ReflectionHelpers.setField(world.library(), "firstPicture", false);
 		ShaderViewManager manager = StateWorld.field(world.activity(),
 				"shaderViewManager");
@@ -110,7 +277,7 @@ public class UnusedNameTest {
 		return document().text().toString();
 	}
 
-	private <T extends android.view.View> T find(int id) {
+	private <T extends View> T find(int id) {
 		world.work();
 		return world.activity().getWindow().getDecorView().findViewById(id);
 	}
