@@ -1116,8 +1116,8 @@
 	<string name="uses_guess">%1$s，除非设备对某个 #if 另作决定</string>
 	<string name="uses_or_built_in">%1$s，或内置的</string>
 	<string name="uses_untold">无法判断此处 %1$s 指什么</string>
-	<string name="unused_name">没有任何地方使用 %1$s</string>
-	<string name="unused_removed">已移除 %1$s：没有任何地方使用</string>
+	<string name="unused_name">没有任何地方使用 %2$s 中的 %1$s</string>
+	<string name="unused_removed">已移除 %1$s</string>
 	<string name="uses_unbuilt">着色器的文件组合正确后才能判断这些位置的含义。</string>
 	<string name="a11y_use_meaning">%1$s。%2$s</string>
 	<string name="rename_not_compiled">未勾选任何项：%2$s 中的 %1$s 不会编译。</string>

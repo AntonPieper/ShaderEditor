@@ -1166,8 +1166,8 @@
 	<string name="uses_guess">%1$s, außer das Gerät entscheidet ein #if anders</string>
 	<string name="uses_or_built_in">%1$s oder eingebaut</string>
 	<string name="uses_untold">Unklar, was %1$s hier meint</string>
-	<string name="unused_name">%1$s wird nirgends benutzt</string>
-	<string name="unused_removed">%1$s entfernt: nirgends benutzt</string>
+	<string name="unused_name">%1$s aus %2$s wird nirgends benutzt</string>
+	<string name="unused_removed">%1$s entfernt</string>
 	<string name="uses_unbuilt">Was die Stellen meinen, ist erst klar, wenn die Dateien des Shaders zusammenpassen.</string>
 	<string name="a11y_use_meaning">%1$s. %2$s</string>
 	<string name="rename_not_compiled">Nichts angehakt: %1$s in %2$s wird nicht kompiliert.</string>

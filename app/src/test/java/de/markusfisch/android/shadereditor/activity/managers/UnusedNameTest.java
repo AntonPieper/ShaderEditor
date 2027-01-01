@@ -153,13 +153,20 @@ public class UnusedNameTest {
 		frame();
 		assertEquals(world.activity().getString(R.string.a11y_uses_of, "b"),
 				action.getContentDescription().toString());
+		// The message beside its Undo takes one line.
+		caret(TEXT.indexOf("AMBER") + 2);
+		assertTrue(names().remove(true));
+		frame();
+		assertEquals(1, this.<TextView>find(
+				com.google.android.material.R.id.snackbar_text)
+				.getLineCount());
 	}
 
 	@Test
 	public void theSheetSaysThatNothingUsesIt() throws IOException {
 		start();
 		caret(TEXT.indexOf("b;"));
-		assertEquals("b is used nowhere", noteOfUses());
+		assertEquals("b from main.frag is used nowhere", noteOfUses());
 		caret(TEXT.indexOf("a = 1"));
 		assertEquals("", noteOfUses());
 	}

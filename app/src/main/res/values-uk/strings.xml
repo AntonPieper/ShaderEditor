@@ -1228,8 +1228,8 @@
 	<string name="uses_guess">%1$s, якщо пристрій не вирішить #if інакше</string>
 	<string name="uses_or_built_in">%1$s або вбудоване</string>
 	<string name="uses_untold">Не зрозуміти, що тут означає %1$s</string>
-	<string name="unused_name">%1$s ніде не використовується</string>
-	<string name="unused_removed">%1$s прибрано: ніде не використовується</string>
+	<string name="unused_name">%1$s з %2$s ніде не використовується</string>
+	<string name="unused_removed">%1$s прибрано</string>
 	<string name="uses_unbuilt">Що означають ці місця, стане ясно, коли файли шейдера складуться.</string>
 	<string name="a11y_use_meaning">%1$s. %2$s</string>
 	<string name="rename_not_compiled">Нічого не позначено: %1$s (%2$s) не компілюється.</string>

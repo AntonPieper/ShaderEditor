@@ -388,7 +388,9 @@ public final class UsesSheet {
 		((TextView) view.findViewById(R.id.uses_count)).setText(counted);
 		List<String> notes = new ArrayList<>();
 		if (unused) {
-			notes.add(context.getString(R.string.unused_name, content.word()));
+			notes.add(context.getString(R.string.unused_name, content.word(),
+					content.shown().substring(
+							content.shown().lastIndexOf('/') + 1)));
 		}
 		if (content.glued()) {
 			notes.add(context.getString(R.string.uses_glued));

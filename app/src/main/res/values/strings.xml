@@ -1173,8 +1173,8 @@
 	<string name="uses_guess">%1$s, unless the device decides an #if otherwise</string>
 	<string name="uses_or_built_in">%1$s, or the built-in one</string>
 	<string name="uses_untold">Cannot tell what %1$s means here</string>
-	<string name="unused_name">%1$s is used nowhere</string>
-	<string name="unused_removed">%1$s removed: used nowhere</string>
+	<string name="unused_name">%1$s from %2$s is used nowhere</string>
+	<string name="unused_removed">%1$s removed</string>
 	<string name="uses_unbuilt">Cannot tell what the places mean until the shader\'s files fit together.</string>
 	<string name="a11y_use_meaning">%1$s. %2$s</string>
 	<string name="rename_not_compiled">Nothing is ticked: %1$s on %2$s is not compiled.</string>
