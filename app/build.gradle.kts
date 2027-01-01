@@ -89,7 +89,7 @@ android {
 
 	buildTypes {
 		debug {
-			applicationIdSuffix = ".debug"
+			applicationIdSuffix = ".debug.filmprobe"
 			// CI gives every build it publishes a version of its own.
 			versionNameSuffix = providers.gradleProperty("debugVersionSuffix").orNull
 		}
