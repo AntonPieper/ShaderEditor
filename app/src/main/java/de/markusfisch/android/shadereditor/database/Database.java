@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 
 import java.io.File;
 import java.util.List;
+import java.util.Random;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -130,6 +131,9 @@ public final class Database {
 			for (var table : tables) {
 				table.onCreate(db);
 			}
+			// Its rows begin with the ids of any other: see DataSource.id().
+			db.execSQL("PRAGMA application_id = " +
+					(1 + new Random().nextInt(Integer.MAX_VALUE)));
 		}
 
 		@Override

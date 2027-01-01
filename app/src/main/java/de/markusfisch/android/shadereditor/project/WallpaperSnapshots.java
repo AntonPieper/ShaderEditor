@@ -56,6 +56,9 @@ public final class WallpaperSnapshots {
 	private static final String CURRENT = "current";
 	// What current was before the install that replaced it; see reject.
 	private static final String PREVIOUS = "previous";
+	// How long a shader ran here, in a place of its file, also once another
+	// is installed; that of a copy of no file is in root, for that one only.
+	private static final String RUNTIME = "runtime";
 	// install and reject run on different threads and read-then-replace
 	// current.
 	private static final Object PUBLISHING = new Object();
@@ -87,13 +90,7 @@ public final class WallpaperSnapshots {
 	}
 
 	public Snapshot current() {
-		File current = new File(root, CURRENT);
-		byte[] bytes = current.isFile()
-				? readOrNull(current)
-				: null;
-		String[] lines = bytes != null
-				? new String(bytes, StandardCharsets.UTF_8).split("\n", -1)
-				: new String[0];
+		String[] lines = linesOrNone(new File(root, CURRENT));
 		if (lines.length < 9) {
 			return null;
 		}
@@ -116,6 +113,62 @@ public final class WallpaperSnapshots {
 						lines[4].isEmpty() ? null : lines[4],
 						limit(lines[5]), speed(lines[6]), lines[7])
 				: null;
+	}
+
+	/** What runtime of a copy of goes on from; 0 where none was saved. */
+	public long runtimeNanos(Snapshot of) {
+		return of.origin() != null
+				? runtime(runtimes(root).place(of.origin()), "")
+				: runtime(root, copy(of));
+	}
+
+	/**
+	 * Keeps how long of ran, for the file it is of now: of may be older than
+	 * a rename. Where two engines show it, the one that ran longer counts.
+	 */
+	public void saveRuntime(Snapshot of, long nanos) {
+		synchronized (PUBLISHING) {
+			for (String name : new String[]{CURRENT, PREVIOUS}) {
+				String[] lines = linesOrNone(new File(root, name));
+				if (lines.length < 8 || !lines[7].equals(of.setAs())) {
+					continue;
+				}
+				ProjectPath origin = origin(lines);
+				File place = origin != null ? runtimes(root).make(origin) : root;
+				String copy = origin != null ? "" : copy(of);
+				if (place != null && nanos > runtime(place, copy)) {
+					StateFile.replace(new File(place, RUNTIME), (nanos + "\n" +
+							copy).getBytes(StandardCharsets.UTF_8));
+				}
+				return;
+			}
+		}
+	}
+
+	private static long runtime(File place, String copy) {
+		String[] lines = linesOrNone(new File(place, RUNTIME));
+		try {
+			return lines.length == 2 && lines[1].equals(copy)
+					? Math.max(0, Long.parseLong(lines[0])) : 0;
+		} catch (NumberFormatException e) {
+			return 0;
+		}
+	}
+
+	private static ShaderPlaces runtimes(File root) {
+		return new ShaderPlaces(new File(root, "runtimes"), null);
+	}
+
+	// Told apart from the screensaver's, which are numbered too.
+	private static String copy(Snapshot of) {
+		return of.folder().getParentFile().getName() + "/" + of.setAs();
+	}
+
+	private static String[] linesOrNone(File file) {
+		byte[] bytes = readOrNull(file);
+		return bytes != null
+				? new String(bytes, StandardCharsets.UTF_8).split("\n", -1)
+				: new String[0];
 	}
 
 	// 1 for no number.
@@ -197,14 +250,17 @@ public final class WallpaperSnapshots {
 	 * settings: the origin of the installed snapshot is the file's path now,
 	 * or none when the file was deleted, also of the one before, which may be
 	 * installed again. Nothing else in the manifest
-	 * changes, so the wallpaper is not loaded again.
+	 * changes, so the wallpaper is not loaded again. The runtimes follow too.
 	 */
 	static PictureStore.Follower follower(File root) {
 		return new PictureStore.Follower() {
 			@Override
 			public boolean follow(Journal.Move move) {
-				return follow(new File(root, CURRENT), move) &&
-						follow(new File(root, PREVIOUS), move);
+				synchronized (PUBLISHING) {
+					return follow(new File(root, CURRENT), move) &&
+							follow(new File(root, PREVIOUS), move) &&
+							runtimes(root).follow(move);
+				}
 			}
 
 			private boolean follow(File manifest, Journal.Move move) {

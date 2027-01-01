@@ -17,7 +17,7 @@ uniform sampler2D before;
 const float GLIDE = 0.35; // seconds
 
 uniform float time; // seconds since load
-uniform int frame; // frames drawn since load
+uniform highp int frame; // frames drawn since load
 uniform float timeDelta; // seconds the frame before took
 uniform vec2 mouse; // last touch, 0..1 of the screen
 uniform int pointerCount; // fingers on the screen now, 0..10

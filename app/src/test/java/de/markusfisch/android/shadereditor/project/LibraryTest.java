@@ -404,6 +404,41 @@ public class LibraryTest {
 				new LibraryMove.Chosen(template, 0), null, null);
 	}
 
+	// Somebody of the released app, then a new phone: what a shader reads,
+	// what none reads and a cube map come along.
+	@Test
+	public void everyTextureOfTheDatabaseIsInTheExport() throws IOException {
+		MoveDatabase database = database();
+		database.textures.put("spare", new de.markusfisch.android
+				.shadereditor.project.legacy.LegacyShaderConverter
+				.LibraryTexture(false, 8, 8));
+		database.images.put("spare", Pictures.png(2));
+		database.textures.put("sky", new de.markusfisch.android
+				.shadereditor.project.legacy.LegacyShaderConverter
+				.LibraryTexture(true, 8, 12));
+		database.images.put("sky", Pictures.png(3));
+		Library library = library();
+		library.move(database, "Untitled", new LibraryMove.Chosen(0, 0),
+				null, null);
+		java.io.ByteArrayOutputStream zip =
+				new java.io.ByteArrayOutputStream();
+		assertNull(library.export("1", 0, zip).problem());
+
+		Library other = new Library(temp.newFolder("other-files"),
+				temp.newFolder("other"));
+		assertNull(other.take(new java.io.ByteArrayInputStream(
+				zip.toByteArray()), new File(temp.getRoot(), "staging"))
+				.problem());
+		assertEquals(Map.of("Clouds.frag", "", "Plasma.frag", "",
+				"textures/noise.png", "", "textures/sky.png", "",
+				"textures/spare.png", ""), names(other.folder()));
+		for (String name : database.images.keySet()) {
+			org.junit.Assert.assertArrayEquals(database.images.get(name),
+					Files.readAllBytes(new File(other.folder(),
+							"textures/" + name + ".png").toPath()));
+		}
+	}
+
 	// An example or shared text: a file of the root, its texture in
 	// textures/ once, nothing of the user's written over.
 	@Test

@@ -15,7 +15,7 @@ case examples/3D/Still_life/main.frag#1 c619f9860dd281f9 f15f1c78ec3e6391 agrees
 rename agrees
 case examples/First_steps/GLES_3/main.frag#0 0cc8d29dde473608 2d481d18cb513fb4 agrees
 rename agrees
-case examples/First_steps/Loop/main.frag#0 44b99ba48ea7796f 035fdc673197332e agrees
+case examples/First_steps/Loop/main.frag#0 45f36d0d018cc5e9 af230d78cd8d8df9 agrees
 rename agrees
 case examples/First_steps/Menu/main.frag#0 84a0357d1409c2b6 c57fc782e09f88a1 agrees
 rename agrees
@@ -31,13 +31,13 @@ case examples/First_steps/Touch/main.frag#1 ded21fa5eb7983b9 7f7cbc2e6b53a65b ag
 rename agrees
 case examples/Patterns/Blobs/main.frag#0 4547dede95e461c7 5919357fd2aad5b5 agrees
 rename agrees
-case examples/Patterns/Julia/main.frag#0 c47b534cbe41e1d3 c3b47f458b7f069f agrees
+case examples/Patterns/Julia/main.frag#0 349dacd9561a2264 a229c4f7be29e7a9 agrees
 rename agrees
 case examples/Patterns/Julia/main.frag#1 483290636ecd7484 7b6872a7b0780b99 agrees
 rename agrees
 case examples/Patterns/Swirl/main.frag#0 c777fc5fe92ace07 0f5d93ec321eca1c agrees
 rename agrees
-case examples/Simulations/Electric_Fade/main.frag#0 0f76c103f9e91b69 c2ba87fdbec21ae4 agrees
+case examples/Simulations/Electric_Fade/main.frag#0 b5feb57f0b021634 e7b020498a8618f8 agrees
 rename agrees
 case examples/Simulations/Game_of_Life/main.frag#0 5092435d4f0dbf2e f205492e837dc782 agrees
 rename agrees
@@ -51,7 +51,7 @@ case examples/Simulations/Sand/main.frag#1 06f0b70ebc6bb8f9 ca91d74660d94bce agr
 rename agrees
 case examples/Simulations/Sand/main.frag#2 c694b98b5f271e8b 622e388817a9737e agrees
 rename agrees
-case examples/Simulations/Shoal/main.frag#0 c63eb12b1c73f368 4de4bd244a155f7a agrees
+case examples/Simulations/Shoal/main.frag#0 b138781a7e7287b0 ba73d4bfab14da0e agrees
 rename agrees
 case examples/Simulations/Shoal/main.frag#1 a982e7ff080ec43a edaecaec1ea537a7 agrees
 rename agrees
@@ -79,7 +79,7 @@ case examples/Touch_&_tilt/Compass/main.frag#0 1dd4a0b058683a75 c5bec0e4e21fb29b
 rename agrees
 case examples/Touch_&_tilt/Compass/main.frag#1 987865ef2db3edec d11bdad05c9597a1 agrees
 rename agrees
-case examples/Touch_&_tilt/Harp/main.frag#0 30af09a92ec3520f dbc3a0b9a0f3e0ef agrees
+case examples/Touch_&_tilt/Harp/main.frag#0 0d22f061d092863d 9b066fbb5b61c0b7 agrees
 rename agrees
 case examples/Touch_&_tilt/Harp/main.frag#1 dd40e5ddbe5e9298 57428a1119a6ddb6 agrees
 rename agrees
@@ -135,7 +135,7 @@ case examples/Wallpapers/Horizon/main.frag#0 44d943ed11618b6c 31b15af2cbd0a425 a
 rename agrees
 case examples/Wallpapers/Ink/main.frag#0 a1d94d8a3a5435fc 714851339b387ea4 agrees
 rename agrees
-case examples/Wallpapers/Ink/main.frag#1 409eb840cd4a23e2 cfe2e61679ea5713 agrees
+case examples/Wallpapers/Ink/main.frag#1 16c30a50bcd79bb5 ad4967475bca0ee5 agrees
 rename agrees
 case examples/Wallpapers/Ink/main.frag#2 b9418a95d8848faf a3c650fed7b58183 agrees
 rename agrees
@@ -145,7 +145,7 @@ case examples/Wallpapers/Night_city/main.frag#0 1687c88316c12876 7d0d85bce006828
 rename agrees
 case examples/Wallpapers/Rain/main.frag#0 59de9729bb27e1cf b090a348092c0295 agrees
 rename agrees
-case examples/Wallpapers/Rain/main.frag#1 fc2bbcd4e2541076 a0d008a51a0804c7 agrees
+case examples/Wallpapers/Rain/main.frag#1 93fdad3e7c0c5a3a 790dc4f05e87ebaa agrees
 rename agrees
 case examples/Wallpapers/Rain/main.frag#2 689f421a2f0e7fdc fe3ed727d9fe8fce agrees
 rename agrees
@@ -175,7 +175,7 @@ case raw/sample_gles_300.glsl#0 8dee43f60054271f f4a425ae4c520b02 agrees
 rename agrees
 case raw/sample_horizon.glsl#0 dfdd4c3adc8926c5 92fd32ef62402bfc agrees
 rename agrees
-case raw/sample_loop.glsl#0 0f213a4c265db4e1 55933909762dfafc agrees
+case raw/sample_loop.glsl#0 1b9aeffecccd7fea 1bfeca57b879c1ef agrees
 rename agrees
 case raw/sample_meters.glsl#0 1ea4aff768959d0d 4657a02c774fac57 agrees
 rename agrees
@@ -209,7 +209,7 @@ case shadertoy/media.json#3 401c984cf44cffd8 6912ce83d56f3655 agrees
 rename agrees
 case shadertoy/media.json#4 dc11366e0b70145a 6f453c9ee6edf16b agrees
 rename agrees
-case shadertoy/pace.json#0 efd5443cd353b478 b3f737876dc08b0d agrees
+case shadertoy/pace.json#0 35a69d0859031bf6 1e9c6edb19e8a9db agrees
 rename agrees
 case shadertoy/pace.json#1 401c984cf44cffd8 6912ce83d56f3655 agrees
 rename agrees
@@ -217,7 +217,7 @@ case shadertoy/pace.json#2 f400556e6a7148eb 7928ab69e4dde7ca agrees
 rename agrees
 case shadertoy/rings.json#0 33476f7942e0469e af7c4f0c3c365449 agrees
 rename agrees
-case shadertoy/ripples.json#0 cb8ce40e083153c9 667358de627e8028 agrees
+case shadertoy/ripples.json#0 2321dc0f9bfaaef5 9aff2ac487b114f3 agrees
 rename agrees
 case shadertoy/ripples.json#1 95faac59c795e9c8 bb7ccc2c9bbef24f agrees
 rename agrees

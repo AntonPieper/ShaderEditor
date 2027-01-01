@@ -23,15 +23,19 @@ import java.util.Map;
  * that is there and cannot be read.
  */
 public final class MoveNote {
+	private static final String DATABASE = "database";
 	private static final String NAME = "name";
 	private static final String MOVED = "moved";
 	private static final String FILE = "file";
+	private static final String TEXTURE = "texture";
 	private static final String SELECTED = "selected";
 
 	private final File file;
 	private final Map<Long, String> names = new HashMap<>();
 	private final Map<Long, String> moved = new HashMap<>();
 	private final Map<String, String> files = new HashMap<>();
+	private final Map<Long, String> textures = new HashMap<>();
+	private long database;
 	private boolean selected;
 	// How many bytes of the file are whole lines, or -1 when the file
 	// is there and cannot be read.
@@ -66,17 +70,23 @@ public final class MoveNote {
 		}
 		// Written at once: a folder can hold many shaders.
 		StringBuilder lines = new StringBuilder();
-		for (Long id : moved.keySet()) {
-			ProjectPath was = moved(id);
+		follow(move, MOVED, moved, lines);
+		follow(move, TEXTURE, textures, lines);
+		return lines.length() == 0 || write(lines.toString());
+	}
+
+	private static void follow(Journal.Move move, String kind,
+			Map<Long, String> paths, StringBuilder lines) {
+		for (Long id : paths.keySet()) {
+			ProjectPath was = path(paths.get(id));
 			ProjectPath now = was != null ? move.moved(was) : null;
 			// One deleted stays noted, as it was moved all the same, but
 			// with no path: a new file of its name is not that shader.
 			if (was != null && !was.equals(now)) {
-				lines.append(MOVED + "\t" + id + "\t" +
+				lines.append(kind + "\t" + id + "\t" +
 						(now != null ? now : "") + "\n");
 			}
 		}
-		return lines.length() == 0 || write(lines.toString());
 	}
 
 	/**
@@ -87,6 +97,8 @@ public final class MoveNote {
 		names.clear();
 		moved.clear();
 		files.clear();
+		textures.clear();
+		database = 0;
 		selected = false;
 		byte[] bytes;
 		try {
@@ -112,12 +124,16 @@ public final class MoveNote {
 			return;
 		}
 		try {
-			if (fields[0].equals(NAME)) {
+			if (fields[0].equals(DATABASE)) {
+				begin(Long.parseLong(fields[1]));
+			} else if (fields[0].equals(NAME)) {
 				names.put(Long.parseLong(fields[1]), fields[2]);
 			} else if (fields[0].equals(MOVED)) {
 				moved.put(Long.parseLong(fields[1]), fields[2]);
 			} else if (fields[0].equals(FILE)) {
 				files.put(fields[2], fields[1]);
+			} else if (fields[0].equals(TEXTURE)) {
+				textures.put(Long.parseLong(fields[1]), fields[2]);
 			} else if (fields[0].equals(SELECTED)) {
 				selected = true;
 			}
@@ -131,6 +147,31 @@ public final class MoveNote {
 		return whole < 0;
 	}
 
+	/**
+	 * Say that the rows noted from now on are of the database id, see
+	 * {@link de.markusfisch.android.shadereditor.database.DataSource#id}.
+	 * Where those noted so far are of another, whose place it took, none
+	 * of its own counts as moved; the files stay, and so does what the
+	 * library shows. Until this is said, rows are of the database 0, made
+	 * before databases had a number. Return whether it is kept.
+	 */
+	public synchronized boolean of(long id) {
+		if (unreadable()) {
+			return false;
+		} else if (id == database) {
+			return true;
+		}
+		begin(id);
+		return append(DATABASE + "\t" + id + "\t-");
+	}
+
+	private void begin(long id) {
+		names.clear();
+		moved.clear();
+		textures.clear();
+		database = id;
+	}
+
 	/** Whether the database shader id was moved, whatever became of it. */
 	public synchronized boolean wasMoved(long id) {
 		return moved.containsKey(id);
@@ -142,7 +183,20 @@ public final class MoveNote {
 	 * or the file was deleted.
 	 */
 	public synchronized ProjectPath moved(long id) {
-		String name = moved.get(id);
+		return path(moved.get(id));
+	}
+
+	/** Whether the database texture id needs no file any more. */
+	public synchronized boolean hasTexture(long id) {
+		return textures.containsKey(id);
+	}
+
+	/** As {@link #moved}, for the database texture id. */
+	synchronized ProjectPath texture(long id) {
+		return path(textures.get(id));
+	}
+
+	private static ProjectPath path(String name) {
 		ProjectParseResult<ProjectPath> path = name != null
 				? ProjectPath.parse(name)
 				: null;
@@ -202,6 +256,19 @@ public final class MoveNote {
 			return false;
 		}
 		files.put(path.toString(), revision);
+		return true;
+	}
+
+	/**
+	 * Note that the database texture id is the file path, null for one
+	 * that needs none. Whether it is kept.
+	 */
+	synchronized boolean noteTexture(long id, ProjectPath path) {
+		String name = path != null ? path.toString() : "";
+		if (!append(TEXTURE + "\t" + id + "\t" + name)) {
+			return false;
+		}
+		textures.put(id, name);
 		return true;
 	}
 

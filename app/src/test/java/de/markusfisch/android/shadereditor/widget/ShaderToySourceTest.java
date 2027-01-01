@@ -126,7 +126,7 @@ public class ShaderToySourceTest {
 						"sin(iTime) + float(iFrame), 1.0);\n}\n");
 		assertNotNull(converted);
 		assertTrue(converted.contains("uniform float time;\n"));
-		assertTrue(converted.contains("uniform int frame;\n"));
+		assertTrue(converted.contains("uniform highp int frame;\n"));
 		// What a frame took and the frame rate are uniforms too.
 		String timed = ShaderToySource.convert(
 				"void mainImage(out vec4 c, in vec2 p) {\n" +

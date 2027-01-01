@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.LibraryMove;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 
 public class LibraryStartTest {
 	// Where nothing is moved, every shader of the database is a row,
@@ -24,6 +25,11 @@ public class LibraryStartTest {
 		List<LibraryMove.Failed> rows = LibraryStart.rows(
 				new LibraryMove.Source() {
 					@Override
+					public long id() {
+						return 0;
+					}
+
+					@Override
 					public List<LibraryMove.Shader> shaders() {
 						return shaders;
 					}
@@ -32,6 +38,17 @@ public class LibraryStartTest {
 					public LibraryMove.Converted convert(long id) {
 						converted.add(id);
 						return null;
+					}
+
+					@Override
+					public List<LibraryMove.Texture> textures() {
+						throw new AssertionError();
+					}
+
+					@Override
+					public ProjectFiles.Read read(
+							LibraryMove.Texture texture) {
+						throw new AssertionError();
 					}
 				});
 		assertEquals(List.of(
@@ -47,6 +64,11 @@ public class LibraryStartTest {
 	public void anUnreadableDatabaseListsNone() {
 		assertTrue(LibraryStart.rows(new LibraryMove.Source() {
 			@Override
+			public long id() {
+				return 0;
+			}
+
+			@Override
 			public List<LibraryMove.Shader> shaders() {
 				throw new IllegalStateException("disk I/O error");
 			}
@@ -54,6 +76,16 @@ public class LibraryStartTest {
 			@Override
 			public LibraryMove.Converted convert(long id) {
 				return null;
+			}
+
+			@Override
+			public List<LibraryMove.Texture> textures() {
+				throw new AssertionError();
+			}
+
+			@Override
+			public ProjectFiles.Read read(LibraryMove.Texture texture) {
+				throw new AssertionError();
 			}
 		}).isEmpty());
 	}

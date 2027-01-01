@@ -38,7 +38,7 @@ public final class ShaderToyInputs {
 			new Input("iFrameRate", "float", "frameRate",
 					"uniform float frameRate;", "frameRate"),
 			new Input("iFrame", "int", "frame",
-					"uniform int frame;", "frame"),
+					"uniform highp int frame;", "frame"),
 			new Input("iMouse", "vec4", "mouse",
 					"uniform vec4 mouse;", "mouse"),
 			new Input("iDate", "vec4", "date",
