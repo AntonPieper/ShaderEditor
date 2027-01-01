@@ -501,6 +501,8 @@
 		<item quantity="one">%d fällt weg</item>
 		<item quantity="other">%d fallen weg</item>
 	</plurals>
+	<string name="zip_wallpaper">Hintergrundbild auch erneuern</string>
+	<string name="zip_updated_wallpaper">%1$s und Hintergrundbild aktualisiert</string>
 	<string name="zip_new_folder">Als neuer Ordner…</string>
 	<string name="nav_pop_up_menu">Kontextmenü</string>
 	<string name="nav_single_file">einzelne Datei</string>

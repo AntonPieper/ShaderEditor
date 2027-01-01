@@ -114,6 +114,8 @@ public final class Projects {
 	private final Context context;
 	private final ProjectSessions sessions;
 	private final Handler main = new Handler(Looper.getMainLooper());
+	private volatile Callback<Copies.On> onWallpaper = on -> {
+	};
 
 	public Projects(Context context) {
 		this.context = context.getApplicationContext();
@@ -644,9 +646,13 @@ public final class Projects {
 	}
 
 	private ZipFound found(Unzip zip, Builtins builtins) {
-		Map<String, Said> half = endUpdates();
-		ZipFound found = zip.record() == null ? null : look((key, store) ->
-				ZipFound.of(key, store, files(key), zip.record(), builtins));
+		Map<String, Said> half = endUpdates(builtins);
+		ZipFound found = zip.record() == null ? null : look((key, store) -> {
+			ZipFound of = ZipFound.of(key, store, files(key), zip.record(),
+					builtins);
+			return of != null && libraryLocator().equals(
+					sessions.locator(key)) ? of.shownBy(copies(0)) : of;
+		});
 		// What is half there is nothing to compare with.
 		Said why = found == null ? null : half.containsKey("")
 				? half.get("") : half.get(found.key());
@@ -659,11 +665,24 @@ public final class Projects {
 	 * it would do now.
 	 */
 	public record Updated(ZipFound found, Said why, ZipWriting writing) {
+		/** Whether the wallpaper is updated too. */
+		public boolean wallpaper() {
+			return !writing.renewed.isEmpty() && notWallpaper() == null;
+		}
+
+		/** Why the wallpaper is not though it was to be, or null. */
+		public Said notWallpaper() {
+			return writing.notRenewed;
+		}
 	}
 
-	/** Update what zip was found for, if that is still as it was shown. */
-	public void update(Unzip zip, ZipFound shown, Builtins builtins,
-			Callback<Updated> done) {
+	/**
+	 * Update what zip was found for, if that is still as it was shown.
+	 *
+	 * @param wallpaper the copies of it that the wallpaper has as well
+	 */
+	public void update(Unzip zip, ZipFound shown, boolean wallpaper,
+			Builtins builtins, Callback<Updated> done) {
 		QUEUE.execute(() -> {
 			Updated updated = guarded(() -> {
 				ZipFound now = found(zip, builtins);
@@ -680,6 +699,9 @@ public final class Projects {
 					ZipWriting writing = ZipWriting.of(dir, now.key(), store,
 							files, now.update(), now.came(), zip,
 							context.getNoBackupFilesDir().getUsableSpace());
+					if (wallpaper) {
+						writing.renew(wallpapers(builtins), now.copies());
+					}
 					Said why = writing.write(files, store);
 					if (why != null) {
 						writing.discard();
@@ -713,7 +735,7 @@ public final class Projects {
 	// Go on with what was cut off; what this process wrote whole can be taken
 	// back still. Returns why one cannot be finished, by its session, "" where
 	// that is not known.
-	private Map<String, Said> endUpdates() {
+	private Map<String, Said> endUpdates(Builtins builtins) {
 		Map<String, Said> half = new LinkedHashMap<>();
 		File[] dirs = updates().listFiles();
 		for (File dir : dirs != null ? dirs : new File[0]) {
@@ -733,12 +755,41 @@ public final class Projects {
 						public PictureStore store(String key) {
 							return Projects.this.store(key);
 						}
-					}), Projects::said);
+					}, wallpapers(builtins)), Projects::said);
 			if (why != null) {
 				half.put(of[0], why);
 			}
 		}
 		return half;
+	}
+
+	/** tell gets where the wallpaper changed along with an update. */
+	public void setOnWallpaper(Callback<Copies.On> tell) {
+		onWallpaper = tell;
+	}
+
+	private ZipWriting.Wallpapers wallpapers(Builtins builtins) {
+		return new ZipWriting.Wallpapers() {
+			@Override
+			public WallpaperSnapshots of(Copies.On on) {
+				return on == Copies.On.LOCK ? lockScreen() : wallpaper();
+			}
+
+			@Override
+			public Said install(Copies.On on, ProjectPath file) {
+				Library library = library();
+				return guarded(() -> Projects.this.install(of(on),
+						library.prepareSaved(file, builtins), file,
+						library.settings().quality(file),
+						library.settings().frameRateLimit(file), file, null,
+						savedNumbers(builtins), null), Projects::said);
+			}
+
+			@Override
+			public void changed(Copies.On on) {
+				main.post(() -> onWallpaper.done(on));
+			}
+		};
 	}
 
 	/**
@@ -787,11 +838,11 @@ public final class Projects {
 	 * folder it copied. Before this one makes any. stays gets why something
 	 * could not be removed, once for each.
 	 */
-	public void sweepUnzips(Callback<Said> stays) {
+	public void sweepUnzips(Builtins builtins, Callback<Said> stays) {
 		QUEUE.execute(() -> {
 			if (!swept) {
 				swept = true;
-				for (Said half : endUpdates().values()) {
+				for (Said half : endUpdates(builtins).values()) {
 					main.post(() -> stays.done(half));
 				}
 				// Listed here, before this process makes any; each removed

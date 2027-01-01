@@ -6,11 +6,13 @@ import android.content.res.ColorStateList;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 import androidx.core.view.ViewCompat;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -32,6 +34,7 @@ public final class ZipUpdateSheet {
 	private String name;
 	private final Runnable update;
 	private final Runnable beside;
+	private final Consumer<Boolean> wallpaper;
 	private final View view;
 	// Below those of the layout that are above.
 	private final LinearLayout rows;
@@ -45,16 +48,18 @@ public final class ZipUpdateSheet {
 	 *
 	 * @param name   the shader's
 	 * @param beside it is to go into a new folder
+	 * @param wallpaper gets whether the wallpaper is to come along
 	 * @param gone   runs once the sheet is dismissed
 	 */
 	@SuppressLint("InflateParams")
 	public ZipUpdateSheet(@NonNull Context context, @NonNull String name,
 			@NonNull Runnable update, @NonNull Runnable beside,
-			@NonNull Runnable gone) {
+			@NonNull Consumer<Boolean> wallpaper, @NonNull Runnable gone) {
 		this.context = context;
 		this.name = name;
 		this.update = update;
 		this.beside = beside;
+		this.wallpaper = wallpaper;
 		view = LayoutInflater.from(context).inflate(
 				R.layout.sheet_zip_update, null);
 		rows = view.findViewById(R.id.library_content);
@@ -82,9 +87,11 @@ public final class ZipUpdateSheet {
 
 	/**
 	 * Ask about found; null while the ZIP is read. busy: it is being written,
-	 * and nothing can be chosen.
+	 * and nothing can be chosen. too: whether the wallpaper comes along, null
+	 * where it is another.
 	 */
-	public void show(@Nullable ZipFound found, boolean busy) {
+	public void show(@Nullable ZipFound found, boolean busy,
+			@Nullable Boolean too) {
 		if (found != null && found == shown && !busy) {
 			return;
 		}
@@ -122,6 +129,14 @@ public final class ZipUpdateSheet {
 		}
 		apply.setOnClickListener(v -> (blocked ? beside : update).run());
 		if (!blocked) {
+			if (too != null) {
+				CheckBox tick = (CheckBox) LayoutInflater.from(context).inflate(
+						R.layout.row_zip_wallpaper, rows, false);
+				tick.setChecked(too);
+				tick.setOnCheckedChangeListener((box, is) ->
+						wallpaper.accept(is));
+				rows.addView(tick);
+			}
 			row(R.drawable.ic_new_folder, context.getString(
 					R.string.zip_new_folder)).setOnClickListener(v ->
 					beside.run());

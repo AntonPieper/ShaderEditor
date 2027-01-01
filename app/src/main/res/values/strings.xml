@@ -504,6 +504,8 @@
 		<item quantity="one">%d goes</item>
 		<item quantity="other">%d go</item>
 	</plurals>
+	<string name="zip_wallpaper">Update wallpaper too</string>
+	<string name="zip_updated_wallpaper">Updated %1$s and the wallpaper</string>
 	<string name="zip_new_folder">As a new folder…</string>
 	<string name="nav_pop_up_menu">pop-up menu</string>
 	<string name="nav_single_file">single file</string>
