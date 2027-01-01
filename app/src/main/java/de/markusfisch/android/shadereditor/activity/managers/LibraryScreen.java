@@ -345,6 +345,9 @@ public final class LibraryScreen implements ShaderScreen {
 	// Whether the panel has something of what runs besides its controls: a
 	// song that plays here, or something to try.
 	private boolean bare;
+	// Whether the bar has a place for Adjust: as it was while the shader
+	// tapped is not known yet, so that the bar moves once at most.
+	private boolean adjustPlace;
 	private Trying tried;
 	private final Runnable clock = this::clockGoesOn;
 	private final ChoosingSong choosingSong;
@@ -2827,6 +2830,17 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public Act folds() {
+						CodeView code = editorFragment.findableCode();
+						int all = code != null ? code.foldsAll() : 0;
+						return all == 0 ? null : new Act(
+								activity.getString(all), R.drawable.ic_fold, () -> {
+							showCode();
+							editorFragment.whenFindable(CodeView::toggleFolds);
+						});
+					}
+
+					@Override
 					public void onSaveCopyOfOpen(int before,
 							@Nullable String failed) {
 						if (open instanceof ProjectFile file) {
@@ -2895,9 +2909,33 @@ public final class LibraryScreen implements ShaderScreen {
 				});
 	}
 
+	private boolean offersAdjust() {
+		return adjustPlace && !awaitsAdjust();
+	}
+
+	// The picture, its controls and a late build of the shader before go on
+	// while one tapped is read and prepared, which may take seconds: beside
+	// its name there is no way to them.
+	private boolean awaitsAdjust() {
+		if (shaderViewManager.opening() != null) {
+			return true;
+		}
+		ProjectFile file = files.file();
+		String key = files.key();
+		ProjectPath running = file != null ? file.getProject().running()
+				: null;
+		return key != null && running != null &&
+				!adjusting.isOf(new Adjusting.Shader(key, running));
+	}
+
 	// The panel of what runs: its build has the controls as uniforms while
 	// it is open, and keeps what is chosen beside the shader.
 	private void openAdjust() {
+		// A tap may come as the shader loses its last control: what stood open
+		// then, with nothing in it, nothing could close.
+		if (!offersAdjust()) {
+			return;
+		}
 		if (!frame.fullScreen().isActive()) {
 			files.endTuning(true);
 			passes.close();
@@ -2956,7 +2994,11 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	private void tellAdjust(boolean open) {
-		frame.setAdjust(bare || !adjusting.controls().isEmpty(), open,
+		boolean awaited = awaitsAdjust();
+		if (!awaited) {
+			adjustPlace = bare || !adjusting.controls().isEmpty();
+		}
+		frame.setAdjust(adjustPlace, awaited, open,
 				adjusting.anyChanged() || tried.isTried());
 		frame.setTried(tried.said(activity));
 	}
@@ -3103,6 +3145,7 @@ public final class LibraryScreen implements ShaderScreen {
 				}
 				// The name of what is tapped, or again of what shows.
 				showOpenTitle();
+				tellAdjust(adjusting.isOpen());
 			}
 
 			// The shader is saved from the text the editor has.

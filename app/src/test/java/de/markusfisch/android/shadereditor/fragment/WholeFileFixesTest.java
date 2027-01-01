@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.fragment;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -56,6 +57,35 @@ public class WholeFileFixesTest {
 		WholeFileFixes.write(document, FORM, null);
 		assertTrue(document.text().toString()
 				.contains("vec4(color.rgb, 1.0)"));
+	}
+
+	@Test
+	public void twiglsFormIsConvertedAsOneStepOfUndo() {
+		String tweet = "o+=vec4(FC.xy/r,sin(t),1);";
+		Document document = new Document(Text.of(tweet));
+		WholeFileFixes fixes = new WholeFileFixes(null, new FileFixes.Host() {
+			@Override
+			public FileLinks links() {
+				return null;
+			}
+
+			@Override
+			public Document document() {
+				return document;
+			}
+		}, null);
+		for (String row : ProjectDiagnostic.TWIGL_FORMS) {
+			fixes.apply(0, List.of(row), 0);
+			String text = document.text().toString();
+			assertTrue(text.startsWith(tweet, document.selection().head()));
+			assertTrue(text.startsWith("#version 300 es\n"));
+			// The row stays until the next build: no second time.
+			assertNull(WholeFileFixes.twigl(List.of(row), text));
+			document.undo();
+			assertEquals(tweet, document.text().toString());
+			assertFalse(document.canUndo());
+		}
+		assertNull(WholeFileFixes.twigl(FORM, tweet));
 	}
 
 	// Read off the main thread: what is typed until then is kept.

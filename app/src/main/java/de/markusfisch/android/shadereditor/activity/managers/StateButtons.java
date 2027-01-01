@@ -45,6 +45,7 @@ final class StateButtons {
 	private final View adjust;
 	private final BarSign[] signs;
 	private boolean adjusts;
+	private boolean awaited;
 	@NonNull
 	private BarState state = BarState.NONE;
 	@NonNull
@@ -91,8 +92,19 @@ final class StateButtons {
 	void setAdjusts(boolean adjusts) {
 		if (adjusts != this.adjusts) {
 			this.adjusts = adjusts;
-			adjust.setVisibility(adjusts ? View.VISIBLE : View.GONE);
+			showAdjust(adjusts);
 		}
+	}
+
+	/** Take whether the way to the controls only keeps its place. */
+	void setAdjustAwaited(boolean awaited) {
+		this.awaited = awaited;
+		showAdjust(adjust.getVisibility() != View.GONE);
+	}
+
+	private void showAdjust(boolean there) {
+		adjust.setVisibility(!there ? View.GONE
+				: awaited ? View.INVISIBLE : View.VISIBLE);
 	}
 
 	// Beside the way to the controls the name has the air around the tiles
@@ -124,7 +136,7 @@ final class StateButtons {
 	// and they give way only beside a state, or there were no way to them.
 	private boolean fitAdjust(@NonNull FittingLinearLayout bar) {
 		float density = context.getResources().getDisplayMetrics().density;
-		boolean there = adjust.getVisibility() == View.VISIBLE;
+		boolean there = adjust.getVisibility() != View.GONE;
 		int any = View.MeasureSpec.makeMeasureSpec(0,
 				View.MeasureSpec.UNSPECIFIED);
 		adjust.measure(any, any);
@@ -136,7 +148,7 @@ final class StateButtons {
 					inBar.getPaddingRight() - inBar.getIconSize();
 		}
 		boolean shown = adjusts && (!needs || room >= SHORT * density);
-		adjust.setVisibility(shown ? View.VISIBLE : View.GONE);
+		showAdjust(shown);
 		return shown != there;
 	}
 
@@ -272,7 +284,7 @@ final class StateButtons {
 		// Beside the way to the controls a count stands alone where the red
 		// ground says that it fails.
 		boolean bare = state.kind() == BarState.Kind.FAILS &&
-				state.count() > 1 && adjust.getVisibility() == View.VISIBLE;
+				state.count() > 1 && adjust.getVisibility() != View.GONE;
 		return set(inBar, !sign ? text : isWrong() && state.count() > 1
 						? String.valueOf(state.count()) : "",
 				runs() ? R.drawable.ic_play_arrow

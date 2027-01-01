@@ -780,6 +780,8 @@
 	<string name="docs_previous_kind">輸入讀取哪一幅畫面</string>
 	<string name="docs_previous">之前的畫面，以讀取方和所指檔案共有的最小重複為準：對自身檔案是上一次執行，對同一迴圈中的檔案是上一輪，對其他檔案是上一影格。</string>
 	<string name="a11y_rename_name">重新命名 %1$s</string>
+	<string name="a11y_remove_name">移除 %1$s</string>
+	<string name="a11y_unused">%1$s，未使用</string>
 	<string name="a11y_and">%1$s 和 %2$s</string>
 	<string name="docs_builtin_uniform">內建 uniform</string>
 	<string name="docs_not_declared">此檔案中尚未宣告，著色器無法讀取。</string>
@@ -835,7 +837,9 @@
 	<string name="fix_create">建立</string>
 	<string name="fix_insert_semicolon">插入 \';\'</string>
 	<string name="fix_convert_shadertoy">從 Shadertoy 轉換</string>
+	<string name="fix_convert_twigl">從 twigl 轉換</string>
 	<string name="fix_add_precision">新增 precision</string>
+	<string name="fix_add_precision_int">新增 precision highp int</string>
 	<string name="file_not_in_folder">不在此資料夾中</string>
 	<string name="rename_also">同時修改 %1$s</string>
 	<string name="rename_undone">已改回 %1$s</string>
@@ -1084,6 +1088,13 @@
 	<string name="replace_all_short">全部</string>
 	<string name="a11y_replace_all">全部取代</string>
 	<string name="go_to">前往</string>
+	<string name="fold_all">全部摺疊</string>
+	<string name="unfold_all">全部展開</string>
+	<string name="fold">摺疊</string>
+	<string name="unfold">展開</string>
+	<plurals name="a11y_folded">
+		<item quantity="other">已摺疊，%1$d 行</item>
+	</plurals>
 	<string name="go_to_hint">名稱或行號</string>
 	<string name="go_to_line_row">第 %1$d 行</string>
 	<string name="go_to_functions">函式</string>
@@ -1122,6 +1133,8 @@
 	<string name="uses_guess">%1$s，除非裝置對某個 #if 另作決定</string>
 	<string name="uses_or_built_in">%1$s，或內建的</string>
 	<string name="uses_untold">無法判斷此處 %1$s 指什麼</string>
+	<string name="unused_name">沒有任何地方使用 %2$s 中的 %1$s</string>
+	<string name="unused_removed">已移除 %1$s</string>
 	<string name="uses_unbuilt">著色器的檔案組合正確後才能判斷這些位置的含義。</string>
 	<string name="a11y_use_meaning">%1$s。%2$s</string>
 	<string name="rename_not_compiled">未勾選任何項目：%2$s 中的 %1$s 不會編譯。</string>
@@ -1463,6 +1476,8 @@
 	<string name="said_missing_semicolon">「%1$s」後面少了一個「;」</string>
 	<string name="said_shadertoy_form">這是 Shadertoy 的寫法：這裡定義了 mainImage，卻沒有 main</string>
 	<string name="said_shadertoy_pass">這是 Shadertoy 的寫法：這個通道定義了 mainImage，卻沒有 main</string>
+	<string name="said_twigl_form">這是 twigl 的簡寫形式，轉換後才能執行</string>
+	<string name="said_twigl_sound">這是 twigl 的簡寫形式，轉換後才能執行；其中的聲音 s 不會保留，讀作 0</string>
 	<string name="said_camera_permission">應用程式沒有相機權限</string>
 	<string name="said_camera_ask">應用程式沒有相機權限；在應用程式裡執行一次這個著色器即可授權</string>
 	<string name="said_no_camera">這裡無法使用相機</string>
@@ -1811,7 +1826,9 @@
 	<string name="said_no_compute">本應用程式不支援計算著色器、image 變數和儲存緩衝區</string>
 	<string name="said_no_multisample">本應用程式不支援多重取樣紋理</string>
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s 不是數字；週期為 3 秒</string>
-	<string name="said_frame_highp">frame 計算此通道的執行次數，每影格 %1$s 次；不寫 highp 時它可能只有 16 位元，%2$s 秒後回繞；請宣告為 uniform highp int frame;</string>
+	<string name="said_long_highp">%1$s 會超過 32767；不寫 highp 時它在手機上可能回繞</string>
+	<string name="said_narrow_highp">%1$s 在此處需要超過 16 位元；不寫 highp 時它在手機上可能只有 16 位元；請用 highp 宣告</string>
+	<string name="said_frame_highp">frame 計算此通道的執行次數，每影格 %1$s 次；不寫 highp 時它可能在 %2$s 秒後回繞</string>
 	<string name="said_whole_backbuffer">此通道繪製整數，請寫：uniform highp usampler2D backbuffer;</string>
 	<string name="said_plain_backbuffer">此通道不繪製整數，請寫：uniform sampler2D backbuffer;</string>
 	<string name="said_output_location">%1$s 位於 location %2$s，而此裝置每個通道最多寫 %3$s 個輸出（location 0 到 %4$s）</string>
@@ -2037,7 +2054,7 @@
 	<string name="said_world_follows_screen">world= 需要在每個螢幕上都相同的尺寸，如 size=768x1408</string>
 	<string name="said_world_small">world=%1$s 小於本通道的尺寸 %2$s</string>
 	<string name="said_world_large">world=%1$s 過大，每邊最多 %2$s 像素</string>
-	<string name="said_world_highp">此著色器的世界長 %2$s 像素；不寫 highp 時 %1$s 可能只有 16 位元，到 32767 為止；請宣告為 uniform highp ivec2 %1$s;</string>
+	<string name="said_world_highp">此著色器的世界長 %2$s 像素；不寫 highp 時 %1$s 可能到 32767 為止</string>
 	<string name="said_world_twice">%1$s 第 %2$s 行已寫了 world=，一個著色器只有一個世界</string>
 	<string name="said_world_unread">%1$s 寫了 world=，但沒有任何通道讀取它，所以它不會被繪製，此通道也不屬於它的世界：請在某個會繪製的通道中把它作為輸入</string>
 	<string name="said_world_step">要讓本通道按整像素移動，視窗須一次移動 %1$s 像素，而上限為 32：請寫 0.5、0.25 或 0.125 之類的 scale</string>

@@ -40,6 +40,17 @@ public class FontLicencesTest {
 		assertTrue(bundled > 0);
 	}
 
+	// The helpers of a shader converted from twigl are theirs.
+	@Test
+	public void twiglsHelpersCarryTheirLicences() throws Exception {
+		String text = Files.readString(new File("src/main/assets/licences/" +
+				"twigl, webgl-noise.txt").toPath(), StandardCharsets.UTF_8);
+		for (String part : new String[]{"2020 doxas", "2011 by Ashima Arts",
+				"The above copyright notice and this permission notice"}) {
+			assertTrue(part, text.contains(part));
+		}
+	}
+
 	@Test
 	public void reflowJoinsWrappedLinesAndKeepsStructure() {
 		assertEquals("Copyright 2020 A\n\n---\nSIL OPEN FONT LICENSE\n---\n\n" +

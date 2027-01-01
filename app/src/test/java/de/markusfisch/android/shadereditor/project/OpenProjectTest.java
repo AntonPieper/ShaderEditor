@@ -273,14 +273,41 @@ public class OpenProjectTest {
 
 		assertEquals("[lib/a.glsl:1: open_ 0.0]", await(
 				(Consumer<Callback<List<ProjectDiagnostic>>>) done ->
-						project.unsetGlobals(build, "%1$s %2$s", done))
+						project.readWarnings(build, "%1$s %2$s", done))
 				.toString());
 
 		List<Object> told = new ArrayList<>();
-		project.unsetGlobals(build, "%1$s %2$s", told::add);
+		project.readWarnings(build, "%1$s %2$s", told::add);
 		edit(project, "main.frag", "#include \"lib/a.glsl\"\n\n");
 		settle();
 		assertEquals(List.of(), told);
+	}
+
+	// Which file includes the shown one is read again once files changed
+	// without an edit, also where none of them is open.
+	@Test
+	public void whoIncludesAFileIsReadAgainOnceTheFolderChanged()
+			throws IOException {
+		write("main.frag", "precision highp float;\nfloat a;\n" +
+				"void main() { gl_FragColor = vec4(1.0); }\n");
+		OpenProject project = open();
+		document(project, "main.frag");
+		assertEquals(1, unused(project));
+		write("other.frag", "#include \"main.frag\"\n");
+		await(project::refresh);
+		assertEquals(0, unused(project));
+		var gone = (OpenProject.Deleted) this.<OpenProject.Moved>await(done ->
+				project.delete(path("other.frag"), Map.of(), done));
+		assertEquals(1, unused(project));
+		this.<OpenProject.Moved>await(done ->
+				project.restore(gone.undo(), done));
+		assertEquals(0, unused(project));
+	}
+
+	private int unused(OpenProject project) {
+		OpenProject.Build build = build(project);
+		return this.<List<BuiltTrees.Unused>>await(done -> project.unusedNames(
+				build, path("main.frag"), done)).size();
 	}
 
 	@Test

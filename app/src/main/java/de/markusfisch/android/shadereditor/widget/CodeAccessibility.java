@@ -188,6 +188,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				info.addAction(new AccessibilityAction(R.id.name_value,
 						context.getString(R.string.a11y_value_of, name)));
 			}
+			if (names.remove(false)) {
+				info.addAction(new AccessibilityAction(R.id.name_remove,
+						context.getString(R.string.a11y_remove_name, name)));
+			}
 			if (names.listsUses()) {
 				info.addAction(new AccessibilityAction(R.id.name_uses,
 						context.getString(R.string.a11y_uses_of, name)));
@@ -198,6 +202,12 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		String back = names != null ? names.wayBack() : null;
 		if (back != null) {
 			info.addAction(new AccessibilityAction(R.id.way_back, back));
+		}
+		FunctionFolds.Fold fold = view.caretLineFold();
+		if (fold != null) {
+			info.addAction(new AccessibilityAction(R.id.fold, host
+					.getContext().getString(fold.closed ? R.string.unfold
+							: R.string.fold)));
 		}
 		// The strip offers it only while the caret is in the path, which
 		// reading by lines or words seldom leaves it in.
@@ -226,9 +236,16 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		if (band != null) {
 			line += ", " + band;
 		}
+		if (name != null && names.unused()) {
+			line += ", " + host.getContext().getString(R.string.a11y_unused,
+					name);
+		}
 		String hint = view.docs().hint();
 		if (hint != null) {
 			line += ", " + hint;
+		}
+		if (fold != null && fold.closed) {
+			line += ", " + view.folds().words(fold);
 		}
 		AccessibilityNodeInfoCompat.wrap(info).setStateDescription(
 				landed != null && landedAt == selection.head() ? landed
@@ -369,6 +386,13 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 	void documentChanged() {
 		Document document = view.getDocument();
 		reported = document != null ? document.selection() : null;
+		textChanged();
+	}
+
+	// Other text, or what is folded is said in other words.
+	void textChanged() {
+		windowOf = null;
+		toldOf = null;
 		ViewParent parent = view.getParent();
 		if (parent != null && isEnabled()) {
 			parent.notifySubtreeAccessibilityStateChanged(view, view,
@@ -421,6 +445,9 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 
 	// As TextView does while it has focus.
 	void changed(Document.Change change, Text before) {
+		// Said in the middle of the edit, with what is folded.
+		windowOf = null;
+		toldOf = null;
 		if (telling && told == null) {
 			told = change;
 		}
@@ -498,6 +525,9 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				names.uses(action == R.id.name_rename);
 			}
 			return true;
+		} else if (action == R.id.name_remove) {
+			CodeView.Names names = view.names();
+			return names != null && names.remove(true);
 		} else if (action == R.id.name_value) {
 			CodeView.Names names = view.names();
 			if (names == null ||
@@ -509,6 +539,8 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		} else if (action == R.id.way_back) {
 			CodeView.Names names = view.names();
 			return names != null && names.back();
+		} else if (action == R.id.fold) {
+			return view.toggleCaretLineFold();
 		} else if (action == R.id.open_link) {
 			return view.openCaretLineLink();
 		}
@@ -537,6 +569,12 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				// A service sets the node's text, which is its window.
 				AccessibleText.Window window = reading(document.text(),
 						document.selection());
+				if (view.folds().openLines(document.text().lineOf(
+						window.start()), document.text().lineOf(
+						window.end()))) {
+					// It knows not the text there: it is given it first.
+					return false;
+				}
 				return view.replaceForAccessibility(window.start(),
 						window.end(), arguments != null
 								? arguments.getCharSequence(AccessibilityNodeInfo
@@ -585,15 +623,19 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 
 	private String toldText(Text text, AccessibleText.Window window) {
 		if (toldText == null) {
-			toldText = text.substring(window.start(), window.end());
+			toldText = view.folds().said(text, window.start(), window.end());
 		}
 		return toldText;
 	}
 
-	private static AccessibleText.Window reading(Text text,
+	// A service moves by lines over the text of the node: the lines beside
+	// the selection are those that show.
+	private AccessibleText.Window reading(Text text,
 			Document.Selection selection) {
 		return AccessibleText.reading(text, selection.start(),
-				selection.end());
+				selection.end(), view.folds().over(
+						text.lineOf(selection.start()) - 1, false),
+				view.folds().over(text.lineOf(selection.end()) + 1, true));
 	}
 
 	// Returns the text of window of text, kept while they stay the same.
@@ -601,7 +643,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		if (text != windowOf || !window.equals(this.window)) {
 			windowOf = text;
 			this.window = window;
-			windowText = text.substring(window.start(), window.end());
+			windowText = view.folds().said(text, window.start(), window.end());
 		}
 		return windowText;
 	}
@@ -634,6 +676,13 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			return false;
 		}
 		int head = forward ? segment.end() : segment.start();
+		if (!forward && unit != AccessibleText.Unit.CHARACTER &&
+				unit != AccessibleText.Unit.WORD) {
+			// Back over a folded function, its line is read whole.
+			int line = text.lineOf(head);
+			head = view.folds().hiding(line) != null ? text.lineStart(
+					view.folds().over(line, false)) : head;
+		}
 		view.selectForAccessibility(extend ? selection.anchor() : head, head,
 				false);
 		int moved = document.selection().head();
@@ -696,8 +745,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			view.selectForAccessibility(0, document.text().length(), true);
 			return true;
 		}
+		// A caret is not set in what is folded, but beyond it.
 		view.selectForAccessibility(window.start() + start,
-				window.start() + end, true);
+				window.start() + end, start != end || view.folds().hiding(
+						document.text().lineOf(window.start() + end)) == null);
 		return true;
 	}
 
@@ -862,7 +913,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		int end = AccessibleText.cut(document.text(), Math.min(selection.end(),
 				selection.start() + SAID_CHARS));
 		view.announceForAccessibility(view.getContext().getString(
-				R.string.a11y_selected, document.text().substring(
+				R.string.a11y_selected, view.folds().said(document.text(),
 						selection.start(), end)));
 	}
 

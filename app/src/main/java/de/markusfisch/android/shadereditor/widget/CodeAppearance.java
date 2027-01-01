@@ -37,6 +37,10 @@ final class CodeAppearance {
 	final int[] styleColors = new int[Style.values().length];
 	final int textColor;
 	final int lineNumberColor;
+	// Of a function that can be folded, and of a folded one.
+	final int foldableColor;
+	final int foldedColor;
+	final int foldChipColor;
 	final int errorColor;
 	final int warningColor;
 	// Of a missing ';' in the row.
@@ -116,6 +120,11 @@ final class CodeAppearance {
 		textColor = ContextCompat.getColor(context, R.color.editor_text);
 		lineNumberColor = ContextCompat.getColor(context,
 				R.color.editor_line_numbers);
+		foldableColor = ContextCompat.getColor(context,
+				R.color.code_line_number_foldable);
+		foldedColor = MaterialColors.getColor(context,
+				androidx.appcompat.R.attr.colorPrimary, lineNumberColor);
+		foldChipColor = ContextCompat.getColor(context, R.color.code_fold);
 		errorColor = ContextCompat.getColor(context, R.color.syntax_error);
 		warningColor = ContextCompat.getColor(context,
 				R.color.syntax_warning);

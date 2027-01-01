@@ -72,6 +72,11 @@ public final class GlslSyntax implements Syntax {
 	}
 
 	@Override
+	public boolean hasFunctions() {
+		return true;
+	}
+
+	@Override
 	public List<int[]> docs(Text text, int from, int to) {
 		return DocComment.find(text, from, to);
 	}

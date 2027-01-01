@@ -26,6 +26,10 @@ public record ProjectDiagnostic(
 	/** The same in a pass that another file reads as an input. */
 	public static final String SHADERTOY_PASS =
 			Said.of(Said.Kind.SHADERTOY_PASS).english();
+	/** The errors of a file in twigl's short form. */
+	public static final List<String> TWIGL_FORMS = List.of(
+			Said.of(Said.Kind.TWIGL_FORM).english(),
+			Said.of(Said.Kind.TWIGL_SOUND).english());
 	private static final String MISSING_SEMICOLON = "';' is missing after '";
 
 	public enum Severity {
@@ -139,6 +143,14 @@ public record ProjectDiagnostic(
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Whether a warning is only marked, without a bar: in the released app
+	 * many old shaders lack highp, as it writes them itself.
+	 */
+	public boolean isQuiet(boolean projectMode) {
+		return !projectMode && said != null && said.lacksHighp();
 	}
 
 	// What is open: the file shown, the file that runs, or a file it

@@ -141,6 +141,10 @@ public final class Adjusting {
 		return next;
 	}
 
+	public boolean isOf(@NonNull Shader shader) {
+		return shader.equals(this.shader);
+	}
+
 	@NonNull
 	public List<Control> controls() {
 		return controls;

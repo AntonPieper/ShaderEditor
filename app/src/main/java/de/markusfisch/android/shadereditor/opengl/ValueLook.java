@@ -144,7 +144,7 @@ final class ValueLook {
 			}
 		}
 		return ValueProbe.of(text, offset, vertex,
-				PlanSource.declarationLine(scan, head));
+				scan.behindExtensions(head));
 	}
 
 	// at: where the pixel lies in a fragment shader's picture.

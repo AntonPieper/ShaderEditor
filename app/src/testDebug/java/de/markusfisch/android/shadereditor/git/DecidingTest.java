@@ -233,6 +233,8 @@ public class DecidingTest {
 
 	@Test
 	public void theConflictIsNotUnderAdjust() throws Exception {
+		Screens.until("Adjust is offered", () -> screen.get().findViewById(
+				R.id.bar_adjust).getVisibility() == View.VISIBLE);
 		merge();
 		ReflectionHelpers.callInstanceMethod(library(), "openAdjust");
 		assertTrue(shown(R.id.control_panel));
@@ -865,9 +867,9 @@ public class DecidingTest {
 		Screens.until("it is covered", () -> !shown(R.id.merge_bar));
 		frame.setTuning(false);
 		Screens.until("it is back", () -> shown(R.id.merge_bar));
-		frame.setAdjust(true, true, false);
+		frame.setAdjust(true, false, true, false);
 		Screens.until("it is covered", () -> !shown(R.id.merge_bar));
-		frame.setAdjust(false, false, false);
+		frame.setAdjust(false, false, false, false);
 		Screens.until("it is back", () -> shown(R.id.merge_bar));
 	}
 

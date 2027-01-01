@@ -197,6 +197,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		code.setWritesDocs(true);
 		// The released app keeps its keys and menus.
 		if (getResources().getBoolean(R.bool.project_mode)) {
+			code.setFoldsFunctions(true);
 			code.setOnLines(() -> {
 				if (linesListener != null) {
 					linesListener.accept(code);
@@ -774,6 +775,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			int language, @Nullable BuiltTrees.Located located) {
 		if (editor != null) {
 			editor.setBuilt(off, text, language, located);
+		}
+	}
+
+	/** See CodeViewSourceEditor.setUnused. */
+	public void setUnused(@NonNull Text text,
+			@NonNull List<BuiltTrees.Unused> names) {
+		if (editor != null) {
+			editor.setUnused(text, names);
 		}
 	}
 

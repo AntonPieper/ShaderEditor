@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -155,6 +156,14 @@ public final class Keep {
 			return false;
 		}
 
+		// Whether it is of a wallpaper's copy, which other pictures read and
+		// write too. It is looked at only as it goes out of sight, all of it
+		// or nothing is read, the window of a world stands, and its runtime is
+		// kept with it.
+		default boolean isCopy() {
+			return false;
+		}
+
 		@NonNull
 		default Storage onlyRead() {
 			throw new UnsupportedOperationException();
@@ -235,6 +244,13 @@ public final class Keep {
 	// Most bytes a state holds beside its picture: what waits under names the
 	// text does not have, and nothing else so far.
 	private static final long MOST_BESIDE = 1 << 24;
+
+	// What the runtime is kept under: of no file.
+	private static final String RAN = "\n.ran";
+	// So long in sight, and longer for each megabyte, a copy is not written
+	// again: an hour writes 900 MB at most, however large the world is.
+	private static final long APART_NS = 10 * SHORTEST_NS;
+	private static final long APART_A_MEGABYTE_NS = 4 * SHORTEST_NS;
 
 	// A look comes a second later for every so many bytes the last one took.
 	private static final int BYTES_A_SECOND = 1 << 16;
@@ -326,6 +342,14 @@ public final class Keep {
 	private Seconds seconds;
 	private volatile boolean timed;
 	private volatile long lookPause = SHORTEST_NS;
+	// Of a copy: the runtime that what was read is of, -1 for none; that of
+	// the last look, or what it began at; and the bytes found by then.
+	private volatile long ranKept = -1;
+	private volatile long ran;
+	private volatile long size;
+	// GL thread. How long a copy was in sight since the last look, also at
+	// rest, where no runtime goes by.
+	private long seen;
 	// The picture of the last look that writes; on DISK only.
 	@Nullable
 	private Shot shot;
@@ -412,6 +436,10 @@ public final class Keep {
 				if (unread) {
 					return;
 				}
+				// Another picture may have written it since.
+				if (storage.isCopy() && !unwritten && worlds.isEmpty()) {
+					values = null;
+				}
 			}
 			if (values == null) {
 				var kept = storage.read();
@@ -426,7 +454,15 @@ public final class Keep {
 			for (var name : names) {
 				read(name);
 			}
+			if (storage.isCopy()) {
+				read(RAN);
+			}
 			synchronized (this) {
+				var of = this.values != null
+						? held.get(this.values.get(RAN)) : null;
+				ranKept = of != null && of.length == Long.SIZE / 8
+						? ByteBuffer.wrap(of).getLong() : -1;
+				size = this.values != null ? length(this.values.values()) : 0;
 				// The build that asked may have gone meanwhile.
 				drop();
 			}
@@ -457,6 +493,8 @@ public final class Keep {
 				var piece = storage.bytes(page);
 				if (piece != null) {
 					pieces.put(page, piece);
+				} else if (storage.isCopy()) {
+					bytes = null;
 				}
 			}
 		}
@@ -464,6 +502,9 @@ public final class Keep {
 			if (bytes != null) {
 				held.putAll(pieces);
 				held.put(value, bytes);
+			} else if (values != null && storage.isCopy()) {
+				values.clear();
+				held.clear();
 			} else if (values != null) {
 				values.remove(name);
 			}
@@ -647,6 +688,35 @@ public final class Keep {
 		return storage.isReadOnly();
 	}
 
+	// Whether it is looked at while it runs, and a world's window goes on.
+	boolean looks() {
+		return !storage.isReadOnly() && !storage.isCopy();
+	}
+
+	boolean isCopy() {
+		return storage.isCopy();
+	}
+
+	// GL thread, as the picture begins with what was read: what its runtime
+	// starts at, nanos where none is kept.
+	long ranFrom(long nanos) {
+		ran = ranKept >= 0 ? ranKept : nanos;
+		return storage.isCopy() ? ran : nanos;
+	}
+
+	// GL thread, out of sight after nanos more: whether to look at it.
+	boolean isDue(long nanos) {
+		seen += nanos;
+		return !storage.isCopy() || seen >= APART_NS +
+				(size >> 20) * APART_A_MEGABYTE_NS;
+	}
+
+	// GL thread, before a look at what was drawn at nanos of runtime.
+	void ranTo(long nanos) {
+		ran = nanos;
+		seen = 0;
+	}
+
 	// Changes when another state runs: what was drawn until then is of the
 	// one before, and a picture starts anew.
 	public int turn() {
@@ -690,6 +760,10 @@ public final class Keep {
 		for (var name : worldNow) {
 			var before = worlds.get(name);
 			worlds.put(name, before != null ? before + 1 : 1);
+		}
+		if (storage.isCopy()) {
+			all = new LinkedHashMap<>(all);
+			all.put(RAN, ByteBuffer.allocate(Long.SIZE / 8).putLong(ran).array());
 		}
 		found.putAll(all);
 		this.needed |= needed;
@@ -793,7 +867,8 @@ public final class Keep {
 			length += bytes.length;
 		}
 		// A world went on meanwhile, so it has none.
-		timed = !own.isEmpty() && length <= Seconds.LARGEST &&
+		timed = !storage.isCopy() &&
+				!own.isEmpty() && length <= Seconds.LARGEST &&
 				!KeptWorld.isIn(own.keySet());
 		try {
 			if (timed) {
@@ -805,13 +880,20 @@ public final class Keep {
 			seconds = null;
 		}
 		boolean stored;
+		long found = 0;
+		for (var piece : saved != null ? saved.pieces.values()
+				: List.<byte[]>of()) {
+			found += piece.length;
+		}
 		var now = new HashMap<String, KeptStore.Value>();
 		for (var one : all.entrySet()) {
 			now.put(one.getKey(), KeptStore.Value.of(one.getValue()));
+			found += one.getValue().length;
 		}
+		size = found;
 		synchronized (this) {
 			// By identity: not what a newer look found.
-			found.values().removeAll(all.values());
+			this.found.values().removeAll(all.values());
 			if (values == null) {
 				return;
 			}

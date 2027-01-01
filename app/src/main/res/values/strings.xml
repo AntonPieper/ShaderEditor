@@ -824,6 +824,8 @@
 	<string name="docs_previous_kind">Which picture an input reads</string>
 	<string name="docs_previous">The picture before, in the smallest repetition that the reader and the file it names share: for its own file the run, for a file of its loop the turn, for any other the frame.</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
+	<string name="a11y_remove_name">Remove %1$s</string>
+	<string name="a11y_unused">%1$s, unused</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>
 	<string name="docs_not_declared">Not declared in this file yet, so the shader cannot read it.</string>
@@ -881,7 +883,9 @@
 	<string name="fix_create">Create</string>
 	<string name="fix_insert_semicolon">Insert \';\'</string>
 	<string name="fix_convert_shadertoy">Convert from Shadertoy</string>
+	<string name="fix_convert_twigl">Convert from twigl</string>
 	<string name="fix_add_precision">Add precision</string>
+	<string name="fix_add_precision_int">Add precision highp int</string>
 	<string name="file_not_in_folder">Not in this folder</string>
 	<string name="rename_also">Also change %1$s</string>
 	<string name="rename_undone">Renamed back to %1$s</string>
@@ -1138,6 +1142,14 @@
 	<string name="replace_all_short">All</string>
 	<string name="a11y_replace_all">Replace all</string>
 	<string name="go_to">Go to</string>
+	<string name="fold_all">Fold all</string>
+	<string name="unfold_all">Unfold all</string>
+	<string name="fold">Fold</string>
+	<string name="unfold">Unfold</string>
+	<plurals name="a11y_folded">
+		<item quantity="one">folded, %1$d line</item>
+		<item quantity="other">folded, %1$d lines</item>
+	</plurals>
 	<string name="go_to_hint">Name or line</string>
 	<string name="go_to_line_row">Line %1$d</string>
 	<string name="go_to_functions">Functions</string>
@@ -1179,6 +1191,8 @@
 	<string name="uses_guess">%1$s, unless the device decides an #if otherwise</string>
 	<string name="uses_or_built_in">%1$s, or the built-in one</string>
 	<string name="uses_untold">Cannot tell what %1$s means here</string>
+	<string name="unused_name">%1$s from %2$s is used nowhere</string>
+	<string name="unused_removed">%1$s removed</string>
 	<string name="uses_unbuilt">Cannot tell what the places mean until the shader\'s files fit together.</string>
 	<string name="a11y_use_meaning">%1$s. %2$s</string>
 	<string name="rename_not_compiled">Nothing is ticked: %1$s on %2$s is not compiled.</string>
@@ -1520,6 +1534,8 @@
 	<string name="said_missing_semicolon">\';\' is missing after \'%1$s\'</string>
 	<string name="said_shadertoy_form">Shadertoy\'s form: this defines mainImage, not main</string>
 	<string name="said_shadertoy_pass">Shadertoy\'s form: this pass defines mainImage, not main</string>
+	<string name="said_twigl_form">twigl\'s short form, which has to be converted to run</string>
+	<string name="said_twigl_sound">twigl\'s short form, which has to be converted to run; its sound s is not carried over and reads 0</string>
 	<string name="said_camera_permission">The camera permission is missing</string>
 	<string name="said_camera_ask">The camera permission is missing; run this shader in the app once to allow it</string>
 	<string name="said_no_camera">The camera is not available here</string>
@@ -1870,7 +1886,9 @@
 	<string name="said_no_compute">The app has no compute shaders, images or storage buffers</string>
 	<string name="said_no_multisample">The app has no multisample textures</string>
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s is not a number; the period is 3 seconds</string>
-	<string name="said_frame_highp">frame counts the runs of this pass, %1$s in each frame, and without highp it may be 16 bits and wrap after %2$s seconds; declare it uniform highp int frame;</string>
+	<string name="said_long_highp">%1$s passes 32767, and without highp it may wrap on a phone</string>
+	<string name="said_narrow_highp">%1$s needs more than 16 bits here, and without highp it may have only 16 on a phone; declare it highp</string>
+	<string name="said_frame_highp">frame counts the runs of this pass, %1$s in each frame, and without highp it may wrap after %2$s seconds</string>
 	<string name="said_whole_backbuffer">This pass draws whole numbers, write: uniform highp usampler2D backbuffer;</string>
 	<string name="said_plain_backbuffer">This pass draws no whole numbers, write: uniform sampler2D backbuffer;</string>
 	<string name="said_output_location">%1$s is at location %2$s, and this device writes at most %3$s outputs a pass (locations 0 to %4$s)</string>
@@ -2098,7 +2116,7 @@
 	<string name="said_world_follows_screen">world= needs a size that is the same on every screen, such as size=768x1408</string>
 	<string name="said_world_small">world=%1$s is smaller than this pass, which is %2$s</string>
 	<string name="said_world_large">world=%1$s is too large, a side has at most %2$s pixels</string>
-	<string name="said_world_highp">This shader\'s world is %2$s pixels long, and without highp %1$s may be 16 bits and end at 32767; declare it uniform highp ivec2 %1$s;</string>
+	<string name="said_world_highp">This shader\'s world is %2$s pixels long, and without highp %1$s may end at 32767</string>
 	<string name="said_world_twice">%1$s says world= on line %2$s already, and a shader has one</string>
 	<string name="said_world_unread">%1$s says world=, but nothing reads it, so it is not drawn and this pass is no part of its world: give a pass that is drawn an input of it</string>
 	<string name="said_world_step">The window would move by %1$s pixels at once so that this pass moves by whole ones, and 32 is the most: write a scale such as 0.5, 0.25 or 0.125</string>

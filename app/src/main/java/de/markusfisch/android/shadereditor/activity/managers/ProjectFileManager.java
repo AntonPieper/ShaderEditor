@@ -1171,13 +1171,21 @@ public final class ProjectFileManager {
 		if (shown == null || build == null) {
 			return;
 		}
-		shown.getProject().unsetGlobals(build,
+		shown.getProject().readWarnings(build,
 				activity.getString(R.string.unset_global), found -> {
 					if (file != null &&
 							file.getProject() == shown.getProject()) {
 						done.done(found);
 					}
 				});
+		ProjectPath at = shown.getPath();
+		OpenProject.Build of = build;
+		shown.getProject().unusedNames(of, at, names -> {
+			if (file != null && file.getProject() == shown.getProject() &&
+					at.equals(file.getPath())) {
+				editor.setUnused(of.texts().get(at), names);
+			}
+		});
 	}
 
 	public void onDiagnostics(@NonNull List<ProjectDiagnostic> diagnostics) {

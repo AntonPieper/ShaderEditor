@@ -36,6 +36,7 @@ public class EditorLanguageTest {
 	public void theLanguageSaysWhatCanRun() {
 		ShaderLanguage language = ShaderLanguage.of("main.frag");
 		assertTrue(runnable(language, "void main() {\n}\n"));
+		assertTrue(runnable(language, "o+=vec4(FC.xy/r,t,1);"));
 		assertFalse(runnable(language, "float main;\n"));
 		assertFalse(runnable(language, "// void main() {}\n"));
 	}

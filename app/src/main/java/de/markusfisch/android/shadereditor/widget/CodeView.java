@@ -59,6 +59,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.graphics.Insets;
 import androidx.core.util.Supplier;
@@ -170,6 +171,12 @@ public class CodeView extends View {
 
 		/** Whether its uses can be listed, and renamed there. */
 		boolean listsUses();
+
+		/** Whether nothing uses it, as the code shows in grey. */
+		boolean unused();
+
+		/** Take an unused one out; whether it can, without doing it for !now. */
+		boolean remove(boolean now);
 
 		/** Explain it (Ctrl+Q). */
 		void lookUp();
@@ -318,6 +325,8 @@ public class CodeView extends View {
 	private static final int DRAG_DROP = 4;
 	// The longest selection Look up is offered for.
 	private static final int MAX_WORD = 64;
+	// How many characters wide what stands for folded lines is.
+	private static final float CHIP = 2.6f;
 
 	private final CodeAppearance appearance;
 	private final LineGeometry lines = new LineGeometry();
@@ -329,6 +338,7 @@ public class CodeView extends View {
 	private final DocumentWork work = new DocumentWork();
 	private final CodeAccessibility accessibility = new CodeAccessibility(this);
 	private final RenderedDocs docs;
+	private final FunctionFolds folds;
 	// How far docs, or lines that turned out higher or lower than thought,
 	// moved the view during a fling, which knows nothing of it.
 	private int flingShift;
@@ -354,7 +364,6 @@ public class CodeView extends View {
 	private final Document.Listener listener = new Document.Listener() {
 		@Override
 		public void onChange(Document.Change change, Text before) {
-			accessibility.changed(change, before);
 			// A drag in progress goes on in the new text.
 			touch.map(change);
 			sidewaysAt = change.map(sidewaysAt);
@@ -363,12 +372,12 @@ public class CodeView extends View {
 			if (lines.wrapped() != null) {
 				lines.wrapped().change(change, document.text());
 			}
-			docs.changed(change, before);
-			if ((!docs.isEmpty() || lines.wrapped() != null) &&
-					change.removed().lineCount() !=
-							change.inserted().lineCount()) {
-				// The gutter leaves out the lines of a page, and the lines
-				// that wrap are not all of one height.
+			folds.changed(change, before);
+			accessibility.changed(change, before);
+			if (change.removed().lineCount() !=
+					change.inserted().lineCount()) {
+				// The gutter leaves out lines of pages and folded ones, and
+				// the lines that wrap are not all of one height.
 				gutterLast = -1;
 			}
 			invalidate();
@@ -454,8 +463,8 @@ public class CodeView extends View {
 					row += step;
 					continue;
 				}
-				n = doc == null ? n + step
-						: step > 0 ? doc.to() + 1 : doc.from() - 1;
+				n = folds.over(doc == null ? n + step
+						: step > 0 ? doc.to() + 1 : doc.from() - 1, step > 0);
 				if (n < 0 || n >= text.lineCount()) {
 					return !met ? -1 : n < 0 ? 0 : text.length();
 				}
@@ -743,6 +752,7 @@ public class CodeView extends View {
 		lines.setLineHeight(appearance.lineHeight);
 		cache = new LineCache(appearance);
 		docs = new RenderedDocs(this, appearance, lines, work);
+		folds = new FunctionFolds(this, docs, lines);
 		handles = new SelectionHandles(context, appearance.handleColor,
 				getResources().getDimension(R.dimen.se_tap_target));
 		setFocusable(true);
@@ -768,12 +778,18 @@ public class CodeView extends View {
 					public boolean onSingleTapUp(@NonNull MotionEvent e) {
 						int mark = markAt(e.getX(), e.getY());
 						int fix = fixAt(e.getX(), e.getY());
+						FunctionFolds.Fold fold =
+								foldAt(e.getX(), e.getY(), mark);
 						if (fix >= 0) {
 							if (!heardAsTap(e.getX(), e.getY())) {
 								applyRowFix(fix);
 							}
 						} else if (mark >= 0) {
 							toggleRow(mark);
+						} else if (fold != null) {
+							toggleFold(fold);
+							// A second tap selects no word.
+							tapEnded = true;
 						} else {
 							placeCaret(e.getX(), e.getY());
 						}
@@ -869,7 +885,8 @@ public class CodeView extends View {
 		commands.setTabWidth(appearance.tabWidth);
 		commands.setIndentation(styles.syntax().indentation());
 		keys = new KeyCommands(document, commands, clipboard);
-		keys.setTemplate(this::newShaderTemplate);
+		keys.setTemplate(this::newShaderTemplate,
+				getResources().getBoolean(R.bool.project_mode));
 		dropped = false;
 		if (!goesOn) {
 			deadChar = 0;
@@ -885,6 +902,7 @@ public class CodeView extends View {
 		commands.setRows(styles.syntax().wraps() ? rows : null);
 		commands.setPages(writesDocs && !styles.syntax().wraps() ? pages
 				: null);
+		folds.setDocument(document, marks, goesOn);
 		docs.setDocument(document, styles.syntax(), marks, goesOn);
 		row = Row.NONE;
 		said = null;
@@ -997,6 +1015,10 @@ public class CodeView extends View {
 		if (document == null || keys == null || !offersLines() || drops()) {
 			return false;
 		}
+		// What is folded there, or beside them, is not to be parted unseen.
+		Text text = document.text();
+		folds.openLines(text.lineOf(document.selection().start()) - 1,
+				text.lineOf(document.selection().end()) + 1);
 		LineTools tools = lineTools();
 		int said = tools.said(act);
 		boolean shown = touched != null;
@@ -1115,7 +1137,7 @@ public class CodeView extends View {
 
 	// Whether line is one of a page, which shows in the place of its lines.
 	boolean hides(int line) {
-		return docs.hiding(line) != null;
+		return docs.hiding(line) != null || folds.hiding(line) != null;
 	}
 
 	// How wide such a page of document is, 0 before the first size.
@@ -1195,6 +1217,61 @@ public class CodeView extends View {
 		scrollInside(getScrollX(), y);
 		flingShift += getScrollY() - from;
 		return refused;
+	}
+
+	/** Whether functions fold at the number of their first line. */
+	public void setFoldsFunctions(boolean foldsFunctions) {
+		folds.setOn(foldsFunctions);
+	}
+
+	// The line whose message shows, or is about to, or -1.
+	int messageLine() {
+		return said != null ? said.line() : marks != null ? marks.open() : -1;
+	}
+
+	private void toggleFold(FunctionFolds.Fold fold) {
+		toolbar.close();
+		folds.toggle(fold);
+		showHiddenCaret();
+	}
+
+	// The function that starts in the caret's line and can fold, or null.
+	@Nullable
+	FunctionFolds.Fold caretLineFold() {
+		FunctionFolds.Fold fold = folds.at(caretLine());
+		return fold == null || fold.failing ? null : fold;
+	}
+
+	boolean toggleCaretLineFold() {
+		FunctionFolds.Fold fold = caretLineFold();
+		if (fold != null) {
+			toggleFold(fold);
+			announceForAccessibility(folds.words(fold));
+		}
+		return fold != null;
+	}
+
+	FunctionFolds folds() {
+		return folds;
+	}
+
+	/** What toggleFolds does, in words, or 0 where nothing folds. */
+	@StringRes
+	public int foldsAll() {
+		return folds.all();
+	}
+
+	/** Fold all functions, or open them where all are folded. */
+	public void toggleFolds() {
+		toolbar.close();
+		folds.toggleAll();
+	}
+
+	void foldsChanged() {
+		// The place it was left at is not this one any more.
+		restored = null;
+		accessibility.textChanged();
+		drawAnew();
 	}
 
 	// Other lines or pages are in sight.
@@ -1451,7 +1528,7 @@ public class CodeView extends View {
 	/** Other lines have a meaning now. */
 	public void bandsChanged() {
 		gutterLast = -1;
-		docs.marksChanged();
+		folds.marksChanged();
 		invalidate();
 	}
 
@@ -1574,7 +1651,7 @@ public class CodeView extends View {
 		if (document == null || marks == null) {
 			return;
 		}
-		int refused = docs.marksChanged();
+		int refused = folds.marksChanged();
 		int[] failing = marks.errorLines();
 		if (!Arrays.equals(failing, chosenFor)) {
 			chosenFor = null;
@@ -1850,7 +1927,7 @@ public class CodeView extends View {
 			return;
 		}
 		showWhenLaidOut = false;
-		docs.openSelected(true);
+		folds.openSelected(true);
 		int found = document.selection().start();
 		int n = document.text().lineOf(found);
 		float textTop = textTop();
@@ -1919,6 +1996,9 @@ public class CodeView extends View {
 	// Where the view was left in this document. Before its first size the
 	// range of the text is not known: it waits for that.
 	public void restoreScroll(@NonNull int[] scroll) {
+		if (styles.syntax().hasFunctions()) {
+			folds.restore(scroll, 3);
+		}
 		// The same lines, also where the text has another size now, as
 		// after a change of the font scale.
 		int left = scroll[2] >> 1;
@@ -1943,15 +2023,19 @@ public class CodeView extends View {
 	// x, y as if every line were as high as the others and, in one number,
 	// whether the caret's line is in sight there (bit 0) and the height of
 	// a line x and y were measured with (the rest), also while a scroll
-	// waits for the first size.
+	// waits for the first size. Behind them the folded functions.
 	@NonNull
 	public int[] scroll() {
+		return folds.kept(place());
+	}
+
+	private int[] place() {
 		if (scrollWhenLaidOut != null) {
-			return scrollWhenLaidOut.clone();
+			return scrollWhenLaidOut;
 		}
 		if (restored != null && restoredRevision == document.revision() &&
 				restoredSelection.equals(document.selection())) {
-			return restored.clone();
+			return restored;
 		}
 		boolean seen = caretIntoViewWhenLaidOut || document != null &&
 				caretInSight(getHeight());
@@ -2862,12 +2946,14 @@ public class CodeView extends View {
 		caretClipLeft = clipLeft;
 		int lineStart = text.lineStart(first);
 		int[] located = marks != null ? marks.located() : null;
-		int recordable = RecordBudget.lines(last - first + 1);
+		int recordable = RecordBudget.lines(Math.min(last - first,
+				getHeight() / a.lineHeight + 1) + 1);
 		boolean unrecorded = false;
 		shownWidest = 0;
 		for (int n = first; n <= last; ++n) {
 			String s = text.line(n);
 			LineBlocks.Block doc = docs.hiding(n);
+			FunctionFolds.Fold fold = folds.closedAt(n);
 			if (doc != null) {
 				float top = textTop + lines.top(doc.from());
 				if (docs.selects(doc)) {
@@ -2984,6 +3070,12 @@ public class CodeView extends View {
 							breakLeft + a.charWidth, lineHeight, fill);
 				}
 			}
+			if (fold != null) {
+				canvas.save();
+				// The end of a longer line is under what stands for the rest.
+				canvas.clipRect(clipLeft - textLeft, 0,
+						foldLeft(n, layout) - textLeft, lineHeight);
+			}
 			if (!s.isEmpty() && !band) {
 				boolean record = recordable > 0;
 				if (line.needsRecording(canvas)) {
@@ -2995,6 +3087,9 @@ public class CodeView extends View {
 				}
 				line.draw(canvas, clipLeft - textLeft, right - textLeft,
 						lineHeight, record);
+			}
+			if (fold != null) {
+				canvas.restore();
 			}
 			if (located != null && located[1] == n) {
 				drawWave(canvas, layout, s.length(), located[2], located[3]);
@@ -3018,6 +3113,13 @@ public class CodeView extends View {
 			}
 			canvas.translate(-textLeft, -top);
 			lineStart = lineEnd + 1;
+			if (fold != null) {
+				drawFold(canvas, fold, s, foldLeft(n, layout), top);
+				Arrays.fill(shown, n - first + 1,
+						Math.min(fold.to, last) - first + 1, null);
+				n = fold.to;
+				lineStart = n < last ? text.lineStart(n + 1) : lineStart;
+			}
 		}
 		drawRow(canvas, clipLeft, right, textLeft);
 		canvas.restoreToCount(save);
@@ -3029,6 +3131,78 @@ public class CodeView extends View {
 			// Record the lines drawn directly in the frames to come.
 			postInvalidateOnAnimation();
 		}
+	}
+
+	// What stands for the lines fold hides, behind its first line, s: dots on
+	// a ground, and the brace that ends it.
+	private void drawFold(Canvas canvas, FunctionFolds.Fold fold, String s,
+			float left, float top) {
+		CodeAppearance a = appearance;
+		float w = a.charWidth;
+		float h = a.lineHeight;
+		if (folds.selects(fold)) {
+			fill.setColor(a.selectionColor);
+			canvas.drawRect(left, top, left + foldWidth(s), top + h, fill);
+		}
+		Paint paint = a.paint;
+		paint.setColor(a.textColor);
+		canvas.drawText(foldStart(s), left, top + a.baseline, paint);
+		float chip = left + foldStart(s).length() * w;
+		rowRect.set(chip, top + h * .1f, chip + CHIP * w, top + h * .9f);
+		fill.setColor(a.foldChipColor);
+		canvas.drawRoundRect(rowRect, h * .25f, h * .25f, fill);
+		for (int i = -1; i <= 1; ++i) {
+			canvas.drawCircle(chip + (CHIP / 2 + i * .55f) * w, top + h / 2,
+					h * .06f, paint);
+		}
+		canvas.drawText("}", chip + (CHIP + .4f) * w, top + a.baseline, paint);
+		int head = document.selection().head();
+		if (document.selection().isEmpty() &&
+				folds.hiding(document.text().lineOf(head)) == fold) {
+			// At the end of the text, which is folded.
+			caretShown = true;
+			caretX = xOf(head);
+			caretTop = top;
+			caretHeight = a.lineHeight;
+		}
+	}
+
+	// Its brace may be in a line of its own, which is hidden.
+	private static String foldStart(String s) {
+		return s.indexOf('{') < 0 ? " { " : " ";
+	}
+
+	private float foldWidth(String s) {
+		return (foldStart(s).length() + CHIP + 1.4f) * appearance.charWidth;
+	}
+
+	// Where that starts for line n: behind the line, held at the right edge
+	// where the line is longer.
+	private float foldLeft(int n, LineLayout layout) {
+		Text text = document.text();
+		return Math.min(textLeft(text.lineCount()) + layout.width(),
+				getScrollX() + getWidth() - insets.right -
+						foldWidth(text.line(n)));
+	}
+
+	// The function that a tap there folds or opens, or null: at the nearest
+	// number, or on what stands for the hidden lines. mark is what markAt
+	// found.
+	@Nullable
+	private FunctionFolds.Fold foldAt(float x, float y, int mark) {
+		if (document == null || mark >= 0) {
+			return null;
+		}
+		if (showLineNumbers && x < textLeft(document.text().lineCount())) {
+			return folds.at(numberAt(y));
+		}
+		int n = lineAt(y + getScrollY());
+		FunctionFolds.Fold fold = folds.closedAt(n);
+		float left = fold == null ? 0 : foldLeft(n, layoutOf(n)) - getScrollX();
+		return fold != null && y + getScrollY() < lineTop(n) +
+				appearance.lineHeight && x >= left && x <= left +
+				foldWidth(document.text().line(n)) + appearance.charWidth
+				? fold : null;
 	}
 
 	// The offsets in view: of a line in one row those from left to right,
@@ -3687,6 +3861,18 @@ public class CodeView extends View {
 			int from = offset + i - text.lineStart(n);
 			int length = text.line(n).length();
 			int count = Math.min(out.length - i, length - from + 1);
+			FunctionFolds.Fold fold = folds.hiding(n);
+			if (fold != null) {
+				float start = foldLeft(fold.from, layoutOf(fold.from)) + dx;
+				float top = lineTop(n) + dy;
+				RectF at = new RectF(start, top, start + foldWidth(
+						text.line(fold.from)), top + appearance.lineHeight);
+				boolean seen = at.bottom > location[1] + insets.top &&
+						at.top < location[1] + getHeight() - insets.bottom;
+				Arrays.fill(out, i, i + count, seen ? at : null);
+				i += count;
+				continue;
+			}
 			LineBlocks.Block doc = docs.hiding(n);
 			if (docs.isWritten(doc)) {
 				boundsOnPage(doc, offset + i, count, left + location[0],
@@ -4264,12 +4450,18 @@ public class CodeView extends View {
 				touched = null;
 				int mark = markAt(x, y);
 				int fix = fixAt(x, y);
+				FunctionFolds.Fold fold = event.isButtonPressed(
+						MotionEvent.BUTTON_SECONDARY) ? null
+						: foldAt(x, y, mark);
 				if (fix >= 0) {
 					applyRowFix(fix);
 					return true;
 				} else if (mark >= 0 &&
 						!event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
 					toggleRow(mark);
+					return true;
+				} else if (fold != null) {
+					toggleFold(fold);
 					return true;
 				}
 				startDrag(DRAG_MOUSE, x, y);
@@ -4577,6 +4769,11 @@ public class CodeView extends View {
 		Text text = document.text();
 		int n = text.lineOf(offset);
 		float left = textLeft(text.lineCount());
+		FunctionFolds.Fold fold = folds.hiding(n);
+		if (fold != null) {
+			return foldLeft(fold.from, layoutOf(fold.from)) +
+					foldWidth(text.line(fold.from));
+		}
 		LineBlocks.Block doc = docs.hiding(n);
 		if (docs.isWritten(doc)) {
 			return left + getScrollX() + RenderedDocs.page(doc)
@@ -4695,7 +4892,7 @@ public class CodeView extends View {
 			int at = offset - text.lineStart(doc.from());
 			x = scrollX + textLeft + (which == SelectionHandles.START
 					? page.startOf(at) : page.endOf(at));
-		} else if (which >= 0 && doc == null) {
+		} else if (which >= 0 && doc == null && folds.hiding(n) == null) {
 			LineLayout layout = layoutOf(n);
 			int i = offset - text.lineStart(n);
 			x = textLeft + (which == SelectionHandles.START
@@ -4818,6 +5015,11 @@ public class CodeView extends View {
 		// The leading edge of the gutter, left of the padding.
 		float edge = -getPaddingLeft();
 		for (int n = first; n <= last; ++n) {
+			FunctionFolds.Fold folded = folds.hiding(n);
+			if (folded != null) {
+				n = folded.to;
+				continue;
+			}
 			LineBlocks.Block doc = docs.hiding(n);
 			if (doc != null && n > doc.from()) {
 				// A page has the number of its first line.
@@ -4841,7 +5043,10 @@ public class CodeView extends View {
 								(n == lines.rowLine() ? lines.rowHeight() : 0),
 						fill);
 			}
-			paint.setColor(marked ? color : a.lineNumberColor);
+			FunctionFolds.Fold fold = folds.at(n);
+			paint.setColor(marked ? color
+					: fold == null || fold.failing ? a.lineNumberColor
+					: fold.closed ? a.foldedColor : a.foldableColor);
 			int start = digits.length;
 			for (int number = n + 1; number > 0; number /= 10) {
 				digits[--start] = (char) ('0' + number % 10);
@@ -4903,7 +5108,7 @@ public class CodeView extends View {
 		int line = says ? said.line() : marks != null ? marks.open() : -1;
 		if (line != row.line() || line < 0 && lines.rowLine() >= 0) {
 			// A rendered comment may hide it, or no longer show it.
-			refused += docs.marksChanged();
+			refused += folds.marksChanged();
 		}
 		List<String> messages = says ? said.lines()
 				: line >= 0 ? marks.messages(line) : null;
@@ -4962,6 +5167,12 @@ public class CodeView extends View {
 				x >= textLeft(document.text().lineCount())) {
 			return -1;
 		}
+		int found = numberAt(y);
+		return found < 0 || marks.severity(found) == null ? -1 : found;
+	}
+
+	// The line with the number nearest y that does something, or -1.
+	private int numberAt(float y) {
 		float at = y + getScrollY();
 		float reach = appearance.tapTarget / 2;
 		int found = -1;
@@ -4969,7 +5180,10 @@ public class CodeView extends View {
 				n <= last; ++n) {
 			float distance = Math.abs(lineTop(n) +
 					appearance.lineHeight / 2f - at);
-			if (distance <= reach && marks.severity(n) != null) {
+			FunctionFolds.Fold fold = folds.at(n);
+			if (distance <= reach && folds.hiding(n) == null && (
+					marks != null && marks.severity(n) != null ||
+					fold != null && !fold.failing)) {
 				reach = distance;
 				found = n;
 			}
@@ -5237,6 +5451,7 @@ public class CodeView extends View {
 		document.setTypedRule((text, at) ->
 				AutoIndent.closingIndent(text, at, styles));
 		work.start(document, styles, this::restyled, analysis -> {
+			folds.read(analysis);
 			if (analysisListener != null) {
 				analysisListener.onAnalysis(analysis);
 			}
@@ -5244,6 +5459,8 @@ public class CodeView extends View {
 		connected = true;
 		// It may have changed meanwhile.
 		wrapAnew(getHeight());
+		folds.connect();
+		document.setFolds(folds);
 		docs.connect();
 		restartBlink();
 	}
@@ -5258,6 +5475,7 @@ public class CodeView extends View {
 			// An open file outlives this screen.
 			document.removeListener(listener);
 			document.setTypedRule(null);
+			document.setFolds(null);
 			work.stop();
 			connected = false;
 		}

@@ -40,6 +40,9 @@ public record Said(Kind kind, List<Object> values) {
 		SHADERTOY_FORM("Shadertoy's form: this defines mainImage, not main"),
 		SHADERTOY_PASS(
 				"Shadertoy's form: this pass defines mainImage, not main"),
+		TWIGL_FORM("twigl's short form, which has to be converted to run"),
+		TWIGL_SOUND("twigl's short form, which has to be converted to run; " +
+				"its sound s is not carried over and reads 0"),
 		CAMERA_PERMISSION("The camera permission is missing"),
 		CAMERA_ASK("The camera permission is missing" + ASK + "to allow it"),
 		NO_CAMERA("The camera is not available here"),
@@ -520,9 +523,15 @@ public record Said(Kind kind, List<Object> values) {
 		NO_MULTISAMPLE("The app has no multisample textures"),
 		FTIME_NOT_NUMBER("FTIME_PERIOD %1$s is not a number; the period is 3 " +
 				"seconds"),
+		// These four have as their last value the file that a line at its
+		// top cures, empty where the text itself says mediump or leaves the
+		// line no place.
+		LONG_HIGHP("%1$s passes 32767, and without highp it may wrap on a " +
+				"phone"),
+		NARROW_HIGHP("%1$s needs more than 16 bits here, and without highp " +
+				"it may have only 16 on a phone; declare it highp"),
 		FRAME_HIGHP("frame counts the runs of this pass, %1$s in each frame, " +
-				"and without highp it may be 16 bits and wrap after %2$s " +
-				"seconds; declare it uniform highp int frame;"),
+				"and without highp it may wrap after %2$s seconds"),
 		WHOLE_BACKBUFFER("This pass draws whole numbers, write: " +
 				"uniform highp " +
 				"usampler2D backbuffer;"),
@@ -1014,8 +1023,7 @@ public record Said(Kind kind, List<Object> values) {
 		WORLD_SMALL("world=%1$s is smaller than this pass, which is %2$s"),
 		WORLD_LARGE("world=%1$s is too large, a side has at most %2$s pixels"),
 		WORLD_HIGHP("This shader's world is %2$s pixels long, and without " +
-				"highp %1$s may be 16 bits and end at 32767; declare it " +
-				"uniform highp ivec2 %1$s;"),
+				"highp %1$s may end at 32767"),
 		WORLD_TWICE("%1$s says world= on line %2$s already, and a shader " +
 				"has one"),
 		WORLD_UNREAD("%1$s says world=, but nothing reads it, so it is not " +
@@ -1431,6 +1439,24 @@ public record Said(Kind kind, List<Object> values) {
 	@Override
 	public String toString() {
 		return english();
+	}
+
+	/**
+	 * The path of the file whose top "precision highp int;" cures this, or
+	 * null where it is of something else or cured otherwise.
+	 */
+	public String highpFile() {
+		String file = lacksHighp()
+				? String.valueOf(values.get(values.size() - 1)) : "";
+		return file.isEmpty() ? null : file;
+	}
+
+	/** Whether this is of a whole number that may have only 16 bits. */
+	public boolean lacksHighp() {
+		return switch (kind) {
+			case LONG_HIGHP, NARROW_HIGHP, FRAME_HIGHP, WORLD_HIGHP -> true;
+			default -> false;
+		};
 	}
 
 	/** Whether this sentence of a manifest names its own next step. */
