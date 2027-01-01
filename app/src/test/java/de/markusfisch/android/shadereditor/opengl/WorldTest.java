@@ -1212,7 +1212,7 @@ public class WorldTest {
 		assertEquals("main.frag", said.file().toString());
 		assertEquals(4, said.line());
 		assertTrue(said.message(), said.message().contains(
-				"declare it uniform highp ivec2 windowOrigin;"));
+				"windowOrigin may end at 32767"));
 		// Of half its pixels, which small.frag has itself.
 		engine = touched("", "65534x64", input("\"small.frag\"", "small",
 				Format.RGBA8) + both, "small.frag", pass(

@@ -1959,7 +1959,7 @@
 	<string name="said_ftime_not_number">FTIME_PERIOD %1$s не число; период равен 3 секундам</string>
 	<string name="said_long_highp">%1$s превышает 32767 и без highp может переполниться на телефоне</string>
 	<string name="said_narrow_highp">%1$s здесь требует больше 16 бит, а без highp на телефоне их может быть только 16; объявите с highp</string>
-	<string name="said_frame_highp">frame считает запуски этого прохода, по %1$s в каждом кадре, и без highp может быть 16-битным и переполниться через %2$s с; объявите uniform highp int frame;</string>
+	<string name="said_frame_highp">frame считает запуски этого прохода, по %1$s в каждом кадре, и без highp может переполниться через %2$s с</string>
 	<string name="said_whole_backbuffer">Этот проход рисует целые числа, напишите: uniform highp usampler2D backbuffer;</string>
 	<string name="said_plain_backbuffer">Этот проход не рисует целые числа, напишите: uniform sampler2D backbuffer;</string>
 	<string name="said_output_location">%1$s стоит на location %2$s, а это устройство пишет не больше %3$s выходов за проход (location от 0 до %4$s)</string>
@@ -2185,7 +2185,7 @@
 	<string name="said_world_follows_screen">world= нужен размер, одинаковый на любом экране, например size=768x1408</string>
 	<string name="said_world_small">world=%1$s меньше этого прохода, размер которого %2$s</string>
 	<string name="said_world_large">world=%1$s слишком велик, сторона не больше %2$s пикселей</string>
-	<string name="said_world_highp">Мир этого шейдера длиной %2$s пикселей, а %1$s без highp может быть 16-битным и кончаться на 32767; объявите uniform highp ivec2 %1$s;</string>
+	<string name="said_world_highp">Мир этого шейдера длиной %2$s пикселей, а %1$s без highp может кончаться на 32767</string>
 	<string name="said_world_twice">%1$s уже задаёт world= в строке %2$s, а у шейдера один мир</string>
 	<string name="said_world_unread">%1$s задаёт world=, но этот файл никто не читает, поэтому он не рисуется, и этот проход не входит в его мир: добавьте его как input в проход, который рисуется</string>
 	<string name="said_world_step">Окно сдвигалось бы сразу на %1$s пикс., чтобы этот проход сдвигался на целые, а предел 32: напишите масштаб вроде 0.5, 0.25 или 0.125</string>

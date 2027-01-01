@@ -30,7 +30,7 @@ import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 
 // The row under a line has three lines: the warning that a whole number may
-// be cut is read in all of them, with its longest name.
+// be cut is read in all of them.
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35,
 		qualifiers = "w360dp-h800dp-xxhdpi")
@@ -39,8 +39,14 @@ public class HighpRowFitsTest {
 	@Rule
 	public final Screens screens = new Screens();
 
+	private static final Said[] WARNINGS = {
+			Said.of(Said.Kind.LONG_HIGHP, "soundPosition"),
+			Said.of(Said.Kind.FRAME_HIGHP, 32, 17),
+			Said.of(Said.Kind.WORLD_HIGHP, "windowOrigin", 65536),
+	};
+
 	@Test
-	public void theWarningFitsInEveryLanguage() {
+	public void theWarningsFitInEveryLanguage() {
 		for (String language : new String[]{"en", "de", "ru", "uk",
 				"zh-rCN", "zh-rTW"}) {
 			RuntimeEnvironment.setQualifiers("+" + language);
@@ -60,20 +66,21 @@ public class HighpRowFitsTest {
 					View.MeasureSpec.makeMeasureSpec(2400,
 							View.MeasureSpec.EXACTLY));
 			content.layout(0, 0, 1080, 2400);
-			marks.set(document.revision(), List.of(new ProjectDiagnostic(
-					ProjectDiagnostic.Severity.WARNING,
-					Said.of(Said.Kind.LONG_HIGHP, "soundPosition"), null, 4)));
-			marks.open(3);
-			view.marksChanged();
+			for (Said said : WARNINGS) {
+				marks.set(document.revision(), List.of(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.WARNING, said, null, 4)));
+				marks.open(3);
+				view.marksChanged();
 
-			Object row = ReflectionHelpers.getField(view, "row");
-			int width = ReflectionHelpers.callInstanceMethod(row, "width");
-			String[] lines = MessageRow.lines(List.of(SaidWords.of(activity,
-							Said.of(Said.Kind.LONG_HIGHP, "soundPosition"))),
-					width, ReflectionHelpers.getField(view, "rowStyle"), 99);
-			assertTrue(language + " at " + width + ": " +
-							String.join(" | ", lines),
-					width > 0 && lines.length <= MessageRow.MAX_LINES);
+				Object row = ReflectionHelpers.getField(view, "row");
+				int width = ReflectionHelpers.callInstanceMethod(row, "width");
+				String[] lines = MessageRow.lines(
+						List.of(SaidWords.of(activity, said)), width,
+						ReflectionHelpers.getField(view, "rowStyle"), 99);
+				assertTrue(language + " at " + width + ": " +
+								String.join(" | ", lines),
+						width > 0 && lines.length <= MessageRow.MAX_LINES);
+			}
 		}
 	}
 }
