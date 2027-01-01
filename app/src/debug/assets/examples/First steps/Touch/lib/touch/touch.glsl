@@ -38,6 +38,7 @@ Finger finger(int i) {
 		touchCount(i, 10), touchCount(i, 11), touchCount(i, 12));
 }
 
+#define TOUCH_LIFTS // what follows is there, since version 4
 // A finger that lifted, kept until the next with its number lifts.
 struct Lift {
 	highp vec2 from, at; // where it came down and where it lifted, as in Finger

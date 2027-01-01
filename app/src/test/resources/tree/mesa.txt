@@ -25,9 +25,9 @@ case examples/First_steps/Shapes/main.frag#0 bd302f720edc92aa a35250f56106d0a4 a
 rename agrees
 case examples/First_steps/Texture/main.frag#0 7cd37761018e21e5 4cd4163694417c92 agrees
 rename agrees
-case examples/First_steps/Touch/main.frag#0 dbdf865129cca962 0c9b1760ced6143a agrees
+case examples/First_steps/Touch/main.frag#0 df1c3925f2318849 23ba4428a8baa482 agrees
 rename agrees
-case examples/First_steps/Touch/main.frag#1 16853dd172620124 822c40cffcd18535 agrees
+case examples/First_steps/Touch/main.frag#1 851740586230ad45 101507a3b516ebb6 agrees
 rename agrees
 case examples/Patterns/Blobs/main.frag#0 aae89c5a35d72182 e4b3e164339ebf2e agrees
 rename agrees

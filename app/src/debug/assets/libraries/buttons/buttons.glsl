@@ -2,14 +2,13 @@
 // finger began on one, so that only the others paint or steer.
 //
 //   Button ok = roundButton(buttonPlace(vec2(1.0, 0.0), vec2(0.15),
-//       pictureResolution, coveredEdges), 0.09, pictureResolution);
+//       pictureResolution, coveredEdges / resolution.xyxy), 0.09, pictureResolution);
 //   if (buttonTapped(ok)) { ... }
 //   if (finger(0).down && !buttonBegan(ok, finger(0))) { ... } // paints
 //
 // Places count from the lower left, 1 is the picture's shorter side: a pixel
-// is at gl_FragCoord.xy / min(resolution.x, resolution.y). In a pass of
-// another size than the picture's, coveredEdges has that pass's pixels: give
-// coveredEdges * (pictureResolution / resolution).xyxy.
+// is at gl_FragCoord.xy / min(resolution.x, resolution.y). The lines
+// above say the same in a pass of any size.
 //
 // A tap came down on the button and was lifted on it, however long it took;
 // it is told in one frame. So ask in a small pass that remembers what was
@@ -27,6 +26,9 @@
 #ifndef LIB_BUTTONS_GLSL
 #define LIB_BUTTONS_GLSL
 #include <touch/touch.glsl>
+#ifndef TOUCH_LIFTS
+#error The library buttons needs version 4 of the library touch. Open the folder lib/touch and choose Look for an update.
+#endif
 
 struct Button {
 	highp vec2 at, reach; // its middle, and how far it goes from there
@@ -39,11 +41,11 @@ struct Button {
 /// @param inwards how far from there into the picture, from the middle to
 ///   the right and up
 /// @param pixels pictureResolution
-/// @param covered coveredEdges, in pixels of the picture
+/// @param covered coveredEdges / resolution.xyxy, in shares of the picture
 highp vec2 buttonPlace(vec2 corner, vec2 inwards, highp vec2 pixels, highp vec4 covered) {
 	highp float side = min(pixels.x, pixels.y);
-	highp vec2 low = min(covered.xy, pixels) / side;
-	highp vec2 high = max((pixels - covered.zw) / side, low);
+	highp vec2 low = min(covered.xy, 1.0) * pixels / side;
+	highp vec2 high = max((1.0 - covered.zw) * pixels / side, low);
 	return clamp(mix(low, high, corner) + inwards * (1.0 - 2.0 * step(0.51, corner)), low, high);
 }
 
@@ -105,14 +107,15 @@ bool buttonTapped(Button b, highp int before) {
 	highp int all = lifts(), fresh = int(mod(float(all - before), 256.0) + 0.5);
 	for (int i = 0; i < 10; ++i) {
 		Lift l = lastLift(i);
-		if (l.order > all - fresh && buttonLifted(b, l)) { return true; }
+		if (l.order > 0 && l.order > all - fresh && buttonLifted(b, l)) { return true; }
 	}
 	return false;
 }
 
 /// The button as a slider along its longer side: where a finger that began on
 /// it is, or `was` without one. 0 and 1 are where its rounded ends begin, so
-/// that a knob there is under the finger.
+/// that a knob there is under the finger. Ask in a pass drawn in each frame: one
+/// with fps= misses a finger that came and went between two of its draws.
 highp float buttonSlid(Button b, highp float was) {
 	bool lies = b.reach.x > b.reach.y;
 	highp float way = max((lies ? b.reach.x : b.reach.y) - b.corner, 1.0e-3);

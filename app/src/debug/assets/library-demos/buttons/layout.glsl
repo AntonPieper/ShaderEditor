@@ -6,9 +6,8 @@ uniform vec2 pictureResolution;
 uniform vec4 coveredEdges;
 
 vec2 place(float x) {
-	// A pass has the edges in its own pixels.
 	return buttonPlace(vec2(x, 0.0), vec2(x == 0.5 ? 0.0 : 0.15, 0.15), pictureResolution,
-		coveredEdges * (pictureResolution / resolution).xyxy);
+		coveredEdges / resolution.xyxy);
 }
 Button inkButton() { return roundButton(place(0.0), 0.09, pictureResolution); }
 Button widthSlider() { return boxButton(place(0.5), vec2(0.21, 0.07), 0.07, pictureResolution); }
