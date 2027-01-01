@@ -44,6 +44,12 @@
 
 	<!-- PreferencesFragment -->
 	<string name="wallpaper">Wallpaper</string>
+	<string name="ran_now">As wallpaper</string>
+	<string name="ran_before">Last time as wallpaper</string>
+	<string name="ran_at_most">%1$s (at most\u00a0%2$d)</string>
+	<string name="ran_in_sight">%s in sight</string>
+	<string name="ran_hours">%d\u00a0h</string>
+	<string name="ran_minutes">%d\u00a0min</string>
 	<string name="save_battery">Save battery</string>
 	<string name="save_battery_summary">Draw only a third of the frames on low battery or in Battery Saver</string>
 	<string name="screensaver">Screensaver</string>

@@ -42,6 +42,15 @@ When **Save battery** is enabled, a wallpaper that moves is drawn a third as oft
 otherwise on low battery or in Battery Saver: 20 times a second instead of 60, 5 instead
 of 15, but never held below 5. One drawn only on change goes on as ever.
 
+## What do the two lines under **Update wallpaper** say?
+
+Open a shader that is or was your wallpaper and pull up its sheet: "58 fps · GPU 26%
+· 1 h 42 min in sight". They come after a minute in sight, and where your shaders are
+files. Android tells no app how much battery a shader costs, so they do not either.
+The GPU's share is the nearest to it: 9% against 71% says that one shader works the
+phone much harder, 20% against 25% says nothing, and two phones cannot be compared.
+What is not known, as on a phone that does not time its GPU, is left out.
+
 ## What if errors are not highlighted?
 
 Unfortunately error information is disabled on some devices and GPU drivers.

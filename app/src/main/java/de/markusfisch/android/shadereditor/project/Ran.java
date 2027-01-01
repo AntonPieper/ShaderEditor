@@ -42,6 +42,26 @@ public record Ran(ProjectPath origin, String name, long at, long[] counts) {
 				: Math.min(1, (float) counts[GPU] / counts[TIMED]);
 	}
 
+	/**
+	 * Whether nobody could tell by these numbers which of two it is: a GPU
+	 * clocks down when it has little to do, so a few hundredths say nothing.
+	 */
+	public boolean isLike(Ran other) {
+		return counts[LIMIT] == other.counts[LIMIT] &&
+				perSecond() < 0 == other.perSecond() < 0 &&
+				Math.abs(perSecond() - other.perSecond()) < 5 &&
+				Math.abs(gpuShare() - other.gpuShare()) < .1f;
+	}
+
+	/** Both together, of two that are alike. */
+	public Ran plus(Ran other) {
+		long[] sum = counts.clone();
+		for (int i = 0; i < COUNTS; ++i) {
+			sum[i] += i != LIMIT ? other.counts[i] : 0;
+		}
+		return new Ran(origin, name, Math.max(at, other.at), sum);
+	}
+
 	// For the log.
 	@Override
 	public String toString() {

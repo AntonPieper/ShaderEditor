@@ -116,8 +116,13 @@ final class WallpaperSnapshotLoader {
 				Log.d(TAG, "ran " + new Ran(of.origin(),
 						of.entry().toString(), 0, counts));
 			}
-			LOADER.execute(() -> host.snapshots(context.getFilesDir())
-					.saveRuntime(of, nanos, counts));
+			LOADER.execute(() -> {
+				host.snapshots(context.getFilesDir())
+						.saveRuntime(of, nanos, counts);
+				if (counts != null) {
+					mainHandler.post(() -> LiveWallpaper.RAN.setValue(of));
+				}
+			});
 		}
 	}
 

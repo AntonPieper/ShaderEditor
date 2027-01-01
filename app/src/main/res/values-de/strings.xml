@@ -43,6 +43,12 @@
 
 	<!-- PreferencesFragment -->
 	<string name="wallpaper">Hintergrundbild</string>
+	<string name="ran_now">Als Hintergrundbild</string>
+	<string name="ran_before">Zuletzt als Hintergrundbild</string>
+	<string name="ran_at_most">%1$s (höchstens\u00a0%2$d)</string>
+	<string name="ran_in_sight">%s zu sehen</string>
+	<string name="ran_hours">%d\u00a0Std.</string>
+	<string name="ran_minutes">%d\u00a0Min.</string>
 	<string name="save_battery">Akku sparen</string>
 	<string name="save_battery_summary">Bei niedrigem Akku oder im Energiesparmodus nur ein Drittel der Bilder zeichnen</string>
 	<string name="screensaver">Bildschirmschoner</string>
