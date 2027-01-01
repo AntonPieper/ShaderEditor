@@ -11,6 +11,7 @@ jgit = "5.13.5.202508271544-r"
 # JSch as its maintained line has it; the one JGit names is of 2018.
 jsch = "2.28.9"
 leakcanary = "2.14"
+lifecycle = "2.10.0"
 preference = "1.2.1"
 robolectric = "4.16.1"
 openglApi = "gl1.1-android-2.1_r1"
@@ -28,6 +29,7 @@ androidx-camera-core = { module = "androidx.camera:camera-core", version.ref = "
 androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
 androidx-core = { module = "androidx.core:core", version.ref = "core" }
 androidx-concurrent-futures = { module = "androidx.concurrent:concurrent-futures", version.ref = "concurrentFutures" }
+androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
 androidx-preference = { module = "androidx.preference:preference", version.ref = "preference" }
 jgit = { module = "org.eclipse.jgit:org.eclipse.jgit", version.ref = "jgit" }
 jgit-ssh = { module = "org.eclipse.jgit:org.eclipse.jgit.ssh.jsch", version.ref = "jgit" }

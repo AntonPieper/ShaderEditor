@@ -1157,6 +1157,11 @@ public final class ShaderEngine {
 		}
 		// Time and frame number start again with the histories.
 		if (renderSizeChanged) {
+			if (build != null) {
+				// What stands is of the size before.
+				build.getBack(true, null);
+				build = endLost() ? null : build;
+			}
 			dropPreview();
 			if (!goesOnOverResize) {
 				// A lifted finger is not where it was.
@@ -1234,6 +1239,9 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void drawFrame() {
+		if (showsLast()) {
+			return;
+		}
 		long now = host.nanoTime();
 		drawNextFrame();
 		if (endLost()) {
@@ -1929,6 +1937,40 @@ public final class ShaderEngine {
 		inputs.release();
 	}
 
+	/**
+	 * GL thread, with its context, for a host that stays out of sight: what
+	 * draws frees the images and targets that can be made again. Programs,
+	 * pasts, clocks and the last picture stay. See showsLast().
+	 */
+	public void letGo() {
+		var build = shaders.current();
+		if (hidden && build != null) {
+			build.letGo(build.shown(shown));
+			settled = 0;
+		}
+	}
+
+	// GL thread, instead of a frame, while what letGo() freed is on its way:
+	// the last picture. It is still hidden, so the clocks and sources rest;
+	// a newer shader is built meanwhile.
+	private boolean showsLast() {
+		var build = shaders.current();
+		if (build == null || build.getBack(false, this::requestRender)) {
+			return false;
+		}
+		buildNewest();
+		if (build != shaders.current()) {
+			return false;
+		}
+		int width = inputs.getSurfaceWidth();
+		int height = inputs.getSurfaceHeight();
+		build.present(renderPipeline, width, height, build.shown(shown));
+		build.showLook(width, height, lookView);
+		// Only its images are missing: the host is not to call that a build.
+		settle();
+		return true;
+	}
+
 	// GL thread, before the first frame after onHidden(). The host may have
 	// dropped what it was told last, so it is told again.
 	private void comeBack() {
@@ -2175,6 +2217,10 @@ public final class ShaderEngine {
 		var build = drawing(picture);
 		read.accept(build != null ? build.exactValues(pass)
 				: PassValues.notRead(Said.Kind.VALUES_NOT_READ));
+		if (hidden) {
+			// Where the last picture stood, its images are back now.
+			requestRender();
+		}
 	}
 
 	// A picture that goes on from the one before, such as a simulation's,
@@ -2338,7 +2384,8 @@ public final class ShaderEngine {
 		}
 		boolean samePicture = shaders.nextIsSamePicture();
 		// Its targets go with it: what it showed stays for the next one.
-		if (paused && drawing != null && !drawing.needsFrame()) {
+		if (paused && drawing != null && drawing.hasTargets() &&
+				!drawing.needsFrame()) {
 			releaseStanding();
 			standing = drawing.keepOutput();
 			standingOfAnother = !samePicture;

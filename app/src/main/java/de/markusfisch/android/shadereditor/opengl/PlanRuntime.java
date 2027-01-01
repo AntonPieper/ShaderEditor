@@ -10,6 +10,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.KeptStore;
@@ -40,6 +42,10 @@ import de.markusfisch.android.shadereditor.project.Said;
 // it owns its GL objects, its targets among them, and is built again
 // from the plan in a new context.
 final class PlanRuntime implements ShaderSwap.Build {
+	// A thread for each build. A test may hold it back.
+	static Executor decoder = run ->
+			new Thread(run, "PlanImageDecoder").start();
+
 	private final float quality;
 	@NonNull
 	private final List<Tuning> tunings;
@@ -208,6 +214,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private final boolean direct;
 	// Whether the frame drawn last is only on the screen. See keepPicture().
 	private boolean onScreen;
+	// Whether letGo() took what getBack() makes again.
+	private boolean gone;
+	// Whether their images are on their way.
+	private boolean decoding;
+	// What isExact() was before.
+	private boolean exact;
 	private boolean complete;
 	private boolean failed;
 	// What outlives the app of the outputs that say so, null where nothing
@@ -1048,6 +1060,38 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// Decodes its images off the GL thread from the bytes the preparation
 	// captured; until upload() took them, it is not complete.
 	void loadTextures(@Nullable Runnable onDecoded) {
+		decode(keep, onDecoded);
+	}
+
+	private void decode(@Nullable Keep keep, @Nullable Runnable onDecoded) {
+		var files = imageFiles();
+		int generation = decoded.begin();
+		if (files.isEmpty() && (keep == null || keep.isLoaded(toLoad))) {
+			decoded.deliver(generation, decodeImages(files));
+			return;
+		}
+		decoder.execute(() -> {
+			if (keep != null) {
+				keep.load(toLoad);
+			}
+			// A build that was released, with its view perhaps, asks for no
+			// frame.
+			if (decoded.deliver(generation,
+					decodeImages(files)) &&
+					onDecoded != null) {
+				onDecoded.run();
+			}
+		});
+	}
+
+	@NonNull
+	private static DecodedImages decodeImages(
+			@NonNull Map<ProjectPath, byte[]> files) {
+		return DecodedImages.decode(files, ProjectLimits.DEFAULT.imagePixels());
+	}
+
+	@NonNull
+	private Map<ProjectPath, byte[]> imageFiles() {
 		var paths = new LinkedHashSet<ProjectPath>();
 		for (var linked : passes) {
 			paths.addAll(linked.bindings.imagePaths());
@@ -1066,24 +1110,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				files.put(path, content.bytes());
 			}
 		}
-		int generation = decoded.begin();
-		int maxPixels = ProjectLimits.DEFAULT.imagePixels();
-		if (files.isEmpty() && (keep == null || keep.isLoaded(toLoad))) {
-			decoded.deliver(generation, DecodedImages.decode(files, maxPixels));
-			return;
-		}
-		new Thread(() -> {
-			if (keep != null) {
-				keep.load(toLoad);
-			}
-			// A build that was released, with its view perhaps, asks for no
-			// frame.
-			if (decoded.deliver(generation,
-					DecodedImages.decode(files, maxPixels)) &&
-					onDecoded != null) {
-				onDecoded.run();
-			}
-		}, "PlanImageDecoder").start();
+		return files;
 	}
 
 	// GL thread. Does nothing until the images are decoded; fails when one
@@ -1126,37 +1153,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		if (errors.isEmpty()) {
-			for (var key : keys) {
-				var image = images.images.get(key.image());
-				if (image == null) {
-					continue;
-				}
-				GlTexture texture;
-				String message;
-				if (key.cubemap()) {
-					var cubemap = device.createCubemap();
-					texture = cubemap;
-					message = uploadCubemap(cubemap, image);
-				} else {
-					var texture2D = device.createTexture2D();
-					texture = texture2D;
-					message = image.whole() > 0
-							? device.uploadWholeTexture2D(texture2D,
-							image.width(), image.height(), image.whole(),
-							image.data())
-							: device.uploadTexture2D(texture2D, image.width(),
-							image.height(), image.data());
-				}
-				textures.put(key, texture);
-				if (message == null && needsMipmaps(key)) {
-					message = device.generateMipmap(texture);
-				}
-				if (message != null) {
-					errors.add(locate(key.image(),
-							Said.of(Said.Kind.NAMED,
-							key.image().toString(), GlDevice.said(message))));
-				}
-			}
+			upload(images, keys, errors);
 		}
 		images.recycle();
 		if (camera != null && !camera.texture().isValid()) {
@@ -1211,6 +1208,133 @@ final class PlanRuntime implements ShaderSwap.Build {
 			return;
 		}
 		complete = true;
+	}
+
+	private void upload(@NonNull DecodedImages images,
+			@NonNull Collection<PlanBindings.Texture> keys,
+			@NonNull List<ProjectDiagnostic> errors) {
+		for (var key : keys) {
+			var image = images.images.get(key.image());
+			if (image == null) {
+				continue;
+			}
+			GlTexture texture;
+			String message;
+			if (key.cubemap()) {
+				var cubemap = device.createCubemap();
+				texture = cubemap;
+				message = uploadCubemap(cubemap, image);
+			} else {
+				var texture2D = device.createTexture2D();
+				texture = texture2D;
+				message = image.whole() > 0
+						? device.uploadWholeTexture2D(texture2D,
+						image.width(), image.height(), image.whole(),
+						image.data())
+						: device.uploadTexture2D(texture2D, image.width(),
+						image.height(), image.data());
+			}
+			textures.put(key, texture);
+			if (message == null && needsMipmaps(key)) {
+				message = device.generateMipmap(texture);
+			}
+			if (message != null) {
+				errors.add(locate(key.image(), Said.of(Said.Kind.NAMED,
+						key.image().toString(), GlDevice.said(message))));
+			}
+		}
+	}
+
+	// GL thread, out of sight: frees the images, and the targets of passes
+	// without a past, until getBack(). The picture of the running pass and
+	// of the one shown stay, for present() until then. Not where the frame
+	// drawn last could not be drawn again: before the first, or of a camera.
+	void letGo(int shown) {
+		if (gone) {
+			// Left again before it was back.
+			decoded.cancel();
+			decoding = false;
+			return;
+		}
+		if (lastFrame == null || needsFrame() || camera != null ||
+				!hasTargets()) {
+			return;
+		}
+		if (until[shown] != null) {
+			keepPictures();
+		} else {
+			keepPicture();
+		}
+		if (lost != null) {
+			return;
+		}
+		exact = isExact();
+		gone = true;
+		for (var texture : textures.values()) {
+			device.deleteTexture(texture);
+		}
+		for (int pass : schedule.frame) {
+			if (pass != shown && isMadeAgain(pass)) {
+				targets[pass].release();
+				targets[pass] = null;
+			}
+		}
+	}
+
+	// Whether redraw() gives pass, which is not the running one, the picture
+	// it has.
+	private boolean isMadeAgain(int pass) {
+		return pass != plan.output() && schedule.until(pass) != null &&
+				(rest == null || !rest.keeps(pass));
+	}
+
+	// GL thread, before a frame or, where it has to wait for that, before its
+	// targets change: all is as it was before letGo(). False while the images
+	// are decoded off this thread, after which onDecoded runs. Where there is
+	// no room for it, it is lost().
+	boolean getBack(boolean wait, @Nullable Runnable onDecoded) {
+		if (!gone) {
+			return true;
+		}
+		if (wait) {
+			decoded.cancel();
+		} else if (!decoding) {
+			decoding = true;
+			decode(null, onDecoded);
+			if (!textures.isEmpty()) {
+				return false;
+			}
+		}
+		var images = wait ? decodeImages(imageFiles()) : decoded.take();
+		if (images == null) {
+			return false;
+		}
+		gone = false;
+		decoding = false;
+		var errors = new ArrayList<ProjectDiagnostic>();
+		for (var problem : images.problems.entrySet()) {
+			errors.add(locate(problem.getKey(), problem.getValue()));
+		}
+		upload(images, textures.keySet(), errors);
+		images.recycle();
+		var turns = new TurnTextures();
+		var again = new boolean[targets.length];
+		for (int pass : schedule.frame) {
+			if (errors.isEmpty() && targets[pass] == null) {
+				targets[pass] = target(pass, turns, errors);
+				again[pass] = true;
+				if (rest != null) {
+					rest.lost(pass);
+				}
+			}
+		}
+		if (errors.isEmpty()) {
+			redraw(again);
+		} else {
+			releaseTargets();
+			lost = errors;
+		}
+		return true;
 	}
 
 	// What the tiles of pass that rest are copied with depends on this alone.
@@ -1504,17 +1628,23 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// took turns in the frame drawn last is drawn again, as keepPicture()
 	// does.
 	private void keepPictures() {
+		getBack(true, null);
 		keepPicture();
 		if (lastFrame != null && !needsFrame() && arrange(true)) {
-			redraw(true);
+			var turns = new boolean[targets.length];
+			for (int pass : schedule.frame) {
+				turns[pass] = until[pass] != null;
+			}
+			redraw(turns);
 		}
 	}
 
-	// Draws the passes that take turns, or the running one, as in the frame
-	// drawn last, between the same swaps: one that was held changed only
-	// when it was its turn (drawTurns), so who came before it read its
-	// newest picture.
-	private void redraw(boolean turns) {
+	// Draws these passes as in the frame drawn last, between the same swaps:
+	// one that was held changed only when it was its turn (drawTurns), so
+	// who came before it read its newest picture.
+	private void redraw(@NonNull boolean[] passes) {
+		// A list has the rows it had then, as what is new was told.
+		drawnAgain = true;
 		for (int pass : schedule.frame) {
 			if (!held[pass] && targets[pass] != null) {
 				targets[pass].swap();
@@ -1523,7 +1653,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (int pass : schedule.frame) {
 			if (held[pass]) {
 				targets[pass].swap();
-			} else if (turns ? until[pass] != null : pass == plan.output()) {
+			}
+			if (passes[pass]) {
 				drawPass(pass, 0, Objects.requireNonNull(lastBuiltins),
 						Objects.requireNonNull(lastFrame));
 			}
@@ -1768,7 +1899,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			return;
 		}
 		onScreen = false;
-		redraw(false);
+		var running = new boolean[targets.length];
+		running[plan.output()] = true;
+		redraw(running);
 		// As present() samples it: a thumbnail shrinks it so.
 		device.applySampling(targets[plan.output()].completed(0),
 				presentSampling);
@@ -2239,12 +2372,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int surfaceWidth,
 			int surfaceHeight,
 			int shown) {
-		if (until[shown] != null) {
+		if (gone) {
+			shown = targets[shown] != null ? shown : plan.output();
+		} else if (until[shown] != null) {
 			keepPictures();
 		} else {
 			keepPicture();
 		}
-		owes = drawn && !handOn(true);
+		owes = !gone && drawn && !handOn(true);
 		var picture = last(plan.output());
 		if (picture == null) {
 			return;
@@ -2301,6 +2436,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	// Whether a pass holds more than the 8 bits of a picture.
 	boolean isExact() {
+		if (gone) {
+			return exact;
+		}
 		for (int i = 0; i < targets.length; ++i) {
 			for (var format : schedule.draws(i) && targets[i] != null
 					? targets[i].formats() : List.<HostDirective.Format>of()) {

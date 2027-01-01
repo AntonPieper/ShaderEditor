@@ -292,6 +292,63 @@ public class TurnTexturesTest {
 		assertTrue(saved + " saved of " + made, saved > 200);
 	}
 
+	// Out of sight one of two alike lets go of what it can make again: back,
+	// every pass has the picture it had, whatever is drawn next.
+	@Test
+	public void everyPictureIsTheSameAfterItWasLetGo() {
+		var random = new Random(5);
+		int made = 0;
+		int freed = 0;
+		for (int i = 0; i < 1500; ++i) {
+			boolean es3 = random.nextInt(4) > 0;
+			var files = graph(random, es3);
+			var preparation = prepare(files);
+			if (preparation.plan() == null) {
+				continue;
+			}
+			++made;
+			var said = String.join("\n", files);
+			var stays = new Pictures(engine(preparation, es3, new Device()));
+			var goes = new Pictures(engine(preparation, es3, new Device()));
+			var device = (Device) goes.engine.device;
+			stays.engine.resize(8, 8);
+			goes.engine.resize(8, 8);
+			for (int f = 0; f < 6; ++f) {
+				boolean again = f > 0 && random.nextInt(4) == 0;
+				boolean watched = random.nextInt(3) == 0;
+				for (var one : List.of(stays, goes)) {
+					var engine = one.engine;
+					engine.frame.time = f;
+					engine.frame.timeDelta = 1f / 60f;
+					engine.frame.frame -= again ? 1 : 0;
+					engine.runtime.draw(engine.pipeline, engine.builtins(),
+							engine.frame, engine.runtime.shown(null), again
+									? Playback.Draw.AGAIN
+									: Playback.Draw.FRAME, watched);
+					one.follow();
+					long held = device.held();
+					if (one == goes) {
+						engine.runtime.letGo(engine.runtime.shown(null));
+						freed += device.held() < held ? 1 : 0;
+						assertTrue(engine.runtime.getBack(true, null));
+						assertEquals(said, held, device.held());
+						one.follow();
+					}
+					++engine.frame.frame;
+				}
+				assertEquals(said, stays.main, goes.main);
+				if (random.nextInt(2) == 0) {
+					assertEquals(said, stays.looked(), goes.looked());
+				}
+			}
+			goes.engine.runtime.letGo(goes.engine.runtime.shown(null));
+			goes.engine.runtime.release();
+			assertEquals(said, 0, device.held());
+		}
+		assertTrue(made + " made", made > 1000);
+		assertTrue(freed + " freed of " + made, freed > made);
+	}
+
 	// The tick of a world of 768x1408 cells: name, outputs, what it reads
 	// of this frame and of the one before, and whether its runs take turns.
 	private static final String[] TICK = {
