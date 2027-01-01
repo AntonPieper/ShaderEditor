@@ -38,8 +38,8 @@ public final class BundledVersions {
 					MIT + "6b8bbc395053bfa5 2d77756e19f6c9ef " +
 					"d6c6335da1014db9"}),
 			Map.entry("look", new String[]{
-					MIT + "5ffcafcc4838fda9 f5770e6608006280 " +
-					"8206dc4aaebe6117 d95e5f1692885a44"}),
+					MIT + "e3b882a1f7afe949 64c2bf61abcfdf0a " +
+					"e7383a86ed310f98 cd0b1cd81e613874"}),
 			Map.entry("march", new String[]{
 					MIT + "51595a4ae684ade0"}),
 			Map.entry("noise", new String[]{
