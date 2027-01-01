@@ -19,6 +19,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.SurfaceTexture;
 import android.opengl.GLSurfaceView;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -216,12 +217,40 @@ public class LockScreenWallpaperTest {
 		assertEquals(24, limit(home()));
 		assertEquals(12, limit(lock()));
 		ShaderEditorApp.preferences.setBatterySaver(true);
-		BatteryLevelReceiver.updateRenderMode();
-		for (var view : new ShaderView[]{home(), lock()}) {
-			assertEquals(GLSurfaceView.RENDERMODE_WHEN_DIRTY,
-					ReflectionHelpers.<Integer>getField(view,
-							"requestedRenderMode").intValue());
-		}
+		BatteryLevelReceiver.updateFrameRate();
+		assertEquals(20, limit(home()));
+		assertEquals(12, limit(lock()));
+	}
+
+	// Told by Android while it is in sight; nothing is built for it.
+	@Test
+	public void onALowBatteryItSlowsDownUntilItCharges()
+			throws IOException {
+		install(projects.wallpaper(), AT_HOME, 0);
+		wallpaper();
+		var engine = drawing(home(), homeGpu);
+		wallpaper.onVisibilityChanged(true);
+		engine.drawFrame();
+		int programs = homeGpu.programs.size();
+		assertEquals(0, limit(home()));
+		battery(true, BatteryManager.BATTERY_STATUS_DISCHARGING);
+		assertEquals(20, limit(home()));
+		assertTrue(runs(home()));
+		battery(true, BatteryManager.BATTERY_STATUS_CHARGING);
+		assertEquals(0, limit(home()));
+		battery(true, BatteryManager.BATTERY_STATUS_DISCHARGING);
+		assertEquals(20, limit(home()));
+		battery(false, BatteryManager.BATTERY_STATUS_DISCHARGING);
+		assertEquals(0, limit(home()));
+		engine.drawFrame();
+		assertEquals(programs, homeGpu.programs.size());
+	}
+
+	private void battery(boolean low, int status) {
+		new BatteryLevelReceiver().onReceive(app,
+				new Intent(Intent.ACTION_BATTERY_CHANGED)
+						.putExtra(BatteryManager.EXTRA_BATTERY_LOW, low)
+						.putExtra(BatteryManager.EXTRA_STATUS, status));
 	}
 
 	// Woken by a finger: the keyguard still says locked as the screen
@@ -708,10 +737,10 @@ public class LockScreenWallpaperTest {
 		settled(home());
 		assertFalse(warms(lock()));
 		ShaderEditorApp.preferences.setBatterySaver(false);
-		BatteryLevelReceiver.updateRenderMode();
+		BatteryLevelReceiver.updateFrameRate();
 		assertTrue(warms(lock()));
 		ShaderEditorApp.preferences.setBatterySaver(true);
-		BatteryLevelReceiver.updateRenderMode();
+		BatteryLevelReceiver.updateFrameRate();
 		assertFalse(warms(lock()));
 	}
 
@@ -905,7 +934,7 @@ public class LockScreenWallpaperTest {
 		secure(true);
 		for (boolean saves : new boolean[]{false, true}) {
 			ShaderEditorApp.preferences.setBatterySaver(saves);
-			BatteryLevelReceiver.updateRenderMode();
+			BatteryLevelReceiver.updateFrameRate();
 			oneForBoth(BY_LOCK);
 			assertEquals(0f, last("screenLocked"), 0);
 			float time = last("time");

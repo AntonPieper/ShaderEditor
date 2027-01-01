@@ -44,7 +44,7 @@
 	<!-- PreferencesFragment -->
 	<string name="wallpaper">Hintergrundbild</string>
 	<string name="save_battery">Akku sparen</string>
-	<string name="save_battery_summary">Bei niedrigem Akku oder im Energiesparmodus anhalten</string>
+	<string name="save_battery_summary">Weniger Bilder je Sekunde bei niedrigem Akku oder im Energiesparmodus</string>
 	<string name="screensaver">Bildschirmschoner</string>
 	<string name="same_as_wallpaper">Immer wie das Hintergrundbild</string>
 	<string name="same_as_wallpaper_named">Wie das Hintergrundbild: %s</string>

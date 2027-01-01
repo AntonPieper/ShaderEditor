@@ -140,7 +140,8 @@ public class ShaderView extends GLSurfaceView {
 	// and what the file that runs says.
 	private int frameRateLimit;
 	private int fileLimit;
-	// What the host allows at most, 0 for any.
+	// What the host allows at most of a picture that moves, 0 for any. One
+	// that rests costs next to nothing, and follows a swipe as ever.
 	private int mostFrames;
 	// Whether frames come only when one is due (ShaderEngine.Pacer).
 	private boolean rests;
@@ -409,7 +410,7 @@ public class ShaderView extends GLSurfaceView {
 		engine.setSoundTap(null);
 		queueEvent(() -> {
 			engine.setFrameTaker(null);
-			long now = System.nanoTime();
+			long now = now();
 			if (film.wantsLast(now)) {
 				engine.drawFrame();
 			}
@@ -535,7 +536,10 @@ public class ShaderView extends GLSurfaceView {
 		setPace(Math.max(0, limit), fileLimit, rests);
 	}
 
-	/** Never draw more frames a second than most, whatever is chosen. */
+	/**
+	 * Never draw more frames a second than most, whatever is chosen, while
+	 * the picture moves.
+	 */
 	public void setMostFrames(int most) {
 		int before = limit();
 		mostFrames = most;
@@ -556,7 +560,7 @@ public class ShaderView extends GLSurfaceView {
 			engine.paceChanged(limit());
 			// Paced again from now: the frame that waits may be far away.
 			stopPacing();
-			due = System.nanoTime();
+			due = now();
 			// The frame that waited may have been for a change.
 			drawOnChange();
 		}
@@ -580,7 +584,7 @@ public class ShaderView extends GLSurfaceView {
 
 	// Main thread. One that is not over waits in place of the one before.
 	private void drawAt(long at) {
-		long wait = at - System.nanoTime();
+		long wait = at - now();
 		if (wait <= 0) {
 			drawOnChange();
 			return;
@@ -590,6 +594,11 @@ public class ShaderView extends GLSurfaceView {
 			// Not before: the second must have turned.
 			main.postDelayed(frameDue, (wait + 999999L) / 1000000L);
 		}
+	}
+
+	// The clock of the display's frames.
+	long now() {
+		return System.nanoTime();
 	}
 
 	private boolean isPlaying() {
@@ -606,7 +615,7 @@ public class ShaderView extends GLSurfaceView {
 
 	private int limit() {
 		int limit = limit(frameRateLimit, fileLimit);
-		return mostFrames > 0 && (limit == 0 || limit > mostFrames)
+		return mostFrames > 0 && !rests && (limit == 0 || limit > mostFrames)
 				? mostFrames
 				: limit;
 	}
@@ -974,7 +983,7 @@ public class ShaderView extends GLSurfaceView {
 		} else if (!pacing) {
 			pacing = true;
 			requestRender();
-			long now = System.nanoTime();
+			long now = now();
 			due = Pace.next(now, now, limit);
 			schedulePace();
 		}
@@ -1009,7 +1018,7 @@ public class ShaderView extends GLSurfaceView {
 	// a 60 Hz frame, early, as display frames do not come exactly evenly.
 	private void schedulePace() {
 		Choreographer.getInstance().postFrameCallbackDelayed(pace, Math.max(0,
-				(due - 4000000L - System.nanoTime()) / 1000000L));
+				(due - 4000000L - now()) / 1000000L));
 	}
 
 	public void setFit(@Nullable Fit fit) {

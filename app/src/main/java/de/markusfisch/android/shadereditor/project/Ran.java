@@ -13,7 +13,7 @@ import java.util.Locale;
  * where that is still plausible.
  */
 public record Ran(ProjectPath origin, String name, long at, long[] counts) {
-	// Nanoseconds in sight, without what "Save battery" stopped.
+	// Nanoseconds in sight, without what "Save battery" slowed down.
 	public static final int SEEN = 0;
 	public static final int PICTURES = 1;
 	// From picture to picture while the shader moved, not while it was drawn

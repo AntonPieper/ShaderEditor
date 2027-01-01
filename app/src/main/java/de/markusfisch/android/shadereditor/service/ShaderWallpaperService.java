@@ -42,7 +42,7 @@ import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
-import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
+import de.markusfisch.android.shadereditor.receiver.LowPower;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 public class ShaderWallpaperService extends WallpaperService {
@@ -104,9 +104,10 @@ public class ShaderWallpaperService extends WallpaperService {
 				.getName().equals(info.getServiceName());
 	}
 
-	public static void setRenderMode(int renderMode) {
+	/** Main thread, when it may have begun or ended to save power. */
+	public static void updateFrameRate() {
 		for (ShaderWallpaperEngine engine : engines) {
-			engine.setRenderMode(renderMode);
+			engine.updateFrameRate();
 		}
 	}
 
@@ -378,9 +379,9 @@ public class ShaderWallpaperService extends WallpaperService {
 			setTouchEventsEnabled(true);
 		}
 
-		private void setRenderMode(int renderMode) {
-			each(view -> view.setRenderMode(renderMode));
-			if (renderMode == ShaderView.RENDERMODE_WHEN_DIRTY) {
+		private void updateFrameRate() {
+			each(ShaderWallpaperView::updateFrameRate);
+			if (ShaderEditorApp.preferences.isLowPowerMode()) {
 				each(ShaderView::endWarmUp);
 			}
 			lock.warmUp();
@@ -524,8 +525,7 @@ public class ShaderWallpaperService extends WallpaperService {
 			// save power, nor where this engine never changes.
 			void warmUp() {
 				if (view == null || !visible || front.getEngine().isCold() ||
-						BatteryLevelReceiver.renderMode() ==
-								ShaderView.RENDERMODE_WHEN_DIRTY) {
+						ShaderEditorApp.preferences.isLowPowerMode()) {
 					return;
 				}
 				int screens = screens();
@@ -619,8 +619,14 @@ public class ShaderWallpaperService extends WallpaperService {
 			private String shownDiagnostics = "";
 
 			public ShaderWallpaperView() {
-				super(new WallpaperContext(),
-						BatteryLevelReceiver.renderMode());
+				super(new WallpaperContext());
+				updateFrameRate();
+			}
+
+			void updateFrameRate() {
+				boolean saves = ShaderEditorApp.preferences.isLowPowerMode();
+				setMostFrames(LowPower.mostFrames(saves, 0));
+				getEngine().setSaves(saves);
 			}
 
 			// Main thread, once. Draws after onResume() only.

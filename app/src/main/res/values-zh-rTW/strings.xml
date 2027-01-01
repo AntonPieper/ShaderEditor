@@ -42,7 +42,7 @@
 
 	<string name="wallpaper">桌布</string>
 	<string name="save_battery">省電模式</string>
-	<string name="save_battery_summary">電量低或開啟省電模式時停止渲染</string>
+	<string name="save_battery_summary">電量低或開啟省電模式時降低影格率</string>
 	<string name="screensaver">螢幕保護程式</string>
 	<string name="same_as_wallpaper">一律與桌布相同</string>
 	<string name="same_as_wallpaper_named">與桌布相同：%s</string>

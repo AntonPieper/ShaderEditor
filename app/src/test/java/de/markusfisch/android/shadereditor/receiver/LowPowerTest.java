@@ -7,7 +7,7 @@ import org.junit.Test;
 public class LowPowerTest {
 	@Test
 	public void table() {
-		// setting, batteryLow, charger, batterySaver -> stands still
+		// setting, batteryLow, charger, batterySaver -> saves
 		Object[][] rows = {
 				{false, false, false, false, false},
 				{false, true, false, false, false},

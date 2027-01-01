@@ -37,6 +37,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.WallpaperControlsActivityTest;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryLooks;
@@ -51,6 +52,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Ran;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -546,7 +548,7 @@ public class WallpaperRuntimeTest {
 	}
 
 	@Test
-	public void whatSaveBatteryStoppedCountsNeitherWay()
+	public void whatSaveBatterySlowsDownCountsNeitherWay()
 			throws IOException {
 		for (String text : new String[]{TEXT, STILL}) {
 			boolean moves = text.equals(TEXT);
@@ -554,13 +556,10 @@ public class WallpaperRuntimeTest {
 			var wallpaper = new Wallpaper();
 			wallpaper.show();
 			draw(wallpaper.home(), 121, 60);
-			ShaderWallpaperService.setRenderMode(
-					ShaderView.RENDERMODE_WHEN_DIRTY);
-			// As it is asked for one.
-			draw(wallpaper.home(), 2, 60);
+			saves(true);
+			draw(wallpaper.home(), moves ? 200 : 2, 20);
 			now += 3600 * SECOND;
-			ShaderWallpaperService.setRenderMode(
-					ShaderView.RENDERMODE_CONTINUOUSLY);
+			saves(false);
 			draw(wallpaper.home(), 121, 60);
 			wallpaper.hide();
 			wallpaper.end();
@@ -569,12 +568,17 @@ public class WallpaperRuntimeTest {
 					// What rests is drawn as ever, so its hour counts.
 					assertEquals(ran.toString(), moves ? 4 : 3604,
 							ran.counts()[Ran.SEEN] / 1e9, .1);
-					// One picture more, in the moment it is stopped.
+					// One picture more, in the moment it begins to save.
 					assertEquals(ran.toString(), moves ? 60 : -1,
 							ran.perSecond(), .3);
 				}
 			}
 		}
+	}
+
+	private static void saves(boolean saves) {
+		ShaderEditorApp.preferences.setBatterySaver(saves);
+		BatteryLevelReceiver.updateFrameRate();
 	}
 
 	// One more frame of view, seconds after the one before; its runtime.

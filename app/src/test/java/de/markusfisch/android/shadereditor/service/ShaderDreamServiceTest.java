@@ -14,7 +14,6 @@ import android.app.Application;
 import android.app.WallpaperManager;
 import android.content.ComponentName;
 import android.content.Intent;
-import android.opengl.GLSurfaceView;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -244,13 +243,12 @@ public class ShaderDreamServiceTest {
 	}
 
 	@Test
-	public void standsWhileBatterySaverIsOn() {
+	public void drawsFewerWhileBatterySaverIsOn() {
 		dream();
-		assertEquals(GLSurfaceView.RENDERMODE_CONTINUOUSLY, asked());
 		saver(true);
-		assertEquals(GLSurfaceView.RENDERMODE_WHEN_DIRTY, asked());
+		assertEquals(20, limit());
 		saver(false);
-		assertEquals(GLSurfaceView.RENDERMODE_CONTINUOUSLY, asked());
+		assertEquals(30, limit());
 	}
 
 	@Test
@@ -497,11 +495,6 @@ public class ShaderDreamServiceTest {
 	private int limit() {
 		return ReflectionHelpers.callInstanceMethod(ShaderView.class,
 				dream.view(), "limit");
-	}
-
-	private int asked() {
-		return ReflectionHelpers.getField(dream.view(),
-				"requestedRenderMode");
 	}
 
 	private void saver(boolean on) {

@@ -42,7 +42,7 @@
 
 	<string name="wallpaper">壁纸</string>
 	<string name="save_battery">省电模式</string>
-	<string name="save_battery_summary">电量低或开启省电模式时停止渲染</string>
+	<string name="save_battery_summary">电量低或开启省电模式时降低帧率</string>
 	<string name="screensaver">屏保</string>
 	<string name="same_as_wallpaper">始终与壁纸相同</string>
 	<string name="same_as_wallpaper_named">与壁纸相同：%s</string>

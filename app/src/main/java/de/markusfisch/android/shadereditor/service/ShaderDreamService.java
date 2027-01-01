@@ -25,7 +25,7 @@ import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
-import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
+import de.markusfisch.android.shadereditor.receiver.LowPower;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 /**
@@ -69,10 +69,15 @@ public class ShaderDreamService extends DreamService
 	private int step;
 	private final Runnable shift = this::shift;
 
-	public static void updateRenderMode() {
+	public static void updateFrameRate() {
 		if (shown != null && shown.view != null) {
-			shown.view.setRenderMode(BatteryLevelReceiver.renderMode());
+			shown.view.setMostFrames(mostFrames());
 		}
+	}
+
+	private static int mostFrames() {
+		return LowPower.mostFrames(
+				ShaderEditorApp.preferences.isLowPowerMode(), MOST_FRAMES);
 	}
 
 	@Override
@@ -81,12 +86,12 @@ public class ShaderDreamService extends DreamService
 		setInteractive(false);
 		setFullscreen(true);
 		setScreenBright(false);
-		view = new ShaderView(this, BatteryLevelReceiver.renderMode());
+		view = new ShaderView(this);
 		// Android 6 keeps the navigation bar else, and without STICKY takes
 		// the first touch to bring it back instead of ending the dream.
 		view.setSystemUiVisibility(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
 				View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-		view.setMostFrames(MOST_FRAMES);
+		view.setMostFrames(mostFrames());
 		view.getEngine().setListener(new ShaderEngine.Listener() {
 			@Override
 			public void onDiagnostics(

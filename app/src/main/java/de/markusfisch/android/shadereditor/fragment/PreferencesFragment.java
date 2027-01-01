@@ -296,7 +296,7 @@ public class PreferencesFragment
 		}
 
 		if (Preferences.SAVE_BATTERY.equals(key)) {
-			BatteryLevelReceiver.updateRenderMode();
+			BatteryLevelReceiver.updateFrameRate();
 		}
 	}
 

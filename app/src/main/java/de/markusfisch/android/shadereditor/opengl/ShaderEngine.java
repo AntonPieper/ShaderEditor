@@ -388,6 +388,7 @@ public final class ShaderEngine {
 	private float pacedSpeed = 1f;
 	private int pacedFps;
 	private volatile boolean stands;
+	private volatile boolean saves;
 	private volatile boolean goesOnOverResize;
 	// GL thread: what the sources that rest were told of stands and paused.
 	private boolean wasStands;
@@ -613,6 +614,12 @@ public final class ShaderEngine {
 	public void setStands(boolean stands) {
 		this.stands = stands;
 		requestRender();
+	}
+
+	// Any thread. The host allows fewer pictures to save power, which say
+	// nothing of how the shader runs.
+	public void setSaves(boolean saves) {
+		this.saves = saves;
 	}
 
 	/** Before it draws: count the pictures from now on, for Ran. */
@@ -1651,7 +1658,7 @@ public final class ShaderEngine {
 				// Refused under that one, it is asked anew for this.
 				timer.stop();
 			}
-			count.drew(now, rests, stands, frameLimit);
+			count.drew(now, rests, stands || saves, frameLimit);
 			if (count.wantsTimes()) {
 				count.time(build.times(timer).sum());
 			}

@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.receiver;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.opengl.GLSurfaceView;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.PowerManager;
@@ -27,12 +26,12 @@ public class BatteryLevelReceiver extends BroadcastReceiver {
 				setLowPowerMode(intent.getBooleanExtra(BatteryManager.EXTRA_BATTERY_LOW,
 						ShaderEditorApp.preferences.isBatteryLow()));
 			} else {
-				updateRenderMode();
+				updateFrameRate();
 			}
 		} else if (PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(
 				action)) {
 			readBatterySaver(context);
-			updateRenderMode();
+			updateFrameRate();
 		}
 	}
 
@@ -56,18 +55,11 @@ public class BatteryLevelReceiver extends BroadcastReceiver {
 
 	public static void setLowPowerMode(boolean low) {
 		ShaderEditorApp.preferences.setBatteryLow(low);
-		updateRenderMode();
+		updateFrameRate();
 	}
 
-	/** How a wallpaper and the screensaver draw now. */
-	public static int renderMode() {
-		return ShaderEditorApp.preferences.isLowPowerMode()
-				? GLSurfaceView.RENDERMODE_WHEN_DIRTY
-				: GLSurfaceView.RENDERMODE_CONTINUOUSLY;
-	}
-
-	public static void updateRenderMode() {
-		ShaderWallpaperService.setRenderMode(renderMode());
-		ShaderDreamService.updateRenderMode();
+	public static void updateFrameRate() {
+		ShaderWallpaperService.updateFrameRate();
+		ShaderDreamService.updateFrameRate();
 	}
 }
