@@ -1,7 +1,7 @@
-examples/3D/Planet/main.frag 03f368cacef0781d
+examples/3D/Planet/main.frag a0a75263f6a923d1
 examples/3D/Shadow box/main.frag d34309e48d278c03
 examples/3D/Skybox/main.frag f9f0b68c9102476c
-examples/3D/Still life/main.frag 33c02a40d730b7ec
+examples/3D/Still life/main.frag 3d064b25fd570b26
 examples/First steps/GLES 3/main.frag d8ee6de1e03955b1
 examples/First steps/Loop/main.frag ef12989ffb0563a7
 examples/First steps/Menu/main.frag 8692265dc46f1bf1
@@ -9,19 +9,19 @@ examples/First steps/Plot/main.frag 89812b10dae95411
 examples/First steps/Shapes/main.frag 432693929f113f7e
 examples/First steps/Texture/main.frag 32583d124e2be67d
 examples/First steps/Touch/main.frag fa969155b12f0bab
-examples/Patterns/Blobs/main.frag d2e5fef908823c95
-examples/Patterns/Julia/main.frag d5c0a016cd9aa23e
+examples/Patterns/Blobs/main.frag 7066f6126091a431
+examples/Patterns/Julia/main.frag e547f8c5b3aeb6dd
 examples/Patterns/Swirl/main.frag aa1958c2e1949f2d
-examples/Simulations/Electric Fade/main.frag 74450dd47f4639c9
-examples/Simulations/Game of Life/main.frag 9999ae656bba9a4a
-examples/Simulations/Sand/main.frag bfa9b3e7f8447ac9
-examples/Simulations/Shoal/main.frag ac83721d8547ab70
+examples/Simulations/Electric Fade/main.frag c22ffacb0722e544
+examples/Simulations/Game of Life/main.frag f9c8d8462fbeccc2
+examples/Simulations/Sand/main.frag c938e7dd060fab5d
+examples/Simulations/Shoal/main.frag e487cd97a9ca8479
 examples/Touch & tilt/Back camera/main.frag 567b6a64709556ba
 examples/Touch & tilt/Battery/main.frag 6a4538683e17b442
-examples/Touch & tilt/Bloom/main.frag 69b31077ed4f7a0e
+examples/Touch & tilt/Bloom/main.frag 6ab71fc23c060a73
 examples/Touch & tilt/Clock/main.frag f33226eea8e09e6b
 examples/Touch & tilt/Compass/main.frag c28ee340fd922034
-examples/Touch & tilt/Harp/main.frag 47325e01a27facab
+examples/Touch & tilt/Harp/main.frag 7a70306ee77c8ec7
 examples/Touch & tilt/Meters/main.frag 5aac7d7416ac3a31
 examples/Touch & tilt/Mirror/main.frag c50f71b5c24c44e4
 examples/Touch & tilt/Notifications/main.frag 2a9dd36c067b7064
@@ -30,13 +30,13 @@ examples/Touch & tilt/Spectrogram/main.frag ef6f1e5ebedf3e77
 examples/Touch & tilt/Tilt/main.frag 5d42b94336319b65
 examples/Touch & tilt/Trails/main.frag 775b052cab5ba6d0
 examples/Touch & tilt/Tunnel/main.frag 5414e3f9f87f8041
-examples/Touch & tilt/Zen garden/main.frag 05d1a0101e309668
-examples/Wallpapers/Contours/main.frag 91914e2ced4f0f3a
+examples/Touch & tilt/Zen garden/main.frag 63c30b41909889f3
+examples/Wallpapers/Contours/main.frag 0ec7a590c415be38
 examples/Wallpapers/Horizon/main.frag e9890bd0888b7c96
-examples/Wallpapers/Ink/main.frag 0e708f847f55b40b
-examples/Wallpapers/Night city/main.frag 10e04e2a6c73058d
-examples/Wallpapers/Rain/main.frag fe2e5694b9c2506c
-examples/Wallpapers/Silk/main.frag c22519e723ad951d
+examples/Wallpapers/Ink/main.frag d7f8a444de2d17f4
+examples/Wallpapers/Night city/main.frag 4842ad2045968ba0
+examples/Wallpapers/Rain/main.frag 36229e79e1779210
+examples/Wallpapers/Silk/main.frag bdaed571ca15a9cf
 raw/default_shader.glsl@project 68e2326d24fcdb12
 raw/default_shader.glsl@database 87045818109a94f6
 examples/3D/Planet/hand.frag 4dbe9ec43f1f9075
