@@ -460,10 +460,14 @@ public class SharedZipTest {
 		// Passed on as it came, without extra.glsl: nobody wrote.
 		share("Tide");
 		share("Walk");
-		from = "0123456789abcdef".repeat(2);
-		assertEquals(Map.of("main.frag", State.CHANGES, "extra.glsl",
-				State.KEPT), find(answer("Tide", Map.of("Tide/main.frag",
-				change("five", "6.0")))).update().files());
+		for (String part : new String[]{"\npart", ""}) {
+			// Left out of it, or deleted from it.
+			from = "0123456789abcdef".repeat(2) + part;
+			assertEquals(Map.of("main.frag", State.CHANGES, "extra.glsl",
+					part.isEmpty() ? State.GOES : State.KEPT), find(answer(
+					"Tide", Map.of("Tide/main.frag", change("five", "6.0"))))
+					.update().files());
+		}
 		write("Tide/main.frag", change("one", "9.0"));
 		for (String folder : new String[]{"Tide", "Walk"}) {
 			ZipFound found = find(answer(folder, Map.of(folder + "/main.frag",
@@ -899,6 +903,58 @@ public class SharedZipTest {
 		}
 	}
 
+	// The record of the one that left files out goes, as more came since; what
+	// its owner may not know stays said.
+	@Test
+	public void filesLeftOutOnceAreToldHoweverManyComeSince()
+			throws Exception {
+		setUpWalk();
+		share("Walk");
+		String first = from;
+		for (int i = 0; i < 3; ++i) {
+			from = first + (i == 0 ? "part\n" : "");
+			Unzip answer = answer("Walk", Map.of("Walk/main.frag",
+					change("one", i + ".0")));
+			update(answer, find(answer)).discard();
+		}
+		for (int i = 0; i < 7; ++i) {
+			write("Walk/main.frag", change("two", i + ".0"));
+			share("Walk");
+			assertTrue("" + i, from.endsWith("\npart\n"));
+		}
+	}
+
+	// Passed on without a file once, then without it as it was deleted.
+	@Test
+	public void whoLeftAFileOutOnceCanDeleteItLater() throws Exception {
+		File zip = pack(sharing("Walk/main.frag"), "Walk",
+				List.of("Walk/notes.txt"));
+		library = new Library(temp.newFolder(), temp.newFolder());
+		unpack(read(zip));
+		share("Walk");
+		assertTrue(from.endsWith("\npart\n"));
+		assertTrue(new File(library.folder(), "Walk/notes.txt").delete());
+		share("Walk");
+		assertFalse(from.contains("part"));
+	}
+
+	// The clock was ahead when it was shared, and is right at the update.
+	@Test
+	public void undoTakesNothingOfBeforeTheUpdate() throws Exception {
+		setUpWalk();
+		File zip = pack("Walk", "Walk");
+		ZipRecord ahead = read(zip).record();
+		assertTrue(new ZipRecord(path("Walk"), ahead.zip(), ahead.newest(),
+				ahead.unpacked() + 3_600_000, ahead.files(), ahead.texts(),
+				ahead.ids()).keepBeside(library.store().folder(), true));
+		Map<String, String> before = all();
+		Unzip answer = answer("Walk", Map.of("Walk/main.frag",
+				change("one", "9.0")));
+		ZipWriting writing = update(answer, find(answer));
+		assertNull(writing.undo(library.files(), library.store()));
+		assertEquals(before, all());
+	}
+
 	// A library of its own, with a shader of two files.
 	private void setUpWalk() throws IOException {
 		library = new Library(temp.newFolder(), temp.newFolder());
@@ -962,7 +1018,6 @@ public class SharedZipTest {
 	}
 
 	private void keep(File zip) throws IOException {
-		later();
 		File staging = temp.newFolder();
 		Unzip read = new Unzip(staging);
 		read.readShared(zip);
@@ -997,7 +1052,6 @@ public class SharedZipTest {
 
 	private Unzip zip(String name, long time, Map<String, String> files)
 			throws IOException {
-		later();
 		List<String> contents = new ArrayList<>();
 		for (Map.Entry<String, String> file : new TreeMap<>(files)
 				.entrySet()) {
@@ -1011,20 +1065,10 @@ public class SharedZipTest {
 	}
 
 	private Unzip read(File zip) throws IOException {
-		later();
 		Unzip unzip = new Unzip(temp.newFolder());
 		assertNull(unzip.read(new ByteArrayInputStream(Files.readAllBytes(
 				zip.toPath())), zip.getName(), "Untitled"));
 		return unzip;
-	}
-
-	// Records are in the order of their time, and one passed on is kept as of
-	// the millisecond before.
-	private static void later() {
-		long now = System.currentTimeMillis();
-		while (System.currentTimeMillis() < now + 2) {
-			Thread.yield();
-		}
 	}
 
 	private ZipFound find(Unzip zip) throws IOException {

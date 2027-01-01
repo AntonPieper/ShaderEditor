@@ -46,12 +46,16 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 	/** The most bytes of texts that are kept of a ZIP. */
 	static final int TEXTS = 2 << 20;
 
-	// Of one folder.
-	private static final int MOST = 6;
+	// Of one folder; tests set it.
+	static int most = 6;
 	private static final long MOST_BYTES = 4 << 20;
 	private static final int MAGIC = 0x5a495031;
-	// Ends the name of the file of one the folder was shared as.
+	// End the name of the file of one the folder was shared as, of one that
+	// was passed on as it came, so that no word in it is the user's, and of
+	// one received where this or one before left files out.
 	private static final String SHARED = "-shared";
+	private static final String PASSED = "-passed";
+	private static final String LACKS = "-part";
 	// What a browser adds to the name of what it saved before.
 	private static final String AGAIN = "( \\(\\d+\\))?(\\.zip)?$";
 	// Lines that say nothing of a shader, as the app's own new one has them.
@@ -113,67 +117,91 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 	/** Keep it beside those of its folder, updated by it or shared as it. */
 	boolean keepBeside(File state, boolean shared) throws IOException {
 		List<File> all = of(state, folder);
-		File sent = last(all, true);
-		if (shared && sent != null && sent.getName().contains(ids.get(0))) {
-			// The same, shared again.
+		ZipRecord newest = all.isEmpty() ? null : read(all.get(0));
+		File came = last(all, false);
+		ZipRecord last = came != null ? read(came) : null;
+		if (shared ? newest != null && newest.ids.indexOf(ids.get(0)) == 0
+				: last != null && isOne(last) && age(last) == Age.SAME) {
+			// The same, shared again, or an update that goes on.
 			return true;
 		}
-		File came = last(all, false);
-		ZipRecord last = shared && came != null ? read(came) : null;
-		if (last != null && last.files.entrySet().containsAll(
-				files.entrySet())) {
-			// Passed on as it came: no word in it is the user's.
-			return new ZipRecord(folder, zip, newest, last.unpacked - 1, files,
-					texts, ids).keepBeside(state, false);
-		}
-		File file = new File(beside(state) + (shared ? SHARED : ""));
-		if (!keepAs(file)) {
+		// In the order they are kept in, whatever the clock says.
+		String[] name = all.isEmpty() ? new String[0]
+				: all.get(0).getName().split("-");
+		long number = name.length > 1 ? Long.parseLong(name[1], 16) + 1 : 1;
+		if (!keepAs(new File(file(state, folder).getPath() + String.format(
+				Locale.ROOT, "-%016x-%s", number, ids.isEmpty() ||
+						ids.get(0).equals(ZipOrigin.CHANGED)
+						? name(zip + files) : ids.get(0)) +
+				(!shared ? ids.contains(ZipOrigin.PART) || lacks(came)
+						? LACKS : ""
+						: last != null && last.files.entrySet().containsAll(
+						files.entrySet()) ? PASSED : SHARED)))) {
 			return false;
 		}
-		all.remove(file);
-		all.add(0, file);
 		// Without one of them more is asked. The first stays, the last two
-		// it received, for an Undo, and the last it was shared as.
+		// it received, for an Undo, and the last it was shared as, also
+		// before the last it received.
+		all = of(state, folder);
 		int first = all.size() - 1;
 		long bytes = all.get(first).length();
 		int received = 0;
+		boolean sent = false;
 		for (int i = 0; i < first; ++i) {
 			File one = all.get(i);
 			bytes += one.length();
-			if ((one.getName().endsWith(SHARED) ? one != last(all, true)
-					: ++received > 2) && (i > MOST || bytes > MOST_BYTES)) {
+			boolean stays = false;
+			if (one.getName().endsWith(SHARED)) {
+				stays = !sent;
+				sent = true;
+			} else if (isReceived(one)) {
+				stays = ++received <= 2;
+				sent &= received > 1;
+			}
+			if (!stays && (i > most || bytes > MOST_BYTES)) {
 				StateFile.remove(one);
 			}
 		}
 		return true;
 	}
 
-	/** Take it away again, and all the folder was passed on as since. */
-	boolean undo(File state) {
-		String from = file(state, folder).getName() + time(unpacked - 1);
-		boolean gone = true;
+	/** Take it away again, and all the folder was shared as since. */
+	boolean undo(File state) throws IOException {
+		List<File> since = new ArrayList<>();
 		for (File file : of(state, folder)) {
-			gone &= file.getName().compareTo(from) < 0 ||
-					StateFile.remove(file);
+			since.add(file);
+			ZipRecord record = isReceived(file) ? read(file) : null;
+			if (record != null && isOne(record) && age(record) == Age.SAME) {
+				boolean gone = true;
+				for (File one : since) {
+					gone &= StateFile.remove(one);
+				}
+				return gone;
+			}
 		}
-		return gone;
+		return true;
 	}
 
-	private static String time(long time) {
-		return String.format(Locale.ROOT, "-%016x-", time);
+	private boolean isOne(ZipRecord record) {
+		return unpacked == record.unpacked && zip.equals(record.zip);
 	}
 
-	/** Its name has the time, so that they are in order unread. */
-	File beside(File state) {
-		return new File(file(state, folder).getPath() + time(unpacked) +
-				(ids.isEmpty() || ids.get(0).equals(ZipOrigin.CHANGED)
-						? name(zip + files) : ids.get(0)));
+	private static boolean isReceived(File file) {
+		return !file.getName().endsWith(SHARED) &&
+				!file.getName().endsWith(PASSED);
+	}
+
+	// Whether its owner may not know what a folder lacks that received came.
+	private static boolean lacks(File came) throws IOException {
+		ZipRecord record = came != null ? read(came) : null;
+		return record != null && (came.getName().endsWith(LACKS) ||
+				record.ids.contains(ZipOrigin.PART));
 	}
 
 	// The last of one folder's that it was shared as, or received, or null.
 	private static File last(List<File> all, boolean shared) {
 		for (File file : all) {
-			if (file.getName().endsWith(SHARED) == shared) {
+			if (shared ? file.getName().endsWith(SHARED) : isReceived(file)) {
 				return file;
 			}
 		}
@@ -199,13 +227,11 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 	static List<String> ids(File state, ProjectPath folder, String zip,
 			Map<String, String> files, boolean part) throws IOException {
 		List<ZipRecord> records = new ArrayList<>();
-		boolean came = false;
-		for (File file : of(state, folder)) {
+		List<File> all = of(state, folder);
+		for (File file : all) {
 			ZipRecord record = read(file);
 			if (record != null) {
 				records.add(record);
-				came |= record.ids.contains(ZipOrigin.PART) &&
-						!file.getName().endsWith(SHARED);
 			}
 		}
 		ZipRecord last = records.isEmpty() ? null : records.get(0);
@@ -214,7 +240,7 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 				bare(last.zip).equals(bare(zip)) ? last.ids
 				: ZipOrigin.next(records));
 		ids.remove(ZipOrigin.PART);
-		if (part || came) {
+		if (part || lacks(last(all, false))) {
 			ids.add(ZipOrigin.PART);
 		}
 		return ids;
@@ -306,8 +332,7 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 			for (ZipRecord record : records) {
 				// Of one it is not merged from record has no files.
 				if (is != null && record != null &&
-						is.unpacked == record.unpacked &&
-						is.zip.equals(record.zip)) {
+						is.isOne(record)) {
 					return is.folder;
 				}
 			}
@@ -359,7 +384,7 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 			List<File> received = new ArrayList<>();
 			Set<String> folders = new HashSet<>();
 			for (File file : all) {
-				if (!file.getName().endsWith(SHARED) &&
+				if (isReceived(file) &&
 						folders.add(file.getName().split("-")[0])) {
 					received.add(file);
 				}
@@ -378,7 +403,7 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		File sent = last(own, true);
 		File came = last(own, false);
 		ZipRecord last = came == null ? null : told(read(came));
-		if (last != null && (same ? last.unpacked > best.unpacked
+		if (last != null && (same ? !isIn(own.subList(0, own.indexOf(came)))
 				// Else it is another friend's, or misses words of the user's.
 				: (last.isNamed(ids) || !(best.isNamed(ids) &&
 						last.isNewTo(ids)) && (sent == null ||
@@ -389,6 +414,17 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		return same || best.isNamed(ids) ? best : new ZipRecord(best.folder,
 				best.zip, best.newest, best.unpacked, Map.of(), Map.of(),
 				List.of());
+	}
+
+	// Whether one of files has what this has.
+	private boolean isIn(List<File> files) throws IOException {
+		for (File file : files) {
+			ZipRecord record = told(read(file));
+			if (record != null && age(record) == Age.SAME) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Whether who made the ZIP of by did not have what this was made from.
@@ -419,12 +455,8 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 
 	/** Whether this, which came is the base of, is an earlier text again. */
 	boolean isOlder(File state, ZipRecord came) throws IOException {
-		boolean older = age(came) == Age.OLDER;
-		for (File file : of(state, came.folder)) {
-			ZipRecord had = ids.isEmpty() ? null : told(read(file));
-			older |= had != null && files.equals(had.files);
-		}
-		return older;
+		return age(came) == Age.OLDER || !ids.isEmpty() &&
+				isIn(of(state, came.folder));
 	}
 
 	private ZipRecord nearest(List<File> records, PictureStore store,
@@ -452,7 +484,9 @@ record ZipRecord(ProjectPath folder, String zip, long newest, long unpacked,
 		return nearer != 0 ? nearer < 0
 				: same != (age(other) == Age.SAME) ? same
 				: one.newest != other.newest ? one.newest > other.newest
-				: one.unpacked > other.unpacked;
+				// Of one folder the newest is first.
+				: !one.folder.equals(other.folder) &&
+						one.unpacked > other.unpacked;
 	}
 
 	// Where this names record, before all where record is of this very ZIP.

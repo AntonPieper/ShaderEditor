@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -37,6 +38,13 @@ public class SharedZipModelTest {
 	private static final ProjectPath MAIN = ProjectPath.of("Walk/main.frag");
 	// One the shader does not read: it goes along where it is ticked.
 	private static final ProjectPath MORE = ProjectPath.of("Walk/more.txt");
+
+	private final int most = ZipRecord.most;
+
+	@After
+	public void goOn() {
+		ZipRecord.most = most;
+	}
 
 	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();
@@ -99,6 +107,11 @@ public class SharedZipModelTest {
 		// Each line and file they changed in any way, or decided.
 		final Set<String> acts = new HashSet<>();
 		long time = 1000;
+		// What the clock is off by.
+		long off;
+		// A ZIP that was read and waits for its update, and when it was.
+		Sent open;
+		long opened;
 		// Of the last update, until they type.
 		Undo undo;
 		// Whether what it brought was shared since.
@@ -220,7 +233,7 @@ public class SharedZipModelTest {
 	}
 
 	// Not by a ZIP of before: it is as if nothing had come.
-	private void undo(Person person) {
+	private void undo(Person person) throws IOException {
 		Undo undo = person.undo;
 		person.undo = null;
 		assertTrue(undo.record.undo(person.library.store().folder()));
@@ -265,9 +278,9 @@ public class SharedZipModelTest {
 		}
 		person.passed = true;
 		if (kept) {
-			new ZipRecord(WALK, record.zip(), record.newest(), person.time,
-					record.files(), record.texts(), record.ids())
-					.keepBeside(person.library.store().folder(), true);
+			new ZipRecord(WALK, record.zip(), record.newest(),
+					person.time + person.off, record.files(),
+					record.texts(), record.ids()).keepBeside(person.library.store().folder(), true);
 		}
 		try (ZipFile file = new ZipFile(zip)) {
 			for (ZipEntry entry : Collections.list(file.entries())) {
@@ -281,7 +294,9 @@ public class SharedZipModelTest {
 		throw new AssertionError("it does not say what it is");
 	}
 
-	private void take(Person person, Sent sent) throws Exception {
+	// opened: when it was read, by the clock of then.
+	private void take(Person person, Sent sent, long opened)
+			throws Exception {
 		List<String> files = new ArrayList<>(List.of("Walk/main.frag",
 				new String(sent.text.bytes(), StandardCharsets.UTF_8)));
 		if (sent.text.more != null) {
@@ -296,7 +311,7 @@ public class SharedZipModelTest {
 						new String[0]))), "Walk.zip", "Untitled"));
 		ZipRecord zip = read.record();
 		ZipRecord record = new ZipRecord(WALK, zip.zip(), zip.newest(),
-				person.time, zip.files(), zip.texts(), zip.ids());
+				opened, zip.files(), zip.texts(), zip.ids());
 		File state = person.library.store().folder();
 		if (person.text == null) {
 			person.text = new Text(sent.text);
@@ -557,9 +572,11 @@ public class SharedZipModelTest {
 	}
 
 	// by hand: how often a ZIP was changed on a computer, its file left in;
-	// silent: how often without that file.
+	// silent: how often without that file. hard: the fewest records are kept,
+	// the clock jumps, and what happens between reading a ZIP and its update.
 	private String run(int runs, int values, double copies, double byHand,
-			double silent) throws Exception {
+			double silent, boolean hard) throws Exception {
+		ZipRecord.most = hard ? 1 : most;
 		answers = asked = lost = undone = unknown = silentAnswers =
 				silentLost = beforeLost = untouched = othersLost =
 				untrueSame = untrueChanged = leftGone = olderLost = olders =
@@ -583,6 +600,10 @@ public class SharedZipModelTest {
 			for (int step = 0; step < 50; ++step) {
 				Person person = people.get(random.nextInt(4));
 				int what = random.nextInt(10);
+				if (hard && random.nextInt(3) == 0) {
+					// An hour or less to either side.
+					person.off = random.nextInt(7_200_000) - 3_600_000;
+				}
 				if (person.undo != null && random.nextInt(6) == 0) {
 					undo(person);
 				} else if (what < 4 && person.text != null && person.writes) {
@@ -635,14 +656,22 @@ public class SharedZipModelTest {
 					seen.add(one.text.lines);
 					sent.add(one);
 				} else if (!sent.isEmpty()) {
-					// Also an old one, and one's own.
-					take(person, sent.get(Math.max(0, sent.size() - 1 -
-							random.nextInt(4))));
+					boolean waits = person.open != null;
+					if (!waits) {
+						// Also an old one, and one's own.
+						person.open = sent.get(Math.max(0, sent.size() - 1 -
+								random.nextInt(4)));
+						person.opened = (person.time += 2000) + person.off;
+					}
+					if (waits || !hard || random.nextBoolean()) {
+						take(person, person.open, person.opened);
+						person.open = null;
+					}
 				}
 			}
 		}
 		return "MODEL values " + values + " copies " + copies + " by hand " +
-				byHand + " silent " + silent + ": answers " + answers +
+				byHand + " silent " + silent + " hard " + hard + ": answers " + answers +
 				" asked " + asked + " unknown " + unknown + " undone " + undone +
 				" lost " + (lost - silentLost) + " of " +
 				(answers - silentAnswers) + " with ids, " + silentLost +
@@ -660,9 +689,10 @@ public class SharedZipModelTest {
 		int runs = 40;
 		int failed = 0;
 		for (double copies : new double[]{0, 0.25}) {
-			for (double[] kind : new double[][]{{0, 0}, {0.3, 0},
-					{0, 0.3}}) {
-				String said = run(runs, 0, copies, kind[0], kind[1]);
+			for (double[] kind : new double[][]{{0, 0, 0}, {0.3, 0, 0},
+					{0, 0.3, 0}, {0, 0, 1}, {0.3, 0, 1}}) {
+				String said = run(runs, 0, copies, kind[0], kind[1],
+						kind[2] > 0);
 				System.out.println(said + (first != null ? "\n" + first : ""));
 				failed += lost - silentLost + untrueSame + untrueChanged +
 						untrueStays + leftGone +
