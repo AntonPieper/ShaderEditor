@@ -121,10 +121,14 @@ final class ZipWriting {
 			ZipUpdate update, Unzip from, long free)
 			throws IOException, LibraryAdding.Refused {
 		Said no = store.enter();
-		if (no == null && !update.both().isEmpty()) {
-			// Not decided yet.
-			no = changed(LibraryUpdate.below(folder,
-					update.both().iterator().next()));
+		if (no == null && !update.merged().lost().isEmpty()) {
+			no = changed(folder);
+		}
+		for (HalfUpdate.Clash clash : update.merged().clashes()) {
+			if (no == null && clash.open() > 0) {
+				// Not decided yet.
+				no = changed(LibraryUpdate.below(folder, clash.file()));
+			}
 		}
 		if (no != null) {
 			throw new LibraryAdding.Refused(no);
@@ -352,10 +356,15 @@ final class ZipWriting {
 					!record.in(folder).keep(store.folder()))) {
 				why = full().said();
 			}
+			if (why == null && !back && HalfUpdate.waits(stored, folder)) {
+				HalfUpdate.abort(stored, folder);
+			}
 			if (why == null) {
 				renew(back);
 			}
 			return why;
+		} catch (LibraryAdding.Refused e) {
+			return e.said();
 		} catch (IOException e) {
 			return StoreProblem.said(e);
 		} catch (RuntimeException e) {
