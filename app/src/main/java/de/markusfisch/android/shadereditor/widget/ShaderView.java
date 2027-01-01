@@ -23,6 +23,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +39,9 @@ import javax.microedition.khronos.egl.EGLSurface;
 import javax.microedition.khronos.opengles.GL10;
 
 import de.markusfisch.android.shadereditor.database.Database;
+import de.markusfisch.android.shadereditor.film.ExactFilm;
 import de.markusfisch.android.shadereditor.film.Film;
+import de.markusfisch.android.shadereditor.opengl.ExactRun;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.Pace;
 import de.markusfisch.android.shadereditor.opengl.PassValues;
@@ -158,6 +161,9 @@ public class ShaderView extends GLSurfaceView {
 	private Film film;
 	private int filmWidth;
 	private int filmHeight;
+	// The one drawn picture by picture, for which the view is paused.
+	@Nullable
+	private ExactRun exact;
 	private final EdgeHold edge = new EdgeHold();
 	private final Runnable edgeTimeUp =
 			() -> handOn(edge.timeUp());
@@ -295,6 +301,12 @@ public class ShaderView extends GLSurfaceView {
 
 	@Override
 	public void onPause() {
+		endExactFilm();
+		exact = null;
+		pause();
+	}
+
+	private void pause() {
 		endWarmUp();
 		endFilm();
 		// Queued events run before the GL thread pauses, while the last
@@ -403,6 +415,67 @@ public class ShaderView extends GLSurfaceView {
 			}
 			film.end(now);
 		});
+	}
+
+	/**
+	 * Film what is shown picture by picture, from its start; see ExactFilm.
+	 * Meanwhile the view stands and has let go of its images, and goes on
+	 * before the listener hears of the end. False where that cannot be.
+	 */
+	public boolean startExactFilm(@NonNull String name,
+			@NonNull ExactFilm.Shot shot,
+			@NonNull ExactFilm.Listener listener) {
+		var shader = engine.again();
+		if (film != null || exact != null || !surface || !resumed ||
+				shader == null || engine.glesVersion() < 3) {
+			return false;
+		}
+		boolean audible = engine.isAudible();
+		int rate = engine.tapRate();
+		// First: once it returns, what the view keeps is on its way to the
+		// storage, and the film reads behind that.
+		pause();
+		letGo();
+		var its = new ExactRun[1];
+		exact = its[0] = ExactFilm.start(host, name, shot, getWidth(),
+				getHeight(), rate, shader,
+				new ExactFilm.Listener() {
+			@Override
+			public void onPicture(int drawn, int all) {
+				listener.onPicture(drawn, all);
+			}
+
+			@Override
+			public void onBegun() {
+				listener.onBegun();
+			}
+
+			@Override
+			public void onEnded(@Nullable File film,
+					@Nullable Film.Problem problem) {
+				if (exact == its[0]) {
+					exact = null;
+					goOn(audible);
+				}
+				listener.onEnded(film, problem);
+			}
+		});
+		if (exact == null) {
+			goOn(audible);
+		}
+		return exact != null;
+	}
+
+	private void goOn(boolean audible) {
+		onResume();
+		engine.setAudible(audible);
+	}
+
+	/** Give up that film, if any; its listener hears of no problem. */
+	public void endExactFilm() {
+		if (exact != null) {
+			exact.end();
+		}
 	}
 
 	/**

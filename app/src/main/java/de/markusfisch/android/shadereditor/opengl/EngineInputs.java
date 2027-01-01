@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
+import androidx.core.util.Supplier;
 
 // Clock, pointers, wallpaper offset and surface size. Other threads post
 // values; the GL thread captures them into FrameInputs once per frame.
@@ -24,6 +25,9 @@ final class EngineInputs {
 	private final RuntimeClock runtimeClock = new RuntimeClock();
 	private final FrameInputs frameInputs = new FrameInputs();
 	private final Object lock = new Object();
+	// The host's (EngineHost).
+	float clockRate;
+	Supplier<Float> random = () -> (float) Math.random();
 	// Guarded by lock. Touches as the surface reports them, from its
 	// top left; a frame takes them to the render size it is drawn at.
 	private final float[] pointers = new float[FrameInputs.MAX_POINTERS * 3];
@@ -263,11 +267,11 @@ final class EngineInputs {
 		base = 0;
 		baseNow = now;
 		rate = wanted;
-		startRandom = (float) Math.random();
+		startRandom = random.get();
 		frame = 0;
 		restarted = true;
 		hasLastCapture = false;
-		frameRate = FIRST_FRAME_RATE;
+		frameRate = clockRate > 0 ? clockRate : FIRST_FRAME_RATE;
 		rateSince = now;
 		rateFrames = 0;
 		// Paused, no frame comes until Play, which starts counting.
@@ -351,10 +355,16 @@ final class EngineInputs {
 		return renderHeight;
 	}
 
+	private float firstDelta() {
+		return clockRate > 0 ? 1 / clockRate : FIRST_TIME_DELTA;
+	}
+
 	// The frames per second of the last time they were counted for
 	// more than half a second, which this frame may end.
 	private float countFrame(long now) {
-		if (!counting) {
+		if (clockRate > 0) {
+			return clockRate;
+		} else if (!counting) {
 			rateSince = now;
 			rateFrames = 0;
 			counting = true;
@@ -438,7 +448,7 @@ final class EngineInputs {
 			case FIRST -> {
 				in.time = 0;
 				in.frame = frame++;
-				lastDelta = FIRST_TIME_DELTA;
+				lastDelta = firstDelta();
 				in.frameRate = frameRate;
 				in.runtime = seconds(runtimeClock.elapsed());
 			}
@@ -462,9 +472,9 @@ final class EngineInputs {
 				in.frame = frame++;
 				float wall = hasLastCapture
 						? (now - lastCapture) / NS_PER_SECOND
-						: FIRST_TIME_DELTA;
+						: firstDelta();
 				lastDelta = hasLastCapture ? Math.min(wall, longestDelta)
-						: FIRST_TIME_DELTA;
+						: firstDelta();
 				// A picture that rests is told how long it did.
 				in.timeDelta = hasLastCapture && rests ? wall : lastDelta;
 				lastCapture = now;

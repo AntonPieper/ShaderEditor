@@ -57,6 +57,10 @@ final class EngineSound implements SoundTexture.Samples {
 		}
 	}
 
+	synchronized boolean isAudible() {
+		return audible;
+	}
+
 	synchronized void tryOut(@NonNull Tried tried) {
 		this.tried = tried;
 		if (maker instanceof SoundMaker sounds) {
@@ -273,6 +277,17 @@ final class EngineSound implements SoundTexture.Samples {
 	@Nullable
 	synchronized Boolean runs() {
 		return maker != null ? maker.runs() : Boolean.FALSE;
+	}
+
+	// Waits until what is due is made; see SoundPlayer.awaitMade(). False
+	// where a sound that could be made no longer is.
+	boolean awaitMade() throws InterruptedException {
+		BlockMaker maker;
+		synchronized (this) {
+			maker = this.maker;
+		}
+		return maker == null || !maker.awaitRuns() ||
+				maker.player.awaitMade();
 	}
 
 	// Whether that became known since this was asked last.

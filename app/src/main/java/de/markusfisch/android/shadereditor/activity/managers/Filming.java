@@ -193,7 +193,7 @@ public final class Filming {
 		Message.show(activity, switch (problem) {
 			case SPACE -> R.string.film_no_space;
 			case SHORT -> R.string.film_too_short;
-			case FAILED -> R.string.film_failed;
+			case FAILED, CAMERA, CONTEXT, SHADER -> R.string.film_failed;
 		});
 	}
 

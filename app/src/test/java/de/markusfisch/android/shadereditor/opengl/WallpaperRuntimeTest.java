@@ -38,6 +38,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.WallpaperControlsActivityTest;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryLooks;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.Copies;
@@ -48,11 +49,13 @@ import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Ran;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
-// The runtime a wallpaper of a file starts at and saves: the service on a
+// The runtime a wallpaper of a file starts at and saves, and what it counts
+// of how it ran (Ran): the service on a
 // fake GPU and a clock that only the test moves on.
 @RunWith(RobolectricTestRunner.class)
 @Config(shadows = {LockScreenWallpaperTest.Unbound.class,
@@ -125,6 +128,8 @@ public class WallpaperRuntimeTest {
 	private final List<Wallpaper> all = new ArrayList<>();
 	private Projects projects;
 	private long now = 1;
+	// Frames a second of what is set.
+	private int limit;
 
 	@Before
 	public void start() {
@@ -353,6 +358,225 @@ public class WallpaperRuntimeTest {
 		assertEquals(ran + 31, runs(new Wallpaper().home(), 0), 0);
 	}
 
+	private static final long SECOND = 1_000_000_000L;
+	private static final String STILL =
+			"uniform vec2 resolution;\nvoid main() { gl_FragColor = " +
+					"vec4(resolution, 0., 1.); }\n";
+
+	// So many pictures of view, a second of them fps, the first at once.
+	private void draw(ShaderView view, int pictures, int fps) {
+		for (int i = 0; i < pictures; ++i) {
+			now += i > 0 ? SECOND / fps : 0;
+			view.getEngine().drawFrame();
+		}
+	}
+
+	private static void assertRan(Ran ran, double seconds, int pictures,
+			float perSecond) {
+		assertEquals(ran.toString(), seconds, ran.counts()[Ran.SEEN] / 1e9,
+				1e-3);
+		assertEquals(ran.toString(), pictures, ran.counts()[Ran.PICTURES]);
+		assertEquals(ran.toString(), perSecond, ran.perSecond(), .01f);
+	}
+
+	private Ran ran() {
+		assertEquals(1, projects.wallpaper().ran().size());
+		return projects.wallpaper().ran().get(0);
+	}
+
+	@Test
+	public void countsWhatItDrawsInSight() throws IOException {
+		set(Copies.On.BOTH, POND, TEXT);
+		var first = new Wallpaper();
+		first.show();
+		draw(first.home(), 601, 60);
+		first.hide();
+		assertRan(ran(), 10, 601, 60);
+		assertEquals(POND, ran().origin());
+
+		// An hour out of sight, and a new process.
+		now += 3600 * SECOND;
+		var second = new Wallpaper();
+		second.show();
+		draw(second.home(), 301, 60);
+		// It is in sight to the end, also once it drew.
+		now += SECOND / 2;
+		second.hide();
+		assertRan(ran(), 15.5, 902, 60);
+
+		// Ended in sight, that stretch is lost.
+		second.show();
+		draw(second.home(), 100, 60);
+		new Wallpaper();
+		assertRan(ran(), 15.5, 902, 60);
+	}
+
+	@Test
+	@Config(sdk = 23)
+	public void soItCountsOnAndroid6() throws IOException {
+		countsWhatItDrawsInSight();
+	}
+
+	@Test
+	public void twoEnginesOfACopyAddUp() throws IOException {
+		set(Copies.On.BOTH, POND, TEXT);
+		var first = new Wallpaper();
+		var second = new Wallpaper();
+		for (var one : List.of(first, second)) {
+			one.show();
+			draw(one.home(), 121, 60);
+			one.hide();
+		}
+		assertRan(ran(), 4, 242, 60);
+	}
+
+	@Test
+	public void anotherCopyIsCountedAnewAndATurnedValueGoesOn()
+			throws IOException {
+		set(Copies.On.BOTH, POND, TEXT);
+		var wallpaper = new Wallpaper();
+		wallpaper.show();
+		draw(wallpaper.home(), 61, 60);
+		turn(.25);
+		draw(wallpaper.home(), 61, 60);
+		wallpaper.hide();
+		assertRan(ran(), 2, 122, 60);
+
+		wallpaper.show();
+		draw(wallpaper.home(), 61, 60);
+		set(Copies.On.BOTH, POND, TEXT + "// edited\n");
+		draw(wallpaper.home(), 91, 30);
+		wallpaper.hide();
+		assertRan(ran(), 3, 91, 30);
+		set(Copies.On.BOTH, DUNE, TEXT);
+		wallpaper.show();
+		draw(wallpaper.home(), 2, 1);
+		wallpaper.hide();
+		assertEquals(2, projects.wallpaper().ran().size());
+	}
+
+	@Test
+	public void theLockScreensCopyHasItsOwnRecord() throws IOException {
+		set(Copies.On.BOTH, POND, TEXT);
+		set(Copies.On.LOCK, POND, TEXT);
+		var wallpaper = new Wallpaper();
+		wallpaper.show();
+		draw(wallpaper.home(), 121, 60);
+		wallpaper.hide();
+		locked(true);
+		wallpaper.show();
+		draw(wallpaper.lock(), 91, 30);
+		wallpaper.hide();
+		assertRan(ran(), 2, 121, 60);
+		assertEquals(1, projects.lockScreen().ran().size());
+		assertRan(projects.lockScreen().ran().get(0), 3, 91, 30);
+	}
+
+	@Test
+	public void androidsPreviewCountsNothing() throws IOException {
+		set(Copies.On.BOTH, POND, TEXT);
+		LockScreenWallpaperTest.Unbound.preview = true;
+		var preview = new Wallpaper();
+		preview.show();
+		draw(preview.home(), 100, 60);
+		assertNull(preview.home().getEngine().takeCounts());
+		preview.hide();
+		preview.end();
+		assertEquals(List.of(), projects.wallpaper().ran());
+	}
+
+	// It would be counted and timed for a record that nobody writes.
+	@Test
+	@Config(shadows = WallpaperControlsActivityTest.Gate.class)
+	public void theReleaseCountsNothing() {
+		WallpaperControlsActivityTest.Gate.open = false;
+		try {
+			var wallpaper = new Wallpaper();
+			wallpaper.show();
+			draw(wallpaper.home(), 10, 60);
+			assertNull(wallpaper.home().getEngine().takeCounts());
+		} finally {
+			WallpaperControlsActivityTest.Gate.open = true;
+		}
+	}
+
+	@Test
+	public void theLimitIsTheLastOneAndNoSum() throws IOException {
+		limit = 30;
+		set(Copies.On.BOTH, POND, TEXT);
+		var wallpaper = new Wallpaper();
+		for (int i = 0; i < 3; ++i) {
+			wallpaper.show();
+			draw(wallpaper.home(), 31, 30);
+			wallpaper.hide();
+		}
+		assertRan(ran(), 3, 93, 30);
+		assertEquals(30, ran().counts()[Ran.LIMIT]);
+	}
+
+	// What it still drew while the new one was made is of neither.
+	@Test
+	public void thePicturesOfTheShaderBeforeAreDropped()
+			throws IOException {
+		set(Copies.On.BOTH, POND, TEXT);
+		var wallpaper = new Wallpaper();
+		wallpaper.show();
+		draw(wallpaper.home(), 121, 60);
+		wallpaper.home().setPlan(prepare(POND), 1f);
+		draw(wallpaper.home(), 91, 30);
+		long[] counts = wallpaper.home().getEngine().takeCounts();
+		assertRan(new Ran(POND, "", 0, counts), 3, 91, 30);
+	}
+
+	// 1 picture a second is what it asks for: no rate, so not a slow one.
+	@Test
+	public void whatIsDrawnOnDemandHasNoRate() throws IOException {
+		set(Copies.On.BOTH, POND, STILL);
+		var wallpaper = new Wallpaper();
+		wallpaper.show();
+		// Until it is known to rest.
+		draw(wallpaper.home(), 4, 60);
+		draw(wallpaper.home(), 1, 1);
+		for (int i = 0; i < 20; ++i) {
+			now += SECOND;
+			wallpaper.home().getEngine().drawFrame();
+		}
+		wallpaper.hide();
+		assertRan(ran(), 20 + 3 / 60., 25, -1);
+	}
+
+	@Test
+	public void whatSaveBatteryStoppedCountsNeitherWay()
+			throws IOException {
+		for (String text : new String[]{TEXT, STILL}) {
+			boolean moves = text.equals(TEXT);
+			set(Copies.On.BOTH, moves ? POND : DUNE, text);
+			var wallpaper = new Wallpaper();
+			wallpaper.show();
+			draw(wallpaper.home(), 121, 60);
+			ShaderWallpaperService.setRenderMode(
+					ShaderView.RENDERMODE_WHEN_DIRTY);
+			// As it is asked for one.
+			draw(wallpaper.home(), 2, 60);
+			now += 3600 * SECOND;
+			ShaderWallpaperService.setRenderMode(
+					ShaderView.RENDERMODE_CONTINUOUSLY);
+			draw(wallpaper.home(), 121, 60);
+			wallpaper.hide();
+			wallpaper.end();
+			for (var ran : projects.wallpaper().ran()) {
+				if (ran.origin().equals(moves ? POND : DUNE)) {
+					// What rests is drawn as ever, so its hour counts.
+					assertEquals(ran.toString(), moves ? 4 : 3604,
+							ran.counts()[Ran.SEEN] / 1e9, .1);
+					// One picture more, in the moment it is stopped.
+					assertEquals(ran.toString(), moves ? 60 : -1,
+							ran.perSecond(), .3);
+				}
+			}
+		}
+	}
+
 	// One more frame of view, seconds after the one before; its runtime.
 	private float runs(ShaderView view, int seconds) {
 		now += TimeUnit.SECONDS.toNanos(seconds);
@@ -385,6 +609,9 @@ public class WallpaperRuntimeTest {
 			}
 		});
 		var engine = new ShaderEngine(stands, new FakeGlDevice());
+		if (view.getEngine().takeCounts() != null) {
+			engine.startCounts();
+		}
 		engine.setListener(ReflectionHelpers.getField(view.getEngine(),
 				"listener"));
 		ReflectionHelpers.setField(view, "engine", engine);
@@ -397,11 +624,16 @@ public class WallpaperRuntimeTest {
 		File file = new File(folder.getRoot(), path.toString());
 		file.getParentFile().mkdirs();
 		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
-		var preparation = Preparation.prepare(
+		var preparation = prepare(path);
+		changed(done -> projects.setWallpaper(on, preparation, path, 1f,
+				limit, path, null, (read, entry) -> OwnNumbers.NONE, null,
+				done));
+	}
+
+	private Preparation prepare(ProjectPath path) {
+		return Preparation.prepare(
 				new DirectoryProjectFiles(folder.getRoot()), path,
 				ProjectLimits.DEFAULT, UniformTable.builtins());
-		changed(done -> projects.setWallpaper(on, preparation, path, 1f, 0,
-				path, null, (read, entry) -> OwnNumbers.NONE, null, done));
 	}
 
 	private void turn(double size) {

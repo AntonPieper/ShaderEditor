@@ -27,13 +27,32 @@ interface SoundContext {
 
 	void close();
 
-	final class Egl implements SoundContext {
+	class Egl implements SoundContext {
 		private static final int OPENGL_ES3_BIT = 0x40;
 
 		private final GlDevice device = new GlDevice();
+		private final int width;
+		private final int height;
+		private final int priority;
 		private EGLDisplay display = EGL14.EGL_NO_DISPLAY;
 		private EGLContext context = EGL14.EGL_NO_CONTEXT;
 		private EGLSurface surface = EGL14.EGL_NO_SURFACE;
+
+		// A block has a target of its own.
+		Egl() {
+			this(1, 1, Process.THREAD_PRIORITY_AUDIO);
+		}
+
+		Egl(int width, int height, int priority) {
+			this.width = width;
+			this.height = height;
+			this.priority = priority;
+		}
+
+		// False where the context was lost.
+		boolean isCurrent() {
+			return EGL14.eglMakeCurrent(display, surface, surface, context);
+		}
 
 		@NonNull
 		@Override
@@ -43,7 +62,7 @@ interface SoundContext {
 
 		@Override
 		public int open() {
-			Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
+			Process.setThreadPriority(priority);
 			display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
 			var version = new int[2];
 			var configs = new EGLConfig[1];
@@ -52,6 +71,9 @@ interface SoundContext {
 					!EGL14.eglChooseConfig(display, new int[]{
 							EGL14.EGL_RENDERABLE_TYPE, OPENGL_ES3_BIT,
 							EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+							EGL14.EGL_RED_SIZE, 8,
+							EGL14.EGL_GREEN_SIZE, 8,
+							EGL14.EGL_BLUE_SIZE, 8,
 							EGL14.EGL_NONE}, 0, configs, 0, 1, count, 0) ||
 					count[0] == 0) {
 				return 0;
@@ -60,13 +82,10 @@ interface SoundContext {
 					EGL14.EGL_NO_CONTEXT, new int[]{
 							EGL14.EGL_CONTEXT_CLIENT_VERSION, 3,
 							EGL14.EGL_NONE}, 0);
-			// Never drawn into: a block has a target of its own.
 			surface = EGL14.eglCreatePbufferSurface(display, configs[0],
-					new int[]{EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1,
+					new int[]{EGL14.EGL_WIDTH, width, EGL14.EGL_HEIGHT, height,
 							EGL14.EGL_NONE}, 0);
-			return EGL14.eglMakeCurrent(display, surface, surface, context)
-					? 3
-					: 0;
+			return isCurrent() ? 3 : 0;
 		}
 
 		// The display stays: the picture's context is of the same one.
