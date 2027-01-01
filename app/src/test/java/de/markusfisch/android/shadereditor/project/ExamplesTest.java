@@ -446,6 +446,12 @@ public class ExamplesTest {
 			if (main.isFile()) {
 				examples.append(text(main));
 			}
+			// So is its demo.
+			File demo = new File(library.getParentFile().getParentFile(),
+					"library-demos/" + library.getName() + "/main.frag");
+			if (demo.isFile()) {
+				examples.append(text(demo));
+			}
 			// And its passes call its functions.
 			for (File part : library.listFiles()) {
 				if (part.getName().endsWith(".frag")) {
