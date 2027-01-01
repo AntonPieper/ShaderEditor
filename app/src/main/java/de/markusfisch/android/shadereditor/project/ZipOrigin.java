@@ -22,9 +22,11 @@ record ZipOrigin(String top, String digest, List<String> ids) {
 	static final String FILE = ".shadereditor-from";
 	/** The id of one changed by hand, which nobody can name. */
 	static final String CHANGED = "";
+	/** Stands after the ids where files of the folder were left out. */
+	static final String PART = "part";
 
-	// Of a longer list those in the middle go: the base is then older.
-	private static final int MOST = 16;
+	// Who has only an older one is asked about more.
+	private static final int MOST = 64;
 
 	/** The one of the file name of a ZIP, or null where it is none. */
 	static ZipOrigin of(String name, byte[] text) {
@@ -35,7 +37,8 @@ record ZipOrigin(String top, String digest, List<String> ids) {
 				.split("\\s+")) {
 			if (line.startsWith("sha256:")) {
 				digest = line;
-			} else if (ids.size() < MOST && line.matches("[0-9a-f]{32}")) {
+			} else if (ids.size() <= MOST && line.matches("[0-9a-f]{32}|" +
+					PART)) {
 				ids.add(line);
 			}
 		}
@@ -68,23 +71,12 @@ record ZipOrigin(String top, String digest, List<String> ids) {
 	static List<String> next(List<ZipRecord> records) {
 		Set<String> all = new LinkedHashSet<>();
 		all.add(UUID.randomUUID().toString().replace("-", ""));
-		String first = null;
 		for (ZipRecord record : records) {
-			for (String id : record.ids()) {
-				all.add(id);
-				first = id;
-			}
+			all.addAll(record.ids());
 		}
-		all.remove(CHANGED);
-		// That all others come from stays the last.
-		if (all.remove(first)) {
-			all.add(first);
-		}
+		all.removeAll(List.of(CHANGED, PART));
 		List<String> ids = new ArrayList<>(all);
-		if (ids.size() > MOST) {
-			ids.subList(MOST - 1, ids.size() - 1).clear();
-		}
-		return ids;
+		return new ArrayList<>(ids.subList(0, Math.min(MOST, ids.size())));
 	}
 
 	private static String digest(Map<String, String> files) {

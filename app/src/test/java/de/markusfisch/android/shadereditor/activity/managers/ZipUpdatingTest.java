@@ -28,6 +28,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
@@ -85,6 +86,9 @@ public class ZipUpdatingTest {
 
 	@Rule
 	public final Screens screens = new Screens();
+
+	@Rule
+	public final TemporaryFolder temp = new TemporaryFolder();
 
 	private final Uri uri = Uri.parse("content://mail/7/tide.zip");
 	private ActivityController<MainActivity> screen;
@@ -871,8 +875,8 @@ public class ZipUpdatingTest {
 		Files.writeString(file("main.frag").toPath(), MAIN + "\n\n// mine\n");
 		share(newer());
 		awaitQuestion();
-		assertTrue(says(), says().contains("Changed by you\nmain.frag\n" +
-				"changes, your changes stay in\n"));
+		assertTrue(says(), says().contains("Changed here\nmain.frag\n" +
+				"changes, what was changed here stays in\n"));
 		update();
 		assertEquals(NEWER + "\n\n// mine\n", text("main.frag"));
 	}
@@ -1146,7 +1150,7 @@ public class ZipUpdatingTest {
 		type("// typed\n");
 		share(newer());
 		awaitQuestion();
-		assertTrue(says(), says().contains("Changed by you"));
+		assertTrue(says(), says().contains("Changed here"));
 		assertEquals(MAIN + "// typed\n", text("main.frag"));
 	}
 
@@ -1156,7 +1160,7 @@ public class ZipUpdatingTest {
 		Files.writeString(file("own.glsl").toPath(), "own\n");
 		share(newer());
 		awaitQuestion();
-		assertTrue(says(), says().contains("Changed by you\nown.glsl\n" +
+		assertTrue(says(), says().contains("Changed here\nown.glsl\n" +
 				"stays as it is here\nsea.glsl\n" +
 				"stays as it is here\n"));
 		update();
@@ -1170,7 +1174,7 @@ public class ZipUpdatingTest {
 		assertTrue(file("sea.glsl").delete());
 		share(newer());
 		awaitQuestion();
-		assertTrue(says(), says().contains("Changed by you\nsea.glsl\n" +
+		assertTrue(says(), says().contains("Changed here\nsea.glsl\n" +
 				"stays deleted\n"));
 		update();
 		assertFalse(file("sea.glsl").exists());
@@ -1597,5 +1601,321 @@ public class ZipUpdatingTest {
 		assertTrue(says(), says().contains("main.frag · changes\n" +
 				"new.glsl · new\nold.glsl · goes\n"));
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	// What follows is a folder Walk of one's own, shared, and its ZIP changed
+	// on a computer: unpacked and packed there by unzip and zip.
+	private static final String WALK = """
+			#include "sea.glsl"
+			uniform vec2 resolution;
+			float red = 0.0;
+			float green = 0.0;
+			float blue = 0.0;
+			float more = 0.0;
+			void main() {
+				gl_FragColor = vec4(red, green, blue, sea(more));
+			}
+			""";
+
+	private static File walk(String name) {
+		return new File(file("").getParentFile(), "Walk/" + name);
+	}
+
+	private static String read(File file) {
+		try {
+			return file.exists() ? Files.readString(file.toPath()) : null;
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private static void makeWalk() throws IOException {
+		assertTrue(walk("").mkdir());
+		Files.writeString(walk("main.frag").toPath(), WALK);
+		Files.writeString(walk("sea.glsl").toPath(),
+				"float sea(float x) { return x; }\n");
+		Files.writeString(walk("Other.frag").toPath(), MAIN);
+	}
+
+	private static String with(String name, String value) {
+		return WALK.replace(name + " = 0.0", name + " = " + value);
+	}
+
+	// By Share…, with Other.frag ticked or not, where it is there.
+	private byte[] shareWalk(boolean other) throws IOException {
+		LibraryShare sharing = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "share");
+		while (Shadows.shadowOf(screen.get()).getNextStartedActivity() !=
+				null) {
+			// Of a sharing before.
+		}
+		sharing.choose(new Projects(RuntimeEnvironment.getApplication())
+				.libraryKey(), ProjectPath.of("Walk"));
+		if (walk("Other.frag").exists()) {
+			until("the files are listed", () -> enabled(R.id.share_send));
+			if (other) {
+				tick(ShadowDialog.getLatestDialog().getWindow()
+						.getDecorView(), "Other.frag").performClick();
+			}
+			in(R.id.share_send).performClick();
+		}
+		until("it is shared", () -> Shadows.shadowOf(screen.get())
+				.peekNextStartedActivity() != null);
+		// Read there, then kept on the queue.
+		Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
+				"OPENING"));
+		awaitQueue();
+		File last = null;
+		for (File shared : Objects.requireNonNull(new File(RuntimeEnvironment
+				.getApplication().getCacheDir(), "share").listFiles())) {
+			last = last == null || shared.getName().compareTo(
+					last.getName()) > 0 ? shared : last;
+		}
+		return Files.readAllBytes(new File(last, "Walk.zip").toPath());
+	}
+
+	private static CheckBox tick(View in, String name) {
+		if (in instanceof CheckBox tick &&
+				tick.getText().toString().startsWith(name)) {
+			return tick;
+		}
+		for (int i = 0; in instanceof ViewGroup group &&
+				i < group.getChildCount(); ++i) {
+			CheckBox tick = tick(group.getChildAt(i), name);
+			if (tick != null) {
+				return tick;
+			}
+		}
+		return null;
+	}
+
+	// main.frag gets text, where that is not null, and gone goes.
+	private byte[] onTheMac(byte[] zip, String text, String... gone)
+			throws Exception {
+		File folder = temp.newFolder();
+		Files.write(new File(folder, "in.zip").toPath(), zip);
+		run(folder, "unzip", "-q", "in.zip", "-d", "out");
+		File out = new File(folder, "out");
+		if (text != null) {
+			Files.writeString(new File(out, "Walk/main.frag").toPath(), text);
+		}
+		for (String file : gone) {
+			assertTrue(new File(out, "Walk/" + file).delete());
+		}
+		run(out, "zip", "-q", "-r", "../Walk.zip", "Walk");
+		return Files.readAllBytes(new File(folder, "Walk.zip").toPath());
+	}
+
+	private static void run(File in, String... command) throws Exception {
+		Process process = new ProcessBuilder(command).directory(in)
+				.redirectErrorStream(true).start();
+		String said = new String(process.getInputStream().readAllBytes());
+		assertEquals(said, 0, process.waitFor());
+	}
+
+	private void open(byte[] zip) {
+		share(Uri.parse("content://mail/8/Walk.zip"), zip);
+	}
+
+	private String ask(byte[] zip) {
+		open(zip);
+		awaitQuestion();
+		return says();
+	}
+
+	private void take() {
+		in(R.id.library_apply).performClick();
+		until("it is written", () -> job() == null &&
+				ReflectionHelpers.getStaticField(ZipOpening.class, "last") !=
+						null);
+	}
+
+	// Changed by hand three times and opened each time, nobody wrote here.
+	private void changedThreeTimes(String nothing, String here)
+			throws Exception {
+		makeWalk();
+		assertTrue(walk("Other.frag").delete());
+		byte[] zip = shareWalk(false);
+		String before = WALK;
+		for (String text : new String[]{with("red", "0.5"),
+				with("red", "0.5") + "// more\n", with("red", "0.9")}) {
+			undone = before;
+			zip = onTheMac(zip, text);
+			String says = ask(zip);
+			assertTrue(says, says.contains(nothing + "\n"));
+			assertFalse(says, says.contains(here));
+			assertEquals(before, read(walk("main.frag")));
+			take();
+			assertEquals(text, read(walk("main.frag")));
+			before = text;
+		}
+		undo();
+		until("the last is taken back", () -> undone.equals(read(walk(
+				"main.frag"))));
+	}
+
+	// What an Undo brings back.
+	private String undone;
+
+	@Test
+	public void oneChangedByHandThreeTimesAsksNothing() throws Exception {
+		changedThreeTimes("You changed nothing", "Changed here");
+	}
+
+	@Test
+	@Config(qualifiers = "de")
+	public void oneChangedByHandThreeTimesAsksNothingInGerman()
+			throws Exception {
+		changedThreeTimes("Du hast nichts geändert", "Hier geändert");
+	}
+
+	private void changedInBetween(String both, String merged, String decide)
+			throws Exception {
+		makeWalk();
+		assertTrue(walk("Other.frag").delete());
+		byte[] zip = onTheMac(shareWalk(false), with("red", "0.5"));
+		ask(zip);
+		take();
+		String mine = with("red", "0.5").replace("more = 0.0", "more = 7.0");
+		Files.writeString(walk("main.frag").toPath(), mine);
+		// Another place comes together with it.
+		String says = ask(onTheMac(zip, with("red", "0.5") +
+				"// theirs\n"));
+		assertTrue(says, says.contains(merged));
+		in(R.id.library_cancel).performClick();
+		until("it is put away", () -> job() == null);
+		// The same one is asked, and nothing is written.
+		says = ask(onTheMac(zip, with("red", "0.5").replace("more = 0.0",
+				"more = 8.0")));
+		assertTrue(says, says.contains(both));
+		assertEquals(decide, button());
+		assertEquals(mine, read(walk("main.frag")));
+	}
+
+	@Test
+	public void aLineChangedHereInBetweenIsNotLost() throws Exception {
+		changedInBetween("Changed here and in the ZIP", "Changed here\n" +
+				"main.frag\nchanges, what was changed here stays in\n",
+				"Decide");
+	}
+
+	@Test
+	@Config(qualifiers = "de")
+	public void aLineChangedHereInBetweenIsNotLostInGerman()
+			throws Exception {
+		changedInBetween("Hier und in der ZIP geändert", "Hier geändert\n" +
+				"main.frag\nändert sich, was hier geändert wurde, " +
+				"bleibt drin\n", "Entscheiden");
+	}
+
+	private void notTicked(String stays, String goes) throws Exception {
+		makeWalk();
+		byte[] full = shareWalk(true);
+		byte[] part = onTheMac(shareWalk(false), with("red", "0.5"));
+		String says = ask(part);
+		assertTrue(says, says.contains("Other.frag\n" + stays + "\n"));
+		assertFalse(says, says.contains(goes));
+		in(R.id.library_cancel).performClick();
+		until("it is put away", () -> job() == null);
+
+		// A friend, who has all of it from a ZIP.
+		for (String file : new String[]{"main.frag", "sea.glsl", "Other.frag",
+				""}) {
+			assertTrue(walk(file).delete());
+		}
+		try (var all = Files.walk(RuntimeEnvironment.getApplication()
+				.getDataDir().toPath())) {
+			for (var record : all.filter(path -> path.getParent().endsWith(
+					"unzipped")).toList()) {
+				Files.delete(record);
+			}
+		}
+		open(full);
+		until("the chooser offers a folder", () -> enabled(R.id.chooser_use));
+		in(R.id.chooser_use).performClick();
+		until("it is unpacked", () -> job() == null &&
+				walk("Other.frag").isFile());
+		// Of a ZIP that had it, it was deleted.
+		says = ask(onTheMac(full, with("red", "0.7"), "Other.frag"));
+		assertTrue(says, says.contains(goes));
+		in(R.id.library_cancel).performClick();
+		until("it is put away", () -> job() == null);
+		says = ask(part);
+		assertTrue(says, says.contains("Other.frag\n" + stays + "\n"));
+		assertFalse(says, says.contains(goes));
+		take();
+		assertEquals(with("red", "0.5"), read(walk("main.frag")));
+		assertEquals(MAIN, read(walk("Other.frag")));
+	}
+
+	@Test
+	public void aFileNotTickedStaysHereAndWithAFriend() throws Exception {
+		notTicked("stays as it is here", "1 goes");
+	}
+
+	@Test
+	@Config(qualifiers = "de")
+	public void aFileNotTickedStaysHereAndWithAFriendInGerman()
+			throws Exception {
+		notTicked("bleibt, wie sie hier ist", "1 fällt weg");
+	}
+
+	private void backToTheFirst(String older, String takes)
+			throws Exception {
+		makeWalk();
+		byte[] first = onTheMac(shareWalk(false), with("red", "0.5"));
+		ask(first);
+		take();
+		String says = ask(onTheMac(first, WALK));
+		assertTrue(says, says.startsWith(older + "\n"));
+		assertEquals(takes, button());
+		take();
+		assertEquals(WALK, read(walk("main.frag")));
+	}
+
+	@Test
+	public void anAnswerThatGoesBackIsAnOlderOne() throws Exception {
+		backToTheFirst("Older version of Walk?", "Take the older one");
+	}
+
+	@Test
+	@Config(qualifiers = "de")
+	public void anAnswerThatGoesBackIsAnOlderOneInGerman()
+			throws Exception {
+		backToTheFirst("Ältere Version von Walk?", "Ältere nehmen");
+	}
+
+	private void withoutItsFile(String both, String stays) throws Exception {
+		makeWalk();
+		String says = ask(onTheMac(shareWalk(false), with("red", "0.5"),
+				".shadereditor-from"));
+		assertTrue(says, says.contains(both));
+		assertTrue(says, says.contains("Other.frag\n" + stays + "\n"));
+		assertEquals(WALK, read(walk("main.frag")));
+	}
+
+	@Test
+	public void withoutItsFileAllThatDiffersIsAsked() throws Exception {
+		withoutItsFile("Changed here and in the ZIP", "stays as it is here");
+	}
+
+	@Test
+	@Config(qualifiers = "de")
+	public void withoutItsFileAllThatDiffersIsAskedInGerman()
+			throws Exception {
+		withoutItsFile("Hier und in der ZIP geändert",
+				"bleibt, wie sie hier ist");
+	}
+
+	@Test
+	@Config(shadows = TwoScreens.class)
+	public void theWallpaperIsTheAnswerToWhatWasShared() throws Exception {
+		makeWalk();
+		byte[] zip = shareWalk(false);
+		set(Copies.On.BOTH, "Walk/main.frag");
+		ask(onTheMac(zip, with("red", "0.5")));
+		assertTrue(tick().isChecked());
+		take();
+		assertEquals(with("red", "0.5"), shown(false));
 	}
 }

@@ -176,14 +176,12 @@ public final class Unzip {
 	// Null where it cannot be made: a ZIP without one is unpacked as ever.
 	private ZipRecord record(String file) {
 		try {
-			if (state() != null) {
-				return null;
-			}
-			ZipRecord read = ZipRecord.of(file, archive.files(), top.length());
+			ZipRecord read = state() != null ? null
+					: ZipRecord.of(file, archive.files(), top.length());
 			ZipOrigin from = archive.from();
-			// Else the paths are not those it was made with.
-			return from != null && from.top().equals(top)
-					? read.from(from.of(read.files())) : read;
+			// Of another folder: the paths are not those it was made with.
+			return read == null || from == null || !from.top().equals(top)
+					? read : read.from(from.of(read.files()));
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {
 			return null;
 		}
@@ -206,7 +204,7 @@ public final class Unzip {
 	}
 
 	/** Keep what it held for the folder of library it is of, if any. */
-	void keepShared(Library library) {
+	void keepShared(Library library) throws IOException {
 		recordIn(library.store());
 		if (record != null && records != null && !record.ids().isEmpty()) {
 			ProjectPath folder = ProjectPath.of(

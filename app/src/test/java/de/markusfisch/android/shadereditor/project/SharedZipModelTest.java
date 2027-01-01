@@ -53,6 +53,9 @@ public class SharedZipModelTest {
 		// without it does not say whether it was deleted or left out.
 		String more;
 		final Set<String> deleted = new HashSet<>();
+		// What was not ticked when it was shared: its makers may know nothing
+		// of it.
+		final Set<String> left = new HashSet<>();
 
 		Text() {
 		}
@@ -66,6 +69,7 @@ public class SharedZipModelTest {
 			more = of.more;
 			had.add(more);
 			deleted.addAll(of.deleted);
+			left.addAll(of.left);
 		}
 
 		byte[] bytes() {
@@ -74,7 +78,8 @@ public class SharedZipModelTest {
 		}
 	}
 
-	private record Sent(Text text, String says) {
+	// was: the one it was made from by hand, or null.
+	private record Sent(Text text, String says, Sent was) {
 	}
 
 	private final class Person {
@@ -83,13 +88,15 @@ public class SharedZipModelTest {
 		// What it received last, which is all there was before the ids.
 		ZipRecord last;
 		// What they typed themselves, not after another's text, and whether
-		// they ever shared more than they had received.
+		// they type at all.
 		final Set<String> own = new HashSet<>();
-		boolean shared;
-		final Set<String> received = new HashSet<>();
+		final boolean writes;
+		// Each line and file they changed in any way, or decided.
+		final Set<String> acts = new HashSet<>();
 		long time = 1000;
 
-		Person(int i) throws IOException {
+		Person(boolean writes) throws IOException {
+			this.writes = writes;
 			library = new Library(temp.newFolder(), temp.newFolder());
 		}
 
@@ -107,6 +114,8 @@ public class SharedZipModelTest {
 		}
 	}
 
+	// What was known to who made the ZIP of each id.
+	private final Map<String, Set<Integer>> made = new HashMap<>();
 	private int events;
 	private int fresh;
 	private int answers;
@@ -118,10 +127,20 @@ public class SharedZipModelTest {
 	private int silentAnswers;
 	private int silentLost;
 	private int beforeLost;
-	// Those where nobody wrote in the folder and it was never shared: what
-	// others wrote may go then, as before, but no word of the user's.
+	// Those where the folder is as the last ZIP came: what others wrote may
+	// go then, as before, but no word of the user's.
 	private int untouched;
 	private int othersLost;
+	// Of ZIPs that name one known here: "up to date" though others' words differ, "changed here" or a conflict
+	// though who made the ZIP knew all that is here, and a file that goes
+	// though it was only not ticked.
+	private int untrueSame;
+	private int untrueChanged;
+	private int leftGone;
+	// Words of the user's that go by what is called an older version.
+	private int olderLost;
+	private int olders;
+	private String first;
 	// Whether all is as before the ids: no ZIP has any, no sharing is kept.
 	private boolean before;
 	private int unknown;
@@ -136,6 +155,7 @@ public class SharedZipModelTest {
 
 	private void edit(Random random, Text text, int values) {
 		if (random.nextInt(8) == 0) {
+			text.known.add(++events);
 			if (text.more != null && random.nextBoolean()) {
 				// With all it was before.
 				text.had.add(text.more);
@@ -188,7 +208,10 @@ public class SharedZipModelTest {
 	private Sent send(Person person, boolean ticked) throws IOException {
 		person.store();
 		Text text = new Text(person.text);
-		text.more = ticked ? text.more : null;
+		if (!ticked && text.more != null) {
+			text.left.add(text.more);
+			text.more = null;
+		}
 		File zip = Sharing.of(person.library.files(), null, MAIN,
 				BuiltinNames.ALL).write(person.library.files(), text.more !=
 						null ? List.of(MORE.toString()) : List.of(),
@@ -199,10 +222,15 @@ public class SharedZipModelTest {
 		// At a time of its own, not of this fast test.
 		ZipRecord record = read.record();
 		if (before) {
-			return new Sent(text, null);
+			return new Sent(text, null, null);
 		}
-		// What came and is passed on as it is keeps its ids: nobody wrote.
-		person.shared |= !person.received.contains(record.ids().get(0));
+		// Who went back to an earlier ZIP sends that one.
+		Set<Integer> was = made.putIfAbsent(record.ids().get(0),
+				new HashSet<>(text.known));
+		if (was != null) {
+			text.known.clear();
+			text.known.addAll(was);
+		}
 		new ZipRecord(WALK, record.zip(), record.newest(), person.time,
 				record.files(), record.texts(), record.ids())
 				.keepBeside(person.library.store().folder(), true);
@@ -211,7 +239,7 @@ public class SharedZipModelTest {
 				if (entry.getName().endsWith(ZipOrigin.FILE)) {
 					return new Sent(text, new String(file
 							.getInputStream(entry).readAllBytes(),
-							StandardCharsets.UTF_8));
+							StandardCharsets.UTF_8), null);
 				}
 			}
 		}
@@ -240,7 +268,6 @@ public class SharedZipModelTest {
 			person.store();
 			assertTrue(record.keep(state));
 			person.last = record;
-			person.received.addAll(firstOf(record));
 			return;
 		}
 		person.store();
@@ -250,6 +277,13 @@ public class SharedZipModelTest {
 			++unknown;
 			return;
 		} else if (zip.age(came) == ZipRecord.Age.SAME) {
+			if (!zip.ids().isEmpty() &&
+					(person.last == null || !person.last.files().entrySet()
+							.containsAll(zip.files().entrySet())) &&
+					differs(person, sent.text)) {
+				++untrueSame;
+				tell("up to date", person, sent);
+			}
 			return;
 		}
 		++answers;
@@ -257,7 +291,34 @@ public class SharedZipModelTest {
 				person.library.files(), came, zip, BuiltinNames.ALL);
 		Text mine = person.text;
 		boolean loses = loses(update, mine, sent.text, null);
-		if (!zip.ids().isEmpty() && !person.shared && person.last != null &&
+		boolean older = zip.isOlder(state, came);
+		if (older) {
+			olderLost += loses(update, mine, sent.text, person.acts) ? 1 : 0;
+		} else if (!zip.ids().isEmpty() && loses(update, mine, sent.text,
+				person.last != null && isAs(mine, person.last) ? person.own
+						: null)) {
+			tell("lost", person, sent);
+		}
+		if (!zip.ids().isEmpty() && sent.text.known.containsAll(mine.known) &&
+				!came.ids().isEmpty() && (isHere(update, "main.frag") ||
+						came.files().containsKey("more.txt") &&
+								sent.text.more != null &&
+								isHere(update, "more.txt") &&
+								!sent.text.left.contains(mine.more) &&
+								!mine.left.contains(sent.text.more))) {
+			++untrueChanged;
+			tell("changed here " + update.files(), person, sent);
+		}
+		if (!zip.ids().isEmpty() && mine.more != null &&
+				more(update, mine) == null &&
+				sent.text.left.contains(mine.more) &&
+				!sent.text.deleted.contains(mine.more)) {
+			++leftGone;
+			tell("a file not ticked goes", person, sent);
+		}
+		if (older) {
+			++olders;
+		} else if (!zip.ids().isEmpty() && person.last != null &&
 				isAs(mine, person.last)) {
 			++untouched;
 			othersLost += loses ? 1 : 0;
@@ -276,7 +337,12 @@ public class SharedZipModelTest {
 		}
 		Text merged = new Text(mine);
 		merged.known.addAll(sent.text.known);
+		if (older || loses) {
+			// The folder goes back to what others went on from.
+			merged.known.add(++events);
+		}
 		merged.deleted.addAll(sent.text.deleted);
+		merged.left.addAll(sent.text.left);
 		merged.had.addAll(sent.text.had);
 		merged.had.addAll(sent.text.lines);
 		merged.had.add(sent.text.more);
@@ -291,8 +357,11 @@ public class SharedZipModelTest {
 				if (mine.lines.contains(line) !=
 						sent.text.lines.contains(line)) {
 					changed(merged, line);
+					person.acts.add(line);
 				}
 			}
+			person.acts.add(mine.more);
+			person.acts.add(sent.text.more);
 			if (mine.more == null && sent.text.more != null) {
 				merged.deleted.addAll(merged.had);
 				merged.deleted.add(sent.text.more);
@@ -333,7 +402,38 @@ public class SharedZipModelTest {
 		person.text = merged;
 		assertTrue(record.keepBeside(state, false));
 		person.last = record;
-		person.received.addAll(firstOf(record));
+	}
+
+	private static boolean isHere(ZipUpdate update, String file) {
+		LibraryUpdate.State state = update.files().get(file);
+		return state == LibraryUpdate.State.KEPT ||
+				state == LibraryUpdate.State.MERGED;
+	}
+
+	// Whether something in the folder is neither as in the ZIP nor the user's.
+	private static boolean differs(Person person, Text theirs) {
+		Set<String> all = new HashSet<>(person.text.lines);
+		all.addAll(theirs.lines);
+		for (String line : all) {
+			if (person.text.lines.contains(line) != theirs.lines.contains(
+					line) && !person.acts.contains(line)) {
+				return true;
+			}
+		}
+		return theirs.more != null && !theirs.more.equals(person.text.more) &&
+				!person.acts.contains(person.text.more) &&
+				!person.acts.contains(theirs.more);
+	}
+
+	private void tell(String what, Person person, Sent sent) {
+		if (first == null || !first.contains(what.split(" \\{")[0])) {
+			first = (first == null ? "" : first + "\n") + what + "\nhere " + person.text.lines + " " +
+					person.text.more + "\nzip " + sent.text.lines + " " +
+					sent.text.more + "\nlast " + (person.last == null ? null
+					: person.last.ids() + new String(person.last.texts().get(
+							"main.frag"), StandardCharsets.UTF_8)
+							.replace('\n', ',')) + "\nsays " + sent.says;
+		}
 	}
 
 	// The other file as the update leaves it.
@@ -343,10 +443,6 @@ public class SharedZipModelTest {
 				: state == LibraryUpdate.State.GOES ? null
 				: new String(update.merged().files().get("more.txt"),
 						StandardCharsets.UTF_8);
-	}
-
-	private static List<String> firstOf(ZipRecord zip) {
-		return zip.ids().isEmpty() ? List.of() : zip.ids().subList(0, 1);
 	}
 
 	private static boolean isAs(Text text, ZipRecord zip) {
@@ -378,17 +474,42 @@ public class SharedZipModelTest {
 				: !more.equals(mine.more) && !theirs.had.contains(mine.more));
 	}
 
+	private Sent byHand(Random random, Sent of, int values) {
+		Text text = new Text(of.text);
+		if (of.was != null && random.nextInt(3) == 0) {
+			// Back to what it was made from.
+			for (String line : of.was.text.lines) {
+				if (!text.lines.contains(line)) {
+					changed(text, line);
+				}
+			}
+			for (String line : text.lines) {
+				if (!of.was.text.lines.contains(line)) {
+					changed(text, line);
+				}
+			}
+			text.lines.clear();
+			text.lines.addAll(of.was.text.lines);
+		} else {
+			edit(random, text, values);
+		}
+		return new Sent(text, of.says, of);
+	}
+
 	// by hand: how often a ZIP was changed on a computer, its file left in;
 	// silent: how often without that file.
 	private String run(int runs, int values, double copies, double byHand,
 			double silent) throws Exception {
 		answers = asked = lost = undone = unknown = silentAnswers =
-				silentLost = beforeLost = untouched = othersLost = 0;
+				silentLost = beforeLost = untouched = othersLost =
+				untrueSame = untrueChanged = leftGone = olderLost = olders = 0;
+		first = null;
 		for (int seed = 0; seed < runs; ++seed) {
 			Random random = new Random(seed);
 			List<Person> people = new ArrayList<>();
 			for (int i = 0; i < 4; ++i) {
-				people.add(new Person(i));
+				// Some only receive, and share what they have.
+				people.add(new Person(random.nextInt(3) > 0));
 			}
 			Text first = new Text();
 			for (int i = 0; i < 10; ++i) {
@@ -401,7 +522,7 @@ public class SharedZipModelTest {
 			for (int step = 0; step < 50; ++step) {
 				Person person = people.get(random.nextInt(4));
 				int what = random.nextInt(10);
-				if (what < 4 && person.text != null) {
+				if (what < 4 && person.text != null && person.writes) {
 					Set<String> was = new HashSet<>(person.text.lines);
 					was.add(person.text.more);
 					if (random.nextDouble() < copies && !seen.isEmpty()) {
@@ -418,15 +539,30 @@ public class SharedZipModelTest {
 							person.own.add(person.text.more);
 						}
 					}
+					Set<String> is = new HashSet<>(person.text.lines);
+					is.add(person.text.more);
+					for (String line : was) {
+						if (!is.contains(line)) {
+							person.acts.add(line);
+						}
+					}
+					is.removeAll(was);
+					person.acts.addAll(is);
 				} else if (what < 7 && person.text != null) {
-					Sent one = send(person, random.nextInt(3) > 0);
-					if (random.nextDouble() < byHand) {
-						Text text = new Text(one.text);
-						edit(random, text, values);
-						one = new Sent(text, one.says);
+					Sent one;
+					if (random.nextDouble() < byHand && !sent.isEmpty()) {
+						// One of the last again and again, its file left in.
+						one = byHand(random, sent.get(Math.max(0, sent.size() -
+								1 - random.nextInt(2))), values);
+					} else {
+						one = send(person, random.nextInt(3) > 0);
 					}
 					if (random.nextDouble() < silent) {
-						one = new Sent(one.text, null);
+						// Nor does it say that a file was not ticked.
+						Text text = new Text(one.text);
+						text.deleted.addAll(text.left);
+						text.left.clear();
+						one = new Sent(text, null, null);
 					}
 					seen.add(one.text.lines);
 					sent.add(one);
@@ -444,20 +580,24 @@ public class SharedZipModelTest {
 				(answers - silentAnswers) + " with ids, " + silentLost +
 				" of " + silentAnswers + " without, before " + beforeLost +
 				", others' " + othersLost + " of " + untouched +
-				" untouched";
+				" untouched, untrue: up to date " + untrueSame +
+				", changed " + untrueChanged + ", not ticked and gone " +
+				leftGone + ", older " + olders + " of them lost " + olderLost;
 	}
 
 	@Test
 	public void nothingGoesWithoutAQuestion() throws Exception {
 		int runs = 40;
+		int failed = 0;
 		for (double copies : new double[]{0, 0.25}) {
 			for (double[] kind : new double[][]{{0, 0}, {0.3, 0},
 					{0, 0.3}}) {
 				String said = run(runs, 0, copies, kind[0], kind[1]);
-				System.out.println(said);
-				assertEquals(said, 0, lost - silentLost);
-				assertTrue(said, silentLost <= beforeLost);
+				System.out.println(said + (first != null ? "\n" + first : ""));
+				failed += lost - silentLost + untrueSame + untrueChanged +
+						leftGone + Math.max(0, silentLost - beforeLost);
 			}
 		}
+		assertEquals(0, failed);
 	}
 }

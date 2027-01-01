@@ -656,7 +656,8 @@ final class ZipOpening {
 		}
 		if (of.read && !of.looks) {
 			of.looks = true;
-			look(of, came);
+			// By what it says it may be another of that name.
+			projects.came(of.zip, is -> look(of, is != null ? is : came));
 		}
 		sheet.show(of.found, of.updating, isWallpaper(of.found) ? of.wallpaper
 				: null);
@@ -813,12 +814,7 @@ final class ZipOpening {
 		return is.home() != null || is.lock() != null;
 	}
 
-	// By what it says it may be another of that name.
-	private void look(@NonNull Job of, @NonNull Projects.Came named) {
-		projects.came(of.zip, is -> lookAt(of, is != null ? is : named));
-	}
-
-	private void lookAt(@NonNull Job of, @NonNull Projects.Came came) {
+	private void look(@NonNull Job of, @NonNull Projects.Came came) {
 		settle(of, came.key(), came.folder(), () -> projects.find(of.zip,
 				UniformTable.builtins(), found -> {
 					if (found == null) {

@@ -334,20 +334,20 @@ public final class Projects {
 		return zip;
 	}
 
-	/**
-	 * Keep what zip holds, which files of the library were shared as, so
-	 * that an answer to it is known. Nobody is told if it fails.
-	 */
+	/** Keep what zip, as which something was shared, holds of the library. */
 	public void shared(File zip) {
 		Unzip read = new Unzip(new File(Leftovers.staging(context),
 				Process.myPid() + "-" + unzips++));
 		OPENING.execute(() -> {
 			// A save does not wait for that.
 			read.readShared(zip);
-			QUEUE.execute(() -> guarded(() -> {
-				read.keepShared(library());
-				return null;
-			}, problem -> null));
+			QUEUE.execute(() -> {
+				try {
+					read.keepShared(library());
+				} catch (IOException | RuntimeException | OutOfMemoryError e) {
+					// Nobody is told: an answer is asked about more.
+				}
+			});
 		});
 	}
 

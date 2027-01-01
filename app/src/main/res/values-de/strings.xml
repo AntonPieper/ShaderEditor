@@ -496,7 +496,7 @@
 	<string name="zip_times">ZIP: %1$s\nAuf dem Handy: %2$s</string>
 	<string name="zip_take_older">Ältere nehmen</string>
 	<string name="zip_nothing_yours">Du hast nichts geändert</string>
-	<string name="zip_yours">Von dir geändert</string>
+	<string name="zip_yours">Hier geändert</string>
 	<string name="zip_values_stay">deine Werte bleiben</string>
 	<string name="zip_stays_deleted">bleibt gelöscht</string>
 	<string name="zip_both">Hier und in der ZIP geändert</string>
@@ -1346,7 +1346,7 @@
 	<string name="library_file_new">neu</string>
 	<string name="library_file_goes">fällt weg</string>
 	<string name="library_file_kept">bleibt, wie sie hier ist</string>
-	<string name="library_file_merged">ändert sich, deine Änderungen bleiben drin</string>
+	<string name="library_file_merged">ändert sich, was hier geändert wurde, bleibt drin</string>
 	<string name="library_file_yours">von dir geändert, deine Änderungen fallen weg</string>
 	<string name="library_keep">Die alten Dateien auch behalten</string>
 	<string name="library_keep_in">als %1$s</string>

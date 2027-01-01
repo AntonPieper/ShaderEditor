@@ -384,11 +384,11 @@ public class SharedZipTest {
 				"e\n"));
 		ZipWriting writing = update(second, find(second));
 		for (int i = 0; i < 9; ++i) {
-			write("Tide/main.frag", change("five", "6." + i));
+			write("Tide/main.frag", change("five", "8." + i));
 			share("Tide");
 		}
-		// 9 and the one, without the first two of 9.
-		assertEquals(8, records());
+		// The newest 7, and the two it received.
+		assertEquals(9, records());
 		write("Tide/main.frag", change("five", "6.0"));
 		Unzip third = zip("Tide.zip", FIRST + 20_000, Map.of("Tide/main.frag",
 				change("five", "7.0"), "Tide/sea.glsl", SEA, "Tide/extra.glsl",
@@ -454,11 +454,18 @@ public class SharedZipTest {
 
 	// It says what it was made from, and that is nothing known here.
 	@Test
-	public void whatSharesNothingKnownIsAsked() throws Exception {
+	public void whatSharesNothingKnownIsAskedWhereSomebodyWrote()
+			throws Exception {
 		unpackTide();
+		// Passed on as it came, without extra.glsl: nobody wrote.
+		share("Tide");
+		share("Walk");
+		from = "0123456789abcdef".repeat(2);
+		assertEquals(Map.of("main.frag", State.CHANGES, "extra.glsl",
+				State.KEPT), find(answer("Tide", Map.of("Tide/main.frag",
+				change("five", "6.0")))).update().files());
+		write("Tide/main.frag", change("one", "9.0"));
 		for (String folder : new String[]{"Tide", "Walk"}) {
-			share(folder);
-			from = "0123456789abcdef".repeat(2);
 			ZipFound found = find(answer(folder, Map.of(folder + "/main.frag",
 					change("five", "6.0"))));
 			assertEquals("main.frag", found.open().file());
@@ -479,14 +486,15 @@ public class SharedZipTest {
 		write("Walk/main.frag", MAIN);
 		share("Walk");
 		assertEquals(3, records());
-		// Only ids, and the first stays at the end.
+		// Only ids, the newest 64.
 		for (int i = 0; i < 30; ++i) {
 			write("Walk/main.frag", change("one", i + ".5"));
 			share("Walk");
 		}
 		String[] lines = from.split("\n");
-		assertEquals(18, lines.length);
-		assertEquals(first.split("\n")[2], lines[17]);
+		// With the line that its notes.txt was left out.
+		assertEquals(36, lines.length);
+		assertEquals(first.split("\n")[2], lines[34]);
 		assertEquals(8, records());
 		from = first;
 		assertEquals(path("Walk"), find(answer("Walk", Map.of(
@@ -610,13 +618,19 @@ public class SharedZipTest {
 		assertTrue(find(zip).same());
 	}
 
-	// Two friends change what was shared by hand: both have its file and id.
+	// By hand nothing tells two friends' ZIPs from one changed twice.
 	@Test
-	public void twoChangedByHandFromOneAreNotOfEachOther() throws Exception {
+	public void oneChangedByHandAfterAnotherTakesItsPlace() throws Exception {
 		share("Walk");
 		Unzip one = answer("Walk", Map.of("Walk/main.frag",
 				change("one", "9.0")));
 		update(one, find(one));
+		ZipFound found = find(answer("Walk", Map.of("Walk/main.frag",
+				change("one", "8.0"))));
+		assertEquals(Map.of("main.frag", State.CHANGES, "notes.txt",
+				State.KEPT), found.update().files());
+		// With a word of the user's in there it is the sharing again.
+		write("Walk/main.frag", change("one", "9.0").replace("2.0", "2.5"));
 		assertEquals(Map.of("main.frag", State.MERGED, "notes.txt",
 				State.KEPT), find(answer("Walk", Map.of("Walk/main.frag",
 				change("five", "6.0")))).update().files());
@@ -650,7 +664,7 @@ public class SharedZipTest {
 			ZipFound found = find(answer(folder, Map.of(folder + "/main.frag",
 					change("one", "2.0").replace("5.0", "6.0"))));
 			assertEquals(State.KEPT, found.update().files().get("extra.txt"));
-			assertEquals("main.frag", found.open().file());
+			assertEquals(later == 0, found.clashes().isEmpty());
 		}
 	}
 
@@ -665,24 +679,87 @@ public class SharedZipTest {
 		File b = pack(sharing("Both/b.frag"), "b");
 		library = new Library(temp.newFolder(), temp.newFolder());
 		assertEquals(path("Both"), unpack(read(a)));
-		assertNull(find(read(b)));
+		assertEquals(Map.of("a.frag", State.KEPT, "b.frag", State.NEW),
+				find(read(b)).update().files());
 	}
 
-	// Nor by what one without it names, which the friend sent back.
+	// A friend has all of it, and then one comes without a file: also if they
+	// pass it on, nobody's goes. By a ZIP of the whole folder it goes.
 	@Test
-	public void aFileLeftOutIsNotNamedByAnotherEither() throws Exception {
-		write("Walk/extra.txt", "my own\n");
-		keep(pack(sharing("Walk/main.frag"), "Walk",
-				List.of("Walk/extra.txt")));
-		String first = from.split("\n")[2];
-		assertEquals(first, ZipOrigin.of(ZipOrigin.FILE, from.getBytes())
-				.ids().get(0));
-		File state = library.store().folder();
-		Unzip zip = zip("Walk.zip", FIRST + 60_000, Map.of("Walk/main.frag",
-				MAIN, "Walk/sea.glsl", SEA, "Walk/" + ZipOrigin.FILE, from));
-		zip.record().in(path("Walk")).keepBeside(state, false);
+	public void aFileNotTickedStaysAlsoWithAFriend() throws Exception {
+		assertTrue(new File(library.folder(), "Walk/notes.txt").delete());
+		write("Walk/extra.txt", "e\n");
+		File all = pack(sharing("Walk/main.frag"), "Walk",
+				List.of("Walk/extra.txt"));
+		keep(all);
+		assertFalse(from.contains("part"));
+		File part = share("Walk");
+		assertTrue(from.endsWith("\npart\n"));
+		Library mine = library;
+		library = new Library(temp.newFolder(), temp.newFolder());
+		unpack(read(all));
+		assertTrue(find(read(part)).same());
+		Map<String, String> change = Map.of("Walk/main.frag",
+				change("one", "9.0"));
+		Map<String, State> stays = Map.of("main.frag", State.CHANGES,
+				"extra.txt", State.KEPT);
+		assertEquals(stays, find(answer("Walk", change)).update().files());
+
+		library = new Library(temp.newFolder(), temp.newFolder());
+		unpack(read(part));
+		write("Walk/main.frag", change("one", "9.0"));
 		share("Walk");
-		assertFalse(from.contains(first));
+		assertTrue(from.endsWith("\npart\n"));
+		library = mine;
+		assertEquals(stays, find(answer("Walk", change)).update().files());
+
+		from = says(all);
+		assertEquals(State.GOES, find(answer("Walk", change)).update()
+				.files().get("extra.txt"));
+	}
+
+	// Both answer with the app, so neither says that it knows of the other.
+	@Test
+	public void theAnswersOfTwoFriendsComeTogether() throws Exception {
+		File zip = share("Walk");
+		Library mine = library;
+		List<Unzip> answers = new ArrayList<>();
+		for (String name : new String[]{"one", "five"}) {
+			library = new Library(temp.newFolder(), temp.newFolder());
+			unpack(read(zip));
+			write("Walk/main.frag", change(name, "9.0"));
+			answers.add(read(pack("Walk", "Walk")));
+		}
+		library = mine;
+		for (Unzip answer : answers) {
+			update(answer, find(answer));
+		}
+		assertEquals(change("one", "9.0").replace("5.0", "9.0"),
+				text("Walk/main.frag"));
+	}
+
+	// The one shared first is taken again, and then that of the answer.
+	@Test
+	public void anEarlierTextIsOlderHoweverOftenItIsTaken() throws Exception {
+		File zip = share("Walk");
+		Unzip answer = answer("Walk", Map.of("Walk/main.frag",
+				change("one", "9.0")));
+		update(answer, find(answer));
+		for (int i = 0; i < 2; ++i) {
+			// Each is read anew, as by a tap.
+			ZipFound found = find(read(zip));
+			assertTrue(found.older());
+			assertEquals(State.CHANGES, found.update().files().get(
+					"main.frag"));
+			update(read(zip), found);
+			assertEquals(MAIN, text("Walk/main.frag"));
+			answer = answer("Walk", Map.of("Walk/main.frag",
+					change("one", "9.0")));
+			found = find(answer);
+			assertTrue(found.older());
+			update(answer, found);
+			assertEquals(change("one", "9.0"), text("Walk/main.frag"));
+		}
 	}
 
 	private static String change(String name, String to) {

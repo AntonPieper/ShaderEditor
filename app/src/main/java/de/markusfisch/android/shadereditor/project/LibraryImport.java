@@ -172,16 +172,12 @@ final class LibraryImport {
 				} else if (path == null) {
 					++hidden;
 					if (ZipOrigin.isFile(name)) {
-						ZipOrigin one = null;
 						try {
-							one = ZipOrigin.of(name, text(zip));
+							from = ZipOrigin.of(name, text(zip));
 						} catch (Refused e) {
 							// Too large: as any hidden file.
 							copy(zip, null);
 						}
-						// That of the outermost folder.
-						from = one == null || from != null && from.top()
-								.length() < one.top().length() ? from : one;
 					} else if (state == null || !state.take(name, zip, this::copy)) {
 						copy(zip, null);
 					}

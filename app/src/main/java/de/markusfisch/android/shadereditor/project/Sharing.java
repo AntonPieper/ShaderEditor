@@ -532,12 +532,21 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			Map<String, String> held) {
 		List<String> ids;
 		try {
-			ids = ZipRecord.ids(library.store().folder(), ProjectPath.of(
-					top.substring(0, top.length() - 1)), zip, held,
-					library.files().walk());
+			ProjectPath folder = ProjectPath.of(top.substring(0,
+					top.length() - 1));
+			Map<String, byte[]> there = new TreeMap<>();
+			add(library.files().walk(), folder, there, new ArrayList<>(),
+					Integer.MAX_VALUE, null);
+			boolean part = false;
+			for (String path : there.keySet()) {
+				part |= !held.containsKey(path.substring(top.length()));
+			}
+			ids = ZipRecord.ids(library.store().folder(), folder, zip, held,
+					part);
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {
 			// It goes out all the same: an answer is asked about more.
 			ids = ZipOrigin.next(List.of());
+			ids.add(ZipOrigin.PART);
 		}
 		return ZipOrigin.text(ids, held);
 	}
