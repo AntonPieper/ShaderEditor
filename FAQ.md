@@ -55,6 +55,13 @@ Go to system **Settings → Display → Wallpaper → Live Wallpapers** and choo
 
 As soon as Shader Wallpaper is active live wallpaper, you can change what shader is running from app menu with **Set as wallpaper** and **Update wallpaper**.
 
+## Can the lock screen show another shader than the home screen?
+
+Yes, where your shaders are files. Open the shader and tap **Use on lock screen**
+in its menu (⋮), or choose it in **Settings → Wallpaper → Lock screen**. For one
+on both again, choose **Always same as wallpaper** there. If the lock screen keeps
+another picture, set ShaderEditor for it, too, on the screen Android opens.
+
 ## Why can’t both cameras be opened at same time?
 
 This is system limitation.

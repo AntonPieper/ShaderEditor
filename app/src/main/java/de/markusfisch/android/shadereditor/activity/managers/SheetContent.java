@@ -218,6 +218,8 @@ public final class SheetContent {
 		CharSequence word = subject.wallpaperWord();
 		if (!TextUtils.equals(word, wallpaper.getText())) {
 			wallpaper.setText(word);
+			// As wide as the row, it would ask for no place beside Share.
+			wallpaper.requestLayout();
 		}
 		large(R.id.sheet_share, subject.share());
 		CharSequence of = subject.wallpaperOf();

@@ -14,6 +14,7 @@ import android.os.Build;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.PopupWindow;
 import android.widget.TextView;
@@ -193,9 +194,15 @@ public class WallpaperScreensTest {
 
 	@Test
 	public void theRenewedOneIsSaidWithoutUndo() {
-		two();
+		atHome(POND);
+		world.open(SEA);
+		use();
+		assertEquals(keeps(R.string.on_lock_screen), message());
+		// A touch: the Undo before it does not stay for the copy after it.
+		world.activity().onUserInteraction();
 		tap();
-		assertEquals(text(R.string.lock_screen_updated), message());
+		world.until(() -> text(R.string.lock_screen_updated).equals(
+				message()));
 		assertFalse(shown(com.google.android.material.R.id.snackbar_action));
 	}
 
@@ -216,6 +223,20 @@ public class WallpaperScreensTest {
 		assertEquals(keeps(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
 				? R.string.on_lock_screen : R.string.for_lock_screen),
 				message());
+	}
+
+	// Under each other while "Update lock screen" needs the whole width.
+	@Test
+	@Config(qualifiers = "w360dp-h740dp-xhdpi")
+	public void withShorterWordsTheButtonsStandSideBySideAgain() {
+		two();
+		world.activity().findViewById(R.id.sheet_wallpaper).getRootView()
+				.requestLayout();
+		world.work();
+		LinearLayout row = (LinearLayout) view().getParent();
+		assertEquals(LinearLayout.VERTICAL, row.getOrientation());
+		world.open(HILL);
+		assertEquals(LinearLayout.HORIZONTAL, row.getOrientation());
 	}
 
 	@Test

@@ -5,6 +5,7 @@ import android.graphics.drawable.Drawable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ImageSpan;
+import android.util.TypedValue;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -223,8 +224,11 @@ public final class OpenShader implements SheetContent.Subject {
 		// It asks for which screen.
 		Drawable arrow = Objects.requireNonNull(AppCompatResources.getDrawable(
 				activity, R.drawable.ic_arrow_drop_down)).mutate();
-		float dp = activity.getResources().getDisplayMetrics().density;
-		arrow.setBounds(0, 0, Math.round(12 * dp), Math.round(18 * dp));
+		// As large as the text grows, in the middle of its line and no higher.
+		float sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1f,
+				activity.getResources().getDisplayMetrics());
+		arrow.setBounds(Math.round(-4 * sp), Math.round(-2 * sp),
+				Math.round(12 * sp), Math.round(14 * sp));
 		arrow.setTint(MaterialColors.getColor(activity,
 				com.google.android.material.R.attr.colorOnSurface, 0));
 		return new SpannableStringBuilder(word).append('\u00a0').append(
