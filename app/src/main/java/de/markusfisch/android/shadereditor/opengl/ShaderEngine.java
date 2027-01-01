@@ -1691,10 +1691,15 @@ public final class ShaderEngine {
 				: inputs.capture(draw, now, fTimeMax);
 		int heard = sound.heard(draw, soundSeconds(frame));
 		frame.soundPosition = film != null ? frame.soundPosition : heard;
-		// Once for every program the frame draws.
-		sources.update(now);
-		builtins.again = film;
 		var played = inputs.played();
+		// Once for every program the frame draws.
+		synchronized (played != null ? played.log : sources) {
+			sources.update(now);
+			for (int i = 0; played != null && i < sources.ears.size(); ++i) {
+				played.log.seen(sources.ears.get(i), now);
+			}
+		}
+		builtins.again = film;
 		var live = builtins.live = played == null ? null : played.picture(
 				frame, now, draw == Playback.Draw.FRAME && frame.frame > 0 &&
 						swap == Playback.Swap.NONE);

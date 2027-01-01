@@ -381,6 +381,13 @@ final class ActiveBuiltins {
 		}
 		var next = again.next().value(program, uniform);
 		if (isList(uniform)) {
+			if (between && slot.source() instanceof ListSource &&
+					!(slot.source() instanceof SensorList)) {
+				// Nothing came: no rows but the one that says the end.
+				return uniform.getType() == GlslType.INT
+						? new int[]{Math.min(own[0], 0)}
+						: new int[]{1, 0, 0, 0, Float.floatToIntBits(-1)};
+			}
 			// Each has rows of its own.
 			return between || next == null ? own : next;
 		}

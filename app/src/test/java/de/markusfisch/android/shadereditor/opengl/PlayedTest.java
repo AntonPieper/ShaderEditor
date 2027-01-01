@@ -9,10 +9,12 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 
 import android.app.Application;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.hardware.Sensor;
 import android.os.BatteryManager;
 import android.os.Looper;
+import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -43,6 +45,8 @@ import de.markusfisch.android.shadereditor.hardware.InputLog;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.SensorEvents;
 import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.service.NotificationList;
+import de.markusfisch.android.shadereditor.service.NotificationService;
 
 // Played on a phone that takes long for a picture, and drawn again: each
 // picture one saw, and others between them.
@@ -670,12 +674,215 @@ public class PlayedTest extends StateFixture {
 		assertEquals(600 * MS, (long) filmed.lastKey());
 	}
 
+	// What came has a number, in the rows of list. In the film none is twice,
+	// none is left out, and none that was there is gone again.
+	private void assertNothingGoesBack(String why, String list, String count,
+			float scale) {
+		int seen = -1;
+		int newest = -1;
+		for (var picture : said.entrySet()) {
+			var is = picture.getValue();
+			int rows = (int) of(is, count)[0];
+			int last = seen;
+			if (rows > 0) {
+				var values = of(is, list + "[0]");
+				int first = Math.round(values[0] * scale);
+				last = Math.round(values[rows * 4 - 4] * scale);
+				if (seen >= 0) {
+					assertEquals(why + " at " + picture.getKey(), seen + 1,
+							first);
+				}
+				assertEquals(why + " at " + picture.getKey(), rows - 1,
+						last - first);
+			}
+			assertTrue(why + " at " + picture.getKey() + ": " + last +
+					" after " + newest, last >= newest);
+			newest = last;
+			if (times.contains(picture.getKey())) {
+				seen = last;
+			}
+		}
+		assertTrue(why, newest > 20);
+	}
+
+	private void playsAgain() {
+		films = new Painter();
+		times.clear();
+		saw.clear();
+		live.clear();
+	}
+
+	// Each 16 ms something, the finger lifted now and then. It says when it
+	// was, but comes later; below 0 while the picture is begun already.
+	private void playLate(int late, boolean together) {
+		playsAgain();
+		var held = new ArrayList<long[]>();
+		play(prepare("main.frag", lines("uniform vec2 touch;",
+				"uniform int pointerCount;", "uniform float time;",
+				"uniform vec4 mouse;", "uniform vec4 touchEvents[256];",
+				"uniform int touchEventCount;", "void main() {}")), ms -> {
+			if (ms % 16 == 0) {
+				held.add(new long[]{held.size(), ms});
+			}
+			for (var event : held) {
+				long number = event[0];
+				long at = event[1] + late;
+				// Two at once: the first waits for the second.
+				if (together && number % 2 == 0) {
+					at += 16;
+				}
+				if (Math.max(at, event[1]) != ms) {
+					continue;
+				}
+				long then = from + (event[1] - Math.min(0, late)) * MS;
+				int nth = (int) number % 12;
+				touch(nth == 0 ? Touch.DOWN : nth == 11 ? Touch.UP : 2,
+						nth == 0 ? Touch.COMES : nth == 11 ? Touch.GOES
+								: Touch.THERE, number, then);
+			}
+		}, 304, 290, 310, 40, 20, 500, 300, 16, 17, 300, 130, 700, 304);
+	}
+
+	@Test
+	public void whatAFingerDidNeverGoesBack() throws Exception {
+		for (int late : new int[]{0, 5, 20, 300, 700, -40}) {
+			for (boolean together : new boolean[]{false, true}) {
+				playLate(late, together);
+				for (int fps : new int[]{FPS, 60, 4}) {
+					var why = late + " ms late, " + together + ", " + fps;
+					films = new Painter();
+					films.extensions = device.extensions;
+					film(fps);
+					assertEveryPictureOneSawIsThere();
+					assertNothingGoesBack(why, "touchEvents",
+							"touchEventCount", 1);
+					float before = 0;
+					for (var is : said.values()) {
+						float x = of(is, "touch")[0];
+						assertTrue(why + " " + x + " after " + before,
+								x >= before);
+						before = x;
+					}
+				}
+			}
+		}
+	}
+
+	// Also one that comes while the picture is begun already.
+	@Test
+	public void whatASensorSaidNeverGoesBack() throws Exception {
+		var sensors = sensors();
+		var number = new AtomicInteger();
+		meanwhile = () -> {
+			if (played != null) {
+				now += MS / 2;
+				tell(sensors, Sensor.TYPE_GYROSCOPE, number.get());
+				tell(sensors, Sensor.TYPE_GRAVITY, number.getAndIncrement());
+			}
+		};
+		play(prepare("main.frag", lines(
+				"uniform vec4 gyroscopeReadings[256];",
+				"uniform int gyroscopeReadingCount;", "uniform vec4 date;",
+				"uniform vec3 gravity;", "void main() {}")), ms -> {
+			if (ms % 5 == 0) {
+				tell(sensors, Sensor.TYPE_GYROSCOPE, number.get());
+				tell(sensors, Sensor.TYPE_GRAVITY, number.getAndIncrement());
+			}
+		}, 300, 290, 310, 40, 20, 500, 300, 16, 17, 300, 130, 700, 300);
+		meanwhile = () -> {
+		};
+		film(FPS);
+		assertEveryPictureOneSawIsThere();
+		assertNothingGoesBack("gyroscope", "gyroscopeReadings",
+				"gyroscopeReadingCount", 1);
+		float before = 0;
+		for (var is : said.values()) {
+			float x = of(is, "gravity")[0];
+			assertTrue(x + " after " + before, x >= before);
+			before = x;
+		}
+	}
+
+	// One that comes while the film is drawn is none of the play's.
+	@Test
+	public void noNotificationOfNowIsInTheFilm() throws Exception {
+		context = RuntimeEnvironment.getApplication();
+		Settings.Secure.putString(context.getContentResolver(),
+				"enabled_notification_listeners", new ComponentName(context,
+						NotificationService.class).flattenToString());
+		NotificationList.sync(List.of());
+		play(prepare("main.frag", lines("uniform float time;",
+				"uniform vec4 notificationEvents[32];",
+				"uniform int notificationEventCount;",
+				"void main() {}")), ms -> {
+			if (ms == 700) {
+				NotificationList.sync(List.of(new NotificationList.Standing(
+						"then", 1, false, 0)));
+			}
+		}, 300, 300, 300, 300);
+		seen = () -> NotificationList.sync(List.of(
+				new NotificationList.Standing("now", 2, false,
+						filmed.size())));
+		film(FPS);
+		NotificationList.sync(List.of());
+		assertEveryPictureOneSawIsThere();
+		for (var picture : said.entrySet()) {
+			assertEquals("" + picture.getKey(),
+					picture.getKey() == 900 * MS ? 1 : 0, of(
+							picture.getValue(), "notificationEventCount")[0],
+					0);
+		}
+	}
+
+	// Many blocks come at once, each with the time of its samples.
+	@Test
+	public void whatWasHeardNeverGoesBack() throws Exception {
+		context = RuntimeEnvironment.getApplication();
+		var room = new Room();
+		var others = new Others();
+		microphone = room;
+		playback = others;
+		var number = new AtomicInteger();
+		play(prepare("main.frag", lines("uniform float micAmplitude;",
+				"#pragma se input playbackSamples filter=nearest",
+				"uniform sampler2D playbackSamples;",
+				"uniform int playbackSampleCount;",
+				"void main() {}")), ms -> {
+			if (ms % 64 == 0) {
+				for (int i = 0; i < 12; ++i) {
+					room.say(number.incrementAndGet(), 1);
+					others.say(1, 1);
+				}
+			}
+		}, 300, 300, 300, 50, 300, 300);
+		room.blocks.add(-1);
+		others.blocks.add(-1);
+		film(FPS);
+		float loud = 0;
+		float all = 0;
+		float seen = 0;
+		for (var picture : said.entrySet()) {
+			var is = picture.getValue();
+			float heard = seen + of(is, "playbackSampleCount")[0];
+			assertTrue(heard + " after " + all + " at " + picture.getKey(),
+					heard >= all);
+			all = heard;
+			float amplitude = of(is, "micAmplitude")[0];
+			assertTrue(amplitude + " after " + loud + " at " +
+					picture.getKey(), amplitude >= loud);
+			loud = amplitude;
+			seen = times.contains(picture.getKey()) ? all : seen;
+		}
+		assertTrue("" + all, all > 40000);
+	}
+
 	// What the phone hears or plays; a read lasts until the test has more.
 	private static class Room implements MicInputListener.Opener,
 			MicInputListener.Recorder {
 		final BlockingQueue<Integer> blocks = new LinkedBlockingQueue<>();
 		final Semaphore reading = new Semaphore(0);
 		final AtomicInteger opened = new AtomicInteger();
+		volatile Thread reader;
 
 		// Until all of it was heard.
 		void say(int loud, int count) {
@@ -710,6 +917,7 @@ public class PlayedTest extends StateFixture {
 
 		@Override
 		public int read(@NonNull short[] block, int count) {
+			reader = Thread.currentThread();
 			reading.release();
 			try {
 				int loud = blocks.take();
@@ -768,6 +976,27 @@ public class PlayedTest extends StateFixture {
 		assertEquals(1, others.opened.get());
 		room.blocks.add(-1);
 		others.blocks.add(-1);
+	}
+
+	// Else a picture that is begun in between has it, and the next again.
+	@Test
+	public void aBlockIsHeardAndWrittenDownAtOnce() {
+		var log = new InputLog(() -> now, 60 * SECOND);
+		var room = new Room();
+		var ear = new MicInputListener(room);
+		ear.writeDown(log);
+		ear.register();
+		room.say(1, 1);
+		long heard = ear.ring().written();
+		// As the GL thread while it begins one.
+		synchronized (log) {
+			room.blocks.add(2);
+			while (room.reader.getState() != Thread.State.BLOCKED) {
+				Thread.yield();
+			}
+			assertEquals(heard, ear.ring().written());
+		}
+		room.blocks.add(-1);
 	}
 
 	// Blocks that come four at once have the times of their samples.

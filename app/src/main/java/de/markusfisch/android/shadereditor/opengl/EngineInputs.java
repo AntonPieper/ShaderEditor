@@ -562,6 +562,9 @@ final class EngineInputs {
 				playedNext = null;
 				played.begin(strokes, now);
 			}
+			if (played != null) {
+				played.log.seen(played, now);
+			}
 		}
 		return in;
 	}
