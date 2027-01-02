@@ -1,8 +1,13 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Shader;
 import android.os.Build;
 import android.util.AttributeSet;
 
@@ -22,6 +27,8 @@ public class SpokenSlider extends Slider {
 	private float ringAt;
 	@Nullable
 	private Paint ring;
+	@Nullable
+	private Paint track;
 
 	SpokenSlider(@NonNull Context context) {
 		super(context);
@@ -61,8 +68,50 @@ public class SpokenSlider extends Slider {
 		invalidate();
 	}
 
+	/** Have the track show colours, from its start to its end. */
+	void setColours(@NonNull int... colours) {
+		if (track == null) {
+			track = new Paint(Paint.ANTI_ALIAS_FLAG);
+			setTrackTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+			setThumbTintList(ColorStateList.valueOf(MaterialColors.getColor(
+					this, com.google.android.material.R.attr.colorOnSurface)));
+		}
+		// From 0 to 1: onDraw gives it the width.
+		track.setShader(new LinearGradient(0, 0, 1, 0, colours, null,
+				Shader.TileMode.CLAMP));
+		invalidate();
+	}
+
+	// On either side of the thumb, as Material's own.
+	private void drawTrack(@NonNull Canvas canvas, @NonNull Paint track) {
+		float start = getTrackSidePadding();
+		float end = start + getTrackWidth();
+		float thumb = start + getValue() / getValueTo() * getTrackWidth();
+		float gap = getThumbWidth() / 2f + getThumbTrackGapSize();
+		float half = getTrackHeight() / 2f;
+		float middle = getHeight() / 2f;
+		Matrix across = new Matrix();
+		across.setScale(getTrackWidth(), 1);
+		across.postTranslate(start, 0);
+		track.getShader().setLocalMatrix(across);
+		// Material's track is as much longer as its ends are round.
+		start -= half;
+		end += half;
+		if (thumb - gap > start) {
+			canvas.drawRoundRect(start, middle - half, thumb - gap,
+					middle + half, half, half, track);
+		}
+		if (thumb + gap < end) {
+			canvas.drawRoundRect(thumb + gap, middle - half, end,
+					middle + half, half, half, track);
+		}
+	}
+
 	@Override
 	protected void onDraw(@NonNull Canvas canvas) {
+		if (track != null) {
+			drawTrack(canvas, track);
+		}
 		super.onDraw(canvas);
 		if (ring != null) {
 			float density = getResources().getDisplayMetrics().density;

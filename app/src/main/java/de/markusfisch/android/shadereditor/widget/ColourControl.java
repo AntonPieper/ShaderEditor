@@ -44,7 +44,7 @@ public final class ColourControl extends LinearLayout {
 
 	private final MaterialButton swatch;
 	private final LinearLayout parts;
-	private final Slider[] sliders = new Slider[PARTS.length];
+	private final SpokenSlider[] sliders = new SpokenSlider[PARTS.length];
 	private boolean dragging;
 
 	public ColourControl(@NonNull Context context, @NonNull String name,
@@ -82,6 +82,7 @@ public final class ColourControl extends LinearLayout {
 			say(slider, name + ", " + part, max);
 			slider.addOnChangeListener((s, v, fromUser) -> {
 				say(slider, name + ", " + part, max);
+				showTracks();
 				if (fromUser) {
 					listener.onColour(rgb(), !dragging);
 				}
@@ -103,6 +104,12 @@ public final class ColourControl extends LinearLayout {
 			parts.addView(slider);
 		}
 		addView(parts);
+		int[] hues = new int[7];
+		for (int i = 0; i < hues.length; ++i) {
+			hues[i] = Color.HSVToColor(new float[]{60 * i, 1, 1});
+		}
+		sliders[0].setColours(hues);
+		showTracks();
 		open(false);
 		swatch.setOnClickListener(v -> {
 			open(parts.getVisibility() != VISIBLE);
@@ -146,6 +153,17 @@ public final class ColourControl extends LinearLayout {
 		for (int i = 0; i < hsv.length; ++i) {
 			sliders[i].setValue(i == 0 ? hsv[i] : hsv[i] * HUNDRED);
 		}
+	}
+
+	// Strength and Brightness show what each would make of the colour.
+	private void showTracks() {
+		float hue = sliders[0].getValue();
+		float strength = sliders[1].getValue() / HUNDRED;
+		float brightness = sliders[2].getValue() / HUNDRED;
+		sliders[1].setColours(Color.HSVToColor(new float[]{hue, 0, brightness}),
+				Color.HSVToColor(new float[]{hue, 1, brightness}));
+		sliders[2].setColours(Color.BLACK,
+				Color.HSVToColor(new float[]{hue, strength, 1}));
 	}
 
 	// What the sliders give.
