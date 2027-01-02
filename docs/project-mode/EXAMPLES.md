@@ -143,7 +143,7 @@ Living wallpaper, row 25: `Rain` (a misted window over blurred city lights; a le
 
 Quiet wallpapers, rows 31 to 33, each saving in its own way: `Night city` (every window has its own evening from `daytime`; three rows of houses shift with `offset`, drawn front to back and stopping at the first house that hides the rest), `Silk` (soft folds from a pass at 1/8 size, three palettes by one number) and `Contours` (height lines equally thin on any slope, from the analytic gradient of the noise). Against Horizon at 60 pictures a second, measured on a Mac's GPU, they cost 0.03 (Silk) to 0.83 (Night city).
 
-`Rain`, `Silk`, `Ink`, `Contours` and `Sand` have controls (SPEC 3.3), so a newcomer meets Adjust: up to three each, on what is seen at once, in ranges where the picture stays good and the work bounded. Left alone, each draws what the constants alone drew.
+All six wallpapers, `Sand`, `Bloom`, `Electric Fade`, `Shoal` and `Zen garden` have controls (SPEC 3.3), as have `Planet` and the three that play with sound, so a newcomer meets Adjust: a few each, on what is seen at once (but for `Horizon`'s sunset colour, which Adjust's Hour shows), in ranges where the picture stays good and the work bounded. Left alone, each draws what the constants alone drew.
 
 Rows 34 to 37 (2026-12-25) show what the format learned since: a state that is kept, sound, vertex shaders, several outputs. Arm's compiler counts for a Mali-G68, on the longest path of the pass that fills the screen, 25 cycles a pixel (Zen garden), 14 (Harp), 9 (Planet) and 18 (Shoal), and no pass spills. Planet's map costs 179 at 2048 x 1024, once.
 

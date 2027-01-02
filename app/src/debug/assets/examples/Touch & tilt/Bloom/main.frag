@@ -9,11 +9,13 @@ precision mediump float;
 // Bloom: a screen cannot be brighter than white, but light that spills
 // over its surroundings looks as if it were. scene.frag draws the lanterns,
 // glow.frag their glow, by the library `glow`.
-// Change first: GLOW, then the last number in glow.frag, how wide it is.
+// Change first: Adjust, then the last number in glow.frag, how wide it is.
 #include <noise/noise.glsl>
 #include <glow/glow.glsl>
 
-const float GLOW = 2.8; // 0 shows the scene as it is
+// 0 shows the scene as it is.
+#pragma se control "Glow" min=0.0 max=5.0
+const float GLOW = 2.8;
 
 #pragma se input "scene.frag"
 uniform sampler2D scene;

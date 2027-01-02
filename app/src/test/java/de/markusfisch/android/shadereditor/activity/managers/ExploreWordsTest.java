@@ -126,7 +126,7 @@ public class ExploreWordsTest extends DrawerOnScreen {
 	@Test
 	public void theExamplesHaveWordsAndNoFolders() {
 		examples();
-		assertEquals(Arrays.asList("Einstieg", "Wasser", "3D", "Spiel"),
+		assertEquals(Arrays.asList("Einstieg", "Anpassen", "Wasser", "3D"),
 				words().subList(0, 4));
 		assertTrue(words().size() <= 20);
 		assertFalse(words().contains("noise"));

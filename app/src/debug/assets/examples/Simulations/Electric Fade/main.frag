@@ -8,13 +8,19 @@ precision mediump float;
 
 // Sparks that live by the rules of Conway's Game of Life. One that dies
 // leaves a glow, which spreads and fades. Touch to strike new ones.
-// Change first: FADE and the colours at the end.
+// Change first: Adjust, then the colours at the end.
 #include <noise/noise.glsl>
 
-const float FADE = 0.975; // the glow that is left after each step
+// The glow that is left after each step.
+#pragma se control "Afterglow" min=0.9 max=0.99
+const float FADE = 0.975;
 const float CHARGE = 240.0; // steps until a strike has burnt out, up to 255
-const float SIZE = 0.05; // radius of a strike; 1 = the short side
-const float PAUSE = 1.2; // seconds from one strike by itself to the next
+// The radius of a strike; 1 = the short side.
+#pragma se control "Spark size" min=0.035 max=0.1
+const float SIZE = 0.05;
+// Seconds from one strike by itself to the next.
+#pragma se control "Seconds between sparks" min=0.6 max=4.0
+const float PAUSE = 1.2;
 
 // One cell per 8 x 8 pixels, 20 steps a second. The picture before the
 // first is this image: its bright spots are the first sparks.

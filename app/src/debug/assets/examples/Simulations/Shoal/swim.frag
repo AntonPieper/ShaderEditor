@@ -3,7 +3,7 @@ precision highp float;
 
 /// Where each fish is, one pixel for each. No fish knows the others: it
 /// feels in crowd.frag how full the water around it is and which way those
-/// in it swim. Change first: ROOM, FOLLOW and FEAR.
+/// in it swim. Change first: Adjust, then FOLLOW and FEAR.
 
 #pragma se pass size=32x32
 #pragma se input self frame=previous output=fish
@@ -16,11 +16,15 @@ uniform highp sampler2D crowd;
 #include <noise/noise.glsl>
 #include "shoal.glsl"
 
-const float ROOM = 9.0; // how many others a fish likes around it
+// How many others a fish likes around it.
+#pragma se control "Crowding" min=3.0 max=20.0
+const float ROOM = 9.0;
 const float GATHER = 0.5; // how much it wants that
 const float FOLLOW = 5.0; // how much it swims as the others do
 const float FEAR = 5.0; // how much it flees from a finger
-const float CRUISE = 0.16; // how fast it likes to swim, short sides a second
+// How fast it likes to swim, short sides a second.
+#pragma se control "Swimming speed" min=0.05 max=0.32
+const float CRUISE = 0.16;
 
 uniform vec2 resolution; // 32, 32
 uniform float time; // seconds since load
