@@ -44,6 +44,7 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.tuning.LiteralText;
 import de.markusfisch.android.shadereditor.tuning.Statement;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
@@ -205,6 +206,8 @@ public class TuningBar extends LinearLayout {
 	private com.google.android.material.button.MaterialButtonToggleGroup partsView;
 	private MaterialButton colourView;
 	private LinearLayout coloursView;
+	// The chips say their part alone where one cannot hold its value too.
+	private boolean lettersOnly;
 	private final java.util.List<SpokenSlider> sliders =
 			new java.util.ArrayList<>();
 	private final java.util.List<TextView> sliderValues = new java.util.ArrayList<>();
@@ -434,6 +437,12 @@ public class TuningBar extends LinearLayout {
 			params.width = wanted;
 			content.setLayoutParams(params);
 		}
+		boolean letters = !valuesFit(Math.min(width, max) -
+				content.getPaddingLeft() - content.getPaddingRight());
+		if (letters != lettersOnly) {
+			lettersOnly = letters;
+			showPartTexts();
+		}
 		LinearLayout session = findViewById(R.id.tuning_session);
 		View done = findViewById(R.id.tuning_done);
 		// In landscape Done is in the one row, not under it.
@@ -491,6 +500,58 @@ public class TuningBar extends LinearLayout {
 			lp.gravity = wrap ? android.view.Gravity.END : 0;
 			done.setLayoutParams(lp);
 			super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+		}
+	}
+
+	// Whether every chip holds its part and value beside Colour, in a row
+	// room wide. By the numbers as they stood when tuning came to the vector,
+	// at least as long as 0.00: no drag changes what the chips say.
+	private boolean valuesFit(int room) {
+		Tuned now = tuned;
+		TunedPlace.Vector vector = now != null ? now.place().vector() : null;
+		int count = partsView.getChildCount();
+		if (vector == null || count != vector.parts().size()) {
+			return true;
+		}
+		MaterialButton chip = (MaterialButton) partsView.getChildAt(0);
+		// The chips overlap by their outlines.
+		int width = (room - naturalWidth(colourView) +
+				(count - 1) * chip.getStrokeWidth()) / count -
+				chip.getCompoundPaddingLeft() - chip.getCompoundPaddingRight();
+		String least = now.place().type == Tuning.Type.FLOAT ? "0.00" : "0";
+		for (int i = 0; i < count; ++i) {
+			String value = vector.parts().get(i).literalWithSign();
+			if (i == vector.index()) {
+				// The value may be another by now: as it was at the start.
+				value = now.start().signum() < 0 && !startStyle.startsWith("-")
+						? "-" + startStyle
+						: startStyle;
+			}
+			if (Math.max(chip.getPaint().measureText(partLabel(i, value)),
+					chip.getPaint().measureText(partLabel(i, least))) > width) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	@NonNull
+	private String partLabel(int i, @NonNull String value) {
+		return getContext().getString(R.string.tuning_part,
+				XYZW[Math.min(i, 3)], value);
+	}
+
+	// A screen reader hears part and value, whatever the chip shows.
+	private void showPartTexts() {
+		// The chips stay behind where what is tuned is no vector.
+		if (tuned == null || tuned.place().vector() == null) {
+			return;
+		}
+		for (int i = 0; i < partsView.getChildCount(); ++i) {
+			MaterialButton part = (MaterialButton) partsView.getChildAt(i);
+			String said = partLabel(i, partText(i));
+			part.setText(lettersOnly ? XYZW[Math.min(i, 3)] : said);
+			part.setContentDescription(said);
 		}
 	}
 
@@ -965,11 +1026,7 @@ public class TuningBar extends LinearLayout {
 							LayoutParams.WRAP_CONTENT, 1));
 				}
 			}
-			for (int i = 0; i < parts.size(); ++i) {
-				MaterialButton part = (MaterialButton) partsView.getChildAt(i);
-				part.setText(getContext().getString(R.string.tuning_part,
-						XYZW[Math.min(i, 3)], partText(i)));
-			}
+			showPartTexts();
 			partsView.check(vector.index());
 			showColours(parts.size());
 		} finally {
