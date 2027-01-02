@@ -5,11 +5,15 @@ precision mediump float;
 #endif
 
 // The scene without any glow: two strings of paper lanterns over a lake
-// at dusk, some lit and some not. Change first: LIT and SPACING.
+// at dusk, some lit and some not. Change first: Adjust.
 #include <noise/noise.glsl>
 
-const vec3 LIT = vec3(1.0, 0.6, 0.24); // the paper of a lit lantern
-const float SPACING = 0.21; // from lantern to lantern; 1 = the short side
+// The paper of a lit lantern.
+#pragma se control "Lantern colour"
+const vec3 LIT = vec3(1.0, 0.6, 0.24);
+// From lantern to lantern; 1 = the short side.
+#pragma se control "Lantern spacing" min=0.15 max=0.4
+const float SPACING = 0.21;
 
 uniform vec2 resolution; // size of this pass's picture in pixels
 uniform float time; // seconds since load

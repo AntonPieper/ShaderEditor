@@ -1,8 +1,12 @@
 // Rows of houses with windows that know what time it is. `hour` is 0..24
 // everywhere. Needs <noise/noise.glsl>.
 
-const vec3 LIT = vec3(1.0, 0.72, 0.38); // a lamp behind a window
-const float OWLS = 0.06; // share of the windows that stay lit all night
+// A lamp behind a window.
+#pragma se control "Lamp colour"
+const vec3 LIT = vec3(1.0, 0.72, 0.38);
+// The share of the windows that stay lit all night.
+#pragma se control "Night owls" min=0.0 max=0.5
+const float OWLS = 0.06;
 
 // 1 while the light in a window is on; `id` is any number of its own.
 float lamp(vec2 id, float hour) {

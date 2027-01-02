@@ -34,8 +34,10 @@ public final class WordLine {
 	static final int SEARCHED = 40;
 	/** With so many shaders or fewer all are seen: no line. */
 	static final int SEEN = 9;
-	// The word of the examples to begin with.
-	private static final String START = "start";
+	// The word of the examples to begin with, and then of those one can
+	// change without writing code.
+	private static final List<String> FIRST =
+			Arrays.asList("start", "controls");
 	// What one shader counts for, however many it says.
 	private static final int SAID = 32;
 	// Only so many, of the most shaders, are ranked: what they stand beside
@@ -148,9 +150,12 @@ public final class WordLine {
 		return words(MOST, Collections.<String>emptyList());
 	}
 
-	/** The same, with where to begin before all others: for the examples. */
+	/**
+	 * The same, with where to begin and then what can be adjusted before
+	 * all others: for the examples.
+	 */
 	public List<String> wordsFromStart() {
-		return words(MOST, Collections.singletonList(START));
+		return words(MOST, FIRST);
 	}
 
 	/**

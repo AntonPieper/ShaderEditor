@@ -153,6 +153,15 @@ public class WordLineTest {
 	}
 
 	@Test
+	public void whatCanBeAdjustedStandsSecondOverTheExamples() {
+		WordLine line = taken(shaders("a b controls", "a c controls", "a",
+				"b", "start", "Einstieg"));
+		assertEquals(Arrays.asList("start", "controls", "a", "b"),
+				line.wordsFromStart());
+		assertEquals("controls", line.words().get(line.words().size() - 1));
+	}
+
+	@Test
 	public void aWordThatWouldEndALevelIsNotThere() {
 		assertTrue(line(shaders("a/b", "a/b")).isEmpty());
 	}
