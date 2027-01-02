@@ -584,7 +584,7 @@ final class Rest {
 
 	// The values of the uniforms of a pass, bit by bit, against those of
 	// the frame before.
-	static final class Values implements ActiveBuiltins.Output {
+	private static final class Values implements ActiveBuiltins.Output {
 		private int[] bits = new int[16];
 		private int size = -1;
 		private int at;
@@ -592,22 +592,9 @@ final class Rest {
 		// Where date is read without its last component, which goes on in
 		// every frame (Change.CLOCK_SECOND); else -1.
 		private final int date;
-		private final Lists lists;
 		private int location;
 
-		// Of a single uniform.
-		Values(@NonNull Lists lists) {
-			this.lists = lists;
-			date = -1;
-		}
-
-		@NonNull
-		int[] bits() {
-			return Arrays.copyOf(bits, at);
-		}
-
 		private Values(@NonNull PlanPass pass) {
-			lists = Lists.LOOK;
 			var uniform = pass.program.getUniforms().get("date");
 			date = uniform != null && !pass.changes.contains(Change.ALWAYS)
 					? uniform.location() : -1;
@@ -687,7 +674,7 @@ final class Rest {
 
 		@Override
 		public Lists lists() {
-			return lists;
+			return Lists.LOOK;
 		}
 
 		@Override

@@ -64,14 +64,6 @@ public final class KeptStorage implements Keep.Storage {
 		return copy;
 	}
 
-	@NonNull
-	@Override
-	public Keep.Storage onlyRead() {
-		var storage = readOnly(source);
-		storage.copy = copy;
-		return storage;
-	}
-
 	// Any thread.
 	@Override
 	public boolean hasRoom() {

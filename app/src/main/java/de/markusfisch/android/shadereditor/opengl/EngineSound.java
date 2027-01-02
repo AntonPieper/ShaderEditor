@@ -30,8 +30,6 @@ final class EngineSound implements SoundTexture.Samples {
 	private boolean room;
 	@NonNull
 	private Tried tried = Tried.NONE;
-	// Where the first one begins.
-	private int begins;
 	private boolean readsPicture;
 	private boolean audible;
 	private boolean paused;
@@ -56,10 +54,6 @@ final class EngineSound implements SoundTexture.Samples {
 		if (maker != null) {
 			maker.setAudible(audible);
 		}
-	}
-
-	synchronized boolean isAudible() {
-		return audible;
 	}
 
 	synchronized void tryOut(@NonNull Tried tried) {
@@ -178,7 +172,6 @@ final class EngineSound implements SoundTexture.Samples {
 			maker.player.setPlaying(!paused);
 			maker.setAudible(audible);
 			tryOut(tried);
-			maker.player.startAt(begins);
 			maker.setRead(read && !hidden);
 			maker.setRests(sourcesPaused);
 		}
@@ -226,15 +219,9 @@ final class EngineSound implements SoundTexture.Samples {
 	// The sound goes on at sample, as the picture does; one that reads the
 	// block before has none and begins anew (SoundMaker.make()).
 	synchronized void goOnAt(int sample) {
-		if (maker != null && (sample != begins || sample == 0)) {
+		if (maker != null) {
 			maker.player.startAt(sample);
 		}
-	}
-
-	// Before the first is shown, of which no block before sample is made;
-	// goOnAt(sample) then leaves it as it is.
-	synchronized void beginAt(int sample) {
-		begins = sample;
 	}
 
 	// Null without a song, and for one that does not play here.
@@ -291,17 +278,6 @@ final class EngineSound implements SoundTexture.Samples {
 	@Nullable
 	synchronized Boolean runs() {
 		return maker != null ? maker.runs() : Boolean.FALSE;
-	}
-
-	// Waits until what is due is made; see SoundPlayer.awaitMade(). False
-	// where a sound that could be made no longer is.
-	boolean awaitMade() throws InterruptedException {
-		BlockMaker maker;
-		synchronized (this) {
-			maker = this.maker;
-		}
-		return maker == null || !maker.awaitRuns() ||
-				maker.player.awaitMade();
 	}
 
 	// Whether that became known since this was asked last.

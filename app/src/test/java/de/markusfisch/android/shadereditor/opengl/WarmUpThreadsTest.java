@@ -2,17 +2,12 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.graphics.SurfaceTexture;
-import android.media.MediaCodecInfo;
-import android.media.MediaCodecList;
-import android.media.MediaFormat;
 import android.os.Looper;
 import android.view.SurfaceHolder;
 
@@ -27,22 +22,13 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.annotation.RealObject;
-import org.robolectric.shadows.MediaCodecInfoBuilder;
 import org.robolectric.util.ReflectionHelpers;
 
-import java.io.File;
-import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
-import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 
 import javax.microedition.khronos.egl.EGL10;
 import javax.microedition.khronos.egl.EGL11;
@@ -52,18 +38,13 @@ import javax.microedition.khronos.egl.EGLSurface;
 import javax.microedition.khronos.opengles.GL;
 import javax.microedition.khronos.opengles.GL10;
 
-import de.markusfisch.android.shadereditor.film.ExactFilm;
-import de.markusfisch.android.shadereditor.film.Film;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
-// ShaderView.warmUp() and startExactFilm() on GLSurfaceView's own GL thread,
-// over a fake EGL.
+// ShaderView.warmUp() on GLSurfaceView's own GL thread, over a fake EGL.
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35}, application = Application.class,
 		shadows = {WarmUpThreadsTest.FakeEgl.class,
 				WarmUpThreadsTest.Driver.class,
-				WarmUpThreadsTest.Encoders.class,
-				WarmUpThreadsTest.NoContext.class,
 				WarmUpThreadsTest.Pauses.class})
 public class WarmUpThreadsTest {
 	// Only what never comes takes this long.
@@ -92,38 +73,6 @@ public class WarmUpThreadsTest {
 		protected void checkGLESVersion() {
 			ReflectionHelpers.setField(real, "mMultipleGLESContextsAllowed",
 					true);
-		}
-	}
-
-	// A device with these alone, which notes when a film asks for one.
-	@Implements(MediaCodecList.class)
-	public static class Encoders {
-		static volatile Runnable onAsked;
-		static volatile MediaCodecInfo[] all = {};
-
-		@Implementation
-		protected void __constructor__(int kind) {
-		}
-
-		@Implementation
-		protected MediaCodecInfo[] getCodecInfos() {
-			onAsked.run();
-			return all;
-		}
-
-		// Android 6 asks it for each encoder's sizes.
-		@Implementation
-		protected static Map<String, Object> getGlobalSettings() {
-			return Map.of();
-		}
-	}
-
-	// For a film of its own; Robolectric's is only half a one.
-	@Implements(value = SoundContext.Egl.class, isInAndroidSdk = false)
-	public static class NoContext {
-		@Implementation
-		protected int open() {
-			return 0;
 		}
 	}
 
@@ -272,7 +221,6 @@ public class WarmUpThreadsTest {
 
 	@After
 	public void end() {
-		Encoders.all = new MediaCodecInfo[0];
 		if (gpu.compiling != null) {
 			gpu.compiling.countDown();
 		}
@@ -311,309 +259,6 @@ public class WarmUpThreadsTest {
 		view.onResume();
 		draws();
 		assertEquals(programs, gpu.programs.size());
-	}
-
-	// The GL thread is still busy as a film is asked for. That begins once the
-	// view has handed on what it keeps; where it cannot, the view goes on.
-	@Test
-	public void aFilmBeginsBehindTheLastStateOfTheView() {
-		surface();
-		set("");
-		view.onResume();
-		draws();
-		engine.setAudible(true);
-		var asked = new AtomicInteger();
-		var busy = new AtomicBoolean(true);
-		var kept = new AtomicBoolean();
-		Encoders.onAsked = () -> {
-			// Hidden is what it is once the GL thread did all it was told,
-			// at last to keep the state.
-			kept.set(!busy.get() && ReflectionHelpers.<Boolean>getField(
-					engine, "hidden"));
-			asked.incrementAndGet();
-		};
-		var main = Thread.currentThread();
-		view.queueEvent(() -> {
-			// Until the main thread waits for it, or did not.
-			while (main.getState() != Thread.State.WAITING &&
-					asked.get() == 0) {
-				Thread.yield();
-			}
-			busy.set(false);
-		});
-		assertFalse(view.startExactFilm("film", new ExactFilm.Shot(30, 1, 1,
-				new ExactRun.Start(0, 0, 0)), new ExactFilm.Listener() {
-			@Override
-			public void onPicture(int drawn, int all) {
-			}
-
-			@Override
-			public void onBegun() {
-			}
-
-			@Override
-			public void onEnded(File film, Film.Problem problem) {
-				throw new AssertionError("there was none");
-			}
-		}));
-		assertEquals(1, asked.get());
-		assertTrue(kept.get());
-		assertTrue(engine.isAudible());
-		draws();
-	}
-
-	private static final class Ended implements ExactFilm.Listener {
-		int times;
-		File film;
-		Film.Problem problem;
-
-		@Override
-		public void onPicture(int drawn, int all) {
-		}
-
-		@Override
-		public void onBegun() {
-		}
-
-		@Override
-		public void onEnded(File film, Film.Problem problem) {
-			++times;
-			this.film = film;
-			this.problem = problem;
-		}
-	}
-
-	// Plays for a moment, with a finger down.
-	private Played played() {
-		var begun = new ArrayList<Boolean>();
-		view.startPlay(60, begun::add);
-		onMain("the play begins", () -> !begun.isEmpty());
-		assertEquals(List.of(true), begun);
-		Played played = ReflectionHelpers.<AtomicReference<Played>>getField(
-				view, "played").get();
-		engine.pointer(new Touch(Touch.DOWN, new float[]{1, 1, 0}, 1, null,
-				List.of()));
-		// The one it begins behind, and one more.
-		onMain("the play has a picture", () -> played.again(30).size() > 1);
-		assertFalse(isForgotten(played));
-		return played;
-	}
-
-	private void onMain(String what, Now done) {
-		until(what, () -> {
-			Shadows.shadowOf(Looper.getMainLooper()).idle();
-			return done.is();
-		});
-	}
-
-	private static boolean isForgotten(Played played) {
-		return played.shader == null && ReflectionHelpers.<Map<?, ?>>getField(
-				played.log, "channels").isEmpty();
-	}
-
-	private void plays() {
-		surface();
-		set("");
-		view.onResume();
-		draws();
-	}
-
-	@Test
-	public void whatIsPlayedIsForgottenWhereNoFilmFollows() {
-		plays();
-		for (Runnable end : List.<Runnable>of(view::dropPlay,
-				() -> view.surfaceChanged(holder, 1, 4, 8),
-				() -> view.surfaceDestroyed(holder), view::onPause)) {
-			view.onPause();
-			surface();
-			view.onResume();
-			draws();
-			var played = played();
-			end.run();
-			until("it is forgotten", () -> isForgotten(played));
-			assertFalse(view.startPlayedFilm("film", 30, new Ended()));
-		}
-	}
-
-	@Test
-	public void withoutAnEncoderThePlayIsForgottenAndTheViewGoesOn() {
-		plays();
-		Encoders.onAsked = () -> {
-		};
-		var played = played();
-		var ended = new Ended();
-		assertFalse(view.startPlayedFilm("film", 30, ended));
-		assertTrue(isForgotten(played));
-		assertEquals(0, ended.times);
-		draws();
-	}
-
-	// No place for it, and no context to draw it in. FilmEndsTest has that
-	// each other way to end is said too, ExactFilmTest one that is given up.
-	@Test
-	public void howeverThePlayedFilmEndsThePlayIsForgotten()
-			throws IOException {
-		plays();
-		Encoders.onAsked = () -> {
-		};
-		Encoders.all = new MediaCodecInfo[]{avc()};
-		// A film is not smaller than 160.
-		view.layout(0, 0, 320, 640);
-		var films = new File(RuntimeEnvironment.getApplication()
-				.getFilesDir(), "film");
-		for (var why : List.of(Film.Problem.SPACE, Film.Problem.SHADER)) {
-			var played = played();
-			var ended = new Ended();
-			if (why == Film.Problem.SPACE) {
-				// Nothing can be written below a file.
-				assertTrue(!films.exists() || films.delete());
-				assertTrue(films.createNewFile());
-			}
-			assertTrue("" + why, view.startPlayedFilm("film", 30, ended));
-			onMain("the film ends", () -> ended.times > 0);
-			if (why == Film.Problem.SPACE) {
-				assertTrue(films.delete());
-			}
-			assertEquals(why, ended.problem);
-			assertNull(ended.film);
-			assertTrue(isForgotten(played));
-			draws();
-			assertEquals(1, ended.times);
-		}
-	}
-
-	// fps 0: no gap is one.
-	@Test
-	public void aFilmWithoutAGapIsTheOneOfTheScreen() throws IOException {
-		endsWithTheFilmOfTheScreen(0);
-	}
-
-	// Here as there is no context to draw it in.
-	@Test
-	public void whereTheSmoothFilmFailsTheOneOfTheScreenStays()
-			throws IOException {
-		endsWithTheFilmOfTheScreen(10000);
-	}
-
-	private void endsWithTheFilmOfTheScreen(int fps) throws IOException {
-		plays();
-		Encoders.onAsked = () -> {
-		};
-		Encoders.all = new MediaCodecInfo[]{avc()};
-		view.layout(0, 0, 320, 640);
-		var ended = new Ended();
-		assertTrue(view.startSmoothFilm("film", fps, ended));
-		Film film = ReflectionHelpers.getField(view, "film");
-		AtomicReference<Played> its = ReflectionHelpers.getField(view,
-				"played");
-		onMain("it plays", () -> its.get() != null &&
-				its.get().again(10000).size() > 10 &&
-				its.get().lacks(fps) == fps > 0);
-		var played = its.get();
-		// Longer than the film, which may end with what rested until then.
-		assertTrue(played.log.holds(System.nanoTime() + Film.LONGEST));
-		assertEquals(fps > 0, played.lacks(fps));
-		// Only the test says how that one ends, whose encoder is none here.
-		ReflectionHelpers.setField(film, "over", true);
-		view.endFilm();
-		var ending = new CountDownLatch(1);
-		view.queueEvent(ending::countDown);
-		until("nothing is written down", () -> ending.getCount() == 0);
-		int had = played.again(0).size();
-		draws();
-		assertEquals(had, played.again(0).size());
-		var whole = new File(RuntimeEnvironment.getApplication()
-				.getFilesDir(), "whole/film.mp4");
-		assertTrue(whole.getParentFile().mkdirs());
-		Files.write(whole.toPath(), new byte[]{1, 2, 3});
-		Film.Listener listener = ReflectionHelpers.getField(film, "listener");
-		listener.onEnded(whole, null);
-		// At once without a gap.
-		assertEquals(fps > 0 ? 0 : 1, ended.times);
-		onMain("it ends", () -> ended.times > 0);
-		assertEquals(whole, ended.film);
-		assertNull(ended.problem);
-		assertArrayEquals(new byte[]{1, 2, 3},
-				Files.readAllBytes(whole.toPath()));
-		assertTrue(isForgotten(played));
-		draws();
-		assertEquals(1, ended.times);
-	}
-
-	// The encoder fails while the GL thread is about to play.
-	@Test
-	public void aPlayThatBeginsAfterItsFilmEndedIsLetGo() {
-		plays();
-		Encoders.onAsked = () -> {
-		};
-		Encoders.all = new MediaCodecInfo[]{avc()};
-		view.layout(0, 0, 320, 640);
-		var goesOn = new CountDownLatch(1);
-		var stands = new CountDownLatch(1);
-		view.queueEvent(() -> {
-			stands.countDown();
-			try {
-				goesOn.await();
-			} catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-			}
-		});
-		until("the GL thread stands", () -> stands.getCount() == 0);
-		var ended = new Ended();
-		assertTrue(view.startSmoothFilm("film", 30, ended));
-		Film film = ReflectionHelpers.getField(view, "film");
-		List<?> queued = ReflectionHelpers.getField(ReflectionHelpers
-				.getField(view, "mGLThread"), "mEventQueue");
-		until("its begin is queued", () -> !queued.isEmpty());
-		Film.Listener listener = ReflectionHelpers.getField(film, "listener");
-		listener.onEnded(null, Film.Problem.FAILED);
-		var begun = new CountDownLatch(1);
-		view.queueEvent(begun::countDown);
-		goesOn.countDown();
-		until("it began", () -> begun.getCount() == 0);
-		assertEquals(Film.Problem.FAILED, ended.problem);
-		assertNull(ReflectionHelpers.<AtomicReference<Played>>getField(view,
-				"played").get());
-	}
-
-	// While a picture is drawn, and not once that is done.
-	@Test
-	public void aPictureIsWantedFromWhenAControlIsSet() {
-		plays();
-		var goesOn = new CountDownLatch(1);
-		var stands = new CountDownLatch(1);
-		view.queueEvent(() -> {
-			stands.countDown();
-			try {
-				goesOn.await();
-			} catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-			}
-		});
-		until("the GL thread stands", () -> stands.getCount() == 0);
-		Object engine = ReflectionHelpers.getField(view, "engine");
-		AtomicInteger asks = ReflectionHelpers.getField(engine, "asks");
-		int before = asks.get();
-		view.applyTuning();
-		int after = asks.get();
-		goesOn.countDown();
-		assertEquals(before + 1, after);
-		draws();
-	}
-
-	private static MediaCodecInfo avc() {
-		var format = MediaFormat.createVideoFormat(
-				MediaFormat.MIMETYPE_VIDEO_AVC, 1920, 1920);
-		return MediaCodecInfoBuilder.newBuilder().setName("avc")
-				.setIsEncoder(true).setCapabilities(MediaCodecInfoBuilder
-						.CodecCapabilitiesBuilder.newBuilder()
-						.setMediaFormat(format).setIsEncoder(true)
-						.setColorFormats(new int[]{MediaCodecInfo
-								.CodecCapabilities.COLOR_FormatSurface})
-						.setProfileLevels(new MediaCodecInfo
-								.CodecProfileLevel[0])
-						.build())
-				.build();
 	}
 
 	// The unseen surface fails once; the seen one is fine.
@@ -707,6 +352,34 @@ public class WarmUpThreadsTest {
 		}
 		assertTrue("" + swapsUnseen.get(), swapsUnseen.get() <= 3);
 		view.onResume();
+	}
+
+	// While a picture is drawn, and not once that is done.
+	@Test
+	public void aPictureIsWantedFromWhenAControlIsSet() {
+		surface();
+		set("");
+		view.onResume();
+		draws();
+		var goesOn = new CountDownLatch(1);
+		var stands = new CountDownLatch(1);
+		view.queueEvent(() -> {
+			stands.countDown();
+			try {
+				goesOn.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		until("the GL thread stands", () -> stands.getCount() == 0);
+		Object engine = ReflectionHelpers.getField(view, "engine");
+		AtomicInteger asks = ReflectionHelpers.getField(engine, "asks");
+		int before = asks.get();
+		view.applyTuning();
+		int after = asks.get();
+		goesOn.countDown();
+		assertEquals(before + 1, after);
+		draws();
 	}
 
 	// The programs are made beside the GL thread: nobody waits.

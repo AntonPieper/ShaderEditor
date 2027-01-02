@@ -10,7 +10,6 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -89,15 +88,6 @@ public final class ShaderState {
 		this.clocks = clocks;
 		this.clock = clock;
 		this.sample = sample;
-	}
-
-	// The same for another engine, which spends it.
-	@NonNull
-	ShaderState again() {
-		var again = new ShaderState(world, shader,
-				Objects.requireNonNull(pasts), clocks, clock, sample);
-		again.window = window;
-		return again;
 	}
 
 	void drawnIn(@Nullable Keep keeper, int turn) {

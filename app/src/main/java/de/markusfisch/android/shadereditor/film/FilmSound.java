@@ -135,7 +135,7 @@ final class FilmSound {
 		}
 	}
 
-	void put(@NonNull short[] pairs, int from, int to) {
+	private void put(@NonNull short[] pairs, int from, int to) {
 		if (to > from) {
 			sink.put(Arrays.copyOfRange(pairs, 2 * from, 2 * to));
 			written += to - from;

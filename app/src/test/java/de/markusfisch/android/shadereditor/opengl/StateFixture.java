@@ -11,7 +11,6 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.util.Consumer;
 import androidx.lifecycle.LifecycleOwner;
 
 import java.util.List;
@@ -20,10 +19,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
-import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
-import de.markusfisch.android.shadereditor.hardware.Song;
-import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.Preparation;
 
 // An engine on a fake device, and shaders with a past to draw in it.
@@ -48,21 +44,7 @@ abstract class StateFixture {
 	Context context;
 	boolean notifications = true;
 	boolean battery = true;
-	// The microphone, what the phone plays, the loudspeaker and the decoder
-	// of a test that needs them.
-	@Nullable
-	MicInputListener.Opener microphone;
-	@Nullable
-	MicInputListener.Opener playback;
-	@Nullable
-	SoundPlayer.Opener speaker;
-	@Nullable
-	Song.Opener songs;
 	Executor encoder = Runnable::run;
-	// Once a frame, after its time was taken and before its sources are
-	// asked.
-	Runnable meanwhile = () -> {
-	};
 
 	StateFixture() {
 		device.extensions = "GL_OES_texture_half_float " +
@@ -304,46 +286,6 @@ abstract class StateFixture {
 				return context;
 			}
 
-			// Without a context a phone that plays nothing, but has a rate.
-			@NonNull
-			@Override
-			public SoundPlayer.Opener speaker() {
-				return speaker != null ? speaker : context != null ? EngineHost.super.speaker()
-						: new SoundPlayer.Opener() {
-					@Override
-					public int rate() {
-						return 48000;
-					}
-
-					@Nullable
-					@Override
-					public SoundPlayer.Speaker open(
-							@NonNull Consumer<SoundPlayer.Loss> lost) {
-						return null;
-					}
-				};
-			}
-
-			@NonNull
-			@Override
-			public MicInputListener.Opener microphone() {
-				return microphone != null ? microphone
-						: EngineHost.super.microphone();
-			}
-
-			@NonNull
-			@Override
-			public MicInputListener.Opener playback() {
-				return playback != null ? playback
-						: EngineHost.super.playback();
-			}
-
-			@NonNull
-			@Override
-			public Song.Opener songs() {
-				return songs != null ? songs : EngineHost.super.songs();
-			}
-
 			@Override
 			public boolean hasNotifications() {
 				return notifications;
@@ -384,10 +326,7 @@ abstract class StateFixture {
 			@NonNull
 			@Override
 			public WallClock wallClock() {
-				return () -> {
-					meanwhile.run();
-					return 0;
-				};
+				return () -> 0;
 			}
 
 			@NonNull
