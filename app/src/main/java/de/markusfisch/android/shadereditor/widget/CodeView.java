@@ -1724,6 +1724,10 @@ public class CodeView extends View {
 		// The place belongs to the first error of the line.
 		List<String> said = worded(messages);
 		said.set(0, withLocated(line, said.get(0)));
+		String hint = hintSaid(line);
+		if (hint != null) {
+			said.add(hint);
+		}
 		return TextUtils.join("\n", said);
 	}
 
@@ -5322,6 +5326,18 @@ public class CodeView extends View {
 		}
 	}
 
+	// What the row of line tells below its messages, naming the hint's line
+	// where it is another; null where it tells nothing.
+	@Nullable
+	private String hintSaid(int line) {
+		int hint = marks.hintFor(line);
+		if (hint < 0) {
+			return null;
+		}
+		String words = worded(marks.hint().message());
+		return hint == line ? words : errorOnLine(hint, words);
+	}
+
 	private int hintFor(int line) {
 		return said != null || marks == null ? -1 : marks.hintFor(line);
 	}
@@ -5349,9 +5365,8 @@ public class CodeView extends View {
 		int hintFrom = text.length;
 		if (hint >= 0) {
 			// The hint first: a driver's message may fill every line.
-			String words = worded(marks.hint().message());
 			String[] told = MessageRow.lines(Collections.singletonList(
-					hint == line ? words : errorOnLine(hint, words)),
+					hintSaid(line)),
 					Math.max(1, width), rowStyle, MessageRow.MAX_LINES - 1);
 			text = MessageRow.lines(shown, Math.max(1, width), rowStyle,
 					MessageRow.MAX_LINES - told.length);

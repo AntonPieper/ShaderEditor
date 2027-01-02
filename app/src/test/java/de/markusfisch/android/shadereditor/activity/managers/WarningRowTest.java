@@ -279,6 +279,58 @@ public class WarningRowTest {
 		assertEquals("'{' is never closed", rowText());
 	}
 
+	// One who cannot see is told how to mend it, too.
+	@Test
+	public void theStateSaysTheHintBelowAnError() throws IOException {
+		start("float a = 1.0\nfloat b;\nvoid main() { }\n");
+		enableAccessibility();
+		ProjectDiagnostic missing = ProjectDiagnostic.missingSemicolon(
+				ProjectPath.of("Grey/main.frag"), 1, "1.0");
+		report(error("syntax error", 2), missing, error("more", 2));
+		caretAt(1);
+		assertEquals("Line 2 of 4, error. syntax error\nmore\n" +
+				"Line 1: ';' is missing after '1.0'", said());
+		// Its own line says it once, as its warning.
+		caretAt(0);
+		assertEquals("Line 1 of 4, warning. ';' is missing after '1.0'",
+				said());
+		// Gone with the next build.
+		report(error("syntax error", 2));
+		caretAt(1);
+		assertEquals("Line 2 of 4, error. syntax error", said());
+	}
+
+	@Test
+	public void theStateSaysTheHintOfTheErrorsOwnLine() throws IOException {
+		RuntimeEnvironment.setQualifiers("+de");
+		start("float a = time * 3;\nvoid main() { }\n");
+		enableAccessibility();
+		report(error("wrong operand types", 1),
+				ProjectDiagnostic.wholeNumbers(ProjectPath.of("Grey/main.frag"),
+						1, List.of("3"), List.of(17)));
+		caretAt(0);
+		assertTrue(said(), said().endsWith("wrong operand types\n" +
+				"3 ist hier eine ganze Zahl, schreibe 3.0"));
+	}
+
+	@Test
+	public void theStateSaysAnOpenBraceAtBothLines() throws IOException {
+		start("void main() {\n\tfor (;;) {\n\t\tdiscard;\n}\n");
+		enableAccessibility();
+		report(error("syntax error", 4), ProjectDiagnostic.openBrace(
+				ProjectPath.of("Grey/main.frag"), 2));
+		caretAt(3);
+		assertEquals("Line 4 of 5, error. syntax error\n" +
+				"Line 2: '{' is never closed", said());
+		caretAt(1);
+		assertEquals("Line 2 of 5, warning. '{' is never closed", said());
+	}
+
+	private void caretAt(int line) {
+		int at = code().getDocument().text().lineStart(line);
+		code().getDocument().select(at, at);
+	}
+
 	@Test
 	public void theSecondWarningOfALineKeepsItsAdvice() throws IOException {
 		start("uniform float tim, dat;\nvoid main() { }\n");
