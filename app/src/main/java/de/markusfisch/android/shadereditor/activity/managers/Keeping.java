@@ -40,6 +40,7 @@ import java.util.concurrent.Executors;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.film.FilmFolder;
+import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 /**
@@ -122,7 +123,7 @@ public final class Keeping {
 		if (file == null) {
 			say(R.string.keep_gone);
 		} else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-			keep(file);
+			copy(file, null);
 		} else if (!file.getPath().equals(asked)) {
 			ask(file);
 		}
@@ -177,112 +178,99 @@ public final class Keeping {
 		if (result.getResultCode() != Activity.RESULT_OK || uri == null) {
 			return;
 		}
-		ContentResolver resolver =
-				activity.getApplicationContext().getContentResolver();
 		File file = own(path);
 		if (file == null) {
-			COPIES.execute(() -> discard(resolver, uri));
+			// The target is not touched: it may be a file of the user's.
 			say(R.string.keep_gone);
 			return;
 		}
-		copy(file, () -> {
-			try (InputStream in = new FileInputStream(file)) {
-				write(resolver, uri, in);
-				return new Done(R.string.keep_saved, uri,
-						type(file.getName()));
-			} catch (IOException | RuntimeException e) {
-				discard(resolver, uri);
-				return new Done(R.string.keep_failed, null, null);
-			}
-		});
+		copy(file, uri);
 	}
 
-	@RequiresApi(Build.VERSION_CODES.Q)
-	private void keep(@NonNull File file) {
-		ContentResolver resolver =
-				activity.getApplicationContext().getContentResolver();
-		String type = type(file.getName());
-		boolean film = "video/mp4".equals(type);
-		copy(file, () -> {
-			Uri uri = null;
-			// Opened first: a file tidied away leaves no entry.
-			try (InputStream in = new FileInputStream(file)) {
-				ContentValues values = new ContentValues();
-				values.put(MediaStore.MediaColumns.DISPLAY_NAME,
-						file.getName());
-				values.put(MediaStore.MediaColumns.MIME_TYPE, type);
-				values.put(MediaStore.MediaColumns.RELATIVE_PATH,
-						(film ? Environment.DIRECTORY_MOVIES
-								: Environment.DIRECTORY_PICTURES) +
-								"/Shader Editor");
-				// Unseen until it is whole.
-				values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-				Uri collection = film
-						? MediaStore.Video.Media.getContentUri(
-						MediaStore.VOLUME_EXTERNAL_PRIMARY)
-						: MediaStore.Images.Media.getContentUri(
-						MediaStore.VOLUME_EXTERNAL_PRIMARY);
-				uri = resolver.insert(collection, values);
-				if (uri == null) {
-					throw new IOException(file.getName());
-				}
-				write(resolver, uri, in);
-				values.clear();
-				values.put(MediaStore.MediaColumns.IS_PENDING, 0);
-				if (resolver.update(uri, values, null, null) != 1) {
-					throw new IOException(file.getName());
-				}
-				return new Done(R.string.keep_in_gallery, uri, type);
-			} catch (IOException | RuntimeException e) {
-				if (uri != null) {
-					resolver.delete(uri, null, null);
-				}
-				return new Done(R.string.keep_failed, null, null);
-			}
-		});
-	}
-
-	private interface Copy {
-		@NonNull
-		Done run();
-	}
-
-	private void copy(@NonNull File file, @NonNull Copy copy) {
+	// chosen: where the save dialog said, before Android 10; else null.
+	private void copy(@NonNull File file, @Nullable Uri chosen) {
 		String path = file.getPath();
 		if (!COPYING.add(path)) {
 			return;
 		}
+		ContentResolver resolver =
+				activity.getApplicationContext().getContentResolver();
 		var done = state.done;
 		COPIES.execute(() -> {
 			try {
-				done.postValue(copy.run());
+				done.postValue(copied(resolver, file, chosen));
 			} finally {
 				COPYING.remove(path);
 			}
 		});
 	}
 
-	private static void write(@NonNull ContentResolver resolver,
-			@NonNull Uri uri, @NonNull InputStream in) throws IOException {
-		try (OutputStream out = resolver.openOutputStream(uri)) {
-			if (out == null) {
-				throw new IOException(uri.toString());
+	@NonNull
+	private static Done copied(@NonNull ContentResolver resolver,
+			@NonNull File file, @Nullable Uri chosen) {
+		String type = type(file.getName());
+		Uri uri = chosen;
+		boolean begun = false;
+		// Opened first: a file tidied away leaves no entry.
+		try (InputStream in = new FileInputStream(file)) {
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+				uri = entry(resolver, file.getName(), type);
 			}
-			byte[] buffer = new byte[1 << 16];
-			for (int n; (n = in.read(buffer)) > 0; ) {
-				out.write(buffer, 0, n);
+			if (uri == null) {
+				throw new IOException(file.getName());
 			}
+			try (OutputStream out = resolver.openOutputStream(uri)) {
+				if (out == null) {
+					throw new IOException(file.getName());
+				}
+				begun = true;
+				DirectoryProjectFiles.copy(in, out);
+			}
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+				ContentValues whole = new ContentValues();
+				whole.put(MediaStore.MediaColumns.IS_PENDING, 0);
+				if (resolver.update(uri, whole, null, null) != 1) {
+					throw new IOException(file.getName());
+				}
+				return new Done(R.string.keep_in_gallery, uri, type);
+			}
+			return new Done(R.string.keep_saved, uri, type);
+		} catch (IOException | RuntimeException e) {
+			// The gallery's entry is ours; what the dialog gave only once
+			// it was written into.
+			if (uri != null && (chosen == null || begun)) {
+				try {
+					if (chosen != null) {
+						DocumentsContract.deleteDocument(resolver, uri);
+					} else {
+						resolver.delete(uri, null, null);
+					}
+				} catch (IOException | RuntimeException again) {
+					// It stays; a pending entry of the gallery is unseen.
+				}
+			}
+			return new Done(R.string.keep_failed, null, null);
 		}
 	}
 
-	// The empty or half document the dialog made.
-	private static void discard(@NonNull ContentResolver resolver,
-			@NonNull Uri uri) {
-		try {
-			DocumentsContract.deleteDocument(resolver, uri);
-		} catch (IOException | RuntimeException e) {
-			// Its provider does not delete.
-		}
+	// A new entry of the gallery, unseen until it is whole.
+	@Nullable
+	@RequiresApi(Build.VERSION_CODES.Q)
+	private static Uri entry(@NonNull ContentResolver resolver,
+			@NonNull String name, @Nullable String type) {
+		boolean film = "video/mp4".equals(type);
+		ContentValues values = new ContentValues();
+		values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+		values.put(MediaStore.MediaColumns.MIME_TYPE, type);
+		values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+				(film ? Environment.DIRECTORY_MOVIES
+						: Environment.DIRECTORY_PICTURES) + "/Shader Editor");
+		values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+		return resolver.insert(film
+				? MediaStore.Video.Media.getContentUri(
+				MediaStore.VOLUME_EXTERNAL_PRIMARY)
+				: MediaStore.Images.Media.getContentUri(
+				MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
 	}
 
 	private void say(int sentence) {

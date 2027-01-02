@@ -13,8 +13,11 @@ import android.os.Bundle;
 import android.service.chooser.ChooserAction;
 
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
+import androidx.annotation.StringRes;
 
 import java.io.File;
 
@@ -181,40 +184,39 @@ public class NavigationManager {
 		}
 		if (more != null && Build.VERSION.SDK_INT >=
 				Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-			chooser.putExtra(Intent.EXTRA_CHOOSER_CUSTOM_ACTIONS,
-					new ChooserAction[]{new ChooserAction.Builder(
-							Icon.createWithResource(activity, R.drawable.ic_add),
-							activity.getString(R.string.share_more_files),
-							PendingIntent.getActivity(activity, 0,
-									new Intent(activity, MainActivity.class)
-											.setAction(SHARE_MORE)
-											.putExtras(more),
-									PendingIntent.FLAG_UPDATE_CURRENT |
-											PendingIntent.FLAG_IMMUTABLE))
-							.build()});
+			addButton(chooser, R.drawable.ic_add, R.string.share_more_files,
+					new Intent(activity, MainActivity.class)
+							.setAction(SHARE_MORE)
+							.putExtras(more));
 		}
 		if (keep != null) {
-			offerToKeep(chooser, Keeping.intent(activity, keep));
+			Intent save = Keeping.intent(activity, keep);
+			// From 14 on a button of the sheet, before it the first app.
+			if (Build.VERSION.SDK_INT >=
+					Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+				addButton(chooser, R.drawable.ic_save, R.string.share_keep,
+						save);
+			} else {
+				chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{
+						new LabeledIntent(save, activity.getPackageName(),
+								R.string.share_keep, R.drawable.ic_keep_app)});
+			}
 		}
 		activity.startActivity(chooser);
 	}
 
-	// From 14 on a button of the sheet, before it the first app there.
-	private void offerToKeep(@NonNull Intent chooser, @NonNull Intent keep) {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-			chooser.putExtra(Intent.EXTRA_CHOOSER_CUSTOM_ACTIONS,
-					new ChooserAction[]{new ChooserAction.Builder(
-							Icon.createWithResource(activity, R.drawable.ic_save),
-							activity.getString(R.string.share_keep),
-							PendingIntent.getActivity(activity, 0, keep,
-									PendingIntent.FLAG_UPDATE_CURRENT |
-											PendingIntent.FLAG_IMMUTABLE))
-							.build()});
-		} else {
-			chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{
-					new LabeledIntent(keep, activity.getPackageName(),
-							R.string.share_keep, R.drawable.ic_keep_app)});
-		}
+	// The sheet's one button of ours.
+	@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+	private void addButton(@NonNull Intent chooser, @DrawableRes int icon,
+			@StringRes int label, @NonNull Intent start) {
+		chooser.putExtra(Intent.EXTRA_CHOOSER_CUSTOM_ACTIONS,
+				new ChooserAction[]{new ChooserAction.Builder(
+						Icon.createWithResource(activity, icon),
+						activity.getString(label),
+						PendingIntent.getActivity(activity, 0, start,
+								PendingIntent.FLAG_UPDATE_CURRENT |
+										PendingIntent.FLAG_IMMUTABLE))
+						.build()});
 	}
 
 	private void tryStartActivity(Intent intent) {

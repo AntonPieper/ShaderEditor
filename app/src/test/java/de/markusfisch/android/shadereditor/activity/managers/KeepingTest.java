@@ -35,6 +35,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -43,6 +44,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -65,6 +68,9 @@ public class KeepingTest {
 		private final List<Uri> deleted = new ArrayList<>();
 		private File written;
 		private boolean full;
+		private boolean stuck;
+		private boolean shut;
+		private CountDownLatch gate;
 		private int pending = -1;
 
 		@Override
@@ -89,6 +95,9 @@ public class KeepingTest {
 		@Override
 		public int delete(@NonNull Uri uri, String selection, String[] args) {
 			deleted.add(uri);
+			if (stuck) {
+				throw new IllegalStateException("database or disk is full");
+			}
 			return 1;
 		}
 
@@ -103,6 +112,16 @@ public class KeepingTest {
 		@Override
 		public ParcelFileDescriptor openFile(@NonNull Uri uri,
 				@NonNull String mode) throws FileNotFoundException {
+			if (shut) {
+				throw new FileNotFoundException();
+			}
+			if (gate != null) {
+				try {
+					gate.await();
+				} catch (InterruptedException e) {
+					throw new FileNotFoundException();
+				}
+			}
 			return ParcelFileDescriptor.open(written, full
 					// Every write fails, as on a full disk.
 					? ParcelFileDescriptor.MODE_READ_ONLY
@@ -209,13 +228,51 @@ public class KeepingTest {
 		assertEquals(1, gallery.deleted.size());
 	}
 
+	// What was handed to the copying thread is done.
+	private static void copied() {
+		Screens.finish(ReflectionHelpers.<ExecutorService>getStaticField(
+				Keeping.class, "COPIES"));
+	}
+
 	@Test
-	public void twoTapsMakeOneFile() {
+	public void twoTapsWhileItIsCopiedMakeOneFile() {
+		gallery.gate = new CountDownLatch(1);
 		tap(film);
 		tap(film);
+		gallery.gate.countDown();
 		assertSaid(R.string.keep_in_gallery);
-		Screens.settle(controller.get());
+		copied();
 		assertEquals(1, gallery.made.size());
+	}
+
+	// The clean-up fails on the same full disk.
+	@Test
+	public void aCleanUpThatFailsIsSaidAllTheSame() {
+		gallery.full = true;
+		gallery.stuck = true;
+		tap(film);
+		assertSaid(R.string.keep_failed);
+	}
+
+	// The process gone, and the task too: the button starts the screen.
+	@Test
+	public void aColdStartKeepsItOnce() {
+		Intent keep = Keeping.intent(controller.get(), film);
+		controller.pause().stop().destroy();
+		controller = screens.build(MainActivity.class, keep).setup();
+		assertSaid(R.string.keep_in_gallery);
+		controller.recreate();
+		copied();
+		assertEquals(1, gallery.made.size());
+	}
+
+	// The task reopened from the recent ones brings its first intent again.
+	@Test
+	public void openedFromRecentsNothingIsKept() {
+		controller.newIntent(Keeping.intent(controller.get(), film)
+				.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY));
+		copied();
+		assertEquals(0, gallery.made.size());
 	}
 
 	@Test
@@ -307,11 +364,50 @@ public class KeepingTest {
 		assertEquals("Bloom.mp4", dialog.getStringExtra(Intent.EXTRA_TITLE));
 		// The process may end meanwhile.
 		controller.recreate();
+		chosen(dialog);
+		assertSaid(R.string.keep_saved);
+		assertArrayEquals(FILM, Files.readAllBytes(gallery.written.toPath()));
+	}
+
+	private void chosen(Intent dialog) {
 		Shadows.shadowOf(controller.get()).receiveResult(dialog,
 				Activity.RESULT_OK, new Intent().setData(Uri.parse(
 						"content://" + MediaStore.AUTHORITY + "/document/1")));
-		assertSaid(R.string.keep_saved);
+	}
+
+	// The dialog may give a file of the user's to write over.
+	@Test
+	@Config(sdk = 23)
+	public void aFileOfTheUserStaysWhereOursIsGone() throws IOException {
+		Files.write(gallery.written.toPath(), FILM);
+		tap(film);
+		Intent dialog = asked();
+		film.delete();
+		chosen(dialog);
+		assertSaid(R.string.keep_gone);
+		copied();
+		assertEquals(0, gallery.deleted.size());
 		assertArrayEquals(FILM, Files.readAllBytes(gallery.written.toPath()));
+	}
+
+	@Test
+	@Config(sdk = 23)
+	public void aPlaceThatDoesNotOpenIsNotDeleted() {
+		gallery.shut = true;
+		tap(film);
+		chosen(asked());
+		assertSaid(R.string.keep_failed);
+		assertEquals(0, gallery.deleted.size());
+	}
+
+	@Test
+	@Config(sdk = 23)
+	public void aFullDiskAtThePlaceLeavesNothing() {
+		gallery.full = true;
+		tap(film);
+		chosen(asked());
+		assertSaid(R.string.keep_failed);
+		assertEquals(1, gallery.deleted.size());
 	}
 
 	@Test
