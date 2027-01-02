@@ -217,6 +217,12 @@ public final class BarFrame implements Frame {
 		shaderViewManager.setOnPictureListener(this::showSwitch);
 		shaderViewManager.setOnQualityListener(
 				extraKeysManager.picture()::setResolution);
+		// Closed, the sheet asks as its list is opened.
+		editorFragment.setOnRead(() -> {
+			if (sheet.isOpen()) {
+				sheet.atRest(sheet.content()::showActs);
+			}
+		});
 		editorFragment.setOnCodeShownListener(shown -> {
 			code.limit(!shown && Motion.animates(statusbar));
 			foot.update();
