@@ -704,7 +704,7 @@ final class LibraryShare {
 	}
 
 	private void send(@NonNull Later<Written> file,
-			@NonNull Consumer<Uri> send) {
+			@NonNull Consumer<File> send) {
 		sharing = true;
 		file.then(written -> {
 			if (!answers()) {
@@ -713,7 +713,7 @@ final class LibraryShare {
 				failed(written.problem());
 				return;
 			}
-			send.accept(uri(written.zip()));
+			send.accept(written.zip());
 		});
 	}
 
@@ -754,7 +754,8 @@ final class LibraryShare {
 						return;
 					}
 					choice = null;
-					send(picture, navigation::sharePicture);
+					send(picture, png ->
+							navigation.sharePicture(uri(png), png));
 				})
 				.setNegativeButton(android.R.string.cancel,
 						(d, w) -> discard.run())
@@ -785,7 +786,8 @@ final class LibraryShare {
 				long time = System.currentTimeMillis();
 				send(write(Sharing.file(new File(activity.getCacheDir(),
 						FOLDER), fileName(of, values.of()), time), time,
-						() -> values::write), navigation::shareValues);
+						() -> values::write), exr ->
+						navigation.shareValues(uri(exr)));
 			}
 		});
 	}
@@ -924,7 +926,7 @@ final class LibraryShare {
 
 	/** Share film, of film/FilmFolder. */
 	void shareFilm(@NonNull File film) {
-		navigation.shareFilm(uri(film));
+		navigation.shareFilm(uri(film), film);
 	}
 
 	@NonNull

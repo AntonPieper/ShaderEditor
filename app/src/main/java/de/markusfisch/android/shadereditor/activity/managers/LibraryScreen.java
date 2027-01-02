@@ -197,6 +197,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private UpdatingLibrary updatingLibrary;
 	@Nullable
 	private UpdatingLibrary.Dialogs updateDialogs;
+	private final Keeping keeping;
 	private final LibraryShare share;
 	private final Describing describing;
 	private final RestartUndo undo;
@@ -589,6 +590,7 @@ public final class LibraryScreen implements ShaderScreen {
 				}
 			}
 		});
+		keeping = new Keeping(activity);
 		share = new LibraryShare(activity, holds, navigationManager,
 				() -> files.file(), new LibraryShare.Preview() {
 					@Nullable
@@ -1085,8 +1087,8 @@ public final class LibraryScreen implements ShaderScreen {
 			openFirstSteps();
 		}
 		libraryAdd.resume();
-		if (state == null) {
-			shareMore(intent);
+		if (state == null && !shareMore(intent)) {
+			keeping.take(intent);
 		}
 		// The examples are a folder like any other, with their pictures.
 		ExamplePictures.fill(activity, holds.projects(), () -> {
@@ -1438,7 +1440,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onNewIntent(@Nullable Intent intent) {
-		if (shareMore(intent)) {
+		if (shareMore(intent) || keeping.take(intent)) {
 			return;
 		}
 		if (intent != null && !Intent.ACTION_MAIN.equals(intent.getAction())) {

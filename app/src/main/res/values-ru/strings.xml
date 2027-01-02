@@ -1313,6 +1313,12 @@
 	<string name="share_unticked_message">Не отмечено, но нужно отмеченному шейдеру:\n\n%s</string>
 	<string name="share_anyway">Всё равно поделиться</string>
 	<string name="share_more_files">Добавить ещё файлы</string>
+	<string name="share_keep">Сохранить на телефоне</string>
+	<string name="keep_in_gallery">Сохранено в галерее</string>
+	<string name="keep_saved">Сохранено</string>
+	<string name="keep_view">Открыть</string>
+	<string name="keep_failed">Не сохранено. Достаточно ли свободного места?</string>
+	<string name="keep_gone">Файла больше нет. Поделитесь им ещё раз.</string>
 	<string name="share_as_code">Код</string>
 	<string name="share_as_zip">ZIP-файл</string>
 	<string name="share_as_picture">Изображение</string>

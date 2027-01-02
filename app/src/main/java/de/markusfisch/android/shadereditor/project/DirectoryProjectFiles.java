@@ -163,7 +163,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		}
 	}
 
-	static void copy(InputStream in, OutputStream out) throws IOException {
+	public static void copy(InputStream in, OutputStream out)
+			throws IOException {
 		byte[] buffer = new byte[8192];
 		for (int n; (n = in.read(buffer)) > -1; ) {
 			out.write(buffer, 0, n);

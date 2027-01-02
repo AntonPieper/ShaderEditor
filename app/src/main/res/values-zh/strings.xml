@@ -1186,6 +1186,12 @@
 	<string name="share_unticked_message">未勾选，但已勾选的着色器会读取：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
 	<string name="share_more_files">添加更多文件</string>
+	<string name="share_keep">保存到手机</string>
+	<string name="keep_in_gallery">已保存到图库</string>
+	<string name="keep_saved">已保存</string>
+	<string name="keep_view">查看</string>
+	<string name="keep_failed">未保存。可用空间是否足够？</string>
+	<string name="keep_gone">文件已不存在。请重新分享。</string>
 	<string name="share_as_code">代码</string>
 	<string name="share_as_zip">ZIP 文件</string>
 	<string name="share_as_picture">图片</string>
