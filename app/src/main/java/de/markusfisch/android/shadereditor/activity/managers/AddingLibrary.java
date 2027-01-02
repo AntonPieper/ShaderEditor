@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -64,6 +66,13 @@ final class AddingLibrary {
 		// At line, from 1, and column, from 0, with the keyboard.
 		void caret(int line, int column);
 
+		// The text that declares constants is in the file to now: what was
+		// chosen for them is theirs there. Before any change asked later.
+		default void constantsMoved(@NonNull String key,
+				@NonNull ProjectPath from, @NonNull ProjectPath to,
+				@NonNull List<String> constants) {
+		}
+
 		// The files of the folder key that have unsaved text.
 		void unsaved(@NonNull String key,
 				@NonNull FileTexts.Callback<Set<ProjectPath>> done);
@@ -79,16 +88,18 @@ final class AddingLibrary {
 
 	/**
 	 * A library of one's own in the folder key, made of cut, whose place in
-	 * document goes along with what is typed there until it is done.
+	 * document goes along with what is typed there until it is done. Or,
+	 * with own null, a file beside that of document.
 	 */
 	static final class Made implements Document.Listener {
 		private final String key;
+		@Nullable
 		private final LibraryAdding.Own own;
 		private final ToLibrary cut;
 		private final Document document;
 		private int at;
 
-		Made(@NonNull String key, @NonNull LibraryAdding.Own own,
+		Made(@NonNull String key, @Nullable LibraryAdding.Own own,
 				@NonNull ToLibrary cut, @NonNull Document document) {
 			this.key = key;
 			this.own = own;
@@ -118,6 +129,19 @@ final class AddingLibrary {
 			@NonNull Map<ProjectPath, Document> changed,
 			@NonNull boolean[] taking, @Nullable Made made)
 			implements Document.Link {
+		// The file taken out of this one, or null where it is a library.
+		@Nullable
+		private ProjectPath takenOut() {
+			return made != null && made.own == null
+					? added.written().keySet().iterator().next() : null;
+		}
+
+		@NonNull
+		private String line() {
+			String include = added.includes().get(0);
+			return "#include " + (takenOut() != null
+					? "\"" + include + "\"" : "<" + include + ">");
+		}
 	}
 
 	private static final Pattern INCLUDE =
@@ -167,6 +191,41 @@ final class AddingLibrary {
 		} else {
 			own(key, project, path, name, made, move);
 		}
+	}
+
+	// The code of cut, of document at path, goes to the new file to beside
+	// it. The file is written first, so that the code is never nowhere.
+	void takeOut(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull ProjectPath to,
+			@NonNull ToLibrary cut, @NonNull Document document) {
+		Made made = new Made(key, null, cut, document);
+		String name = to.getFileName();
+		Map<ProjectPath, byte[]> written = new HashMap<>();
+		host.hold(project);
+		host.constantsMoved(key, path, to, cut.functions());
+		host.change(key, store -> {
+			try {
+				written.put(to, (cut.code() + "\n").replace("\n",
+						store.endsWithCr(path) ? "\r\n" : "\n").getBytes(
+						StandardCharsets.UTF_8));
+			} catch (IOException e) {
+				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+						Said.caught(e));
+			}
+			return store.write(to, written.get(to), null);
+		}, change -> {
+			if (change instanceof ProjectStore.Refused refused) {
+				Made.done(made);
+				host.tell(R.string.nav_cannot_create, null, name,
+						refused.said());
+				host.release(project);
+				return;
+			}
+			include(new Link(key, project, new LibraryAdding.Added(true,
+					List.of(name), List.of(), null, Map.of(), Map.of(), null,
+					written), path, name, List.of(), new HashMap<>(),
+					new boolean[1], made), name);
+		});
 	}
 
 	// Next, unless a shader of another project includes path: the <...> line
@@ -617,7 +676,7 @@ final class AddingLibrary {
 	// The line where the code of the library made stands.
 	private void replace(@NonNull Link link, @NonNull Made made,
 			@NonNull Document document, @NonNull String name) {
-		String line = "#include <" + link.added().includes().get(0) + ">";
+		String line = link.line();
 		document.beginBatch();
 		int at = made.document == document
 				? made.cut.replace(document, made.at, line) : -1;
@@ -630,8 +689,12 @@ final class AddingLibrary {
 			Made.done(made);
 			show(link, document, at, line);
 			host.changed(made.key);
-			host.tell(R.string.to_library_done, () -> undo(link),
-					String.join(", ", made.cut.functions()), name);
+			if (made.own == null) {
+				host.tell(R.string.to_file_done, () -> undo(link), name);
+			} else {
+				host.tell(R.string.to_library_done, () -> undo(link),
+						String.join(", ", made.cut.functions()), name);
+			}
 		} else {
 			host.tell(R.string.library_cannot_add, null, name,
 					link.file() + " was changed");
@@ -763,7 +826,7 @@ final class AddingLibrary {
 			}
 		}
 		for (ProjectPath unsaved : link.project().unsaved()) {
-			if (link.added().wrote(unsaved)) {
+			if (link.takenOut() == null && link.added().wrote(unsaved)) {
 				host.tell(R.string.library_not_undone, null, link.name(),
 						changedSince(unsaved));
 				return;
@@ -792,7 +855,9 @@ final class AddingLibrary {
 							Said.Kind.NAME_EXISTS, move.from.toString()));
 				}
 			}
-			Said changed = link.added().changed(store);
+			// A file taken out stays then, with what was changed in it.
+			Said changed = link.takenOut() != null ? null
+					: link.added().changed(store);
 			return changed == null ? new ProjectStore.Done(null)
 					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 							changed);
@@ -819,7 +884,9 @@ final class AddingLibrary {
 				return;
 			}
 			link.project().flush(() -> {
-				if (isKept(link)) {
+				if (link.takenOut() != null) {
+					removeTakenOut(link, link.takenOut());
+				} else if (isKept(link)) {
 					removeCopy(link);
 				} else {
 					host.tell(R.string.to_library_kept, null, link.name());
@@ -832,13 +899,36 @@ final class AddingLibrary {
 
 	// Whether the text that has the functions again is what a restart finds.
 	private static boolean isKept(@NonNull Link link) {
-		String line = "#include <" + link.added().includes().get(0) + ">";
+		String line = link.line();
 		for (Document document : link.changed().values()) {
 			if (find(document.text(), line) > -1) {
 				return false;
 			}
 		}
 		return link.project().unprotected() == null;
+	}
+
+	// The file taken out, unless it is more than what came back: changed,
+	// read by another one too, or the only place that is kept.
+	private void removeTakenOut(@NonNull Link link,
+			@NonNull ProjectPath file) {
+		OpenProject project = link.project();
+		project.refresh(read -> project.readers(file, () -> true, told -> {
+			boolean[] gone = {isKept(link) && !told.givenUp() &&
+					told.unchecked() == null && told.lines().isEmpty() &&
+					!project.unsaved().contains(file)};
+			host.change(link.key(), store -> {
+				gone[0] = gone[0] && link.added().changed(store) == null &&
+						store.delete(file) instanceof ProjectStore.Done;
+				return new ProjectStore.Done(null);
+			}, change -> project.refresh(reread -> {
+				if (!gone[0]) {
+					host.tell(R.string.to_file_kept, null, link.name());
+				}
+				host.changed(link.key());
+				host.release(project);
+			}));
+		}));
 	}
 
 	private void removeCopy(@NonNull Link link) {

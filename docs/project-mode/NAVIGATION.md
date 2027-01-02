@@ -442,7 +442,7 @@ After **Share**, for the shader that runs (UX 7), a list in a dialog titled `Sha
 
 The bar: `Code` · `Shaders`. The sheet of the open file: `Share` and `Wallpaper` (or `Update wallpaper`, `Update lock screen`; under them, `Set Glow.frag as wallpaper` when what runs is not the file open, and how it ran as the wallpaper, UX 8) and, behind ⋮, `Rename` · `Save a copy` · `Move…` · `Run this file` | `Use on lock screen` | `Find` · `Go to` · `Add to shader` · `Language: …` | `Resolution` · `Save state` · `Open state…` | `Like or comment` · `Hide %s` (6.6) | `Delete`. Settings stands in the drawer's ⋮, Extra keys in Settings, Explore and New in the drawer.
 
-New sheet: `New` · `Shader` · `Library` · `Empty file` · `Folder` · `Name` · `Location` · `Change` · `Cancel` · `Create`.
+New sheet: `New` · `Shader` · `Library` · `Empty file` · `Folder` · `Name` · `Location` · `Change` · `Cancel` · `Create`. Extract sheet (UX 4), from the selection's toolbar: `Extract` · `File` · `Library` · `Name of the file` · `Cancel` · `Move`; after it one stays in the shader.
 
 Chooser: `Cancel` · `Use this folder` or `Move here` · `Another folder on this device…` · `Nothing can be created in this folder`.
 

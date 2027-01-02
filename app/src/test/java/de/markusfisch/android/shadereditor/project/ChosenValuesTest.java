@@ -16,6 +16,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -202,6 +203,38 @@ public class ChosenValuesTest {
 				"DROPS"));
 		texts.put(RAIN, CONTROLS);
 		assertValue("a.frag", "DROPS", 0.85);
+	}
+
+	// Taken out of the shader into a file, and put back by Undo.
+	@Test
+	public void aConstantThatMovesToAnotherFileKeepsThemInEveryShader() {
+		choose("a.frag", "DROPS", 0.85);
+		choose("b.frag", "DROPS", 0.25);
+		choose("a.frag", "LIGHTS", 1);
+		ProjectPath wet = path("lib/wet.glsl");
+		assertNull(ChosenValues.copied(store, path(RAIN), wet,
+				List.of("DROPS", "glow()")));
+		for (String shader : new String[]{"a.frag", "b.frag"}) {
+			assertArrayEquals(new double[]{shader.startsWith("a") ? 0.85
+					: 0.25}, at(shader, wet).get(new Control.Key(wet,
+					"DROPS")), 0);
+			assertEquals(1, at(shader, wet).size());
+		}
+		assertNull(ChosenValues.copied(store, wet, path(RAIN),
+				List.of("DROPS")));
+		assertValue("a.frag", "DROPS", 0.85);
+		assertValue("a.frag", "LIGHTS", 1);
+	}
+
+	// What is chosen for the controls of RAIN, were they in file.
+	private Map<Control.Key, double[]> at(String shader, ProjectPath file) {
+		List<Control> moved = new ArrayList<>();
+		for (Control c : controls(shader)) {
+			moved.add(new Control(file, c.pragma(), c.line(), c.constant(),
+					c.name(), c.kind(), c.min(), c.max(), c.choices(),
+					c.author(), c.statement(), c.value()));
+		}
+		return ChosenValues.take(store, path(shader), moved, true, Set.of());
 	}
 
 	// A line left over, as of a constant deleted, is not the one's that

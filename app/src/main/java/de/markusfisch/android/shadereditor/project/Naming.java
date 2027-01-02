@@ -173,6 +173,14 @@ public final class Naming {
 				: bare + ShaderLanguage.PASS;
 	}
 
+	/** The name of new code to include typed as name, with its ending. */
+	public static String include(String name) {
+		String bare = bare(name);
+		return bare.isEmpty() || bare.toLowerCase(Locale.ROOT).endsWith(
+				ShaderLanguage.INCLUDE) ? bare
+				: bare + ShaderLanguage.INCLUDE;
+	}
+
 	/**
 	 * The new name of the file called old, typed as name. A typed ending
 	 * is taken, whichever it is: the letters and digits after the last

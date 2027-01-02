@@ -35,7 +35,38 @@
 			android:textAppearance="?attr/textAppearanceBodyMedium"
 			android:textColor="?attr/colorOnSurfaceVariant" />
 
-		<!-- The name of a library that is made. -->
+		<!-- Whether code goes into a file or a library, as in sheet_new. -->
+		<com.google.android.material.chip.ChipGroup
+			android:id="@+id/library_kind"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginTop="8dp"
+			android:visibility="gone"
+			app:chipSpacingHorizontal="8dp"
+			app:chipSpacingVertical="0dp"
+			app:selectionRequired="true"
+			app:singleSelection="true">
+
+			<com.google.android.material.chip.Chip
+				android:id="@+id/library_kind_file"
+				style="@style/Widget.ShaderEditor.Chip.Kind"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:checked="true"
+				android:text="@string/merge_file"
+				app:chipIcon="@drawable/kind_empty" />
+
+			<com.google.android.material.chip.Chip
+				android:id="@+id/library_kind_library"
+				style="@style/Widget.ShaderEditor.Chip.Kind"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:text="@string/nav_new_library"
+				app:chipIcon="@drawable/kind_library" />
+		</com.google.android.material.chip.ChipGroup>
+
+		<!-- The name of a file or a library that is made. -->
 		<com.google.android.material.textfield.TextInputLayout
 			android:id="@+id/library_new_layout"
 			android:layout_width="match_parent"

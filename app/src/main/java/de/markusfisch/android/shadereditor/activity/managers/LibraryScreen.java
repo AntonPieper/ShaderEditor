@@ -2217,6 +2217,18 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 
 		@Override
+		public void constantsMoved(@NonNull String key,
+				@NonNull ProjectPath from, @NonNull ProjectPath to,
+				@NonNull List<String> constants) {
+			holds.projects().constantsMoved(key, from, to, constants,
+					problem -> {
+						if (problem != null) {
+							tell(R.string.library_not_kept, null, problem);
+						}
+					});
+		}
+
+		@Override
 		public void unsaved(@NonNull String key,
 				@NonNull FileTexts.Callback<Set<ProjectPath>> done) {
 			holds.look(key, opened -> {
