@@ -2952,15 +2952,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (ask == null) {
 			return false;
 		}
-		var spot = glesVersion >= 3 ? ValueLook.find(plan,
+		var spot = ValueLook.find(plan,
 				CompiledSource.language(glesVersion, device.minorVersion()),
-				tunings, ask, schedule) : null;
+				tunings, ask, schedule);
 		if (spot == null) {
 			unasked = ValueFacts.none(ask);
 			return false;
 		}
 		value = new ValueLook(device, plan, spot,
-				passes.get(spot.pass()).table, ask, tunings, at, chosen);
+				passes.get(spot.pass()).table, glesVersion, ask, tunings, at,
+				chosen);
 		value.begin(now);
 		stillDrawn = false;
 		drawAll();

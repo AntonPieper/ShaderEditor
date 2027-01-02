@@ -209,6 +209,21 @@ class FakeGlDevice extends GlDevice {
 		viewport = new int[]{x, y, width, height};
 	}
 
+	private GlFramebuffer targetBound;
+
+	@NonNull
+	@Override
+	int[] boundTarget() {
+		targetBound = framebuffer;
+		return viewport.clone();
+	}
+
+	@Override
+	void restoreTarget(@NonNull int[] target) {
+		framebuffer = targetBound;
+		viewport = target;
+	}
+
 	// How often pixels were read, and what a read of a single one answers,
 	// of the texture that is bound, if a test says.
 	int pixelReads;
@@ -218,6 +233,10 @@ class FakeGlDevice extends GlDevice {
 
 	@Nullable
 	OnePixel onePixel;
+
+	// What a read of as many pixels in one row answers, if a test says.
+	@Nullable
+	int[] pixelRow;
 
 	// What readPixels() answers: at every pixel of the bound target, the
 	// texture the last draw over it read at the unit of the program's
@@ -229,6 +248,10 @@ class FakeGlDevice extends GlDevice {
 			@NonNull java.nio.Buffer buffer) {
 		var out = (java.nio.IntBuffer) buffer;
 		++pixelReads;
+		if (pixelRow != null && width == pixelRow.length && height == 1) {
+			out.put(0, pixelRow);
+			return;
+		}
 		if (onePixel != null && width == 1 && height == 1) {
 			out.put(0, onePixel.of(target()));
 			return;

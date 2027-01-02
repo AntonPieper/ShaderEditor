@@ -170,9 +170,7 @@ final class ValueRow {
 		var status = facts.status();
 		String name = facts.expression() != null ? facts.expression()
 				: facts.ask().name();
-		if (status == ValueFacts.Status.OLD) {
-			return List.of(context.getString(R.string.value_old));
-		} else if (status == ValueFacts.Status.NONE) {
+		if (status == ValueFacts.Status.NONE) {
 			return List.of(context.getString(R.string.value_none, name));
 		}
 		var lines = new ArrayList<String>();

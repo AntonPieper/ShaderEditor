@@ -9,11 +9,20 @@ precision mediump float;
 // What keeps it cheap: per pixel, a sky gradient, two discs, four hashes
 // and three ridge lines of three sines each. No loops, no textures and no
 // noise octaves, so it can run all day as a wallpaper.
+// Change first: Adjust. Its Hour shows the evening.
 
 uniform vec2 resolution; // size of the surface in pixels
 uniform vec2 offset; // home screen page, x 0..1 from the first page to the last; 0 outside a live wallpaper
 uniform vec3 daytime; // hour 0..23, minute 0..59, second 0..59; refreshed once a second
 uniform int nightMode; // 1 if the system uses the dark theme when the shader loads
+
+#pragma se control "Hill height" min=0.3 max=2.0
+const float HILLS = 1.0;
+// Where the hills begin, as a share of half the height.
+#pragma se control "Horizon" min=-0.5 max=0.1
+const float LAND = -0.2;
+#pragma se control "Sunset colour"
+const vec3 SUNSET = vec3(0.98, 0.55, 0.35);
 
 // 0..1 from a cell position.
 float hash(vec2 c) {
@@ -40,7 +49,7 @@ void main(void) {
 	vec2 p = (gl_FragCoord.xy - 0.5 * resolution) / unit;
 	float px = 1.0 / unit;
 	float top = 0.5 * resolution.y / unit;
-	float ground = -0.2 * top;
+	float ground = LAND * top;
 	float above = clamp((p.y - ground) / (top - ground), 0.0, 1.0);
 
 	// Read and shape the clock: the sun's height, -1 at midnight, 0 at 6
@@ -59,7 +68,7 @@ void main(void) {
 
 	// Sky: night blue to day blue, warm near the horizon at dawn and dusk.
 	vec3 low = mix(vec3(0.12, 0.15, 0.28), vec3(0.62, 0.78, 0.92), day);
-	low = mix(low, vec3(0.98, 0.55, 0.35), 0.85 * dusk);
+	low = mix(low, SUNSET, 0.85 * dusk);
 	vec3 high = mix(vec3(0.015, 0.02, 0.07), vec3(0.17, 0.38, 0.78), day);
 	high = mix(high, vec3(0.22, 0.2, 0.42), 0.6 * dusk);
 	vec3 color = mix(low, high, sqrt(above));
@@ -83,9 +92,9 @@ void main(void) {
 	deep = mix(deep, vec3(0.12, 0.06, 0.12), 0.5 * dusk);
 	// The far range is drawn narrower, so it has more peaks; the nearest
 	// hill has no mist and darkens towards the bottom, behind the icons.
-	color = layer(color, vec2(2.2 * (p.x + 0.15 * page), p.y), ground + 0.1, 0.09, 1.0, mix(low, deep, 0.35), low, px);
-	color = layer(color, vec2(p.x + 0.4 * page, p.y), ground - 0.04, 0.1, 4.0, mix(low, deep, 0.65), low, px);
-	color = layer(color, vec2(0.8 * (p.x + 0.9 * page), p.y), ground - 0.2, 0.12, 9.0, deep, 0.5 * deep, px);
+	color = layer(color, vec2(2.2 * (p.x + 0.15 * page), p.y), ground + 0.1, 0.09 * HILLS, 1.0, mix(low, deep, 0.35), low, px);
+	color = layer(color, vec2(p.x + 0.4 * page, p.y), ground - 0.04, 0.1 * HILLS, 4.0, mix(low, deep, 0.65), low, px);
+	color = layer(color, vec2(0.8 * (p.x + 0.9 * page), p.y), ground - 0.2, 0.12 * HILLS, 9.0, deep, 0.5 * deep, px);
 
 	// The dark theme asks for a quieter picture: dimmer, cooler and less
 	// saturated, so white icons and text stay readable over it.

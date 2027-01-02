@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.text.SpannableStringBuilder;
@@ -27,6 +28,7 @@ import androidx.core.view.ViewCompat;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.checkbox.MaterialCheckBox;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -51,7 +53,19 @@ public final class LibrarySheet {
 	}
 
 	public interface Named {
-		void name(@NonNull String name);
+		void name(@NonNull String name, boolean library);
+	}
+
+	/**
+	 * What code can go into, a file or a library.
+	 *
+	 * @param naming    the names it cannot have
+	 * @param suggested one it can have
+	 * @param moves     what goes there
+	 * @param refused   why it cannot be that, or null
+	 */
+	public record Into(@NonNull Naming naming, @NonNull String suggested,
+			@NonNull List<String> moves, @Nullable String refused) {
 	}
 
 	private LibrarySheet() {
@@ -249,30 +263,28 @@ public final class LibrarySheet {
 	}
 
 	/**
-	 * Asks for the name of the library that functions of target go into.
+	 * Asks whether code of target goes into a file or a library, and for the
+	 * name of that.
 	 *
-	 * @param naming the names it cannot have
-	 * @param home   where target moves for it, or null
+	 * @param home where target moves for a library, or null
 	 */
 	@SuppressLint("InflateParams")
 	@NonNull
 	public static BottomSheetDialog name(@NonNull Context context,
-			@NonNull Naming naming, @NonNull String suggested,
-			@NonNull String target, @NonNull List<String> functions,
-			@Nullable LibraryAdding.Home home, @NonNull Named named) {
+			@NonNull Into file, @NonNull Into library,
+			@NonNull String target, @Nullable LibraryAdding.Home home,
+			@NonNull Named named) {
 		View view = LayoutInflater.from(context).inflate(
 				R.layout.sheet_library, null);
 		String title = context.getString(R.string.to_library_title);
 		((TextView) view.findViewById(R.id.library_name)).setText(title);
 		view.findViewById(R.id.library_from).setVisibility(View.GONE);
 		view.findViewById(R.id.library_comment).setVisibility(View.GONE);
-		moves(view, home, target);
 		((TextView) view.findViewById(R.id.library_files_heading)).setText(
 				context.getString(R.string.to_library_functions, target));
 		TextView list = new TextView(context);
 		list.setTextAppearance(com.google.android.material.R.style
 				.TextAppearance_Material3_BodyLarge);
-		list.setText(String.join("\n", functions));
 		((LinearLayout) view.findViewById(R.id.library_files)).addView(list);
 		TextInputLayout layout = view.findViewById(R.id.library_new_layout);
 		layout.setVisibility(View.VISIBLE);
@@ -281,17 +293,52 @@ public final class LibrarySheet {
 		TextView lib = view.findViewById(R.id.library_lib);
 		Button move = view.findViewById(R.id.library_add);
 		move.setText(R.string.to_library_move);
+		ChipGroup kinds = view.findViewById(R.id.library_kind);
+		kinds.setVisibility(View.VISIBLE);
 		NewSheet.follow(field, move, () -> {
-			String name = field.getText().toString().trim();
-			Naming.Problem problem = naming.check(name);
+			String name = typed(kinds, field);
+			Into into = isLibrary(kinds) ? library : file;
+			Naming.Problem problem = into.naming().check(name);
 			String says = NewSheet.describe(context, problem, name);
 			layout.setError(says == null || says.isEmpty() ? null : says);
-			move.setEnabled(problem == Naming.Problem.NONE);
-			copy.setText(context.getString(R.string.to_library_copy, name));
+			move.setEnabled(problem == Naming.Problem.NONE &&
+					into.refused() == null);
+			copy.setText(into.refused() != null ? into.refused()
+					: context.getString(R.string.to_library_copy, name));
 			lib.setText("lib / " + name);
 		});
-		field.setText(naming.unused(suggested, ""));
-		field.selectAll();
+		ColorStateList plain = copy.getTextColors();
+		Runnable show = () -> {
+			boolean is = isLibrary(kinds);
+			Into into = is ? library : file;
+			boolean goes = into.refused() == null;
+			layout.setHint(context.getString(is ? R.string.to_library_name
+					: R.string.to_file_name));
+			moves(view, is && goes ? home : null, target);
+			view.findViewById(R.id.library_files_heading).setVisibility(
+					goes ? View.VISIBLE : View.GONE);
+			list.setVisibility(goes ? View.VISIBLE : View.GONE);
+			list.setText(String.join("\n", into.moves()));
+			copy.setVisibility(is || !goes ? View.VISIBLE : View.GONE);
+			copy.setTextColor(goes ? plain : ColorStateList.valueOf(
+					MaterialColors.getColor(copy,
+							androidx.appcompat.R.attr.colorError)));
+		};
+		// Where only a library can be made, that.
+		if (file.refused() != null) {
+			kinds.check(R.id.library_kind_library);
+		}
+		kinds.setOnCheckedStateChangeListener((group, ids) -> {
+			show.run();
+			// What was typed stays, but for the ending of a file.
+			boolean is = isLibrary(kinds);
+			String typed = field.getText().toString().trim();
+			suggest(field, typed.equals((is ? file : library).suggested())
+					? (is ? library : file).suggested()
+					: is ? typed.substring(0, stem(typed)) : typed);
+		});
+		show.run();
+		suggest(field, (isLibrary(kinds) ? library : file).suggested());
 		// The buttons stand below what scrolls, so that they are above
 		// the keyboard however much the sheet says, as far as that
 		// leaves the field its room.
@@ -312,7 +359,7 @@ public final class LibrarySheet {
 			// A second tap comes after the sheet was answered.
 			if (dialog.isShowing()) {
 				dialog.dismiss();
-				named.name(field.getText().toString().trim());
+				named.name(typed(kinds, field), isLibrary(kinds));
 			}
 		});
 		NewSheet.keyboard(dialog, true);
@@ -320,6 +367,30 @@ public final class LibrarySheet {
 		dialog.show();
 		field.requestFocus();
 		return dialog;
+	}
+
+	private static boolean isLibrary(@NonNull ChipGroup kinds) {
+		return kinds.getCheckedChipId() == R.id.library_kind_library;
+	}
+
+	// The name in field, a file's with its ending.
+	@NonNull
+	private static String typed(@NonNull ChipGroup kinds,
+			@NonNull EditText field) {
+		String name = field.getText().toString().trim();
+		return isLibrary(kinds) ? name : Naming.include(name);
+	}
+
+	// name, its stem to be typed over.
+	private static void suggest(@NonNull EditText field,
+			@NonNull String name) {
+		field.setText(name);
+		field.setSelection(0, stem(name));
+	}
+
+	private static int stem(@NonNull String name) {
+		return name.length() - (name.endsWith(ShaderLanguage.INCLUDE)
+				? ShaderLanguage.INCLUDE.length() : 0);
 	}
 
 	@NonNull
