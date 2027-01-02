@@ -15,6 +15,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 
+import com.google.android.material.button.MaterialButton;
+
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -90,6 +92,59 @@ public class TuningOverTurnTest {
 				.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
 		idle();
 		assertEquals("0.25", stepText());
+	}
+
+	// Compare is off then, and still reaches the start.
+	@Test
+	public void compareIsOffAfterATurnAndStillCompares() {
+		MaterialButton compare = compare();
+		assertEquals(false, compare.isEnabled());
+		bar().findViewById(R.id.tuning_increase).performClick();
+		idle();
+		String tried = value();
+		assertEquals(true, compare.isEnabled());
+		compare.performClick();
+		idle();
+		assertEquals("0.5", value());
+		turn();
+		assertEquals(tried, value());
+		assertEquals(false, compare().isChecked());
+		compare().performClick();
+		idle();
+		assertEquals("0.5", value());
+	}
+
+	private MaterialButton compare() {
+		return bar().findViewById(R.id.tuning_before);
+	}
+
+	// This number alone goes back, with what its value needed round it.
+	@Test
+	public void backToTheStartIsOneUndoAlsoOverATurn() throws Exception {
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		String text = TEXT.replace("0.5", "1.0 -0.5");
+		tune(text);
+		type("-0.25");
+		ReflectionHelpers.callInstanceMethod(bar(), "step",
+				ReflectionHelpers.ClassParameter.from(boolean.class, true));
+		type("0.75");
+		ReflectionHelpers.callInstanceMethod(bar(), "step",
+				ReflectionHelpers.ClassParameter.from(boolean.class, false));
+		turn();
+		String tried = text();
+		assertEquals(text.replace("0.5, 0.0", "(-0.25), 0.75"), tried);
+		TuningMenu.choose(screen.get(), R.string.tuning_back, "0.5");
+		assertEquals("0.5", value());
+		assertEquals(text.replace("0.5, 0.0", "0.5, 0.75"), text());
+		((TuningBar) bar()).undo();
+		idle();
+		assertEquals("-0.25", value());
+		assertEquals(tried, text());
+		// Written again as its place needs it.
+		type("-0.125");
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		idle();
+		assertEquals(tried.replace("-0.25", "-0.125"), text());
 	}
 
 	// What was tried is written once, one step of Undo.
@@ -250,7 +305,7 @@ public class TuningOverTurnTest {
 		assertNumbersShown();
 	}
 
-	// A vec2 is no colour, and has no button back to the numbers.
+	// A vec2 is no colour, and has no swatch.
 	@Test
 	public void theNextNumberNoColourIsShownAsNumber() throws Exception {
 		colour("vec4(vec3(0.5, 0.0, 0.0), vec2(0.1, 0.2).x)");
@@ -273,7 +328,7 @@ public class TuningOverTurnTest {
 		idle();
 		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_colours)
 				.getVisibility());
-		// As numbers is the way back.
+		// The swatch is the way back.
 		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_colour)
 				.getVisibility());
 		// The slider writes what it shows.
@@ -283,7 +338,7 @@ public class TuningOverTurnTest {
 				text());
 	}
 
-	// Opened on it, it steps as when its segment, Next or a turn leads there.
+	// Opened on it, it steps as when its slider, Next or a turn leads there.
 	@Test
 	public void aWholePartOfAColourStepsTheSameHoweverReached()
 			throws Exception {
@@ -334,7 +389,7 @@ public class TuningOverTurnTest {
 				.getVisibility());
 		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_numbers)
 				.getVisibility());
-		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_parts)
+		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_step)
 				.getVisibility());
 	}
 

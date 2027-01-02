@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Compare and the menu. While Compare shows what was before it has its word,
+	over the place of the menu (TuningBar). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/tuning_signs"
+	android:layout_width="wrap_content"
+	android:layout_height="48dp">
+
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/tuning_before"
+		style="@style/TuningSign"
+		android:layout_width="wrap_content"
+		android:layout_height="48dp"
+		android:contentDescription="@string/tuning_before"
+		app:icon="@drawable/ic_compare" />
+
+	<ImageButton
+		android:id="@+id/tuning_more"
+		android:layout_width="48dp"
+		android:layout_height="48dp"
+		android:layout_marginStart="48dp"
+		android:background="?attr/selectableItemBackgroundBorderless"
+		android:contentDescription="@string/menu_btn"
+		android:src="@drawable/ic_more_vert" />
+</FrameLayout>

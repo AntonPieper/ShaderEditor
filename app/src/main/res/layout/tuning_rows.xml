@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Upright: the statement, the value over its ruler, and one row with the
+	step in the middle, under the ruler's mark. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginStart="-12dp"
+		android:layout_marginEnd="-12dp"
+		android:gravity="center_vertical"
+		android:orientation="horizontal">
+
+		<include layout="@layout/tuning_statement" />
+	</LinearLayout>
+
+	<include layout="@layout/tuning_note" />
+
+	<LinearLayout
+		android:id="@+id/tuning_numbers"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical">
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="4dp"
+			android:gravity="center_vertical"
+			android:orientation="horizontal">
+
+			<include layout="@layout/tuning_value" />
+		</LinearLayout>
+
+		<de.markusfisch.android.shadereditor.widget.TuningRuler
+			android:id="@+id/tuning_ruler"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="8dp" />
+	</LinearLayout>
+
+	<!-- As far past the padding on both sides, so that its middle is the
+		ruler's. -->
+	<FrameLayout
+		android:layout_width="match_parent"
+		android:layout_height="48dp"
+		android:layout_marginStart="-12dp"
+		android:layout_marginTop="4dp"
+		android:layout_marginEnd="-12dp">
+
+		<include layout="@layout/tuning_signs" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/tuning_step"
+			style="@style/TuningStep"
+			android:layout_width="wrap_content"
+			android:layout_height="48dp"
+			android:layout_gravity="center_horizontal" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/tuning_done"
+			style="@style/TuningDone"
+			android:layout_width="wrap_content"
+			android:layout_height="48dp"
+			android:layout_gravity="end"
+			android:layout_marginEnd="12dp" />
+	</FrameLayout>
+</merge>

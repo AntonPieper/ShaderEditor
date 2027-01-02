@@ -61,7 +61,7 @@ public final class TuningSession {
 
 		void onBuilding(boolean building);
 
-		/** Undo or Redo changed the tuned number, or tuned another. */
+		/** Undo, Redo or {@link #putBack} changed the number, or tuned another. */
 		void onTuned(@NonNull Tuned tuned);
 
 		/** It cannot tune the file: errors say why. It ended, as Done. */
@@ -106,7 +106,7 @@ public final class TuningSession {
 	// is what the session last saw there.
 	private static final class Number {
 		@NonNull
-		final TunedPlace place;
+		TunedPlace place;
 		@NonNull
 		String start;
 		final int id;
@@ -358,6 +358,50 @@ public final class TuningSession {
 		if (open && unbuilt) {
 			ask();
 		}
+	}
+
+	/** Whether a number is another than when the bar opened. */
+	public boolean isChanged() {
+		for (Number n : numbers) {
+			if (!n.head.isEmpty() || !n.start.equals(text(n))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The tuned number as it was when the bar opened: one step of undo,
+	 * after the step of the value tried.
+	 */
+	public void putBack() {
+		if (open) {
+			listener.onSettle();
+		}
+		Number n = tuned;
+		if (!open || n == null) {
+			return;
+		}
+		setBefore(false);
+		write();
+		boolean around = !n.head.isEmpty();
+		if (around) {
+			// What the value needed round it goes with it.
+			n.from -= n.head.length();
+			n.to += n.tail.length();
+			n.seen = n.head + n.seen + n.tail;
+			n.head = n.tail = "";
+		}
+		if (n.start.equals(written(n))) {
+			return;
+		}
+		pending = n.start;
+		if (write() && around) {
+			TunedPlace place = window(n.to - 1).place(n.to - 1);
+			n.place = place != null ? place : n.place;
+		}
+		show(n);
+		listener.onTuned(tuned());
 	}
 
 	/** Tune the number at offset, writing the one left; null if none. */

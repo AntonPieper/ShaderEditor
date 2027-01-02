@@ -62,7 +62,7 @@ public final class ControlPanel extends LinearLayout {
 	// An ordinary row's height, in dp.
 	private static final int ROW = 52;
 	// From this font scale on, names stand above their controls.
-	static final float NAMES_ABOVE = 1.5f;
+	private static final float NAMES_ABOVE = 1.5f;
 
 	private final List<Row> rows = new ArrayList<>();
 	@Nullable

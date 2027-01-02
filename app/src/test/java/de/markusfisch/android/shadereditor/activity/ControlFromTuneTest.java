@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -16,9 +17,7 @@ import android.view.inputmethod.InputConnection;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
-import androidx.core.graphics.ColorUtils;
 
-import com.google.android.material.button.MaterialButton;
 import com.google.android.material.slider.Slider;
 
 import org.junit.Before;
@@ -39,8 +38,9 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.TuningBar;
 
-// One tap in Tune: the number is a control, its slider stands in Adjust,
+// Chosen in the menu of Tune: the number is a control, its slider stands in Adjust,
 // and one step of Undo takes it back.
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35}, qualifiers = "w411dp-h923dp-port-420dpi")
@@ -119,29 +119,62 @@ public class ControlFromTuneTest {
 	}
 
 	@Test
-	public void whereNoneCanBeTheButtonIsOff() throws Exception {
-		MaterialButton button = bar().findViewById(R.id.tuning_control);
-		assertTrue(button.isEnabled());
-		int words = button.getCurrentTextColor();
-		int icon = button.getIconTint().getColorForState(
-				button.getDrawableState(), 0);
+	public void whereNoneCanBeTheEntryIsOff() throws Exception {
+		assertTrue(offered());
 		ReflectionHelpers.callInstanceMethod(bar(), "done");
 		tune(TEXT.replace("0.5;", "0.5;\n\tfloat a[3];"), "3");
-		Screens.until("the answer", () -> !bar().findViewById(
-				R.id.tuning_control).isEnabled());
-		// Off as every other button of the app: the words and the icon at
-		// 38 %.
-		int off = ColorUtils.setAlphaComponent(words, Math.round(255 * 0.38f));
-		assertEquals(off, button.getCurrentTextColor());
-		assertEquals(off, button.getIconTint().getColorForState(
-				button.getDrawableState(), 0));
-		assertEquals(words, icon);
+		assertFalse(offered());
 	}
 
+	// Nothing changed, nothing to take back; then the number, or all.
 	@Test
-	@Config(qualifiers = "w923dp-h411dp-land-420dpi")
-	public void sidewaysItIsSeenAsOffToo() throws Exception {
-		whereNoneCanBeTheButtonIsOff();
+	public void theMenuTakesBackOneNumberOrAll() {
+		assertFalse(TuningMenu.offers(screen.get(), R.string.tuning_back,
+				"0.5"));
+		assertFalse(TuningMenu.offers(screen.get(), R.string.tuning_revert));
+		type("0.7");
+		ReflectionHelpers.callInstanceMethod(bar(), "step",
+				ReflectionHelpers.ClassParameter.from(boolean.class, true));
+		type("0.3");
+		TuningMenu.choose(screen.get(), R.string.tuning_back, "0.1");
+		assertEquals(View.VISIBLE, bar().getVisibility());
+		assertEquals(TEXT.replace("0.5", "0.7"), text());
+		assertFalse(TuningMenu.offers(screen.get(), R.string.tuning_back,
+				"0.1"));
+		((TuningBar) bar()).undo();
+		idle();
+		assertEquals(TEXT.replace("0.5", "0.7").replace("0.1", "0.3"),
+				text());
+		TuningMenu.choose(screen.get(), R.string.tuning_revert);
+		assertEquals(View.GONE, bar().getVisibility());
+		assertEquals(TEXT, text());
+	}
+
+	// Of a colour the part its slider moved last.
+	@Test
+	public void aPartOfAColourGoesBackAlone() throws Exception {
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		String text = TEXT.replace("glow,", "0.4,");
+		tune(text, "0.4");
+		bar().findViewById(R.id.tuning_colour).performClick();
+		idle();
+		for (int i = 0; i < 2; ++i) {
+			ReflectionHelpers.callInstanceMethod(bar(), "setColour",
+					ReflectionHelpers.ClassParameter.from(int.class, i),
+					ReflectionHelpers.ClassParameter.from(float.class, 0.9f));
+		}
+		idle();
+		TuningMenu.choose(screen.get(), R.string.tuning_back, "0.1");
+		assertEquals(View.VISIBLE, bar().findViewById(R.id.tuning_colours)
+				.getVisibility());
+		assertEquals(text.replace("0.4", "0.90"), text());
+		((TuningBar) bar()).undo();
+		idle();
+		assertEquals(text.replace("0.4, 0.1", "0.90, 0.90"), text());
+	}
+
+	private boolean offered() {
+		return TuningMenu.offers(screen.get(), R.string.tuning_control);
 	}
 
 	// Long enough to see what it did and decide, also while its slider is
@@ -215,11 +248,9 @@ public class ControlFromTuneTest {
 	@Test
 	public void aColourIsJudgedByWhatIsShown() throws Exception {
 		colour("0.4", "1.5");
-		Screens.until("off", () -> !bar().findViewById(
-				R.id.tuning_control).isEnabled());
+		assertFalse(offered());
 		colour("1.5", "0.4");
-		Screens.until("on", () -> bar().findViewById(
-				R.id.tuning_control).isEnabled());
+		assertTrue(offered());
 	}
 
 	private void colour(String written, String shown) throws Exception {
@@ -235,7 +266,8 @@ public class ControlFromTuneTest {
 	// As the run a while after typing.
 	@Test
 	public void anotherRunBeforeItsBuildLosesNothing() {
-		bar().findViewById(R.id.tuning_control).performClick();
+		ReflectionHelpers.callInstanceMethod(library(), "controlFromTune",
+				ReflectionHelpers.ClassParameter.from(boolean.class, false));
 		Object files = ReflectionHelpers.getField(library(), "files");
 		// Task by task, so that the build does not end before it.
 		while (ReflectionHelpers.getField(files, "controlMade") == null) {
@@ -331,8 +363,7 @@ public class ControlFromTuneTest {
 	}
 
 	private void tap() {
-		bar().findViewById(R.id.tuning_control).performClick();
-		idle();
+		TuningMenu.choose(screen.get(), R.string.tuning_control);
 	}
 
 	private void awaitPanel() {

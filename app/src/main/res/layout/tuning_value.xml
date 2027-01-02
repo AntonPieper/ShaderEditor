@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where the row has the ruler too, TuningBar gives the field a width. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto">
+
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/tuning_decrease"
+		style="@style/TuningIconButton"
+		android:layout_width="48dp"
+		android:layout_height="48dp"
+		app:icon="@drawable/ic_remove" />
+
+	<EditText
+		android:id="@+id/tuning_value"
+		android:layout_width="0dp"
+		android:layout_height="wrap_content"
+		android:layout_marginStart="8dp"
+		android:layout_marginEnd="8dp"
+		android:layout_weight="1"
+		android:background="@drawable/tuning_value_background"
+		android:gravity="center"
+		android:hint="@string/tuning_value"
+		android:imeOptions="actionDone|flagNoExtractUi"
+		android:importantForAutofill="no"
+		android:digits="0123456789.-eE"
+		android:inputType="numberDecimal|numberSigned"
+		android:minHeight="48dp"
+		android:paddingHorizontal="8dp"
+		android:selectAllOnFocus="true"
+		android:singleLine="true"
+		android:textColor="?attr/colorOnSurface"
+		android:textSize="24sp" />
+
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/tuning_increase"
+		style="@style/TuningIconButton"
+		android:layout_width="48dp"
+		android:layout_height="48dp"
+		app:icon="@drawable/ic_add" />
+</merge>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto">
+
+	<!-- Where GLSL needs a constant. -->
+	<TextView
+		android:id="@+id/tuning_note"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="8dp"
+		android:drawablePadding="8dp"
+		android:gravity="center_vertical"
+		android:text="@string/tuning_constant"
+		android:textAppearance="?attr/textAppearanceBodyMedium"
+		android:textColor="?attr/colorOnSurfaceVariant"
+		android:visibility="gone"
+		app:drawableStartCompat="@drawable/ic_info_18"
+		app:drawableTint="?attr/colorOnSurfaceVariant" />
+
+	<!-- R, G, B (A) from 0 to 1, in colour mode. -->
+	<LinearLayout
+		android:id="@+id/tuning_colours"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical"
+		android:visibility="gone" />
+</merge>
