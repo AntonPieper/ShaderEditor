@@ -139,8 +139,8 @@ public class BatteryLifeTest extends StateFixture {
 			var sources = new UniformSources(host());
 			sources.start(BatteryReadings.KEY);
 			if (i % 2 == 0) {
-				sources.rest(false, true);
-				sources.rest(false, false);
+				sources.rest(true);
+				sources.rest(false);
 			}
 			var thread = askers().get(askers().size() - 1).getThread();
 			sources.stop();

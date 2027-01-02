@@ -266,19 +266,6 @@ public class WallpaperColorsTest {
 		assertNotNull(primary());
 	}
 
-	// On battery saver a wallpaper says it rests before its picture does.
-	@Test
-	public void toSavePowerTheColoursWaitForThePictureToo() {
-		// The picture is never the same as the one before.
-		device.samples = 1;
-		start(insert(TRAIL.replace("uniform float time;", "float time;")));
-		engine.setStands(true);
-		frames(5);
-		assertEquals(0, taken);
-		frames(60);
-		assertEquals(1, taken);
-	}
-
 	@Test
 	public void aDestroyedWallpaperHearsNothing() {
 		start(insert(PLAIN));

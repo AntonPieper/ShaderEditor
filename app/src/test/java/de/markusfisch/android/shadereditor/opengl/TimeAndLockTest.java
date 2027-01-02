@@ -102,7 +102,7 @@ public class TimeAndLockTest {
 		assertEquals(false, lock.locked());
 
 		keyguard(true);
-		sources.comeBack(false, false, false);
+		sources.comeBack(false, false);
 		assertEquals(true, lock.locked());
 		assertEquals(4, changes[0]);
 

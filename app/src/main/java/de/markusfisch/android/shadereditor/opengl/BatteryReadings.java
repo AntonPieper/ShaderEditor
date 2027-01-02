@@ -45,7 +45,7 @@ final class BatteryReadings implements ListSource {
 		thread = new HandlerThread("battery");
 		thread.start();
 		handler = new Handler(thread.getLooper());
-		rest(sources.hidden || sources.stands || sources.paused);
+		rest(sources.hidden || sources.paused);
 	}
 
 	@Override

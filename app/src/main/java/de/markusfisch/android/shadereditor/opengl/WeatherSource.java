@@ -103,10 +103,7 @@ final class WeatherSource implements UniformSource {
 			now = known != null ? known : Weather.Now.UNKNOWN;
 			say(weather.lack(minute * MINUTE_MS));
 		}
-		// Not to save power, nor out of sight, where nothing is drawn.
-		if (!sources.stands) {
-			weather.wanted(millis, asks);
-		}
+		weather.wanted(millis, asks);
 		if (asks) {
 			return;
 		}

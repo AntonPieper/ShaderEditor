@@ -138,19 +138,10 @@ public class BatteryListTest extends StateFixture {
 		show(listing(), 1);
 		rows(0);
 		var thread = asking();
-		// As a wallpaper standing for a low battery.
-		engine.setStands(true);
-		frame();
-		thread.idle();
-		assertEquals(Duration.ZERO, thread.getNextScheduledTaskTime());
-		engine.setStands(false);
-		int from = device.draws.size();
-		frame();
-		assertEquals(1, rows(from).size());
 		pause();
 		thread.idle();
 		assertEquals(Duration.ZERO, thread.getNextScheduledTaskTime());
-		from = device.draws.size();
+		int from = device.draws.size();
 		resume();
 		var rows = rows(from);
 		// What came before is not listed.

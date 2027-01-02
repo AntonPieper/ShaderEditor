@@ -66,7 +66,7 @@ public class FilmingTest {
 		dot = screen.findViewById(R.id.film_dot);
 		frame = ReflectionHelpers.getField(screen, "frame");
 		filming = frame.fullScreen().filming();
-		ReflectionHelpers.setField(filming, "picture", new ShaderView(screen, 0) {
+		ReflectionHelpers.setField(filming, "picture", new ShaderView(screen) {
 			@Override
 			public boolean startFilm(@NonNull String name,
 					@NonNull Film.Listener listener) {

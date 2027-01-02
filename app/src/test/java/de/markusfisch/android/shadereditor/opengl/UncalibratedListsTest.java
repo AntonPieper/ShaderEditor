@@ -178,17 +178,13 @@ public class UncalibratedListsTest extends StateFixture {
 		sensors.tell(BARE, MS, 1, 2, 3);
 		sensors.tell(MAGNET, MS, 1, 2, 3);
 		frame();
-		// As a wallpaper standing for a low battery.
-		engine.setStands(true);
-		frame();
+		pause();
 		// The other list, this one and the plain magnetic.
 		assertEquals(3, sensors.events.stream()
 				.filter("off"::equals).count());
-		engine.setStands(false);
+		resume();
 		frame();
 		assertEquals(2, times(sensors.registered, BARE));
-		pause();
-		resume();
 		sensors.tell(BARE, 1000 * MS, 4, 5, 6);
 		sensors.tell(MAGNET, 1000 * MS, 4, 5, 6);
 		frame();

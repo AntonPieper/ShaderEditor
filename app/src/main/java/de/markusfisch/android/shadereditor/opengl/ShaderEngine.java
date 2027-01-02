@@ -303,10 +303,6 @@ public final class ShaderEngine {
 
 	private static final Set<Change> NOTHING_DRAWS = Set.of(Change.ALWAYS);
 	private static final float DEFAULT_FTIME_MAX = 3f;
-	// What a wallpaper that stands to save power may take to come to rest
-	// after something changed it, before it counts as one that moves: of
-	// time, as screens draw 30 to 120 frames a second.
-	static final long SETTLE_NS = 30000000000L;
 	private static final long PICTURE_INTERVAL_NS = 250000000L;
 	private static final long FACT_INTERVAL_NS = 1000000000L;
 
@@ -354,14 +350,6 @@ public final class ShaderEngine {
 	private volatile Set<Change> reads = NOTHING_DRAWS;
 	// Whether the pictures that go on from the one before stand (Rest).
 	private volatile boolean still = true;
-	// GL thread, for a host that draws only when asked (stands): the time of
-	// the first frame since something changed after which the picture did
-	// not rest, 0 for none, and whether it was found to move by itself.
-	// That time stands while the view is hidden: away is how long it was.
-	private volatile long unsettled;
-	private long hiddenAt;
-	private long away;
-	private volatile boolean moves;
 	// What the host was told last.
 	private boolean toldRests;
 	@Nullable
@@ -397,11 +385,9 @@ public final class ShaderEngine {
 	private volatile float speed = 1f;
 	private float pacedSpeed = 1f;
 	private int pacedFps;
-	private volatile boolean stands;
 	private volatile boolean saves;
 	private volatile boolean goesOnOverResize;
-	// GL thread: what the sources that rest were told of stands and paused.
-	private boolean wasStands;
+	// GL thread: what the sources that rest were told of paused.
 	private boolean wasSourcesPaused;
 	private volatile int glesVersion;
 	@Nullable
@@ -621,13 +607,6 @@ public final class ShaderEngine {
 	// the next picture.
 	public boolean hearsTouch() {
 		return sound.hearsTouch();
-	}
-
-	// Any thread. The host draws only when asked, to save power: motion
-	// sensors, microphone and camera rest.
-	public void setStands(boolean stands) {
-		this.stands = stands;
-		requestRender();
 	}
 
 	// Any thread. The host allows fewer pictures to save power, which say
@@ -1656,11 +1635,10 @@ public final class ShaderEngine {
 		if (paused && restartAsked.get()) {
 			steps.set(0);
 		}
-		if (stands != wasStands || paused != wasSourcesPaused) {
-			wasStands = stands;
+		if (paused != wasSourcesPaused) {
 			wasSourcesPaused = paused;
-			sources.rest(stands, paused);
-			sound.rest(stands, paused);
+			sources.rest(paused);
+			sound.rest(paused);
 		}
 		if (swap == Playback.Swap.CONTINUED && paused && !build.needsFrame()) {
 			putBack |= cameraGave && sources.cameraUnseen();
@@ -1795,7 +1773,7 @@ public final class ShaderEngine {
 				lookView);
 		// The touch of this very frame, or one posted since, may have
 		// come before the host was told that it rests: one more frame.
-		boolean cameToRest = settle(build, now - away);
+		boolean cameToRest = settle(build);
 		// What is kept is looked at once more: no frame comes for it.
 		stirred |= cameToRest;
 		rests = rests();
@@ -1806,7 +1784,7 @@ public final class ShaderEngine {
 				// Refused under that one, it is asked anew for this.
 				timer.stop();
 			}
-			count.drew(now, rests, stands || saves, frameLimit);
+			count.drew(now, rests, saves, frameLimit);
 			if (count.wantsTimes()) {
 				count.time(build.times(timer).sum());
 			}
@@ -2184,9 +2162,6 @@ public final class ShaderEngine {
 	// meanwhile, which onContextCreated() or onDetached() tells.
 	public void onHidden() {
 		keepTaken();
-		if (!hidden) {
-			hiddenAt = host.nanoTime();
-		}
 		hidden = true;
 		unseen = false;
 		sound.setHidden(true);
@@ -2233,17 +2208,13 @@ public final class ShaderEngine {
 	// GL thread, before the first frame after onHidden(). The host may have
 	// dropped what it was told last, so it is told again.
 	private void comeBack() {
-		boolean stands = this.stands;
 		boolean paused = this.paused;
 		inputs.setPaused(paused, host.nanoTime());
-		wasStands = stands;
 		wasSourcesPaused = paused;
-		sources.comeBack(stands, paused, unseen);
+		sources.comeBack(paused, unseen);
 		inputs.skipPlaces();
-		sound.rest(stands, paused);
+		sound.rest(paused);
 		sound.setHidden(false);
-		// Nor is the time away one in which it moved.
-		away += host.nanoTime() - hiddenAt;
 		if (shaders.current() != null) {
 			// GLSurfaceView hears that the context is lost only after a
 			// frame: the kept state is dropped with the next one, which
@@ -2330,14 +2301,12 @@ public final class ShaderEngine {
 			}
 		}
 		inputs.post(touch);
-		// Also a wallpaper that stands draws none, unless it rests.
-		if (paused || hidden || stands && !rests() ||
-				!reads.contains(Change.TOUCH)) {
+		if (paused || hidden || !reads.contains(Change.TOUCH)) {
 			// No frame comes for it: what another shader, or this one
 			// played again, draws later has no tap of long ago.
 			inputs.release();
 		}
-		if (paused || hidden || stands && !rests()) {
+		if (paused || hidden) {
 			inputs.skipPlaces();
 		}
 		changed(Change.TOUCH);
@@ -2349,25 +2318,15 @@ public final class ShaderEngine {
 	}
 
 	// Nothing changes by itself: whether nothing it reads does and its
-	// pictures stand. A wallpaper that stands to save power is asked for
-	// frames until they do, unless it was found to move.
+	// pictures stand.
 	private boolean rests() {
-		return Change.rests(reads, speed) && (stands ? !moves : still);
+		return Change.rests(reads, speed) && still;
 	}
 
 	// GL thread, after a frame of build. True when it came to rest.
-	private boolean settle(@NonNull PlanRuntime build, long time) {
+	private boolean settle(@NonNull PlanRuntime build) {
 		boolean was = still;
 		boolean now = build.isStill();
-		long since = unsettled;
-		if (!stands || now || paused) {
-			unsettled = 0;
-			moves &= stands;
-		} else if (since == 0) {
-			unsettled = time;
-		} else if (time - since > SETTLE_NS) {
-			moves = true;
-		}
 		still = now;
 		if (was && !now) {
 			// The time it rested is in no rate.
@@ -2384,7 +2343,6 @@ public final class ShaderEngine {
 		stirred = true;
 		if (reads.contains(change)) {
 			ask();
-			unsettled = 0;
 		}
 		var keep = keeping;
 		if (keep != null && change.fromHand() && reads.contains(change)) {
@@ -3064,23 +3022,19 @@ public final class ShaderEngine {
 			sources.stop();
 			sources.setCameraBinding(null);
 			still = true;
-			moves = false;
 			pace(NOTHING_DRAWS, 0);
 			return;
 		}
 		sources.setCameraBinding(build.getCameraBinding());
 		// Before they start: what rests opens nothing new.
-		sources.rest(stands, paused);
+		sources.rest(paused);
 		activeBuiltins = new ActiveBuiltins(device, build, sources);
 		readsLock = sources.get(SystemSources.LockScreen.KEY) != null;
 		tellTriable(build);
-		wasStands = stands;
 		wasSourcesPaused = paused;
-		sources.rest(stands, paused);
-		sound.rest(stands, paused);
+		sources.rest(paused);
+		sound.rest(paused);
 		still = build.isStill();
-		unsettled = 0;
-		moves = false;
 		var changes = build.changes();
 		if (sources.moves()) {
 			changes = EnumSet.copyOf(changes);

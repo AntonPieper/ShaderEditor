@@ -40,21 +40,18 @@ final class UniformSources {
 	private CameraSource.Binding cameraBinding;
 	@Nullable
 	private volatile OnChange onChange;
-	// The motion sensors, which rest while the host draws on demand.
-	private final ArrayList<AbstractListener> motion = new ArrayList<>();
-	// The microphone, which rests then too, and while the picture is paused,
-	// as the camera does in both.
+	// The sensors.
+	private final ArrayList<AbstractListener> sensed = new ArrayList<>();
+	// The microphone, which also rests while the picture is paused, as the
+	// camera does.
 	private final ArrayList<AbstractListener> listening = new ArrayList<>();
 	// Set on the main thread when the user allowed to record.
 	private volatile boolean allowed;
-	// Light, pressure and proximity, which wake a picture that rests.
-	private final ArrayList<AbstractListener> readings = new ArrayList<>();
 	// A sensor that reports all the time is read: the picture never rests.
 	private boolean moving;
 	// Whether all that is read rested last.
 	private boolean idle;
 	// What rest() was told last, for what starts later.
-	boolean stands;
 	boolean paused;
 	// Read in place of what is so, one answer for all of a frame.
 	@NonNull
@@ -178,16 +175,16 @@ final class UniformSources {
 		this.onChange = onChange;
 	}
 
-	// A source of motion tells its listener, which then rests and wakes
+	// A source of a sensor tells its listener, which then rests and wakes
 	// with the host.
-	void motion(@NonNull AbstractListener listener) {
-		motion.add(listener);
+	void sensed(@NonNull AbstractListener listener) {
+		sensed.add(listener);
 		ears.add(listener);
 	}
 
 	// A sensor of a list that reports all the time.
 	void moving(@NonNull AbstractListener listener) {
-		motion(listener);
+		sensed(listener);
 		moving = true;
 	}
 
@@ -211,7 +208,7 @@ final class UniformSources {
 	void listening(@NonNull AbstractListener listener) {
 		listening.add(listener);
 		ears.add(listener);
-		if (stands || paused) {
+		if (paused) {
 			listener.unregister();
 		}
 	}
@@ -226,61 +223,53 @@ final class UniformSources {
 	// GL thread. All that listen here, before another that hears the same:
 	// one alone is written down, and a sound may end before the picture.
 	void writeDown(@NonNull InputLog log) {
-		for (var some : List.of(motion, listening, readings)) {
+		for (var some : List.of(sensed, listening)) {
 			for (var listener : some) {
 				listener.writeDown(log);
 			}
 		}
 	}
 
-	void reading(@NonNull AbstractListener listener) {
-		readings.add(listener);
-		ears.add(listener);
-	}
-
 	// While the GL thread is paused. Out of sight, no sensor, microphone or
 	// camera is registered; the values stay, the camera's picture too.
 	void hide() {
 		hidden = true;
-		rest(stands, paused);
+		rest(paused);
 	}
 
 	// GL thread. In sight again, all wake but what rests now, and what was
 	// refused is tried again; unseen, for a frame out of sight, none wakes.
-	void comeBack(boolean stands, boolean paused, boolean unseen) {
+	void comeBack(boolean paused, boolean unseen) {
 		hidden = unseen;
-		rest(stands, paused);
+		rest(paused);
 		for (int i = 0, size = running.size(); i < size; ++i) {
 			running.get(i).retry();
 		}
 	}
 
-	// GL thread. Where the host draws only on demand to save power, no
-	// motion sensor, microphone or camera is registered; while the picture
-	// is paused, no microphone and no camera. Motion goes on then, so that a
-	// Step has fresh values. The values stay the last ones. Otherwise all
-	// run again, off the GL thread, and the first frame has the last
-	// values until the first reading comes.
-	void rest(boolean stands, boolean paused) {
-		this.stands = stands;
+	// GL thread. While the picture is paused, no microphone and no camera
+	// is registered. The other sensors go on, so that a Step has fresh
+	// values. The values stay the last ones. Otherwise all run again, off
+	// the GL thread, and the first frame has the last values until the
+	// first reading comes.
+	void rest(boolean paused) {
 		this.paused = paused;
-		if (idle && !(hidden || stands || paused)) {
+		if (idle && !(hidden || paused)) {
 			// A list does not tell what came while nothing was drawn.
 			skipLists();
 			if (get(BatteryReadings.KEY) != null) {
 				get(BatteryReadings.KEY).readings().skip();
 			}
 		}
-		idle = hidden || stands || paused;
-		rest(motion, hidden || stands);
-		rest(listening, hidden || stands || paused);
-		rest(readings, hidden);
+		idle = hidden || paused;
+		rest(sensed, hidden);
+		rest(listening, hidden || paused);
 		var camera = get(CameraSource.KEY);
 		if (camera != null) {
 			camera.rest();
 		}
 		if (get(BatteryReadings.KEY) instanceof BatteryReadings battery) {
-			battery.rest(hidden || stands || paused);
+			battery.rest(hidden || paused);
 		}
 	}
 
@@ -417,7 +406,7 @@ final class UniformSources {
 		tried = triedNext;
 		if (allowed) {
 			allowed = false;
-			rest(listening, hidden || stands || paused);
+			rest(listening, hidden || paused);
 		}
 		for (int i = 0, size = running.size(); i < size; ++i) {
 			running.get(i).update(now);
@@ -429,13 +418,11 @@ final class UniformSources {
 			running.get(i).stop();
 		}
 		running.clear();
-		ears.removeAll(motion);
+		ears.removeAll(sensed);
 		ears.removeAll(listening);
-		ears.removeAll(readings);
-		motion.clear();
+		sensed.clear();
 		moving = false;
 		listening.clear();
-		readings.clear();
 		byKey.clear();
 		warnings.clear();
 		warned = false;

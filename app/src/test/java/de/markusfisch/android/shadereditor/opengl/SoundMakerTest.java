@@ -890,21 +890,6 @@ public class SoundMakerTest {
 		assertEquals(0, host.opened.get());
 	}
 
-	// A wallpaper that stands still from the start, as in battery saver:
-	// what its sound reads rests with it, and wakes with it.
-	@Test
-	public void theSoundsSensorsRestWhileThePictureStands() {
-		sound.rest(true, false);
-		sound.setRead(true);
-		show("uniform vec3 gyroscope;");
-		device.read.acquireUninterruptibly();
-		assertTrue(host.sensors.toString(), host.sensors.isEmpty());
-		int before = host.registered.get();
-		sound.rest(false, false);
-		host.registrations.acquireUninterruptibly(before + 1);
-		assertEquals(1, host.sensors.size());
-	}
-
 	// The declaration in #if 0 is not the one GL reads: the refusal is
 	// said in the file, not on that line.
 	@Test

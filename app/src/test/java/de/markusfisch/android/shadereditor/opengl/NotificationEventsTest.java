@@ -235,24 +235,20 @@ public class NotificationEventsTest extends StateFixture {
 	}
 
 	// Ten lit; out of sight they go, and others come and go.
-	private void outOfSight(boolean stands) {
+	@Test
+	public void afterTheTimeOutOfSightNoneIsLit() {
 		var all = new ArrayList<Standing>();
 		for (int i = 0; i < 10; ++i) {
 			all.add(new Standing("old" + i, 0, false, 0));
 		}
 		NotificationList.sync(all);
-		// It reads time too, so it may stand.
 		show(prepare("main.frag", lines(
 				"uniform vec4 notificationEvents[32];",
 				"uniform int notificationEventCount;",
-				"uniform float time;",
 				"void main() { gl_FragColor = notificationEvents[0] + " +
-						"float(notificationEventCount) + time; }")), 1);
+						"float(notificationEventCount); }")), 1);
 		var lit = new boolean[32];
 		assertEquals(10, light(lit));
-		engine.setStands(stands);
-		frame();
-		light(lit);
 		engine.onHidden();
 		NotificationList.sync(List.of());
 		for (int i = 0; i < 20; ++i) {
@@ -261,16 +257,6 @@ public class NotificationEventsTest extends StateFixture {
 		}
 		frame();
 		assertEquals(0, light(lit));
-	}
-
-	@Test
-	public void afterTheTimeOutOfSightNoneIsLit() {
-		outOfSight(false);
-	}
-
-	@Test
-	public void afterTheTimeOutOfSightOnLowBatteryNoneIsLit() {
-		outOfSight(true);
 	}
 
 	@Test
