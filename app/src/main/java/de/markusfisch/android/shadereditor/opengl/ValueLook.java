@@ -26,8 +26,8 @@ import de.markusfisch.android.shadereditor.tree.ValueProbe;
 // pass with one line more (ValueProbe). A vertex shader's goes over
 // transform feedback for every vertex, a fragment shader's is drawn into
 // a few pixels of whole numbers, one of GLSL ES 1.00 into bytes
-// (ValueBytes). It is taken at most once a second, and at
-// once for another pixel.
+// (ValueBytes). It is taken at most once a second, and at once for another
+// pixel.
 final class ValueLook {
 	// As of the look at vertices.
 	private static final int MAX_VERTICES = 1 << 18;
