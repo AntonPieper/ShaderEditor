@@ -459,8 +459,8 @@
 		<item name="android:paddingRight">8dp</item>
 		<item name="cornerRadius">@dimen/se_corner</item>
 		<item name="backgroundTint">@color/se_chip</item>
-		<item name="android:textColor">?attr/colorOnSurface</item>
-		<item name="iconTint">?attr/colorOnSurface</item>
+		<item name="android:textColor">@color/tuning_chip_text</item>
+		<item name="iconTint">@color/tuning_chip_text</item>
 		<item name="iconPadding">4dp</item>
 		<item name="android:fontFeatureSettings">tnum</item>
 	</style>

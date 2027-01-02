@@ -1,12 +1,23 @@
 package de.markusfisch.android.shadereditor.activity;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.TextView;
+
+import androidx.core.graphics.ColorUtils;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.slider.Slider;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -17,6 +28,8 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
+
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -102,11 +115,81 @@ public class ControlFromTuneTest {
 
 	@Test
 	public void whereNoneCanBeTheButtonIsOff() throws Exception {
-		assertTrue(bar().findViewById(R.id.tuning_control).isEnabled());
+		MaterialButton button = bar().findViewById(R.id.tuning_control);
+		assertTrue(button.isEnabled());
+		int words = button.getCurrentTextColor();
+		int icon = button.getIconTint().getColorForState(
+				button.getDrawableState(), 0);
 		ReflectionHelpers.callInstanceMethod(bar(), "done");
 		tune(TEXT.replace("0.5;", "0.5;\n\tfloat a[3];"), "3");
 		Screens.until("the answer", () -> !bar().findViewById(
 				R.id.tuning_control).isEnabled());
+		// Off as every other button of the app: the words and the icon at
+		// 38 %.
+		int off = ColorUtils.setAlphaComponent(words, Math.round(255 * 0.38f));
+		assertEquals(off, button.getCurrentTextColor());
+		assertEquals(off, button.getIconTint().getColorForState(
+				button.getDrawableState(), 0));
+		assertEquals(words, icon);
+	}
+
+	@Test
+	@Config(qualifiers = "w923dp-h411dp-land-420dpi")
+	public void sidewaysItIsSeenAsOffToo() throws Exception {
+		whereNoneCanBeTheButtonIsOff();
+	}
+
+	// Long enough to see what it did and decide, also while its slider is
+	// moved.
+	@Test
+	public void renameStaysTenSeconds() {
+		tap();
+		awaitPanel();
+		Screens.until("the message", () -> rename() != null);
+		ShadowLooper.idleMainLooper(4, TimeUnit.SECONDS);
+		assertNotNull(rename());
+		for (int i = 0; i < 3; ++i) {
+			Slider slider = slider(screen.get().findViewById(
+					R.id.control_panel));
+			float before = slider.getValue();
+			long now = SystemClock.uptimeMillis();
+			for (int action : new int[]{MotionEvent.ACTION_DOWN,
+					MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP}) {
+				int[] at = new int[2];
+				slider.getLocationInWindow(at);
+				MotionEvent event = MotionEvent.obtain(now,
+						SystemClock.uptimeMillis(), action,
+						at[0] + slider.getWidth() * (0.4f + i * 0.1f),
+						at[1] + slider.getHeight() / 2f, 0);
+				screen.get().dispatchTouchEvent(event);
+				event.recycle();
+				idle();
+			}
+			assertNotEquals(before, slider.getValue(), 0);
+		}
+		assertNotNull(rename());
+		ShadowLooper.idleMainLooper(8, TimeUnit.SECONDS);
+		assertNull(rename());
+	}
+
+	private View rename() {
+		View action = screen.get().findViewById(
+				com.google.android.material.R.id.snackbar_action);
+		return action != null && action.isShown() ? action : null;
+	}
+
+	private static Slider slider(View view) {
+		if (view instanceof Slider slider && view.isShown()) {
+			return slider;
+		}
+		for (int i = 0; view instanceof ViewGroup group &&
+				i < group.getChildCount(); ++i) {
+			Slider found = slider(group.getChildAt(i));
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
 	}
 
 	private void tap() {
@@ -145,7 +228,6 @@ public class ControlFromTuneTest {
 	}
 
 	private static void idle() {
-		ShadowLooper.idleMainLooper(500,
-				java.util.concurrent.TimeUnit.MILLISECONDS);
+		ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
 	}
 }

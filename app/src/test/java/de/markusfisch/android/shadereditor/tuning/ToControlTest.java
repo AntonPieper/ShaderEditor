@@ -129,14 +129,14 @@ public class ToControlTest {
 				"#pragma se control min=-2 max=2\nconst float GLOW = -1.;\n\n" +
 				"float glow() {\n\treturn GLOW;\n}\n" + MAIN);
 		// As Tune writes a negative value behind an operator.
-		check(HEAD + "float g = 1.0 - (‸-0.2);\n" + MAIN, HEAD +
+		check(HEAD + "float glow = 1.0 - (‸-0.2);\n" + MAIN, HEAD +
 				"#pragma se control min=-0.5 max=0.5\n" +
-				"const float G = -0.2;\n\nfloat g = 1.0 - (G);\n" + MAIN);
+				"const float GLOW = -0.2;\n\nfloat glow = 1.0 - (GLOW);\n" + MAIN);
 		// An int in another base.
-		check("#version 300 es\n" + HEAD + "out vec4 c;\n\nint n = ‸0x1F;\n" +
+		check("#version 300 es\n" + HEAD + "out vec4 c;\n\nint steps = ‸0x1F;\n" +
 				"void main() {\n}\n", "#version 300 es\n" + HEAD +
 				"out vec4 c;\n\n#pragma se control min=0 max=100\n" +
-				"const int N = 31;\n\nint n = N;\nvoid main() {\n}\n");
+				"const int STEPS = 31;\n\nint steps = STEPS;\nvoid main() {\n}\n");
 	}
 
 	@Test
@@ -151,9 +151,9 @@ public class ToControlTest {
 		check(HEAD + "const float N = ‸4.0;\nfloat g = 1.0 / N;\n" + MAIN,
 				HEAD + "#pragma se control min=0.1 max=10\n" +
 				"const float N = 4.0;\nfloat g = 1.0 / N;\n" + MAIN);
-		check(HEAD + "float a = radians(‸45.0);\n" + MAIN, HEAD +
+		check(HEAD + "float angle = radians(‸45.0);\n" + MAIN, HEAD +
 				"#pragma se control min=0 max=360\n" +
-				"const float A = 45.0;\n\nfloat a = radians(A);\n" + MAIN);
+				"const float ANGLE = 45.0;\n\nfloat angle = radians(ANGLE);\n" + MAIN);
 	}
 
 	@Test
@@ -175,9 +175,9 @@ public class ToControlTest {
 		assertNull(colour("vec3 a = vec3(0.1, ‸0.2, 1.5);"));
 		assertNull(colour("vec2 a = vec2(0.1, ‸0.2);"));
 		// A whole number that is a part of a float vector.
-		check(HEAD + "vec2 a = vec2(‸3, 4);\n" + MAIN, HEAD +
+		check(HEAD + "vec2 at = vec2(‸3, 4);\n" + MAIN, HEAD +
 				"#pragma se control min=0 max=10\n" +
-				"const float A_X = 3.0;\n\nvec2 a = vec2(A_X, 4);\n" + MAIN);
+				"const float AT_X = 3.0;\n\nvec2 at = vec2(AT_X, 4);\n" + MAIN);
 	}
 
 	@Test
@@ -186,13 +186,29 @@ public class ToControlTest {
 		named("SPEED", "float f = sin(‸0.5 * time);");
 		named("RADIUS", "float ring(vec2 p, float radius) {\n\treturn 0.0;\n" +
 				"}\nfloat f = ring(vec2(0.0), ‸0.5);");
-		named("P_Y", "float ring(vec2 p, float radius) {\n\treturn 0.0;\n" +
+		named("AT_Y", "float ring(vec2 at, float radius) {\n\treturn 0.0;\n" +
 				"}\nfloat f = ring(vec2(0.0, ‸0.5), 0.1);");
 		named("GLOW_SIZE", "void f() {\n\tfloat glowSize;\n" +
 				"\tglowSize *= ‸0.5;\n}");
 		named("UV", "void f(vec2 uv) {\n\tgl_FragColor = vec4(uv * ‸8.0, " +
 				"0.0, 1.0);\n}");
 		named("VALUE", "void f(float d) {\n\tif (d < ‸0.5) {\n\t}\n}");
+	}
+
+	// One letter says nothing in Adjust, wherever it comes from.
+	@Test
+	public void oneLetterIsNoName() {
+		named("VALUE", "float w = ‸0.5;");
+		named("VALUE", "void f(float d) {\n\tfloat c;\n\tc = d + ‸0.5;\n}");
+		// The next source: what it is passed to, makes, stands beside, is in.
+		named("GLOW", "float f(float r) {\n\treturn r;\n}\n" +
+				"float glow = f(‸0.5);");
+		named("UV", "void f(vec2 uv) {\n\tvec2 p = uv * ‸0.5;\n}");
+		named("WAVE", "float wave(float d) {\n\tfloat w = ‸0.5;\n" +
+				"\treturn w;\n}");
+		named("VALUE_Y", "vec2 p = vec2(0.0, ‸0.5);");
+		// What its author called it stays.
+		named("K", "const float K = ‸0.5;");
 	}
 
 	@Test
@@ -239,12 +255,12 @@ public class ToControlTest {
 		// Above the #if also from its #else, compiled or not,
 		// where the tree has no name for it.
 		for (String arm : new String[]{"#ifdef GL_ES", "#ifndef GL_ES"}) {
-			String name = arm.contains("ifn") ? "A" : "VALUE";
-			check(HEAD + arm + "\nfloat a = 1.0;\n#else\nfloat a = ‸2.0;\n" +
+			String name = arm.contains("ifn") ? "GLOW" : "VALUE";
+			check(HEAD + arm + "\nfloat glow = 1.0;\n#else\nfloat glow = ‸2.0;\n" +
 					"#endif\n" + MAIN, HEAD +
 					"#pragma se control min=0 max=5\nconst float " + name +
 					" = 2.0;\n\n" +
-					arm + "\nfloat a = 1.0;\n#else\nfloat a = " +
+					arm + "\nfloat glow = 1.0;\n#else\nfloat glow = " +
 					name + ";\n#endif\n" +
 					MAIN);
 		}
@@ -349,9 +365,9 @@ public class ToControlTest {
 	// As in a generated text: two on a line, and tabs.
 	@Test
 	public void onlyTheNumberAtThePlaceChanges() {
-		check(HEAD + "vec2\ta\t= vec2(0.5)*0.5+\t‸0.5;\n" + MAIN, HEAD +
-				"#pragma se control min=0 max=1\nconst float A = 0.5;\n\n" +
-				"vec2\ta\t= vec2(0.5)*0.5+\tA;\n" + MAIN);
+		check(HEAD + "vec2\tat\t= vec2(0.5)*0.5+\t‸0.5;\n" + MAIN, HEAD +
+				"#pragma se control min=0 max=1\nconst float AT = 0.5;\n\n" +
+				"vec2\tat\t= vec2(0.5)*0.5+\tAT;\n" + MAIN);
 	}
 
 	private static void range(String number, String range, String written) {

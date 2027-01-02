@@ -450,6 +450,7 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 		// The parameter it is passed to, the speed of time, the variable it
 		// makes, the name beside it or the function it is in; null for none.
 		// The first vectors calls around it are the vector it is a part of.
+		// One letter says nothing in Adjust: the next of them is asked.
 		@Nullable
 		private String called(int vectors) {
 			String assigned = null;
@@ -461,10 +462,11 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 						word.lookingAt()) {
 					called = true;
 					String parameter = parameter(word.group(), word.end());
-					if (parameter != null) {
+					if (parameter != null && parameter.length() > 1) {
 						return parameter;
 					}
 				} else if (assigned == null && word.lookingAt() &&
+						word.group().length() > 1 &&
 						(node.kind() == Nodes.DECLARATOR ||
 								node.kind() == Nodes.ASSIGNMENT)) {
 					assigned = word.group();
@@ -484,7 +486,6 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 			}
 			ShaderTree.Node whole = whole(from);
 			for (Knowledge.Symbol symbol : symbols) {
-				// One letter says nothing in Adjust.
 				if (whole.kind() == Nodes.FUNCTION &&
 						symbol.start() >= whole.start() &&
 						symbol.start() < whole.end()) {
