@@ -7,6 +7,9 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
 // Where the line goes that writes a value down. What a driver makes of it is
 // not seen here.
 public class ValueProbeTest {
@@ -20,7 +23,7 @@ public class ValueProbeTest {
 	// The probe of the name between bars.
 	private static ValueProbe of(String marked, boolean vertex) {
 		int at = marked.indexOf('|');
-		return ValueProbe.of(marked.replace("|", ""), at, vertex, 1);
+		return ValueProbe.of(marked.replace("|", ""), at, vertex, false, 1);
 	}
 
 	// The body of main as it is built, where only what is said differs.
@@ -127,5 +130,52 @@ public class ValueProbeTest {
 		assertTrue(text.contains("(out float t)"));
 		assertTrue(text.contains("#define UV (gl_FragCoord + se_pixel).xy"));
 		assertTrue(text.contains("(gl_FragCoord + se_pixel).x)"));
+	}
+
+	// The shader GLSL ES 3 gets, to the letter.
+	@Test
+	public void theWholeTextOfGlslEs3() throws IOException {
+		String text = HEAD + "void main() { float |a| = time; " +
+				"color = vec4(gl_FragCoord.x, a, 0.0, 1.0); }\n";
+		try (var in = getClass().getResourceAsStream("/value-probe-300.txt")) {
+			assertEquals(new String(in.readAllBytes(), StandardCharsets.UTF_8),
+					of(text, true).text() + "----\n" + of(text, false).text());
+		}
+	}
+
+	private static String old(String marked) {
+		int at = marked.indexOf('|');
+		String text = ValueProbe.of(marked.replace("|", ""), at, false, true,
+				0).text();
+		return text.substring(text.indexOf('\n') + 1);
+	}
+
+	@Test
+	public void anOldShaderKeepsItsColorsToItselfAndWritesBytes() {
+		assertEquals("precision mediump float;\n" +
+						"#define OUT se_gl_FragColor\n" +
+						"void se_main() { float a = (gl_FragCoord + se_pixel).x; " +
+						"se_probe(a); OUT = vec4(a); }\n\n" +
+						"void main() { se_block = floor(gl_FragCoord.x * 0.5); " +
+						"se_pixel = vec4(se_asked.x - se_block * 2.0, " +
+						"se_asked.y, 0.0, 0.0); se_kind = 0; se_times = 0; " +
+						"se_main(); se_write(); }\n",
+				old("precision mediump float;\n#define OUT gl_FragColor\n" +
+						"void main() { float |a| = gl_FragCoord.x; " +
+						"OUT = vec4(a); }\n"));
+		assertTrue(old("void main() { float |a| = 1.0; " +
+				"gl_FragData[0] = vec4(a); }\n")
+				.contains(" se_gl_FragData[0] = vec4(a);"));
+	}
+
+	@Test
+	public void whatIsAskedIsWhatTheShaderAroundItReads() {
+		assertTrue(old("void main() { |gl_FragColor| = vec4(1.0); }\n")
+				.contains("{ se_gl_FragColor = vec4(1.0); " +
+						"se_probe(se_gl_FragColor); }"));
+		String place = "void main() { highp vec2 a = gl_FragCoord.|xy|; }\n";
+		String made = "se_probe((gl_FragCoord + se_pixel).xy);";
+		assertTrue(old(place).contains(made));
+		assertTrue(of(HEAD + place, false).text().contains(made));
 	}
 }

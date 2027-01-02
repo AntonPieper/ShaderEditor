@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import android.opengl.GLES20;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -17,12 +19,14 @@ import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceText;
+import de.markusfisch.android.shadereditor.tree.ValueBytes;
 import de.markusfisch.android.shadereditor.tree.ValueProbe;
 
 // GL thread. The value of one name, while it is asked: the shader of its
 // pass with one line more (ValueProbe). A vertex shader's goes over
 // transform feedback for every vertex, a fragment shader's is drawn into
-// a few pixels of whole numbers. It is taken at most once a second, and at
+// a few pixels of whole numbers, one of GLSL ES 1.00 into bytes
+// (ValueBytes). It is taken at most once a second, and at
 // once for another pixel.
 final class ValueLook {
 	// As of the look at vertices.
@@ -37,6 +41,9 @@ final class ValueLook {
 	final ValueAsk ask;
 	final int pass;
 	private final boolean stage;
+	// Whether it is a fragment shader of GLSL ES 1.00.
+	private final boolean old;
+	private final int glesVersion;
 	@Nullable
 	private final Draw draw;
 	// What the engine fills of the pass as it is drawn.
@@ -49,10 +56,9 @@ final class ValueLook {
 	private int buffer;
 	@Nullable
 	private GlFramebuffer framebuffer;
-	@Nullable
-	private GlTexture2D bits;
-	@Nullable
-	private GlTexture2D kinds;
+	// se_bits and se_kind, or the bytes of both.
+	@NonNull
+	private final List<GlTexture2D> written = new ArrayList<>();
 	// The place asked, 0 to 1 from the bottom left, and its pixel in the
 	// last capture.
 	private final float[] at;
@@ -133,9 +139,7 @@ final class ValueLook {
 	private static ValueProbe probe(@NonNull String text, int offset,
 			boolean vertex) {
 		var scan = PreprocessorScan.scan(SourceText.lines(text), null);
-		if (CompiledSource.version(scan) < 300) {
-			return null;
-		}
+		boolean old = CompiledSource.version(scan) < 300;
 		int head = 0;
 		for (var directive : scan.directives()) {
 			if (directive.kind() == PreprocessorScan.Kind.VERSION) {
@@ -143,13 +147,14 @@ final class ValueLook {
 				break;
 			}
 		}
-		return ValueProbe.of(text, offset, vertex,
+		return ValueProbe.of(text, offset, vertex, old,
 				scan.behindExtensions(head));
 	}
 
 	// at: where the pixel lies in a fragment shader's picture.
 	ValueLook(@NonNull GlDevice device, @NonNull RenderPlan plan,
-			@NonNull Spot spot, @NonNull List<UniformDef> table, @NonNull ValueAsk ask,
+			@NonNull Spot spot, @NonNull List<UniformDef> table,
+			int glesVersion, @NonNull ValueAsk ask,
 			@NonNull List<Tuning> tunings, @NonNull float[] at, int chosen) {
 		this.device = device;
 		this.ask = ask;
@@ -158,12 +163,13 @@ final class ValueLook {
 		pass = spot.pass;
 		this.table = table;
 		stage = spot.vertex;
+		old = !stage && spot.version() < 300;
+		this.glesVersion = glesVersion;
 		draw = plan.passes().get(pass).draw();
 		if (spot.probe == null || !(stage ? linkVertex(plan, spot)
 				: linkFragment(plan, spot))) {
 			release();
-			facts = ValueFacts.none(ask, spot.version() < 300
-					? ValueFacts.Status.OLD : ValueFacts.Status.NONE);
+			facts = ValueFacts.none(ask);
 			unread = true;
 			return;
 		}
@@ -206,17 +212,26 @@ final class ValueLook {
 		}
 		program = PlanPass.capture(device, plan, pass, table, linked,
 				source);
-		if (program.createSamplers() != null) {
+		if (glesVersion >= 3 && program.createSamplers() != null) {
 			return false;
 		}
 		framebuffer = device.createFramebuffer();
-		bits = device.createWholeTexture();
-		kinds = device.createWholeTexture();
-		if (device.attachColor(framebuffer, bits, 0, 0) != null ||
-				device.attachColor(framebuffer, kinds, 1, 0) != null) {
-			return false;
+		if (old) {
+			written.add(device.createTexture2D());
+			device.allocateTexture2D(written.get(0), ValueBytes.WIDTH, 2);
+		} else {
+			written.add(device.createWholeTexture());
+			written.add(device.createWholeTexture());
 		}
-		device.drawBuffers(framebuffer, 3);
+		for (int i = 0; i < written.size(); ++i) {
+			if (device.attachColor(framebuffer, written.get(i), i, 0) !=
+					null) {
+				return false;
+			}
+		}
+		if (!old) {
+			device.drawBuffers(framebuffer, 3);
+		}
 		device.bindFramebuffer(null);
 		return true;
 	}
@@ -298,20 +313,40 @@ final class ValueLook {
 			device.bindFramebuffer(framebuffer);
 			// At its place among the 2 x 2 pixels the GPU works out as one,
 			// for the derivatives.
-			device.setViewport(-(x & ~1), -(y & ~1), width, height);
-			device.clearWhole(0);
-			device.clearWhole(1);
-			program.setPixel(x & ~1, y & ~1);
-			if (draw != null) {
-				device.drawArrays(GlDevice.glMode(draw.mode()),
-						draw.vertices(), draw.copies());
+			program.setPixel(x & ~1, y & ~1, old);
+			if (old) {
+				drawBytes(quad);
 			} else {
-				device.draw(quad);
+				device.setViewport(-(x & ~1), -(y & ~1), width, height);
+				device.clearWhole(0);
+				device.clearWhole(1);
+				if (draw != null) {
+					device.drawArrays(GlDevice.glMode(draw.mode()),
+							draw.vertices(), draw.copies());
+				} else {
+					device.draw(quad);
+				}
 			}
 			device.restoreTarget(bound);
 		}
 		program.unbind();
 		held = unread = true;
+	}
+
+	// A shader of GLSL ES 1.00 has no vertex shader of its own, so nothing
+	// but gl_FragCoord tells it where it is.
+	private void drawBytes(@NonNull FullScreenQuad quad) {
+		// It may move a byte by one.
+		boolean dither = device.isEnabled(GLES20.GL_DITHER);
+		if (dither) {
+			device.disable(GLES20.GL_DITHER);
+		}
+		device.setViewport(0, 0, ValueBytes.WIDTH, 2);
+		device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+		device.draw(quad);
+		if (dither) {
+			device.enable(GLES20.GL_DITHER);
+		}
 	}
 
 	// What there is to tell, or null for nothing new.
@@ -403,14 +438,28 @@ final class ValueLook {
 	@NonNull
 	private ValueFacts readPixel() {
 		var read = IntBuffer.allocate(4);
-		var code = IntBuffer.allocate(4);
 		var bound = device.boundTarget();
+		int code;
 		device.bindFramebuffer(framebuffer);
-		device.readWhole(0, x & 1, y & 1, read);
-		device.readWhole(1, x & 1, y & 1, code);
+		if (old) {
+			// Red is the lowest byte of a number.
+			var row = IntBuffer.allocate(ValueBytes.WIDTH);
+			device.readPixels(0, y & 1, ValueBytes.WIDTH, 1, row);
+			for (int i = 0; i < 4; ++i) {
+				read.put(i, row.get(2 * i + (x & 1)));
+			}
+			code = row.get(2 * ValueBytes.KIND + (x & 1));
+			// A discarded pixel has the color it was cleared to.
+			code = ValueProbe.size(code) > 0 ? code : 0;
+		} else {
+			var kinds = IntBuffer.allocate(4);
+			device.readWhole(0, x & 1, y & 1, read);
+			device.readWhole(1, x & 1, y & 1, kinds);
+			code = kinds.get(0);
+		}
 		device.restoreTarget(bound);
-		int kind = ValueProbe.kind(code.get(0));
-		int size = ValueProbe.size(code.get(0));
+		int kind = ValueProbe.kind(code);
+		int size = ValueProbe.size(code);
 		double[] value = null;
 		if (size > 0) {
 			value = new double[size];
@@ -420,7 +469,7 @@ final class ValueLook {
 		}
 		return new ValueFacts(ask, size > 0 ? ValueFacts.Status.VALUE
 				: ValueFacts.Status.NOT_REACHED, expression, kind, value,
-				null, null, 0, false, x, y, ValueProbe.times(code.get(0)), 0, 0);
+				null, null, 0, false, x, y, ValueProbe.times(code), 0, 0);
 	}
 
 	void release() {
@@ -434,9 +483,10 @@ final class ValueLook {
 		}
 		device.deleteFramebuffer(framebuffer);
 		framebuffer = null;
-		device.deleteTexture(bits);
-		device.deleteTexture(kinds);
-		bits = kinds = null;
+		for (var texture : written) {
+			device.deleteTexture(texture);
+		}
+		written.clear();
 		held = false;
 	}
 

@@ -2287,7 +2287,6 @@
 	<string name="value_not_reached_pixel">%1$s: not reached for this pixel, or the pixel is discarded</string>
 	<string name="value_last">The last of %1$s times</string>
 	<string name="value_pixel">Pixel %1$s, %2$s from the bottom left</string>
-	<string name="value_old">Values need #version 300 es</string>
 	<string name="value_all">All vertices: %1$s</string>
 	<string name="value_range">%1$s to %2$s</string>
 	<string name="a11y_value_of">Value of %1$s</string>

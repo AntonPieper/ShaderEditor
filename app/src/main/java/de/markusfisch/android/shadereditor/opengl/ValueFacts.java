@@ -44,17 +44,11 @@ public record ValueFacts(
 		// The line was not reached, or the pixel was discarded.
 		NOT_REACHED,
 		// Nothing of this name has a value that can be asked there.
-		NONE,
-		// The shader is before GLSL ES 3.
-		OLD
+		NONE
 	}
 
 	static ValueFacts none(@NonNull ValueAsk ask) {
-		return none(ask, Status.NONE);
-	}
-
-	static ValueFacts none(@NonNull ValueAsk ask, @NonNull Status status) {
-		return new ValueFacts(ask, status, null, ValueProbe.FLOAT, null,
+		return new ValueFacts(ask, Status.NONE, null, ValueProbe.FLOAT, null,
 				null, null, 0, false, 0, -1, 0, 0, 0);
 	}
 
