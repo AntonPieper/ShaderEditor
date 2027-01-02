@@ -40,6 +40,7 @@ import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.Leftovers;
 import de.markusfisch.android.shadereditor.project.Library;
@@ -98,13 +99,20 @@ public final class LibraryBackup {
 	@NonNull
 	private static WeakReference<Activity> askedOn = new WeakReference<>(null);
 
-	private record Told(@Nullable String title, @NonNull String message) {
+	// opens: what a button Open shows, or null.
+	private record Told(@Nullable String title, @NonNull String message,
+			@Nullable ProjectPath opens) {
 	}
 
 	// Told after an import, from wherever it was started: the drawer of
 	// the screen there is.
 	@Nullable
 	private static Runnable imported;
+	// Opens a file of the library on the screen that set it.
+	@Nullable
+	private static Callback<ProjectPath> opener;
+	@NonNull
+	private static WeakReference<Activity> opensOn = new WeakReference<>(null);
 
 	private final Fragment fragment;
 	// Of the app.
@@ -169,7 +177,15 @@ public final class LibraryBackup {
 	 */
 	public static void setOnImported(@NonNull Activity activity,
 			@NonNull Runnable listener) {
+		setOnImported(activity, listener, null);
+	}
+
+	/** The same, where open shows a file of the library there. */
+	public static void setOnImported(@NonNull Activity activity,
+			@NonNull Runnable listener, @Nullable Callback<ProjectPath> open) {
 		imported = listener;
+		opener = open;
+		opensOn = new WeakReference<>(activity);
 		screen = new WeakReference<>(activity);
 		MAIN.post(LibraryBackup::showUntold);
 	}
@@ -178,6 +194,7 @@ public final class LibraryBackup {
 	public static void removeOnImported(@NonNull Runnable listener) {
 		if (imported == listener) {
 			imported = null;
+			opener = null;
 		}
 	}
 
@@ -374,11 +391,19 @@ public final class LibraryBackup {
 					}
 					// A dialog also with nothing more to say: a line is
 					// gone before one looks again after a long import.
-					String first = context.getString(
-							R.string.library_imported, imported.shaders(),
-							imported.files(), imported.there());
+					// One shader and nothing else is named, and offered.
+					ProjectPath one = imported.files() == 0 &&
+							imported.there() == 0 ? imported.shader() : null;
+					String first = one != null
+							? context.getString(
+									R.string.library_imported_named,
+									Kept.of(projects.libraryKey()).called(
+											one.toString(), null))
+							: context.getString(R.string.library_imported,
+									imported.shaders(), imported.files(),
+									imported.there());
 					end(context, title, first,
-							more.length() > 0 ? more.toString() : null);
+							more.length() > 0 ? more.toString() : null, one);
 				}));
 	}
 
@@ -416,12 +441,18 @@ public final class LibraryBackup {
 
 	private static void end(@NonNull Context context, @NonNull String title,
 			@NonNull String first, @Nullable String more) {
+		end(context, title, first, more, null);
+	}
+
+	private static void end(@NonNull Context context, @NonNull String title,
+			@NonNull String first, @Nullable String more,
+			@Nullable ProjectPath opens) {
 		running = false;
 		LibraryBackup shown = front;
 		if (shown != null) {
 			shown.host.onRunning();
 		}
-		tell(context, title, first, more);
+		tell(context, title, first, more, opens);
 	}
 
 	// One plain sentence is a line at the bottom. A failure, which
@@ -431,14 +462,21 @@ public final class LibraryBackup {
 	// words then wait for the next screen.
 	private static void tell(@NonNull Context context, @Nullable String title,
 			@NonNull String first, @Nullable String more) {
-		if (more != null && more.isEmpty()) {
+		tell(context, title, first, more, null);
+	}
+
+	private static void tell(@NonNull Context context, @Nullable String title,
+			@NonNull String first, @Nullable String more,
+			@Nullable ProjectPath opens) {
+		if (opens == null && more != null && more.isEmpty()) {
 			Activity activity = present();
 			if (activity != null) {
 				Message.show(activity, first);
 				return;
 			}
 		} else {
-			untold = new Told(title, first + (more != null ? more : ""));
+			untold = new Told(title, first + (more != null ? more : ""),
+					opens);
 			if (showUntold()) {
 				return;
 			}
@@ -470,11 +508,18 @@ public final class LibraryBackup {
 		if (told != onScreen || activity != askedOn.get()) {
 			onScreen = told;
 			askedOn = new WeakReference<>(activity);
-			new MaterialAlertDialogBuilder(activity)
-					.setTitle(told.title())
+			MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(
+					activity);
+			Callback<ProjectPath> open = opener;
+			if (told.opens() != null && open != null &&
+					activity == opensOn.get()) {
+				dialog.setNeutralButton(R.string.nav_open, (d, which) ->
+						open.done(told.opens()));
+			}
+			dialog.setTitle(told.title())
 					.setMessage(told.message())
 					.setPositiveButton(android.R.string.ok, null)
-					.setOnDismissListener(dialog -> {
+					.setOnDismissListener(closed -> {
 						if (untold == told) {
 							untold = null;
 						}

@@ -718,6 +718,7 @@
 	<string name="library_exported_unsaved">有未儲存變更、按上次儲存內容匯出的檔案：%1$d。</string>
 	<string name="library_hidden_left_out">未包含的隱藏檔案：%1$d。</string>
 	<string name="library_not_exported">著色器庫未匯出：%1$s</string>
+	<string name="library_imported_named">已匯入著色器：%1$s</string>
 	<string name="library_imported">已匯入著色器：%1$d。其他檔案：%2$d。已存在：%3$d。</string>
 	<string name="library_imported_renamed">因名稱已被佔用，以其他名稱匯入：%1$s</string>
 	<string name="library_imported_kept">維持原樣，因為著色器庫中同名檔案內容不同。匯入的著色器使用你的檔案：%1$s</string>

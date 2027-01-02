@@ -374,7 +374,12 @@ public class NavigationDrawer implements ShaderList {
 				new ActivityResultContracts.StartActivityForResult(),
 				this::onLocationPicked);
 		// The same import as the settings', which may end after they closed.
-		LibraryBackup.setOnImported(activity, onImported);
+		LibraryBackup.setOnImported(activity, onImported, path -> {
+			String library = projects.libraryKey();
+			if (!destroyed && library != null) {
+				openFile(library, path, null);
+			}
+		});
 		pickZip = activity.registerForActivityResult(
 				new ActivityResultContracts.StartActivityForResult(),
 				result -> {

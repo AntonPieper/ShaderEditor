@@ -794,6 +794,7 @@
 	<string name="library_exported_unsaved">Файлів із незбереженими змінами, взятих в останньому збереженому вигляді: %1$d.</string>
 	<string name="library_hidden_left_out">Пропущено прихованих файлів: %1$d.</string>
 	<string name="library_not_exported">Бібліотеку не експортовано: %1$s</string>
+	<string name="library_imported_named">Імпортовано шейдер: %1$s</string>
 	<string name="library_imported">Імпортовано шейдерів: %1$d. Інших файлів: %2$d. Уже були: %3$d.</string>
 	<string name="library_imported_renamed">Імпортовано під іншою назвою, бо назва була зайнята:%1$s</string>
 	<string name="library_imported_kept">Залишено як є: у вашій бібліотеці в них інший вміст. Імпортовані шейдери використовують ваші:%1$s</string>

@@ -3,8 +3,10 @@ package de.markusfisch.android.shadereditor.fragment;
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
+import android.content.DialogInterface;
 import android.net.Uri;
 import android.os.Looper;
 import android.widget.TextView;
@@ -31,9 +33,12 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Library;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Zips;
 
 // A ZIP with nothing of the app's in it is not taken into the library.
@@ -113,8 +118,29 @@ public class LibraryZipImportTest {
 
 		TextView told = ((AlertDialog) ShadowDialog.getLatestDialog())
 				.findViewById(android.R.id.message);
-		assertEquals(activity.getString(R.string.library_imported, 1, 0, 0),
+		assertEquals(activity.getString(R.string.library_imported_named, "a.frag"),
 				told.getText().toString());
+	}
+
+	@Test
+	public void theOneShaderIsNamedAndOpensOnTheScreenThatCan()
+			throws IOException {
+		FragmentActivity activity = screen().get();
+		List<ProjectPath> opened = new ArrayList<>();
+		LibraryBackup.setOnImported(activity, () -> {
+		}, opened::add);
+		LibraryBackup.importFile(activity,
+				Uri.fromFile(zip("one.zip", "void main() {}\n")));
+		until("what is told", () -> ShadowDialog.getLatestDialog() != null);
+		AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+
+		assertEquals(activity.getString(R.string.library_imported_named,
+				"a.frag"), ((TextView) dialog.findViewById(
+				android.R.id.message)).getText().toString());
+		dialog.getButton(DialogInterface.BUTTON_NEUTRAL).performClick();
+		shadowOf(Looper.getMainLooper()).idle();
+
+		assertEquals(List.of(ProjectPath.of("a.frag")), opened);
 	}
 
 	// What came under another name stays for a dialog.
@@ -132,8 +158,8 @@ public class LibraryZipImportTest {
 		gone.finish();
 		until("the notice", () -> ShadowToast.getTextOfLatestToast() != null);
 
-		assertEquals(gone.getString(R.string.library_imported, 1, 0, 0),
-				ShadowToast.getTextOfLatestToast());
+		assertEquals(gone.getString(R.string.library_imported_named,
+				"a 2.frag"), ShadowToast.getTextOfLatestToast());
 	}
 
 	// A turn of the phone during a long import makes the screen anew.
@@ -163,7 +189,7 @@ public class LibraryZipImportTest {
 		LibraryBackup.setOnImported(next, () -> {
 		});
 		until("told again", () -> ShadowDialog.getLatestDialog() != null);
-		assertEquals(next.getString(R.string.library_imported, 1, 0, 0),
+		assertEquals(next.getString(R.string.library_imported_named, "a.frag"),
 				((TextView) ShadowDialog.getLatestDialog()
 						.findViewById(android.R.id.message))
 						.getText().toString());
