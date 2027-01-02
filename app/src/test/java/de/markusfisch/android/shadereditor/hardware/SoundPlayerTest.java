@@ -288,6 +288,63 @@ public class SoundPlayerTest {
 		assertEquals(speaker.played - 3 * BLOCK, player.place());
 	}
 
+	private void makeAlways() {
+		var maker = new Thread(() -> {
+			while (make() >= 0) {
+				Thread.yield();
+			}
+		});
+		maker.setDaemon(true);
+		maker.start();
+	}
+
+	// A phone at 25 a second, for 20 s.
+	@Test(timeout = 60000)
+	public void manyShortStallsAddUp() {
+		var tapped = new AtomicInteger();
+		player.setTap((place, pairs) -> tapped.incrementAndGet());
+		start();
+		play(6);
+		makeAlways();
+		double lag = .04 - 1 / 30.;
+		for (int i = 0; i < 500; ++i) {
+			player.hold(lag, false);
+			for (int b = 0; b < 8; ++b) {
+				speaker.step();
+			}
+			speaker.played = (speaker.written.size() - 2) * BLOCK;
+			player.heard(0);
+			assertEquals(speaker.played - (i + 1) * lag * RATE,
+					player.place(), 1.01);
+		}
+		assertEquals(500 * lag * RATE / BLOCK,
+				speaker.written.size() - tapped.get(), 1.01);
+		speaker.assertNoClick();
+		player.end();
+	}
+
+	// A new shader after a build of 2 s: its sound begins with it.
+	@Test(timeout = 60000)
+	public void aNewSoundDoesNotWaitForTheStallOfTheOld() {
+		start();
+		play(6);
+		make(2);
+		player.hold(2, false);
+		player.restart();
+		int before = speaker.written.size();
+		makeAlways();
+		for (int i = 0; i < 30; ++i) {
+			speaker.step();
+		}
+		boolean heard = false;
+		for (int i = before + 1; i < speaker.written.size(); ++i) {
+			heard |= !Arrays.equals(new short[2 * BLOCK],
+					speaker.written.get(i));
+		}
+		assertTrue("silent for 30 blocks", heard);
+		player.end();
+	}
+
 	@Test
 	public void whereItWaitsAllTheTimeTheFilmAloneHasIt() {
 		var tapped = Collections.synchronizedList(new ArrayList<short[]>());

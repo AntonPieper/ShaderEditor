@@ -13,14 +13,17 @@ import android.view.Surface;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 // Hands the frames of the screen to the encoder. The thread that draws only
 // copies the frame, at the film's size; a thread of its own, in a context
 // that shares the copies, gives them to the encoder's surface, which takes
 // its time or blocks (measured: 16 to 30 ms a frame on an emulator). Where
-// no copy is free, the thread that draws waits. The methods are its own,
+// no copy is free, the thread that draws waits, but not for ever: the main
+// thread waits for it when the app is left. The methods are its own,
 // with the screen's surface current and OpenGL ES 3.
 final class FilmSurface {
 	private static final int OPENGL_ES3_BIT = 0x40;
@@ -36,6 +39,9 @@ final class FilmSurface {
 		private long fence;
 	}
 
+	// How long it may take nothing until it is taken for dead.
+	@VisibleForTesting
+	int patienceMillis = 1000;
 	private final EGLDisplay display;
 	private final EGLContext context;
 	private final EGLSurface film;
@@ -131,13 +137,18 @@ final class FilmSurface {
 	}
 
 	// Before the screen's frame is swapped away; waits for the encoder.
-	void copy(long nanos) throws InterruptedException {
-		var copy = free.take();
+	// False where that took nothing for as long as it may.
+	boolean copy(long nanos) throws InterruptedException {
+		var copy = free.poll(patienceMillis, TimeUnit.MILLISECONDS);
+		if (copy == null) {
+			return false;
+		}
 		await(copy);
 		blit(0, copy.toDraw[0], size.left(), size.bottom(), size.right(),
 				size.top(), GLES30.GL_LINEAR);
 		done(copy);
 		handler.post(() -> give(copy, nanos));
+		return true;
 	}
 
 	private void give(@NonNull Copy copy, long nanos) {

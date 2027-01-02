@@ -277,6 +277,14 @@ public final class ShaderEngine {
 		 */
 		boolean frame(long nanos, long soundPlace);
 
+		/**
+		 * Whether the picture is to be drawn once more, for nobody but the
+		 * screen, where this ends at nanos.
+		 */
+		default boolean wantsLast(long nanos) {
+			return false;
+		}
+
 		/** The context went, and with it what this made there; the last. */
 		void lost();
 	}
@@ -444,7 +452,7 @@ public final class ShaderEngine {
 	// since the last one. GL thread: how often before that, and until when a
 	// picture that rests is the same, drawn again only for its sound.
 	private final AtomicInteger asks = new AtomicInteger();
-	private final FilmClock clock = new FilmClock();
+	private final FilmClock clock;
 	private volatile int asksSeen;
 	private volatile long askedAt;
 	private long sameUntil = Long.MIN_VALUE;
@@ -562,6 +570,7 @@ public final class ShaderEngine {
 			@NonNull Builder builder) {
 		this.builder = builder;
 		this.host = host;
+		clock = new FilmClock(host::refreshRate);
 		this.device = device;
 		inputs.clockRate = host.clockRate();
 		inputs.random = host::startRandom;
@@ -1462,6 +1471,22 @@ public final class ShaderEngine {
 		clock.start();
 	}
 
+	/**
+	 * GL thread. Ends what setFrameTaker() began, and says at what
+	 * pictureTime(). The picture that stands for it is drawn once more.
+	 */
+	public long endFrames() {
+		long now = pictureTime();
+		var taker = frameTaker;
+		frameTaker = null;
+		if (taker != null && taker.wantsLast(now)) {
+			// Still by the film's clock, or it would show a later time.
+			drawFrame();
+		}
+		setFrameTaker(null);
+		return now;
+	}
+
 	/** Any thread. What FrameTaker.frame() would be told now. */
 	public long pictureTime() {
 		return clock.at(host.nanoTime());
@@ -1600,7 +1625,7 @@ public final class ShaderEngine {
 			// A new limit: no sample is of the pace before.
 			rate.start();
 			inputs.setFps(frameLimit);
-			clock.setLimit(frameLimit, host.refreshRate());
+			clock.setLimit(frameLimit);
 		}
 		// Under a pause the camera is closed, and what it gave cannot be
 		// drawn again: that picture stands, and Restart waits for Play.

@@ -30,6 +30,11 @@ public final class FilmTaken implements ShaderEngine.FrameTaker {
 	}
 
 	@Override
+	public boolean wantsLast(long nanos) {
+		return film.wantsLast(nanos);
+	}
+
+	@Override
 	public void lost() {
 	}
 }

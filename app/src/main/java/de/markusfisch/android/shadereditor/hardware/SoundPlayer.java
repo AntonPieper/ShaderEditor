@@ -240,9 +240,11 @@ public final class SoundPlayer {
 	}
 
 	// Nothing of the sound before stays: not its place, not what the
-	// picture saw of it, not the guard's memory of it.
+	// picture saw of it, not the guard's memory of it, nor what it was to
+	// wait for.
 	public synchronized void restart() {
 		run = new Run();
+		held = waited;
 		changed();
 	}
 
@@ -251,6 +253,7 @@ public final class SoundPlayer {
 		run = new Run();
 		run.taken = run.next = (sample + BLOCK - 1) / BLOCK * BLOCK;
 		run.heard = run.next;
+		held = waited;
 		changed();
 	}
 

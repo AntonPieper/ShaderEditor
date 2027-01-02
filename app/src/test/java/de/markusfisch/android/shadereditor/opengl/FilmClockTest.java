@@ -252,6 +252,50 @@ public class FilmClockTest {
 		}
 	}
 
+	// Android lowers a screen of 120 once no finger touches it, and one of
+	// 144 shows 30 a second four and five pictures apart.
+	@Test
+	public void noLimitSlowsAPhoneThatKeepsUp() {
+		for (int[] of : new int[][]{{24, 120, 60}, {25, 120, 60},
+				{25, 60, 120}, {30, 144, 144}, {40, 60, 60}}) {
+			screen = of[1];
+			show(prepare("main.frag", TIME), of[0]);
+			begin();
+			frame(SECOND / of[1]);
+			screen = of[2];
+			long from = now;
+			long due = now;
+			for (int i = 0; i < 300; ++i) {
+				due = Pace.next(due, now, of[0]);
+				do {
+					now += SECOND / of[2];
+				} while (now < due - 4 * MS);
+				engine.drawFrame();
+			}
+			assertEquals(of[0] + " at " + of[2], 1,
+					length() / (double) (now - from), .002);
+			end();
+		}
+	}
+
+	// Ended long after its last picture, by a phone that does not reach a
+	// limit of 5: one more is drawn for the end, of that time.
+	@Test
+	public void theLastPictureShowsTheTimeItStandsAt() {
+		show(prepare("main.frag", TIME), 5);
+		film(SECOND, 3);
+		float time = last("time")[0];
+		now += SECOND;
+		int before = device.draws.size();
+		long at = engine.endFrames();
+		assertTrue(device.draws.size() > before);
+		assertEquals(3, drawn.size() - 1);
+		assertEquals(time + .2f, last("time")[0], 1e-4f);
+		assertEquals(at, engine.pictureTime());
+		frame(SECOND);
+		assertEquals(time + 1.2f, last("time")[0], 1e-4f);
+	}
+
 	// A pass of its own pace adds up timeDelta, as does one that catches up
 	// from its last picture: both go by the film's time.
 	@Test

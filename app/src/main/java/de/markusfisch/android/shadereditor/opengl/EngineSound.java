@@ -24,6 +24,9 @@ final class EngineSound implements SoundTexture.Samples {
 	private BlockMaker maker;
 	@Nullable
 	private ProjectPath file;
+	// Another sound begins with this frame: what a film left out before it
+	// is not of it.
+	private boolean begun;
 	@Nullable
 	private SoundPlayer.Tap tap;
 	// Whether the picture may be made of the room, and the sound reads it.
@@ -106,8 +109,9 @@ final class EngineSound implements SoundTexture.Samples {
 	// As SoundPlayer.hold(), for nanos that a film left out.
 	synchronized void hold(long nanos, boolean silent) {
 		if (maker != null) {
-			maker.player.hold(nanos / 1e9, silent);
+			maker.player.hold(begun ? 0 : nanos / 1e9, silent);
 		}
+		begun = false;
 	}
 
 	// As SoundPlayer.place(); without a sound everything was heard.
@@ -171,6 +175,7 @@ final class EngineSound implements SoundTexture.Samples {
 				!(samePicture && named.equals(file));
 		file = named;
 		boolean starts = maker == null;
+		begun |= starts || restarts;
 		if (starts) {
 			maker = song ? new SongMaker(host, told, this::silence)
 					: new SoundMaker(host, inputs, contexts.create(), told,

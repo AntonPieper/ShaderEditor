@@ -442,11 +442,7 @@ public class ShaderView extends GLSurfaceView {
 		this.film = null;
 		engine.setSoundTap(null);
 		queueEvent(() -> {
-			long now = engine.pictureTime();
-			engine.setFrameTaker(null);
-			if (film.wantsLast(now)) {
-				engine.drawFrame();
-			}
+			long now = engine.endFrames();
 			engine.stopPlaying();
 			film.end(now);
 		});

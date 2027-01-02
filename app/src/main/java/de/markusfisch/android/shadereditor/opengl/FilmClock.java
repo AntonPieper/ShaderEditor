@@ -1,5 +1,8 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import androidx.annotation.NonNull;
+import androidx.core.util.Supplier;
+
 // The time pictures are drawn at, in nanoseconds: the host's, less what was
 // cut off of it while a film was made. In a film no picture is later than
 // MOST after the one before, counted from when it was wanted, as one that
@@ -11,7 +14,8 @@ final class FilmClock {
 	// Under this share of the real speed it is slow.
 	private static final float SLOW = .8f;
 
-	private long most = MOST;
+	private final Supplier<Float> refreshRate;
+	private int limit;
 	private long cut;
 	// What was cut off before this film.
 	private long cutBefore;
@@ -34,6 +38,11 @@ final class FilmClock {
 	private long real;
 	private long filmed;
 
+	// refreshRate: that of the screen now. Any thread.
+	FilmClock(@NonNull Supplier<Float> refreshRate) {
+		this.refreshRate = refreshRate;
+	}
+
 	// A film of what is drawn begins with the next picture it takes.
 	synchronized void start() {
 		starts = true;
@@ -45,11 +54,20 @@ final class FilmClock {
 		lag = real = filmed = 0;
 	}
 
-	// limit: the most pictures a second, 0 for any. What a limit under 30
-	// waits for is a picture of the screen, so that is its longest step.
-	synchronized void setLimit(int limit, float refreshRate) {
-		most = limit == 0 || limit >= 30 ? MOST : (long) (SECOND *
-				Math.ceil(refreshRate / limit - .1) / refreshRate);
+	// The most pictures a second, 0 for any.
+	synchronized void setLimit(int limit) {
+		this.limit = limit;
+	}
+
+	// The longest step. A limit waits for a picture of the screen, whose own
+	// rate Android changes as it likes.
+	private long most() {
+		if (limit == 0) {
+			return MOST;
+		}
+		float rate = refreshRate.get();
+		return Math.max(MOST, (long) (SECOND *
+				Math.ceil(rate / limit - .1) / rate));
 	}
 
 	// Something changed at now: a picture is wanted from then on.
@@ -72,7 +90,7 @@ final class FilmClock {
 	// The time at now, which is not before the last picture.
 	synchronized long at(long now) {
 		return films ? Math.min(now - cut, Math.max(last - cut,
-				taken + rested(now) + most)) : now - cut;
+				taken + rested(now) + most())) : now - cut;
 	}
 
 	private long rested(long now) {

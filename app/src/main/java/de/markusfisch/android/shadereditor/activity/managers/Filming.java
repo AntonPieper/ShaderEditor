@@ -44,6 +44,7 @@ public final class Filming {
 
 	// For a sentence or two.
 	private static final int HINT_MILLIS = 6000;
+	private static final int LEAST_MILLIS = 100;
 
 	private final AppCompatActivity activity;
 	private final ShaderView picture;
@@ -187,7 +188,9 @@ public final class Filming {
 		dot.setText(String.valueOf(seconds));
 		dot.setContentDescription(activity.getResources().getQuantityString(
 				R.plurals.film_seconds, seconds, seconds));
-		dot.postDelayed(count, 1000 - millis % 1000);
+		// The film's time stands between two pictures, a moment short of a
+		// second too.
+		dot.postDelayed(count, Math.max(LEAST_MILLIS, 1000 - millis % 1000));
 		// After what stands there already.
 		if (hint.getVisibility() != View.VISIBLE && picture.isFilmSlow() &&
 				!ShaderEditorApp.preferences.isFilmSlowKnown()) {

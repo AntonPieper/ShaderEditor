@@ -385,7 +385,10 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		if (at == FilmTimes.SKIPPED) {
 			return false;
 		}
-		copy(at);
+		if (!copy(at)) {
+			giveUp();
+			return true;
+		}
 		post(() -> place(at, soundPlace));
 		if (first) {
 			begun = times.start();
@@ -394,13 +397,24 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		return true;
 	}
 
-	private void copy(long at) {
+	private boolean copy(long at) {
 		try {
-			surface.copy(at);
+			return surface.copy(at);
 		} catch (InterruptedException e) {
 			// The thread is to end, and the film with it.
 			Thread.currentThread().interrupt();
+			return false;
 		}
+	}
+
+	// The encoder takes nothing and did not say that it failed. What it gave
+	// is the film. Its release frees the thread that waits for it.
+	private void giveUp() {
+		ending = true;
+		surface.close(true, () -> {
+		});
+		surface = null;
+		post(() -> finish(true));
 	}
 
 	/**
@@ -421,7 +435,7 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		if (nanos == 0) {
 			main.post(listener::onBegun);
 			if (recording != null) {
-				surface.copy(0);
+				copyAll(0);
 				part();
 			}
 		}
@@ -434,8 +448,17 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		if (surface == null && !goOn(nanos)) {
 			return false;
 		}
-		surface.copy(nanos);
-		return true;
+		return copyAll(nanos);
+	}
+
+	// However long the encoder takes; false where it is over.
+	private boolean copyAll(long nanos) throws InterruptedException {
+		while (!over) {
+			if (surface.copy(nanos)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// GL thread, after picture(0). Whether the picture at nanos is taken from
@@ -540,10 +563,7 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		}
 	}
 
-	/**
-	 * GL thread. Whether the picture is to be drawn once more before
-	 * end(nanos).
-	 */
+	@Override
 	public boolean wantsLast(long nanos) {
 		return surface != null && !ending && times.wantsLast(nanos);
 	}
@@ -564,8 +584,10 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 			long last = times.end(nanos);
 			// Twice: the file says of its last frame that it is shown as
 			// long as the one before.
-			copy(last - FilmTimes.FRAME);
-			copy(last);
+			if (!copy(last - FilmTimes.FRAME) || !copy(last)) {
+				giveUp();
+				return;
+			}
 		}
 		close(true);
 	}
