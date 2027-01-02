@@ -55,6 +55,19 @@ public class LineToolsTest {
 		assertEquals(after, state());
 	}
 
+	// As a last line is selected by its number, which has no end of its own.
+	@Test
+	public void fromTheEndOfALineToThatOfAnotherTheFirstStays() {
+		check("a;^\nb;|", Act.COMMENT, "a;^\n//b;|");
+		check("a;^\nb;|", Act.INDENT, "a;^\n\tb;|");
+		check("a;^\nb;|", Act.UP, "^b;|\na;");
+		check("a;\n^\nb;|", Act.UP, "a;\n^b;|\n");
+		check("a;^\nb;\nc;|\nd;", Act.DOWN, "a;\nd;\n^b;\nc;|");
+		// Of two empty lines the first is taken.
+		check("^\n|\nb;", Act.DOWN, "\n^\n|b;");
+		check("^\na;\n|\nb;", Act.INDENT, "^\n\ta;\n|\nb;");
+	}
+
 	// Out and in again is the text and the selection that were.
 	private void toggles(String before, String out) {
 		LineTools tools = tools(before);
