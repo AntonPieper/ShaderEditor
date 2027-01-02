@@ -39,12 +39,12 @@ public final class LineMarks {
 	private int open = -1;
 	// Whether the next marks may leave out warnings that still hold.
 	private boolean awaits;
-	// A missing ';' that the first error's row tells; its line moves like a
-	// mark, and hintChanged once that line is edited. And where in that
-	// line the ';' goes, if known.
+	// What a compile showed of the first error, as a missing ';', which its
+	// row tells; its line moves like a mark, and hintChanged once that line
+	// is edited. And where in that line its fix goes, if known.
 	private int hint = -1;
 	private int hinted = -1;
-	private String hintMessage;
+	private ProjectDiagnostic told;
 	// By message, for a row to word what it shows.
 	private final Map<String, Said> said = new HashMap<>();
 	private int hintColumn = -1;
@@ -117,10 +117,10 @@ public final class LineMarks {
 		hint = hinted = hintColumn = -1;
 		hintChanged = false;
 		located = null;
-		if (n > 1 && diagnostics.get(1).isMissingSemicolon()) {
+		if (n > 1 && diagnostics.get(1).isHint()) {
 			hinted = diagnostics.get(0).line() - 1;
 			hint = diagnostics.get(1).line() - 1;
-			hintMessage = diagnostics.get(1).message();
+			told = diagnostics.get(1);
 		}
 		return true;
 	}
@@ -184,17 +184,18 @@ public final class LineMarks {
 		return said.get(message);
 	}
 
-	public String hintMessage() {
-		return hintMessage;
+	// What the row of a line with a hint tells (see hintFor).
+	public ProjectDiagnostic hint() {
+		return told;
 	}
 
-	// Until the marks are set again; see semicolonColumn.
-	public void placeSemicolon(int column) {
+	// Until the marks are set again; see hintColumn.
+	public void placeHint(int column) {
 		hintColumn = column;
 	}
 
-	// Where in its line the missing ';' goes; -1 if that is not known.
-	public int semicolonColumn() {
+	// Where in its line the fix of the hint goes; -1 if that is not known.
+	public int hintColumn() {
 		return hintColumn;
 	}
 
@@ -215,20 +216,21 @@ public final class LineMarks {
 		return l != null && l[0] == line ? new int[]{l[1], l[2]} : null;
 	}
 
-	// The line of the missing ';' the row of line tells, or -1.
+	// The line of the hint the row of line tells, or -1.
 	public int hintFor(int line) {
 		return line == hinted ? hint : -1;
 	}
 
 	// The line whose row a tap on the mark of line opens: the error's for
-	// the mark of the missing ';', which has the button; else line itself.
+	// the mark of its hint, which has the button; else line itself.
+	// A '{' has none, and may stand far from the error: its own row.
 	public int rowOf(int line) {
-		return line >= 0 && line == hint && severity(line) == Severity.WARNING &&
+		return line >= 0 && line == hint && !told.isOpenBrace() && severity(line) == Severity.WARNING &&
 				severity(hinted) == Severity.ERROR && messages(line).size() == 1 &&
-				messages(line).get(0).equals(hintMessage) ? hinted : line;
+				messages(line).get(0).equals(told.message()) ? hinted : line;
 	}
 
-	// Whether the line of the missing ';' was edited since the marks were
+	// Whether the line of the hint was edited since the marks were
 	// set.
 	public boolean hintChanged() {
 		return hintChanged;

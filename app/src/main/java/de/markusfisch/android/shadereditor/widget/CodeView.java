@@ -278,7 +278,7 @@ public class CodeView extends View {
 	private static final int[] NO_LINES = new int[0];
 
 	// Its fixes are on fixLines lines of their own under the text; text from
-	// hintFrom on is the missing ';' on line hint. NONE while no row is open.
+	// hintFrom on is the hint of line hint. NONE while no row is open.
 	private record Row(int line, @Nullable List<String> messages, int width,
 			@NonNull String[] text, @NonNull List<MessageRow.Placed> fixes,
 			int fixLines, int hint, int hintFrom) {
@@ -1724,6 +1724,10 @@ public class CodeView extends View {
 		// The place belongs to the first error of the line.
 		List<String> said = worded(messages);
 		said.set(0, withLocated(line, said.get(0)));
+		String hint = hintSaid(line);
+		if (hint != null) {
+			said.add(hint);
+		}
 		return TextUtils.join("\n", said);
 	}
 
@@ -5322,6 +5326,18 @@ public class CodeView extends View {
 		}
 	}
 
+	// What the row of line tells below its messages, naming the hint's line
+	// where it is another; null where it tells nothing.
+	@Nullable
+	private String hintSaid(int line) {
+		int hint = marks.hintFor(line);
+		if (hint < 0) {
+			return null;
+		}
+		String words = worded(marks.hint().message());
+		return hint == line ? words : errorOnLine(hint, words);
+	}
+
 	private int hintFor(int line) {
 		return said != null || marks == null ? -1 : marks.hintFor(line);
 	}
@@ -5348,9 +5364,15 @@ public class CodeView extends View {
 		int hint = hintFor(line);
 		int hintFrom = text.length;
 		if (hint >= 0) {
-			List<String> both = new ArrayList<>(shown);
-			both.add(errorOnLine(hint, worded(marks.hintMessage())));
-			text = MessageRow.lines(both, Math.max(1, width), rowStyle);
+			// The hint first: a driver's message may fill every line.
+			String[] told = MessageRow.lines(Collections.singletonList(
+					hintSaid(line)),
+					Math.max(1, width), rowStyle, MessageRow.MAX_LINES - 1);
+			text = MessageRow.lines(shown, Math.max(1, width), rowStyle,
+					MessageRow.MAX_LINES - told.length);
+			hintFrom = text.length;
+			text = Arrays.copyOf(text, hintFrom + told.length);
+			System.arraycopy(told, 0, text, hintFrom, told.length);
 		}
 		List<MessageRow.Placed> placed = MessageRow.place(says
 						? Collections.singletonList(said.close())

@@ -2,7 +2,9 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -78,6 +80,46 @@ public record ProjectDiagnostic(
 			int line, String token) {
 		return new ProjectDiagnostic(Severity.WARNING,
 				Said.of(Said.Kind.MISSING_SEMICOLON, token), file, line);
+	}
+
+	/** A compile showed that the '{' on line lacks its '}'. */
+	public static ProjectDiagnostic openBrace(ProjectPath file, int line) {
+		return new ProjectDiagnostic(Severity.WARNING,
+				Said.of(Said.Kind.OPEN_BRACE), file, line);
+	}
+
+	public boolean isOpenBrace() {
+		return said != null && said.kind() == Said.Kind.OPEN_BRACE;
+	}
+
+	/**
+	 * A compile showed that these numbers on line have to be floats;
+	 * columns: where each starts in the line, in characters of the
+	 * compiled text.
+	 */
+	public static ProjectDiagnostic wholeNumbers(ProjectPath file, int line,
+			Collection<String> numbers, List<Integer> columns) {
+		var written = new ArrayList<>(new LinkedHashSet<>(numbers));
+		String all = String.join(", ", written);
+		return new ProjectDiagnostic(Severity.WARNING, Said.of(
+				written.size() > 1 ? Said.Kind.WHOLE_NUMBERS
+						: Said.Kind.WHOLE_NUMBER, all,
+				all.replace(",", ".0,") + ".0", List.copyOf(columns)),
+				file, line);
+	}
+
+	/** Where the numbers of wholeNumbers start; none for any other. */
+	@SuppressWarnings("unchecked")
+	public List<Integer> wholeNumberColumns() {
+		return said != null && (said.kind() == Said.Kind.WHOLE_NUMBER ||
+				said.kind() == Said.Kind.WHOLE_NUMBERS)
+				? (List<Integer>) said.values().get(2) : List.of();
+	}
+
+	/** Whether it says of the error before it what a compile showed. */
+	public boolean isHint() {
+		return isMissingSemicolon() || isOpenBrace() ||
+				!wholeNumberColumns().isEmpty();
 	}
 
 	// Read from a line of a compiler's log, which holds more than its

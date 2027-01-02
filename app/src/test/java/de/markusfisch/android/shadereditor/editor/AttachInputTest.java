@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 public class AttachInputTest {
@@ -433,5 +434,35 @@ public class AttachInputTest {
 			assertTrue(done.substring(edit.declaration()).startsWith(
 					"uniform highp usampler2D mine;"));
 		}
+	}
+
+	// ShaderToy repeats a picture unless told otherwise, as the import
+	// writes it.
+	@Test
+	public void aPictureForAChannelOfATabRepeats() {
+		String tab = "uniform sampler2D iChannel0;\n" +
+				"void mainImage(out vec4 c, in vec2 p) {}\n";
+		assertEquals("#pragma se input \"paper.png\" wrap=repeat\n" + tab,
+				attach(tab, "iChannel0"));
+		assertEquals(HostDirective.Wrap.REPEAT,
+				AttachInput.sampling(tab, "iChannel0").wrapS());
+		// Another sampler, a pass, and a line that says how it reads.
+		String other = tab.replace("iChannel0", "paper");
+		assertEquals("#pragma se input \"paper.png\"\n" + other,
+				attach(other, "paper"));
+		assertEquals("#pragma se input \"paper.png\"\n" +
+						"uniform sampler2D iChannel0;",
+				attach("uniform sampler2D iChannel0;", "iChannel0"));
+		for (String input : new String[]{
+				"#pragma se input \"bufferA.frag\"",
+				"#pragma se input \"paper.png\" wrap=mirror",
+				"#pragma se input self frame=previous"}) {
+			AttachInput.Edit edit = AttachInput.edit(tab, "iChannel0",
+					input + "\nuniform sampler2D iChannel0;");
+			assertEquals(input, edit.text().split("\n")[0]);
+		}
+		String read = "#pragma se input \"old.png\"\n" + tab;
+		assertEquals("#pragma se input \"paper.png\"\n" + tab,
+				attach(read, "iChannel0"));
 	}
 }

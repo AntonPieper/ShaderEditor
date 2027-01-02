@@ -264,7 +264,7 @@
 	<string name="weather_unit_percent">%s %%</string>
 	<string name="covered">Pixel des Bildes, über denen etwas liegt: links, unten, rechts, oben</string>
 	<string name="media_volume_level">Medienlautstärke von 0.0 bis 1.0</string>
-	<string name="microphone_amplitude">Pegel am Mikrofon von 0.0 bis 1.0</string>
+	<string name="microphone_amplitude">Pegel des Tons am Mikrofon von 0.0 bis 1.0</string>
 	<string name="sound_sample">In einem Ton-Shader das erste Sample des gerechneten Blocks, in einem Bild das gerade hörbare</string>
 	<string name="sound_rate">Samples pro Sekunde bei jedem Ton, Ein- und Ausgabe</string>
 
@@ -805,7 +805,7 @@
 	<string name="a11y_uses_of">Verwendungen von %1$s</string>
 	<string name="docs_name">Name</string>
 	<string name="docs_microphone_kind">Quelle eines Eingangs</string>
-	<string name="docs_microphone">Die neuesten 2048 Samples des Mikrofons in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Aufgenommen wird nur, wenn ein Pass es liest.</string>
+	<string name="docs_microphone">Die neuesten 2048 Samples des Tons am Mikrofon in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Aufgenommen wird nur, wenn ein Pass es liest.</string>
 	<string name="docs_playback">Die neuesten 2048 Samples dessen, was das Handy spielt, von allen Apps, in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Android fragt nach der Mikrofon-Berechtigung; das Mikrofon wird nicht benutzt und nichts wird aufgenommen.</string>
 	<string name="docs_touches">Die Berührungen, seit diese Datei zuletzt gezeichnet wurde, die älteste zuerst: x und y in Pixeln, z 4 × Finger + was (0 weggenommen, 1 kommt, 2 ist da, 3 geht), w Sekunden seit der Zeile davor. Die Zeile nach der letzten hat w = -1. touchEventCount sagt, wie viele Zeilen es sind.</string>
 	<string name="docs_list">Alle Messwerte des Sensors, seit diese Datei zuletzt gezeichnet wurde, der älteste zuerst: x, y, z und in w die Sekunden seit der Zeile davor. Die Zeile nach der letzten hat w = -1. Die Anzahl ist -1, wenn das Gerät den Sensor nicht hat.</string>
@@ -876,6 +876,8 @@
 	<string name="fix_shader">Shader…</string>
 	<string name="fix_create">Erstellen</string>
 	<string name="fix_insert_semicolon">\';\' einfügen</string>
+	<string name="fix_write">%1$s schreiben</string>
+	<string name="fix_write_short">.0 ergänzen</string>
 	<string name="fix_convert_shadertoy">Aus Shadertoy umwandeln</string>
 	<string name="fix_convert_twigl">Aus twigl umwandeln</string>
 	<string name="fix_add_precision">Precision ergänzen</string>
@@ -1540,6 +1542,9 @@
 	<string name="said_move_input">Nichts liefert %1$s, deshalb ist es schwarz; verschiebe die Deklaration nach %2$s und häng dort mit #pragma se input \"path\" ein Bild an</string>
 	<string name="said_add_texture">Nichts liefert %1$s, deshalb ist es schwarz; füge eine Textur mit dem Namen %1$s hinzu</string>
 	<string name="said_missing_semicolon">Nach \'%1$s\' fehlt ein \';\'</string>
+	<string name="said_open_brace">\'{\' wird nie geschlossen</string>
+	<string name="said_whole_number">%1$s ist hier eine ganze Zahl, schreibe %2$s</string>
+	<string name="said_whole_numbers">%1$s sind hier ganze Zahlen, schreibe %2$s</string>
 	<string name="said_shadertoy_form">Das ist Shadertoy-Code: Er hat ein mainImage, aber kein main</string>
 	<string name="said_shadertoy_pass">Das ist Shadertoy-Code: Dieser Pass hat ein mainImage, aber kein main</string>
 	<string name="said_twigl_form">Das ist die Kurzform von twigl; sie läuft erst, wenn sie umgewandelt ist</string>

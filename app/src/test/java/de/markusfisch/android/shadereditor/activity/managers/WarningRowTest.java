@@ -201,6 +201,137 @@ public class WarningRowTest {
 	}
 
 	@Test
+	public void wholeNumbersAreWrittenAsFloatsInOneStep() throws IOException {
+		String text = "/*\uD83D\uDE42*/ float a = 1.5 * 2 + 30 - 2;\nfloat b;\n" +
+				"void main() { }\n";
+		start(text);
+		// The words of Android 16's driver, which fill the row alone.
+		report(error("'*' : wrong operand types - no operation '*' exists that " +
+				"takes a left-hand operand of type 'highp float' and a right " +
+				"operand of type 'const int' (or there is no acceptable " +
+				"conversion)", 1),
+				ProjectDiagnostic.wholeNumbers(ProjectPath.of("Grey/main.frag"),
+						1, List.of("2", "30", "2"), List.of(22, 26, 31)));
+		assertEquals(0, marks().open());
+		assertTrue(rowText(), rowText().startsWith("'*' : wrong operand"));
+		assertTrue(rowText(), rowText().endsWith(
+				"2, 30 are whole numbers here, write 2.0, 30.0"));
+		// As the trees of the build place them.
+		assertTrue(code().fixesOf(0).isEmpty());
+		marks().placeHint(23);
+		assertEquals("Write 2.0, 30.0",
+				code().fixesOf(0).get(0).labels().get(0));
+		code().applyFixOf(0, 0);
+		assertEquals(text.replace("2 + 30 - 2", "2.0 + 30.0 - 2.0"),
+				code().getDocument().text().toString());
+		code().getDocument().undo();
+		assertEquals(text, code().getDocument().text().toString());
+	}
+
+	@Test
+	@Config(qualifiers = "de-w360dp-h640dp-xhdpi", fontScale = 2f)
+	public void theButtonForManyNumbersIsWholeInLargeGerman()
+			throws IOException {
+		theButtonForManyNumbersIsWhole(".0 ergänzen");
+	}
+
+	@Test
+	@Config(qualifiers = "ru-w360dp-h640dp-xhdpi", fontScale = 2f)
+	public void theButtonForManyNumbersIsWholeInLargeRussian()
+			throws IOException {
+		theButtonForManyNumbersIsWhole("Добавить .0");
+	}
+
+	private void theButtonForManyNumbersIsWhole(String label)
+			throws IOException {
+		start("float a = max(iTime, 0) * 2 + 7 - 12;\nvoid main() { }\n");
+		assertEquals(2f, code().getResources().getConfiguration().fontScale, 0);
+		report(error("'max' : no matching overloaded function found", 1),
+				ProjectDiagnostic.wholeNumbers(ProjectPath.of("Grey/main.frag"),
+						1, List.of("0", "2", "7", "12"),
+						List.of(21, 26, 30, 34)));
+		marks().placeHint(21);
+		// Laid out again, as with the trees of the build there.
+		tapMark();
+		tapMark();
+		Object row = ReflectionHelpers.getField(code(), "row");
+		List<?> fixes = ReflectionHelpers.getField(row, "fixes");
+		assertEquals(1, fixes.size());
+		assertEquals(label, ReflectionHelpers.getField(fixes.get(0), "label"));
+		float start = ReflectionHelpers.getField(fixes.get(0), "start");
+		assertTrue("starts at " + start, start >= 0);
+		// TalkBack names the numbers.
+		String spoken = code().fixesOf(0).get(0).spoken();
+		assertTrue(spoken, spoken.contains("0.0, 2.0, 7.0, 12.0"));
+	}
+
+	// It may stand far above the error, and has no button there.
+	@Test
+	public void anOpenBraceHasItsOwnRow() throws IOException {
+		start("void main() {\n\tfor (;;) {\n\t\tdiscard;\n}\n");
+		report(error("syntax error", 4), ProjectDiagnostic.openBrace(
+				ProjectPath.of("Grey/main.frag"), 2));
+		assertEquals(3, marks().open());
+		assertTrue(rowText(), rowText().contains("'{' is never closed"));
+		assertTrue(code().fixesOf(3).isEmpty());
+		code().openRow(1);
+		assertEquals(1, marks().open());
+		assertEquals("'{' is never closed", rowText());
+	}
+
+	// One who cannot see is told how to mend it, too.
+	@Test
+	public void theStateSaysTheHintBelowAnError() throws IOException {
+		start("float a = 1.0\nfloat b;\nvoid main() { }\n");
+		enableAccessibility();
+		ProjectDiagnostic missing = ProjectDiagnostic.missingSemicolon(
+				ProjectPath.of("Grey/main.frag"), 1, "1.0");
+		report(error("syntax error", 2), missing, error("more", 2));
+		caretAt(1);
+		assertEquals("Line 2 of 4, error. syntax error\nmore\n" +
+				"Line 1: ';' is missing after '1.0'", said());
+		// Its own line says it once, as its warning.
+		caretAt(0);
+		assertEquals("Line 1 of 4, warning. ';' is missing after '1.0'",
+				said());
+		// Gone with the next build.
+		report(error("syntax error", 2));
+		caretAt(1);
+		assertEquals("Line 2 of 4, error. syntax error", said());
+	}
+
+	@Test
+	public void theStateSaysTheHintOfTheErrorsOwnLine() throws IOException {
+		RuntimeEnvironment.setQualifiers("+de");
+		start("float a = time * 3;\nvoid main() { }\n");
+		enableAccessibility();
+		report(error("wrong operand types", 1),
+				ProjectDiagnostic.wholeNumbers(ProjectPath.of("Grey/main.frag"),
+						1, List.of("3"), List.of(17)));
+		caretAt(0);
+		assertTrue(said(), said().endsWith("wrong operand types\n" +
+				"3 ist hier eine ganze Zahl, schreibe 3.0"));
+	}
+
+	@Test
+	public void theStateSaysAnOpenBraceAtBothLines() throws IOException {
+		start("void main() {\n\tfor (;;) {\n\t\tdiscard;\n}\n");
+		enableAccessibility();
+		report(error("syntax error", 4), ProjectDiagnostic.openBrace(
+				ProjectPath.of("Grey/main.frag"), 2));
+		caretAt(3);
+		assertEquals("Line 4 of 5, error. syntax error\n" +
+				"Line 2: '{' is never closed", said());
+		caretAt(1);
+		assertEquals("Line 2 of 5, warning. '{' is never closed", said());
+	}
+
+	private void caretAt(int line) {
+		int at = code().getDocument().text().lineStart(line);
+		code().getDocument().select(at, at);
+	}
+
+	@Test
 	public void theSecondWarningOfALineKeepsItsAdvice() throws IOException {
 		start("uniform float tim, dat;\nvoid main() { }\n");
 		report(warns(Said.of(Said.Kind.MEANT_ZERO, "dat", "date"), 1), warns(TIM, 1));

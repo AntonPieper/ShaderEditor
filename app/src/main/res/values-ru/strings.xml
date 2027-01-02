@@ -265,7 +265,7 @@
 	<string name="weather_unit_percent">%s %%</string>
 	<string name="covered">Пиксели изображения, поверх которых что-то лежит: слева, снизу, справа, сверху</string>
 	<string name="media_volume_level">Громкость мультимедиа от 0.0 до 1.0</string>
-	<string name="microphone_amplitude">Амплитуда сигнала микрофона от 0.0 до 1.0</string>
+	<string name="microphone_amplitude">Амплитуда звука с микрофона от 0.0 до 1.0</string>
 	<string name="sound_sample">В звуке первый отсчёт рисуемого блока, в картинке тот, что слышен сейчас</string>
 	<string name="sound_rate">Частота дискретизации всего звука, отсчётов в секунду</string>
 
@@ -843,7 +843,7 @@
 	<string name="a11y_uses_of">Использования %1$s</string>
 	<string name="docs_name">Имя</string>
 	<string name="docs_microphone_kind">Источник входа</string>
-	<string name="docs_microphone">Последние 2048 отсчётов микрофона в одной строке, самый новый справа, от -1 до 1, одинаково в красном и зелёном. Запись идёт, только если её читает проход.</string>
+	<string name="docs_microphone">Последние 2048 отсчётов звука с микрофона в одной строке, самый новый справа, от -1 до 1, одинаково в красном и зелёном. Запись идёт, только если её читает проход.</string>
 	<string name="docs_playback">Последние 2048 отсчётов того, что воспроизводит телефон, из всех приложений, в одном ряду, новейшие справа, от -1 до 1, одинаково в красном и зелёном. Android спрашивает разрешение на микрофон; микрофон не используется и ничего не записывается.</string>
 	<string name="docs_touches">Касания с прошлой отрисовки этого файла, сначала старые: x и y в пикселях, z 4 × палец + действие (0 отменено, 1 появился, 2 на экране, 3 убран), w секунды после предыдущей строки. Строка после последней имеет w = -1. touchEventCount сообщает число строк.</string>
 	<string name="docs_list">Все показания датчика с прошлой отрисовки этого файла, сначала старые: x, y, z и в w секунды после предыдущей строки. Строка после последней имеет w = -1. Счётчик равен -1, если на устройстве нет такого датчика.</string>
@@ -918,6 +918,8 @@
 	<string name="fix_shader">Шейдер…</string>
 	<string name="fix_create">Создать</string>
 	<string name="fix_insert_semicolon">Вставить \';\'</string>
+	<string name="fix_write">Написать %1$s</string>
+	<string name="fix_write_short">Добавить .0</string>
 	<string name="fix_convert_shadertoy">Преобразовать из Shadertoy</string>
 	<string name="fix_convert_twigl">Преобразовать из twigl</string>
 	<string name="fix_add_precision">Добавить precision</string>
@@ -1626,6 +1628,9 @@
 	<string name="said_move_input">%1$s не задана и чёрная; перенесите объявление в %2$s: #pragma se input \"path\"</string>
 	<string name="said_add_texture">Текстура %1$s ничем не задана, поэтому она чёрная; добавьте текстуру с именем %1$s</string>
 	<string name="said_missing_semicolon">После «%1$s» не хватает «;»</string>
+	<string name="said_open_brace">«{» нигде не закрывается</string>
+	<string name="said_whole_number">%1$s здесь целое число, напишите %2$s</string>
+	<string name="said_whole_numbers">%1$s здесь целые числа, напишите %2$s</string>
 	<string name="said_shadertoy_form">Это код для Shadertoy: здесь есть mainImage, но нет main</string>
 	<string name="said_shadertoy_pass">Это код для Shadertoy: в этом проходе есть mainImage, но нет main</string>
 	<string name="said_twigl_form">Это краткая форма twigl: чтобы она работала, её нужно преобразовать</string>

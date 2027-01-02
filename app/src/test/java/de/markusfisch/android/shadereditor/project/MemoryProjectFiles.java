@@ -9,7 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-class MemoryProjectFiles implements ProjectStore {
+public class MemoryProjectFiles implements ProjectStore {
 	private final Map<ProjectPath, Content> files = new HashMap<>();
 	final List<ProjectPath> readPaths = new ArrayList<>();
 	int reads;
@@ -25,11 +25,11 @@ class MemoryProjectFiles implements ProjectStore {
 	// Outside edits so far, so each gets its own revision.
 	private int puts;
 
-	MemoryProjectFiles put(String path, String text) {
+	public MemoryProjectFiles put(String path, String text) {
 		return put(path, text.getBytes(StandardCharsets.UTF_8));
 	}
 
-	MemoryProjectFiles put(String path, byte[] bytes) {
+	public MemoryProjectFiles put(String path, byte[] bytes) {
 		files.put(ProjectPath.parse(path).value(),
 				new Content(bytes, "r" + puts++));
 		return this;

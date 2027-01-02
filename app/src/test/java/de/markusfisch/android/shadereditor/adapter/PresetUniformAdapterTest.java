@@ -201,6 +201,15 @@ public class PresetUniformAdapterTest {
 	}
 
 	@Test
+	public void soundFindsTheMicrophone() {
+		var english = PresetUniformAdapter.createUniforms(
+				RuntimeEnvironment.getApplication()::getString);
+		var found = names(PresetUniformAdapter.search(english, "sound"));
+		assertTrue(found.toString(), found.containsAll(
+				List.of("micAmplitude", "microphoneSamples")));
+	}
+
+	@Test
 	public void capitalLettersAreAlikeOnBothSides() {
 		assertEquals(List.of("cameraOrientation", "orientation"),
 				names(PresetUniformAdapter.search(UNIFORMS, "Orientation")));

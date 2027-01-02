@@ -257,7 +257,7 @@
 	<string name="weather_unit_percent">%s %%</string>
 	<string name="covered">畫面中被遮住的像素：左、下、右、上</string>
 	<string name="media_volume_level">媒體音量 (0.0 到 1.0)</string>
-	<string name="microphone_amplitude">麥克風輸入振幅 (0.0 到 1.0)</string>
+	<string name="microphone_amplitude">麥克風聲音的振幅 (0.0 到 1.0)</string>
 	<string name="sound_sample">在聲音著色器中是所繪區塊的第一個取樣，在畫面中是此刻聽到的取樣</string>
 	<string name="sound_rate">所有聲音輸入和輸出的取樣率 (每秒取樣數)</string>
 
@@ -767,7 +767,7 @@
 	<string name="a11y_uses_of">%1$s 的使用處</string>
 	<string name="docs_name">名稱</string>
 	<string name="docs_microphone_kind">輸入的來源</string>
-	<string name="docs_microphone">麥克風最新的 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。只有通道讀取時才會錄音。</string>
+	<string name="docs_microphone">麥克風聲音最新的 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。只有通道讀取時才會錄音。</string>
 	<string name="docs_playback">手機正在播放的聲音（來自所有應用程式）的最新 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。Android 會要求麥克風權限；麥克風不會被使用，也不會錄音。</string>
 	<string name="docs_touches">自上次繪製本檔案以來的觸控，最早的在前：x、y 為像素，z 為 4 × 手指 + 動作（0 取消，1 按下，2 停留，3 放開），w 為距上一列的秒數。最後一列之後那一列的 w = -1。touchEventCount 表示列數。</string>
 	<string name="docs_list">自上次繪製本檔案以來感測器的全部讀數，最早的在前：x、y、z，w 為距上一列的秒數。最後一列之後那一列的 w = -1。計數在裝置沒有該感測器時為 -1。</string>
@@ -836,6 +836,8 @@
 	<string name="fix_shader">著色器…</string>
 	<string name="fix_create">建立</string>
 	<string name="fix_insert_semicolon">插入 \';\'</string>
+	<string name="fix_write">寫成 %1$s</string>
+	<string name="fix_write_short">補上 .0</string>
 	<string name="fix_convert_shadertoy">從 Shadertoy 轉換</string>
 	<string name="fix_convert_twigl">從 twigl 轉換</string>
 	<string name="fix_add_precision">新增 precision</string>
@@ -1478,6 +1480,9 @@
 	<string name="said_move_input">%1$s 沒有圖片，是黑色的；請將宣告移到 %2$s：#pragma se input \"path\"</string>
 	<string name="said_add_texture">%1$s 沒有圖片來源，所以是黑色的；請新增一個名為 %1$s 的紋理</string>
 	<string name="said_missing_semicolon">「%1$s」後面少了一個「;」</string>
+	<string name="said_open_brace">「{」一直沒有關閉</string>
+	<string name="said_whole_number">%1$s 在這裡是整數，請寫成 %2$s</string>
+	<string name="said_whole_numbers">%1$s 在這裡都是整數，請寫成 %2$s</string>
 	<string name="said_shadertoy_form">這是 Shadertoy 的寫法：這裡定義了 mainImage，卻沒有 main</string>
 	<string name="said_shadertoy_pass">這是 Shadertoy 的寫法：這個通道定義了 mainImage，卻沒有 main</string>
 	<string name="said_twigl_form">這是 twigl 的簡寫形式，轉換後才能執行</string>

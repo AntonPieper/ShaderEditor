@@ -249,6 +249,22 @@ public class LastOpenedScreenTest {
 				opened());
 	}
 
+	// It is opened as it is made, and another shader left it behind.
+	@Test
+	public void aSavedCopyCountsAsOpened() throws Exception {
+		Projects.Shown tide = community();
+		asTapped(tide.id(), tide.path());
+
+		ReflectionHelpers.<ShaderScreen>getField(screen.get(), "screen")
+				.saveCopy();
+		until("the copy open", () -> libraryKey().equals(files().key()));
+		String copy = files().file().getPath().toString();
+		tap("a.frag");
+
+		assertEquals(List.of("a.frag", copy, tide.path().toString()),
+				opened());
+	}
+
 	@Test
 	public void aFileOfAnotherFolderThatIsGoneLeavesTheListWhenTapped()
 			throws IOException {
