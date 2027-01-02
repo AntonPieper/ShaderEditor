@@ -11,6 +11,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
@@ -75,6 +76,65 @@ public class PassPictureTest {
 		// Without a GL thread what was asked for stays asked.
 		until("the pictures asked for", () -> asked(thumbnails)
 				.contains("fx/blur.frag"));
+	}
+
+	// A pass that reads what was written draws something else: its picture is
+	// an old one, though its own text is the same.
+	@Test
+	public void theSaveOfAReadPassAsksForTheReadersPicture() {
+		var screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		MainActivity activity = screen.get();
+		Object library = ReflectionHelpers.getField(activity, "screen");
+		Projects projects = new Projects(activity);
+		until("the library", () -> projects.libraryKey() != null);
+		String key = projects.libraryKey();
+		boolean[] written = {false};
+		projects.change(key, store -> {
+			store.write(ProjectPath.of("fx/lamps.frag"),
+					"void main() {}\n".getBytes(StandardCharsets.UTF_8),
+					null);
+			store.write(ProjectPath.of("fx/glow.frag"),
+					reading("lamps").getBytes(StandardCharsets.UTF_8), null);
+			store.write(ProjectPath.of("fx/main.frag"),
+					reading("glow").getBytes(StandardCharsets.UTF_8), null);
+			return new ProjectStore.Done(null);
+		}, done -> written[0] = true);
+		until("the files", () -> written[0]);
+
+		NavigationDrawer drawer =
+				ReflectionHelpers.getField(library, "drawer");
+		drawer.reread(key);
+		drawer.openFile(key, ProjectPath.of("fx/main.frag"), null);
+
+		Object view = ReflectionHelpers.getField(library, "shaderViewManager");
+		Object shaderView = ReflectionHelpers.getField(view, "shaderView");
+		Object engine = ReflectionHelpers.callInstanceMethod(shaderView,
+				"getEngine");
+		Object thumbnails = ReflectionHelpers.getField(engine, "thumbnails");
+		until("the pictures asked for", () -> asked(thumbnails)
+				.contains("fx/glow.frag"));
+		synchronized (thumbnails) {
+			ReflectionHelpers.<List<Object>>getField(thumbnails, "requests")
+					.clear();
+		}
+
+		ProjectFileManager files =
+				ReflectionHelpers.getField(library, "files");
+		LibraryLooks looks = ReflectionHelpers.getField(library, "looks");
+		looks.saved(key, files.file().getProject(),
+				Set.of(ProjectPath.of("fx/lamps.frag")));
+
+		until("the reader's picture asked for", () -> asked(thumbnails)
+				.contains("fx/glow.frag"));
+	}
+
+	private static String reading(String pass) {
+		return "#pragma se input \"" + pass + ".frag\"\n" +
+				"uniform sampler2D " + pass + ";\n" +
+				"void main() {\n" +
+				"\tgl_FragColor = texture2D(" + pass + ", vec2(0.0));\n" +
+				"}\n";
 	}
 
 	// The pass files pictures are asked of.

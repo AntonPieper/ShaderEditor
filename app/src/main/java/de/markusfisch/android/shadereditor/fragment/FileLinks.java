@@ -83,9 +83,9 @@ public interface FileLinks extends HostCompletion.Listing {
 
 	void attachInput(@NonNull String sampler, boolean shaders);
 
-	// The file as its line asks for it (NewText); then build what runs
-	// again.
-	void create(@NonNull HostCompletion.Missing missing);
+	// The file as its line, from 0, asks for it (NewText); then build what
+	// runs again. A file included is shown, with the way back to that line.
+	void create(@NonNull HostCompletion.Missing missing, int line);
 
 	/**
 	 * Return the name of the library the manifest names for path that does

@@ -762,6 +762,7 @@
 	<string name="library_exported_unsaved">Files with unsaved changes, exported as last saved: %1$d.</string>
 	<string name="library_hidden_left_out">Hidden files left out: %1$d.</string>
 	<string name="library_not_exported">The library was not exported: %1$s</string>
+	<string name="library_imported_named">Shader imported: %1$s</string>
 	<string name="library_imported">Shaders imported: %1$d. Other files: %2$d. Already there: %3$d.</string>
 	<string name="library_imported_renamed">Imported under another name, because the name was taken:%1$s</string>
 	<string name="library_imported_kept">Kept as they are, because your library has them with other content. The imported shaders use yours:%1$s</string>

@@ -298,7 +298,7 @@ public final class Library {
 	 */
 	public record Imported(int shaders, int files, int there,
 			Map<ProjectPath, ProjectPath> renamed, List<ProjectPath> kept,
-			int hidden, boolean unkept, Said problem) {
+			int hidden, boolean unkept, Said problem, ProjectPath shader) {
 		public Imported {
 			renamed = Collections.unmodifiableMap(
 					new LinkedHashMap<>(renamed));
@@ -307,7 +307,7 @@ public final class Library {
 
 		public static Imported refused(Said problem) {
 			return new Imported(0, 0, 0, Map.of(), List.of(), 0, false,
-					problem);
+					problem, null);
 		}
 	}
 
@@ -345,7 +345,7 @@ public final class Library {
 						path.toString()).setLastModified(time));
 		return new Imported(merged.shaders(), merged.files(), merged.there(),
 				merged.renamed(), merged.kept(), archive.hidden(),
-				merged.unkept(), merged.problem());
+				merged.unkept(), merged.problem(), merged.shader());
 	}
 
 	// With everything in it.

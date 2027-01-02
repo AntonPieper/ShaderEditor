@@ -31,11 +31,12 @@ final class LibraryMerge {
 	 * many were there already, what came in under another name, by its
 	 * path in the archive, and what was kept as it is. With a problem
 	 * nothing was imported. unkept: the files are there, their
-	 * qualities could not be kept.
+	 * qualities could not be kept. shader: the file that opens the one
+	 * shader made, null where not one was made or it has no such file.
 	 */
 	record Result(int shaders, int files, int there,
 			Map<ProjectPath, ProjectPath> renamed, List<ProjectPath> kept,
-			boolean unkept, Said problem) {
+			boolean unkept, Said problem, ProjectPath shader) {
 	}
 
 	// Where a shader of several files is written before it appears.
@@ -57,6 +58,8 @@ final class LibraryMerge {
 	// Where each file that was made is, by its path in the archive.
 	private final Map<String, ProjectPath> placed = new LinkedHashMap<>();
 	private int shaders;
+	// The file that opens the shader made last.
+	private ProjectPath shader;
 	private int shared;
 	private int there;
 
@@ -83,7 +86,8 @@ final class LibraryMerge {
 		}
 		files.delete(unpacking);
 		if (problem != null) {
-			return new Result(0, 0, 0, Map.of(), List.of(), false, problem);
+			return new Result(0, 0, 0, Map.of(), List.of(), false, problem,
+					null);
 		}
 		Map<ProjectPath, Float> qualities = new LinkedHashMap<>();
 		for (Map.Entry<String, ProjectPath> file : merge.placed.entrySet()) {
@@ -94,7 +98,8 @@ final class LibraryMerge {
 		boolean unkept = !qualities.isEmpty() && !settings.adopt(qualities,
 				template != null ? merge.placed.get(template) : null);
 		return new Result(merge.shaders, merge.shared, merge.there,
-				merge.renamed, merge.kept, unkept, null);
+				merge.renamed, merge.kept, unkept, null,
+				merge.shaders == 1 ? merge.shader : null);
 	}
 
 	private void add(LibraryImport.Archive archive) throws Refused {
@@ -176,6 +181,7 @@ final class LibraryMerge {
 		placed.put(staged.path().toString(), path);
 		if (shader) {
 			++shaders;
+			this.shader = path;
 		} else {
 			++shared;
 		}
@@ -218,6 +224,8 @@ final class LibraryMerge {
 					.toString().substring(folder.length())));
 		}
 		++shaders;
+		ProjectPath main = path(path + "/" + ProjectManifest.MAIN);
+		shader = find(main) != null ? main : null;
 	}
 
 	private void write(ProjectPath path, Staged staged) throws Refused {

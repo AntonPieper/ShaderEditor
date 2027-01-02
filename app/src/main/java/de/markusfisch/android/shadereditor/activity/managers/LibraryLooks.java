@@ -276,13 +276,7 @@ public final class LibraryLooks {
 			Previews previews = projects.previews(key);
 			boolean missing = previews != null &&
 					missing(previews, path, stored);
-			Map<ProjectPath, String> without = new LinkedHashMap<>();
-			for (Map.Entry<ProjectPath, String> pass : passes.entrySet()) {
-				if (previews != null &&
-						missing(previews, pass.getKey(), pass.getValue())) {
-					without.put(pass.getKey(), pass.getValue());
-				}
-			}
+			Map<ProjectPath, String> without = old(key, passes);
 			handler.post(() -> {
 				if (undecided != ask) {
 					return;
@@ -292,11 +286,7 @@ public final class LibraryLooks {
 					ask.run();
 				}
 				if (!destroyed && view.given() == given) {
-					for (Map.Entry<ProjectPath, String> pass :
-							without.entrySet()) {
-						capture(key, pass.getKey(), pass.getKey(),
-								pass.getValue());
-					}
+					capturePasses(key, without);
 				}
 			});
 		});
@@ -479,6 +469,41 @@ public final class LibraryLooks {
 			if (stored != null && !path.equals(ranPath)) {
 				capture(key, path, path, stored);
 			}
+		}
+		// A pass that reads one of them draws something else now.
+		Map<ProjectPath, String> passes = passes(ranPath, project, ranBuild);
+		passes.keySet().removeAll(saved);
+		int given = ranGiven;
+		execute(() -> {
+			Map<ProjectPath, String> old = old(key, passes);
+			handler.post(() -> {
+				if (!destroyed && view.given() == given) {
+					capturePasses(key, old);
+				}
+			});
+		});
+	}
+
+	// Those of passes that have no picture of what they are made of now.
+	@NonNull
+	private Map<ProjectPath, String> old(@NonNull String key,
+			@NonNull Map<ProjectPath, String> passes) {
+		Previews previews = projects.previews(key);
+		Map<ProjectPath, String> old = new LinkedHashMap<>();
+		for (Map.Entry<ProjectPath, String> pass : passes.entrySet()) {
+			if (previews != null &&
+					missing(previews, pass.getKey(), pass.getValue())) {
+				old.put(pass.getKey(), pass.getValue());
+			}
+		}
+		return old;
+	}
+
+	// Each from the next frame that is drawn.
+	private void capturePasses(@NonNull String key,
+			@NonNull Map<ProjectPath, String> passes) {
+		for (Map.Entry<ProjectPath, String> pass : passes.entrySet()) {
+			capture(key, pass.getKey(), pass.getKey(), pass.getValue());
 		}
 	}
 
