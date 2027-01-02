@@ -203,7 +203,7 @@ public final class OpenShader implements SheetContent.Subject {
 	// One of the three: what runs is on the lock screen alone, at home, or
 	// neither.
 	private int word(int onLock, int atHome, int neither) {
-		ProjectPath running = screen.runningOfLibrary();
+		ProjectPath running = screen.running();
 		Shown shown = screen.shown();
 		if (running == null) {
 			return file() == null && actions.isWallpaper() ? atHome : neither;
@@ -218,7 +218,7 @@ public final class OpenShader implements SheetContent.Subject {
 		CharSequence word = activity.getText(word(R.string.update_lock_screen,
 				R.string.update_wallpaper, R.string.wallpaper));
 		if (file() == null ||
-				screen.shown().on(screen.runningOfLibrary()) != null) {
+				screen.shown().on(screen.running()) != null) {
 			return word;
 		}
 		// It asks for which screen.
@@ -238,7 +238,7 @@ public final class OpenShader implements SheetContent.Subject {
 
 	@NonNull
 	private List<Act> theLockScreen() {
-		ProjectPath running = screen.runningOfLibrary();
+		ProjectPath running = screen.running();
 		if (file() == null || wallpaper() == null || running != null &&
 				running.equals(screen.shown().lock())) {
 			return List.of();

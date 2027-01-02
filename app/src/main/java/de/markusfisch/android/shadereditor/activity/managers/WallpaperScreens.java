@@ -60,9 +60,7 @@ final class WallpaperScreens {
 	/** Say where file of the folder key goes, asked at button if need be. */
 	void ask(@NonNull View button, @Nullable String key,
 			@Nullable ProjectPath file, @NonNull Taken taken) {
-		Shown shown = looks.shown();
-		ProjectPath known = looks.known(key, file);
-		On on = shown.on(known);
+		On on = looks.shown(key).on(file);
 		if (on != null) {
 			taken.on(on, on == On.LOCK);
 			return;

@@ -45,6 +45,7 @@ import de.markusfisch.android.shadereditor.navigation.WordLine;
 import de.markusfisch.android.shadereditor.navigation.TagWords;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
+import de.markusfisch.android.shadereditor.project.Copies;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -268,13 +269,14 @@ final class FolderBrowser {
 		return folder;
 	}
 
-	// The examples' source may have read before their pictures were there.
-	void examplesPictured() {
+	// The examples' source may have read before their pictures were there,
+	// or before the wallpaper was what it is.
+	void examplesAgain() {
 		if (kept != null) {
-			kept.pictured();
+			kept.readAll();
 		}
 		if (folder != null && folder != kept && folder.isExamples()) {
-			folder.pictured();
+			folder.readAll();
 		}
 	}
 
@@ -1332,8 +1334,8 @@ final class FolderBrowser {
 	}
 
 	// What the rows of the folder opened before with key show besides
-	// names: the pictures of its shaders, and for the library, of
-	// library, the files the wallpaper shows. Read off the main thread.
+	// names: the pictures of its shaders, and which of its files the
+	// wallpaper shows. Read off the main thread.
 	@NonNull
 	FolderSource.Looks looks(@NonNull String key) {
 		return looks(key, projects.isLibrary(key), null);
@@ -1366,11 +1368,13 @@ final class FolderBrowser {
 			@Override
 			public Shown wallpaper() {
 				// Only while the system shows this app's wallpaper.
-				return library && ShaderWallpaperService.isActive(app)
-						? LiveWallpaper.shown(app, projects.copies(
-								ShaderEditorApp.preferences
-										.getWallpaperShader()))
-						: null;
+				if (!ShaderWallpaperService.isActive(app)) {
+					return null;
+				}
+				Copies copies = projects.copies(
+						ShaderEditorApp.preferences.getWallpaperShader());
+				return LiveWallpaper.shown(app,
+						library ? copies : copies.in(key));
 			}
 		};
 	}

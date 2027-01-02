@@ -132,12 +132,12 @@ public class WallpaperScreensTest {
 	}
 
 	@Test
-	public void theExampleAtHomeIsNotKeptBesideItself() {
+	public void theExampleAtHomeRunsOnTheLockScreenToo() {
 		world.start(POND);
 		openExample();
+		assertTrue(offered());
 		tap();
-		use();
-		assertEquals(text(R.string.on_lock_screen), message());
+		assertFalse("it runs there", offered());
 	}
 
 	private void openExample() {

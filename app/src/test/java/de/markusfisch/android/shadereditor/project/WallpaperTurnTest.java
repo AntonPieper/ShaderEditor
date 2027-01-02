@@ -207,7 +207,7 @@ public class WallpaperTurnTest {
 	private boolean differs(Map<Control.Key, double[]> chosen) {
 		var preparation = prepare(new DirectoryProjectFiles(files));
 		return snapshots.differs(preparation, Set.of(ENTRY, PART), ENTRY,
-				(read, entry) -> OwnNumbers.turned(preparation, chosen, 1f))
+				(read, entry) -> OwnNumbers.turned(preparation, chosen, 1f), null)
 				.reads();
 	}
 
@@ -217,7 +217,8 @@ public class WallpaperTurnTest {
 
 	private boolean differs(ProjectPath... paths) {
 		return snapshots.differs(prepare(new DirectoryProjectFiles(files)),
-				Set.of(paths), ENTRY, (read, entry) -> OwnNumbers.NONE)
+				Set.of(paths), ENTRY, (read, entry) -> OwnNumbers.NONE,
+				null)
 				.reads();
 	}
 

@@ -30,7 +30,7 @@ public class TranslationsTest {
 			"picture_behind_code_names", "picture_behind_code_values",
 			"mag_names", "mag_values", "min_names", "min_values",
 			"wrap_names", "wrap_values", "frame_rate_quality", "file_problem",
-			"file_in_folder", "uniform_format", "texture_size_format",
+			"uniform_format", "texture_size_format",
 			"texture_name_noise", "texture_name_rgba_noise",
 			"states_title_size",
 			"docs_kind_versions", "a11y_signature_open", "passes_chip_named",

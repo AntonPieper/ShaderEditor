@@ -1300,10 +1300,13 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
-	/** The pictures of the examples are kept now, see ExamplePictures. */
-	void examplesPictured() {
+	/**
+	 * Read the examples again, as their rows have other pictures, see
+	 * ExamplePictures, or marks now.
+	 */
+	void examplesAgain() {
 		if (!destroyed) {
-			browser.examplesPictured();
+			browser.examplesAgain();
 		}
 	}
 

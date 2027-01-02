@@ -15,8 +15,10 @@ import androidx.preference.PreferenceFragmentCompat;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
@@ -29,6 +31,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.graphics.PictureSize;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.NameOrder;
 import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
@@ -65,8 +68,11 @@ final class LibraryChoice {
 	// Made off the main thread: making it reads the disk.
 	private static Projects projects;
 
+	// others: by the row, the shaders of no file of the library, whose path
+	// is null; null for the one that only is installed.
 	private record Choice(List<ProjectPath> paths,
-			List<DataRecords.ShaderInfo> rows, int chosen) {
+			List<DataRecords.ShaderInfo> rows, int chosen,
+			Map<Integer, Projects.Seen> others) {
 	}
 
 	private LibraryChoice() {
@@ -183,11 +189,12 @@ final class LibraryChoice {
 		if (installed == null) {
 			return null;
 		}
-		// A file of another folder is named with that folder. No source and
-		// no file of the library: its file is gone.
+		// A file of another folder is called as Last opened calls it. No
+		// source and no file of the library: its file is gone.
 		return installed.source() != null
-				? context.getString(R.string.file_in_folder,
-						installed.entry().getFileName(), installed.source())
+				? Kept.of(installed.project() != null ? installed.project()
+						: projects.libraryKey()).called(
+						installed.entry().toString(), installed.source())
 				: context.getString(R.string.wallpaper_of_deleted_file);
 	}
 
@@ -210,7 +217,7 @@ final class LibraryChoice {
 			paths.add(used.path());
 		}
 		return copies.differs(saved, paths, file,
-				projects.savedNumbers(UniformTable.builtins())).reads();
+				projects.savedNumbers(UniformTable.builtins()), null).reads();
 	}
 
 	/** Let the user choose for the preference of key. */
@@ -220,7 +227,26 @@ final class LibraryChoice {
 		long id = ShaderEditorApp.preferences.getWallpaperShader();
 		READING.execute(() -> {
 			Projects projects = projects(context);
-			Choice choice = read(context, projects, key, id);
+			// The wallpapers can also be any shader opened before elsewhere.
+			MAIN.post(() -> {
+				if (isWallpaper(key) || isLockScreen(key)) {
+					projects.lastOpened(Integer.MAX_VALUE, seen -> show(
+							fragment, projects, context, key, id, seen,
+							changed));
+				} else {
+					show(fragment, projects, context, key, id, List.of(),
+							changed);
+				}
+			});
+		});
+	}
+
+	private static void show(@NonNull Fragment fragment,
+			@NonNull Projects projects, @NonNull Context context,
+			@NonNull String key, long id, @NonNull List<Projects.Seen> seen,
+			@NonNull Runnable changed) {
+		READING.execute(() -> {
+			Choice choice = read(context, projects, key, id, seen);
 			MAIN.post(() -> {
 				if (fragment.isAdded()) {
 					show(fragment, projects, key, choice, changed);
@@ -254,7 +280,13 @@ final class LibraryChoice {
 							dialog.dismiss();
 							ProjectPath path = choice.paths().get(which);
 							WallpaperSnapshots to = snapshots(projects, key);
-							if (to == null) {
+							if (choice.others().containsKey(which)) {
+								Projects.Seen other = choice.others().get(which);
+								if (other != null) {
+									install(fragment, projects, key, other,
+											changed);
+								}
+							} else if (to == null) {
 								projects.setTemplate(path, problem ->
 										told(fragment, problem,
 												R.string.library_not_kept,
@@ -302,20 +334,34 @@ final class LibraryChoice {
 					return;
 				}
 				projects.setWallpaper(on, preparation, path, quality, limit,
-						path, null, numbers, null, problem -> {
-							if (problem == null) {
-								LibraryLooks.showsInstalled(on);
-							}
-							told(fragment, problem, cannot(key), changed);
-							if (problem == null && isLockScreen(key) &&
-									fragment.isAdded() &&
-									LiveWallpaper.isOther(context)) {
-								LiveWallpaper.pick(fragment.requireActivity(),
-										true);
-							}
-						});
+						path, null, numbers, null, problem -> installed(
+								fragment, key, on, problem, changed));
 			});
 		});
+	}
+
+	private static void install(@NonNull Fragment fragment,
+			@NonNull Projects projects, @NonNull String key,
+			@NonNull Projects.Seen seen, @NonNull Runnable changed) {
+		Copies.On on = isWallpaper(key) ? Copies.On.HOME : LibraryLooks.first(
+				fragment.requireContext(), Copies.On.LOCK);
+		projects.setWallpaper(on, new Projects.Whole(seen.id(), null,
+						seen.path(), seen.name(), null), 1f, 0,
+				UniformTable.builtins(), problem -> installed(fragment, key, on,
+						problem, changed));
+	}
+
+	private static void installed(@NonNull Fragment fragment,
+			@NonNull String key, @NonNull Copies.On on, @Nullable Said problem,
+			@NonNull Runnable changed) {
+		if (problem == null) {
+			LibraryLooks.showsInstalled(on);
+		}
+		told(fragment, problem, cannot(key), changed);
+		if (problem == null && isLockScreen(key) && fragment.isAdded() &&
+				LiveWallpaper.isOther(fragment.requireContext())) {
+			LiveWallpaper.pick(fragment.requireActivity(), true);
+		}
 	}
 
 	private static void told(@NonNull Fragment fragment,
@@ -383,11 +429,13 @@ final class LibraryChoice {
 
 	// The files of the root; for the wallpaper, the lock screen and the
 	// screensaver the files of every folder that run, by their paths; each
-	// from A to Z. The choice of none, or of the wallpaper's, first where
+	// from A to Z. Then the shaders of other places in seen, and the one
+	// installed from there. The choice of none, or of the wallpaper's, first where
 	// that can be chosen. Off the main thread.
 	@NonNull
 	private static Choice read(@NonNull Context context,
-			@NonNull Projects projects, @NonNull String key, long id) {
+			@NonNull Projects projects, @NonNull String key, long id,
+			@NonNull List<Projects.Seen> seen) {
 		Library library = projects.library();
 		ProjectPath chosen = chosen(context, projects, key, id);
 		WallpaperSnapshots copies = snapshots(projects, key);
@@ -422,6 +470,33 @@ final class LibraryChoice {
 							: null));
 			paths.add(path);
 		}
-		return new Choice(paths, rows, at);
+		Map<Integer, Projects.Seen> others = new HashMap<>();
+		WallpaperSnapshots.Snapshot installed = copies != null &&
+				(isWallpaper(key) || isLockScreen(key)) ? copies.current()
+				: null;
+		for (Projects.Seen one : seen) {
+			if (one.kind() == null ||
+					!one.path().getFileName().endsWith(".frag")) {
+				continue;
+			}
+			if (installed != null && one.id().equals(installed.project()) &&
+					one.path().equals(installed.entry())) {
+				at = paths.size();
+				installed = null;
+			}
+			others.put(paths.size(), one);
+			rows.add(new DataRecords.ShaderInfo(paths.size(),
+					Kept.of(one.id()).called(one.path().toString(),
+							one.name()), null, one.png()));
+			paths.add(null);
+		}
+		if (installed != null && installed.project() != null) {
+			at = paths.size();
+			others.put(at, null);
+			rows.add(new DataRecords.ShaderInfo(at,
+					name(context, projects, key, id), null, null));
+			paths.add(null);
+		}
+		return new Choice(paths, rows, at, others);
 	}
 }

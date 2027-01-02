@@ -213,8 +213,8 @@ public final class LibraryScreen implements ShaderScreen {
 	// The very first start waits for its shader to draw, to show it in Full
 	// screen; whatever the user does first is not interrupted.
 	private boolean firstPicture;
-	// Since the shader was opened: typed into, and told that
-	// the wallpaper is behind.
+	// Since the shader was opened: typed into or adjusted, and told
+	// that the wallpaper is behind.
 	private boolean typed;
 	private boolean saidWallpaper;
 	// The shader both are of, which its tabs share.
@@ -336,7 +336,11 @@ public final class LibraryScreen implements ShaderScreen {
 				if (problem != null) {
 					refused.run();
 					Message.show(activity, SaidWords.of(activity, problem));
+					return;
 				}
+				// The finger is off: the wallpaper keeps the old values.
+				typed = true;
+				sayWallpaperBehind();
 			});
 		}
 	});
@@ -705,8 +709,12 @@ public final class LibraryScreen implements ShaderScreen {
 				model.tuned());
 		// Where ours is shown already, Android's preview does not come, and
 		// nothing else asks the sheet again.
+		// The examples stay read: their tiles take a mark only read again.
 		wallpaperScreens = new WallpaperScreens(activity, holds.projects(),
-				looks, host::showWallpaper, () -> frame.changed());
+				looks, host::showWallpaper, () -> {
+					frame.changed();
+					drawer.examplesAgain();
+				});
 		// The wallpaper goes out of sight only after this screen is back.
 		LiveWallpaper.RAN.observe(activity, of ->
 				looks.lookAgain(() -> frame.changed()));
@@ -1091,7 +1099,7 @@ public final class LibraryScreen implements ShaderScreen {
 		// The examples are a folder like any other, with their pictures.
 		ExamplePictures.fill(activity, holds.projects(), () -> {
 			shaderListManager.loadShadersAsync();
-			drawer.examplesPictured();
+			drawer.examplesAgain();
 		});
 	}
 
@@ -1582,7 +1590,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public boolean isWallpaper() {
-		ProjectPath running = runningOfLibrary();
+		ProjectPath running = running();
 		return running != null ? running.equals(shown().home())
 				: open.isWallpaper();
 	}
@@ -3546,7 +3554,8 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	// The files save themselves, so no save says it: said once for each
-	// time a shader is opened, when what was typed is what draws.
+	// time a shader is opened, when what was typed or adjusted is what
+	// draws.
 	private void sayWallpaperBehind() {
 		if (!typed || saidWallpaper || files.isTuning() ||
 				!(open instanceof ProjectFile file) ||
@@ -3655,7 +3664,7 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Nullable
-	private ProjectPath running() {
+	ProjectPath running() {
 		return open instanceof ProjectFile file
 				? file.getProject().running() : null;
 	}
@@ -3675,7 +3684,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@NonNull
 	Shown shown() {
-		return looks.shown();
+		return looks.shown(files.key());
 	}
 
 	// No file in place of the one that was open.

@@ -458,10 +458,11 @@ final class FolderSource {
 	}
 
 	/**
-	 * Reads again what was read, as pictures were kept for its files
-	 * since; a read on its way, which may have missed them, is replaced.
+	 * Reads again what was read, as pictures were kept for its files or
+	 * the wallpaper changed since; a read on its way, which may have missed
+	 * that, is replaced.
 	 */
-	void pictured() {
+	void readAll() {
 		if (closed) {
 			return;
 		}
@@ -703,7 +704,7 @@ final class FolderSource {
 			Map<String, Shot> shots = new HashMap<>(holdings.pictures());
 			shots.putAll(pictures);
 			sections = Explore.level(sections, path.isEmpty(),
-					read != null ? read.all() : null, shots,
+					read != null ? read.all() : null, shots, wallpaper,
 					words.folders(),
 					context.getString(R.string.nav_explore_all));
 		}
