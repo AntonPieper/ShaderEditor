@@ -5,6 +5,7 @@ import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.LabeledIntent;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
@@ -14,6 +15,8 @@ import android.service.chooser.ChooserAction;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import java.io.File;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
@@ -124,7 +127,8 @@ public class NavigationManager {
 	public void shareShader(String shader, @Nullable Bundle more) {
 		share(new Intent(Intent.ACTION_SEND)
 				.setType("text/plain")
-				.putExtra(Intent.EXTRA_TEXT, withTabs(shader)), null, more);
+				.putExtra(Intent.EXTRA_TEXT, withTabs(shader)), null, more,
+				null);
 	}
 
 	/**
@@ -133,39 +137,41 @@ public class NavigationManager {
 	 */
 	public void shareArchive(@NonNull Uri uri, @Nullable String says,
 			@Nullable Bundle more) {
-		shareFile(uri, "application/zip", says, more);
+		shareFile(uri, "application/zip", says, more, null);
 	}
 
-	/** The same of a picture. */
-	public void sharePicture(@NonNull Uri uri) {
-		shareFile(uri, "image/png", null, null);
+	/** The same of a picture, which Android's sheet also offers to save. */
+	public void sharePicture(@NonNull Uri uri, @NonNull File file) {
+		shareFile(uri, "image/png", null, null, file);
 	}
 
 	/** The same of exact numbers, which are for no app of photos. */
 	public void shareValues(@NonNull Uri uri) {
-		shareFile(uri, "application/octet-stream", null, null);
+		shareFile(uri, "application/octet-stream", null, null, null);
 	}
 
-	/** The same of a film. */
-	public void shareFilm(@NonNull Uri uri) {
-		shareFile(uri, "video/mp4", null, null);
+	/** The same of a film, as a picture. */
+	public void shareFilm(@NonNull Uri uri, @NonNull File file) {
+		shareFile(uri, "video/mp4", null, null, file);
 	}
 
 	private void shareFile(@NonNull Uri uri, @NonNull String type,
-			@Nullable String says, @Nullable Bundle more) {
+			@Nullable String says, @Nullable Bundle more,
+			@Nullable File keep) {
 		Intent intent = new Intent(Intent.ACTION_SEND)
 				.setType(type)
 				.putExtra(Intent.EXTRA_STREAM, uri)
 				.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 		// The grant goes by this, also through the chooser.
 		intent.setClipData(ClipData.newRawUri(null, uri));
-		share(intent, says, more);
+		share(intent, says, more, keep);
 	}
 
 	// more: what the button to choose more files, which Android has from 14
-	// on, starts the main screen with, or null for no button.
+	// on, starts the main screen with, or null for no button. keep: the
+	// picture or film to offer to save, or null.
 	private void share(@NonNull Intent intent, @Nullable String says,
-			@Nullable Bundle more) {
+			@Nullable Bundle more, @Nullable File keep) {
 		Intent chooser = Intent.createChooser(intent, says != null ? says
 				: activity.getString(R.string.share_shader));
 		// Android shows no title of a chooser from 10 on, but this from 15.
@@ -187,7 +193,28 @@ public class NavigationManager {
 											PendingIntent.FLAG_IMMUTABLE))
 							.build()});
 		}
+		if (keep != null) {
+			offerToKeep(chooser, Keeping.intent(activity, keep));
+		}
 		activity.startActivity(chooser);
+	}
+
+	// From 14 on a button of the sheet, before it the first app there.
+	private void offerToKeep(@NonNull Intent chooser, @NonNull Intent keep) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+			chooser.putExtra(Intent.EXTRA_CHOOSER_CUSTOM_ACTIONS,
+					new ChooserAction[]{new ChooserAction.Builder(
+							Icon.createWithResource(activity, R.drawable.ic_save),
+							activity.getString(R.string.share_keep),
+							PendingIntent.getActivity(activity, 0, keep,
+									PendingIntent.FLAG_UPDATE_CURRENT |
+											PendingIntent.FLAG_IMMUTABLE))
+							.build()});
+		} else {
+			chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{
+					new LabeledIntent(keep, activity.getPackageName(),
+							R.string.share_keep, R.drawable.ic_keep_app)});
+		}
 	}
 
 	private void tryStartActivity(Intent intent) {
