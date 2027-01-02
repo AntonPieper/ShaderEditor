@@ -385,6 +385,8 @@ public final class OpenProject {
 	private ProjectPath treesFor;
 	// The same of the file shown where what runs does not compile it.
 	private BuiltTrees aside;
+	// Told before a file is saved; null for none. Set as it opens.
+	VersionKeeper versions;
 	private ProjectPath running;
 	private ProjectPath shown;
 	private ProjectPath chosen;
@@ -4512,6 +4514,11 @@ public final class OpenProject {
 		FileRecord.Request request = record.start(FileRecord.Kind.SAVE);
 		ProjectPath path = record.path;
 		Document document = request.document();
+		if (versions != null) {
+			ProjectPath shader = running != null && running.equals(usedFor) &&
+					uses(path) ? running : path;
+			worker.execute(() -> versions.changes(() -> store, path, shader));
+		}
 		texts.save(path, document != null ? document.text() : null,
 				record.merged(), request.state(), expected, save -> {
 					if (records.get(path) != record) {

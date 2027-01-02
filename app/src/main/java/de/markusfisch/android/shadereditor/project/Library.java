@@ -217,6 +217,7 @@ public final class Library {
 				ZipRecord.follower(state()),
 				Previews.follower(state()),
 				new KeptStore(state(), null),
+				new Versions(state(), null),
 				new OpenTimes(state()),
 				MoveNote.follower(state()),
 				WallpaperSnapshots.follower(

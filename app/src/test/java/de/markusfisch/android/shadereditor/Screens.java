@@ -452,6 +452,8 @@ public final class Screens extends ExternalResource {
 		} catch (InterruptedException | ExecutionException e) {
 			throw new AssertionError(e);
 		}
+		finish(ReflectionHelpers.<ExecutorService>getStaticField(
+				Projects.class, "KEEPING"));
 	}
 
 	// What Projects keeps for the process: the storage of the test that
@@ -462,6 +464,8 @@ public final class Screens extends ExternalResource {
 				"examplesName", "libraryId"}) {
 			ReflectionHelpers.setStaticField(Projects.class, field, null);
 		}
+		ReflectionHelpers.<Map<?, ?>>getStaticField(Projects.class,
+				"VERSIONS").clear();
 	}
 
 	// The shaders asked for and not made yet, which LibraryAdd counts for the

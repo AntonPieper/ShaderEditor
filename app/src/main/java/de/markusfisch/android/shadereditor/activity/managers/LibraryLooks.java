@@ -15,7 +15,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -397,10 +396,9 @@ public final class LibraryLooks {
 		}, false);
 	}
 
-	// What a picture of path made of build is of: own, the revision of its
-	// text in storage, and behind it one of the other files read, so that a
-	// changed include makes the picture an old one. Null while one of them
-	// is not written.
+	// What a picture of path made of build is of, see Previews.revision: own
+	// is the revision of its text in storage. Null while one of the files
+	// read is not written.
 	@Nullable
 	private static String made(@NonNull ProjectPath path,
 			@Nullable String own, @NonNull OpenProject project,
@@ -409,7 +407,7 @@ public final class LibraryLooks {
 		if (own == null || preparation == null) {
 			return own;
 		}
-		Map<String, String> others = new TreeMap<>();
+		Map<String, String> others = new HashMap<>();
 		for (SourceAssembly.Dependency used : preparation.uses()) {
 			ProjectPath file = used.path();
 			if (file.equals(path)) {
@@ -424,8 +422,7 @@ public final class LibraryLooks {
 			}
 			others.put(file.toString(), String.valueOf(revision));
 		}
-		return others.isEmpty() ? own
-				: own + " " + Integer.toHexString(others.toString().hashCode());
+		return Previews.revision(own, others);
 	}
 
 	// The pass files of build beside path, each with the revision of its

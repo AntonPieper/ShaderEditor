@@ -20,7 +20,7 @@ import de.markusfisch.android.shadereditor.project.Ran;
 
 /**
  * The app's backup: everything in its data folder, but in the cloud nothing
- * that shaders keep and no repository's .git, and of the rest what Android
+ * that shaders keep or were and no repository's .git, and of the rest what Android
  * takes, the smallest files first: it skips the whole backup of an app over
  * 25 MB, every shader with it. A transfer from phone to phone takes all.
  * <p>
@@ -111,6 +111,7 @@ public class SavedStatesAgent extends BackupAgent {
 			return;
 		}
 		if (!transfer && (file.getPath().endsWith("/files/library/kept") ||
+				file.getPath().endsWith("/files/library/versions") ||
 				file.getName().equals(".git"))) {
 			return;
 		}

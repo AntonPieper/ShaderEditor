@@ -114,6 +114,13 @@ public final class PictureStore implements FileTexts.Kept {
 		}
 	}
 
+	/** Where file is, or null once anything moved since it was opened. */
+	ProjectPath still(Open file) {
+		synchronized (unnoted) {
+			return file.moves == made.size() ? file.path : null;
+		}
+	}
+
 	File folder() {
 		return folder;
 	}

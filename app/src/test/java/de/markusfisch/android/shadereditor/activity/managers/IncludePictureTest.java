@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import android.view.ViewGroup;
@@ -17,11 +19,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.Copies;
+import de.markusfisch.android.shadereditor.project.OwnNumbers;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -72,6 +78,61 @@ public class IncludePictureTest {
 		files.file().getProject().refresh(read ->
 				((LibraryScreen) library).onEditPaused(""));
 		until("another picture asked for", () -> asked(thumbnails) != null);
+	}
+
+	// What the app takes a picture of is what a version is told by, also where
+	// only the pass changed: it has none rather than one of other files.
+	@Test
+	public void aVersionHasThePictureOfItsFilesOnly() {
+		var screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		MainActivity activity = screen.get();
+		Object library = ReflectionHelpers.getField(activity, "screen");
+		Projects projects = new Projects(activity);
+		until("the library", () -> projects.libraryKey() != null);
+		String key = projects.libraryKey();
+		ProjectPath main = ProjectPath.of("fx/main.frag");
+		ProjectPath pass = ProjectPath.of("fx/pass.frag");
+		write(projects, key, "fx/pass.frag", "void main() {}\n");
+		write(projects, key, "fx/main.frag", "#pragma se input \"pass.frag\"\n" +
+				"uniform sampler2D pass;\nvoid main() {\n" +
+				"\tgl_FragColor = texture2D(pass, vec2(0.0));\n}\n");
+		NavigationDrawer drawer =
+				ReflectionHelpers.getField(library, "drawer");
+		drawer.openFile(key, main, null);
+		Object looks = ReflectionHelpers.getField(library, "looks");
+		Object view = ReflectionHelpers.getField(library, "shaderViewManager");
+		Object engine = ReflectionHelpers.callInstanceMethod(
+				ReflectionHelpers.getField(view, "shaderView"), "getEngine");
+		Object thumbnails = ReflectionHelpers.getField(engine, "thumbnails");
+		until("the picture asked for", () -> main.equals(
+				ReflectionHelpers.getField(looks, "ranPath")) &&
+				ReflectionHelpers.getField(looks, "undecided") == null &&
+				asked(thumbnails) != null);
+		// The first is of the shader, those behind it of its passes.
+		asked(thumbnails, 0).onThumbnail(new byte[]{1});
+		until("the picture kept", () ->
+				projects.previews(key).get(main) != null);
+
+		boolean[] chosen = {false};
+		projects.setChosen(key, main, List.of(), Map.of(),
+				problem -> chosen[0] = true);
+		until("the value kept", () -> chosen[0]);
+		kept();
+		assertEquals(1, projects.versions(key).list(main).size());
+		var first = projects.versions(key).list(main).get(0);
+		assertArrayEquals(new byte[]{1}, projects.versions(key).bytes(main,
+				first.picture()));
+
+		write(projects, key, pass.toString(), "void main() { }\n");
+		projects.setWallpaper(Copies.On.HOME, projects.library()
+						.prepareSaved(main, UniformTable.builtins()), main, 1f, 0,
+				main, null, (files, entry) -> OwnNumbers.NONE, null,
+				problem -> chosen[0] = problem != null);
+		until("the wallpaper", () -> !chosen[0]);
+		kept();
+		assertEquals(2, projects.versions(key).list(main).size());
+		assertEquals("", projects.versions(key).list(main).get(0).picture());
 	}
 
 	@Test
@@ -228,13 +289,27 @@ public class IncludePictureTest {
 	// The last picture asked of what runs, or null.
 	private static ShaderEngine.ThumbnailCallback asked(Object thumbnails) {
 		synchronized (thumbnails) {
-			List<Object> requests =
-					ReflectionHelpers.getField(thumbnails, "requests");
-			return requests.isEmpty() ? null : ReflectionHelpers.getField(
+			int size = ReflectionHelpers.<List<?>>getField(thumbnails,
+					"requests").size();
+			return size == 0 ? null : asked(thumbnails, size - 1);
+		}
+	}
+
+	private static ShaderEngine.ThumbnailCallback asked(Object thumbnails,
+			int number) {
+		synchronized (thumbnails) {
+			return ReflectionHelpers.getField(
 					ReflectionHelpers.<Object>getField(
-							requests.get(requests.size() - 1), "callback"),
+							ReflectionHelpers.<List<?>>getField(thumbnails,
+									"requests").get(number), "callback"),
 					"callback");
 		}
+	}
+
+	// What was asked of the thread that keeps versions is done.
+	private static void kept() {
+		Screens.finish(ReflectionHelpers.<ExecutorService>getStaticField(
+				Projects.class, "KEEPING"));
 	}
 
 	private static void clear(Object thumbnails) {

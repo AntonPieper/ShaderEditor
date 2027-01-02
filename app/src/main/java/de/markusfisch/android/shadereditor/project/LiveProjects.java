@@ -27,6 +27,11 @@ final class LiveProjects {
 		default FileTexts.Kept kept(String id, Locator locator) {
 			return null;
 		}
+
+		// On the worker.
+		default VersionKeeper versions(String id) {
+			return null;
+		}
 	}
 
 	private final Map<String, OpenProject> live = new HashMap<>();
@@ -88,12 +93,16 @@ final class LiveProjects {
 			return null;
 		}
 		SafProjects.Opened opened = opener.open(locator);
-		return OpenProject.open(id, opened.files(), opened.file(),
+		OpenProject project = OpenProject.open(id, opened.files(), opened.file(),
 				opened.problem() != null
 						? opened.problem()
 						: Said.of(Said.Kind.CANNOT_OPEN),
 				sessions, worker, main, later, budget,
 				opener.kept(id, locator));
+		if (project != null) {
+			project.versions = opener.versions(id);
+		}
+		return project;
 	}
 
 	// Sends what every open one holds to the worker now. On main.

@@ -73,6 +73,7 @@ public class SavedStatesAgentTest {
 	public void aTransferBetweenPhonesTakesThem() throws IOException {
 		Set<String> kept = kept(data(), true);
 		assertEquals(true, kept.contains("files/library/kept/ab/list"));
+		assertTrue(kept.contains("files/library/versions/ab/list"));
 		assertEquals(false, kept.contains("cache/big"));
 	}
 
@@ -183,7 +184,8 @@ public class SavedStatesAgentTest {
 				"no_backup/n", "lib/so", "shared_prefs/p.xml",
 				"files/wallpaper/current", "files/lockscreen/current",
 				"user-files/a.frag", "user-files/Pond/main.frag",
-				"files/library/kept/ab/list"}) {
+				"files/library/kept/ab/list",
+				"files/library/versions/ab/list"}) {
 			File file = new File(root, path);
 			file.getParentFile().mkdirs();
 			file.createNewFile();

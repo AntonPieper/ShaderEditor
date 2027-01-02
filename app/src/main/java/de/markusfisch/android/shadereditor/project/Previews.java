@@ -11,7 +11,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -124,8 +126,20 @@ public final class Previews implements PictureStore.Follower {
 								new ChosenValues(folder),
 								ZipRecord.follower(folder),
 								new KeptStore(folder, null),
+								new Versions(folder, null),
 								new OpenTimes(folder)))
 				: null;
+	}
+
+	/**
+	 * What a picture is of: own, the revision of its shader, and behind it
+	 * one of others, that of each other file it was made with by its path,
+	 * so that a changed include makes the picture an old one.
+	 */
+	public static String revision(String own, Map<String, String> others) {
+		return others.isEmpty() ? own : own + " " +
+				Integer.toHexString(new TreeMap<>(others).toString()
+						.hashCode());
 	}
 
 	/** The pictures in the folder of a store, as one of its followers. */

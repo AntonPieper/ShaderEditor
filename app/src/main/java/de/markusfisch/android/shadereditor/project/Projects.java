@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.community.CommunityOpening;
@@ -39,6 +40,7 @@ import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Shelf;
 import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Kind;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
@@ -88,6 +90,16 @@ public final class Projects {
 	// The one queue every project of the process works on storage on.
 	private static final Executor QUEUE =
 			Executors.newSingleThreadExecutor();
+	// Keeps what shaders were, so that no save waits for it.
+	private static final ExecutorService KEEPING =
+			Executors.newSingleThreadExecutor(task -> {
+				Thread thread = new Thread(task);
+				thread.setPriority(Thread.MIN_PRIORITY);
+				return thread;
+			});
+	// Of each store by its folder. On the queue.
+	private static final Map<String, VersionKeeper> VERSIONS =
+			new HashMap<>();
 	private static final Executor READER =
 			Executors.newSingleThreadExecutor();
 	// Reads what was chosen to be opened: a provider that does not answer
@@ -1385,11 +1397,13 @@ public final class Projects {
 		boolean own = whole.zip() == null && isLibrary(whole.key());
 		OwnNumbers.Source numbers = own ? savedNumbers(builtins)
 				: (files, entry) -> numbers(whole, builtins).of(files, entry);
-		changeWallpaper(() -> on(on, to -> install(to, Preparation.prepare(
+		changeWallpaper(() -> installed(on(on, to -> install(to,
+				Preparation.prepare(
 				store(whole), whole.entry(), ProjectLimits.DEFAULT, builtins),
 				whole.entry(), quality, frameRateLimit,
 				own ? whole.entry() : null, own ? null : whole.name(), numbers,
-				own ? null : sessionOf(whole))), done);
+				own ? null : sessionOf(whole))), whole.entry(), own,
+				own ? null : sessionOf(whole)), done);
 	}
 
 	/** What is shared of whole: its entry and what it reads. */
@@ -1550,6 +1564,41 @@ public final class Projects {
 	public KeptStore kept(String id) {
 		PictureStore store = store(id);
 		return store != null ? new KeptStore(store.folder(), store) : null;
+	}
+
+	/** As {@link #previews}: what its shaders were. */
+	public Versions versions(String id) {
+		PictureStore store = store(id);
+		return store != null ? new Versions(store.folder(), store) : null;
+	}
+
+	// On the queue; null for no store.
+	private static VersionKeeper keeper(PictureStore store) {
+		if (store == null) {
+			return null;
+		}
+		String folder = store.folder().getPath();
+		VersionKeeper keeper = VERSIONS.get(folder);
+		if (keeper == null) {
+			keeper = new VersionKeeper(store, new Versions(store.folder(),
+					store), UniformTable.builtins(), KEEPING,
+					System::currentTimeMillis);
+			VERSIONS.put(folder, keeper);
+		}
+		return keeper;
+	}
+
+	// As install: problem, once entry became the wallpaper without one. On
+	// the queue.
+	private Said installed(Said problem, ProjectPath entry, boolean ofLibrary,
+			String keptBy) {
+		PictureStore store = ofLibrary ? library().store()
+				: keptBy != null ? store(keptBy) : null;
+		if (problem == null && store != null) {
+			keeper(store).installed(() -> ofLibrary ? library().files()
+					: files(keptBy), entry);
+		}
+		return problem;
 	}
 
 	// Any folder keeps the pictures of its shaders, in app data, never among
@@ -1736,8 +1785,10 @@ public final class Projects {
 	public void setChosen(String id, ProjectPath shader,
 			List<Control> controls, Map<Control.Key, double[]> values,
 			Callback<Said> done) {
-		changeStore(id, store -> ChosenValues.keep(store, shader, controls,
-				values), done);
+		changeStore(id, store -> {
+			keeper(store).changes(() -> files(id), null, shader);
+			return ChosenValues.keep(store, shader, controls, values);
+		}, done);
 	}
 
 	/** A constant that files declare got another name in their text. */
@@ -1850,8 +1901,9 @@ public final class Projects {
 			float quality, int frameRateLimit, ProjectPath origin,
 			String source, OwnNumbers.Source numbers, String keptBy,
 			Callback<Said> done) {
-		changeWallpaper(() -> on(on, to -> install(to, preparation, entry,
-				quality, frameRateLimit, origin, source, numbers, keptBy)), done);
+		changeWallpaper(() -> installed(on(on, to -> install(to, preparation,
+				entry, quality, frameRateLimit, origin, source, numbers,
+				keptBy)), entry, origin != null, keptBy), done);
 	}
 
 	/**
@@ -1997,6 +2049,11 @@ public final class Projects {
 					public FileTexts.Kept kept(String id, Locator locator) {
 						PictureStore store = store(id);
 						return store != null ? store.kept() : null;
+					}
+
+					@Override
+					public VersionKeeper versions(String id) {
+						return keeper(store(id));
 					}
 				},
 				project -> {

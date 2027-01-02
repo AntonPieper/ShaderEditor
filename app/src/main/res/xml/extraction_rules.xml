@@ -5,6 +5,8 @@
 		<include domain="root" path="."/>
 		<!-- What shaders keep (keep=yes): up to 16 megabytes a pass. -->
 		<exclude domain="root" path="files/library/kept"/>
+		<!-- What shaders were: up to 20 megabytes each. -->
+		<exclude domain="root" path="files/library/versions"/>
 	</cloud-backup>
 	<device-transfer>
 		<include domain="root" path="."/>

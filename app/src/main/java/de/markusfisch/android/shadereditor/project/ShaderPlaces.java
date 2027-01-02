@@ -12,7 +12,7 @@ import java.util.Set;
  * shader's renames and goes with it.
  */
 final class ShaderPlaces implements PictureStore.Follower {
-	private static final String PATH = "path";
+	static final String PATH = "path";
 	/** Files of a place that stay while it does. */
 	static final class Pin {
 		final File place;
