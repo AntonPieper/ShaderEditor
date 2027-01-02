@@ -257,6 +257,16 @@ public final class ChosenValues implements PictureStore.Follower {
 	}
 
 	/**
+	 * The constant of file is a control made just now: what an earlier one
+	 * of that name left goes, of every shader. Return why not, or null.
+	 */
+	static Said made(PictureStore store, ProjectPath file, String constant) {
+		return change(store, state -> remove(state, place ->
+				place.constant().equals(constant) &&
+						place.file().equals(file)));
+	}
+
+	/**
 	 * Session to, of the shader now, starts with what is kept in session
 	 * from, where it was the shader was; with nothing where that cannot
 	 * be read.

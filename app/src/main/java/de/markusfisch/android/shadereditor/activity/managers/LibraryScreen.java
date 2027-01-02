@@ -1681,7 +1681,9 @@ public final class LibraryScreen implements ShaderScreen {
 				TuningSession.Tuned tuned =
 						tuning != null ? tuning.tuned() : null;
 				if (tuned != null) {
-					files.toControl(tuned.place().start, colour,
+					// Its last digit, as controlFromTune has it.
+					files.toControl(tuning.text(), tuning.spot().from() +
+									tuned.text().length() - 1, colour,
 							tuned.startValue(), null,
 							made -> then.accept(made != null));
 				}
@@ -1739,17 +1741,26 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		Document document = file.getProject().document(file.getPath());
 		Text text = document.text();
-		files.toControl(offset, colour, start, name, change -> {
+		files.toControl(text, offset, colour, start, name, change -> {
 			// Its places are those of the text it was made for.
 			if (change == null || document.text() != text) {
 				showCodeAgain(code);
 				return;
 			}
 			var key = new Control.Key(file.getPath(), change.constant());
+			boolean isNew = !change.edits().isEmpty();
+			if (isNew) {
+				adjusting.forget(key);
+			}
 			// Also for one that is a control already: it may be typed just now.
-			files.makeControl(change, () -> showMade(new MadeControl(key,
-					!change.edits().isEmpty(), code, document.state(), offset,
-					colour, start, value)));
+			files.makeControl(change, state -> {
+				// The build that has it may be another run's, or come after
+				// more was typed.
+				if (files.file() == file && document.state() == state) {
+					showMade(new MadeControl(key, isNew, code, state, offset,
+							colour, start, value));
+				}
+			});
 		});
 	}
 

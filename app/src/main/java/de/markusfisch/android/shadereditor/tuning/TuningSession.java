@@ -241,6 +241,14 @@ public final class TuningSession {
 		return n != null ? new Spot(n.from, n.seen) : null;
 	}
 
+	/** The document's text with the value tuned, written or not. */
+	@NonNull
+	public Text text() {
+		Number n = tuned;
+		return n == null ? document.text()
+				: document.text().replace(n.from, n.to, Text.of(text(n)));
+	}
+
 	@Nullable
 	public Tuned tuned() {
 		Number n = tuned;

@@ -400,15 +400,15 @@ public final class ShaderTree {
 	}
 
 	/**
-	 * Whether name stands, as written or through a macro, where GLSL takes
-	 * a constant but another value of it may not compile or never end: in
+	 * Whether name stands, as written or through macros and constants,
+	 * where GLSL takes a constant but another value of it may not compile or never end: in
 	 * brackets, a layout(), a case, the step of a for and the offset of a
 	 * texture function; or in a directive but #define, which reads text.
 	 */
 	public boolean isCounted(String name) {
 		BitSet names = new BitSet();
 		names.set(symbols.of(name, 0, name.length()));
-		// The macros that bring it, also through others.
+		// The macros and constants that bring it, also through others.
 		for (int known = 0; known < names.cardinality(); ) {
 			known = names.cardinality();
 			for (Piece piece : pieces) {
@@ -418,6 +418,8 @@ public final class ShaderTree {
 								names.get(macro.body()[i]));
 					}
 				}
+				addConstants(names, piece.tokens.symbol, piece.tokens.size);
+				addConstants(names, piece.raw.symbol, piece.raw.size);
 			}
 		}
 		for (Piece piece : pieces) {
@@ -437,6 +439,30 @@ public final class ShaderTree {
 			}
 		}
 		return false;
+	}
+
+	// Add the constants one of names is in the value of.
+	private static void addConstants(BitSet names, int[] symbols, int size) {
+		int constant = -1;
+		boolean isConst = false;
+		for (int i = 0; i < size; ++i) {
+			int s = symbols[i];
+			if (s == Words.CONST || s == Words.SEMICOLON ||
+					s == Words.LEFT_BRACE) {
+				isConst = s == Words.CONST;
+				constant = -1;
+			} else if (s == Words.ASSIGN && isConst) {
+				// Before it the name, or the brackets behind that.
+				int at = i - 1;
+				while (at > 0 && symbols[at] == Words.RIGHT_BRACKET) {
+					while (at > 0 && symbols[at--] != Words.LEFT_BRACKET) {
+					}
+				}
+				constant = symbols[at];
+			} else if (constant >= 0 && names.get(s)) {
+				names.set(constant);
+			}
+		}
 	}
 
 	// The token at i, in a directive if so; what is before it says it.

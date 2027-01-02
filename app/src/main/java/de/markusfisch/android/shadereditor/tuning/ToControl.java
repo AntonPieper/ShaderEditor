@@ -77,7 +77,7 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 	 * @param name   typed for it, or null for one from the code around it
 	 * @param file   the file's name: a constant of an include begins with
 	 *               it, as shaders that do not run now read it too
-	 * @param others the texts of the other files of the shader, as one
+	 * @param others the texts of the files it is compiled with, as one
 	 */
 	@Nullable
 	public static ToControl of(@NonNull String text, int offset,
@@ -132,7 +132,7 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 			this.place = place;
 			this.start = start;
 			label = typed == null ? null : typed.replace('"', '\'')
-					.replaceAll("\\s+", " ").trim();
+					.replaceAll("[\\s\\p{Cc}]+", " ").trim();
 			this.file = file;
 			this.others = others;
 			code = PreprocessorScan.code(text);
@@ -166,12 +166,18 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 				return new ToControl(constant.group(3), List.of());
 			}
 			ToControl made;
+			// A shader that does not run now may ask for a macro of an
+			// include in an #if.
+			if (!tree.definesMain() && isDirective(line)) {
+				return null;
+			}
 			Matcher define = DEFINE.matcher(code(line));
 			if (alone && constant.group(2).equals(type) &&
 					starts[line] + constant.start(4) == from &&
 					starts[line] + constant.end(4) == to) {
 				String name = constant.group(3);
-				return tree.isCounted(name) ? null : new ToControl(name, List.of(
+				return isCounted(tree, text, others, name) ? null
+						: new ToControl(name, List.of(
 						new Edit(from, to, value), new Edit(starts[line],
 						starts[line], code(line).substring(0,
 						constant.start(1)) + pragma(name) + "\n")));
@@ -179,8 +185,8 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 					"^\\(\\s*(.*?)\\s*\\)$", "$1").equals(
 					code.substring(from, to))) {
 				String name = define.group(2);
-				if (depthAt(line) != 0 || isRead(name) || precision(
-						lines.length) > line) {
+				if (depthAt(line) != 0 || Tuning.HOST_MACROS.contains(name) ||
+						precision(lines.length) > line) {
 					return null;
 				}
 				made = new ToControl(name, List.of(new Edit(
@@ -190,16 +196,15 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 			} else {
 				made = added(line);
 			}
-			return made != null && made.isSound(text, tree) ? made : null;
+			return made != null && made.isSound(text, tree, others) ? made : null;
 		}
 
-		// Whether the host, or a directive or an array's size of another
-		// file, reads a macro as text.
-		private boolean isRead(String name) {
-			return Tuning.HOST_MACROS.contains(name) || Pattern.compile(
-					"(?m)^[ \t]*#[ \t]*(?!define).*\\b" + name +
-							"\\b|\\[[^\\]\n]*\\b" + name + "\\b")
-					.matcher(others).find();
+		// Also in the lines one goes on in.
+		private boolean isDirective(int line) {
+			while (line > 0 && lines[line - 1].endsWith("\\")) {
+				--line;
+			}
+			return code(line).trim().startsWith("#");
 		}
 
 		// A new constant, and its name where the number was.
@@ -277,7 +282,7 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 		// The line of the first declaration that is none of the head, above
 		// its comments and its #if; -1 where the number is in the head.
 		private int behindHead(int line) {
-			boolean macro = code(line).trim().startsWith("#");
+			boolean macro = isDirective(line);
 			int head = precision(macro ? lines.length : line);
 			for (Knowledge.Symbol symbol : symbols) {
 				int from = whole(symbol.start()).start();
@@ -408,7 +413,8 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 		}
 
 		private boolean divides(String constant) {
-			return Pattern.compile("[/%]=?\\s*\\(?\\s*" + constant + "\\b")
+			return Pattern.compile("(?:[/%]=?|\\bmod\\s*\\([^;{}]*,)\\s*\\(?\\s*" +
+					constant + "\\b")
 					.matcher(code.substring(0, from) + constant +
 							code.substring(to)).find();
 		}
@@ -561,7 +567,7 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 
 	// Whether the name means the constant wherever it stands in the changed
 	// text: no macro and no directive has it.
-	private boolean isSound(String text, ShaderTree was) {
+	private boolean isSound(String text, ShaderTree was, String others) {
 		var changed = new StringBuilder(text);
 		for (Edit edit : edits) {
 			changed.replace(edit.from(), edit.to(), edit.text());
@@ -574,6 +580,16 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 				return false;
 			}
 		}
-		return !tree.isCounted(constant) && (was.isBroken() || !tree.isBroken());
+		return !isCounted(tree, changed.toString(), others, constant) &&
+				(was.isBroken() || !tree.isBroken());
+	}
+
+	// Here and in the files it is compiled with: as one text, since a
+	// constant may lead there and back.
+	private static boolean isCounted(ShaderTree tree, String text,
+			String others, String name) {
+		ShaderTree all = others.isEmpty() ? tree
+				: ShaderTree.readIn(text + "\n" + others, 300);
+		return all.large() || all.isCounted(name);
 	}
 }

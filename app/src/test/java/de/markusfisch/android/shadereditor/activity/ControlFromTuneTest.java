@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
@@ -14,6 +15,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.graphics.ColorUtils;
 
 import com.google.android.material.button.MaterialButton;
@@ -26,6 +28,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -33,6 +36,8 @@ import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.project.Control;
+import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
 // One tap in Tune: the number is a control, its slider stands in Adjust,
@@ -170,6 +175,139 @@ public class ControlFromTuneTest {
 		assertNotNull(rename());
 		ShadowLooper.idleMainLooper(8, TimeUnit.SECONDS);
 		assertNull(rename());
+	}
+
+	// Made anew it is another number's, whatever the name was before.
+	@Test
+	public void aNewControlStartsWithItsOwnNumber() throws Exception {
+		tuneTwo();
+		rename("Warmth");
+		next();
+		assertArrayEquals(new double[]{0.5}, value("VALUE"), 0);
+		assertArrayEquals(new double[]{0.9}, value("WARMTH"), 1e-6);
+	}
+
+	@Test
+	public void norAfterUndo() throws Exception {
+		tuneTwo();
+		ReflectionHelpers.callInstanceMethod(library(), "closeAdjust");
+		code().getDocument().undo();
+		Screens.settle(screen.get());
+		next();
+		assertArrayEquals(new double[]{0.5}, value("VALUE"), 0);
+	}
+
+	// Nor after its line was deleted by hand.
+	@Test
+	public void norAfterItsLineWasDeleted() throws Exception {
+		tuneTwo();
+		ReflectionHelpers.callInstanceMethod(library(), "closeAdjust");
+		write(text().replaceAll("#pragma se control.*\n", ""));
+		Screens.settle(screen.get());
+		again("0.5;");
+		tap();
+		awaitPanel();
+		Screens.settle(screen.get());
+		assertArrayEquals(new double[]{0.5}, value("VALUE"), 0);
+	}
+
+	// What is judged is the colour shown, also before it is written.
+	@Test
+	public void aColourIsJudgedByWhatIsShown() throws Exception {
+		colour("0.4", "1.5");
+		Screens.until("off", () -> !bar().findViewById(
+				R.id.tuning_control).isEnabled());
+		colour("1.5", "0.4");
+		Screens.until("on", () -> bar().findViewById(
+				R.id.tuning_control).isEnabled());
+	}
+
+	private void colour(String written, String shown) throws Exception {
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		tune(TEXT.replace("glow,", written + ","), written);
+		type(shown);
+		bar().findViewById(R.id.tuning_colour).performClick();
+		idle();
+		ReflectionHelpers.callInstanceMethod(bar(), "rest");
+		idle();
+	}
+
+	// As the run a while after typing.
+	@Test
+	public void anotherRunBeforeItsBuildLosesNothing() {
+		bar().findViewById(R.id.tuning_control).performClick();
+		Object files = ReflectionHelpers.getField(library(), "files");
+		// Task by task, so that the build does not end before it.
+		while (ReflectionHelpers.getField(files, "controlMade") == null) {
+			ShadowLooper.runMainLooperOneTask();
+		}
+		ReflectionHelpers.callInstanceMethod(files, "runEdit");
+		awaitPanel();
+	}
+
+	// Two of no name; the first is a control, at 0.9.
+	private void tuneTwo() throws Exception {
+		ReflectionHelpers.callInstanceMethod(bar(), "done");
+		tune("precision highp float;\n\nvoid main() {\n\tfloat w = 0.5;\n" +
+				"\tfloat c = 0.50;\n\tgl_FragColor = vec4(w, c, 0.2, 1.0);" +
+				"\n}\n", "0.5;");
+		tap();
+		awaitPanel();
+		Screens.settle(screen.get());
+		Adjusting adjusting = adjusting();
+		adjusting.choose(adjusting.controls().get(0), new double[]{0.9});
+		Screens.settle(screen.get());
+		assertArrayEquals(new double[]{0.9}, value("VALUE"), 1e-6);
+	}
+
+	private void next() throws Exception {
+		ReflectionHelpers.callInstanceMethod(library(), "closeAdjust");
+		idle();
+		again("0.50");
+		tap();
+		awaitPanel();
+		Screens.settle(screen.get());
+	}
+
+	private void again(String number) {
+		int at = text().indexOf(number) + 1;
+		code().getDocument().select(at, at);
+		idle();
+		ReflectionHelpers.callInstanceMethod(library(), "tune");
+		idle();
+	}
+
+	private void write(String text) {
+		CodeView code = code();
+		InputConnection keyboard = code.onCreateInputConnection(
+				new EditorInfo());
+		keyboard.setSelection(0, code.getDocument().text().length());
+		keyboard.commitText(text, 1);
+		idle();
+	}
+
+	private void rename(String to) {
+		Screens.until("the message", () -> rename() != null);
+		rename().performClick();
+		idle();
+		var dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+		((TextView) dialog.findViewById(R.id.name)).setText(to);
+		dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+		idle();
+		Screens.settle(screen.get());
+	}
+
+	private Adjusting adjusting() {
+		return ReflectionHelpers.getField(library(), "adjusting");
+	}
+
+	private double[] value(String constant) {
+		for (Control control : adjusting().controls()) {
+			if (control.constant().equals(constant)) {
+				return adjusting().value(control);
+			}
+		}
+		throw new AssertionError(constant + " in " + text());
 	}
 
 	private View rename() {

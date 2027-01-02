@@ -933,7 +933,6 @@ public final class ProjectFileManager {
 		}
 		// What runs replaces the session's build.
 		endTuning(true);
-		controlMade = null;
 		OpenProject project = shown.getProject();
 		Document document = project.document(shown.getPath());
 		boolean tuned = document != null && document == tunedDocument &&
@@ -1431,38 +1430,25 @@ public final class ProjectFileManager {
 	}
 
 	/**
-	 * Tell then what makes the number at offset of the file shown a control,
-	 * or null where it can be none or another file is shown by then; see
-	 * {@link ToControl#of}. Reads the files on the worker.
+	 * Tell then what makes the number at offset of text, that of the file
+	 * shown, a control, or null where it can be none or another file is
+	 * shown by then; see {@link ToControl#of}. Reads on the worker.
 	 */
-	public void toControl(int offset, boolean colour,
+	public void toControl(@NonNull Text text, int offset, boolean colour,
 			@NonNull BigDecimal start, @Nullable String name,
 			@NonNull Consumer<ToControl> then) {
 		ProjectFile shown = file;
-		Document document = shown != null
-				? shown.getProject().document(shown.getPath())
-				: null;
-		if (document == null) {
+		if (shown == null) {
 			then.accept(null);
 			return;
 		}
-		Text text = document.text();
 		Preparation author = ran != null ? ran.author() : null;
 		tuning.execute(() -> {
-			var others = new StringBuilder();
-			if (author != null) {
-				for (var entry : author.files().entrySet()) {
-					if (!entry.getKey().equals(shown.getPath()) &&
-							ShaderLanguage.of(entry.getKey().getFileName()) !=
-									null) {
-						others.append(new String(entry.getValue().bytes(),
-								StandardCharsets.UTF_8)).append('\n');
-					}
-				}
-			}
+			String others = author == null ? ""
+					: author.compiledWith(shown.getPath());
 			ToControl made = ToControl.of(text.toString(), offset, colour,
 					start, name, shown.getPath().getFileName(),
-					others.toString());
+					others);
 			ContextCompat.getMainExecutor(activity).execute(() -> {
 				if (!tuning.isShutdown()) {
 					then.accept(file == shown ? made : null);
@@ -1473,9 +1459,11 @@ public final class ProjectFileManager {
 
 	/**
 	 * Write what makes a number a control, and go on from the picture; then
-	 * runs once the build that has it does, after its controls were told.
+	 * gets the document's state once the build that has it runs, after its
+	 * controls were told.
 	 */
-	public void makeControl(@NonNull ToControl made, @NonNull Runnable then) {
+	public void makeControl(@NonNull ToControl made,
+			@NonNull Consumer<Integer> then) {
 		ProjectFile shown = file;
 		Document document = shown != null
 				? shown.getProject().document(shown.getPath())
@@ -1483,11 +1471,17 @@ public final class ProjectFileManager {
 		if (document == null) {
 			return;
 		}
+		if (!made.edits().isEmpty()) {
+			holds.projects().controlMade(shown.getProject().id(),
+					shown.getPath(), made.constant(), problem -> {
+					});
+		}
 		editor.withoutRun(() -> made.apply(document));
-		goesOn(document, document.state());
+		int state = document.state();
+		goesOn(document, state);
 		runEdit();
-		// After runEdit, which ends what was waited for before.
-		controlMade = then;
+		// After runEdit, which may have handed over what was built before.
+		controlMade = () -> then.accept(state);
 	}
 
 	/** The session ended, by itself where errors say why. */

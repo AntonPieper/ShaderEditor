@@ -308,15 +308,66 @@ public class ToControlTest {
 				null));
 	}
 
+	// 0 is a value of the control, and no size.
 	@Test
-	public void aDefineAnotherFileReadsAsTextIsNone() {
-		String text = "#define GLOW 0.5\n";
-		for (String other : new String[]{"#ifndef GLOW\n#endif\n",
-				"float a[int(GLOW)];"}) {
-			assertNull(other, in("noise.glsl", text, "0.5", null, other));
+	public void aSizeThroughAnotherConstantIsCounted() {
+		for (String text : new String[]{
+				"const int N = ‸8;\nconst int M = N * 2;\nfloat a[M];",
+				"const int M = 4 * ‸2;\nfloat a[M];",
+				"const int A = 1, M = A * ‸2;\n#define S M\nfloat a[S];",
+				"const float K = ‸0.5;\nconst int M = int(K * 8.0);\n" +
+						"const int S[2] = int[2](1, M);\nfloat a[S[1]];",
+				"const int A = ‸1;\nconst int B = A + 1;\nvoid f(int i) {\n" +
+						"\tswitch (i) { case B: break; }\n}"}) {
+			assertNull(text, of("#version 300 es\n" + HEAD + text, null));
 		}
-		assertNotNull(in("noise.glsl", text, "0.5", null,
-				"#define G GLOW\nfloat g = GLOW;"));
+		// What only reads it, and a name that is no size.
+		assertNotNull(of(HEAD + "const int N = ‸8;\nconst int M = N * 2;\n" +
+				"const int S = 3;\nfloat a[S];\nint m = M;\n" + MAIN, null));
+	}
+
+	@Test
+	public void aSizeInAnotherFileIsCounted() {
+		String text = "const int N = 8;\nfloat f() {\n\treturn 1.0;\n}\n";
+		for (String other : new String[]{"float a[N];",
+				"const int M = N * 2;\nfloat a[M];",
+				"#define M N\nfloat a[M];"}) {
+			assertNull(other, in("noise.glsl", text, "8", null, other));
+		}
+		assertNull(in("noise.glsl", "const int N = 8;\nconst int M = N;\n",
+				"8", null, "float a[M];"));
+		assertNotNull(in("noise.glsl", text, "8", null,
+				"const int S = 3;\nfloat a[S];\nint n = N;"));
+	}
+
+	// A shader that does not run now may ask for it in an #if.
+	@Test
+	public void aDefineOfAnIncludeStays() {
+		for (String text : new String[]{"#define N 8\n",
+				"#define M (2 * 8)\n", "#define M(x) \\\n\t((x) * 8)\n"}) {
+			assertNull(text, in("noise.glsl", text, "8", null, ""));
+		}
+		for (String other : new String[]{"#if N > 3\n#endif\n",
+				"#define K N\n#if K > 3\n#endif\n"}) {
+			String text = "#define N 8\n" + MAIN;
+			assertNull(other, in("main.frag", text, "8", null, other));
+			assertNotNull(in("main.frag", text, "8", null, "int n = N;"));
+		}
+	}
+
+	@Test
+	public void aNameKeepsNoControlCharacters() {
+		String text = HEAD + "float glow = ‸0.3;\n" + MAIN;
+		assertEquals("a b c", control(apply(text, null, "a\u0085b\u007fc"))
+				.name());
+	}
+
+	@Test
+	public void modDividesToo() {
+		check(HEAD + "float f(float x) {\n\treturn mod(x, ‸2.0);\n}\n" + MAIN,
+				HEAD + "#pragma se control min=0.05 max=5\n" +
+				"const float VALUE = 2.0;\n\n" +
+				"float f(float x) {\n\treturn mod(x, VALUE);\n}\n" + MAIN);
 	}
 
 	@Test
