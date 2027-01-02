@@ -159,10 +159,44 @@ public class HostCompletionTest {
 		// other lines, the line after a directive, a commented line.
 		assertFalse(owns("#include \"a.glsl\" ", 19));
 		assertFalse(owns("#pragma se input \"a.png\" // fil", 32));
-		assertFalse(owns("#pragma once", 12));
 		assertFalse(owns("\tcolor = mix(", 14));
 		assertFalse(owns("", 0));
 		assertFalse(HostCompletion.owns(input, 20, false));
+	}
+
+	@Test
+	public void aControlsBoundsAreNumbersAndNoFilter() {
+		assertEquals(List.of(), words("#pragma se control min=|"));
+		assertEquals(List.of(), words("#pragma se control min=n|"));
+		assertEquals(List.of(), words("#pragma se control max=|"));
+		assertEquals(List.of("nearest", "linear"),
+				words("#pragma se input \"noise.png\" min=|"));
+	}
+
+	@Test
+	public void offersSeAfterPragmaAndNoWordOfTheLanguage() {
+		assertEquals(List.of("se"), words("#pragma |"));
+		assertEquals("#pragma se |", choose("#pragma |", "se"));
+		assertEquals("#pragma se |", choose("#pragma s|", "se"));
+		assertTrue(owns("#pragma ", 8));
+		assertTrue(owns("#pragma s", 9));
+		assertTrue(owns("#pragma se", 10));
+		assertEquals(List.of(), words("#pragma se|"));
+		assertEquals(List.of(), words("#pragma |se input"));
+	}
+
+	@Test
+	public void anotherPragmaIsOfferedNothing() {
+		for (String line : new String[]{"#pragma optimize(|",
+				"#pragma optimize(on) |", "#pragma STDGL|",
+				"#pragma STDGL invariant(|", "#pragma |optimize(on)",
+				"#pragma s |", "#pragma once|", "#pragma foo input \"b|"}) {
+			assertTrue(line, owns(line.replace("|", ""), line.indexOf('|')));
+			assertEquals(line, List.of(), words(line));
+		}
+		assertNull(HostCompletion.pathAt("#pragma foo input \"seed.frag\"", 21));
+		// In a comment the language completes, as before.
+		assertFalse(owns("#pragma // s", 12));
 	}
 
 	@Test
@@ -395,10 +429,8 @@ public class HostCompletionTest {
 	@Test
 	public void leavesOtherLinesAndCommentsToTheLanguage() {
 		assertNull(offer("float x = 1.0;|"));
-		assertNull(offer("#pragma once|"));
 		assertNull(offer("#pragma se input \"a.png\" // fil|"));
 		assertNull(offer("#define X|"));
-		assertNull(offer("#pragma se|"));
 	}
 
 	@Test

@@ -5,6 +5,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +17,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.ListWords;
 
+@RunWith(RobolectricTestRunner.class)
 public class PresetUniformAdapterTest {
 	private static final List<PresetUniformAdapter.Uniform> UNIFORMS =
 			PresetUniformAdapter.createUniforms(id -> "#" + id);
@@ -183,6 +187,17 @@ public class PresetUniformAdapterTest {
 				"daytime", "ftime", "lastNotificationTime", "runtime", "time",
 				"timeDelta", "backbuffer"),
 				names(PresetUniformAdapter.search(DESCRIBED, "time")));
+	}
+
+	@Test
+	public void findsTheClockAndTheTiltInEnglish() {
+		var english = PresetUniformAdapter.createUniforms(
+				RuntimeEnvironment.getApplication()::getString);
+		var clock = names(PresetUniformAdapter.search(english, "clock"));
+		assertTrue(clock.toString(),
+				clock.containsAll(List.of("date", "daytime")));
+		assertTrue(names(PresetUniformAdapter.search(english, "tilt"))
+				.contains("gravity"));
 	}
 
 	@Test

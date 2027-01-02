@@ -142,6 +142,10 @@ public final class HostCompletion {
 			return files(line, column, path, file, listing);
 		}
 		Token at = tokens.at;
+		if (!tokens.se || at.index == 0) {
+			return words(tokens.startsSe() ? List.of("se") : List.of(), at,
+					line, column, "", " ");
+		}
 		if (tokens.command == null) {
 			List<String> commands = new ArrayList<>(COMMANDS);
 			// Its own line, its outputs and a sound are a pass's, what is drawn
@@ -186,10 +190,13 @@ public final class HostCompletion {
 		} else if (tokens.include) {
 			return false;
 		}
+		// Any other #pragma is left alone, and no word of the language
+		// belongs in it.
 		Token at = tokens.at;
-		return tokens.command == null
-				? at != null && at.index == 1
-				: at != null && at.index >= 2;
+		if (!tokens.se || at.index == 0) {
+			return true;
+		}
+		return tokens.command == null ? at.index == 1 : at.index >= 2;
 	}
 
 	// Its quotes included; null when in none.
@@ -717,8 +724,10 @@ public final class HostCompletion {
 		String key = line.substring(at.start, equals);
 		List<String> values = switch (key) {
 			case "frame" -> names(HostDirective.Frame.values());
+			// A control's min is a number.
 			case "filter", "min", "mag", "present" ->
-					names(HostDirective.Filter.values());
+					tokens.command.equals("control")
+							? null : names(HostDirective.Filter.values());
 			case "orientation" -> names(HostDirective.Orientation.values());
 			case "mipmap" -> names(HostDirective.Mipmap.values());
 			case "wrap" -> names(HostDirective.Wrap.values());
@@ -810,6 +819,8 @@ public final class HostCompletion {
 		private final List<Token> words = new ArrayList<>();
 		private final String line;
 		private boolean include;
+		// A #pragma whose first word is se.
+		private boolean se;
 		private String command;
 		private Path path;
 		// As written, or null.
@@ -853,7 +864,7 @@ public final class HostCompletion {
 			return tokens.read(i, column) ? tokens : null;
 		}
 
-		// False when the caret is in a comment or this is no host line.
+		// False when the caret is in a comment.
 		private boolean read(int i, int column) {
 			int n = line.length();
 			for (int index = 0; ; ++index) {
@@ -888,8 +899,11 @@ public final class HostCompletion {
 			}
 			if (column > n) {
 				return false;
-			} else if (words.isEmpty() || !word(0).equals("se")) {
-				return false;
+			}
+			se = !words.isEmpty() && word(0).equals("se");
+			if (!se) {
+				path = null;
+				source = null;
 			} else if (words.size() > 1 &&
 					COMMANDS.contains(word(1)) &&
 					(at == null || at.index > 1)) {
@@ -910,7 +924,13 @@ public final class HostCompletion {
 				}
 				at = new Token(index, column, column);
 			}
-			return at.index > 0;
+			return true;
+		}
+
+		// Whether se may be what is typed here.
+		private boolean startsSe() {
+			return !se && at.index == 0 &&
+					(words.isEmpty() || "se".startsWith(word(0)));
 		}
 
 		private void quoted(int index, int start, int quote, int close) {

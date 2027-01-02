@@ -176,7 +176,7 @@
 	<string name="number_of_touches">当前触碰点数量</string>
 	<string name="positions_of_touches">所有触碰点的像素坐标</string>
 	<string name="linear_acceleration_vector">线性加速度 (m/s^2)</string>
-	<string name="gravity_vector">重力矢量 (m/s^2)</string>
+	<string name="gravity_vector">重力矢量 (m/s^2)，反映倾斜</string>
 	<string name="gyroscope">向量 (1, 1, 1)，随设备自着色器启动以来的转动而转动</string>
 	<string name="last_notification_time">距上次通知的时间。若无通知则为 NaN。</string>
 	<string name="device_orientation">设备的方位角、俯仰角和滚动角</string>
@@ -200,8 +200,8 @@
 	<string name="camera_front">前置摄像头</string>
 	<string name="camera_addent">摄像头纹理坐标增量</string>
 	<string name="camera_orientation">用于将摄像头帧旋转至设备方向并居中裁剪到画面宽高比的矩阵（cameraAddent + uv * cameraOrientation）</string>
-	<string name="date_time">年、月、日和当前秒数</string>
-	<string name="daytime">时、分、秒</string>
+	<string name="date_time">年、月、日和午夜起的秒数（含小数），用于流畅走动的时钟</string>
+	<string name="daytime">时钟的时、分和整秒</string>
 	<string name="start_random">加载时生成的 0.0 到 1.0 之间的随机值</string>
 	<string name="screen_in_pixels">整个画面的像素尺寸，在较小的通道中也一样</string>
 	<string name="screen_turn">屏幕旋转了几个直角：0 到 3</string>
