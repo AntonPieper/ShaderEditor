@@ -18,6 +18,7 @@ import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Predicate;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -207,16 +208,26 @@ public class PlayedTest extends StateFixture {
 		return all;
 	}
 
+	// The pictures that are there already, and those drawn all the same.
+	private Predicate<Long> has = nanos -> false;
+	private int spared;
+
 	private void film(int fps) throws InterruptedException {
+		spared = 0;
 		filmed.clear();
 		said.clear();
 		films.draws.clear();
 		int all = played.pictures(fps);
 		var run = new ExactRun(host(), played, fps);
+		run.spare(has);
 		var engine = new ShaderEngine(run, films);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
 		var end = run.run(engine, all, (number, nanos) -> {
+			if (films.draws.isEmpty()) {
+				++spared;
+				return true;
+			}
 			filmed.put(nanos, films.shown);
 			said.put(nanos, uniforms(films));
 			seen.run();
@@ -226,7 +237,7 @@ public class PlayedTest extends StateFixture {
 		run.end();
 		engine.onDetached();
 		assertEquals(ExactRun.End.WHOLE, end);
-		assertEquals(all, filmed.size());
+		assertEquals(all, filmed.size() + spared);
 	}
 
 	private void assertEveryPictureOneSawIsThere() {
@@ -377,6 +388,213 @@ public class PlayedTest extends StateFixture {
 		films.extensions = device.extensions;
 		film(FPS);
 		assertEquals(one, Map.copyOf(filmed));
+	}
+
+	// What is there already is drawn no more where nothing goes on from it,
+	// and each of the others is as if all were drawn.
+	private void assertSpares(boolean some) throws InterruptedException {
+		has = nanos -> false;
+		films = new Painter();
+		films.extensions = device.extensions;
+		film(FPS);
+		var all = Map.copyOf(filmed);
+		var with = Map.copyOf(said);
+		long last = filmed.lastKey();
+		for (long part : new long[]{3, 5, 9}) {
+			for (long odd = 0; odd < 2; ++odd) {
+				long of = odd;
+				has = nanos -> nanos > 0 &&
+						nanos * part / (last + 1) % 2 == of;
+				films = new Painter();
+				films.extensions = device.extensions;
+				film(FPS);
+				for (var picture : all.entrySet()) {
+					if (!has.test(picture.getKey())) {
+						assertEquals(part + " " + odd + " " + picture.getKey(),
+								with.get(picture.getKey()),
+								said.get(picture.getKey()));
+						assertEquals(part + " " + odd + " " + picture.getKey(),
+								picture.getValue(),
+								filmed.get(picture.getKey()));
+					}
+				}
+				int there = 0;
+				int drawn = 0;
+				for (long nanos : all.keySet()) {
+					there += has.test(nanos) && times.contains(nanos) ? 1 : 0;
+					drawn += has.test(nanos) && filmed.containsKey(nanos)
+							&& times.contains(nanos) ? 1 : 0;
+				}
+				assertTrue(there + " there, drawn " + drawn, some
+						? drawn <= part / 2 + 1 : drawn == there);
+			}
+		}
+		has = nanos -> false;
+	}
+
+	@Test
+	public void whatIsThereIsSteppedThroughWhereThereIsAPast()
+			throws Exception {
+		playEverything();
+		assertSpares(false);
+	}
+
+	@Test
+	public void whatIsThereIsNotDrawnWithoutAPast() throws Exception {
+		var sensors = sensors();
+		play(prepare("main.frag", lines("#pragma se input \"mid.frag\"",
+						"uniform sampler2D mid;", "uniform vec2 touch;",
+						"uniform int pointerCount;", "uniform vec4 mouse;",
+						"uniform vec4 touchEvents[32];",
+						"uniform int touchEventCount;",
+						"uniform vec4 gyroscopeReadings[16];",
+						"uniform int gyroscopeReadingCount;",
+						"uniform int frame;", "uniform float time;",
+						"uniform float timeDelta;", "void main() {}"),
+				"mid.frag", lines("uniform vec3 gravity;",
+						"uniform vec4 date;", "void main() {}")), ms -> {
+			if (ms % 5 == 0 && ms < 1400) {
+				tell(sensors, Sensor.TYPE_GYROSCOPE, ms);
+				tell(sensors, Sensor.TYPE_GRAVITY, ms);
+			}
+			if (ms % 400 == 100) {
+				touch(Touch.DOWN, Touch.COMES, 3, now);
+			} else if (ms % 400 == 300) {
+				touch(Touch.UP, Touch.GOES, 3, now);
+			} else if (ms % 400 > 100 && ms % 400 < 300 && ms % 16 == 0) {
+				touch(2, Touch.THERE, ms, now - 4 * MS, now);
+			}
+		}, 30, 30, 40, 300, 20, 20, 30, 30, 30, 30, 200, 30, 30, 30, 30, 30,
+				30, 30, 30, 300, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 90,
+				30, 30, 30, 30, 30);
+		assertSpares(true);
+	}
+
+	// Where its last move lies in what is not drawn.
+	@Test
+	public void aControlMovedInWhatIsThereIsSeenAfterIt() throws Exception {
+		controls = List.of(new Tuning("se_control0", Tuning.Type.FLOAT, 1));
+		play(prepare("main.frag", lines("#pragma se input \"calm.frag\"",
+						"uniform sampler2D calm;", "uniform int frame;",
+						"void main() {}"),
+				"calm.frag", "void main() { gl_FragColor = " +
+						"vec4(se_control0); }"), ms -> {
+			if (ms % 250 == 0) {
+				controls.get(0).set(ms);
+			}
+			if (ms % 30 == 29) {
+				engine.applyTuning();
+			}
+		}, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+				30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30);
+		assertSpares(true);
+	}
+
+	// The film of the screen: each picture, but for what it left out.
+	@Test
+	public void aStretchLacksWhatIsMissingInIt() {
+		play(touched(), NOTHING, 30, 30, 30, 300, 30, 30, 30);
+		var shown = new long[]{0, 30 * MS, 60 * MS, 90 * MS, 390 * MS,
+				420 * MS, 450 * MS, 480 * MS};
+		assertFalse(played.lacks(FPS, shown, 0, 3));
+		// A gap before the next key frame is one of this stretch.
+		assertTrue(played.lacks(FPS, shown, 0, 4));
+		assertTrue(played.lacks(FPS, shown, 2, 5));
+		assertFalse(played.lacks(FPS, shown, 4, 8));
+		// The time of a frame is not quite that of its picture.
+		for (int i = 1; i < shown.length; ++i) {
+			shown[i] += i % 2 == 0 ? 2 * MS : -2 * MS;
+		}
+		assertFalse(played.lacks(FPS, shown, 4, 8));
+		assertTrue(played.lacks(FPS, shown, 0, 4));
+		// One that the encoder had no room for.
+		assertTrue(played.lacks(FPS, new long[]{0, 30 * MS, 90 * MS,
+				390 * MS, 420 * MS, 480 * MS}, 3, 6));
+	}
+
+	// A picture stands until it is touched: no gap, in any stretch.
+	@Test
+	public void aStretchThatRestsLacksNothing() {
+		beginsToRest(16 * MS);
+		now += 2 * SECOND;
+		touchThatIsDrawn(Touch.DOWN, Touch.COMES, 16 * MS);
+		now += 3 * SECOND;
+		engine.drawFrame();
+		engine.stopPlaying();
+		var shown = played.again(1).stream().skip(1)
+				.filter(picture -> !picture.isBetween())
+				.mapToLong(picture -> picture.nanos() - from).toArray();
+		assertTrue("" + shown.length, shown.length > 3);
+		for (int i = 0; i < shown.length; ++i) {
+			assertFalse("" + i, played.lacks(FPS, shown, i, shown.length));
+		}
+	}
+
+	// Dragged on a screen of 120, of which a film takes each other picture, or
+	// none for a while as the encoder has no room: the one that then stands is
+	// in it nevertheless, and nothing is asked for once it is.
+	@Test
+	public void whatRestsIsInTheFilmOfTheScreen() {
+		long frame = SECOND / 120;
+		for (int moves = 6; moves < 10; ++moves) {
+			for (long room : new long[]{0, 3}) {
+				controls = List.of(new Tuning("se_control0",
+						Tuning.Type.FLOAT, 1));
+				beginsToRest(frame, prepare("main.frag",
+						"void main() { gl_FragColor = vec4(se_control0); }"));
+				var asked = new boolean[1];
+				engine.setRenderRequester(() -> asked[0] = true);
+				var shown = new ArrayList<Long>();
+				var full = new long[]{0};
+				shown.add(0L);
+				engine.setFrameTaker(new ShaderEngine.FrameTaker() {
+					@Override
+					public boolean frame(long nanos, long soundPlace) {
+						long at = nanos - from;
+						boolean takes = --full[0] < 0 && at -
+								shown.get(shown.size() - 1) > 10 * MS;
+						if (takes) {
+							shown.add(at);
+						}
+						return takes;
+					}
+
+					@Override
+					public void lost() {
+					}
+				});
+				now += 2 * SECOND;
+				long last = 0;
+				for (int i = 0; i < moves; ++i) {
+					controls.get(0).set(i + 2);
+					engine.requestRender();
+					engine.applyTuning();
+					full[0] = i == moves - 1 ? room : 0;
+					last = now - from;
+					asked[0] = false;
+					engine.drawFrame();
+					now += frame;
+				}
+				int more = 0;
+				for (; asked[0] || due <= now; ++more) {
+					asked[0] = false;
+					due = Long.MAX_VALUE;
+					engine.drawFrame();
+					now += frame;
+				}
+				String of = moves + " " + room + ": " + last + " " + shown;
+				assertTrue(of, shown.get(shown.size() - 1) >= last);
+				assertTrue(of + " " + more, more < 8);
+				now += 3 * SECOND;
+				controls.get(0).set(1);
+				engine.requestRender();
+				engine.applyTuning();
+				engine.drawFrame();
+				engine.stopPlaying();
+				var times = shown.stream().mapToLong(at -> at).toArray();
+				assertFalse(of, played.lacks(FPS, times, 0, times.length));
+			}
+		}
 	}
 
 	private static Preparation touched() {

@@ -185,8 +185,9 @@ public class ShaderEngineTest {
 		var calls = new ArrayList<String>();
 		engine.setFrameTaker(new ShaderEngine.FrameTaker() {
 			@Override
-			public void frame(long nanos, long soundPlace) {
+			public boolean frame(long nanos, long soundPlace) {
 				calls.add("frame");
+				return true;
 			}
 
 			@Override

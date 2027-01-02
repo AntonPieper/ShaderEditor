@@ -27,6 +27,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.time.Duration;
 
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 // How many pictures a wallpaper draws to save power, and else: a view and its
@@ -85,6 +86,7 @@ public class SavingTest {
 	@After
 	public void end() {
 		view.onPause();
+		Screens.shadersArePrepared();
 	}
 
 	@Test

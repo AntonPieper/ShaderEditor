@@ -163,7 +163,7 @@ public class WallpaperColorsTest {
 	// it: the next frame builds it.
 	private void arrived(int before) {
 		until("the shader", () -> engine.requested() > before);
-		finish(ReflectionHelpers.getStaticField(ShaderView.class, "PREPARER"));
+		Screens.shadersArePrepared();
 	}
 
 	private static void finish(Executor executor) {

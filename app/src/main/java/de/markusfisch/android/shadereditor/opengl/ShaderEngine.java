@@ -272,9 +272,10 @@ public final class ShaderEngine {
 	public interface FrameTaker {
 		/**
 		 * Before the frame drawn at nanos is swapped to the screen, when
-		 * the loudspeaker was at soundPlace.
+		 * the loudspeaker was at soundPlace. False where it was left out: if
+		 * the picture stands from now on, it comes again until it is taken.
 		 */
-		void frame(long nanos, long soundPlace);
+		boolean frame(long nanos, long soundPlace);
 
 		/** The context went, and with it what this made there; the last. */
 		void lost();
@@ -1399,8 +1400,9 @@ public final class ShaderEngine {
 			renderPipeline.nothingShown();
 			tellRate(rate.none());
 		}
-		if (frameTaker != null) {
-			frameTaker.frame(now, sound.place());
+		if (frameTaker != null && !frameTaker.frame(now, sound.place()) &&
+				(paused || rests())) {
+			requestRender();
 		}
 	}
 
@@ -1408,6 +1410,20 @@ public final class ShaderEngine {
 	// again() set up with what was played.
 	void setAgain(@NonNull LivePicture.Again again) {
 		this.again = again;
+	}
+
+	// GL thread. Whether those after a picture need not know it was drawn,
+	// but for the one right after.
+	boolean standsAlone() {
+		return shaders.current().standsAlone();
+	}
+
+	// GL thread, instead of setAgain() and drawExactly(), for one that one saw.
+	void skip(@NonNull LivePicture.Again picture) {
+		activeBuiltins.skip(picture.next());
+		if (picture.before().tuned != picture.next().tuned) {
+			shaders.current().applyTuning(picture.next().tuned);
+		}
 	}
 
 	// GL thread, for a host whose clock waits for the picture: draws the
