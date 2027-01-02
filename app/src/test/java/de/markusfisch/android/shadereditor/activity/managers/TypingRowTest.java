@@ -266,7 +266,7 @@ public class TypingRowTest {
 								errors));
 				ReflectionHelpers.callInstanceMethod(editor, "markErrors");
 				ReflectionHelpers.<LineMarks>getField(editor, "marks")
-						.placeSemicolon("\tfloat a = 1.0".length());
+						.placeHint("\tfloat a = 1.0".length());
 				at.caret(EMPTY);
 				at.until(() -> at.shows(R.id.insert_semicolon) &&
 						!at.words());

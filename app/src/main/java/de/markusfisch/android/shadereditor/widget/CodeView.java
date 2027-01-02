@@ -278,7 +278,7 @@ public class CodeView extends View {
 	private static final int[] NO_LINES = new int[0];
 
 	// Its fixes are on fixLines lines of their own under the text; text from
-	// hintFrom on is the missing ';' on line hint. NONE while no row is open.
+	// hintFrom on is the hint of line hint. NONE while no row is open.
 	private record Row(int line, @Nullable List<String> messages, int width,
 			@NonNull String[] text, @NonNull List<MessageRow.Placed> fixes,
 			int fixLines, int hint, int hintFrom) {
@@ -5348,9 +5348,16 @@ public class CodeView extends View {
 		int hint = hintFor(line);
 		int hintFrom = text.length;
 		if (hint >= 0) {
-			List<String> both = new ArrayList<>(shown);
-			both.add(errorOnLine(hint, worded(marks.hintMessage())));
-			text = MessageRow.lines(both, Math.max(1, width), rowStyle);
+			// The hint first: a driver's message may fill every line.
+			String words = worded(marks.hint().message());
+			String[] told = MessageRow.lines(Collections.singletonList(
+					hint == line ? words : errorOnLine(hint, words)),
+					Math.max(1, width), rowStyle, MessageRow.MAX_LINES - 1);
+			text = MessageRow.lines(shown, Math.max(1, width), rowStyle,
+					MessageRow.MAX_LINES - told.length);
+			hintFrom = text.length;
+			text = Arrays.copyOf(text, hintFrom + told.length);
+			System.arraycopy(told, 0, text, hintFrom, told.length);
 		}
 		List<MessageRow.Placed> placed = MessageRow.place(says
 						? Collections.singletonList(said.close())

@@ -397,7 +397,7 @@ final class CodeViewSourceEditor {
 		};
 		fixes = new FileFixes(view.getContext(), fileHost,
 				new WholeFileFixes(view.getContext(), fileHost,
-						new SemicolonFix(docs)));
+						new HintFix(docs)));
 		if (projectMode) {
 			WordUses.Host host = new WordUses.Host() {
 				@Nullable
@@ -964,7 +964,7 @@ final class CodeViewSourceEditor {
 	public void markErrors() {
 		marks.set(document.revision(), errors);
 		// The first error, if the compiler of the build reported it, and
-		// the ';' its row says is missing, where the trees place them.
+		// what its row says a compile showed, where the trees place them.
 		for (ProjectDiagnostic error : errors) {
 			if (error.severity() == ProjectDiagnostic.Severity.ERROR) {
 				BuiltTrees.Place at = error.fromCompiler() ? placed(error) : null;
@@ -975,9 +975,11 @@ final class CodeViewSourceEditor {
 			}
 		}
 		int hint = errors.isEmpty() ? -1 : marks.hintFor(errors.get(0).line() - 1);
-		BuiltTrees.Place semicolon = hint >= 0 ? placed(errors.get(1)) : null;
-		if (semicolon != null && semicolon.line() == hint) {
-			marks.placeSemicolon(semicolon.end());
+		BuiltTrees.Place place = hint >= 0 ? placed(errors.get(1)) : null;
+		if (place != null && place.line() == hint &&
+				!errors.get(1).isOpenBrace()) {
+			marks.placeHint(errors.get(1).isMissingSemicolon() ? place.end()
+					: place.start());
 		}
 		view.marksChanged();
 		offerSemicolon();
@@ -1529,8 +1531,9 @@ final class CodeViewSourceEditor {
 			line = marks.hintFor(next) == caret ? next : -1;
 		}
 		int at = line;
-		listener.onMissing(at < 0 || marks.semicolonColumn() < 0 ||
-				marks.hintChanged() ? null : () -> view.applyFixOf(at, 0));
+		listener.onMissing(at < 0 || marks.hintColumn() < 0 ||
+				marks.hintChanged() ||
+				!marks.hint().isMissingSemicolon() ? null : () -> view.applyFixOf(at, 0));
 	}
 
 	// The name the caret at column of line, which starts at lineStart,
@@ -1912,11 +1915,12 @@ final class CodeViewSourceEditor {
 		};
 	}
 
-	// Insert ';' where a build showed it missing, then the other fixes.
-	private final class SemicolonFix implements CodeView.RowFix {
+	// What cures the first error as a compile showed, Insert ';' or Write
+	// 3.0, then the other fixes.
+	private final class HintFix implements CodeView.RowFix {
 		private final CodeView.RowFix other;
 
-		SemicolonFix(CodeView.RowFix other) {
+		HintFix(CodeView.RowFix other) {
 			this.other = other;
 		}
 
@@ -1927,8 +1931,24 @@ final class CodeViewSourceEditor {
 			List<CodeView.Fix> fixes = new ArrayList<>(
 					other.fixes(line, messages));
 			if (offered(line)) {
-				fixes.add(0, CodeView.Fix.of(view.getContext().getString(
-						R.string.fix_insert_semicolon)));
+				Context context = view.getContext();
+				ProjectDiagnostic hint = marks.hint();
+				if (hint.isMissingSemicolon()) {
+					fixes.add(0, CodeView.Fix.of(context.getString(
+							R.string.fix_insert_semicolon)));
+					return fixes;
+				}
+				String floats = (String) hint.said().values().get(1);
+				String label = context.getString(R.string.fix_write, floats);
+				if (hint.said().kind() == Said.Kind.WHOLE_NUMBERS) {
+					fixes.add(0, CodeView.Fix.of(label, List.of(label,
+							context.getString(R.string.fix_write_short))));
+					return fixes;
+				}
+				// One of many digits is cut in the middle.
+				int from = label.indexOf(floats);
+				fixes.add(0, CodeView.Fix.cutting(label, from,
+						from + floats.length()));
 			}
 			return fixes;
 		}
@@ -1942,15 +1962,38 @@ final class CodeViewSourceEditor {
 				other.apply(line, messages, offered(line) ? index - 1 : index);
 			} else if (!marks.hintChanged()) {
 				int at = document.text().lineStart(marks.hintFor(line)) +
-						marks.semicolonColumn();
-				document.replace(at, at, Text.of(";"));
+						marks.hintColumn();
+				if (marks.hint().isMissingSemicolon()) {
+					document.replace(at, at, Text.of(";"));
+				} else {
+					writeFloats(marks.hintFor(line));
+				}
 			}
 		}
 
-		// Where the trees of the build placed the ';' the row of line
-		// says is missing.
+		// All in one edit, so that one Undo takes it back.
+		private void writeFloats(int line) {
+			String code = document.text().line(line);
+			StringBuilder floats = new StringBuilder();
+			int from = marks.hintColumn();
+			int done = from;
+			for (int column : marks.hint().wholeNumberColumns()) {
+				int end = code.offsetByCodePoints(0, column);
+				while (end < code.length() && code.charAt(end) >= '0' &&
+						code.charAt(end) <= '9') {
+					++end;
+				}
+				floats.append(code, done, end).append(".0");
+				done = end;
+			}
+			int start = document.text().lineStart(line);
+			document.replace(start + from, start + done,
+					Text.of(floats.toString()));
+		}
+
+		// Where the trees of the build placed what the row of line says.
 		private boolean offered(int line) {
-			return marks.hintFor(line) >= 0 && marks.semicolonColumn() >= 0;
+			return marks.hintFor(line) >= 0 && marks.hintColumn() >= 0;
 		}
 	}
 }

@@ -75,6 +75,9 @@ public final class SaidWords {
 			case MOVE_INPUT -> R.string.said_move_input;
 			case ADD_TEXTURE -> R.string.said_add_texture;
 			case MISSING_SEMICOLON -> R.string.said_missing_semicolon;
+			case OPEN_BRACE -> R.string.said_open_brace;
+			case WHOLE_NUMBER -> R.string.said_whole_number;
+			case WHOLE_NUMBERS -> R.string.said_whole_numbers;
 			case SHADERTOY_FORM -> R.string.said_shadertoy_form;
 			case SHADERTOY_PASS -> R.string.said_shadertoy_pass;
 			case TWIGL_FORM -> R.string.said_twigl_form;

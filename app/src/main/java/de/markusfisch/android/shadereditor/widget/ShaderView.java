@@ -1256,7 +1256,7 @@ public class ShaderView extends GLSurfaceView {
 		cover = new PictureCover(this);
 		host = new ContextEngineHost(context, cover);
 		engine = new ShaderEngine(host);
-		engine.setCompileHint(new MissingSemicolonHint());
+		engine.setCompileHint(new ErrorHint());
 		connect();
 
 		// On some devices it's important to setEGLContextClientVersion()

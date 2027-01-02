@@ -836,6 +836,8 @@
 	<string name="fix_shader">着色器…</string>
 	<string name="fix_create">创建</string>
 	<string name="fix_insert_semicolon">插入 \';\'</string>
+	<string name="fix_write">写成 %1$s</string>
+	<string name="fix_write_short">补上 .0</string>
 	<string name="fix_convert_shadertoy">从 Shadertoy 转换</string>
 	<string name="fix_convert_twigl">从 twigl 转换</string>
 	<string name="fix_add_precision">添加 precision</string>
@@ -1474,6 +1476,9 @@
 	<string name="said_move_input">%1$s 没有图像，是黑色的；请将声明移到 %2$s：#pragma se input \"path\"</string>
 	<string name="said_add_texture">%1$s 没有图像来源，所以是黑色的；请添加一个名为 %1$s 的纹理</string>
 	<string name="said_missing_semicolon">“%1$s”后面少了一个“;”</string>
+	<string name="said_open_brace">“{”一直没有闭合</string>
+	<string name="said_whole_number">%1$s 在这里是整数，请写成 %2$s</string>
+	<string name="said_whole_numbers">%1$s 在这里都是整数，请写成 %2$s</string>
 	<string name="said_shadertoy_form">这是 Shadertoy 的写法：这里定义了 mainImage，却没有 main</string>
 	<string name="said_shadertoy_pass">这是 Shadertoy 的写法：这个通道定义了 mainImage，却没有 main</string>
 	<string name="said_twigl_form">这是 twigl 的简写形式，转换后才能运行</string>

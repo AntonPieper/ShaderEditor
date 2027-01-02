@@ -63,6 +63,7 @@ final class PlanLink {
 		this.shader = shader;
 		this.formats = formats;
 		this.replaced = replaced;
+		device.beginBuild();
 		var preparation = shader.preparation();
 		var plan = preparation.plan();
 		reasons.addAll(preparation.diagnostics());
