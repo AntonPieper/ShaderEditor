@@ -53,7 +53,8 @@ public class LibraryChoiceTest {
 					ClassParameter.from(Projects.class,
 							new Projects(context)),
 					ClassParameter.from(String.class, key),
-					ClassParameter.from(long.class, 0L));
+					ClassParameter.from(long.class, 0L),
+					ClassParameter.from(List.class, List.of()));
 			List<String> names = new ArrayList<>();
 			for (DataRecords.ShaderInfo row : ReflectionHelpers
 					.<List<DataRecords.ShaderInfo>>getField(choice,

@@ -7,8 +7,12 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.widget.ListView;
 import android.view.View;
 import android.widget.TextView;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.preference.PreferenceFragmentCompat;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -19,6 +23,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
@@ -28,9 +33,12 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.PreferencesActivity;
+import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.preference.Preferences;
+import de.markusfisch.android.shadereditor.preference.ShaderListPreference;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -106,6 +114,47 @@ public class ExploredWallpaperTest extends DrawerOnScreen {
 				ClassParameter.from(Projects.class, new Projects(screen)),
 				ClassParameter.from(String.class, Preferences.WALLPAPER_SHADER),
 				ClassParameter.from(long.class, 0L)));
+	}
+
+	@Test
+	public void theSettingsChooserOffersItAndSetsItAgain() throws Exception {
+		begin();
+		openExample(SILK);
+		setWallpaper();
+		Projects projects = new Projects(screen);
+		String first = projects.wallpaper().current().folder().getName();
+		// As a tap on its tile does.
+		projects.noteOpened(examples, SILK, null);
+		PreferencesActivity settings = screens.build(PreferencesActivity.class)
+				.setup().get();
+		Screens.settle(settings);
+		PreferenceFragmentCompat fragment = (PreferenceFragmentCompat) settings
+				.getSupportFragmentManager().findFragmentById(
+						R.id.content_frame);
+		ShaderListPreference row = fragment.findPreference(
+				Preferences.WALLPAPER_SHADER);
+		row.performClick();
+		Screens.until("the chooser", () -> {
+			Screens.settle(settings);
+			return ShadowDialog.getLatestDialog() != null &&
+					ShadowDialog.getLatestDialog().isShowing();
+		});
+		ListView list = ((AlertDialog) ShadowDialog.getLatestDialog())
+				.getListView();
+		List<String> names = new ArrayList<>();
+		for (int i = 0; i < list.getCount(); ++i) {
+			names.add(((DataRecords.ShaderInfo) list.getAdapter().getItem(i))
+					.name());
+		}
+		int silk = names.indexOf("Silk");
+		assertTrue(names.toString(), silk >= 0);
+		assertEquals(silk, list.getCheckedItemPosition());
+		Shadows.shadowOf(list).performItemClick(silk);
+		Screens.until("the new copy", () -> {
+			Screens.settle(settings);
+			return !projects.wallpaper().current().folder().getName()
+					.equals(first);
+		});
 	}
 
 	@Test
