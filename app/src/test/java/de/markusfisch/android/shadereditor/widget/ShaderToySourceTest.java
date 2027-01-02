@@ -219,4 +219,89 @@ public class ShaderToySourceTest {
 				document.text().toString(), inserted, false));
 		assertEquals(cut, document.text().toString());
 	}
+
+	// A head typed by hand, then its brace: nothing before the brace, and
+	// the caret stays where it was in the author's text.
+	@Test
+	public void aTypedHeadWaitsForItsBodyAndKeepsTheCaret() {
+		for (boolean asImport : new boolean[]{false, true}) {
+			Document document = new Document(Text.EMPTY);
+			List<Text> inserted = listen(document);
+			String head = "// my toy\nvoid mainImage(out vec4 c, in vec2 p)";
+			type(document, "// my toy");
+			type(document, "\n");
+			type(document, "void mainImage(out vec4 c, in vec2 p)");
+
+			assertNull(ShaderToySource.convert(document,
+					document.text().toString(), inserted, asImport));
+			assertEquals(head, document.text().toString());
+
+			type(document, " {");
+			String converted = ShaderToySource.convert(document,
+					document.text().toString(), inserted, asImport);
+
+			assertNotNull(converted);
+			assertEquals(converted.indexOf(head + " {") +
+					head.length() + 2, document.selection().head());
+		}
+	}
+
+	// A renamed input before the caret moves it by what the name changed.
+	@Test
+	public void theCaretStaysAtItsCharacterWhenInputsAreRenamed() {
+		Document document = new Document(Text.EMPTY);
+		List<Text> inserted = listen(document);
+		type(document, "float a = iResolution.x; " +
+				"void mainImage(out vec4 c, in vec2 p)");
+		type(document, " { c.x = a;");
+
+		String converted = ShaderToySource.convert(document,
+				document.text().toString(), inserted, false);
+
+		assertEquals(converted.indexOf("c.x = a;") + "c.x = a;".length(),
+				document.selection().head());
+	}
+
+	// A keyboard may hand a paste over in pieces: it stays a paste.
+	@Test
+	public void aPasteInPiecesPutsTheCaretOnTheAuthorsFirstLine() {
+		Document document = new Document(Text.EMPTY);
+		List<Text> inserted = listen(document);
+		type(document, "// toy\nvoid mainImage(out vec4 c, in vec2 p)\n");
+		assertNull(ShaderToySource.convert(document,
+				document.text().toString(), inserted, true));
+		type(document, "{\n\tc = vec4(1.0);\n}\n");
+
+		String converted = ShaderToySource.convert(document,
+				document.text().toString(), inserted, true);
+
+		assertEquals(converted.indexOf("// toy"),
+				document.selection().head());
+	}
+
+	@Test
+	public void aBraceInACommentIsNoBody() {
+		Document document = new Document(Text.EMPTY);
+		List<Text> inserted = listen(document);
+		type(document, "void mainImage(out vec4 c, in vec2 p) // {");
+
+		assertNull(ShaderToySource.convert(document,
+				document.text().toString(), inserted, false));
+	}
+
+	private static List<Text> listen(Document document) {
+		List<Text> inserted = new ArrayList<>();
+		document.addListener(new Document.Listener() {
+			@Override
+			public void onChange(Document.Change change, Text before) {
+				inserted.add(change.inserted());
+			}
+		});
+		return inserted;
+	}
+
+	private static void type(Document document, String text) {
+		int at = document.selection().head();
+		document.type(at, at, Text.of(text));
+	}
 }

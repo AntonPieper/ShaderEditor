@@ -1401,10 +1401,16 @@ final class CodeViewSourceEditor {
 			if (converted != null) {
 				converting = now;
 				view.bringCaretIntoView();
+			} else if (now == converting || converting != null &&
+					source.equals(converting.toString())) {
+				inserted.clear();
 			}
+		} else if (convert) {
+			// A typed head is not yet read as a function without its body.
+			ShaderToySource.awaitBody(inserted);
+		} else {
+			inserted.clear();
 		}
-		// Used up also when nothing was converted.
-		inserted.clear();
 		tellShaderToyJson();
 	}
 
