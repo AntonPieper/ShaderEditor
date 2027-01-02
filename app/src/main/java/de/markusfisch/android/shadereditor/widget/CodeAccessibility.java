@@ -844,10 +844,12 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				line + 1)
 				: view.getContext().getString(R.string.a11y_landed, line + 1,
 				content);
-		// An error has its count said; a warning is said here or never.
+		// An error has its count said; a warning is said here or never, and
+		// so is an error's hint, which a warning brings with it.
 		CharSequence warning = view.caretLineWarning();
-		if (warning != null) {
-			landed += ". " + warning;
+		CharSequence more = warning != null ? warning : view.caretLineHint();
+		if (more != null) {
+			landed += ". " + more;
 		}
 		String band = view.caretLineBand();
 		if (band != null) {

@@ -34,6 +34,7 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.TextEvents;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -198,6 +199,23 @@ public class WarningRowTest {
 		assertEquals(-1, marks().open());
 		tapMark();
 		assertEquals(1, marks().open());
+	}
+
+	// By the button that says the line, the landing says the hint too.
+	@Test
+	public void theLandingOnAnErrorSaysItsHint() throws IOException {
+		start("float a = 3 * 1.0;\nvoid main() { }\n");
+		report(error("'*' : wrong operand types", 1),
+				ProjectDiagnostic.wholeNumbers(ProjectPath.of("Grey/main.frag"),
+						1, List.of("3"), List.of(11)));
+		code().getDocument().select(0, 0);
+		TextEvents.of(code());
+		code().jumped();
+		String landed = ReflectionHelpers.getField(
+				ReflectionHelpers.<Object>getField(code(), "accessibility"),
+				"landed");
+		assertTrue(landed, landed.endsWith(
+				"3 is a whole number here, write 3.0"));
 	}
 
 	@Test

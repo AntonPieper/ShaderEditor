@@ -1711,6 +1711,13 @@ public class CodeView extends View {
 		return caretLineSaid(ProjectDiagnostic.Severity.WARNING);
 	}
 
+	// The hint below the messages of the caret's line, if there is one.
+	@Nullable
+	String caretLineHint() {
+		return document == null || marks == null ? null
+				: hintSaid(caretLine());
+	}
+
 	@Nullable
 	private CharSequence caretLineSaid(ProjectDiagnostic.Severity severity) {
 		if (document == null || marks == null) {
