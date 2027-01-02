@@ -154,7 +154,7 @@ final class FileFixes implements CodeView.RowFix {
 		} else if (library(missing) == null && missing != null &&
 				missing.creatable() && index-- == 0) {
 			if (links != null) {
-				links.create(missing);
+				links.create(missing, line);
 			}
 		} else {
 			other.apply(line, messages, index);

@@ -664,8 +664,9 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	@Override
-	public void create(@NonNull HostCompletion.Missing missing) {
+	public void create(@NonNull HostCompletion.Missing missing, int line) {
 		OpenProject open = project;
+		ProjectPath left = file;
 		if (open == null) {
 			return;
 		}
@@ -687,9 +688,33 @@ final class ProjectLinks implements FileLinks {
 						path.getFileName(), SaidWords.of(context, refused.said())));
 			} else if (open == project) {
 				forget();
-				open.refresh(read -> host.made());
+				open.refresh(read -> {
+					host.made();
+					// A paste goes where the include is, not over it.
+					if (missing.kind() == HostCompletion.Kind.INCLUDE) {
+						show(path, left, line);
+					}
+				});
 			}
 		});
+	}
+
+	// The file made at path, with the caret between the lines of its guard,
+	// unless the screen has left left, where the way back leads to line.
+	private void show(@NonNull ProjectPath path, @Nullable ProjectPath left,
+			int line) {
+		Document document = left != null && left.equals(file)
+				? project.document(left)
+				: null;
+		if (document == null) {
+			return;
+		}
+		if (way != null) {
+			way.push(left, path, document,
+					document.text().lineStart(line), null);
+		}
+		host.open(path, 3, 0);
+		showWay();
 	}
 
 	@Override
