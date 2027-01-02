@@ -67,7 +67,6 @@ public final class TagWords {
 			"camera|Kamera|камера|камера|相机|相機",
 			"clock|Uhr|часы|годинник|时钟|時鐘",
 			"feedback|Feedback|обратная связь|зворотний зв'язок|反馈|回授",
-			"controls|Regler|регуляторы|регулятори|滑块|滑桿",
 			"vertices|Vertices|вершины|вершини|顶点|頂點",
 			"3D|3D|3D|3D|3D|3D",
 			"cloth|Stoff|ткань|тканина|布料|布料",
@@ -88,6 +87,15 @@ public final class TagWords {
 				KEPT.put(Tags.plain(name), names[0]);
 			}
 		}
+		// The word of what has controls stays "controls", as the code says
+		// it, and is shown as the button that opens them.
+		String[] adjust = {"Adjust", "Anpassen", "Настроить", "Налаштувати",
+				"调整", "調整"};
+		NAMES.put("controls", adjust);
+		KEPT.put("controls", "controls");
+		for (String name : adjust) {
+			KEPT.put(Tags.plain(name), "controls");
+		}
 	}
 
 	private TagWords() {
@@ -107,6 +115,10 @@ public final class TagWords {
 		String[] names = NAMES.get(kept);
 		if (names == null) {
 			return Tags.plain(kept).startsWith(typed) ? kept : null;
+		}
+		// Also where none of its names is the word that is kept.
+		if (Tags.plain(kept).startsWith(typed)) {
+			return names[language];
 		}
 		for (String name : names) {
 			if (Tags.plain(name).startsWith(typed)) {

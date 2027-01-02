@@ -91,6 +91,11 @@ public class TagsTest {
 		assertEquals("Wasser", TagWords.match("water", "wat", 1));
 		assertEquals("вода", TagWords.match("water", "вод", 2));
 		assertEquals("Truchet", TagWords.match("Truchet", "tru", 1));
+		// Called as the button that opens them, and found by either.
+		assertEquals("Anpassen", TagWords.name("controls", 1));
+		assertEquals("Adjust", TagWords.match("controls", "contr", 0));
+		assertEquals("Anpassen", TagWords.match("controls", "anp", 1));
+		assertEquals("controls", TagWords.of("Adjust"));
 		assertEquals(1, TagWords.language(Locale.GERMANY));
 		assertEquals(2, TagWords.language(new Locale("ru", "RU")));
 		assertEquals(3, TagWords.language(new Locale("uk")));
