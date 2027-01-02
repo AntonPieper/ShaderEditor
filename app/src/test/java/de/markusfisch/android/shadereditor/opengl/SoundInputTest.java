@@ -278,6 +278,186 @@ public class SoundInputTest {
 		mic.blocks.add(new short[MicInputListener.BLOCK]);
 	}
 
+	// ShaderToy's 512x2: the spectrum in row 0, the wave in row 1.
+	private static final String TOY =
+			"#pragma se input microphoneSamples form=shadertoy filter=linear";
+
+	private static float red(FakeGlDevice.Halves upload, int x, int y) {
+		return half(upload.values()[(y * 512 + x) * 4]);
+	}
+
+	// Blocks of a sine that turns turns times in 2048 samples, 1 being full.
+	private static void sine(Microphone mic, double turns, double height,
+			int from, int count) throws InterruptedException {
+		for (int at = from; at < from + count; at += MicInputListener.BLOCK) {
+			var block = new short[MicInputListener.BLOCK];
+			for (int i = 0; i < block.length; ++i) {
+				block[i] = (short) Math.round(32767 * height *
+						Math.sin(2 * Math.PI * turns * (at + i) / 2048));
+			}
+			mic.blocks.add(block);
+			mic.reading.acquire();
+		}
+	}
+
+	// Expected by the formulas of the Web Audio API: a Blackman window over
+	// 2048 samples, 1 / 2048, -100 to -30 decibels in 255 steps.
+	private static float expected(double[] samples, int k) {
+		double re = 0;
+		double im = 0;
+		for (int n = 0; n < 2048; ++n) {
+			double a = 2 * Math.PI * n / 2048;
+			double x = samples[n] *
+					(0.42 - 0.5 * Math.cos(a) + 0.08 * Math.cos(2 * a));
+			re += x * Math.cos(a * k);
+			im -= x * Math.sin(a * k);
+		}
+		double db = 20 * Math.log10(Math.hypot(re, im) / 2048);
+		return (float) (Math.max(0, Math.min(255,
+				Math.floor(255 / 70.0 * (db + 100)))) / 255);
+	}
+
+	@Test
+	public void asShaderToyTheSpectrumAndTheWaveAreTwoRows() throws Exception {
+		var mic = new Microphone();
+		var device = new FakeGlDevice();
+		var engine = engine(mic, device, HALF_FLOATS,
+				lines(TOY, "uniform sampler2D iChannel0;", MAIN));
+		mic.reading.acquire();
+		// No sound yet: no tone, and a wave at its middle, 128 of 255.
+		var silent = device.halves.get(0);
+		assertEquals(512, silent.width());
+		assertEquals(2, silent.height());
+		assertEquals(0f, red(silent, 100, 0), 0f);
+		assertEquals(128 / 255f, red(silent, 100, 1), 1e-3f);
+
+		// Quiet, as a full one is above the -30 decibels where it ends.
+		sine(mic, 100.3, .02, 0, 2048);
+		engine.draw(0);
+		var upload = device.halves.get(1);
+		var samples = new double[2048];
+		for (int i = 0; i < 2048; ++i) {
+			samples[i] = Math.round(32767 * .02 *
+					Math.sin(2 * Math.PI * 100.3 * i / 2048)) / 32768.0;
+		}
+		for (int k = 0; k < 512; ++k) {
+			assertEquals("tone " + k, expected(samples, k), red(upload, k, 0),
+					1.01f / 255);
+			// The first 512 of the 2048, as the site gets them.
+			assertEquals("wave " + k,
+					Math.floor(128 * (1 + samples[k])) / 255,
+					red(upload, k, 1), 1e-3);
+		}
+		assertTrue(red(upload, 100, 0) > .7f);
+		assertEquals(0f, red(upload, 400, 0), 0f);
+		// One channel there: green and blue are 0, alpha is 1.
+		assertEquals(0f, half(upload.values()[100 * 4 + 1]), 0f);
+		assertEquals(0f, half(upload.values()[100 * 4 + 2]), 0f);
+		assertEquals(1f, half(upload.values()[100 * 4 + 3]), 0f);
+		mic.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
+	// It falls by time, as on a site of 60 frames a second: in one step of
+	// 2048 samples or in eight.
+	@Test
+	public void theSpectrumFallsAlikeAtEveryFrameRate() throws Exception {
+		float[] after = new float[2];
+		for (int i = 0; i < 2; ++i) {
+			var mic = new Microphone();
+			var device = new FakeGlDevice();
+			var engine = engine(mic, device, HALF_FLOATS,
+					lines(TOY, "uniform sampler2D iChannel0;", MAIN));
+			mic.reading.acquire();
+			sine(mic, 100, .02, 0, 2048);
+			engine.draw(0);
+			float loud = red(device.halves.get(1), 100, 0);
+			// The window is silent after these, and its smoothing goes on.
+			sine(mic, 100, 0, 0, 2048);
+			engine.sources.update(0);
+			engine.draw(.05f);
+			for (int at = 0; at < 4800 / 256; at += i == 0 ? 1 : 6) {
+				sine(mic, 100, 0, 0, i == 0 ? 256 : 6 * 256);
+				engine.sources.update(0);
+				engine.draw(.1f);
+			}
+			after[i] = red(device.halves.get(device.halves.size() - 1), 100, 0);
+			assertTrue(after[i] < loud - .1f);
+			assertTrue(after[i] > 0);
+			mic.blocks.add(new short[MicInputListener.BLOCK]);
+		}
+		assertEquals(after[0], after[1], 2.01f / 255);
+	}
+
+	// One texture for both, beside that of the samples as they are.
+	@Test
+	public void twoPassesReadOneSpectrumAndTheSamplesBesideIt()
+			throws Exception {
+		var mic = new Microphone();
+		var device = new FakeGlDevice();
+		var engine = new FakeEngine(device, prepare("main.frag", lines(TOY,
+						"uniform sampler2D iChannel0;",
+						"uniform sampler2D microphoneSamples;",
+						"#pragma se input \"bufferA.frag\"",
+						"uniform sampler2D iChannel1;", MAIN),
+				"bufferA.frag", lines(TOY, "uniform sampler2D iChannel2;",
+						MAIN)), HALF_FLOATS, List.of(), mic);
+		engine.resize(8, 4);
+		mic.reading.acquire();
+		mic.give(0, 256);
+		engine.draw(0);
+		assertEquals(4, device.halves.size());
+		assertEquals(1, mic.opened);
+		var main = engine.draws("main.frag").get(0).units();
+		int toy = main.get(engine.unit("main.frag", "iChannel0"));
+		assertEquals((Integer) toy, engine.draws("bufferA.frag").get(0).units()
+				.get(engine.unit("bufferA.frag", "iChannel2")));
+		assertFalse(toy == main.get(
+				engine.unit("main.frag", "microphoneSamples")));
+		mic.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
+	// On OpenGL ES 2.0 the two forms are two textures, each with its filter.
+	@Test
+	public void bothFormsAreReadOnGles2() {
+		var engine = engine(new Microphone(), new FakeGlDevice(),
+				TargetFormats.of(2, "GL_OES_texture_half_float " +
+						"GL_OES_texture_half_float_linear"), lines(TOY,
+						"uniform sampler2D iChannel0;",
+						"#pragma se input microphoneSamples filter=nearest",
+						"uniform sampler2D heard;", MAIN));
+		assertFalse(engine.diagnostics.toString(), engine.runtime.hasFailed());
+	}
+
+	@Test
+	public void asShaderToyWithoutThePermissionItAsksAndIsSilent() {
+		var mic = new Microphone();
+		mic.allowed = false;
+		var device = new FakeGlDevice();
+		var engine = engine(mic, device, HALF_FLOATS,
+				lines(TOY, "uniform sampler2D iChannel0;", MAIN));
+		engine.draw(0);
+		assertEquals(List.of("microphone"), mic.asked);
+		assertEquals(0, mic.opened);
+		var last = device.halves.get(device.halves.size() - 1);
+		assertEquals(0f, red(last, 3, 0), 0f);
+		assertEquals(128 / 255f, red(last, 3, 1), 1e-3f);
+	}
+
+	@Test
+	public void asShaderToyWhatThePhonePlaysLeavesTheMicrophoneClosed()
+			throws Exception {
+		var mic = new Microphone();
+		mic.played = new Microphone();
+		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS,
+				lines("#pragma se input playbackSamples form=shadertoy",
+						"uniform sampler2D iChannel0;", MAIN));
+		engine.draw(0);
+		mic.played.reading.acquire();
+		assertEquals(0, mic.opened);
+		assertEquals(1, mic.played.opened);
+		mic.played.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
 	@Test
 	public void noMicrophoneIsOpenedOrUploadedWhereNoPassReadsIt() {
 		var mic = new Microphone();
@@ -687,10 +867,18 @@ public class SoundInputTest {
 				"#pragma se input soundSamples filter=nearest",
 				"uniform highp sampler2D heard;", MAIN));
 		assertTrue(engine.runtime.readsOwnSound());
-		engine.runtime.setOwnSound((left, right) -> {
-			left[2047] = .5f;
-			right[2047] = -.25f;
-			return 1;
+		engine.runtime.setOwnSound(new SoundTexture.Samples() {
+			@Override
+			public long newest(@NonNull float[] left, @NonNull float[] right) {
+				left[2047] = .5f;
+				right[2047] = -.25f;
+				return 1;
+			}
+
+			@Override
+			public int rate() {
+				return RATE;
+			}
 		});
 		engine.draw(0);
 		// After the silence the build made.

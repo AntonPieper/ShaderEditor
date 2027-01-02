@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -32,10 +33,11 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.shadertoy.Fixtures;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
-// The row of a channel nobody wired: what it says and the three things it
+// The row of a channel nobody wired: what it says and the five things it
 // offers, on a tab written as the import writes one.
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35}, qualifiers = "en-rUS-w360dp-h760dp")
@@ -50,7 +52,8 @@ public class ChannelRowTest extends DrawerOnScreen {
 		int line = channelLine(file);
 		CodeView view = view();
 		assertEquals(List.of(text(R.string.fix_own_picture),
-				text(R.string.fix_picture), text(R.string.fix_shader)),
+				text(R.string.fix_picture), text(R.string.fix_shader),
+				text(R.string.passes_microphone), text(R.string.passes_playback)),
 				labels(view.fixesOf(line - 1)));
 		picture();
 
@@ -76,6 +79,36 @@ public class ChannelRowTest extends DrawerOnScreen {
 		assertEquals(file, editor().getText());
 	}
 
+	// Each is one tap and one Undo, and nothing but its line comes.
+	@Test
+	public void soundIsConnectedByOneTap() throws IOException {
+		String file = ShaderToyProject.tab(TOY, false, null).text();
+		int line = channelLine(file);
+		String[] words = {"microphoneSamples", "playbackSamples"};
+		for (int i = 0; i < words.length; ++i) {
+			view().applyFixOf(line - 1, 3 + i);
+			work();
+			assertEquals(file.replace("uniform sampler2D iChannel0;",
+					"#pragma se input " + words[i] +
+							" form=shadertoy filter=linear\n" +
+							"uniform sampler2D iChannel0;"),
+					editor().getText());
+			editor().undo();
+			work();
+			assertEquals(file, editor().getText());
+			warn(line);
+		}
+	}
+
+	// The import writes no line that listens, for no kind of channel.
+	@Test
+	public void theImportAloneNeverListens() {
+		for (var file : ShaderToyProject.ofJson(Fixtures.text("media.json"))
+				.files().entrySet()) {
+			assertFalse(file.getKey(), file.getValue().contains("Samples"));
+		}
+	}
+
 	// A service's node of the line does what the card offers, all of it.
 	@Test
 	public void aServiceHasAnActionForEveryFix() throws IOException {
@@ -84,7 +117,7 @@ public class ChannelRowTest extends DrawerOnScreen {
 		int at = view.getDocument().text().lineStart(line - 1);
 		view.getDocument().select(at, at);
 		List<String> fixes = labels(view.fixesOf(line - 1));
-		assertEquals(3, fixes.size());
+		assertEquals(5, fixes.size());
 		AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain();
 		view.onInitializeAccessibilityNodeInfo(node);
 		for (String fix : fixes) {

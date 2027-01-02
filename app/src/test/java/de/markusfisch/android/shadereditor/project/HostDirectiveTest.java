@@ -102,6 +102,16 @@ public class HostDirectiveTest {
 	@Test
 	public void parsesTheMicrophoneWordAndItsSampling() {
 		// The name alone does this much.
+		assertEquals(HostDirective.Form.SHADERTOY,
+				input("microphoneSamples form=shadertoy").form());
+		assertEquals(HostDirective.Form.SHADERTOY,
+				input("playbackSamples form=shadertoy filter=linear").form());
+		assertNull(input("microphoneSamples filter=linear").form());
+		assertError("form= only applies to samples",
+				"se input \"a.png\" form=shadertoy");
+		assertError("form= only applies to samples",
+				"se input self form=shadertoy");
+		assertError("shadertoy", "se input microphoneSamples form=toy");
 		assertError("needs no line", "se input microphoneSamples");
 		Input sampled = input("microphoneSamples filter=linear wrap=repeat");
 		assertEquals("microphoneSamples", sampled.word());

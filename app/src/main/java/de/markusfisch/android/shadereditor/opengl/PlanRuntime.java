@@ -94,7 +94,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private final CameraSource.Binding camera;
 	// The samples each word that a pass reads names.
 	@NonNull
-	private final Map<String, SoundTexture> sounds = new HashMap<>();
+	private final Map<RenderPlan.Source, SoundTexture> sounds = new HashMap<>();
+	// Its keys, which a frame goes through without making anything.
+	private final List<RenderPlan.Source> heardSources = new ArrayList<>();
 	// What soundSamples reads, the shader's own.
 	@Nullable
 	private SoundTexture.Samples own;
@@ -373,9 +375,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 				continue;
 			}
 			for (var binding : passes.get(i).bindings.sounds) {
-				var word = binding.input().source().word();
-				if (!sounds.containsKey(word)) {
-					sounds.put(word, new SoundTexture(device, formats));
+				var source = binding.input().source();
+				if (!sounds.containsKey(source)) {
+					heardSources.add(source);
+					sounds.put(source, new SoundTexture(device, formats,
+							source.form()));
 				}
 			}
 		}
@@ -981,7 +985,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	// Whether a pass reads the shader's own sound.
 	boolean readsOwnSound() {
-		return sounds.containsKey(HostDirective.SOUND);
+		for (var source : heardSources) {
+			if (HostDirective.SOUND.equals(source.word())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// GL thread. Whether what it draws may be made of the room.
@@ -2405,11 +2414,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	private void update(@NonNull String word,
 			@Nullable SoundTexture.Samples samples) {
-		var sound = sounds.get(word);
-		if (sound != null) {
-			var problem = sound.update(samples);
+		for (int i = 0; i < heardSources.size(); ++i) {
+			var source = heardSources.get(i);
+			var problem = word.equals(source.word())
+					? sounds.get(source).update(samples) : null;
 			if (problem != null) {
-				late.add(soundError(word, problem));
+				late.add(soundError(source, problem));
 			}
 		}
 	}
@@ -3388,10 +3398,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return taken;
 	}
 
-	// A problem with the samples of word, at the first input that reads
+	// A problem with the samples of source, at the first input that reads
 	// them in a pass that is drawn.
 	@NonNull
-	private ProjectDiagnostic soundError(@NonNull String word,
+	private ProjectDiagnostic soundError(@NonNull RenderPlan.Source source,
 			@NonNull Said problem) {
 		for (int i = 0; i < passes.size(); ++i) {
 			if (!schedule.draws(i)) {
@@ -3399,7 +3409,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			for (var binding : passes.get(i).bindings.sounds) {
 				var input = binding.input();
-				if (!word.equals(input.source().word())) {
+				if (!source.equals(input.source())) {
 					continue;
 				}
 				return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,

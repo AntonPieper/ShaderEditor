@@ -212,14 +212,17 @@ public class ShaderToyProjectTest {
 				"bufferA.frag: iChannel1 read the webcam, which the " +
 						"import does not attach the app's camera to. It " +
 						"reads black.",
-				"bufferA.frag: iChannel2 read the microphone. The " +
-						"import does not connect the app's own. It reads " +
-						"black.",
+				"bufferA.frag: iChannel2 read the microphone. It reads " +
+						"black until you connect yours at its line.",
 				"bufferB.frag: iChannel0 read music (/media/a/tune.mp3), " +
-						"which is not part of the shader. It reads black.",
+						"which is not part of the shader. It reads black " +
+						"until you connect the microphone or what the " +
+						"phone plays at its line.",
 				"bufferB.frag: iChannel1 read music " +
 						"(https://soundcloud.com/example/tune), which is not " +
-						"part of the shader. It reads black.",
+						"part of the shader. It reads black until you " +
+						"connect the microphone or what the phone plays " +
+						"at its line.",
 				"bufferB.frag: iChannel2 read a video " +
 						"(/media/a/clip.webm), which the app does not " +
 						"play. It reads black.",
@@ -307,7 +310,7 @@ public class ShaderToyProjectTest {
 		String b = converted.files().get("bufferB.frag");
 		assertTrue(b, b.contains("float iSampleRate;\n" +
 				"float iChannelTime[4];\n"));
-		assertTrue(b, b.contains("\tiSampleRate = 44100.0;\n" +
+		assertTrue(b, b.contains("\tiSampleRate = float(soundRate);\n" +
 				"\tiChannelTime = float[4](0.0, 0.0, 0.0, 0.0);\n"));
 		assertTrue(converted.files().get("bufferA.frag").contains(
 				"uniform vec4 date;\n"));

@@ -270,7 +270,7 @@ final class ValueLook {
 	void capture(@NonNull ActiveBuiltins builtins, @NonNull FrameInputs frame,
 			@NonNull Map<PlanBindings.Texture, GlTexture> textures,
 			@Nullable CameraSource.Binding camera,
-			@NonNull Map<String, SoundTexture> sounds,
+			@NonNull Map<RenderPlan.Source, SoundTexture> sounds,
 			@NonNull PlanPass.Outputs outputs,
 			@NonNull FullScreenQuad quad, int width, int height,
 			boolean fresh) {

@@ -27,6 +27,8 @@ public class FlowLayout extends ViewGroup {
 
 	private int edge;
 	private boolean fills;
+	private boolean ends;
+	private int[] used = new int[0];
 	private int[] lines = new int[0];
 	private int[] heights = new int[0];
 
@@ -47,6 +49,11 @@ public class FlowLayout extends ViewGroup {
 	/** Makes the children of a line wider, in equal shares, to its end. */
 	void setFills() {
 		fills = true;
+	}
+
+	/** Lets every line end at the end. */
+	public void setEnds() {
+		ends = true;
 	}
 
 	@Override
@@ -98,7 +105,7 @@ public class FlowLayout extends ViewGroup {
 			}
 		}
 		int widest = 0;
-		int[] used = new int[heights.length];
+		used = new int[heights.length];
 		for (int i = 0; i < count; ++i) {
 			View child = getChildAt(i);
 			if (child.getVisibility() == GONE) {
@@ -145,7 +152,7 @@ public class FlowLayout extends ViewGroup {
 	@Override
 	protected void onLayout(boolean changed, int l, int t, int r, int b) {
 		int line = 0;
-		int x = getPaddingLeft();
+		int x = start(0);
 		int y = getPaddingTop();
 		for (int i = 0; i < getChildCount(); ++i) {
 			View child = getChildAt(i);
@@ -155,7 +162,7 @@ public class FlowLayout extends ViewGroup {
 			if (lines[i] != line) {
 				y += heights[line];
 				line = lines[i];
-				x = getPaddingLeft();
+				x = start(line);
 			}
 			MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
 			int top = y + lp.topMargin + (heights[line] - lp.topMargin -
@@ -172,6 +179,12 @@ public class FlowLayout extends ViewGroup {
 					top + child.getMeasuredHeight());
 			x += child.getMeasuredWidth() + lp.rightMargin;
 		}
+	}
+
+	private int start(int line) {
+		return ends && line < used.length
+				? getWidth() - getPaddingRight() - used[line]
+				: getPaddingLeft();
 	}
 
 	@Override

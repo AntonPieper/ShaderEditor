@@ -307,7 +307,7 @@ public record HostDirectives(
 		private void samples(String word, SourceLocation at) {
 			inputs.add(new Input(at.file(), at.line(), word, TextureKind.FLAT,
 					null, word, null, null, null, null, null, null, null,
-					null));
+					null, null));
 		}
 
 		// Shader compilers read ASCII, and some crash on other characters,
@@ -574,7 +574,7 @@ public record HostDirectives(
 					sampler == TextureKind.FLAT ? HostDirective.Frame.PREVIOUS
 					: parsed.frame(), parsed.min(), parsed.mag(),
 					parsed.mipmap(), parsed.wrapS(), parsed.wrapT(),
-					parsed.output(), parsed.as()));
+					parsed.output(), parsed.as(), parsed.form()));
 			return true;
 		}
 

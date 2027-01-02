@@ -98,6 +98,22 @@ public class MessageRowTest {
 	}
 
 	@Test
+	public void manyFixesFillTheirLines() {
+		List<MessageRow.Placed> placed = MessageRow.place(List.of(
+				CodeView.Fix.of("Own"), CodeView.Fix.of("Picture"),
+				CodeView.Fix.of("Shader"), CodeView.Fix.of("Microphone"),
+				CodeView.Fix.of("Playback")), 28, FIXES);
+		// 5 + 2 + 9 + 2 + 8 in the first, 12 + 2 + 10 in the second.
+		assertEquals(List.of(0, 0, 0, 1, 1), List.of(placed.get(0).line(),
+				placed.get(1).line(), placed.get(2).line(),
+				placed.get(3).line(), placed.get(4).line()));
+		assertEquals(2, placed.get(0).start(), 0);
+		assertEquals(28, placed.get(2).end(), 0);
+		assertEquals(4, placed.get(3).start(), 0);
+		assertEquals(28, placed.get(4).end(), 0);
+	}
+
+	@Test
 	public void aLongUseCutsTheNameNotTheExtension() {
 		String label = "Use a_very_long_name.frag";
 		List<MessageRow.Placed> placed = MessageRow.place(List.of(

@@ -591,7 +591,7 @@ public record Preparation(
 							HostDirective.Mipmap.NEAREST);
 				}
 			} else if (input.word() != null) {
-				from = Source.word(input.word());
+				from = Source.word(input.word(), input.form());
 			} else if (input.source() != null) {
 				from = Source.image(input.source(), edge.exact());
 				// As the input's line was told.

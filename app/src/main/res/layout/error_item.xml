@@ -47,12 +47,11 @@
 
 	<!-- The fixes the error's row in the code offers, said as the row's
 	actions: TalkBack reads the row as one. -->
-	<LinearLayout
+	<de.markusfisch.android.shadereditor.widget.FlowLayout
 		android:id="@+id/error_fixes"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:layout_marginTop="4dp"
-		android:gravity="end"
 		android:importantForAccessibility="noHideDescendants"
 		android:visibility="gone">
 
@@ -61,6 +60,7 @@
 			style="@style/Widget.ShaderEditor.Button.TextButton"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
+			android:minWidth="48dp"
 			android:minHeight="48dp" />
 
 		<Button
@@ -68,6 +68,7 @@
 			style="@style/Widget.ShaderEditor.Button.TextButton"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
+			android:minWidth="48dp"
 			android:minHeight="48dp" />
 
 		<Button
@@ -75,6 +76,23 @@
 			style="@style/Widget.ShaderEditor.Button.TextButton"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
+			android:minWidth="48dp"
 			android:minHeight="48dp" />
-	</LinearLayout>
+
+		<Button
+			android:id="@+id/error_fix_3"
+			style="@style/Widget.ShaderEditor.Button.TextButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:minWidth="48dp"
+			android:minHeight="48dp" />
+
+		<Button
+			android:id="@+id/error_fix_4"
+			style="@style/Widget.ShaderEditor.Button.TextButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:minWidth="48dp"
+			android:minHeight="48dp" />
+	</de.markusfisch.android.shadereditor.widget.FlowLayout>
 </LinearLayout>

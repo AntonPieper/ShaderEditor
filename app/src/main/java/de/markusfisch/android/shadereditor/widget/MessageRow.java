@@ -101,15 +101,15 @@ final class MessageRow {
 			String ellipsis) {
 	}
 
-	// line is 0, or 1 when two fixes do not fit side by side; start and end are
-	// measured from where the code's text starts.
+	// line counts from 0, more than one where the fixes do not fit side by side;
+	// start and end are measured from where the code's text starts.
 	record Placed(String label, int index, int line, float start,
 			float end) {
 	}
 
 	// The buttons end at end, gap apart. Each label is the longest of its
-	// labels that lets all fit; when the shortest still do not, the second goes
-	// on a line under the first. A label that still does not fit alone has its
+	// labels that lets all fit; when the shortest still do not, they fill
+	// lines, as many on each as fit. A label that still does not fit alone has its
 	// name cut in the middle, if it has one; any other is never cut.
 	static List<Placed> place(List<CodeView.Fix> fixes, float end,
 			FixMetrics metrics) {
@@ -147,14 +147,27 @@ final class MessageRow {
 			}
 			return placed;
 		}
-		// One under the other, each by itself.
+		String[] labels = new String[count];
+		float[] widths = new float[count];
+		float room = end - 2 * metrics.padding();
 		for (int i = 0; i < count; ++i) {
 			CodeView.Fix fix = fixes.get(i);
-			String label = fit(fix, MessageRow.labelIndex(fix,
-							end - 2 * metrics.padding(), metrics.measure()),
-					end - 2 * metrics.padding(), metrics);
-			placed.add(new Placed(label, i, i, end - 2 * metrics.padding() -
-					metrics.measure().width(label), end));
+			labels[i] = fit(fix, labelIndex(fix, room, metrics.measure()),
+					room, metrics);
+			widths[i] = 2 * metrics.padding() +
+					metrics.measure().width(labels[i]);
+		}
+		for (int from = 0, line = 0, to; from < count; from = to, ++line) {
+			float used = widths[from];
+			for (to = from + 1; to < count &&
+					used + metrics.gap() + widths[to] <= end; ++to) {
+				used += metrics.gap() + widths[to];
+			}
+			float at = end - used;
+			for (int i = from; i < to; ++i) {
+				placed.add(new Placed(labels[i], i, line, at, at + widths[i]));
+				at += widths[i] + metrics.gap();
+			}
 		}
 		return placed;
 	}

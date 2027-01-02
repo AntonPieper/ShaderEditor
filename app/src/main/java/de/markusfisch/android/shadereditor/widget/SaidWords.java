@@ -111,6 +111,7 @@ public final class SaidWords {
 			case AS_VALUES -> R.string.said_as_values;
 			case AS_WORD -> R.string.said_as_word;
 			case AS_NEEDS_FILE -> R.string.said_as_needs_file;
+			case FORM_SAMPLES -> R.string.said_form_samples;
 			case PICTURE_AS_TEXT -> R.string.said_picture_as_text;
 			case PICTURE_AS_GLSL -> R.string.said_picture_as_glsl;
 			case OTHER_SHADING_LANGUAGE -> R.string.said_other_shading_language;

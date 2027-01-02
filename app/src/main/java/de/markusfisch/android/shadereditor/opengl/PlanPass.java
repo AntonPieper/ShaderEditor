@@ -602,7 +602,7 @@ final class PlanPass {
 	void bind(
 			@NonNull Map<PlanBindings.Texture, GlTexture> textures,
 			@Nullable CameraSource.Binding camera,
-			@NonNull Map<String, SoundTexture> sounds,
+			@NonNull Map<RenderPlan.Source, SoundTexture> sounds,
 			@NonNull Outputs outputs) {
 		device.bindEmptyTextures(bindings.samplers);
 		var images = bindings.images;
@@ -633,7 +633,7 @@ final class PlanPass {
 		var heard = bindings.sounds;
 		for (int i = 0; i < heard.size(); ++i) {
 			var binding = heard.get(i);
-			var sound = sounds.get(binding.input().source().word());
+			var sound = sounds.get(binding.input().source());
 			int unit = binding.sampler().unit();
 			if (sound == null) {
 				continue;

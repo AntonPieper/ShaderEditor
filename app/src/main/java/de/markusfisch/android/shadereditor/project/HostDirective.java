@@ -130,6 +130,10 @@ public record HostDirective(
 			return bits > 8 && !whole;
 		}
 	}
+	// How samples are laid out: SHADERTOY as its sound channels are, 512x2,
+	// how loud each tone is in row 0 and the wave in row 1.
+	public enum Form {SHADERTOY}
+
 	// One picture, one of whole numbers, the six faces of a cube, or one
 	// the platform owns, such as a camera frame.
 	public enum TextureKind {FLAT, WHOLE, CUBE, EXTERNAL}
@@ -141,7 +145,8 @@ public record HostDirective(
 	 * in quotes is a file): one of WORDS. filter= sets min and mag, a single
 	 * wrap= value both axes. output is the name of the out variable of a
 	 * pass that it reads. line is 0 for one that no line says: a uniform
-	 * backbuffer reads the pass itself, previous, at location 0.
+	 * backbuffer reads the pass itself, previous, at location 0. form says
+	 * how samples are laid out; null is one row of them.
 	 */
 	public record Input(
 			ProjectPath file,
@@ -157,13 +162,14 @@ public record HostDirective(
 			Wrap wrapS,
 			Wrap wrapT,
 			String output,
-			As as) {
+			As as,
+			Form form) {
 		public Input(ProjectPath file, int line, String uniform,
 				TextureKind texture, ProjectPath source, Frame frame,
 				Filter min, Filter mag, Mipmap mipmap, Wrap wrapS,
 				Wrap wrapT) {
 			this(file, line, uniform, texture, source, null, frame, min,
-					mag, mipmap, wrapS, wrapT, null, null);
+					mag, mipmap, wrapS, wrapT, null, null, null);
 		}
 
 		/** What a uniform backbuffer in file reads without a line. */
@@ -177,7 +183,7 @@ public record HostDirective(
 		Input ofText() {
 			return as == As.TEXT && SELF.equals(word)
 					? new Input(file, line, uniform, texture, file, null, frame,
-					min, mag, mipmap, wrapS, wrapT, output, as)
+					min, mag, mipmap, wrapS, wrapT, output, as, form)
 					: this;
 		}
 
@@ -193,7 +199,7 @@ public record HostDirective(
 		 */
 		public boolean byName() {
 			return uniform != null && uniform.equals(word) && min == null &&
-					mag == null && wrapS == null;
+					mag == null && wrapS == null && form == null;
 		}
 
 		/** Whether it reads the pass it is in. */
@@ -319,7 +325,7 @@ public record HostDirective(
 	// The option keys of each command; HostCompletion offers them.
 	static final List<String> INPUT_KEYS = List.of(
 			"frame", "filter", "min", "mag", "mipmap", "wrap", "output",
-			"as");
+			"as", "form");
 	static final List<String> PASS_KEYS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
 			WHERE_KEY, "world", WINDOW_KEY, "orientation");
@@ -597,10 +603,15 @@ public record HostDirective(
 			} else if (said != null && source == null && word == null) {
 				error(Said.Kind.AS_NEEDS_FILE);
 			}
+			Form form = choice(options, "form", Form.values());
+			if (form != null && (word == null ||
+					!ListWords.SAMPLES.contains(word))) {
+				error(Said.Kind.FORM_SAMPLES);
+			}
 			input = new Input(at.file(), at.line(), null, null, source, word,
 					frame, min, mag, mipmap,
 					wrap != null ? wrap[0] : null,
-					wrap != null ? wrap[1] : null, output, as);
+					wrap != null ? wrap[1] : null, output, as, form);
 		}
 
 		// The touches or a sensor, which no file or texture stands for.
