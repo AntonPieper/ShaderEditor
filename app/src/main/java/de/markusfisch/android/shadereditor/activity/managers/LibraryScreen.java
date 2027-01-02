@@ -1676,8 +1676,15 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 
 			@Override
-			public boolean canControl(boolean colour) {
-				return toControl(colour) != null;
+			public void canControl(boolean colour,
+					@NonNull Consumer<Boolean> then) {
+				TuningSession.Tuned tuned =
+						tuning != null ? tuning.tuned() : null;
+				if (tuned != null) {
+					files.toControl(tuned.place().start, colour,
+							tuned.startValue(), null,
+							made -> then.accept(made != null));
+				}
 			}
 
 			@Override
@@ -1705,13 +1712,6 @@ public final class LibraryScreen implements ShaderScreen {
 			@NonNull BigDecimal start, @Nullable double[] value) {
 	}
 
-	@Nullable
-	private ToControl toControl(boolean colour) {
-		TuningSession.Tuned tuned = tuning != null ? tuning.tuned() : null;
-		return tuned == null ? null : files.toControl(tuned.place().start,
-				colour, tuned.startValue(), null);
-	}
-
 	// The slider goes on in Adjust, where the picture follows at once: GLSL
 	// takes a constant's number only in a build.
 	private void controlFromTune(boolean colour) {
@@ -1733,18 +1733,24 @@ public final class LibraryScreen implements ShaderScreen {
 			@NonNull BigDecimal start, @Nullable String name, boolean code,
 			@Nullable double[] value) {
 		ProjectFile file = files.file();
-		ToControl change = file == null ? null
-				: files.toControl(offset, colour, start, name);
-		if (change == null) {
+		if (file == null) {
 			showCodeAgain(code);
 			return;
 		}
 		Document document = file.getProject().document(file.getPath());
-		var key = new Control.Key(file.getPath(), change.constant());
-		// Also for one that is a control already: it may be typed just now.
-		files.makeControl(change, () -> showMade(new MadeControl(key,
-				!change.edits().isEmpty(), code, document.state(), offset,
-				colour, start, value)));
+		Text text = document.text();
+		files.toControl(offset, colour, start, name, change -> {
+			// Its places are those of the text it was made for.
+			if (change == null || document.text() != text) {
+				showCodeAgain(code);
+				return;
+			}
+			var key = new Control.Key(file.getPath(), change.constant());
+			// Also for one that is a control already: it may be typed just now.
+			files.makeControl(change, () -> showMade(new MadeControl(key,
+					!change.edits().isEmpty(), code, document.state(), offset,
+					colour, start, value)));
+		});
 	}
 
 	// Its slider, where what runs has it, else the text: with what is wrong,

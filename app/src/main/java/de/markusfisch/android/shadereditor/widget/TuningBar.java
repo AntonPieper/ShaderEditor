@@ -29,6 +29,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
+import androidx.core.util.Consumer;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -77,8 +78,8 @@ public class TuningBar extends LinearLayout {
 		/** Another number is tuned: bring its line into view. */
 		void retargeted(@NonNull TuningSession.Tuned tuned);
 
-		/** Whether the number, or the colour it is in, can be a control. */
-		boolean canControl(boolean colour);
+		/** Tell then whether the number, or its colour, can be a control. */
+		void canControl(boolean colour, @NonNull Consumer<Boolean> then);
 
 		/** End tuning and show its slider in Adjust, made where none is. */
 		void control(boolean colour);
@@ -212,6 +213,8 @@ public class TuningBar extends LinearLayout {
 	private MaterialButton colourView;
 	// Makes the number a control: beside what it makes one.
 	private MaterialButton controlView;
+	// Only the last answer counts; until it comes the button stays.
+	private int controlAsked;
 	private LinearLayout coloursView;
 	private final java.util.List<SpokenSlider> sliders =
 			new java.util.ArrayList<>();
@@ -936,7 +939,11 @@ public class TuningBar extends LinearLayout {
 				place.addView(controlView);
 			}
 		}
-		controlView.setEnabled(host != null && host.canControl(colourMode));
+		int asked = ++controlAsked;
+		if (host != null) {
+			host.canControl(colourMode, can -> controlView.setEnabled(
+					asked == controlAsked ? can : controlView.isEnabled()));
+		}
 	}
 
 	// Shows or hides what tunes a number: −, the value, + and the ruler.

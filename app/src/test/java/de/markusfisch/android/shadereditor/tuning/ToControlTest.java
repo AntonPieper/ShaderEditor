@@ -9,7 +9,6 @@ import org.junit.Test;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -203,7 +202,8 @@ public class ToControlTest {
 		assertEquals("GLOW_3", of(text, null).constant());
 		int at = text.indexOf('‸');
 		assertEquals("GLOW_4", ToControl.of(text.replace("‸", ""), at, false,
-				BigDecimal.ONE, null, Set.of("GLOW_3")).constant());
+				BigDecimal.ONE, null, "",
+				"float GLOW_3;").constant());
 	}
 
 	@Test
@@ -250,9 +250,96 @@ public class ToControlTest {
 		Document document = new Document(
 				Text.of(text.replace("\n", "\r\n")));
 		ToControl.of(document.text().toString(), text.indexOf("0.3"), false,
-				BigDecimal.ONE, null, Set.of()).apply(document);
+				BigDecimal.ONE, null, "", "").apply(document);
 		assertEquals(-1, document.text().toString().indexOf('\r'));
 		control(document.text().toString());
+	}
+
+	// Another value of it would not compile, or the host reads its text.
+	@Test
+	public void aNameSomethingReadsAsTextIsNone() {
+		for (String text : new String[]{
+				"#define FTIME_PERIOD ‸4.0\n",
+				"#define N ‸3\n#define M (N + 1)\n#if M > 2\n#endif\n",
+				"#define N ‸3\n#define M N\nfloat a[M];",
+				"#define N ‸44\n#line N\n",
+				"#define K ‸0.5\n#undef K\n#define K 0.6\nfloat f = K;",
+				"#define N ‸3\n#if 0\nfloat a[N];\n#endif\n",
+				"float a[2];\n#if 0\nfloat b[‸3];\n#endif\n",
+				"float f = 0.\\\n‸25;", "float f = 0.‸2\\\n5;"}) {
+			assertNull(text, of(text, null));
+		}
+		assertNull(of("#version 300 es\n" + HEAD + "uniform sampler2D s;\n" +
+				"vec4 f() {\n\treturn textureOffset(s, vec2(0.0), " +
+				"ivec2(‸1, 0));\n}\n", null));
+		// In the body of a case, and in an arm that is off, it is a number.
+		assertNotNull(of("#version 300 es\n" + HEAD + "float f(int a) {\n" +
+				"\tswitch (a) { case 1: return ‸0.5; }\n\treturn 0.0;\n}\n",
+				null));
+		assertNotNull(of(HEAD + "#if 0\nfloat f = ‸0.5;\n#endif\n" + MAIN,
+				null));
+	}
+
+	@Test
+	public void aDefineAnotherFileReadsAsTextIsNone() {
+		String text = "#define GLOW 0.5\n";
+		for (String other : new String[]{"#ifndef GLOW\n#endif\n",
+				"float a[int(GLOW)];"}) {
+			assertNull(other, in("noise.glsl", text, "0.5", null, other));
+		}
+		assertNotNull(in("noise.glsl", text, "0.5", null,
+				"#define G GLOW\nfloat g = GLOW;"));
+	}
+
+	@Test
+	public void aDefineKeepsWhatIsNoNumber() {
+		// Its parenthesis is closed where it is used.
+		check(HEAD + "#define OPEN (‸0.5\nfloat f = OPEN);\n" + MAIN, HEAD +
+				"#define OPEN (VALUE\n\n#pragma se control min=0 max=1\n" +
+				"const float VALUE = 0.5;\n\nfloat f = OPEN);\n" + MAIN);
+		checkColour(HEAD + "#define SKY vec3(0.1, ‸0.2, 1)\n" +
+				"vec3 a = SKY;\n" + MAIN, HEAD + "#pragma se control\n" +
+				"const vec3 SKY = vec3(0.1, 0.2, 1);\nvec3 a = SKY;\n" +
+				MAIN);
+	}
+
+	// Each means its own, as before.
+	@Test
+	public void aConstantALocalHidesIsOne() {
+		check(HEAD + "const float K = ‸0.5;\nfloat f() {\n" +
+				"\tfloat K = 0.1;\n\treturn K;\n}\n" + MAIN, HEAD +
+				"#pragma se control min=0 max=1\nconst float K = 0.5;\n" +
+				"float f() {\n\tfloat K = 0.1;\n\treturn K;\n}\n" + MAIN);
+	}
+
+	// A shader that does not run now may have the short name already.
+	@Test
+	public void aConstantOfAnIncludeBeginsWithItsFile() {
+		String text = "float glow() {\n\treturn 0.3;\n}\n";
+		ToControl made = in("noise.glsl", text, "0.3", null, "");
+		assertEquals("NOISE_GLOW", made.constant());
+		assertEquals("#pragma se control \"Glow\" min=0 max=1\n" +
+				"const float NOISE_GLOW = 0.3;\n\nfloat glow() {\n" +
+				"\treturn NOISE_GLOW;\n}\n", applied(made, text));
+		assertEquals("NOISE_2", in("noise.glsl", text, "0.3", "Noise",
+				"float NOISE;").constant());
+	}
+
+	@Test
+	public void aLongNameIsCutBetweenCharacters() {
+		String text = HEAD + "float glow = ‸0.3;\n" + MAIN;
+		assertEquals("a".repeat(39), control(apply(text, null,
+				"a".repeat(39) + "😀")).name());
+		assertEquals("A".repeat(32), control(apply(text, null,
+				"a".repeat(33))).constant());
+	}
+
+	// As in a generated text: two on a line, and tabs.
+	@Test
+	public void onlyTheNumberAtThePlaceChanges() {
+		check(HEAD + "vec2\ta\t= vec2(0.5)*0.5+\t‸0.5;\n" + MAIN, HEAD +
+				"#pragma se control min=0 max=1\nconst float A = 0.5;\n\n" +
+				"vec2\ta\t= vec2(0.5)*0.5+\tA;\n" + MAIN);
 	}
 
 	private static void range(String number, String range, String written) {
@@ -280,7 +367,13 @@ public class ToControlTest {
 
 	private static ToControl colour(String text) {
 		return ToControl.of(text.replace("‸", ""), text.indexOf('‸'), true,
-				BigDecimal.ZERO, null, Set.of());
+				BigDecimal.ZERO, null, "", "");
+	}
+
+	private static ToControl in(String file, String text, String number,
+			String name, String others) {
+		return ToControl.of(text, text.indexOf(number), false,
+				new BigDecimal(number), name, file, others);
 	}
 
 	private static ToControl of(String text, String name) {
@@ -294,7 +387,8 @@ public class ToControlTest {
 		int in = plain.charAt(at) == '-' ? at + 1 : at;
 		TunedPlace place = TunedPlace.at(plain, in);
 		return ToControl.of(plain, in, false, start != null ? start
-				: place != null ? place.value : BigDecimal.ZERO, name, Set.of());
+				: place != null ? place.value : BigDecimal.ZERO, name, "",
+				"");
 	}
 
 	private static String apply(String text, BigDecimal start, String name) {

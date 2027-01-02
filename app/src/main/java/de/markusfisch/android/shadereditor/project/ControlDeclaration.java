@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  * with nothing else on it, so a value can take the place of the author's
  * without moving a line.
  */
-final class ControlDeclaration {
+public final class ControlDeclaration {
 	private static final Pattern CONSTANT = Pattern.compile(
 			"^\\s*(const)\\s+(?:(?:lowp|mediump|highp)\\s+)?" +
 					"(float|int|vec3)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*" +
@@ -32,8 +32,16 @@ final class ControlDeclaration {
 	private ControlDeclaration() {
 	}
 
+	/**
+	 * Matches a line of code that is a constant a control can be: group 2
+	 * is its type, 3 its name, 4 its value.
+	 */
+	public static Matcher constant(String line) {
+		return CONSTANT.matcher(line);
+	}
+
 	static boolean declares(String line, String constant) {
-		Matcher m = CONSTANT.matcher(line);
+		Matcher m = constant(line);
 		return m.matches() && m.group(3).equals(constant);
 	}
 

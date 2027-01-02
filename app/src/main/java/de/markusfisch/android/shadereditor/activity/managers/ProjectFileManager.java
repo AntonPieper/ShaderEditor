@@ -19,10 +19,8 @@ import com.google.android.material.snackbar.Snackbar;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -1433,34 +1431,44 @@ public final class ProjectFileManager {
 	}
 
 	/**
-	 * What makes the number at offset of the file shown a control, or null
-	 * where it can be none; see {@link ToControl#of}.
+	 * Tell then what makes the number at offset of the file shown a control,
+	 * or null where it can be none or another file is shown by then; see
+	 * {@link ToControl#of}. Reads the files on the worker.
 	 */
-	@Nullable
-	public ToControl toControl(int offset, boolean colour,
-			@NonNull BigDecimal start, @Nullable String name) {
+	public void toControl(int offset, boolean colour,
+			@NonNull BigDecimal start, @Nullable String name,
+			@NonNull Consumer<ToControl> then) {
 		ProjectFile shown = file;
 		Document document = shown != null
 				? shown.getProject().document(shown.getPath())
 				: null;
 		if (document == null) {
-			return null;
+			then.accept(null);
+			return;
 		}
-		// A constant of an include would be this one a second time.
-		Set<String> taken = new HashSet<>();
-		if (ran != null && ran.author() != null) {
-			for (var entry : ran.author().files().entrySet()) {
-				if (!entry.getKey().equals(shown.getPath()) &&
-						ShaderLanguage.of(entry.getKey().getFileName()) !=
-								null) {
-					taken.addAll(Arrays.asList(
-							new String(entry.getValue().bytes(),
-									StandardCharsets.UTF_8).split("\\W+")));
+		Text text = document.text();
+		Preparation author = ran != null ? ran.author() : null;
+		tuning.execute(() -> {
+			var others = new StringBuilder();
+			if (author != null) {
+				for (var entry : author.files().entrySet()) {
+					if (!entry.getKey().equals(shown.getPath()) &&
+							ShaderLanguage.of(entry.getKey().getFileName()) !=
+									null) {
+						others.append(new String(entry.getValue().bytes(),
+								StandardCharsets.UTF_8)).append('\n');
+					}
 				}
 			}
-		}
-		return ToControl.of(document.text().toString(), offset, colour, start,
-				name, taken);
+			ToControl made = ToControl.of(text.toString(), offset, colour,
+					start, name, shown.getPath().getFileName(),
+					others.toString());
+			ContextCompat.getMainExecutor(activity).execute(() -> {
+				if (!tuning.isShutdown()) {
+					then.accept(file == shown ? made : null);
+				}
+			});
+		});
 	}
 
 	/**

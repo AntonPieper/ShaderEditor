@@ -8,25 +8,35 @@ import java.math.MathContext;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
+import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.Control;
+import de.markusfisch.android.shadereditor.project.ControlDeclaration;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
+import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
+import de.markusfisch.android.shadereditor.syntax.Knowledge;
+import de.markusfisch.android.shadereditor.tree.Nodes;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
  * Makes the number that is tuned, or the colour it is in, a control (SPEC
  * 3.3): a constant that is this number alone gets the {@code #pragma se
  * control} line above it; a {@code #define} that is becomes such a constant;
  * for any other number a new constant stands after the controls before it,
- * else after the head of the file, and its name where the number was.
+ * else after the head of the file, and its name where the number was. What
+ * the text means is the syntax tree's to say, and it reads the changed text
+ * before anybody sees it: only one in which the name is this constant
+ * wherever it stands is offered.
+ * <p>
+ * Long, and left whole: where the constant goes, its name, its range and
+ * its value are all decided of one place in one tree.
  *
  * @param constant the control's constant
  * @param edits    what changes in the text, from its end to its start; none
@@ -36,26 +46,20 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 	record Edit(int from, int to, @NonNull String text) {
 	}
 
-	private static final Pattern CONSTANT = Pattern.compile(
-			"([ \\t]*)const\\s+(?:(?:lowp|mediump|highp)\\s+)?" +
-					"(float|int|vec3)\\s+(\\w+)\\s*=\\s*([^;]*?)\\s*;\\s*");
 	private static final Pattern DEFINE = Pattern.compile(
-			"[ \\t]*(#\\s*define\\s+(\\w+)\\s+\\(?\\s*(\\S+?)(?:\\s*\\))?)\\s*");
+			"[ \t]*(#\\s*define\\s+(\\w+)\\s+(.*?))\\s*");
 	private static final Pattern PRAGMA = Pattern.compile(
 			"\\s*#\\s*pragma\\s+se\\s+control\\b.*");
 	// What a file begins with: a constant before it may lack a precision.
 	private static final Pattern HEAD = Pattern.compile(
-			"\\s*(?:precision|uniform|in|out|varying|attribute|layout|flat|" +
-					"smooth|centroid|invariant|buffer|shared)\\b.*");
-	private static final Pattern ASSIGNED = Pattern.compile(
-			"\\s*(?:(?:const|lowp|mediump|highp)\\s+)*(?:[A-Za-z]\\w*\\s+)?" +
-					"([A-Za-z_]\\w*)(?:\\s*\\[[^\\]]*])?(?:\\s*\\.\\s*\\w+)?" +
-					"\\s*[-+*/%&|^]?=(?!=).*", Pattern.DOTALL);
-	private static final Pattern FUNCTION = Pattern.compile(
-			"^[ \\t]*(?:(?:lowp|mediump|highp)\\s+)?[A-Za-z]\\w*\\s+" +
-					"([A-Za-z_]\\w*)\\s*\\(([^;{}()]*)\\)\\s*\\{",
-			Pattern.MULTILINE);
+			"(?:uniform|in|out|varying|attribute|layout|flat|smooth|" +
+					"centroid|invariant|buffer|shared)\\b");
 	private static final Pattern WORD = Pattern.compile("[A-Za-z_]\\w*");
+	// A word or a number that goes on in the next line.
+	private static final Pattern SPLIT = Pattern.compile("\\\\\n\\w");
+	// Before the number, the name of what it is set against.
+	private static final Pattern BESIDE = Pattern.compile(
+			"([A-Za-z_]\\w+)(?:\\.\\w+)?\\s*[-+*/<>]=?\\s*$");
 	private static final BigDecimal TWO = BigDecimal.valueOf(2);
 	private static final BigDecimal MOST = new BigDecimal("3.4e38");
 	private static final BigDecimal MOST_INT = BigDecimal.valueOf(
@@ -65,22 +69,25 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 	/**
 	 * What makes the number at offset a control, or null where it can be
 	 * none: an array's size or index, the step of a for, a case, a
-	 * layout, a uint, a colour's part outside 0 to 1.
+	 * layout, a uint, a colour's part outside 0 to 1, what a directive
+	 * reads. Reads all of the text: not on the main thread.
 	 *
 	 * @param colour the whole vec3, or the first three of a vec4
 	 * @param start  what the number was before it was tuned: in the range
 	 * @param name   typed for it, or null for one from the code around it
-	 * @param taken  words of the other files of the shader
+	 * @param file   the file's name: a constant of an include begins with
+	 *               it, as shaders that do not run now read it too
+	 * @param others the texts of the other files of the shader, as one
 	 */
 	@Nullable
 	public static ToControl of(@NonNull String text, int offset,
 			boolean colour, @NonNull BigDecimal start, @Nullable String name,
-			@NonNull Set<String> taken) {
+			@NonNull String file, @NonNull String others) {
 		TunedPlace place = TunedPlace.at(text, offset);
 		if (place == null || place.type == Tuning.Type.UINT) {
 			return null;
 		}
-		return new Maker(text, place, start, name, taken).make(colour);
+		return new Maker(text, place, start, name, file, others).make(colour);
 	}
 
 	/** Change document, as one step of Undo. */
@@ -102,11 +109,17 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 		private final String[] lines;
 		private final int[] starts;
 		private final PreprocessorScan scan;
+		private final ShaderTree tree;
+		private final List<ShaderTree.Node> around;
+		// What is declared outside of functions, in order.
+		private final List<Knowledge.Symbol> symbols;
 		private final TunedPlace place;
 		private final BigDecimal start;
+		// What Adjust calls it, or null for what its constant says.
 		@Nullable
-		private final String typed;
-		private final Set<String> taken;
+		private String label;
+		private final String file;
+		private final String others;
 		// The number's or the colour's place, and its value as written.
 		private int from;
 		private int to;
@@ -114,13 +127,14 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 		private String type;
 
 		Maker(String text, TunedPlace place, BigDecimal start,
-				@Nullable String typed, Set<String> taken) {
+				@Nullable String typed, String file, String others) {
 			this.text = text;
 			this.place = place;
 			this.start = start;
-			this.typed = typed == null ? null : typed.replace('"', '\'')
+			label = typed == null ? null : typed.replace('"', '\'')
 					.replaceAll("\\s+", " ").trim();
-			this.taken = taken;
+			this.file = file;
+			this.others = others;
 			code = PreprocessorScan.code(text);
 			lines = text.split("\n", -1);
 			starts = new int[lines.length];
@@ -128,39 +142,64 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 				starts[i] = starts[i - 1] + lines[i - 1].length() + 1;
 			}
 			scan = PreprocessorScan.scan(Arrays.asList(lines), null);
+			ShaderTree read = ShaderTree.read(text);
+			// An include is in the version of who reads it: 3.00 has the
+			// words of both.
+			tree = read.definesMain() ? read : ShaderTree.readIn(text, 300);
+			symbols = GlslKnowledge.outline(tree, text, new int[0]);
+			around = tree.around(place.start);
 		}
 
 		@Nullable
 		ToControl make(boolean colour) {
-			if (!(colour ? readColour() : readNumber()) || isFixed()) {
+			if (tree.large() || !(colour ? readColour() : readNumber()) ||
+					SPLIT.matcher(code.substring(Math.max(0, from - 2),
+							Math.min(code.length(), to + 3))).find()) {
 				return null;
 			}
 			int line = lineOf(from);
-			Matcher constant = CONSTANT.matcher(code(line));
-			boolean alone = constant.matches();
+			Matcher constant = ControlDeclaration.constant(code(line));
+			boolean alone = constant.matches() && depthAt(line) == 0 &&
+					whole(starts[line] + constant.start(3)).kind() ==
+							Nodes.DECLARATION;
 			if (alone && isMarked(line)) {
 				return new ToControl(constant.group(3), List.of());
 			}
-			if (alone && isTop(line) && constant.group(2).equals(type) &&
+			ToControl made;
+			Matcher define = DEFINE.matcher(code(line));
+			if (alone && constant.group(2).equals(type) &&
 					starts[line] + constant.start(4) == from &&
 					starts[line] + constant.end(4) == to) {
 				String name = constant.group(3);
-				return isSize(name) ? null : new ToControl(name, List.of(
-						new Edit(from, to, value),
-						new Edit(starts[line], starts[line],
-								constant.group(1) + pragma(name) + "\n")));
-			}
-			Matcher define = DEFINE.matcher(code(line));
-			if (define.matches() && starts[line] + define.start(3) == from &&
-					starts[line] + define.end(3) == to) {
+				return tree.isCounted(name) ? null : new ToControl(name, List.of(
+						new Edit(from, to, value), new Edit(starts[line],
+						starts[line], code(line).substring(0,
+						constant.start(1)) + pragma(name) + "\n")));
+			} else if (define.matches() && define.group(3).replaceAll(
+					"^\\(\\s*(.*?)\\s*\\)$", "$1").equals(
+					code.substring(from, to))) {
 				String name = define.group(2);
-				return canBeConstant(name, line) ? new ToControl(name,
-						List.of(new Edit(starts[line] + define.start(1),
-								starts[line] + define.end(1),
-								pragma(name) + "\n" + declaration(name))))
-						: null;
+				if (depthAt(line) != 0 || isRead(name) || precision(
+						lines.length) > line) {
+					return null;
+				}
+				made = new ToControl(name, List.of(new Edit(
+						starts[line] + define.start(1),
+						starts[line] + define.end(1),
+						pragma(name) + "\n" + declaration(name))));
+			} else {
+				made = added(line);
 			}
-			return added(line);
+			return made != null && made.isSound(text, tree) ? made : null;
+		}
+
+		// Whether the host, or a directive or an array's size of another
+		// file, reads a macro as text.
+		private boolean isRead(String name) {
+			return Tuning.HOST_MACROS.contains(name) || Pattern.compile(
+					"(?m)^[ \t]*#[ \t]*(?!define).*\\b" + name +
+							"\\b|\\[[^\\]\n]*\\b" + name + "\\b")
+					.matcher(others).find();
 		}
 
 		// A new constant, and its name where the number was.
@@ -174,13 +213,11 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 			if (at < 0) {
 				return null;
 			}
-			String name = free(typed != null ? snake(typed) : proposed());
+			String name = free(label != null ? snake(label) : proposed());
 			String above = first && at > 0 && !lines[at - 1].trim().isEmpty()
 					? "\n" : "";
 			String below = first && !lines[at].trim().isEmpty() ? "\n" : "";
-			boolean joins = from > 0 && Character.isLetterOrDigit(
-					text.charAt(from - 1));
-			var used = new Edit(from, to, (joins ? " " : "") + name);
+			var used = new Edit(from, to, (place.joined() ? " " : "") + name);
 			var declared = new Edit(starts[at], starts[at], above +
 					pragma(name) + "\n" + declaration(name) + "\n" + below);
 			// A macro may stand above the constant it brings.
@@ -226,104 +263,60 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 			return true;
 		}
 
-		// Where GLSL takes only a number, or another would never end.
-		private boolean isFixed() {
-			int semicolons = 0;
-			int depth = 0;
-			for (int i = from - 1; i >= 0; --i) {
-				char c = code.charAt(i);
-				if (c == ')' || c == ']') {
-					++depth;
-				} else if ((c == '(' || c == '[') && depth > 0) {
-					--depth;
-				} else if (c == '[') {
-					return true;
-				} else if (c == '(') {
-					String before = wordBefore(i);
-					if (before.equals("layout") ||
-							before.equals("for") && semicolons > 1) {
-						return true;
-					}
-				} else if (c == '{' || c == '}' || c == '#') {
-					break;
-				} else if (c == ';') {
-					++semicolons;
-				}
-			}
-			return wordBefore(from).equals("case");
-		}
-
-		// Whether the constant is the size of an array: a smaller one
-		// would leave its indices behind.
-		private boolean isSize(String name) {
-			return Pattern.compile("\\b(?!return\\b)[A-Za-z]\\w*\\s+\\w+\\s*" +
-					"\\[[^\\]]*\\b" + name + "\\b|\\b(?:float|u?int|bool|" +
-					"[iub]?vec[234]|mat[234])\\s*\\[[^\\]]*\\b" + name +
-					"\\b").matcher(code).find();
-		}
-
-		// Not one a directive asks for, nor above the precision it needs.
-		private boolean canBeConstant(String name, int line) {
-			if (depthAt(line) != 0 || isSize(name)) {
-				return false;
-			}
-			for (PreprocessorScan.Directive other : scan.directives()) {
-				if (other.line() != line + 1 && Pattern.compile("\\b" + name +
-						"\\b").matcher(other.argument()).find() &&
-						(other.kind() != PreprocessorScan.Kind.OTHER ||
-								other.name().equals("undef"))) {
-					return false;
-				}
-			}
-			for (int i = line + 1; i < lines.length; ++i) {
-				if (code(i).trim().startsWith("precision ")) {
-					return false;
-				}
-			}
-			return true;
-		}
-
 		// The line after the last control above line, or -1.
 		private int behindControls(int line) {
-			for (int i = line; i-- > 0; ) {
-				if (CONSTANT.matcher(code(i)).matches() && isTop(i) &&
-						isMarked(i)) {
-					return i + 1;
+			while (line-- > 0) {
+				if (ControlDeclaration.constant(code(line)).matches() &&
+						depthAt(line) == 0 && isMarked(line)) {
+					return line + 1;
 				}
 			}
 			return -1;
 		}
 
-		// The line of the first statement that is none of the head, above
+		// The line of the first declaration that is none of the head, above
 		// its comments and its #if; -1 where the number is in the head.
 		private int behindHead(int line) {
 			boolean macro = code(line).trim().startsWith("#");
-			boolean inside = false;
-			int depth = 0;
-			int condition = -1;
-			for (int i = 0; i < lines.length && (macro || i <= line); ++i) {
-				String now = code(i);
-				if (depthAt(i) == 0) {
-					condition = now.trim().startsWith("#") ? i : -1;
-				}
-				if (now.trim().isEmpty() || now.trim().startsWith("#")) {
+			int head = precision(macro ? lines.length : line);
+			for (Knowledge.Symbol symbol : symbols) {
+				int from = whole(symbol.start()).start();
+				int at = lineOf(from);
+				if (symbol.kind() == Knowledge.Kind.MACRO || at < head ||
+						HEAD.matcher(code).region(from, code.length())
+								.lookingAt()) {
 					continue;
 				}
-				if (!inside && !HEAD.matcher(now).matches()) {
-					int at = condition < 0 ? i : condition;
-					while (at > 0 && (scan.openComments().get(at - 1) ||
-							!lines[at - 1].trim().isEmpty() &&
-									code(at - 1).matches(
-											"\\s*(#\\s*pragma\\s+se\\b.*)?"))) {
-						--at;
-					}
-					return at;
+				// In an arm only the driver decides the tree tells none.
+				at = macro ? at : Math.min(at, line);
+				while (at > 0 && depthAt(at) > 0) {
+					--at;
 				}
-				depth += braces(now);
-				String end = now.trim();
-				inside = depth > 0 || !end.endsWith(";") && !end.endsWith("}");
+				while (at > 0 && (scan.openComments().get(at - 1) ||
+						!lines[at - 1].trim().isEmpty() && code(at - 1).matches(
+								"\\s*(#\\s*pragma\\s+se\\b.*)?"))) {
+					--at;
+				}
+				return at;
 			}
 			return -1;
+		}
+
+		// The last line before end that gives a precision to what follows,
+		// outside of functions, or -1.
+		private int precision(int end) {
+			while (end-- > 0 && !(code(end).trim().startsWith("precision ") &&
+					whole(starts[end] + code(end).indexOf('p')).kind() ==
+							Nodes.PRECISION)) {
+			}
+			return end;
+		}
+
+		// The declaration or function what stands at offset is in.
+		private ShaderTree.Node whole(int offset) {
+			List<ShaderTree.Node> nodes = tree.around(offset);
+			return nodes.isEmpty() ? new ShaderTree.Node((byte) 0, offset,
+					offset) : nodes.get(nodes.size() - 1);
 		}
 
 		// Whether a control line applies to the declaration on line.
@@ -336,29 +329,9 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 			return false;
 		}
 
-		// Whether line is in no #if and no function.
-		private boolean isTop(int line) {
-			int depth = 0;
-			for (int i = 0; i < line; ++i) {
-				if (!code(i).trim().startsWith("#")) {
-					depth += braces(code(i));
-				}
-			}
-			return depth == 0 && depthAt(line) == 0;
-		}
-
-		// An include's guard is no condition.
+		// How many #if it is in but an include's guard.
 		private int depthAt(int line) {
 			return scan.depthAt(line + 1) - (scan.isGuarded() ? 1 : 0);
-		}
-
-		private static int braces(String code) {
-			int depth = 0;
-			for (int i = 0; i < code.length(); ++i) {
-				depth += code.charAt(i) == '{' ? 1
-						: code.charAt(i) == '}' ? -1 : 0;
-			}
-			return depth;
 		}
 
 		private String code(int line) {
@@ -371,31 +344,18 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 			return line < 0 ? -line - 2 : line;
 		}
 
-		private String wordBefore(int at) {
-			while (at > 0 && Character.isWhitespace(code.charAt(at - 1))) {
-				--at;
-			}
-			int end = at;
-			while (at > 0 && isWord(code.charAt(at - 1))) {
-				--at;
-			}
-			return code.substring(at, end);
-		}
-
-		private static boolean isWord(char c) {
-			return c == '_' || c < 128 && Character.isLetterOrDigit(c);
-		}
-
 		private String declaration(String name) {
 			return "const " + type + " " + name + " = " + value + ";";
 		}
 
 		private String pragma(String constant) {
 			String line = "#pragma se control";
-			if (typed != null && !typed.isEmpty() &&
-					!typed.equals(Control.nameOf(constant))) {
-				line += " \"" + typed.substring(0, Math.min(typed.length(),
-						Control.MAX_NAME)) + "\"";
+			if (label != null && !label.isEmpty() &&
+					!label.equals(Control.nameOf(constant))) {
+				int end = Math.min(label.length(), Control.MAX_NAME);
+				// Never half of an emoji.
+				end -= Character.isHighSurrogate(label.charAt(end - 1)) ? 1 : 0;
+				line += " \"" + label.substring(0, end) + "\"";
 			}
 			return type.equals("vec3") ? line : line + range(constant);
 		}
@@ -426,16 +386,29 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 				min = whole ? BigDecimal.ONE : max.movePointLeft(2);
 				min = min.min(now).min(start.signum() > 0 ? start : now);
 			} else if (whole && now.signum() > 0 && start.signum() > 0 &&
-					statement().matches("(?s)\\s*for\\b.*")) {
+					isBound()) {
 				min = BigDecimal.ONE;
 			}
 			return " min=" + number(min) + " max=" + number(max);
 		}
 
+		// Whether the number is in the header of a loop.
+		private boolean isBound() {
+			for (ShaderTree.Node node : around) {
+				if (node.kind() == Nodes.LOOP) {
+					return true;
+				} else if (node.kind() == Nodes.BLOCK ||
+						node.kind() == Nodes.EXPRESSION_STATEMENT) {
+					return false;
+				}
+			}
+			return false;
+		}
+
 		private boolean divides(String constant) {
-			return code.substring(0, from).matches("(?s).*[/%]\\s*\\(?\\s*") ||
-					Pattern.compile("[/%]=?\\s*\\(?\\s*" + constant + "\\b")
-							.matcher(code).find();
+			return Pattern.compile("[/%]=?\\s*\\(?\\s*" + constant + "\\b")
+					.matcher(code.substring(0, from) + constant +
+							code.substring(to)).find();
 		}
 
 		// The next of 1, 2, 5, 10, 20 …
@@ -462,71 +435,62 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 					magnitude < -5 ? number.toString() : number.toPlainString();
 		}
 
-		// The code of the statement before the number; a for with all
-		// before it.
-		private String statement() {
-			int depth = 0;
-			for (int i = from - 1; i >= 0; --i) {
-				char c = code.charAt(i);
-				if (c == ')') {
-					++depth;
-				} else if (c == '(') {
-					--depth;
-					if (depth < 0 && wordBefore(i).equals("for")) {
-						return "for" + code.substring(i, from);
-					}
-				} else if (c == '#') {
-					// Above the statement, or the define it is in.
-					int end = code.indexOf('\n', i);
-					return code.substring(end < 0 || end > from ? i : end, from);
-				} else if (c == '{' || c == '}' || c == ';' && !code.substring(
-						0, i).matches("(?s).*\\bfor\\s*\\([^;{}]*(?:;[^;{}]*)?")) {
-					return code.substring(i + 1, from);
-				}
-			}
-			return code.substring(0, from);
-		}
-
 		/** What the code round the number calls it. */
 		private String proposed() {
-			int at = from;
-			String part = "";
 			TunedPlace.Vector vector = place.vector();
-			if (vector != null && !type.equals("vec3")) {
-				part = PARTS[vector.index()];
-				at = code.lastIndexOf('(', vector.parts().get(0).start);
-			}
-			String name = parameter(at);
-			String before = code.substring(Math.max(0, from - 99), from);
-			String after = code.substring(to, Math.min(code.length(), to + 99));
-			if (name == null && (before.matches("(?s).*(?i:time)\\s*\\*\\s*") ||
-					after.matches("(?s)\\s*\\*\\s*\\w*(?i:time)\\b.*"))) {
-				name = "speed";
-			}
-			String statement = statement();
-			Matcher assigned = ASSIGNED.matcher(statement);
-			if (name == null && assigned.matches() &&
-					!isOutput(assigned.group(1))) {
-				name = assigned.group(1);
-			}
-			if (name == null) {
-				Matcher beside = Pattern.compile("(?s).*?([A-Za-z_]\\w*)" +
-						"(?:\\.\\w+)?\\s*[-+*/<>]=?\\s*").matcher(before);
-				// One letter says nothing in Adjust.
-				name = beside.matches() && beside.group(1).length() > 1
-						? beside.group(1) : null;
-			}
-			if (name == null) {
-				Matcher function = FUNCTION.matcher(code.substring(0, from));
-				while (function.find()) {
-					name = function.group(1);
-				}
-				name = name == null || name.length() == 1 ||
-						name.startsWith("main") ? null : name;
-			}
+			boolean whole = vector == null || type.equals("vec3");
+			String name = called(vector == null ? 0 : 1);
 			String made = name == null ? "" : snake(name);
 			return (made.isEmpty() ? type.equals("vec3") ? "COLOR" : "VALUE"
-					: made) + part;
+					: made) + (whole ? "" : PARTS[vector.index()]);
+		}
+
+		// The parameter it is passed to, the speed of time, the variable it
+		// makes, the name beside it or the function it is in; null for none.
+		// The first vectors calls around it are the vector it is a part of.
+		@Nullable
+		private String called(int vectors) {
+			String assigned = null;
+			boolean called = false;
+			for (ShaderTree.Node node : around) {
+				Matcher word = WORD.matcher(code).region(node.start(),
+						node.end());
+				if (node.kind() == Nodes.CALL && vectors-- <= 0 && !called &&
+						word.lookingAt()) {
+					called = true;
+					String parameter = parameter(word.group(), word.end());
+					if (parameter != null) {
+						return parameter;
+					}
+				} else if (assigned == null && word.lookingAt() &&
+						(node.kind() == Nodes.DECLARATOR ||
+								node.kind() == Nodes.ASSIGNMENT)) {
+					assigned = word.group();
+				}
+			}
+			String before = code.substring(Math.max(0, from - 99), from);
+			String after = code.substring(to, Math.min(code.length(), to + 99));
+			if (before.matches("(?s).*(?i:time)\\s*\\*\\s*") ||
+					after.matches("(?s)\\s*\\*\\s*\\w*(?i:time)\\b.*")) {
+				return "speed";
+			} else if (assigned != null && !isOutput(assigned)) {
+				return assigned;
+			}
+			Matcher beside = BESIDE.matcher(before);
+			if (beside.find()) {
+				return beside.group(1);
+			}
+			ShaderTree.Node whole = whole(from);
+			for (Knowledge.Symbol symbol : symbols) {
+				// One letter says nothing in Adjust.
+				if (whole.kind() == Nodes.FUNCTION &&
+						symbol.start() >= whole.start() &&
+						symbol.start() < whole.end()) {
+					return symbol.name().length() > 1 && !symbol.name()
+							.startsWith("main") ? symbol.name() : null;
+				}
+			}
+			return null;
 		}
 
 		private boolean isOutput(String name) {
@@ -535,38 +499,22 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 					.matcher(code).find();
 		}
 
-		// What the function of this file whose argument ends before at is
-		// calls it, or null.
+		// What the function of this file names the argument the number is in.
 		@Nullable
-		private String parameter(int at) {
+		private String parameter(String function, int open) {
 			int index = 0;
 			int depth = 0;
-			for (int i = at - 1; i >= 0; --i) {
+			for (int i = open; i < from; ++i) {
 				char c = code.charAt(i);
-				if (c == ')' || c == ']') {
-					++depth;
-				} else if (c == '(' && depth == 0) {
-					String called = wordBefore(i);
-					Matcher function = FUNCTION.matcher(code);
-					while (function.find()) {
-						String[] names = function.group(2).split(",");
-						if (function.group(1).equals(called) &&
-								index < names.length) {
-							Matcher word = WORD.matcher(names[index]);
-							String name = null;
-							while (word.find()) {
-								name = word.group();
-							}
-							return name;
-						}
-					}
-					return null;
-				} else if (c == '(' || c == '[') {
-					--depth;
-				} else if (c == ',' && depth == 0) {
-					++index;
-				} else if (c == ';' || c == '{' || c == '}') {
-					return null;
+				depth += c == '(' || c == '[' ? 1 : c == ')' || c == ']' ? -1 : 0;
+				index += c == ',' && depth == 1 ? 1 : 0;
+			}
+			for (Knowledge.Symbol symbol : symbols) {
+				if (symbol.kind() == Knowledge.Kind.FUNCTION &&
+						symbol.name().equals(function) &&
+						index < symbol.parts().size()) {
+					String name = symbol.parts().get(index).name();
+					return name.isEmpty() ? null : name;
 				}
 			}
 			return null;
@@ -587,17 +535,42 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 		}
 
 		private String free(String name) {
-			Set<String> words = new HashSet<>(taken);
-			Matcher word = WORD.matcher(code);
-			while (word.find()) {
-				words.add(word.group());
-			}
 			String base = name.isEmpty() ? "VALUE" : name;
+			String own = tree.definesMain() ? ""
+					: snake(file.replaceFirst("\\.\\w+$", ""));
+			if (!own.isEmpty() && !(base + "_").startsWith(own + "_")) {
+				label = label != null ? label : Control.nameOf(base);
+				base = own + "_" + base;
+			}
 			String free = base;
-			for (int i = 2; words.contains(free); ++i) {
+			for (int i = 2; isTaken(free); ++i) {
 				free = base + "_" + i;
 			}
 			return free;
 		}
+
+		private boolean isTaken(String name) {
+			return name.equals(CompiledSource.SHADER_EDITOR) ||
+					Pattern.compile("\\b" + name + "\\b").matcher(
+							code + "\n" + others).find();
+		}
+	}
+
+	// Whether the name means the constant wherever it stands in the changed
+	// text: no macro and no directive has it.
+	private boolean isSound(String text, ShaderTree was) {
+		var changed = new StringBuilder(text);
+		for (Edit edit : edits) {
+			changed.replace(edit.from(), edit.to(), edit.text());
+		}
+		ShaderTree tree = was.edit(changed);
+		for (ShaderTree.Reference use : tree.references(constant)) {
+			ShaderTree.Meaning means = use.meaning();
+			if (means == null || means.kind() != ShaderTree.Meaning.Kind
+					.NOT_COMPILED && !means.global()) {
+				return false;
+			}
+		}
+		return !tree.isCounted(constant) && (was.isBroken() || !tree.isBroken());
 	}
 }

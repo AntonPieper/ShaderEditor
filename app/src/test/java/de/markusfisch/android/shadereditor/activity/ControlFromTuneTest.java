@@ -1,14 +1,12 @@
 package de.markusfisch.android.shadereditor.activity;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.TextView;
-
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -24,7 +22,6 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
-// A turn keeps the tuning bar and its step field (EDITOR 16).
 // One tap in Tune: the number is a control, its slider stands in Adjust,
 // and one step of Undo takes it back.
 @RunWith(RobolectricTestRunner.class)
@@ -108,7 +105,8 @@ public class ControlFromTuneTest {
 		assertTrue(bar().findViewById(R.id.tuning_control).isEnabled());
 		ReflectionHelpers.callInstanceMethod(bar(), "done");
 		tune(TEXT.replace("0.5;", "0.5;\n\tfloat a[3];"), "3");
-		assertFalse(bar().findViewById(R.id.tuning_control).isEnabled());
+		Screens.until("the answer", () -> !bar().findViewById(
+				R.id.tuning_control).isEnabled());
 	}
 
 	private void tap() {

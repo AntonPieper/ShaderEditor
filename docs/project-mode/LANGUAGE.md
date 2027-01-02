@@ -684,6 +684,8 @@ By this a piece's items are the items a reading of the whole text has, and **a p
 
 **The symbol table** of a tree is shared by the trees made of it by edits, and never forgets a spelling. When it holds more than four times the text and 64 KB, `edit` reads from nothing with a new table.
 
+`ShaderTree.around(offset)` gives the nodes what is written there is compiled in, and `isCounted(name)` whether a name stands, also through macros and in arms that are off, where another value may not compile. Tune asks both before it makes a number a control (`ToControl`, UX 8), and reads the changed text with `edit` before it offers it.
+
 **Tested** (`ShaderTreeTest`):
 
 - *The tree after edits is the tree read from nothing*: 6,000 random edits (keys, deletions, pastes, pieces that change how the rest is read) on the engine's programs, compared in every token and where it is written, node, step, definition, invocation and doubt. For each condition of taking a piece over there is a test that fails without it.
