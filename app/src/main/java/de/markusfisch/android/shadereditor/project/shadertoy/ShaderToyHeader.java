@@ -37,7 +37,7 @@ final class ShaderToyHeader {
 			}
 		}
 		if (ShaderToyInputs.names(code, "iSampleRate")) {
-			uniforms.add("uniform int soundRate;");
+			uniforms.add("uniform highp int soundRate;");
 			add(variables, filled, "float", "iSampleRate", "",
 					"float(soundRate)");
 		}

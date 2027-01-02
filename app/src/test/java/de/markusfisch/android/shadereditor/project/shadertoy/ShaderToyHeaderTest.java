@@ -47,7 +47,7 @@ public class ShaderToyHeaderTest {
 				"// ShaderToy's inputs, filled from the app's in main().\n" +
 						"uniform float timeDelta;\n" +
 						"uniform float frameRate;\n" +
-						"uniform int soundRate;\n\n"));
+						"uniform highp int soundRate;\n\n"));
 		assertTrue(header, header.endsWith("void shaderToyInputs() {\n" +
 				"\tiTimeDelta = timeDelta;\n" +
 				"\tiFrameRate = frameRate;\n" +
