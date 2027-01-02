@@ -1302,9 +1302,8 @@ public final class ShaderTree {
 	}
 
 	/**
-	 * The expressions written in part between from and to, but those of
-	 * the head of a for, of a size and of a label, and those of more than
-	 * 400 compiled tokens.
+	 * The expressions written in part between from and to, but those of a
+	 * size and of a label, and those of more than 400 compiled tokens.
 	 */
 	public List<Given> expressions(int from, int to) {
 		List<Given> found = new ArrayList<>();
@@ -1357,27 +1356,18 @@ public final class ShaderTree {
 						return false;
 					}
 					type[0] = given(piece, Names.VARIABLE, start);
-					if (a == 0 || nodes.kind[around.at[a - 1]] != Nodes.LOOP) {
-						return true;
-					}
-					continue;
+					return true;
 				case Nodes.JUMP:
 					for (int i = first; i-- > 0 && type[0] == null; ) {
 						type[0] = given(piece, Names.FUNCTION, i);
 					}
 					return true;
-				case Nodes.LOOP:
-					int level = symbol[start] == Words.FOR ? 1 : 0;
-					for (int i = start + 2; level > 0 && i < first; ++i) {
-						level += symbol[i] == Words.LEFT_PAREN ? 1
-								: symbol[i] == Words.RIGHT_PAREN ? -1 : 0;
-					}
-					return level == 0;
 				case Nodes.EXPRESSION_STATEMENT:
 				case Nodes.DECLARATION:
 					// The head of a for may hold either.
 					continue;
 				case Nodes.IF:
+				case Nodes.LOOP:
 				case Nodes.SWITCH:
 				case Nodes.BLOCK:
 					return true;

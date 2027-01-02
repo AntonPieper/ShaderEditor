@@ -17,8 +17,7 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree.Expression;
 /**
  * The whole numbers of a line that stand where GLSL ES, which converts
  * nothing, needs a float (LANGUAGE.md 9.10). Only where the types say so;
- * never in the head of a for, in an index or a shift, nor one out of a
- * macro's text.
+ * never in an index or a shift, nor one out of a macro's text.
  */
 public final class WholeNumbers {
 	private static final Pattern DECIMAL = Pattern.compile("0|[1-9][0-9]*");

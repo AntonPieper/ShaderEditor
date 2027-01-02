@@ -65,8 +65,8 @@ public class WholeNumbersTest {
 		for (String line : new String[]{"int j = 2;", "i = i * 2;",
 				"uint v = u >> 2;", "x = a[2];", "x = a[i + 1];",
 				"for (int j = 0; j < 3; ++j) ++i;",
-				"for (float t = 0; t < 3; t += 1) ++i;",
 				"for (int j = 0; j < 3; j += 1) { }",
+				"for (int j = 0, k = 1; j + k < 3; j += 2) { }",
 				"vec2 v = vec2(1, 0);", "x = float(i * 2);",
 				"i = 1 << 2;", "float[2] b;", "i = max(i, 0);",
 				"ivec2 s = textureSize(tex, 0);",
@@ -92,13 +92,24 @@ public class WholeNumbersTest {
 		assertEquals("x = iTime * SAME([3]);", line("x = iTime * SAME(3);"));
 	}
 
-	// The head of a for only.
+	// The one of GLSL ES 1.00 has the values in the head of a for as
+	// constants.
 	@Test
-	public void theBodyOfALoopIsReadAsAnyCode() {
-		assertEquals("for (int j = 0; j < 3; ++j) x += [1];",
-				line("for (int j = 0; j < 3; ++j) x += 1;"));
-		assertEquals("while (x < [3]) { x += [1]; }",
-				line("while (x < 3) { x += 1; }"));
+	public void aLoopIsReadAsAnyCodeInBothLanguages() {
+		for (String line : new String[]{
+				"for (float t = [0]; t < [3]; t += [1]) ++i;",
+				"for (float t = [0]; t < 8.0; t++) x += [1];",
+				"for (float t = 0.0; t < [8]; t++) { }",
+				"for (float t = 9.0; t > 0.0; t -= [2]) { }",
+				"for (int j = 0; j < 3; j += 1) x += [1];",
+				"for (int j = 0; j < 3; ++j) i += 1;",
+				"while (x < [3]) { x += [1]; }"}) {
+			String written = line.replace("[", "").replace("]", "");
+			assertEquals(line, line(written));
+			String head = "precision highp float;\n" +
+					"void main() {\nint i; float x;\n";
+			assertEquals(line, marked(head, written, "}\n"));
+		}
 	}
 
 	private static String found(String value) {
@@ -114,6 +125,10 @@ public class WholeNumbersTest {
 	private static String marked(String line, String tail) {
 		String head = tail.isEmpty() ? HEAD.substring(0,
 				HEAD.indexOf("void main")) : HEAD;
+		return marked(head, line, tail);
+	}
+
+	private static String marked(String head, String line, String tail) {
 		String text = head + line + "\n" + tail;
 		Map<Integer, String> numbers = WholeNumbers.of(ShaderTree.read(text),
 				text, head.length(), head.length() + line.length());

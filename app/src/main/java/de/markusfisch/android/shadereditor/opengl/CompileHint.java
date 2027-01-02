@@ -7,7 +7,8 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.SourceMap;
 
 // What a host adds to the log of a fragment shader that did not compile,
-// on the GL thread, by compiling a changed text.
+// on the GL thread, by compiling a changed text. Once a build has done so,
+// its other passes are not asked about.
 public interface CompileHint {
 	interface Trial {
 		// The line of the first error of text, Integer.MAX_VALUE when it

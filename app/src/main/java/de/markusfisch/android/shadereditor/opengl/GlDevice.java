@@ -73,6 +73,8 @@ class GlDevice {
 	private final int[] empties = new int[EmptyTexture.values().length];
 	@Nullable
 	private volatile CompileHint hint;
+	// Whether the build being made has compiled a changed text for it.
+	private boolean tried;
 
 	// A program given to the driver, until finishProgram() or
 	// dropProgram().
@@ -1079,6 +1081,12 @@ class GlDevice {
 		this.hint = hint;
 	}
 
+	// Before the programs of a build, whose passes may all fail of one
+	// file: the hint gets one trial for all of them.
+	void beginBuild() {
+		tried = false;
+	}
+
 	@NonNull
 	final GlProgramBuildResult createProgram(
 			@NonNull String vertexSource,
@@ -1446,7 +1454,7 @@ class GlDevice {
 		List<ProjectDiagnostic> infoLog = EqualNames.tell(
 				DriverLog.parse(log, sourceMap), source, sourceMap);
 		var hint = this.hint;
-		if (ofFragment && sourceMap != null && hint != null) {
+		if (ofFragment && sourceMap != null && hint != null && !tried) {
 			ProjectDiagnostic first = DriverLog.firstError(
 					DriverLog.parse(log, null));
 			ProjectDiagnostic more = first != null
@@ -1462,6 +1470,7 @@ class GlDevice {
 
 	// CompileHint.Trial: compiles text as a fragment shader.
 	private int firstErrorLine(@NonNull String text) {
+		tried = true;
 		int trial = startShader(GLES20.GL_FRAGMENT_SHADER, text);
 		var refusal = refusal(trial, text, null, true);
 		GLES20.glDeleteShader(trial);

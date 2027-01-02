@@ -35,9 +35,13 @@ final class OpenBrace {
 			return null;
 		}
 		int[] found = null;
-		for (int i = 0; i < all.symbols.size(); ++i) {
+		// What is open before token i. Where that is not indented as it
+		// should be, no later '{' is the one.
+		List<Open> opened = new ArrayList<>();
+		for (int i = 0; i < all.symbols.size() &&
+				(i == 0 || all.fits(i - 1, -1, opened)); ++i) {
 			int close = all.symbols.get(i) != Words.LEFT_BRACE ? -1
-					: all.closes(i);
+					: all.closes(i, new ArrayList<>(opened));
 			if (close >= 0 && found != null) {
 				return null;
 			} else if (close >= 0) {
@@ -121,17 +125,13 @@ final class OpenBrace {
 
 	// Where the '}' of the '{' that is token open belongs if it is the one
 	// that lacks it: before the first line that is not indented deeper.
-	// -1 if a line or another '}' says otherwise.
-	private int closes(int open) {
-		List<Open> opened = new ArrayList<>();
+	// -1 if a line or another '}' says otherwise. opened is what is open
+	// before it.
+	private int closes(int open, List<Open> opened) {
 		int close = -1;
-		for (int i = 0; i < symbols.size(); ++i) {
-			int line = lines.get(i);
-			boolean leads = i > 0 && line != lines.get(i - 1);
-			String indent = indent(line);
-			boolean closes = symbols.get(i) == Words.RIGHT_BRACE;
-			if (leads && close < 0 && i > open &&
-					!isInside(indent, indent(lines.get(open)))) {
+		for (int i = open; i < symbols.size(); ++i) {
+			if (close < 0 && i > open && leads(i) &&
+					!isInside(indent(lines.get(i)), indent(lines.get(open)))) {
 				// An empty block shows nothing.
 				if (i == open + 1 || last(opened) != open) {
 					return -1;
@@ -144,21 +144,8 @@ final class OpenBrace {
 				}
 				close = starts.get(i);
 			}
-			if (closes) {
-				if (opened.isEmpty() || last(opened) == open) {
-					return -1;
-				}
-				Open of = opened.remove(opened.size() - 1);
-				if (leads ? !indent.equals(of.indent)
-						: line != lines.get(of.token)) {
-					return -1;
-				}
-			} else if (leads && !opened.isEmpty() && !isInside(indent,
-					opened.get(opened.size() - 1).indent)) {
+			if (!fits(i, open, opened)) {
 				return -1;
-			}
-			if (symbols.get(i) == Words.LEFT_BRACE) {
-				opened.add(new Open(i, indent));
 			}
 		}
 		if (close < 0 && symbols.size() > open + 1 &&
@@ -167,6 +154,33 @@ final class OpenBrace {
 			close = end;
 		}
 		return opened.isEmpty() ? close : -1;
+	}
+
+	// Whether token i is indented as opened says, which it changes; open is
+	// the '{' that no '}' of the text closes.
+	private boolean fits(int i, int open, List<Open> opened) {
+		int line = lines.get(i);
+		String indent = indent(line);
+		if (symbols.get(i) == Words.RIGHT_BRACE) {
+			if (opened.isEmpty() || last(opened) == open) {
+				return false;
+			}
+			Open of = opened.remove(opened.size() - 1);
+			return leads(i) ? indent.equals(of.indent)
+					: line == lines.get(of.token);
+		} else if (leads(i) && !opened.isEmpty() && !isInside(indent,
+				opened.get(opened.size() - 1).indent)) {
+			return false;
+		}
+		if (symbols.get(i) == Words.LEFT_BRACE) {
+			opened.add(new Open(i, indent));
+		}
+		return true;
+	}
+
+	// Whether token i is the first of its line.
+	private boolean leads(int i) {
+		return i > 0 && !lines.get(i).equals(lines.get(i - 1));
 	}
 
 	private static int last(List<Open> opened) {
