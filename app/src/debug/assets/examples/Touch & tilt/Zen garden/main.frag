@@ -6,7 +6,7 @@ precision highp float;
 /// Pull a finger through it, and find it as you left it. To have several,
 /// begin and open them in the list of saved states. sand.frag keeps the
 /// grooves, here the light falls on them.
-/// Change first: LIGHT, SAND, and the stones in garden.glsl.
+/// Change first: Adjust, then LIGHT and the stones in garden.glsl.
 ///
 /// #sand #calm #game
 
@@ -21,7 +21,14 @@ uniform sampler2D rake;
 #include "garden.glsl"
 
 const vec2 LIGHT = vec2(-0.55, 0.835); // where the low sun stands; length 1
+#pragma se control "Sand colour"
 const vec3 SAND = vec3(0.80, 0.73, 0.62);
+// How much the light shows the grooves.
+#pragma se control "Groove depth" min=0.12 max=0.65
+const float RELIEF = 0.30;
+// How green the stones are.
+#pragma se control "Moss" min=0.0 max=1.0
+const float MOSS = 0.8;
 const vec3 WOOD = vec3(0.47, 0.29, 0.17);
 
 uniform vec2 resolution; // size of the picture in pixels
@@ -51,7 +58,7 @@ void main() {
 
 	// Sand that rises towards the sun is bright, the other side dark.
 	vec2 slope = 2.0 * texture(sand, p / GARDEN + 0.5).rg - 1.0;
-	float light = 1.05 + 0.30 * dot(slope, -LIGHT);
+	float light = 1.05 + RELIEF * dot(slope, -LIGHT);
 	light -= 0.15 * dot(slope, slope); // steep sand sees less of the sky
 	light += 0.10 * (valueNoise(5.0 * p + 20.0) - 0.5) + 0.13 * (grain - 0.5);
 	light -= 0.25 * step(0.985, grain); // a dark grain here and there
@@ -73,7 +80,7 @@ void main() {
 		float bright = 0.42 + 0.42 * dot(lean, LIGHT) + 0.5 * (rough - 0.5);
 		vec3 stone = mix(vec3(0.30, 0.31, 0.33), vec3(0.62, 0.60, 0.56), bright);
 		float moss = smoothstep(0.58, 0.72, valueNoise(11.0 * p + 40.0) + 0.3 * lean.y);
-		stone = mix(stone, vec3(0.25, 0.32, 0.12), 0.8 * moss) * (0.55 + 0.8 * bright);
+		stone = mix(stone, vec3(0.25, 0.32, 0.12), MOSS * moss) * (0.55 + 0.8 * bright);
 		color.rgb = mix(color.rgb, stone, smoothstep(1.0 + 2.0 * px / STONES[here].z, 1.0, rim));
 	}
 

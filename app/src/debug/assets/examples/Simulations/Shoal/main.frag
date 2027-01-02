@@ -15,6 +15,7 @@ uniform sampler2D fish; // the fish alone; alpha is 0 between them
 #include <noise/noise.glsl>
 
 const vec3 DEEP = vec3(0.02, 0.25, 0.33);
+#pragma se control "Water colour"
 const vec3 SHALLOW = vec3(0.24, 0.62, 0.60);
 const float DEPTH = 0.035; // from the fish to their shadows
 

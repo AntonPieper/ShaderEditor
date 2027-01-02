@@ -132,12 +132,12 @@ inactive 4
 off 0 0 0
 on 50 1
 end
-case examples/Simulations/Electric_Fade/main.frag#0 18ad5c5be6e8ad61
+case examples/Simulations/Electric_Fade/main.frag#0 8c80610ad9e49b51
 clean
-active 0-2,6-80,83-97,99-188
+active 0-2,6-80,83-97,99-194
 inactive 4
 off 0 0 0
-on 184 1
+on 190 1
 end
 case examples/Simulations/Game_of_Life/main.frag#0 5092435d4f0dbf2e
 clean
@@ -181,12 +181,12 @@ inactive 4
 off 0 0 0
 on 106 1
 end
-case examples/Simulations/Shoal/main.frag#0 71754f9d4483548d
+case examples/Simulations/Shoal/main.frag#0 a94c7f0f9f3e954d
 clean
-active 1-84,87-101,103-158,161-191,193-194
+active 1-84,87-101,103-162,165-195,197-198
 inactive -
 off 0 0 0
-on 188 0
+on 192 0
 end
 case examples/Simulations/Shoal/main.frag#1 a982e7ff080ec43a
 clean
@@ -202,12 +202,12 @@ inactive -
 off 0 0 0
 on 25 0
 end
-case examples/Simulations/Shoal/main.frag#3 7a18f72e381fffd1
+case examples/Simulations/Shoal/main.frag#3 eea2f18532f3a2d2
 clean
-active 1-83,86-100,102-142
+active 1-83,86-100,102-143
 inactive -
 off 0 0 0
-on 139 0
+on 140 0
 end
 case examples/Simulations/Shoal/main.frag#1.vert b624b7b39dba148b
 clean
@@ -237,12 +237,12 @@ inactive 4
 off 0 0 0
 on 54 1
 end
-case examples/Touch_&_tilt/Bloom/main.frag#0 c6c979ada0b03f0c
+case examples/Touch_&_tilt/Bloom/main.frag#0 736d9c4499e1282c
 clean
-active 0-2,6-77,80-94,96-189
+active 0-2,6-77,80-94,96-193
 inactive 4
 off 0 0 0
-on 185 1
+on 189 1
 end
 case examples/Touch_&_tilt/Bloom/main.frag#1 57e45b4991c0e665
 clean
@@ -251,12 +251,12 @@ inactive 4,58
 off 0 0 0
 on 107 1
 end
-case examples/Touch_&_tilt/Bloom/main.frag#2 f2b2707237fd609a
+case examples/Touch_&_tilt/Bloom/main.frag#2 46b61b9490d9142c
 clean
-active 0-2,6-81,84-98,100-116,119,121-127,129-146
+active 0-2,6-81,84-98,100-116,119,121-127,129-148
 inactive 4,117
 off 0 0 0
-on 138 1
+on 140 1
 end
 case examples/Touch_&_tilt/Clock/main.frag#0 18227f5f48c5fc52
 clean
@@ -440,12 +440,12 @@ inactive -
 off 0 0 0
 on 115 0
 end
-case examples/Touch_&_tilt/Zen_garden/main.frag#2 4aa047afeef3d04f
+case examples/Touch_&_tilt/Zen_garden/main.frag#2 c7832872909cc546
 clean
-active 1-43,45-113,116-130,132-141,144-229
+active 1-43,45-113,116-130,132-141,144-236
 inactive -
 off 0 0 0
-on 223 0
+on 230 0
 end
 case examples/Touch_&_tilt/Zen_garden/main.frag#3 ef6007076af7da52
 clean
@@ -461,12 +461,12 @@ inactive 4
 off 0 0 0
 on 188 1
 end
-case examples/Wallpapers/Horizon/main.frag#0 44d943ed11618b6c
+case examples/Wallpapers/Horizon/main.frag#0 652d5e366ca5db63
 clean
-active 0-2,6-30,32-101
+active 0-2,6-39,41-110
 inactive 4
 off 0 0 0
-on 99 1
+on 108 1
 end
 case examples/Wallpapers/Ink/main.frag#0 c6920c9e2a3231ef
 clean
@@ -496,12 +496,12 @@ inactive 4
 off 0 0 0
 on 123 1
 end
-case examples/Wallpapers/Night_city/main.frag#0 3fc1210ff152cebd
+case examples/Wallpapers/Night_city/main.frag#0 015fe3b0e4b2b200
 clean
-active 0-2,6-84,87-101,103-126,128-244
+active 0-2,6-84,87-101,103-130,132-250
 inactive 4
 off 0 0 0
-on 239 1
+on 245 1
 end
 case examples/Wallpapers/Rain/main.frag#0 587a5ca0eb22418e
 clean

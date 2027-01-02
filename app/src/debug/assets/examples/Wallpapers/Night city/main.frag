@@ -9,7 +9,7 @@ precision mediump float;
 // A city over a river, at the hour it is now. Every window has an evening of
 // its own: a time the light goes on and a time it goes off. Nothing here
 // reads `time`, only the clock and the home screen page.
-// Change first: SHORE here, OWLS and LIT in houses.glsl.
+// Change first: the sliders in Adjust.
 // 30 pictures a second are for the swipe.
 #pragma se pass fps=30
 
@@ -20,7 +20,9 @@ uniform vec2 resolution; // size of the surface in pixels
 uniform vec2 offset; // home screen page, x 0..1; 0 outside a live wallpaper
 uniform vec3 daytime; // hour 0..23, minute 0..59, second 0..59
 
-const float SHORE = -0.42; // the water line, as a share of half the height
+// The water line, as a share of half the height.
+#pragma se control "Water line" min=-0.7 max=-0.15
+const float SHORE = -0.42;
 
 void main(void) {
 	float unit = min(resolution.x, resolution.y);
