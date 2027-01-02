@@ -499,9 +499,12 @@ public class ControlLineTest {
 		assertEquals(1, broken.diagnostics().size());
 		assertEquals(2, broken.diagnostics().get(0).line());
 		// The input stands right above its declaration, under the control.
-		assertDirectiveError("Only comments may separate",
+		List<ProjectDiagnostic> between = directives(
 				"#pragma se input \"a.png\"", "#pragma se control",
-				"uniform sampler2D a;");
+				"uniform sampler2D a;").diagnostics();
+		assertEquals(1, between.get(0).line());
+		assertTrue(between.toString(), between.get(0).message().contains(
+				"Only comments may separate"));
 	}
 
 	@Test
