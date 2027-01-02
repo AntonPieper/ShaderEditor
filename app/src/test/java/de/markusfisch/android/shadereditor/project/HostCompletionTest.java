@@ -94,6 +94,12 @@ public class HostCompletionTest {
 		// Not after a path, nor as a second word.
 		assertFalse(words("#pragma se input \"a.png\" |").contains("microphoneSamples"));
 		assertFalse(words("#pragma se input microphoneSamples |").contains("microphoneSamples"));
+		assertTrue(words("#pragma se input playbackSamples |").toString()
+				.contains("form="));
+		assertFalse(words("#pragma se input \"a.png\" |").toString()
+				.contains("form="));
+		assertEquals(List.of("shadertoy"),
+				words("#pragma se input microphoneSamples form=|"));
 		var after = words("#pragma se input microphoneSamples |");
 		assertTrue(after.contains("filter="));
 		assertTrue(after.contains("wrap="));

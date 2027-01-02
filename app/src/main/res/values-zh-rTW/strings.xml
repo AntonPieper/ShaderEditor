@@ -1510,6 +1510,7 @@
 	<string name="said_as_values">as= 只能是 glsl 或 text</string>
 	<string name="said_as_word">as= 不適用於 %1$s，請刪除</string>
 	<string name="said_as_needs_file">as= 用於說明檔案是什麼，請用引號寫出檔案或移除 as=</string>
+	<string name="said_form_samples">form= 只適用於取樣，例如 microphoneSamples；請刪除</string>
 	<string name="said_picture_as_text">%1$s 是圖片，不是文字；請移除 as=text</string>
 	<string name="said_picture_as_glsl">%1$s 是圖片，不是著色器；請移除 as=glsl</string>
 	<string name="said_other_shading_language">%1$s 的名稱屬於另一種著色語言：請寫 as=text；如果它是 GLSL，請寫 as=glsl</string>
@@ -1815,8 +1816,8 @@
 	<string name="said_toy_volume">%1$s 原本讀取 ShaderToy 的三維紋理%2$s，應用程式無法載入。讀到黑色。</string>
 	<string name="said_toy_keyboard">%1$s 原本讀取鍵盤，應用程式中沒有。讀到黑色：沒有任何鍵按下。</string>
 	<string name="said_toy_webcam">%1$s 原本讀取網路攝影機，匯入時不會接上應用程式的相機。讀到黑色。</string>
-	<string name="said_toy_mic">%1$s 原本讀取麥克風。匯入時不會接上應用程式自己的麥克風。讀到黑色。</string>
-	<string name="said_toy_music">%1$s 原本讀取音樂%2$s，它不屬於著色器。讀到黑色。</string>
+	<string name="said_toy_mic">%1$s 原本讀取麥克風。在你於該行接上自己的麥克風之前讀到黑色。</string>
+	<string name="said_toy_music">%1$s 原本讀取音樂%2$s，它不屬於著色器。在你於該行接上麥克風或手機播放的聲音之前讀到黑色。</string>
 	<string name="said_toy_video">%1$s 原本讀取影片%2$s，應用程式不播放它。讀到黑色。</string>
 	<string name="said_toy_buffer">%1$s 原本讀取一個緩衝區，這個著色器沒有它。讀到黑色。</string>
 	<string name="said_toy_kind">%1$s 原本讀取類型為 \"%2$s\" 的內容，匯入功能不認識。讀到黑色。</string>

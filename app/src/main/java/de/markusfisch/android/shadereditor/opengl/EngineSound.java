@@ -270,6 +270,11 @@ final class EngineSound implements SoundTexture.Samples {
 		return maker.player.samples(left, right);
 	}
 
+	@Override
+	public int rate() {
+		return host.speaker().rate();
+	}
+
 	synchronized boolean hearsTouch() {
 		return audible && maker != null && maker.hearsTouch();
 	}

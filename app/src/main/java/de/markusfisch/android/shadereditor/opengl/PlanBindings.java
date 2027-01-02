@@ -307,13 +307,13 @@ final class PlanBindings {
 						binding.input().uniform())));
 			}
 		}
-		var heard = new HashMap<String, SoundBinding>();
+		var heard = new HashMap<Source, SoundBinding>();
 		for (var binding : sounds) {
 			var input = binding.input();
 			var word = input.source().word();
-			var earlier = heard.get(word);
+			var earlier = heard.get(input.source());
 			if (earlier == null) {
-				heard.put(word, binding);
+				heard.put(input.source(), binding);
 			}
 			if (glesVersion < 3 && earlier != null &&
 					!earlier.input().sampling().equals(input.sampling())) {

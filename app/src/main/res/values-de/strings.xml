@@ -1572,6 +1572,7 @@
 	<string name="said_as_values">as= ist glsl oder text</string>
 	<string name="said_as_word">as= gilt nicht für %1$s, entferne es</string>
 	<string name="said_as_needs_file">as= sagt, was eine Datei ist: schreib die Datei in Anführungszeichen oder entferne as=</string>
+	<string name="said_form_samples">form= gilt nur für Samples wie microphoneSamples; entferne es</string>
 	<string name="said_picture_as_text">%1$s ist ein Bild, kein Text; entferne as=text</string>
 	<string name="said_picture_as_glsl">%1$s ist ein Bild, kein Shader; entferne as=glsl</string>
 	<string name="said_other_shading_language">%1$s ist wie eine andere Shader-Sprache benannt: schreib as=text, oder as=glsl, wenn es GLSL ist</string>
@@ -1877,8 +1878,8 @@
 	<string name="said_toy_volume">%1$s las eine 3D-Textur von ShaderToy%2$s, die die App nicht laden kann. Es liest Schwarz.</string>
 	<string name="said_toy_keyboard">%1$s las die Tastatur, die es in der App nicht gibt. Es liest Schwarz: keine Taste ist gedrückt.</string>
 	<string name="said_toy_webcam">%1$s las die Webcam; die Kamera der App hängt der Import dafür nicht an. Es liest Schwarz.</string>
-	<string name="said_toy_mic">%1$s las das Mikrofon. Das der App schließt der Import nicht an. Es liest Schwarz.</string>
-	<string name="said_toy_music">%1$s las Musik%2$s, die nicht zum Shader gehört. Es liest Schwarz.</string>
+	<string name="said_toy_mic">%1$s las das Mikrofon. Es liest Schwarz, bis du deines an der Zeile anschließt.</string>
+	<string name="said_toy_music">%1$s las Musik%2$s, die nicht zum Shader gehört. Es liest Schwarz, bis du an der Zeile das Mikrofon oder die Wiedergabe des Handys anschließt.</string>
 	<string name="said_toy_video">%1$s las ein Video%2$s, das die App nicht abspielt. Es liest Schwarz.</string>
 	<string name="said_toy_buffer">%1$s las einen Buffer, den dieser Shader nicht hat. Es liest Schwarz.</string>
 	<string name="said_toy_kind">%1$s las etwas der Art \"%2$s\", die der Import nicht kennt. Es liest Schwarz.</string>

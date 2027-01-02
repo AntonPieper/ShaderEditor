@@ -47,7 +47,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 	// its own for each of CodeView.MAX_FIXES, as a service wants ids of
 	// resources (ChannelRowTest holds the two to each other).
 	private static final int[] FIXES = {R.id.row_fix, R.id.row_fix_2,
-			R.id.row_fix_3};
+			R.id.row_fix_3, R.id.row_fix_4, R.id.row_fix_5};
 
 	private final CodeView view;
 	private final Motion motion = new Motion();

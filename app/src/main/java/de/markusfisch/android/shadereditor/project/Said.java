@@ -95,6 +95,8 @@ public record Said(Kind kind, List<Object> values) {
 		AS_WORD("as= does not apply to the %1$s, remove it"),
 		AS_NEEDS_FILE("as= says what a file is, write the file in quotes " +
 				"or remove as="),
+		FORM_SAMPLES("form= only applies to samples, such as microphoneSamples; " +
+				"remove it"),
 		PICTURE_AS_TEXT("%1$s is a picture, not a text; remove as=text"),
 		PICTURE_AS_GLSL("%1$s is a picture, not a shader; remove as=glsl"),
 		OTHER_SHADING_LANGUAGE("%1$s is named as another shading language: " +
@@ -495,10 +497,11 @@ public record Said(Kind kind, List<Object> values) {
 				"black: no key is down."),
 		TOY_WEBCAM("%1$s read the webcam, which the import does not attach the " +
 				"app's camera to. It reads black."),
-		TOY_MIC("%1$s read the microphone. The import does not connect the app's " +
-				"own. It reads black."),
+		TOY_MIC("%1$s read the microphone. It reads black until you connect " +
+				"yours at its line."),
 		TOY_MUSIC("%1$s read music%2$s, which is not part of the shader. It reads " +
-				"black."),
+				"black until you connect the microphone or what the phone " +
+				"plays at its line."),
 		TOY_VIDEO("%1$s read a video%2$s, which the app does not play. It reads " +
 				"black."),
 		TOY_BUFFER("%1$s read a buffer, which this shader does not have. It reads " +

@@ -388,16 +388,18 @@ public record RenderPlan(
 	 * image is null, pass -1 and word null where they do not apply.
 	 * output is the location of the pass's out variable that is read.
 	 * format is that of an image of exact numbers, null for one of RGBA8.
+	 * form is how the samples of a word are laid out, null for one row.
 	 */
 	public record Source(Kind kind, ProjectPath image, int pass,
-			int output, String word, Format format) {
+			int output, String word, Format format,
+			HostDirective.Form form) {
 		public enum Kind {IMAGE, PASS, DRAWN, ENGINE, WORD}
 
 		public static final Source ENGINE = new Source(Kind.ENGINE, null, -1);
 
 		public Source(Kind kind, ProjectPath image, int pass, int output,
 				String word) {
-			this(kind, image, pass, output, word, null);
+			this(kind, image, pass, output, word, null, null);
 		}
 
 		public Source(Kind kind, ProjectPath image, int pass) {
@@ -411,7 +413,8 @@ public record RenderPlan(
 			return "Source[kind=" + kind + ", image=" + image + ", pass=" +
 					pass + (output != 0 ? ", output=" + output : "") +
 					(word != null ? ", word=" + word : "") +
-					(format != null ? ", format=" + format : "") + "]";
+					(format != null ? ", format=" + format : "") +
+					(form != null ? ", form=" + form : "") + "]";
 		}
 
 		public static Source image(ProjectPath image) {
@@ -419,7 +422,8 @@ public record RenderPlan(
 		}
 
 		static Source image(ProjectPath image, Format format) {
-			return new Source(Kind.IMAGE, image, -1, 0, null, format);
+			return new Source(Kind.IMAGE, image, -1, 0, null, format,
+					null);
 		}
 
 		public static Source pass(int pass) {
@@ -432,6 +436,10 @@ public record RenderPlan(
 
 		static Source drawn(ProjectPath file, int pass, int output) {
 			return new Source(Kind.DRAWN, file, pass, output, null);
+		}
+
+		static Source word(String word, HostDirective.Form form) {
+			return new Source(Kind.WORD, null, -1, 0, word, null, form);
 		}
 
 		public static Source word(String word) {

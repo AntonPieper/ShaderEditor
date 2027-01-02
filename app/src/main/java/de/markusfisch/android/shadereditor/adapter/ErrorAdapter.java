@@ -24,6 +24,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.FlowLayout;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 public class ErrorAdapter extends ListAdapter<ErrorAdapter.Row, ErrorAdapter.ViewHolder> {
@@ -109,7 +110,7 @@ public class ErrorAdapter extends ListAdapter<ErrorAdapter.Row, ErrorAdapter.Vie
 		LinearLayout errorText;
 		TextView errorLine;
 		TextView errorMessage;
-		View fixRow;
+		FlowLayout fixRow;
 		Button[] fixButtons;
 		// The accessibility actions of the fixes shown.
 		final List<Integer> actions = new ArrayList<>();
@@ -124,7 +125,10 @@ public class ErrorAdapter extends ListAdapter<ErrorAdapter.Row, ErrorAdapter.Vie
 			fixButtons = new Button[]{
 					itemView.findViewById(R.id.error_fix_0),
 					itemView.findViewById(R.id.error_fix_1),
-					itemView.findViewById(R.id.error_fix_2)};
+					itemView.findViewById(R.id.error_fix_2),
+					itemView.findViewById(R.id.error_fix_3),
+					itemView.findViewById(R.id.error_fix_4)};
+			fixRow.setEnds();
 		}
 
 		public void update(@NonNull ProjectDiagnostic error,
@@ -196,10 +200,6 @@ public class ErrorAdapter extends ListAdapter<ErrorAdapter.Row, ErrorAdapter.Vie
 							return true;
 						}));
 			}
-			// Three do not fit side by side in every language.
-			((LinearLayout) fixRow).setOrientation(offered.size() > 2
-					? LinearLayout.VERTICAL
-					: LinearLayout.HORIZONTAL);
 			fixRow.setVisibility(offered.isEmpty() ? View.GONE : View.VISIBLE);
 			itemView.setContentDescription(spoken.isEmpty()
 					? null

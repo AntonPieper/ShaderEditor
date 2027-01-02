@@ -26,6 +26,8 @@
 	<item name="row_fix" type="id" />
 	<item name="row_fix_2" type="id" />
 	<item name="row_fix_3" type="id" />
+	<item name="row_fix_4" type="id" />
+	<item name="row_fix_5" type="id" />
 	<!-- The number between a vertex's arrows. -->
 	<item name="vertex_number" type="id" />
 	<!-- The shader above the open sheet, for a touch on it. -->

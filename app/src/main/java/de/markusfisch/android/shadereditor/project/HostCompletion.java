@@ -101,7 +101,7 @@ public final class HostCompletion {
 	// The common ones first.
 	static final List<String> INPUT_OPTIONS = List.of(
 			"frame", "output", "filter", "wrap", "min", "mag", "mipmap",
-			"as");
+			"as", "form");
 	static final List<String> PASS_OPTIONS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
 			HostDirective.WHERE_KEY, "world", HostDirective.WINDOW_KEY,
@@ -699,6 +699,9 @@ public final class HostCompletion {
 			case "min", "mag" -> !tokens.has("filter");
 			case "frame", "output", "as" -> source != null && !picture ||
 					tokens.reads(HostDirective.SELF);
+			case "form" -> tokens.reads(HostDirective.MICROPHONE) ||
+					tokens.reads(HostDirective.SOUND) ||
+					tokens.reads(HostDirective.PLAYBACK);
 			case "mipmap" -> !tokens.reads(HostDirective.MICROPHONE) &&
 					!tokens.reads(HostDirective.SOUND) &&
 					!tokens.reads(HostDirective.PLAYBACK);
@@ -748,6 +751,7 @@ public final class HostCompletion {
 			case "axes" -> List.of("pressure,tilt", "x,y");
 			case "output" -> outputsOf(line, tokens, file, listing);
 			case "as" -> names(HostDirective.As.values());
+			case "form" -> names(HostDirective.Form.values());
 			case "blend" -> names(HostDirective.Blend.values());
 			case "format" -> names(
 					drawn.toArray(new HostDirective.Format[0]));

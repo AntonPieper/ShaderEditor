@@ -317,7 +317,9 @@ final class FileFixes implements CodeView.RowFix {
 		return !readsMore(sampler) ? List.of(picture) : List.of(
 				CodeView.Fix.of(context.getString(R.string.fix_own_picture)),
 				picture,
-				CodeView.Fix.of(context.getString(R.string.fix_shader)));
+				CodeView.Fix.of(context.getString(R.string.fix_shader)),
+				CodeView.Fix.of(context.getString(R.string.passes_microphone)),
+				CodeView.Fix.of(context.getString(R.string.passes_playback)));
 	}
 
 	// Whether sampler is a channel that can read a picture or a shader: a
@@ -350,6 +352,9 @@ final class FileFixes implements CodeView.RowFix {
 			boolean channel = readsMore(sampler);
 			if (channel && index == 0) {
 				return readOwnPicture(sampler);
+			} else if (channel && index > 2) {
+				return hear(sampler, index == 3 ? HostDirective.MICROPHONE
+						: HostDirective.PLAYBACK);
 			}
 			host.links().attachInput(sampler, channel && index == 2);
 			return false;
@@ -424,6 +429,22 @@ final class FileFixes implements CodeView.RowFix {
 			keepState(document);
 		}
 		document.endBatch();
+		return true;
+	}
+
+	// The samples of word as a sound channel of ShaderToy has them, as one
+	// undo step; the engine asks for the permission as for every shader.
+	private boolean hear(@NonNull String sampler, @NonNull String word) {
+		AttachInput.Edit edit = AttachInput.edit(
+				host.document().text().toString(), sampler,
+				"#pragma se input " + word +
+						" form=shadertoy filter=linear\nuniform sampler2D " +
+						sampler + ";");
+		if (edit == null) {
+			return false;
+		}
+		host.document().replace(edit.start(), edit.end(),
+				Text.of(edit.text()));
 		return true;
 	}
 

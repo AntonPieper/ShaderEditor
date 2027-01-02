@@ -535,6 +535,11 @@ final class SystemSources {
 		}
 
 		@Override
+		public int rate() {
+			return host.soundRate();
+		}
+
+		@Override
 		public long total() {
 			return total;
 		}
