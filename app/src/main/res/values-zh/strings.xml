@@ -1436,6 +1436,7 @@
 	</plurals>
 	<string name="film_failed">无法录制视频。请重试。</string>
 	<string name="film_hint">点按红点即可结束，最长 30 秒</string>
+	<string name="film_slow">这里运行较慢，视频中速度正常</string>
 	<string name="film_no_space">存储空间不足，无法录制视频</string>
 	<string name="film_silent">此视频没有声音：其中可能会听到麦克风的声音</string>
 	<string name="film_silent_playback">此视频没有声音：其中可能会听到其他应用播放的声音</string>

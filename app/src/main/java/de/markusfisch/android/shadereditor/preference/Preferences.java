@@ -77,6 +77,7 @@ public class Preferences {
 	private static final String FULL_SCREEN_BAR_CALLED =
 			"full_screen_bar_called";
 	private static final String FILM_END_KNOWN = "film_end_known";
+	private static final String FILM_SLOW_KNOWN = "film_slow_known";
 
 	private static final String WALLPAPER_RUNTIME = "wallpaper_runtime_";
 
@@ -423,6 +424,15 @@ public class Preferences {
 
 	public void setFilmEndKnown() {
 		preferences.edit().putBoolean(FILM_END_KNOWN, true).apply();
+	}
+
+	/** Whether it was ever said that it is slower here than in the film. */
+	public boolean isFilmSlowKnown() {
+		return preferences.getBoolean(FILM_SLOW_KNOWN, false);
+	}
+
+	public void setFilmSlowKnown() {
+		preferences.edit().putBoolean(FILM_SLOW_KNOWN, true).apply();
 	}
 
 	private @NonNull Typeface loadFont(

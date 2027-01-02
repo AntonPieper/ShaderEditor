@@ -268,6 +268,7 @@ final class AskedUniforms {
 			}
 			readings.read(told, upTo, size, a, b, sx, sy,
 					in.begins || in.frame == 0, !looks);
+			slow(told, in.pace);
 			in.listed |= told.count > 0;
 			if (!looks) {
 				given = reader.count;
@@ -276,6 +277,22 @@ final class AskedUniforms {
 				reader.forget();
 			}
 			return told;
+		}
+
+		// In a film that goes on slower than the hand, what the hand did took
+		// less time, and it turned faster: a stroke keeps its speed there.
+		private void slow(@NonNull Readings.Reader reader, float pace) {
+			if (pace == 1 || ListWords.BATTERY.equals(ask.what())) {
+				return;
+			}
+			boolean turns = ask.what().startsWith("gyroscope");
+			for (int i = 0; i < reader.count * 4; ++i) {
+				if (i % 4 == 3) {
+					reader.rows[i] *= pace;
+				} else if (turns && pace > 0) {
+					reader.rows[i] /= pace;
+				}
+			}
 		}
 
 		// Only x and y are shares of the picture.

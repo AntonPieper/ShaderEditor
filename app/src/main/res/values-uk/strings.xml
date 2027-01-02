@@ -1581,6 +1581,7 @@
 	</plurals>
 	<string name="film_failed">Не вдалося зняти відео. Спробуйте ще раз.</string>
 	<string name="film_hint">Щоб закінчити, торкніться червоної крапки; щонайбільше 30 секунд</string>
+	<string name="film_slow">Тут усе йде повільніше, у відео — зі звичайною швидкістю</string>
 	<string name="film_no_space">У пам’яті замало місця для відео</string>
 	<string name="film_silent">Відео без звуку: у ньому міг би бути чутний мікрофон</string>
 	<string name="film_silent_playback">Відео без звуку: у ньому могло б бути чутно те, що грають інші застосунки</string>

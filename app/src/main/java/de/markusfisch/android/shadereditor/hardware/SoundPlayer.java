@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicLongArray;
 
@@ -173,6 +174,14 @@ public final class SoundPlayer {
 	private Speaker speaker;
 	@Nullable
 	private volatile Tap tap;
+	// Of what hold() told this speaker, in pairs: all, what was written, as
+	// whole blocks of silence that are in no ring and no tap, and what was
+	// heard of it; and where these blocks are that were not heard yet.
+	private double held;
+	private long waited;
+	private long stood;
+	private final ArrayDeque<Long> holds = new ArrayDeque<>();
+	private boolean silent;
 	// The places in the ring of the first pair it plays, and of the one
 	// the picture shows.
 	private long start;
@@ -308,7 +317,7 @@ public final class SoundPlayer {
 		} else {
 			if (!(speaker instanceof Picture picture)) {
 				shown = Math.min(ring.written(),
-						Math.max(shown, start + speaker.played()));
+						Math.max(shown, start + unheld(speaker.played())));
 			} else if (frames > 0 && run.begun()) {
 				// A Step, of no time, shows what it showed.
 				picture.due = due(picture.due, picture.written, frames,
@@ -333,6 +342,16 @@ public final class SoundPlayer {
 		return (long) run.heard;
 	}
 
+	// Of played pairs, those that are no hold.
+	private long unheld(long played) {
+		while (!holds.isEmpty() && holds.peek() + BLOCK <= played) {
+			holds.poll();
+		}
+		stood = waited - holds.size() * (long) BLOCK +
+				(holds.isEmpty() ? 0 : Math.max(0, played - holds.peek()));
+		return played - stood;
+	}
+
 	// Any thread. The sample heard as of the last frame.
 	public synchronized long at() {
 		return (long) run.heard;
@@ -349,10 +368,20 @@ public final class SoundPlayer {
 		this.tap = tap;
 	}
 
-	// The picture's, after heard(): the pair heard now, of all that was
-	// ever written.
+	// The picture's, before heard(), while a film goes on slower than the
+	// phone: its time stood for seconds, so what is heard waits as long, but
+	// not in the film. silent: nothing is heard, as it waits all the time.
+	public synchronized void hold(double seconds, boolean silent) {
+		this.silent = silent;
+		if (speaker != null && !(speaker instanceof Picture)) {
+			held += seconds * rate;
+		}
+	}
+
+	// The picture's, after heard(): the pair heard now, of all that a tap
+	// ever got, once all that hold() was told of has been waited for.
 	public synchronized long place() {
-		return shown;
+		return shown + stood - (long) held;
 	}
 
 	// The picture's, after heard(): the samples up to the one heard now,
@@ -468,13 +497,19 @@ public final class SoundPlayer {
 		var pairs = new short[2 * BLOCK];
 		Run run;
 		float level = 0f;
+		// What is heard of that.
+		float loud = 1f;
+		var heard = new short[2 * BLOCK];
 		long due = 0;
+		long given = 0;
 		// Of the block taken last, which a gap fades out.
 		boolean room = false;
 		boolean took = true;
 		while (took) {
 			boolean goes;
 			boolean follows;
+			boolean holds;
+			boolean quiet;
 			synchronized (this) {
 				// The picture's time waits for the maker, and the writer for
 				// the picture's time.
@@ -497,7 +532,15 @@ public final class SoundPlayer {
 				if (!goes && (unheard || level == 0f)) {
 					break;
 				}
-				follows = taken < run.next && (level == 0f || taken == due);
+				quiet = silent;
+				holds = goes && !unheard && held - waited >= BLOCK;
+				if (holds) {
+					this.holds.add(given);
+					waited += BLOCK;
+				}
+				given += BLOCK;
+				follows = !holds && taken < run.next &&
+						(level == 0f || taken == due);
 				if (follows) {
 					if (!run.begun()) {
 						// Only this thread appends: the ring goes on here,
@@ -511,11 +554,20 @@ public final class SoundPlayer {
 							block, 0, 2 * BLOCK);
 					room = rooms[(int) (taken % second) / BLOCK];
 					due = run.taken += BLOCK;
-				} else if (goes && level > 0f && !run.jumped &&
+				} else if (!holds && goes && level > 0f && !run.jumped &&
 						taken == run.next) {
 					lead = Math.min(lead + 1, MOST_LEAD);
 				}
 				notifyAll();
+			}
+			if (holds) {
+				for (int i = 0; i < heard.length; ++i) {
+					heard[i] = (short) (block[i & 1] * level * loud *
+							(BLOCK - 1 - i / 2) / BLOCK * Short.MAX_VALUE);
+				}
+				loud = 0f;
+				took = speaker.write(heard);
+				continue;
 			}
 			if (follows && guarded) {
 				run.guard.run(block);
@@ -538,7 +590,14 @@ public final class SoundPlayer {
 			} else {
 				level = 0f;
 			}
-			took = write(run, speaker, pairs, room,
+			for (int i = 0; i < pairs.length; ++i) {
+				if ((i & 1) == 0) {
+					loud = quiet ? Math.max(0f, loud - 1 / FADE)
+							: Math.min(1f, loud + 1 / FADE);
+				}
+				heard[i] = (short) (pairs[i] * loud);
+			}
+			took = write(run, speaker, pairs, heard, room,
 					follows ? due - BLOCK : ~due);
 		}
 		// What it holds is heard before it closes.
@@ -547,18 +606,22 @@ public final class SoundPlayer {
 			run = this.run;
 		}
 		for (int i = speaker.buffer(); took && i > 0; i -= BLOCK) {
-			took = write(run, speaker, pairs, room, ~due);
+			took = write(run, speaker, pairs, pairs, room, ~due);
 		}
 		synchronized (this) {
 			this.run.heard = this.run.taken;
 			this.speaker = null;
+			held = waited = stood = 0;
+			holds.clear();
 		}
 		speaker.close();
 		return took || speaker.played() > 0;
 	}
 
+	// heard: pairs as loud as they are heard.
 	private boolean write(@NonNull Run run, @NonNull Speaker speaker,
-			@NonNull short[] pairs, boolean room, long mark) {
+			@NonNull short[] pairs, @NonNull short[] heard, boolean room,
+			long mark) {
 		run.marks.set((int) (ring.written() / BLOCK % MARKS), mark);
 		var tap = this.tap;
 		if (tap != null && !(speaker instanceof Picture)) {
@@ -570,6 +633,6 @@ public final class SoundPlayer {
 				notifyAll();
 			}
 		}
-		return speaker.write(pairs);
+		return speaker.write(heard);
 	}
 }

@@ -34,7 +34,7 @@ import de.markusfisch.android.shadereditor.project.Sharing;
 /**
  * Records what a view shows and what its sound gives the loudspeaker as an
  * MP4 file, while both go on. A frame is copied from the screen to the
- * encoder's surface; where the encoder does not follow, it is left out.
+ * encoder's surface, and the next waits where the encoder does not follow.
  * Encoders and file belong to a thread of its own.
  */
 public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
@@ -110,6 +110,7 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	@Nullable
 	private FilmSurface surface;
 	private boolean ending;
+	private volatile long begun;
 
 	// The film's thread, as below.
 	private FilmFolder folder;
@@ -380,16 +381,35 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 			return true;
 		}
 		boolean first = !times.hasBegun();
-		long at = times.frame(nanos, surface.hasRoom());
-		if (at != FilmTimes.SKIPPED) {
-			surface.copy(at);
-			post(() -> place(at, soundPlace));
+		long at = times.frame(nanos);
+		if (at == FilmTimes.SKIPPED) {
+			return false;
 		}
+		copy(at);
+		post(() -> place(at, soundPlace));
 		if (first) {
+			begun = times.start();
 			main.post(listener::onBegun);
-			main.postDelayed(end, FilmTimes.LONGEST / 1000000);
 		}
-		return at != FilmTimes.SKIPPED;
+		return true;
+	}
+
+	private void copy(long at) {
+		try {
+			surface.copy(at);
+		} catch (InterruptedException e) {
+			// The thread is to end, and the film with it.
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	/**
+	 * Any thread, once begun. How far the film is at a time as frame() is
+	 * told: one whose picture rests gets no frame, and is to be ended by who
+	 * shows this once it is LONGEST.
+	 */
+	public long lengthAt(long nanos) {
+		return nanos - begun;
 	}
 
 	// GL thread. What was drawn is what is shown nanos into the film; waits
@@ -401,7 +421,7 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		if (nanos == 0) {
 			main.post(listener::onBegun);
 			if (recording != null) {
-				surface.copyAll(0);
+				surface.copy(0);
 				part();
 			}
 		}
@@ -414,7 +434,7 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		if (surface == null && !goOn(nanos)) {
 			return false;
 		}
-		surface.copyAll(nanos);
+		surface.copy(nanos);
 		return true;
 	}
 
@@ -536,7 +556,6 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 			return;
 		}
 		ending = true;
-		main.removeCallbacks(end);
 		if (surface == null) {
 			post(() -> finish(false));
 			return;
@@ -545,8 +564,8 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 			long last = times.end(nanos);
 			// Twice: the file says of its last frame that it is shown as
 			// long as the one before.
-			surface.copy(last - FilmTimes.FRAME);
-			surface.copy(last);
+			copy(last - FilmTimes.FRAME);
+			copy(last);
 		}
 		close(true);
 	}
@@ -555,7 +574,6 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	public void lost() {
 		if (surface != null && !ending) {
 			ending = true;
-			main.removeCallbacks(end);
 			close(false);
 			// The view lets go of it.
 			end.run();
@@ -821,7 +839,6 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		if (!kept) {
 			folder.remove();
 		}
-		main.removeCallbacks(end);
 		main.post(() -> listener.onEnded(kept ? folder.film() : null,
 				problem));
 		// The view lets go of it.

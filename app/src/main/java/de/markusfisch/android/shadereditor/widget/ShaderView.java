@@ -373,12 +373,12 @@ public class ShaderView extends GLSurfaceView {
 
 	/**
 	 * Record what is shown and heard from now on into a file called name,
-	 * see Film.of(); false where that cannot be.
+	 * see Film.of(); false where that cannot be. Time goes on slower
+	 * meanwhile where the phone is too slow for a smooth film, see FilmClock.
 	 */
 	public boolean startFilm(@NonNull String name,
 			@NonNull Film.Listener listener) {
-		return startFilm(name, listener, () -> {
-		});
+		return startFilm(name, listener, engine::filmSmoothly);
 	}
 
 	// begun: on the GL thread, before its first picture.
@@ -417,6 +417,17 @@ public class ShaderView extends GLSurfaceView {
 		return engine.withheldSound();
 	}
 
+	/** How long the film being made is, once it has begun; else 0. */
+	public long filmMillis() {
+		return film != null
+				? film.lengthAt(engine.pictureTime()) / 1000000 : 0;
+	}
+
+	/** See ShaderEngine.isFilmSlow(). */
+	public boolean isFilmSlow() {
+		return engine.isFilmSlow();
+	}
+
 	/** End the film being made, if any; its listener gets it. */
 	public void endFilm() {
 		if (film != null) {
@@ -431,8 +442,8 @@ public class ShaderView extends GLSurfaceView {
 		this.film = null;
 		engine.setSoundTap(null);
 		queueEvent(() -> {
+			long now = engine.pictureTime();
 			engine.setFrameTaker(null);
-			long now = now();
 			if (film.wantsLast(now)) {
 				engine.drawFrame();
 			}

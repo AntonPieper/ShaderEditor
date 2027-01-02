@@ -103,6 +103,13 @@ final class EngineSound implements SoundTexture.Samples {
 		return room && readsPicture || maker.hearsRoom();
 	}
 
+	// As SoundPlayer.hold(), for nanos that a film left out.
+	synchronized void hold(long nanos, boolean silent) {
+		if (maker != null) {
+			maker.player.hold(nanos / 1e9, silent);
+		}
+	}
+
 	// As SoundPlayer.place(); without a sound everything was heard.
 	synchronized long place() {
 		return maker == null ? Long.MAX_VALUE : maker.player.place();

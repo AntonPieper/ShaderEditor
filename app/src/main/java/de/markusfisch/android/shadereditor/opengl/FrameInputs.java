@@ -12,6 +12,9 @@ final class FrameInputs {
 	// of it at the speed of the clock, which time has been counted with.
 	float timeDelta;
 	float speed = 1f;
+	// How much of the real time since the frame before time went on by, see
+	// FilmClock.
+	float pace = 1f;
 	float frameRate;
 	int frame;
 	float fTimeMax;
@@ -87,6 +90,7 @@ final class FrameInputs {
 		runtime = project.runtime;
 		timeDelta = project.timeDelta;
 		speed = project.speed;
+		pace = project.pace;
 		frameRate = project.frameRate;
 		frame = project.frame;
 		fTimeMax = project.fTimeMax;

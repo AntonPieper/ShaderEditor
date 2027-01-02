@@ -271,7 +271,7 @@ public final class ShaderEngine {
 	/** Gets every frame that is drawn on the screen. GL thread. */
 	public interface FrameTaker {
 		/**
-		 * Before the frame drawn at nanos is swapped to the screen, when
+		 * Before the frame of pictureTime() nanos is swapped to the screen, when
 		 * the loudspeaker was at soundPlace. False where it was left out: if
 		 * the picture stands from now on, it comes again until it is taken.
 		 */
@@ -444,6 +444,7 @@ public final class ShaderEngine {
 	// since the last one. GL thread: how often before that, and until when a
 	// picture that rests is the same, drawn again only for its sound.
 	private final AtomicInteger asks = new AtomicInteger();
+	private final FilmClock clock = new FilmClock();
 	private volatile int asksSeen;
 	private volatile long askedAt;
 	private long sameUntil = Long.MIN_VALUE;
@@ -1252,7 +1253,7 @@ public final class ShaderEngine {
 	public void onContextCreated(int version) {
 		if (frameTaker != null) {
 			frameTaker.lost();
-			frameTaker = null;
+			setFrameTaker(null);
 		}
 		device.disable(GLES20.GL_CULL_FACE);
 		device.disable(GLES20.GL_BLEND);
@@ -1323,7 +1324,7 @@ public final class ShaderEngine {
 				lookNow(build, null, true);
 			}
 			if (createCurrentTargets(goesOn) && !goesOn) {
-				inputs.restart(now);
+				inputs.restart(clock.at(now));
 			}
 			if (goesOn && paused) {
 				// The frame it stands at, at the new size.
@@ -1392,7 +1393,7 @@ public final class ShaderEngine {
 		if (showsLast()) {
 			return;
 		}
-		long now = host.nanoTime();
+		clock.begin();
 		drawNextFrame();
 		if (endLost()) {
 			device.bindFramebuffer(null);
@@ -1400,8 +1401,11 @@ public final class ShaderEngine {
 			renderPipeline.nothingShown();
 			tellRate(rate.none());
 		}
-		if (frameTaker != null && !frameTaker.frame(now, sound.place()) &&
-				(paused || rests())) {
+		if (frameTaker == null) {
+			return;
+		} else if (frameTaker.frame(clock.last(), sound.place())) {
+			clock.take();
+		} else if (paused || rests()) {
 			requestRender();
 		}
 	}
@@ -1445,6 +1449,27 @@ public final class ShaderEngine {
 	/** GL thread. */
 	public void setFrameTaker(@Nullable FrameTaker taker) {
 		frameTaker = taker;
+		clock.end();
+		sound.hold(0, false);
+	}
+
+	/**
+	 * GL thread, after setFrameTaker() and until the next: from the first
+	 * picture it takes, time goes on by a 30th of a second a picture at most
+	 * (see FilmClock), so that what it gets is smooth however slow this is.
+	 */
+	public void filmSmoothly() {
+		clock.start();
+	}
+
+	/** Any thread. What FrameTaker.frame() would be told now. */
+	public long pictureTime() {
+		return clock.at(host.nanoTime());
+	}
+
+	/** Any thread. Whether the film is clearly faster than what one sees. */
+	public boolean isFilmSlow() {
+		return clock.isSlow();
 	}
 
 	/** Any thread. As {@link SoundPlayer#setTap}. */
@@ -1526,6 +1551,13 @@ public final class ShaderEngine {
 		var build = shaders.current();
 		var revision = shaders.currentRevision();
 		var builtins = activeBuiltins;
+		long now = host.nanoTime();
+		clock.draw(now);
+		if (this.paused) {
+			clock.rest(Change.NEVER);
+		}
+		sources.late = clock.late() / 1000000;
+		sound.hold(clock.lag(), clock.isSlow());
 		if (build == null ||
 				revision == null ||
 				builtins == null ||
@@ -1545,12 +1577,11 @@ public final class ShaderEngine {
 			return;
 		}
 
-		long now = host.nanoTime();
 		// Before the sources update: see Change.next().
 		long wall = host.wallClock().millis();
 		boolean rests = rests();
 		boolean paused = this.paused;
-		inputs.setPaused(paused, now);
+		inputs.setPaused(paused, clock.at(now));
 		if (paused) {
 			inputs.release();
 		}
@@ -1569,6 +1600,7 @@ public final class ShaderEngine {
 			// A new limit: no sample is of the pace before.
 			rate.start();
 			inputs.setFps(frameLimit);
+			clock.setLimit(frameLimit, host.refreshRate());
 		}
 		// Under a pause the camera is closed, and what it gave cannot be
 		// drawn again: that picture stands, and Restart waits for Play.
@@ -1715,7 +1747,8 @@ public final class ShaderEngine {
 		}
 		var film = this.again;
 		var frame = film != null ? inputs.again(film)
-				: inputs.capture(draw, now, fTimeMax);
+				: inputs.capture(draw, clock.at(now), fTimeMax);
+		frame.pace = clock.pace();
 		int heard = sound.heard(draw, soundSeconds(frame));
 		frame.soundPosition = film != null ? frame.soundPosition : heard;
 		var played = inputs.played();
@@ -1848,13 +1881,17 @@ public final class ShaderEngine {
 			again |= look.isBusy();
 			long next = Math.min(nextLook(build, now),
 					Math.min(sources.next(now, wall),
-							Change.next(reads, now, frame.time, wall, speed)));
+							Change.next(reads, now, frame.time,
+									wall - sources.late, speed)));
 			if (!again) {
 				sameUntil = next;
 				again = build.owes();
 			}
 			boolean waiting = watched && timer.isWaiting();
 			forTimes = !again && (waiting || unseen < next);
+			if (!again) {
+				clock.rest(next);
+			}
 			pacer.onFrameDue(again || waiting ? now : Math.min(unseen, next));
 		}
 		// Steps asked for faster than frames come are drawn one a frame.
@@ -2079,7 +2116,7 @@ public final class ShaderEngine {
 		took = false;
 		captured = null;
 		build.restart();
-		inputs.restart(now);
+		inputs.restart(clock.at(now));
 		sound.restart();
 		thumbnails.onFramesLost();
 	}
@@ -2127,15 +2164,17 @@ public final class ShaderEngine {
 			@NonNull PlanRuntime build,
 			@NonNull ShaderSwap.Revision<Offer> revision,
 			@NonNull ActiveBuiltins builtins, long now, boolean all) {
-		inputs.goOn(state.clock, revision.shader().clock(), now);
+		inputs.goOn(state.clock, revision.shader().clock(),
+				clock.at(now));
 		// The state may remember fingers: the files that ask begin again.
 		skipLists();
-		var frame = inputs.capture(Playback.Draw.AGAIN, now, fTimeMax);
+		var frame = inputs.capture(Playback.Draw.AGAIN,
+				clock.at(now), fTimeMax);
 		frame.soundPosition = state.sample;
 		sources.update(now);
 		if (!build.resume(renderPipeline, builtins, frame, state, all)) {
 			drop();
-			inputs.restart(now);
+			inputs.restart(clock.at(now));
 			return false;
 		}
 		sound.goOnAt(state.sample);
@@ -2166,7 +2205,7 @@ public final class ShaderEngine {
 		unseen = false;
 		sound.setHidden(true);
 		sources.hide();
-		inputs.setPaused(true, host.nanoTime());
+		inputs.setPaused(true, pictureTime());
 		wasPaused = true;
 		inputs.release();
 	}
@@ -2209,7 +2248,7 @@ public final class ShaderEngine {
 	// dropped what it was told last, so it is told again.
 	private void comeBack() {
 		boolean paused = this.paused;
-		inputs.setPaused(paused, host.nanoTime());
+		inputs.setPaused(paused, pictureTime());
 		wasSourcesPaused = paused;
 		sources.comeBack(paused, unseen);
 		inputs.skipPlaces();
@@ -2626,7 +2665,7 @@ public final class ShaderEngine {
 			long ran = shown.shader().runtimeNanos();
 			inputs.showRuntime(shown.shader().clock(),
 					next.keep() != null ? next.keep().ranFrom(ran) : ran);
-			inputs.restart(next.quality(), now);
+			inputs.restart(next.quality(), clock.at(now));
 		}
 		sources.setRenderSize(inputs.getRenderWidth(), inputs.getRenderHeight());
 		fTimeMax = next.fTimeMax();
@@ -2987,6 +3026,7 @@ public final class ShaderEngine {
 	}
 
 	private void ask() {
+		clock.ask(host.nanoTime());
 		if (asks.getAndIncrement() == asksSeen) {
 			askedAt = host.nanoTime();
 		}

@@ -52,6 +52,8 @@ public class FilmingTest {
 	private TextView hint;
 	private int withheld;
 	private int heldAtStart;
+	private long millis;
+	private boolean slow;
 
 	@Before
 	public void start() {
@@ -76,6 +78,16 @@ public class FilmingTest {
 
 			@Override
 			public void endFilm() {
+			}
+
+			@Override
+			public long filmMillis() {
+				return millis;
+			}
+
+			@Override
+			public boolean isFilmSlow() {
+				return slow;
 			}
 
 			@Override
@@ -346,6 +358,52 @@ public class FilmingTest {
 		can = false;
 		assertFalse(filming.start("a"));
 		assertSaid(R.string.film_failed);
+	}
+
+	private void assertSeconds(String seconds) {
+		assertEquals(seconds, ((TextView) dot).getText().toString());
+	}
+
+	// Slower than the clock on the wall, by as much as the film is.
+	@Test
+	public void theDotCountsSecondsOfFilm() {
+		filming.start("a");
+		films.get(0).onBegun();
+		assertSeconds("0");
+		millis = 400;
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		assertSeconds("0");
+		millis = 1000;
+		ShadowLooper.idleMainLooper(600, TimeUnit.MILLISECONDS);
+		assertSeconds("1");
+		// Of a picture that rests no frame would say that it is over.
+		millis = Film.LONGEST / 1000000;
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		assertDot(false);
+	}
+
+	@Test
+	public void theScreenStaysOnWithTheDot() {
+		assertTrue(dot.getKeepScreenOn());
+		assertDot(false);
+	}
+
+	@Test
+	public void thatItIsSlowIsSaidOnceEver() {
+		filming.start("a");
+		films.get(0).onBegun();
+		slow = true;
+		ShadowLooper.idleMainLooper(5, TimeUnit.SECONDS);
+		assertHint(R.string.film_hint);
+		ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS);
+		assertHint(R.string.film_slow);
+		ShadowLooper.idleMainLooper(7, TimeUnit.SECONDS);
+		assertHint();
+		filming.end();
+		filming.start("b");
+		films.get(1).onBegun();
+		ShadowLooper.idleMainLooper(7, TimeUnit.SECONDS);
+		assertHint();
 	}
 
 	private void assertDot(boolean shown) {

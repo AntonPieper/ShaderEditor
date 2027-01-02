@@ -1493,6 +1493,7 @@
 	</plurals>
 	<string name="film_failed">The film could not be made. Try again.</string>
 	<string name="film_hint">Tap the red dot to finish, 30 seconds at most</string>
+	<string name="film_slow">It runs slower here, at normal speed in the film</string>
 	<string name="film_no_space">The storage is too full for a film</string>
 	<string name="film_silent">No sound in this film: the microphone could be heard in it</string>
 	<string name="film_silent_playback">No sound in this film: what other apps play could be heard in it</string>
