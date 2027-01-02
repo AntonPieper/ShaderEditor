@@ -96,19 +96,26 @@ public class SharingTest {
 	// Who made what this is a copy of, and the licence it came with.
 	@Test
 	public void aCopyGoesOutWithWhoseItWas() throws Exception {
-		files.put("Reef/LICENSE", "MIT").put("Reef/THIRD-PARTY.md", "noise")
-				.put("Reef/notes.txt", "no").put("LICENSE", "my own")
-				.put("Reef/Coral/ABOUT 2.txt", "Coral\nby mira\n" +
-						"From https://a.test/ as mira/Coral\n")
-				.put("Reef/Coral/ABOUT.txt", "what I think of it")
-				.put("Reef/Coral/grow.frag", MAIN)
-				.put("Reef/Coral/main.frag", input("grow.frag", "grow") +
-						MAIN);
+		DirectoryProjectFiles disk = new DirectoryProjectFiles(
+				temp.getRoot());
+		for (String[] file : new String[][]{{"Reef/LICENSE", "MIT"},
+				{"Reef/THIRD-PARTY.md", "noise"}, {"Reef/notes.txt", "no"},
+				{"LICENSE", "my own"},
+				{"Reef/Coral/ABOUT 2.txt", "Coral\nby mira\n" +
+						"From https://a.test/ as mira/Coral\n"},
+				{"Reef/Coral/ABOUT.txt", "what I think of it"},
+				{"Reef/Coral/grow.frag", MAIN}, {"Reef/Coral/main.frag",
+				input("grow.frag", "grow") + MAIN}}) {
+			disk.write(path(file[0]), file[1].getBytes(
+					java.nio.charset.StandardCharsets.UTF_8), null);
+		}
 		assertEquals(List.of("Reef/Coral/ABOUT 2.txt", "Reef/Coral/grow.frag",
 				"Reef/Coral/main.frag", "Reef/LICENSE", "Reef/THIRD-PARTY.md"),
-				names(share(null, "Reef/Coral/main.frag")));
+				names(Sharing.of(disk, null, path("Reef/Coral/main.frag"),
+						BuiltinNames.ALL)));
 		// One file goes as its text.
-		assertEquals(MAIN, share(null, "Reef/Coral/grow.frag").text());
+		assertEquals(MAIN, Sharing.of(disk, null,
+				path("Reef/Coral/grow.frag"), BuiltinNames.ALL).text());
 	}
 
 	// Also where nothing reads its picture.
