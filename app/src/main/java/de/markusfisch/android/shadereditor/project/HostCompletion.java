@@ -4,7 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.syntax.ShaderStage;
 
@@ -121,18 +124,46 @@ public final class HostCompletion {
 	private static final String WINDOW = HostDirective.WINDOW_KEY + "=\"";
 	private static final String UP = "../";
 
+	private static final Pattern PICTURE = Pattern.compile(
+			"\\s*#\\s*pragma\\s+se\\s+(control|input)\\b.*");
+
 	private HostCompletion() {
+	}
+
+	/**
+	 * Whether line n is a control over an input or the input under one: a
+	 * photo can take its picture's place, so neither takes what a photo has
+	 * not.
+	 */
+	public static boolean isPicture(Text text, int n) {
+		String command = command(text.line(n));
+		int step = "control".equals(command) ? 1 : -1;
+		if (command == null) {
+			return false;
+		}
+		do {
+			n += step;
+		} while (n >= 0 && n < text.lineCount() &&
+				text.line(n).matches("\\s*(//.*)?"));
+		return n >= 0 && n < text.lineCount() &&
+				(step > 0 ? "input" : "control").equals(command(text.line(n)));
+	}
+
+	private static String command(String line) {
+		Matcher m = PICTURE.matcher(line);
+		return m.matches() ? m.group(1) : null;
 	}
 
 	/**
 	 * Null when the caret is not in a part of a host line this completes;
 	 * an offer may then have no choices, as while the folder is not listed
 	 * yet. drawn: the formats this device draws into; stage: what the
-	 * file is written for, which has only its own commands.
+	 * file is written for, which has only its own commands; picture: see
+	 * {@link #isPicture}.
 	 */
 	public static Offer offer(String line, int column, ProjectPath file,
 			Listing listing, Set<HostDirective.Format> drawn,
-			ShaderStage stage) {
+			ShaderStage stage, boolean picture) {
 		if (!owns(line, column, true)) {
 			return null;
 		}
@@ -166,7 +197,7 @@ public final class HostCompletion {
 			return values(line, column, at, equals, tokens, drawn, file,
 					listing);
 		}
-		return options(line, column, at, tokens, listing);
+		return options(line, column, at, tokens, picture);
 	}
 
 	/**
@@ -616,8 +647,9 @@ public final class HostCompletion {
 	}
 
 	private static Offer options(String line, int column, Token at,
-			Tokens tokens, Listing listing) {
-		if (tokens.command.equals("sound")) {
+			Tokens tokens, boolean picture) {
+		if (tokens.command.equals("sound") ||
+				picture && tokens.command.equals("control")) {
 			return new Offer(List.of(), 0);
 		}
 		if (tokens.command.equals("loop")) {
@@ -645,7 +677,8 @@ public final class HostCompletion {
 				: tokens.command.equals("draw") ? HostDirective.DRAW_KEYS
 				: tokens.command.equals("output") ? HostDirective.OUTPUT_KEYS
 				: PASS_OPTIONS) {
-			if (fits(key, tokens)) {
+			if (fits(key, tokens) && !(picture && (key.equals("frame") ||
+					key.equals("output") || key.equals("as")))) {
 				// Beside a share, a size is the one of a file.
 				keys.add(key + (key.equals("initial") || key.equals("choices")
 						|| key.equals(HostDirective.WHERE_KEY) ||

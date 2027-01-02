@@ -15,6 +15,7 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.syntax.ShaderStage;
 import de.markusfisch.android.shadereditor.project.HostCompletion.Choice;
 import de.markusfisch.android.shadereditor.project.HostCompletion.Entry;
@@ -226,7 +227,7 @@ public class HostCompletionTest {
 		for (String file : new String[]{"fx/ink.vert", "fx/seed.vert"}) {
 			var words = HostCompletion.offer(line, line.length(),
 					path(file), HostCompletionTest::list, RGBA8_ONLY,
-					ShaderStage.VERTEX).words();
+					ShaderStage.VERTEX, false).words();
 			assertFalse(words.contains(file.substring(3).replace(".vert",
 					".frag")));
 			assertTrue(words.contains("Blur.frag"));
@@ -243,7 +244,7 @@ public class HostCompletionTest {
 	public void goesUpOnlyBelowTheRootAndWhenNothingIsTyped() {
 		assertEquals(List.of("main.frag", "fx/", "lib/"),
 				HostCompletion.offer("#include \"\"", 10, path("main.frag"),
-						HostCompletionTest::list, RGBA8_ONLY, FRAGMENT).words());
+						HostCompletionTest::list, RGBA8_ONLY, FRAGMENT, false).words());
 		assertEquals(List.of(), words("#pragma se input \"../../x|"));
 		assertEquals("#pragma se input \"../|",
 				choose("#pragma se input \"|", "../"));
@@ -346,11 +347,11 @@ public class HostCompletionTest {
 		};
 		String line = "#pragma se input \"blur.frag\" output=i";
 		assertEquals(List.of("ink"), HostCompletion.offer(line,
-				line.length(), INK, listing, RGBA8_ONLY, FRAGMENT).words());
+				line.length(), INK, listing, RGBA8_ONLY, FRAGMENT, false).words());
 		// Another file has none to name.
 		line = "#pragma se input \"seed.frag\" output=";
 		assertEquals(List.of(), HostCompletion.offer(line, line.length(),
-				INK, listing, RGBA8_ONLY, FRAGMENT).words());
+				INK, listing, RGBA8_ONLY, FRAGMENT, false).words());
 	}
 
 	@Test
@@ -388,12 +389,12 @@ public class HostCompletionTest {
 		assertEquals(List.of("rgba8", "rgba16f"),
 				HostCompletion.offer("#pragma se output format=", 25, INK,
 						HostCompletionTest::list,
-						EnumSet.of(Format.RGBA8, Format.RGBA16F), FRAGMENT).words());
+						EnumSet.of(Format.RGBA8, Format.RGBA16F), FRAGMENT, false).words());
 		// 32-bit floats are drawn where the extension for them is.
 		assertEquals(List.of("rgba8", "rgba32f"),
 				HostCompletion.offer("#pragma se output format=", 25, INK,
 						HostCompletionTest::list,
-						EnumSet.of(Format.RGBA8, Format.RGBA32F), FRAGMENT).words());
+						EnumSet.of(Format.RGBA8, Format.RGBA32F), FRAGMENT, false).words());
 	}
 
 	@Test
@@ -402,17 +403,17 @@ public class HostCompletionTest {
 						"rgba16f", "r32f", "rg32f", "rgba32f"),
 				HostCompletion.offer("#pragma se output format=", 25, INK,
 						HostCompletionTest::list,
-						EnumSet.range(Format.R8, Format.RGBA32F), FRAGMENT).words());
+						EnumSet.range(Format.R8, Format.RGBA32F), FRAGMENT, false).words());
 		assertEquals(List.of("r8", "rg8", "rgba8"),
 				HostCompletion.offer("#pragma se output format=", 25, INK,
 						HostCompletionTest::list,
-						EnumSet.of(Format.R8, Format.RG8, Format.RGBA8), FRAGMENT)
+						EnumSet.of(Format.R8, Format.RG8, Format.RGBA8), FRAGMENT, false)
 						.words());
 		assertEquals(List.of("rg8", "rgba8", "rg16f", "rgba16f", "rg32f",
 						"rgba32f"),
 				HostCompletion.offer("#pragma se output format=rg", 27, INK,
 						HostCompletionTest::list,
-						EnumSet.range(Format.R8, Format.RGBA32F), FRAGMENT).words());
+						EnumSet.range(Format.R8, Format.RGBA32F), FRAGMENT, false).words());
 	}
 
 	@Test
@@ -436,7 +437,7 @@ public class HostCompletionTest {
 	@Test
 	public void offersNothingWhileTheFolderIsNotListed() {
 		Offer offer = HostCompletion.offer("#pragma se input \"", 18, INK,
-				folder -> null, RGBA8_ONLY, FRAGMENT);
+				folder -> null, RGBA8_ONLY, FRAGMENT, false);
 		assertEquals(List.of(), offer.words());
 	}
 
@@ -700,6 +701,31 @@ public class HostCompletionTest {
 				line.substring(choice.end());
 	}
 
+	// A photo in place of the input's file has no frame, and no range.
+	@Test
+	public void aControlOverAnInputAndThatInputOfferWhatAPhotoHas() {
+		Text text = Text.of("#pragma se control \n\n// seen\n" +
+				"#pragma se input \"b.frag\" \nuniform sampler2D b;\n" +
+				"#pragma se control \nconst float A = 1.0;\n" +
+				"#pragma se input \"b.frag\" \nuniform sampler2D c;");
+		assertEquals(List.of(), pictured(text, 0).words());
+		assertEquals(List.of("filter=", "wrap=", "min=", "mag=", "mipmap="),
+				pictured(text, 3).words());
+		assertTrue(pictured(text, 5).words().contains("min="));
+		assertTrue(pictured(text, 7).words().contains("frame="));
+		assertFalse(HostCompletion.isPicture(text, 4));
+		assertFalse(HostCompletion.isPicture(Text.of(
+				"#pragma se control"), 0));
+		assertFalse(HostCompletion.isPicture(Text.of(
+				"#pragma se input"), 0));
+	}
+
+	private static Offer pictured(Text text, int n) {
+		return HostCompletion.offer(text.line(n), text.line(n).length(), INK,
+				HostCompletionTest::list, RGBA8_ONLY, FRAGMENT,
+				HostCompletion.isPicture(text, n));
+	}
+
 	private static List<String> words(String marked) {
 		return offer(marked).words();
 	}
@@ -707,7 +733,7 @@ public class HostCompletionTest {
 	private static Offer offer(String marked) {
 		int caret = marked.indexOf('|');
 		return HostCompletion.offer(marked.replace("|", ""), caret, INK,
-				HostCompletionTest::list, RGBA8_ONLY, FRAGMENT);
+				HostCompletionTest::list, RGBA8_ONLY, FRAGMENT, false);
 	}
 
 	// The line with the choice applied, the caret marked.

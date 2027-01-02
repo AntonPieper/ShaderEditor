@@ -445,6 +445,105 @@ public class ControlLineTest {
 	}
 
 	@Test
+	public void standsOverAnInputOfAPictureOrAPass() {
+		for (String file : new String[]{"city.frag", "city.png"}) {
+			String line = "\t#pragma se input \"" + file +
+					"\" filter=linear mipmap=linear // the street";
+			HostDirectives read = directives("#pragma se control \"Outside\"",
+					"", "// what one sees", line, "/* a",
+					"b */ uniform sampler2D city;",
+					"#pragma se control min=0 max=1",
+					"const float DROPS = 0.5;");
+			assertEquals(List.of(), read.diagnostics());
+			assertEquals(2, read.controls().size());
+			Control city = read.controls().get(0);
+			assertEquals(Kind.PICTURE, city.kind());
+			assertEquals("Outside", city.name());
+			assertEquals("city", city.constant());
+			assertEquals(1, city.pragma());
+			assertEquals(4, city.line());
+			assertEquals("\"" + file + "\"", line.substring(
+					city.value().start(), city.value().end()));
+			assertEquals(1, read.inputs().size());
+		}
+		assertEquals("City lights", directives("#pragma se control",
+				"#pragma se input \"a.png\"", "uniform sampler2D CITY_LIGHTS;")
+				.controls().get(0).name());
+	}
+
+	@Test
+	public void saysAtItsLineWhereNoPhotoCanStand() {
+		String from = "from a file";
+		assertPicture("self frame=previous", "sampler2D", from);
+		assertPicture("microphoneSamples filter=linear", "sampler2D", from);
+		assertPicture("touchEvents axes=x,y", "vec4", from);
+		assertPicture("\"a.txt\"", "usampler2D", from);
+		assertPicture("\"a.glsl\" as=text", "usampler2D", from);
+		assertPicture("\"a.png\"", "samplerCube", from);
+		assertPicture("\"a.frag\"", "usampler2D", from);
+		assertPicture("\"a.frag\" frame=previous", "sampler2D",
+				"takes no frame=");
+		assertPicture("\"a.frag\" output=ink", "sampler2D",
+				"takes no frame=");
+		assertPicture("\"a.glsl\" as=glsl", "sampler2D",
+				"takes no frame=");
+		for (String option : new String[]{"min=0", "max=1",
+				"choices=\"A, B\""}) {
+			assertDirectiveError("only a name",
+					"#pragma se control " + option,
+					"#pragma se input \"a.png\"", "uniform sampler2D a;");
+		}
+		// What is wrong with the input is said once, by its own line.
+		HostDirectives broken = directives("#pragma se control",
+				"#pragma se input \"a.png\" wrap=x", "uniform sampler2D a;");
+		assertEquals(1, broken.diagnostics().size());
+		assertEquals(2, broken.diagnostics().get(0).line());
+		// The input stands right above its declaration, under the control.
+		List<ProjectDiagnostic> between = directives(
+				"#pragma se input \"a.png\"", "#pragma se control",
+				"uniform sampler2D a;").diagnostics();
+		assertEquals(1, between.get(0).line());
+		assertTrue(between.toString(), between.get(0).message().contains(
+				"Only comments may separate"));
+	}
+
+	@Test
+	public void aPictureToTurnChangesNothingYetAndIsListedOnce() {
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("main.frag", lines("#include \"c.glsl\"",
+						"#include \"c.glsl\"", MAIN))
+				.put("city.frag", MAIN)
+				.put("c.glsl", lines("#ifndef C", "#define C",
+						"#pragma se control",
+						"#pragma se input \"city.frag\"",
+						"uniform sampler2D city;", "#endif"));
+		Preparation prepared = prepare(files);
+		assertEquals(List.of(), constants(prepared));
+		assertEquals(2, prepared.plan().passes().size());
+	}
+
+	private static void assertPicture(String input, String type,
+			String message) {
+		assertDirectiveError(message, "#pragma se control",
+				"#pragma se input " + input, "uniform " + type + " a" +
+						(type.equals("vec4") ? "[8];" : ";"));
+	}
+
+	private static void assertDirectiveError(String message,
+			String... lines) {
+		List<ProjectDiagnostic> told = directives(lines).diagnostics();
+		assertEquals(told.toString(), 1, told.size());
+		assertEquals(told.toString(), 1, told.get(0).line());
+		assertTrue(told.toString(), told.get(0).message().contains(message));
+	}
+
+	private static HostDirectives directives(String... lines) {
+		return HostDirectives.parse(SourceAssembly.assemble(
+				new MemoryProjectFiles().put("main.frag", lines(lines)),
+				path("main.frag"), ProjectLimits.DEFAULT), BuiltinNames.ALL);
+	}
+
+	@Test
 	public void targetStillStaysOutOfIncludes() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines("#include \"lib.glsl\"", MAIN))

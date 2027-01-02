@@ -1787,7 +1787,9 @@ final class CodeViewSourceEditor {
 			return true;
 		}
 		HostCompletion.Offer offer = HostCompletion.offer(text, column,
-				links.place(), links, links.drawnFormats(), scope.stage());
+				links.place(), links, links.drawnFormats(), scope.stage(),
+				HostCompletion.isPicture(document.text(),
+						document.text().lineOf(caret)));
 		if (offer.choices().isEmpty()) {
 			// A name typed whole is shown as if the caret rested in it.
 			HostCompletion.Named whole = HostCompletion.named(text, column,

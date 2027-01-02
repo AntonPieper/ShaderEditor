@@ -123,6 +123,6 @@ public class StageCompletionTest {
 	private static List<String> host(String line, ShaderStage stage) {
 		return HostCompletion.offer(line, line.length(),
 				ProjectPath.parse("main.vert").value(), folder -> List.of(),
-				EnumSet.of(HostDirective.Format.RGBA8), stage).words();
+				EnumSet.of(HostDirective.Format.RGBA8), stage, false).words();
 	}
 }

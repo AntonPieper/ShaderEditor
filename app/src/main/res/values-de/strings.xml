@@ -2237,6 +2237,9 @@
 	<string name="said_time_min">min=%1$s von time muss mindestens 0 sein</string>
 	<string name="said_time_one">Der Bereich von time muss 1 enthalten, die jetzige Geschwindigkeit</string>
 	<string name="said_vec3_colour">Ein vec3-control ist eine Farbe mit Anteilen von 0 bis 1: es nimmt weder min=, max= noch choices=</string>
+	<string name="said_control_picture">#pragma se control über einem input braucht einen, der ein Bild oder einen Pass als sampler2D aus einer Datei liest</string>
+	<string name="said_control_picture_pass">Ein Foto kann an die Stelle dieses input treten, darum nimmt seine Zeile weder frame=, output= noch as=</string>
+	<string name="said_control_picture_options">#pragma se control über einem input nimmt nur einen Namen, weder min=, max= noch choices=</string>
 	<string name="said_choices_int">choices= gilt für int, float nimmt min= und max=</string>
 	<string name="said_choices_or_range">Schreib entweder choices= oder min= und max=</string>
 	<string name="said_no_choice">Der Wert %1$s ist keine Auswahl, sie werden von 0 bis %2$s gezählt</string>
