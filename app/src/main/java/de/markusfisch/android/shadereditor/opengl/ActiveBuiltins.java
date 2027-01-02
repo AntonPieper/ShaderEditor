@@ -412,6 +412,15 @@ final class ActiveBuiltins {
 				: isPlayed(slot) ? own : before != null ? before : next;
 	}
 
+	// One that is not drawn again: the next goes on from what it was given.
+	void skip(@NonNull LivePicture picture) {
+		for (var value : picture.values.entrySet()) {
+			if (value.getValue().length > 0) {
+				said.put(value.getKey(), value.getValue());
+			}
+		}
+	}
+
 	// Else the source says what the phone does now.
 	private static boolean isPlayed(@NonNull Slot slot) {
 		return !slot.uniform().isTold() &&

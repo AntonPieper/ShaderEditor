@@ -19,6 +19,9 @@ public final class Played {
 	// Where Touch.AXES has what a pointer's size is.
 	private static final int SIZE = Touch.AXES.indexOf("touch_major");
 
+	// By less than this a frame of a film and its picture are apart.
+	private static final long NEAR = 4000000L;
+
 	@NonNull
 	final InputLog log;
 	private final EngineHost host;
@@ -105,6 +108,33 @@ public final class Played {
 			var next = pictures.get(i);
 			if (parts(next.nanos - Math.max(next.since,
 					pictures.get(i - 1).nanos), fps) > 1) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The same of a stretch of the film of the screen, whose frames are shown
+	 * at so many nanoseconds after the first: from one until another, or the
+	 * end. What that film left out lacks there too.
+	 */
+	public synchronized boolean lacks(int fps, @NonNull long[] shown, int from,
+			int to) {
+		int frame = from;
+		for (var next : pictures) {
+			long first = pictures.get(0).nanos;
+			long until = next.nanos - NEAR - first;
+			if (until <= shown[from]) {
+				continue;
+			} else if (to < shown.length && until > shown[to]) {
+				break;
+			}
+			while (frame + 1 < to && shown[frame + 1] < until) {
+				++frame;
+			}
+			if (parts(next.nanos - Math.max(next.since,
+					first + shown[frame]), fps) > 1) {
 				return true;
 			}
 		}

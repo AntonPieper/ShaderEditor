@@ -2799,6 +2799,18 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return false;
 	}
 
+	// Whether a picture needs none of those before it, not even to know how
+	// much was heard since, or which of its passes are due.
+	boolean standsAlone() {
+		for (int pass : schedule.frame) {
+			if (schedule.keepsHistory(pass) || schedule.carries(pass) ||
+					clocks[pass] != null) {
+				return false;
+			}
+		}
+		return sounds.isEmpty();
+	}
+
 	// Whether present() has nothing to show: no frame was drawn since
 	// the targets were made, or a restart asks for its first frame.
 	boolean needsFrame() {

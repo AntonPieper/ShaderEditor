@@ -86,7 +86,7 @@ public class FilmEndsTest {
 				return space;
 			}
 		};
-		film.soundOf = soundOf;
+		film.recorded = soundOf;
 		var opened = new CountDownLatch(1);
 		film.open(opened::countDown);
 		Screens.until("the encoders are open", opened);
@@ -105,6 +105,20 @@ public class FilmEndsTest {
 		open(0);
 		film.end(0);
 		assertFalse(film.begin());
+		assertEnds(Film.Problem.SHORT);
+	}
+
+	// So that it comes again if it is to stand.
+	@Test
+	public void aPictureThatIsLeftOutIsSaid() throws Exception {
+		open(0);
+		assertTrue(film.begin());
+		assertTrue(film.frame(0, 0));
+		assertFalse(film.frame(FRAME / 2, 0));
+		assertTrue(film.frame(FRAME, 0));
+		film.end(FRAME);
+		// Nobody waits for one any more.
+		assertTrue(film.frame(FRAME * 3 / 2, 0));
 		assertEnds(Film.Problem.SHORT);
 	}
 

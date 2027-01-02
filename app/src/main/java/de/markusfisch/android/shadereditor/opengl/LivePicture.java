@@ -34,7 +34,7 @@ final class LivePicture {
 	@NonNull
 	List<Tuning> tuned = List.of();
 	// By program and the uniform's name, as Rest.Values has it.
-	private final Map<List<Object>, int[]> values = new HashMap<>();
+	final Map<List<Object>, int[]> values = new HashMap<>();
 
 	LivePicture(@NonNull FrameInputs frame, long nanos) {
 		this.nanos = nanos;

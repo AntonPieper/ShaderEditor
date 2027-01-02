@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.Activity;
 import android.app.Instrumentation;
@@ -13,10 +14,12 @@ import android.media.Image;
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
+import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -47,6 +50,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import de.markusfisch.android.shadereditor.activity.PreferencesActivity;
 import de.markusfisch.android.shadereditor.opengl.ExactRun;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -643,23 +647,26 @@ public class ExactFilmTest {
 		assertTrue("" + apart, apart <= .8 * (longest + step) / millis + .005);
 	}
 
-	private record Sound(long micros, byte[] bytes) {
+	private record Sample(long micros, boolean key, byte[] bytes) {
 	}
 
-	private static List<Sound> sound(File film) throws IOException {
-		var all = new ArrayList<Sound>();
+	private static List<Sample> samples(File film, String kind)
+			throws IOException {
+		var all = new ArrayList<Sample>();
 		var extractor = new MediaExtractor();
 		extractor.setDataSource(film.getPath());
 		for (int i = 0; i < extractor.getTrackCount(); ++i) {
 			if (extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)
-					.startsWith("audio/")) {
+					.startsWith(kind)) {
 				extractor.selectTrack(i);
 			}
 		}
-		var bytes = ByteBuffer.allocate(1 << 16);
+		var bytes = ByteBuffer.allocate(1 << 20);
 		for (int size; (size = extractor.readSampleData(bytes, 0)) >= 0;
 				extractor.advance()) {
-			all.add(new Sound(extractor.getSampleTime(),
+			all.add(new Sample(extractor.getSampleTime(),
+					(extractor.getSampleFlags() &
+							MediaExtractor.SAMPLE_FLAG_SYNC) != 0,
 					Arrays.copyOf(bytes.array(), size)));
 		}
 		extractor.release();
@@ -670,11 +677,18 @@ public class ExactFilmTest {
 	// while the smooth one is drawn; drawing: once that begins.
 	private Ended smooth(String name, File today, Runnable drawing)
 			throws Exception {
+		return smooth(name, FPS, drawing, 3000);
+	}
+
+	// stalls: until each, and until the end, in ms; in each the thread that
+	// draws stands for half a second.
+	private Ended smooth(String name, int fps, Runnable drawing,
+			long... stalls) throws Exception {
 		var begun = new CountDownLatch(1);
 		var ended = new CountDownLatch(1);
 		var end = new AtomicReference<Ended>();
 		instrumentation.runOnMainSync(() -> assertTrue(view.startSmoothFilm(
-				name, FPS, new ExactFilm.Listener() {
+				name, fps, new ExactFilm.Listener() {
 					private boolean draws;
 
 					@Override
@@ -697,7 +711,12 @@ public class ExactFilmTest {
 					}
 				})));
 		await(begun);
-		Thread.sleep(3000);
+		for (int i = 0; i < stalls.length; ++i) {
+			Thread.sleep(stalls[i]);
+			if (i + 1 < stalls.length) {
+				view.queueEvent(() -> SystemClock.sleep(500));
+			}
+		}
 		instrumentation.runOnMainSync(view::endFilm);
 		await(ended);
 		assertNull(end.get().problem);
@@ -737,8 +756,12 @@ public class ExactFilmTest {
 			drew.countDown();
 		}).film;
 		assertEquals("no gap: it was not drawn", 0, drew.getCount());
-		var then = sound(today);
-		var now = sound(smooth);
+		assertSameSound(today, smooth);
+	}
+
+	private void assertSameSound(File today, File smooth) throws IOException {
+		var then = samples(today, "audio/");
+		var now = samples(smooth, "audio/");
 		assertTrue("" + then.size(), then.size() > 100);
 		assertEquals(then.size(), now.size());
 		for (int i = 0; i < then.size(); ++i) {
@@ -747,6 +770,181 @@ public class ExactFilmTest {
 					now.get(i).bytes));
 		}
 		say("smooth: " + now.size() + " samples of sound, the same");
+	}
+
+	// Says its time in steps of 20 ms, as HEAVY its frame, and is white at
+	// the top while a tone of 4800 samples in 24000 is heard.
+	private static final String BEEPS = String.join("\n", "#version 300 es",
+			"#pragma se pass fps=30",
+			"precision highp float;",
+			"precision highp int;",
+			"#pragma se sound \"beep.frag\"",
+			"uniform vec2 resolution;",
+			"uniform float time;",
+			"uniform int soundPosition;",
+			"out vec4 color;",
+			"void main() {",
+			"	vec2 uv = gl_FragCoord.xy / resolution;",
+			"	int bit = int(time * 50.0) >> int(uv.x * " + BITS + ".0) & 1;",
+			"	bool beeps = soundPosition % 24000 < 4800;",
+			"	color = vec4(vec3(uv.y > 0.7 ? float(beeps)",
+			"			: uv.y > 0.3 ? float(bit) : 0.5 * uv.x), 1.0);",
+			"}", "");
+	private static final String BEEP = String.join("\n", "#version 300 es",
+			"precision highp float;",
+			"precision highp int;",
+			"uniform highp int soundPosition;",
+			"out vec4 color;",
+			"void main() {",
+			"	int at = soundPosition + int(gl_FragCoord.x);",
+			"	float tone = at % 24000 < 4800",
+			"			? 0.5 * sin(6.2831853 * float(at % 100) / 100.0) : 0.0;",
+			"	color = vec4(tone, tone, 0.0, 1.0);",
+			"}", "");
+
+	// When each beep begins, in microseconds: seen, or heard.
+	private static List<Long> beeps(File film, boolean heard)
+			throws IOException {
+		var all = new ArrayList<Long>();
+		// When it was there last. One that is there at the start began before.
+		var last = new long[]{0};
+		decode(film, heard ? "audio/" : "video/", (codec, index, info) -> {
+			if (!heard) {
+				try (var image = codec.getOutputImage(index)) {
+					var plane = image.getPlanes()[0];
+					var at = image.getCropRect().height() / 8 *
+							plane.getRowStride() + image.getCropRect().width() /
+							2 * plane.getPixelStride();
+					beep(all, last, info.presentationTimeUs,
+							(plane.getBuffer().get(at) & 0xff) > 128);
+				}
+				return;
+			}
+			var format = codec.getOutputFormat();
+			int rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+			int channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+			var bytes = codec.getOutputBuffer(index);
+			bytes.position(info.offset).limit(info.offset + info.size);
+			var samples = bytes.order(java.nio.ByteOrder.nativeOrder())
+					.asShortBuffer();
+			for (int i = 0; i < samples.limit(); i += channels) {
+				beep(all, last, info.presentationTimeUs +
+								i / channels * 1000000L / rate,
+						Math.abs(samples.get(i)) > 4000);
+			}
+		});
+		return all;
+	}
+
+	private static void beep(List<Long> all, long[] last, long micros,
+			boolean there) {
+		if (there) {
+			if (micros - last[0] > 200000) {
+				all.add(micros);
+			}
+			last[0] = micros;
+		}
+	}
+
+	// The whole way: a shader that is fast but for two stalls. What ran
+	// smoothly is the screen's, sample by sample, the rest is drawn; time and
+	// sound go through the seams.
+	@Test
+	public void whatRanSmoothlyIsTheScreensThroughTwoStalls()
+			throws Exception {
+		// Small, so that any device's encoder follows.
+		instrumentation.runOnMainSync(() -> view.setLayoutParams(
+				new FrameLayout.LayoutParams(320, 320)));
+		instrumentation.waitForIdleSync();
+		assertEquals(320, view.getWidth());
+		drawOn(set(files(Map.of("main.frag", BEEPS, "beep.frag", BEEP))));
+		var today = new File(folder, "stalls-today.mp4");
+		// At 30 a second live, a gap is from 75 ms on.
+		int fps = 20;
+		var film = kept(smooth("stalls", fps, () -> copyToday(today), 3000,
+				2500, 3000), "stalls");
+		assertTrue("it was not drawn", today.exists());
+
+		var then = samples(today, "video/");
+		var now = samples(film, "video/");
+		// An encoder gives a key frame after 60: sooner only if asked.
+		int key = 0;
+		int most = 0;
+		int keys = 0;
+		for (int i = 1; i < then.size(); ++i) {
+			if (then.get(i).key) {
+				most = Math.max(most, i - key);
+				key = i;
+				++keys;
+			}
+		}
+		say("stalls: keys after the first " + keys + ", furthest apart " +
+				most + " pictures, " + then.size() + " pictures");
+		// Never each: so does Android 6 once it is asked.
+		assertTrue("" + keys, keys < then.size() / 10);
+		// It is not, and may give none after the first: all is drawn then.
+		assumeTrue(keys > 1 ||
+				Build.VERSION.SDK_INT >= Build.VERSION_CODES.N);
+		assertTrue("" + keys, keys > 1);
+		assertTrue("" + most, most < 55 ||
+				Build.VERSION.SDK_INT < Build.VERSION_CODES.N);
+
+		var recorded = new TreeMap<Long, byte[]>();
+		for (var sample : then) {
+			recorded.put(sample.micros, sample.bytes);
+		}
+		int taken = 0;
+		var seams = new ArrayList<Long>();
+		boolean before = false;
+		for (int i = 0; i < now.size(); ++i) {
+			var sample = now.get(i);
+			// Android's writer evens out up to 100 us between two.
+			var same = recorded.floorEntry(sample.micros + 200);
+			boolean is = same != null && sample.micros - same.getKey() < 200 &&
+					Arrays.equals(sample.bytes, same.getValue());
+			if (i > 0 && is != before) {
+				seams.add(sample.micros);
+				// Drawn from a key frame on, the first may be the same too.
+				assertTrue("" + sample.micros, !is || sample.key);
+			}
+			before = is;
+			taken += is ? 1 : 0;
+			// Neither a stall is left nor a hole at a seam.
+			assertTrue("" + sample.micros, i == 0 || sample.micros >
+					now.get(i - 1).micros && sample.micros -
+					now.get(i - 1).micros < 1600000 / fps);
+		}
+		say("stalls: taken " + taken + " of " + now.size() + ", seams at us " +
+				seams);
+		assertTrue("nothing was joined", taken > 15);
+		assertTrue("" + seams, seams.size() > 1);
+
+		// Each says the time it is shown at, but for its step of 20 ms.
+		long first = Long.MIN_VALUE;
+		for (var picture : pictures("stalls", film)) {
+			long late = picture.number * 20000L - picture.micros;
+			first = first == Long.MIN_VALUE ? late : first;
+			long round = (1 << BITS) * 20000L;
+			long off = Math.floorMod(late - first + round / 2, round) -
+					round / 2;
+			assertTrue(picture.micros + ": " + off, Math.abs(off) < 45000);
+		}
+
+		assertSameSound(today, film);
+		// What is heard is seen then, in what is taken and what is drawn.
+		var heard = beeps(film, true);
+		var seen = beeps(film, false);
+		say("stalls: heard at us " + heard + ", seen at " + seen);
+		// However slowly the device makes its sound.
+		assertTrue("" + heard, heard.size() > 2);
+		for (long beep : heard) {
+			long next = Long.MAX_VALUE;
+			for (long flash : seen) {
+				next = Math.min(next, Math.abs(flash - beep));
+			}
+			assertTrue(beep + " heard, " + next + " from " + seen,
+					next < 120000);
+		}
 	}
 
 	// Given up, the film of the screen is what there is, as it was.
@@ -769,6 +967,74 @@ public class ExactFilmTest {
 			copy(b, other);
 		}
 		assertTrue(Arrays.equals(one.toByteArray(), other.toByteArray()));
+	}
+
+	// A plain film of a picture that rests but for a control, dragged and let
+	// go: what then stands on the screen is in it at once, not only at its end.
+	@Test
+	public void whatAControlWasDraggedToStandsInThePlainFilm()
+			throws Exception {
+		instrumentation.runOnMainSync(() -> view.setLayoutParams(
+				new FrameLayout.LayoutParams(320, 320)));
+		instrumentation.waitForIdleSync();
+		var made = Preparation.prepare(files(Map.of("main.frag", String.join(
+						"\n", "#version 300 es", "precision highp float;",
+						"uniform vec2 resolution;", "out vec4 color;",
+						"void main() {",
+						"	float x = gl_FragCoord.x / resolution.x;",
+						"	color = vec4(vec3(step(abs(x - se_control0), 0.02)),",
+						"			1.0);", "}", ""))),
+				ProjectPath.parse("main.frag").value(), ProjectLimits.DEFAULT,
+				UniformTable.builtins());
+		assertNotNull("" + made.diagnostics(), made.plan());
+		var control = new Tuning("se_control0", Tuning.Type.FLOAT, .1);
+		var latch = new CountDownLatch(1);
+		drew.set(latch);
+		instrumentation.runOnMainSync(() -> view.continuePlan(made, 1f,
+				"picture", List.of(control), null));
+		await(latch);
+		for (int i = 0; i < 5; ++i) {
+			control.set(.1);
+			view.applyTuning();
+			var begun = new CountDownLatch(1);
+			var ended = new CountDownLatch(1);
+			var end = new AtomicReference<Ended>();
+			String name = "drag-" + i;
+			instrumentation.runOnMainSync(() -> assertTrue(view.startFilm(
+					name, new Film.Listener() {
+						@Override
+						public void onBegun() {
+							begun.countDown();
+						}
+
+						@Override
+						public void onEnded(File film, Film.Problem problem) {
+							end.set(new Ended(film, problem));
+							ended.countDown();
+						}
+					})));
+			await(begun);
+			long from = SystemClock.uptimeMillis();
+			// Each time it ends at another place between two frames.
+			int moves = 60 + i;
+			for (int move = 1; move <= moves; ++move) {
+				control.set(.1 + .8 * move / moves);
+				view.applyTuning();
+				Thread.sleep(8);
+			}
+			long dragged = SystemClock.uptimeMillis() - from;
+			Thread.sleep(2000);
+			instrumentation.runOnMainSync(view::endFilm);
+			await(ended);
+			var bars = bars(name, kept(end.get(), name));
+			long last = bars.lastKey();
+			assertEquals(.9, bars.get(last), .01);
+			// Its end says the last twice. Before, over the rest, it stands.
+			var standing = bars.floorEntry(last - 1000000);
+			say(name + " dragged for ms " + dragged + ", stands from us " +
+					standing.getKey() + " at " + standing.getValue());
+			assertEquals(.9, standing.getValue(), .01);
+		}
 	}
 
 	// It ends at its bound; and given up it leaves nothing.
