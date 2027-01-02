@@ -697,6 +697,7 @@
 	<string name="copy_not_saved">副本未儲存：%s</string>
 	<string name="copy_saved">副本已儲存</string>
 	<string name="copy_saved_named">已儲存副本：%s</string>
+	<string name="copy_of">%s 的副本</string>
 	<string name="copy_name">%s 副本</string>
 	<string name="copy_kept">著色器庫中已有這些檔案，維持原樣。副本使用它們，而不是範例自帶的：%s</string>
 	<string name="shadertoy_untitled">ShaderToy</string>

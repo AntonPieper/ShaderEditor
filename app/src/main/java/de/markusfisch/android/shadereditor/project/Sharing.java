@@ -19,7 +19,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.editor.NewSound;
 
 /**
@@ -40,6 +42,9 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 	// What the name of a ZIP ends with while it is written.
 	private static final String MAKING = ".part";
 	private static final String PUT_AWAY = "it was put away";
+	// The site puts the notices of others beside a licence so, too.
+	private static final Pattern TERMS = Pattern.compile("(?i)third-party" +
+			"(\\.(md|txt))?|" + LibraryAdding.NOTICE.pattern());
 
 	Sharing(ProjectPath entry, Map<String, byte[]> files,
 			List<String> missing) {
@@ -68,6 +73,9 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		}
 		Sharing all = collect(files, read, entry, Set.of());
 		ProjectStore walk = files.walk();
+		if (all.files.size() > 1) {
+			origin(walk, entry.getFolder(), all.files);
+		}
 		long left = ZipProjectFiles.LIMITS.bytes();
 		Iterator<Map.Entry<String, byte[]>> each =
 				all.files.entrySet().iterator();
@@ -280,6 +288,52 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				}
 			}
 		}
+	}
+
+	// Where the shader in folder is a copy of somebody else's, what says so
+	// goes along, with the nearest licence and notices.
+	private static void origin(ProjectStore files, String folder,
+			Map<String, byte[]> taken) {
+		Set<String> said = CommunityShaders.origins(files, folder,
+				names(files, folder)).keySet();
+		take(folder, said, taken);
+		// Not the library's own, at its top.
+		for (String in = folder; !said.isEmpty() && !in.isEmpty();
+				in = ProjectPath.of(in).getFolder()) {
+			List<String> terms = new ArrayList<>();
+			for (String name : names(files, in)) {
+				if (TERMS.matcher(name).matches()) {
+					terms.add(name);
+				}
+			}
+			if (!terms.isEmpty()) {
+				take(in, terms, taken);
+				return;
+			}
+		}
+	}
+
+	private static void take(String folder, Collection<String> names,
+			Map<String, byte[]> taken) {
+		for (String name : names) {
+			String path = folder.isEmpty() ? name : folder + "/" + name;
+			if (!taken.containsKey(path)) {
+				taken.put(path, null);
+			}
+		}
+	}
+
+	private static List<String> names(ProjectStore files, String folder) {
+		List<String> names = new ArrayList<>();
+		if (files.list(folder.isEmpty() ? null : ProjectPath.of(folder))
+				instanceof ProjectStore.Entries entries) {
+			for (ProjectStore.Entry entry : entries.entries()) {
+				if (!entry.folder()) {
+					names.add(entry.name());
+				}
+			}
+		}
+		return names;
 	}
 
 	// Null for one that is not valid.

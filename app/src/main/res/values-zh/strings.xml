@@ -697,6 +697,7 @@
 	<string name="copy_not_saved">副本未保存：%s</string>
 	<string name="copy_saved">副本已保存</string>
 	<string name="copy_saved_named">已保存副本：%s</string>
+	<string name="copy_of">%s 的副本</string>
 	<string name="copy_name">%s 副本</string>
 	<string name="copy_kept">库中已有这些文件，保持原样。副本使用它们，而不是示例自带的：%s</string>
 	<string name="shadertoy_untitled">ShaderToy</string>

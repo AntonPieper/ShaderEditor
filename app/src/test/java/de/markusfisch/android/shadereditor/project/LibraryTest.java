@@ -574,10 +574,11 @@ public class LibraryTest {
 		String text = "#include \"../../lib/noise.glsl\"\r" + MAIN;
 		Map<ProjectPath, byte[]> files = new HashMap<>(Map.of(main,
 				text.getBytes(StandardCharsets.UTF_8), path("lib/noise.glsl"),
-				"theirs".getBytes(StandardCharsets.UTF_8), path("ABOUT.txt"),
+				"theirs".getBytes(StandardCharsets.UTF_8), path("Wallpapers/Tide/ABOUT.txt"),
 				"their own".getBytes(StandardCharsets.UTF_8),
-				path("ABOUT 2.txt/tint.glsl"), new byte[0],
-				path("about 3.TXT/x.glsl"), new byte[0]));
+				path("Wallpapers/Tide/ABOUT 2.txt/tint.glsl"),
+				new byte[0],
+				path("Wallpapers/Tide/about 3.TXT/x.glsl"), new byte[0]));
 		Library.Created made = library.copyWhole(aside, files, main,
 				"by mira\n", "Low tide");
 		assertNull(made.problem());
@@ -588,10 +589,11 @@ public class LibraryTest {
 		assertEquals("theirs", text(new File(folder,
 				"Low tide 2/lib/noise.glsl")));
 		assertEquals("their own", text(new File(folder,
-				"Low tide 2/ABOUT.txt")));
+				"Low tide 2/Wallpapers/Tide/ABOUT.txt")));
 		assertEquals("by mira\n", text(new File(folder,
-				"Low tide 2/ABOUT 4.txt")));
-		assertTrue(new File(folder, "Low tide 2/ABOUT 2.txt/tint.glsl")
+				"Low tide 2/Wallpapers/Tide/ABOUT 4.txt")));
+		assertTrue(new File(folder, "Low tide 2/Wallpapers/Tide/" +
+				"ABOUT 2.txt/tint.glsl")
 				.isFile());
 		assertEquals("mine", text(new File(folder, "lib/noise.glsl")));
 		assertTrue(new File(folder, ".copy/x").isDirectory());

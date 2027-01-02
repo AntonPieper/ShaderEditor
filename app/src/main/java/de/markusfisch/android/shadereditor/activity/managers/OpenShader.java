@@ -20,6 +20,7 @@ import java.util.Objects;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Shown;
@@ -102,6 +103,22 @@ public final class OpenShader implements SheetContent.Subject {
 	@Override
 	public Description about() {
 		return describing.about();
+	}
+
+	@Nullable
+	@Override
+	public CommunityShaders.Origin origin() {
+		return describing.origin();
+	}
+
+	// As a link to it does, which says why where it cannot be had.
+	@Override
+	public void openOrigin() {
+		CommunityShaders.Origin origin = origin();
+		if (origin != null) {
+			drawer.openLinked(origin.id(), () -> {
+			});
+		}
 	}
 
 	@Override

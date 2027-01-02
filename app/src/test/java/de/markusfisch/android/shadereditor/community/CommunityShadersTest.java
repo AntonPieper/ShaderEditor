@@ -1,10 +1,12 @@
 package de.markusfisch.android.shadereditor.community;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
 import org.junit.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -27,6 +29,44 @@ public class CommunityShadersTest {
 				CommunityShaders.about("Low tide", "mira/Tide", "other", SITE));
 		assertEquals("Low tide\nby mira\nFrom https://a.test/ as mira/Tide\n",
 				CommunityShaders.about("Low tide", "mira/Tide", "", SITE));
+	}
+
+	@Test
+	public void whatACopySaysIsReadAgain() {
+		for (String licence : List.of("MIT", "other", "")) {
+			assertEquals(new CommunityShaders.Origin("Low tide", "mira",
+					licence, "mira/Tide"), CommunityShaders.origin(
+					CommunityShaders.about("Low tide", "mira/Tide", licence,
+							SITE)));
+		}
+		// By another editor, with a line added and its ends changed.
+		assertEquals("mira", CommunityShaders.origin(
+				"Low tide\r\nby mira\r\nFrom https://a.test/ as mira/Tide" +
+						"\r\nmine is blue\r\n").author());
+	}
+
+	@Test
+	public void whatSaysNothingOfThatKindIsNoOrigin() {
+		for (String text : List.of("", "My own notes\nby hand\n",
+				"\nby mira\nFrom https://a.test/ as mira/Tide\n",
+				"Low tide\nFrom https://a.test/ as mira/Tide\n",
+				"Low tide\nby mira\nFrom https://a.test/ as Tide\n",
+				"\u202e\nby \u0007\nFrom https://a.test/ as mira/Tide\n",
+				"x".repeat(5 << 20))) {
+			assertNull(CommunityShaders.origin(text));
+		}
+		assertNull(CommunityShaders.origin(new String(CommunityShaders.about(
+				"Low tide", "mira/Tide", "MIT", SITE).getBytes(
+				StandardCharsets.UTF_16), StandardCharsets.UTF_8)));
+	}
+
+	@Test
+	public void aNameShowsNoHiddenCharactersAndEnds() {
+		CommunityShaders.Origin origin = CommunityShaders.origin(
+				"\u202eLow\u0007 tide\nby " + "m".repeat(5000) +
+						"\nFrom https://a.test/ as mira/Tide\n");
+		assertEquals("Low tide", origin.name());
+		assertEquals(48, origin.author().length());
 	}
 
 	@Test
