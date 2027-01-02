@@ -1,9 +1,11 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.File;
 import java.math.BigDecimal;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * One thing a shader's author lets others turn: a constant, the speed of
@@ -38,7 +40,7 @@ public record Control(
 		double min,
 		double max,
 		List<String> choices,
-		List<Double> author,
+		Value author,
 		Span statement,
 		Span value) {
 	public enum Kind {FLOAT, INT, CHOICE, COLOUR, SPEED, PICTURE}
@@ -51,13 +53,68 @@ public record Control(
 	public record Key(ProjectPath file, String constant) {
 	}
 
+	/**
+	 * What a control is set to: numbers, as many as its kind has, or the
+	 * path of a picture as the line of its input names it. photo is the file
+	 * of the app's own that stands there, null where it is the author's;
+	 * it makes no other value.
+	 */
+	public record Value(List<Double> parts, String path, File photo) {
+		public static Value of(double... numbers) {
+			List<Double> parts = new ArrayList<>();
+			for (double number : numbers) {
+				parts.add(number);
+			}
+			return new Value(List.copyOf(parts), null, null);
+		}
+
+		static Value picture(String path) {
+			return new Value(List.of(), path, null);
+		}
+
+		/** A photo, which a copy has beside the file that names it. */
+		static Value of(File photo) {
+			return new Value(List.of(), AppTextures.FOLDER + "/" +
+					photo.getName(), photo);
+		}
+
+		/** What is in the file of photo. Off the main thread. */
+		public ProjectFiles.Read read() {
+			return new DirectoryProjectFiles(photo.getParentFile()).read(
+					ProjectPath.of(photo.getName()));
+		}
+
+		public double number() {
+			return parts.get(0);
+		}
+
+		public double[] numbers() {
+			double[] numbers = new double[parts.size()];
+			for (int i = 0; i < numbers.length; ++i) {
+				numbers[i] = parts.get(i);
+			}
+			return numbers;
+		}
+
+		@Override
+		public boolean equals(Object other) {
+			return other instanceof Value value &&
+					parts.equals(value.parts) &&
+					Objects.equals(path, value.path);
+		}
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(parts, path);
+		}
+	}
+
 	public static final String TIME = "time";
 	/** The most characters of a name and of a choice. */
 	public static final int MAX_NAME = 40;
 
 	public Control {
 		choices = List.copyOf(choices);
-		author = List.copyOf(author);
 	}
 
 	public Key key() {
@@ -67,7 +124,7 @@ public record Control(
 	/** This with another value to go back to than the text's. */
 	public Control withAuthor(double value) {
 		return new Control(file, pragma, line, constant, name, kind, min, max,
-				choices, List.of(value), statement, this.value);
+				choices, Value.of(value), statement, this.value);
 	}
 
 	/**
@@ -75,33 +132,36 @@ public record Control(
 	 * the wrong length or not a number, else every part in the range (a
 	 * whole number for an int or a choice).
 	 */
-	public double[] safe(double[] value) {
-		double[] author = new double[this.author.size()];
-		for (int i = 0; i < author.length; ++i) {
-			author[i] = this.author.get(i);
-		}
-		if (value == null || value.length != author.length) {
+	public Value safe(Value value) {
+		if (value == null || value.parts.size() != author.parts.size() ||
+				(value.path == null) != (author.path == null)) {
 			return author;
+		} else if (kind == Kind.PICTURE) {
+			return value;
 		}
-		double[] safe = new double[author.length];
+		double[] safe = value.numbers();
 		boolean whole = kind == Kind.INT || kind == Kind.CHOICE;
 		for (int i = 0; i < safe.length; ++i) {
-			if (Double.isNaN(value[i])) {
+			if (Double.isNaN(safe[i])) {
 				return author;
 			}
-			double part = whole ? Math.rint(value[i]) : value[i];
+			double part = whole ? Math.rint(safe[i]) : safe[i];
 			safe[i] = Math.max(min, Math.min(max, part));
 		}
-		return safe;
+		return Value.of(safe);
 	}
 
 	/**
 	 * The text of a value as GLSL of both versions reads it at the place
 	 * of the author's: a float with a point and every digit it has, never
-	 * rounded to 0.0 nor written with a comma, an int whole.
+	 * rounded to 0.0 nor written with a comma, an int whole. Of a photo its
+	 * path in quotes.
 	 */
-	public String literal(double[] value) {
+	public String literal(Value chosen) {
+		double[] value = chosen.numbers();
 		switch (kind) {
+			case PICTURE:
+				return '"' + chosen.path + '"';
 			case COLOUR:
 				return "vec3(" + real(value[0]) + ", " + real(value[1]) +
 						", " + real(value[2]) + ")";
@@ -111,6 +171,13 @@ public record Control(
 			default:
 				return real(value[0]);
 		}
+	}
+
+	/** Where the photo of value stands among the files. */
+	public ProjectPath at(Value value) {
+		String folder = file.getFolder();
+		return ProjectPath.of((folder.isEmpty() ? "" : folder + "/") +
+				value.path);
 	}
 
 	private static String real(double value) {
@@ -123,19 +190,19 @@ public record Control(
 	 * as it is for this: a choice by its word. Null where the text says
 	 * otherwise since: another kind or author's value, or no such word.
 	 */
-	public double[] from(Control was, double[] value) {
-		double[] author = as(was, was.safe(null));
-		return author != null && Arrays.equals(author, safe(null))
+	public Value from(Control was, Value value) {
+		Value author = as(was, was.safe(null));
+		return author != null && author.equals(safe(null))
 				? as(was, was.safe(value))
 				: null;
 	}
 
-	private double[] as(Control was, double[] value) {
+	private Value as(Control was, Value value) {
 		if (kind != was.kind || kind != Kind.CHOICE) {
 			return kind == was.kind ? value : null;
 		}
-		int word = choices.indexOf(was.choices.get((int) value[0]));
-		return word < 0 ? null : new double[]{word};
+		int word = choices.indexOf(was.choices.get((int) value.number()));
+		return word < 0 ? null : Value.of(word);
 	}
 
 	/** GLOW_SIZE as "Glow size": lower case, "_" a space. */

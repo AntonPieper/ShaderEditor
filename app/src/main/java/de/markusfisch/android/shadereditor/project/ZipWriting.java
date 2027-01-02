@@ -179,7 +179,7 @@ final class ZipWriting {
 		if (!had.equals(update.had())) {
 			throw new LibraryAdding.Refused(changed(folder));
 		}
-		for (Map.Entry<ProjectPath, Map<Control.Key, double[]>> shader :
+		for (Map.Entry<ProjectPath, Map<Control.Key, Control.Value>> shader :
 				update.values().entrySet()) {
 			has = ChosenValues.kept(has, shader.getKey(),
 					update.controls().get(shader.getKey()),

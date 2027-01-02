@@ -328,7 +328,7 @@ public class WallpaperColorsTest {
 
 		changed(done -> projects.turnWallpaper(projects.wallpaper(),
 				projects.wallpaper().current(),
-				Map.of(new Control.Key(main, "SIZE"), new double[]{.25}),
+				Map.of(new Control.Key(main, "SIZE"), Control.Value.of(.25)),
 				UniformTable.builtins(), done));
 		set(-1);
 		frames(30);

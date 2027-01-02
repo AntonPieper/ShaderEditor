@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 /**
  * What somebody chose for the controls of the shaders of one folder
@@ -31,6 +32,15 @@ import java.util.TreeSet;
  */
 public final class ChosenValues implements PictureStore.Follower {
 	static final String FILE = "controls";
+	/**
+	 * Of the photos chosen, each by what is in it: one in two shaders is
+	 * kept once.
+	 */
+	static final String PHOTOS = "photos";
+	static final Pattern PHOTO = Pattern.compile(
+			"photo-[0-9a-f]{16}\\.(jpg|png)");
+	// One chosen is named with the next build; till then it has this long.
+	private static final long UNNAMED_MILLIS = 24 * 60 * 60 * 1000L;
 
 	private record Place(ProjectPath shader, ProjectPath file,
 			String constant) {
@@ -52,7 +62,7 @@ public final class ChosenValues implements PictureStore.Follower {
 	 * under goes where that was typed: in a folder that can be changed
 	 * (writable), or in a file with unsaved text.
 	 */
-	static Map<Control.Key, double[]> take(PictureStore store,
+	static Map<Control.Key, Control.Value> take(PictureStore store,
 			ProjectPath shader, List<Control> controls, boolean writable,
 			Set<ProjectPath> unsaved) {
 		return take(store, shader, () -> controls, writable, unsaved, true);
@@ -60,10 +70,10 @@ public final class ChosenValues implements PictureStore.Follower {
 
 	// The controls are asked for only where something is kept for shader.
 	// Unless keep, what is kept stays as it is.
-	static Map<Control.Key, double[]> take(PictureStore store,
+	static Map<Control.Key, Control.Value> take(PictureStore store,
 			ProjectPath shader, Supplier<List<Control>> controls,
 			boolean writable, Set<ProjectPath> unsaved, boolean keep) {
-		Map<Control.Key, double[]> values = new HashMap<>();
+		Map<Control.Key, Control.Value> values = new HashMap<>();
 		boolean followed = store.enter() == null;
 		ChosenValues kept = new ChosenValues(store.folder());
 		Map<Place, Value> state;
@@ -97,7 +107,7 @@ public final class ChosenValues implements PictureStore.Follower {
 				changed = true;
 				continue;
 			}
-			double[] chosen = chosen(control, value);
+			Control.Value chosen = chosen(control, value, store.folder());
 			if (chosen == null) {
 				continue;
 			}
@@ -140,10 +150,10 @@ public final class ChosenValues implements PictureStore.Follower {
 	}
 
 	/** As fast as the clock goes with values: 1 where none says. */
-	public static float speed(Map<Control.Key, double[]> values) {
-		for (Map.Entry<Control.Key, double[]> value : values.entrySet()) {
+	public static float speed(Map<Control.Key, Control.Value> values) {
+		for (Map.Entry<Control.Key, Control.Value> value : values.entrySet()) {
 			if (value.getKey().constant().equals(Control.TIME)) {
-				return (float) value.getValue()[0];
+				return (float) value.getValue().number();
 			}
 		}
 		return 1f;
@@ -156,12 +166,66 @@ public final class ChosenValues implements PictureStore.Follower {
 	 * null.
 	 */
 	static Said keep(PictureStore store, ProjectPath shader,
-			List<Control> controls, Map<Control.Key, double[]> values) {
+			List<Control> controls, Map<Control.Key, Control.Value> values) {
+		for (Control control : controls) {
+			Control.Value value = control.safe(values.get(control.key()));
+			if (value.photo() != null && !copyPhoto(value.photo(),
+					store.folder())) {
+				return Said.of(Said.Kind.CHOSEN_NOT_KEPT);
+			}
+		}
 		return change(store, state -> keep(state, shader, controls, values));
 	}
 
+	/** Keep photo, ending as ending says, to be chosen; null if it is not. */
+	static Control.Value photo(PictureStore store, byte[] photo,
+			String ending) {
+		String hash = ProjectFiles.revision(photo);
+		int at = hash.indexOf(':') + 1;
+		File file = new File(new File(store.folder(), PHOTOS), "photo-" +
+				hash.substring(at, at + 16) + ending);
+		return StateFile.replace(file, photo) ? Control.Value.of(file) : null;
+	}
+
+	// Whether the store in folder has it now.
+	private static boolean copyPhoto(File photo, File folder) {
+		File to = new File(new File(folder, PHOTOS), photo.getName());
+		if (to.isFile()) {
+			return true;
+		}
+		try {
+			byte[] bytes = StateFile.read(photo);
+			return bytes != null && StateFile.replace(to, bytes);
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	/** Remove the photos that nothing kept in store names any more. */
+	static void sweep(PictureStore store, long now) {
+		File[] photos = new File(store.folder(), PHOTOS).listFiles();
+		if (photos == null) {
+			return;
+		}
+		Set<String> named = new HashSet<>();
+		try {
+			for (Value value : new ChosenValues(store.folder()).read()
+					.values()) {
+				named.add(value.chosen());
+			}
+		} catch (IOException e) {
+			return;
+		}
+		for (File photo : photos) {
+			if (!named.contains(AppTextures.FOLDER + "/" + photo.getName()) &&
+					now - photo.lastModified() > UNNAMED_MILLIS) {
+				photo.delete();
+			}
+		}
+	}
+
 	private static void keep(Map<Place, Value> state, ProjectPath shader,
-			List<Control> controls, Map<Control.Key, double[]> values) {
+			List<Control> controls, Map<Control.Key, Control.Value> values) {
 		for (Control control : controls) {
 			Place place = new Place(shader, control.file(),
 					control.constant());
@@ -188,7 +252,7 @@ public final class ChosenValues implements PictureStore.Follower {
 
 	/** As held is once values are kept for controls of shader. */
 	static String kept(String held, ProjectPath shader,
-			List<Control> controls, Map<Control.Key, double[]> values) {
+			List<Control> controls, Map<Control.Key, Control.Value> values) {
 		Map<Place, Value> state = parse(held);
 		keep(state, shader, controls, values);
 		return format(state);
@@ -268,6 +332,13 @@ public final class ChosenValues implements PictureStore.Follower {
 			kept = new ChosenValues(sessions.folder(from)).read();
 		} catch (IOException e) {
 			return;
+		}
+		for (Value value : kept.values()) {
+			if (value.kind().equals(Control.Kind.PICTURE.name())) {
+				copyPhoto(new File(new File(sessions.folder(from), PHOTOS),
+						new File(value.chosen()).getName()),
+						sessions.folder(to));
+			}
 		}
 		Journal.Move move = new Journal.Move(was, now);
 		new ChosenValues(sessions.folder(to)).change(state -> {
@@ -401,30 +472,39 @@ public final class ChosenValues implements PictureStore.Follower {
 		return sb.toString();
 	}
 
-	// A choice by its word, anything else by its numbers.
-	private static String text(Control control, double[] value) {
+	// A choice by its word, a picture by its path, else by its numbers.
+	private static String text(Control control, Control.Value value) {
 		if (control.kind() == Control.Kind.CHOICE) {
-			return control.choices().get((int) value[0]).replace('\t', ' ');
+			return control.choices().get((int) value.number())
+					.replace('\t', ' ');
+		} else if (value.path() != null) {
+			return value.path().replace('\t', ' ');
 		}
 		StringBuilder sb = new StringBuilder();
-		for (double part : value) {
+		for (double part : value.numbers()) {
 			sb.append(sb.length() > 0 ? " " : "").append(part);
 		}
 		return sb.toString();
 	}
 
 	// Null for a value of another kind, a word that is no choice anymore,
-	// and what is no number.
-	private static double[] chosen(Control control, Value value) {
+	// what is no number and a photo that is not there.
+	private static Control.Value chosen(Control control, Value value,
+			File folder) {
 		if (!control.kind().name().equals(value.kind())) {
 			return null;
 		} else if (control.kind() == Control.Kind.CHOICE) {
 			for (int i = 0; i < control.choices().size(); ++i) {
-				if (text(control, new double[]{i}).equals(value.chosen())) {
-					return new double[]{i};
+				if (text(control, Control.Value.of(i)).equals(value.chosen())) {
+					return Control.Value.of(i);
 				}
 			}
 			return null;
+		} else if (control.kind() == Control.Kind.PICTURE) {
+			String name = new File(value.chosen()).getName();
+			File photo = new File(new File(folder, PHOTOS), name);
+			return PHOTO.matcher(name).matches() && photo.isFile()
+					? Control.Value.of(photo) : null;
 		}
 		String[] parts = value.chosen().split(" ");
 		double[] chosen = new double[parts.length];
@@ -435,6 +515,6 @@ public final class ChosenValues implements PictureStore.Follower {
 		} catch (NumberFormatException e) {
 			return null;
 		}
-		return control.safe(chosen);
+		return control.safe(Control.Value.of(chosen));
 	}
 }

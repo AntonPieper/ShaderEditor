@@ -35,7 +35,7 @@ examples/Wallpapers/Contours/main.frag 0ec7a590c415be38
 examples/Wallpapers/Horizon/main.frag e9890bd0888b7c96
 examples/Wallpapers/Ink/main.frag d7f8a444de2d17f4
 examples/Wallpapers/Night city/main.frag 4842ad2045968ba0
-examples/Wallpapers/Rain/main.frag 36229e79e1779210
+examples/Wallpapers/Rain/main.frag 697bc7f5fb563e2a
 examples/Wallpapers/Silk/main.frag bdaed571ca15a9cf
 raw/default_shader.glsl@project 68e2326d24fcdb12
 raw/default_shader.glsl@database 87045818109a94f6
@@ -146,6 +146,7 @@ examples/Wallpapers/Night city/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Wallpapers/Rain/city.frag 4dbe9ec43f1f9075
 examples/Wallpapers/Rain/glass.frag 4dbe9ec43f1f9075
 examples/Wallpapers/Rain/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/Wallpapers/Rain/lib/photo/photo.glsl 4dbe9ec43f1f9075
 examples/Wallpapers/Silk/folds.frag 4dbe9ec43f1f9075
 examples/Wallpapers/Silk/lib/noise/noise.glsl 4dbe9ec43f1f9075
 raw/first_steps.glsl@project dac7ea3899414c9e

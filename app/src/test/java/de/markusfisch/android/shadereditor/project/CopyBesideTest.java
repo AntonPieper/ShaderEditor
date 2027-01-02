@@ -86,7 +86,7 @@ public class CopyBesideTest {
 					store, ProjectLimits.DEFAULT), ProjectPath.of(entry),
 					ProjectLimits.DEFAULT, UniformTable.builtins()).controls;
 			ChosenValues.keep(pictures, ProjectPath.of(entry), controls,
-					Map.of(controls.get(0).key(), new double[]{0.75}));
+					Map.of(controls.get(0).key(), Control.Value.of(0.75)));
 			return new ProjectStore.Done(null);
 		});
 		boolean[] kept = {false, false};
@@ -251,10 +251,10 @@ public class CopyBesideTest {
 		change(new ProjectStore.Change[1], store -> {
 			ProjectPath path = ProjectPath.of(shader);
 			List<Control> controls = controls(store, path);
-			double[] chosen = ChosenValues.take((PictureStore) storeOf(), path,
+			Control.Value chosen = ChosenValues.take((PictureStore) storeOf(), path,
 					controls, true, Set.of()).get(controls.get(0).key());
-			drawn[0] = chosen != null ? chosen[0]
-					: controls.get(0).safe(null)[0];
+			drawn[0] = chosen != null ? chosen.number()
+					: controls.get(0).safe(null).number();
 			return new ProjectStore.Done(null);
 		});
 		return drawn[0];
@@ -276,7 +276,7 @@ public class CopyBesideTest {
 			String shader, double value) {
 		List<Control> controls = controls(store, ProjectPath.of(shader));
 		ChosenValues.keep(pictures, ProjectPath.of(shader), controls,
-				Map.of(controls.get(0).key(), new double[]{value}));
+				Map.of(controls.get(0).key(), Control.Value.of(value)));
 	}
 
 	// Every copy of a shader goes on with what the state that runs keeps.

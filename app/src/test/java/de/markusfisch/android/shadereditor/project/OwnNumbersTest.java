@@ -242,7 +242,7 @@ public class OwnNumbersTest {
 		assertNull(ChosenValues.keep(store, path("Rain/wet.frag"),
 				author.plan().controls(), Map.of(new Control.Key(
 						path("Rain/lib/rain/drop.glsl"), "SIZE"),
-						new double[]{0.875})));
+						Control.Value.of(0.875))));
 		return author;
 	}
 
@@ -376,7 +376,7 @@ public class OwnNumbersTest {
 						ProjectLimits.DEFAULT), path("Plasma.frag"),
 						ProjectLimits.DEFAULT, BuiltinNames.ALL).controls,
 				Map.of(new Control.Key(path("common.glsl"), "SIZE"),
-						new double[]{0.75})));
+						Control.Value.of(0.75))));
 		OpenProject.Moment moment = disk.project.moment();
 		OwnNumbers numbers = moment.numbers((files, shader) -> OwnNumbers.of(
 				store, files, shader, true, Set.of(), BuiltinNames.ALL),
@@ -403,8 +403,8 @@ public class OwnNumbersTest {
 				ProjectLimits.DEFAULT, BuiltinNames.ALL).controls;
 		Control control = controls.stream().filter(one -> one.key().equals(
 				new Control.Key(path(file), constant))).findFirst().get();
-		Map<Control.Key, double[]> values = new HashMap<>();
-		values.put(control.key(), value);
+		Map<Control.Key, Control.Value> values = new HashMap<>();
+		values.put(control.key(), Control.Value.of(value));
 		assertNull(ChosenValues.keep(store, path("main.frag"),
 				List.of(control), values));
 		files.reads = 0;

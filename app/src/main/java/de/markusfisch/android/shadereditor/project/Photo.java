@@ -296,7 +296,7 @@ public final class Photo implements Closeable {
 		cancel.throwIfCanceled();
 		AppTextures.Placed placed = AppTextures.place(target,
 				AppTextures.FOLDER.toString(),
-				stem + (exact != null ? ".exr" : jpeg ? ".jpg" : ".png"),
+				stem + ending(),
 				stem.equals("photo") ? "" : " ", made);
 		if (placed.path() == null) {
 			throw failed(placed.problem());
@@ -306,6 +306,12 @@ public final class Photo implements Closeable {
 		}
 		cancel.throwIfCanceled();
 		return placed.path();
+	}
+
+	/** How a file of what {@link #make} made ends. */
+	@NonNull
+	public String ending() {
+		return exact != null ? ".exr" : jpeg ? ".jpg" : ".png";
 	}
 
 	/** Exact numbers are not made smaller: that a texture holds them all. */

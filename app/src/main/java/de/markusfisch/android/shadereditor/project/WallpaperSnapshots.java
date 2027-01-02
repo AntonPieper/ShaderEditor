@@ -376,7 +376,7 @@ public final class WallpaperSnapshots {
 	 * of it stays. Returns why it was not, or null; so it is not where
 	 * another was installed since.
 	 */
-	Said turn(Snapshot of, Map<Control.Key, double[]> values,
+	Said turn(Snapshot of, Map<Control.Key, Control.Value> values,
 			Builtins builtins) {
 		Snapshot now = current();
 		if (now == null || !now.folder().equals(of.folder())) {
@@ -450,6 +450,20 @@ public final class WallpaperSnapshots {
 					new File(folder.getPath() + SET).mkdir();
 					refused = copy(set(folder), path, asSet);
 				}
+			}
+			if (refused != null) {
+				discard(folder);
+				return refused;
+			}
+		}
+		for (Map.Entry<ProjectPath, File> photo :
+				numbers.photos(null).entrySet()) {
+			Said refused;
+			try {
+				refused = copy(files, photo.getKey(), OwnNumbers.photo(
+						photo.getKey(), photo.getValue()));
+			} catch (java.io.IOException e) {
+				refused = StoreProblem.said(e);
 			}
 			if (refused != null) {
 				discard(folder);

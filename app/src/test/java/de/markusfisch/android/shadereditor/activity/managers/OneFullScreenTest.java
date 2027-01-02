@@ -389,12 +389,12 @@ public class OneFullScreenTest {
 		adjust();
 		Adjusting before = adjusting();
 		Control control = before.controls().get(0);
-		before.move(control, new double[]{.75});
+		before.move(control, Control.Value.of(.75));
 		screen.recreate();
 		screen.recreate();
 		until("the controls again", () ->
 				view(R.id.control_panel).isShown());
-		assertEquals(.75, adjusting().value(control)[0], 0);
+		assertEquals(.75, adjusting().value(control).number(), 0);
 		assertFalse(editor().isCodeVisible());
 		view(R.id.control_done).performClick();
 		assertTrue(editor().isCodeVisible());

@@ -190,7 +190,7 @@ public class WallpaperControlsActivityTest {
 		open();
 		move(0, 0.5);
 		// Still under the finger.
-		adjusting().move(adjusting().controls().get(1), new double[]{0.75});
+		adjusting().move(adjusting().controls().get(1), Control.Value.of(0.75));
 		for (int i = 0; i < 2; ++i) {
 			screen.recreate();
 			shown();
@@ -488,12 +488,13 @@ public class WallpaperControlsActivityTest {
 	}
 
 	private double value(int control) {
-		return adjusting().value(adjusting().controls().get(control))[0];
+		return adjusting().value(adjusting().controls().get(control))
+				.number();
 	}
 
 	private void move(int control, double value) {
 		adjusting().choose(adjusting().controls().get(control),
-				new double[]{value});
+				Control.Value.of(value));
 	}
 
 	private void wallpaper(String text) throws IOException {
@@ -531,7 +532,7 @@ public class WallpaperControlsActivityTest {
 		boolean[] done = {false};
 		projects.openLibrary(opened -> projects.setChosen(
 				opened.id(), MAIN, controls(),
-				Map.of(new Control.Key(MAIN, "SIZE"), new double[]{size}),
+				Map.of(new Control.Key(MAIN, "SIZE"), Control.Value.of(size)),
 				problem -> done[0] = true));
 		Screens.until("chosen", () -> done[0]);
 	}

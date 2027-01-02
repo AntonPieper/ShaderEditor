@@ -306,13 +306,13 @@ public class BuildRecordTest {
 	// text, and as the uniforms of an adjustment.
 	private void controlled(String name, ProjectFiles files,
 			RenderPlan plan) {
-		Map<Control.Key, double[]> values = new LinkedHashMap<>();
+		Map<Control.Key, Control.Value> values = new LinkedHashMap<>();
 		for (Control control : plan.controls()) {
 			double third = control.min() + (control.max() - control.min()) / 3;
 			values.put(control.key(), control.kind() == Control.Kind.COLOUR
-					? new double[]{0.25, 0.5, 0.75}
-					: new double[]{control.kind() == Control.Kind.SPEED
-					? 1 : third});
+					? Control.Value.of(0.25, 0.5, 0.75)
+					: Control.Value.of(control.kind() == Control.Kind.SPEED
+					? 1 : third));
 		}
 		TunedPreparation.Project project = new TunedPreparation.Project() {
 			@Override

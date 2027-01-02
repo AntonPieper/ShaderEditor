@@ -53,18 +53,18 @@ public class RunGuardTest {
 		RunGuard guard = new RunGuard(kept);
 		ProjectPath path = ProjectPath.of("Bad.frag");
 		Control speed = new Control(path, 1, 2, Control.TIME, "Speed",
-				Control.Kind.SPEED, 0, 2, List.of(), List.of(1.0), null, null);
+				Control.Kind.SPEED, 0, 2, List.of(), Control.Value.of(1), null, null);
 		List<String> builds = new ArrayList<>();
 		Adjusting.Host host = new Adjusting.Host() {
 			@Override
-			public void build(@NonNull Map<Control.Key, double[]> values,
+			public void build(@NonNull Map<Control.Key, Control.Value> values,
 					boolean open) {
 				builds.add(open ? "uniforms" : "text");
 			}
 
 			@Override
 			public boolean set(@NonNull Control.Key key,
-					@NonNull double[] value) {
+					@NonNull Control.Value value) {
 				return true;
 			}
 
@@ -75,7 +75,7 @@ public class RunGuardTest {
 			@Override
 			public void keep(@NonNull Adjusting.Shader shader,
 					@NonNull List<Control> controls,
-					@NonNull Map<Control.Key, double[]> values,
+					@NonNull Map<Control.Key, Control.Value> values,
 					@NonNull Runnable refused) {
 			}
 		};

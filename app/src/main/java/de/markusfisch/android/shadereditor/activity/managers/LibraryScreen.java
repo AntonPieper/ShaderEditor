@@ -309,14 +309,14 @@ public final class LibraryScreen implements ShaderScreen {
 	// opened; Back is Done.
 	private Adjusting adjusting = new Adjusting(new Adjusting.Host() {
 		@Override
-		public void build(@NonNull Map<Control.Key, double[]> values,
+		public void build(@NonNull Map<Control.Key, Control.Value> values,
 				boolean open) {
 			files.adjust(values, open);
 		}
 
 		@Override
 		public boolean set(@NonNull Control.Key key,
-				@NonNull double[] value) {
+				@NonNull Control.Value value) {
 			return files.setAdjusted(key, value);
 		}
 
@@ -328,7 +328,7 @@ public final class LibraryScreen implements ShaderScreen {
 		@Override
 		public void keep(@NonNull Adjusting.Shader shader,
 				@NonNull List<Control> controls,
-				@NonNull Map<Control.Key, double[]> values,
+				@NonNull Map<Control.Key, Control.Value> values,
 				@NonNull Runnable refused) {
 			looks.tuned(shader);
 			holds.projects().setChosen(shader.folder(), shader.path(),
@@ -351,6 +351,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private Trying tried;
 	private final Runnable clock = this::clockGoesOn;
 	private final ChoosingSong choosingSong;
+	private final ChoosingPhoto choosingPhoto;
 	// A turn closed it: it opens again once the controls are known.
 	private boolean adjusts;
 	// Of whom, once a shader without controls runs: its song may come.
@@ -963,6 +964,25 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setSongs(this::addSong);
 		choosingSong = new ChoosingSong(activity,
 				(shader, name) -> addSong(shader.toString(), name));
+		choosingPhoto = new ChoosingPhoto(activity, this::takePhoto);
+		controlPanel.setPhotos(new ControlPanel.Photos() {
+			@Override
+			public void choose(@NonNull Control control) {
+				Adjusting.Shader shader = adjusting.shader();
+				if (shader != null) {
+					choosingPhoto.choose(shader, control.key());
+				}
+			}
+
+			@Override
+			public void picture(@NonNull Control.Value value, int width,
+					@NonNull Consumer<Bitmap> done) {
+				Adjusting.Shader shader = adjusting.shader();
+				if (shader != null) {
+					choosingPhoto.picture(shader, value, width, done);
+				}
+			}
+		});
 		controlPanel.setSong(new SongHost());
 		frame.setOnSong(this::besidesChanged);
 		tried = new ViewModelProvider(activity).get(Trying.class);
@@ -3048,10 +3068,33 @@ public final class LibraryScreen implements ShaderScreen {
 		codeBeforeAdjusting = false;
 	}
 
+	// A photo that was chosen goes into the panel, which was closed while
+	// Android had its choice, or whose shader is not here yet. One for a
+	// shader that was left since is not shown.
+	private void takePhoto() {
+		ChoosingPhoto.Made photo = choosingPhoto.made();
+		if (photo == null || files.key() == null || awaitsAdjust()) {
+			return;
+		}
+		choosingPhoto.taken();
+		if (!adjusting.isOf(photo.shader())) {
+			return;
+		}
+		for (Control control : adjusting.controls()) {
+			if (control.key().equals(photo.control())) {
+				if (!adjusting.isOpen()) {
+					openAdjust();
+				}
+				adjusting.choose(control, photo.value());
+				controlPanel.showValues();
+			}
+		}
+	}
+
 	// What runs has these controls now, and these values chosen.
 	private void controlsOf(@Nullable ProjectPath shader,
 			@NonNull List<Control> controls,
-			@NonNull Map<Control.Key, double[]> values) {
+			@NonNull Map<Control.Key, Control.Value> values) {
 		ProjectFile file = files.file();
 		String key = files.key();
 		boolean runs = file != null && key != null && shader != null;
@@ -3089,6 +3132,7 @@ public final class LibraryScreen implements ShaderScreen {
 				adjustsOf = now;
 			}
 		}
+		takePhoto();
 	}
 
 	@NonNull
@@ -3143,7 +3187,7 @@ public final class LibraryScreen implements ShaderScreen {
 			@Override
 			public void onControls(@Nullable ProjectPath shader,
 					@NonNull List<Control> controls,
-					@NonNull Map<Control.Key, double[]> values) {
+					@NonNull Map<Control.Key, Control.Value> values) {
 				controlsOf(shader, controls, values);
 			}
 
@@ -3163,6 +3207,7 @@ public final class LibraryScreen implements ShaderScreen {
 				// The name of what is tapped, or again of what shows.
 				showOpenTitle();
 				tellAdjust(adjusting.isOpen());
+				takePhoto();
 			}
 
 			// The shader is saved from the text the editor has.

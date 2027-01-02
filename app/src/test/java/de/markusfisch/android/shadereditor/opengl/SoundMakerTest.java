@@ -607,7 +607,7 @@ public class SoundMakerTest {
 		device.read.acquireUninterruptibly(48000 / BLOCK);
 		assertEquals(.5f, device.blocks.get(0).uniforms().get(name)[0], 0f);
 		int made = device.blocks.size();
-		assertTrue(open.build().set(key, new double[]{.25}));
+		assertTrue(open.build().set(key, Control.Value.of(.25)));
 		sound.applyTuning();
 		int at = made;
 		device.read.drainPermits();
@@ -706,7 +706,7 @@ public class SoundMakerTest {
 				open.build().tunings(), null), true, null);
 		sound.setAudible(true);
 		turn = value -> {
-			assertTrue(open.build().set(key, new double[]{value}));
+			assertTrue(open.build().set(key, Control.Value.of(value)));
 			sound.applyTuning();
 		};
 		return name;

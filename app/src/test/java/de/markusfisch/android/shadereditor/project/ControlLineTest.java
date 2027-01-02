@@ -46,15 +46,15 @@ public class ControlLineTest {
 		assertEquals(2, drops.line());
 		assertEquals(0, drops.min(), 0);
 		assertEquals(1, drops.max(), 0);
-		assertEquals(List.of(0.5), drops.author());
+		assertEquals(Control.Value.of(0.5), drops.author());
 		assertEquals(List.of("Street", "Neon", "Harbour"),
 				controls.get(1).choices());
 		assertEquals(0, controls.get(1).min(), 0);
 		assertEquals(2, controls.get(1).max(), 0);
-		assertEquals(List.of(2.0), controls.get(1).author());
-		assertEquals(List.of(0.48, 0.60, 0.80), controls.get(2).author());
-		assertEquals(List.of(1.0), controls.get(3).author());
-		assertEquals(List.of(-1.0), controls.get(4).author());
+		assertEquals(Control.Value.of(2.0), controls.get(1).author());
+		assertEquals(Control.Value.of(0.48, 0.60, 0.80), controls.get(2).author());
+		assertEquals(Control.Value.of(1.0), controls.get(3).author());
+		assertEquals(Control.Value.of(-1.0), controls.get(4).author());
 	}
 
 	@Test
@@ -78,10 +78,10 @@ public class ControlLineTest {
 		assertEquals(-2.0, floatValue("-2.0"), 0);
 		assertEquals(-2.0, floatValue("- 2.0"), 0);
 		assertEquals(3.0, floatValue("3E0"), 0);
-		assertEquals(List.of(0.5, 0.5, 0.5), controls(
+		assertEquals(Control.Value.of(0.5, 0.5, 0.5), controls(
 				"#pragma se control", "const vec3 C = vec3(0.5);",
 				MAIN).get(0).author());
-		assertEquals(List.of(1.0, 0.0, 0.25), controls(
+		assertEquals(Control.Value.of(1.0, 0.0, 0.25), controls(
 				"#pragma se control", "const vec3 C = vec3(1, 0., .25f);",
 				MAIN).get(0).author());
 	}
@@ -151,9 +151,9 @@ public class ControlLineTest {
 		assertError(lines("#pragma se control min=0 max=1e39",
 				"const float C = 1.0;", MAIN), 1, "must fit a float");
 		// The ends of the range are inside it.
-		assertEquals(List.of(1.0), controls("#pragma se control min=0 max=1",
+		assertEquals(Control.Value.of(1.0), controls("#pragma se control min=0 max=1",
 				"const float C = 1.0;", MAIN).get(0).author());
-		assertEquals(List.of(0.0), controls("#pragma se control min=0 max=1",
+		assertEquals(Control.Value.of(0.0), controls("#pragma se control min=0 max=1",
 				"const float C = 0.;", MAIN).get(0).author());
 	}
 
@@ -379,7 +379,7 @@ public class ControlLineTest {
 				controls.stream().map(c -> c.file().toString())
 						.collect(Collectors.toList()));
 		assertEquals(List.of(5.0, 0.5, 0.25), controls.stream()
-				.map(c -> c.author().get(0)).collect(Collectors.toList()));
+				.map(c -> c.author().number()).collect(Collectors.toList()));
 	}
 
 	@Test
@@ -508,7 +508,7 @@ public class ControlLineTest {
 	}
 
 	@Test
-	public void aPictureToTurnChangesNothingYetAndIsListedOnce() {
+	public void aPictureToTurnChangesNothingAndIsListedOnce() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines("#include \"c.glsl\"",
 						"#include \"c.glsl\"", MAIN))
@@ -518,7 +518,7 @@ public class ControlLineTest {
 						"#pragma se input \"city.frag\"",
 						"uniform sampler2D city;", "#endif"));
 		Preparation prepared = prepare(files);
-		assertEquals(List.of(), constants(prepared));
+		assertEquals(List.of("city"), constants(prepared));
 		assertEquals(2, prepared.plan().passes().size());
 	}
 
@@ -565,7 +565,7 @@ public class ControlLineTest {
 	private static double floatValue(String literal) {
 		List<Control> controls = controls("#pragma se control min=-9 max=9",
 				"const float C = " + literal + ";", MAIN);
-		return controls.get(0).author().get(0);
+		return controls.get(0).author().number();
 	}
 
 	private static void assertFloatValueError(String literal,

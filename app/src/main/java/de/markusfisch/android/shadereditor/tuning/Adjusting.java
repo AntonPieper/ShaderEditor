@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.tuning;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -32,10 +31,10 @@ public final class Adjusting {
 		 * Build the shader with values, the controls as uniforms while
 		 * open, else in its text, and the picture goes on meanwhile.
 		 */
-		void build(@NonNull Map<Control.Key, double[]> values, boolean open);
+		void build(@NonNull Map<Control.Key, Control.Value> values, boolean open);
 
 		/** Write value with no build; false where it is no uniform now. */
-		boolean set(@NonNull Control.Key key, @NonNull double[] value);
+		boolean set(@NonNull Control.Key key, @NonNull Control.Value value);
 
 		void setSpeed(float speed);
 
@@ -44,7 +43,7 @@ public final class Adjusting {
 		 * run refused where it is not kept.
 		 */
 		void keep(@NonNull Shader shader, @NonNull List<Control> controls,
-				@NonNull Map<Control.Key, double[]> values,
+				@NonNull Map<Control.Key, Control.Value> values,
 				@NonNull Runnable refused);
 	}
 
@@ -55,7 +54,7 @@ public final class Adjusting {
 	@NonNull
 	private final List<Control> controls;
 	@NonNull
-	private final Map<Control.Key, double[]> values;
+	private final Map<Control.Key, Control.Value> values;
 	// What was changed here: a build of the text may have been made before
 	// it was kept.
 	private final Set<Control.Key> changed = new HashSet<>();
@@ -64,7 +63,7 @@ public final class Adjusting {
 	private boolean unbuilt;
 	// What Reset all took away, until another change.
 	@Nullable
-	private Map<Control.Key, double[]> beforeReset;
+	private Map<Control.Key, Control.Value> beforeReset;
 	// Whether the panel has something besides controls: a song.
 	private boolean bare;
 	private boolean open;
@@ -77,13 +76,13 @@ public final class Adjusting {
 
 	private Adjusting(@NonNull Host host, @Nullable Shader shader,
 			@NonNull List<Control> controls,
-			@NonNull Map<Control.Key, double[]> values) {
+			@NonNull Map<Control.Key, Control.Value> values) {
 		this.host = host;
 		this.shader = shader;
 		this.controls = List.copyOf(controls);
 		this.values = new HashMap<>();
 		for (Control control : controls) {
-			double[] value = values.get(control.key());
+			Control.Value value = values.get(control.key());
 			if (value != null) {
 				this.values.put(control.key(), control.safe(value));
 			}
@@ -101,7 +100,7 @@ public final class Adjusting {
 	@NonNull
 	public Adjusting runs(@Nullable Shader shader,
 			@NonNull List<Control> controls,
-			@NonNull Map<Control.Key, double[]> values) {
+			@NonNull Map<Control.Key, Control.Value> values) {
 		boolean same = shader != null && shader.equals(this.shader);
 		boolean goesOn = open && same && (bare || !controls.isEmpty());
 		Adjusting next = goesOn && controls.equals(this.controls)
@@ -118,11 +117,11 @@ public final class Adjusting {
 		Set<Control> early = new LinkedHashSet<>();
 		for (Control now : next.controls) {
 			for (Control was : this.controls) {
-				double[] value = was.key().equals(now.key()) &&
+				Control.Value value = was.key().equals(now.key()) &&
 						changed.contains(was.key())
 						? now.from(was, value(was))
 						: null;
-				if (value != null && !Arrays.equals(now.safe(value),
+				if (value != null && !now.safe(value).equals(
 						now.safe(values.get(now.key())))) {
 					next.show(now, now.safe(value));
 					early.add(now);
@@ -143,6 +142,12 @@ public final class Adjusting {
 
 	public boolean isOf(@NonNull Shader shader) {
 		return shader.equals(this.shader);
+	}
+
+	/** The one that runs, null for none. */
+	@Nullable
+	public Shader shader() {
+		return shader;
 	}
 
 	@NonNull
@@ -188,13 +193,13 @@ public final class Adjusting {
 
 	/** The value control has now: what was chosen, else the author's. */
 	@NonNull
-	public double[] value(@NonNull Control control) {
+	public Control.Value value(@NonNull Control control) {
 		return control.safe(values.get(control.key()));
 	}
 
 	/** Whether control shows another value than the author's. */
 	public boolean isChanged(@NonNull Control control) {
-		return !Arrays.equals(value(control), control.safe(null));
+		return !value(control).equals(control.safe(null));
 	}
 
 	/** Whether any control shows another value than the author's. */
@@ -208,12 +213,12 @@ public final class Adjusting {
 	}
 
 	/** A finger moves it: shown with the next frame, nothing kept yet. */
-	public void move(@NonNull Control control, @NonNull double[] value) {
+	public void move(@NonNull Control control, @NonNull Control.Value value) {
 		if (!open) {
 			return;
 		}
-		double[] safe = control.safe(value);
-		if (Arrays.equals(safe, value(control))) {
+		Control.Value safe = control.safe(value);
+		if (safe.equals(value(control))) {
 			return;
 		}
 		beforeReset = null;
@@ -233,7 +238,7 @@ public final class Adjusting {
 	}
 
 	/** A choice, or a key: moved and at rest at once. */
-	public void choose(@NonNull Control control, @NonNull double[] value) {
+	public void choose(@NonNull Control control, @NonNull Control.Value value) {
 		move(control, value);
 		rest();
 	}
@@ -248,7 +253,7 @@ public final class Adjusting {
 		if (!open || !anyChanged()) {
 			return;
 		}
-		Map<Control.Key, double[]> before = new HashMap<>(values);
+		Map<Control.Key, Control.Value> before = new HashMap<>(values);
 		for (Control control : controls) {
 			if (isChanged(control)) {
 				put(control, control.safe(null));
@@ -269,21 +274,21 @@ public final class Adjusting {
 	}
 
 	public void undoReset() {
-		Map<Control.Key, double[]> before = beforeReset;
+		Map<Control.Key, Control.Value> before = beforeReset;
 		if (!open || before == null) {
 			return;
 		}
 		beforeReset = null;
 		for (Control control : controls) {
-			double[] value = control.safe(before.get(control.key()));
-			if (!Arrays.equals(value, value(control))) {
+			Control.Value value = control.safe(before.get(control.key()));
+			if (!value.equals(value(control))) {
 				put(control, value);
 			}
 		}
 		rest();
 	}
 
-	private void put(Control control, double[] value) {
+	private void put(Control control, Control.Value value) {
 		show(control, value);
 		moved.add(control);
 		changedWhileOpen = true;
@@ -294,16 +299,16 @@ public final class Adjusting {
 	}
 
 	// The value it has from now on; the clock takes a speed at once.
-	private void show(Control control, double[] value) {
+	private void show(Control control, Control.Value value) {
 		Control.Key key = control.key();
-		if (Arrays.equals(value, control.safe(null))) {
+		if (value.equals(control.safe(null))) {
 			values.remove(key);
 		} else {
 			values.put(key, value);
 		}
 		changed.add(key);
 		if (control.kind() == Control.Kind.SPEED) {
-			host.setSpeed((float) value[0]);
+			host.setSpeed((float) value.number());
 		}
 	}
 

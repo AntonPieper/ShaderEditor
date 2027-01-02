@@ -1255,6 +1255,7 @@
 	<string name="share_values_for">for other programs</string>
 	<string name="share_as_film">Film</string>
 	<string name="share_with_song">with %1$s · %2$s MB</string>
+	<string name="share_with_photo">with your photo · %1$s MB</string>
 	<string name="share_film_from">from %1$s, with %2$s</string>
 	<string name="share_film_silent">silent: the sound is off</string>
 	<string name="share_named">Share %1$s</string>
@@ -1281,6 +1282,8 @@
 	<string name="adjust">Adjust</string>
 	<string name="adjust_changed">Adjust · changed</string>
 	<string name="controls_reset_all">Reset all</string>
+	<string name="controls_own_photo">Your photo…</string>
+	<string name="controls_other_photo">Another photo…</string>
 	<string name="controls_undo_reset">Undo reset</string>
 	<string name="controls_reset">Reset %1$s</string>
 	<string name="controls_author">author\'s value %1$s</string>

@@ -199,7 +199,7 @@ public class SongFileTest {
 				.controls().get(0).key();
 		for (double value : new double[]{.5, 1.5}) {
 			assertNull(snapshots.turn(snapshots.current(),
-					Map.of(load, new double[]{value}), BuiltinNames.ALL));
+					Map.of(load, Control.Value.of(value)), BuiltinNames.ALL));
 			File folder = snapshots.current().folder();
 			assertArrayEquals(song, Files.readAllBytes(
 					folder.toPath().resolve(SONG.toString())));
@@ -214,7 +214,7 @@ public class SongFileTest {
 		Files.write(folder.toPath().resolve(SONG.toString()), large);
 		Set<String> before = Set.of(folder.getParentFile().list());
 		assertEquals(Said.Kind.SONG_LARGE, snapshots.turn(
-				snapshots.current(), Map.of(load, new double[]{1}),
+				snapshots.current(), Map.of(load, Control.Value.of(1)),
 				BuiltinNames.ALL).kind());
 		assertEquals(before, Set.of(folder.getParentFile().list()));
 	}

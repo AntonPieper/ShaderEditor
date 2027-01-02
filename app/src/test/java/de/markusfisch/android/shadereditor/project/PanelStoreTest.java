@@ -36,7 +36,7 @@ public class PanelStoreTest {
 	private static final String TEXT = WIND + INK + LIGHTS +
 			"void main() {}\n";
 	private static final String NO_INK = TEXT.replace(INK, "//" + INK);
-	private static final double[] BLUE = {0, 0, 1};
+	private static final Control.Value BLUE = Control.Value.of(0, 0, 1);
 
 	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();
@@ -51,14 +51,14 @@ public class PanelStoreTest {
 		store = Previews.store(temp.newFolder("store"));
 		panel = new Adjusting(new Adjusting.Host() {
 			@Override
-			public void build(@NonNull Map<Control.Key, double[]> values,
+			public void build(@NonNull Map<Control.Key, Control.Value> values,
 					boolean open) {
 				builds.add(values.size());
 			}
 
 			@Override
 			public boolean set(@NonNull Control.Key key,
-					@NonNull double[] value) {
+					@NonNull Control.Value value) {
 				return true;
 			}
 
@@ -69,7 +69,7 @@ public class PanelStoreTest {
 			@Override
 			public void keep(@NonNull Adjusting.Shader shader,
 					@NonNull List<Control> controls,
-					@NonNull Map<Control.Key, double[]> values,
+					@NonNull Map<Control.Key, Control.Value> values,
 					@NonNull Runnable refused) {
 				if (refuses) {
 					refused.run();
@@ -86,31 +86,31 @@ public class PanelStoreTest {
 	@Test
 	public void aPragmaHalfTypedLosesNothing() {
 		panel.choose(control("INK"), BLUE);
-		panel.choose(control("WIND"), new double[]{0.8});
+		panel.choose(control("WIND"), Control.Value.of(0.8));
 		read(NO_INK).run();
 		read(TEXT).run();
-		assertArrayEquals(BLUE, panel.value(control("INK")), 0);
+		assertEquals(BLUE, panel.value(control("INK")));
 	}
 
 	@Test
 	public void aWordHalfTypedLosesNothing() {
-		panel.choose(control("LIGHTS"), new double[]{1});
-		panel.choose(control("WIND"), new double[]{0.8});
+		panel.choose(control("LIGHTS"), Control.Value.of(1));
+		panel.choose(control("WIND"), Control.Value.of(0.8));
 		read(TEXT.replace("Neon", "Neo")).run();
 		read(TEXT).run();
-		assertArrayEquals(new double[]{1}, panel.value(control("LIGHTS")), 0);
+		assertEquals(Control.Value.of(1), panel.value(control("LIGHTS")));
 	}
 
 	@Test
 	public void aStoreReadTooEarlyLosesNothing() {
 		panel.choose(control("INK"), BLUE);
 		Runnable early = read(NO_INK);
-		panel.choose(control("WIND"), new double[]{0.8});
+		panel.choose(control("WIND"), Control.Value.of(0.8));
 		early.run();
-		assertArrayEquals(new double[]{0.8}, panel.value(control("WIND")), 0);
+		assertEquals(Control.Value.of(0.8), panel.value(control("WIND")));
 		read(TEXT).run();
-		assertArrayEquals(BLUE, panel.value(control("INK")), 0);
-		assertArrayEquals(new double[]{0.8}, panel.value(control("WIND")), 0);
+		assertEquals(BLUE, panel.value(control("INK")));
+		assertEquals(Control.Value.of(0.8), panel.value(control("WIND")));
 	}
 
 	// The build without its line comes while the finger is still down.
@@ -119,7 +119,7 @@ public class PanelStoreTest {
 		panel.move(control("INK"), BLUE);
 		read(NO_INK).run();
 		read(TEXT).run();
-		assertArrayEquals(BLUE, panel.value(control("INK")), 0);
+		assertEquals(BLUE, panel.value(control("INK")));
 	}
 
 	// Done, before a build that read the store too early runs.
@@ -130,7 +130,7 @@ public class PanelStoreTest {
 		panel.close();
 		builds.clear();
 		early.run();
-		assertArrayEquals(BLUE, panel.value(control("INK")), 0);
+		assertEquals(BLUE, panel.value(control("INK")));
 		assertEquals(List.of(1), builds);
 		// What was read in time needs no other build.
 		read(TEXT).run();
@@ -141,11 +141,11 @@ public class PanelStoreTest {
 	// replaced before the panel heard of it: what shows is kept.
 	@Test
 	public void aValueTheStoreDroppedUnheardIsKeptAgain() {
-		panel.choose(control("WIND"), new double[]{0.8});
+		panel.choose(control("WIND"), Control.Value.of(0.8));
 		read(TEXT.replace("0.3", "0.4"));
 		read(TEXT).run();
-		assertArrayEquals(new double[]{0.8}, panel.value(control("WIND")), 0);
-		assertArrayEquals(new double[]{0.8}, kept("WIND"), 0);
+		assertEquals(Control.Value.of(0.8), panel.value(control("WIND")));
+		assertEquals(Control.Value.of(0.8), kept("WIND"));
 	}
 
 	@Test
@@ -153,12 +153,12 @@ public class PanelStoreTest {
 		refuses = true;
 		panel.choose(control("INK"), BLUE);
 		refuses = false;
-		panel.choose(control("WIND"), new double[]{0.8});
-		assertArrayEquals(BLUE, kept("INK"), 0);
+		panel.choose(control("WIND"), Control.Value.of(0.8));
+		assertEquals(BLUE, kept("INK"));
 	}
 
 	// What the store has for constant, else the author's.
-	private double[] kept(String constant) {
+	private Control.Value kept(String constant) {
 		Control control = control(constant);
 		return control.safe(ChosenValues.take(store, MAIN, panel.controls(),
 				true, Set.of()).get(control.key()));

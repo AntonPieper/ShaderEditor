@@ -15,6 +15,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -50,7 +51,7 @@ public class HomeKeepsTileOwedTest {
 
 		world.activity().findViewById(R.id.bar_adjust).performClick();
 		world.work();
-		adjusting().choose(adjusting().controls().get(0), new double[]{.9});
+		adjusting().choose(adjusting().controls().get(0), Control.Value.of(.9));
 		world.work();
 		world.leave();
 		world.work();
@@ -96,7 +97,7 @@ public class HomeKeepsTileOwedTest {
 
 		world.activity().findViewById(R.id.bar_adjust).performClick();
 		world.work();
-		adjusting().choose(adjusting().controls().get(0), new double[]{.9});
+		adjusting().choose(adjusting().controls().get(0), Control.Value.of(.9));
 		world.work();
 		world.turn();
 		world.until(() -> world.file() != null);

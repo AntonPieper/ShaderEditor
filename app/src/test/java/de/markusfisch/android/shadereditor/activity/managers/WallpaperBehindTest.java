@@ -273,7 +273,7 @@ public class WallpaperBehindTest {
 		boolean[] done = {false};
 		projects.setChosen(world.file().getProject().id(),
 				ProjectPath.of("Pond/main.frag"), controls,
-				Map.of(controls.get(0).key(), new double[]{value}),
+				Map.of(controls.get(0).key(), Control.Value.of(value)),
 				problem -> done[0] = true);
 		world.until(() -> done[0]);
 	}
@@ -285,7 +285,7 @@ public class WallpaperBehindTest {
 		projects.turnWallpaper(projects.wallpaper(),
 				projects.wallpaper().current(), Map.of(
 				new Control.Key(ProjectPath.of("Pond/main.frag"), "SIZE"),
-				new double[]{value}), UniformTable.builtins(), problem -> {
+				Control.Value.of(value)), UniformTable.builtins(), problem -> {
 			assertNull(problem);
 			done[0] = true;
 		});

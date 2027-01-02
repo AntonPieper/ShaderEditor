@@ -26,6 +26,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -483,7 +484,7 @@ public final class Projects {
 		// What each shader in the copy has chosen; only what the one that
 		// runs chose is written into the text, as another's would change
 		// every shader that reads the same file.
-		Map<ProjectPath, Map<Control.Key, double[]>> chosen =
+		Map<ProjectPath, Map<Control.Key, Control.Value>> chosen =
 				new LinkedHashMap<>();
 		OwnNumbers.Source source = (files, entry) -> {
 			PictureStore store = store(project.id());
@@ -536,17 +537,17 @@ public final class Projects {
 	// stays the author's (SPEC 3.3 rule 7). Returns why not, or null.
 	private Said keepChosen(PictureStore store, ProjectFiles files,
 			KeptStore.Places at,
-			Map<ProjectPath, Map<Control.Key, double[]>> chosen,
+			Map<ProjectPath, Map<Control.Key, Control.Value>> chosen,
 			Builtins builtins) {
 		Said problem = null;
-		for (Map.Entry<ProjectPath, Map<Control.Key, double[]>> shader :
+		for (Map.Entry<ProjectPath, Map<Control.Key, Control.Value>> shader :
 				chosen.entrySet()) {
 			if (shader.getValue().isEmpty()) {
 				continue;
 			}
 			ProjectPath to = at.of(shader.getKey());
-			Map<Control.Key, double[]> values = new HashMap<>();
-			for (Map.Entry<Control.Key, double[]> value :
+			Map<Control.Key, Control.Value> values = new HashMap<>();
+			for (Map.Entry<Control.Key, Control.Value> value :
 					shader.getValue().entrySet()) {
 				if (!value.getKey().constant().equals(Control.TIME)) {
 					values.put(new Control.Key(at.of(value.getKey().file()),
@@ -571,7 +572,7 @@ public final class Projects {
 	private Said keepOthers(String id, ProjectFiles files, ProjectPath entry,
 			Library library, ProjectPath runs, Builtins builtins) {
 		return guarded(() -> {
-			Map<ProjectPath, Map<Control.Key, double[]>> chosen =
+			Map<ProjectPath, Map<Control.Key, Control.Value>> chosen =
 					new LinkedHashMap<>();
 			PictureStore store = store(id);
 			if (store != null) {
@@ -1131,11 +1132,15 @@ public final class Projects {
 						why[0] = Said.told(problem);
 						return null;
 					});
+			Set<ProjectPath> going = new LinkedHashSet<>(paths);
+			if (numbers != null) {
+				going.addAll(numbers.photos(null).keySet());
+			}
 			Map<ProjectPath, ProjectPath> places = guarded(() ->
 					numbers != null && library.enter() == null
 							? library.places(entry,
 									moment.project().mainFolder(entry),
-									paths, root, numbers)
+									going, root, numbers)
 							: null, problem -> null);
 			Library.Copy copy = places != null ? library.copy(places) : null;
 			main.post(() -> {
@@ -1145,7 +1150,7 @@ public final class Projects {
 					return;
 				}
 				// Every path: those the library has are compared, not written.
-				moment.copyTo(copy, paths, numbers, problems -> {
+				moment.copyTo(copy, going, numbers, problems -> {
 					Said failed = null;
 					for (Map.Entry<ProjectPath, Said> problem :
 							problems.entrySet()) {
@@ -1275,7 +1280,9 @@ public final class Projects {
 							List.of(), why[0]));
 					return;
 				}
-				moment.copyTo(out, copied, numbers, problems -> QUEUE.execute(() -> {
+				Set<ProjectPath> going = new LinkedHashSet<>(copied);
+				going.addAll(numbers.photos(null).keySet());
+				moment.copyTo(out, going, numbers, problems -> QUEUE.execute(() -> {
 					Said failed = null;
 					for (Map.Entry<ProjectPath, Said> problem :
 							problems.entrySet()) {
@@ -1365,6 +1372,11 @@ public final class Projects {
 			for (ProjectPath path : zip.paths()) {
 				files.put(path, numbers.into(path,
 						((ProjectFiles.Content) zip.read(path)).bytes()));
+			}
+			for (Map.Entry<ProjectPath, File> photo :
+					numbers.photos(null).entrySet()) {
+				files.put(photo.getKey(), OwnNumbers.photo(photo.getKey(),
+						photo.getValue()));
 			}
 			return files;
 		}
@@ -1702,7 +1714,7 @@ public final class Projects {
 
 	/** Makes something of what is chosen, on the queue. */
 	public interface Chosen<T> {
-		T of(Map<Control.Key, double[]> values);
+		T of(Map<Control.Key, Control.Value> values);
 	}
 
 	/**
@@ -1734,10 +1746,38 @@ public final class Projects {
 	 * or a choice is made; done gets why it is not kept, or null.
 	 */
 	public void setChosen(String id, ProjectPath shader,
-			List<Control> controls, Map<Control.Key, double[]> values,
+			List<Control> controls, Map<Control.Key, Control.Value> values,
 			Callback<Said> done) {
 		changeStore(id, store -> ChosenValues.keep(store, shader, controls,
 				values), done);
+	}
+
+	/**
+	 * Keep photo, a picture whose file ends as ending says, in the folder
+	 * id, for a control there to be set to; done gets that value, or null
+	 * where it is not kept.
+	 */
+	public void keepPhoto(String id, byte[] photo, String ending,
+			Callback<Control.Value> done) {
+		QUEUE.execute(() -> {
+			Control.Value kept = guarded(() -> {
+				PictureStore store = store(id);
+				return store != null
+						? ChosenValues.photo(store, photo, ending) : null;
+			}, problem -> null);
+			main.post(() -> done.done(kept));
+		});
+	}
+
+	/** Remove the photos of the folder id that no shader there has. */
+	void sweepPhotos(String id) {
+		QUEUE.execute(() -> guarded(() -> {
+			PictureStore store = store(id);
+			if (store != null) {
+				ChosenValues.sweep(store, System.currentTimeMillis());
+			}
+			return null;
+		}, problem -> null));
 	}
 
 	/** A constant that files declare got another name in their text. */
@@ -1861,7 +1901,7 @@ public final class Projects {
 	 */
 	public void turnWallpaper(WallpaperSnapshots in,
 			WallpaperSnapshots.Snapshot of,
-			Map<Control.Key, double[]> values, Builtins builtins,
+			Map<Control.Key, Control.Value> values, Builtins builtins,
 			Callback<Said> done) {
 		changeWallpaper(() -> in.turn(of, values, builtins), done);
 	}

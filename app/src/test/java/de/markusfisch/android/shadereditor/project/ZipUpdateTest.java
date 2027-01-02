@@ -242,9 +242,9 @@ public class ZipUpdateTest {
 		assertNull(ChosenValues.keep(store, path("One/main.frag"),
 				controls(theirs), update.values().get(
 						path("One/main.frag"))));
-		assertArrayEquals(new double[]{0.9}, ChosenValues.take(store,
+		assertEquals(Control.Value.of(0.9), ChosenValues.take(store,
 				path("One/main.frag"), controls(theirs), true, Set.of())
-				.get(key("GLOW")), 0);
+				.get(key("GLOW")));
 	}
 
 	@Test
@@ -481,7 +481,7 @@ public class ZipUpdateTest {
 			if (control.constant().equals(constant)) {
 				assertNull(ChosenValues.keep(store, path("One/main.frag"),
 						List.of(control), Map.of(control.key(),
-								new double[]{value})));
+								Control.Value.of(value))));
 			}
 		}
 	}
@@ -500,9 +500,9 @@ public class ZipUpdateTest {
 
 	private static Map<String, Double> values(ZipUpdate update) {
 		Map<String, Double> values = new TreeMap<>();
-		for (Map.Entry<Control.Key, double[]> value : update.values().get(
+		for (Map.Entry<Control.Key, Control.Value> value : update.values().get(
 				path("One/main.frag")).entrySet()) {
-			values.put(value.getKey().constant(), value.getValue()[0]);
+			values.put(value.getKey().constant(), value.getValue().number());
 		}
 		return values;
 	}

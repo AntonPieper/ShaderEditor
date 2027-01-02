@@ -74,7 +74,7 @@ public class WallpaperTurnTest {
 				preparation.plan());
 		assertNull(snapshots.install(preparation, ENTRY, .5f, 30, ENTRY,
 				"Library", OwnNumbers.turned(preparation,
-						Map.of(SPEED, new double[]{1.5}), 1f),
+						Map.of(SPEED, Control.Value.of(1.5)), 1f),
 				(to, entry) -> kept.copyRunning(kept.open(entry), to,
 						to.open(entry), file -> file)));
 	}
@@ -83,8 +83,8 @@ public class WallpaperTurnTest {
 	public void onlyTheNumbersChange() throws IOException {
 		var before = snapshots.current();
 
-		assertNull(turn(Map.of(SIZE, new double[]{.25},
-				GLOW, new double[]{7})));
+		assertNull(turn(Map.of(SIZE, Control.Value.of(.25),
+				GLOW, Control.Value.of(7))));
 
 		var now = snapshots.current();
 		assertFalse(before.folder().equals(now.folder()));
@@ -110,18 +110,18 @@ public class WallpaperTurnTest {
 
 	@Test
 	public void theSpeedIsBesideTheFiles() {
-		assertNull(turn(Map.of(SPEED, new double[]{.5})));
+		assertNull(turn(Map.of(SPEED, Control.Value.of(.5))));
 		assertEquals(.5f, snapshots.current().speed(), 0f);
-		assertNull(turn(Map.of(SPEED, new double[]{1})));
+		assertNull(turn(Map.of(SPEED, Control.Value.of(1))));
 		assertEquals(1f, snapshots.current().speed(), 0f);
 	}
 
 	@Test
 	public void turnedAgainItIsStillNoDifferenceToWhatWasSet()
 			throws IOException {
-		assertNull(turn(Map.of(SIZE, new double[]{.25})));
-		assertNull(turn(Map.of(GLOW, new double[]{7})));
-		assertNull(turn(Map.of(SIZE, new double[]{.75})));
+		assertNull(turn(Map.of(SIZE, Control.Value.of(.25))));
+		assertNull(turn(Map.of(GLOW, Control.Value.of(7))));
+		assertNull(turn(Map.of(SIZE, Control.Value.of(.75))));
 		assertEquals(GLOWS.replace("3.0", "7.0"),
 				text(snapshots.current(), PART));
 		assertFalse(differs(ENTRY, PART));
@@ -134,7 +134,7 @@ public class WallpaperTurnTest {
 	@Test
 	public void whatIsNoLongerInstalledGoes() {
 		for (double size : new double[]{.1, .2, .3}) {
-			assertNull(turn(Map.of(SIZE, new double[]{size})));
+			assertNull(turn(Map.of(SIZE, Control.Value.of(size))));
 		}
 		var names = root.list((dir, name) -> name.matches("[0-9].*"));
 		Arrays.sort(names);
@@ -146,10 +146,10 @@ public class WallpaperTurnTest {
 	@Test
 	public void anotherSetMeanwhileStays() {
 		var opened = snapshots.current();
-		assertNull(turn(Map.of(SIZE, new double[]{.25})));
+		assertNull(turn(Map.of(SIZE, Control.Value.of(.25))));
 		var other = snapshots.current();
 		assertNotNull(snapshots.turn(opened,
-				Map.of(SIZE, new double[]{.75}), BuiltinNames.ALL));
+				Map.of(SIZE, Control.Value.of(.75)), BuiltinNames.ALL));
 		assertEquals(other, snapshots.current());
 	}
 
@@ -173,7 +173,7 @@ public class WallpaperTurnTest {
 		var before = kept(snapshots.current());
 		assertFalse(before.isEmpty());
 
-		assertNull(turn(Map.of(SIZE, new double[]{.25})));
+		assertNull(turn(Map.of(SIZE, Control.Value.of(.25))));
 		assertEquals("2", snapshots.current().folder().getName());
 		assertEquals(before, kept(snapshots.current()));
 	}
@@ -186,9 +186,9 @@ public class WallpaperTurnTest {
 
 	@Test
 	public void theSameChosenInTheAppIsNoDifference() {
-		assertNull(turn(Map.of(SIZE, new double[]{.25})));
-		assertFalse(differs(Map.of(SIZE, new double[]{.25})));
-		assertTrue(differs(Map.of(SIZE, new double[]{.75})));
+		assertNull(turn(Map.of(SIZE, Control.Value.of(.25))));
+		assertFalse(differs(Map.of(SIZE, Control.Value.of(.25))));
+		assertTrue(differs(Map.of(SIZE, Control.Value.of(.75))));
 	}
 
 	// A process ended while it took a copy away.
@@ -196,7 +196,7 @@ public class WallpaperTurnTest {
 	public void whatWasLeftOfACopyIsNotTakenForANewOne() {
 		assertTrue(new File(root, "2.set/Pond").mkdirs());
 		assertTrue(new File(root, "3.kept").mkdirs());
-		assertNull(turn(Map.of(SIZE, new double[]{.25})));
+		assertNull(turn(Map.of(SIZE, Control.Value.of(.25))));
 		assertFalse(differs(ENTRY, PART));
 		var names = root.list((dir, name) -> name.matches("[0-9].*"));
 		Arrays.sort(names);
@@ -204,14 +204,14 @@ public class WallpaperTurnTest {
 				Arrays.asList(names));
 	}
 
-	private boolean differs(Map<Control.Key, double[]> chosen) {
+	private boolean differs(Map<Control.Key, Control.Value> chosen) {
 		var preparation = prepare(new DirectoryProjectFiles(files));
 		return snapshots.differs(preparation, Set.of(ENTRY, PART), ENTRY,
 				(read, entry) -> OwnNumbers.turned(preparation, chosen, 1f))
 				.reads();
 	}
 
-	private Said turn(Map<Control.Key, double[]> values) {
+	private Said turn(Map<Control.Key, Control.Value> values) {
 		return snapshots.turn(snapshots.current(), values, BuiltinNames.ALL);
 	}
 

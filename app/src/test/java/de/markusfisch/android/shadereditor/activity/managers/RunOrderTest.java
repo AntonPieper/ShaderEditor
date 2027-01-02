@@ -35,7 +35,7 @@ public class RunOrderTest {
 	private static final ProjectPath MAIN = ProjectPath.of("main.frag");
 	private static final Control SPEED = new Control(MAIN, 1, 2,
 			Control.TIME, "Speed", Control.Kind.SPEED, 0, 2, List.of(),
-			List.of(1.0), null, null);
+			Control.Value.of(1), null, null);
 
 	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();
@@ -54,14 +54,14 @@ public class RunOrderTest {
 							quality, speed, given));
 	private Adjusting panel = new Adjusting(new Adjusting.Host() {
 		@Override
-		public void build(@NonNull Map<Control.Key, double[]> values,
+		public void build(@NonNull Map<Control.Key, Control.Value> values,
 				boolean open) {
 			engine.add("panel's plan");
 		}
 
 		@Override
 		public boolean set(@NonNull Control.Key key,
-				@NonNull double[] value) {
+				@NonNull Control.Value value) {
 			return true;
 		}
 
@@ -73,7 +73,7 @@ public class RunOrderTest {
 		@Override
 		public void keep(@NonNull Adjusting.Shader shader,
 				@NonNull List<Control> controls,
-				@NonNull Map<Control.Key, double[]> values,
+				@NonNull Map<Control.Key, Control.Value> values,
 				@NonNull Runnable refused) {
 		}
 	});
@@ -82,7 +82,7 @@ public class RunOrderTest {
 	public void theLibraryAnswersAfterTheDrag() {
 		open();
 		run(library);
-		panel.choose(SPEED, new double[]{2});
+		panel.choose(SPEED, Control.Value.of(2));
 		answers.remove().run();
 		assertEquals(List.of("speed 2.0", "speed 1.0", "plan", "speed 2.0",
 				"panel's plan"), engine);
@@ -91,7 +91,7 @@ public class RunOrderTest {
 	@Test
 	public void anyOtherFolderAnswersAtOnce() {
 		open();
-		panel.choose(SPEED, new double[]{2});
+		panel.choose(SPEED, Control.Value.of(2));
 		run(elsewhere);
 		assertEquals(List.of("speed 2.0", "speed 1.0", "plan", "speed 2.0",
 				"panel's plan"), engine);

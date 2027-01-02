@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.project;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -104,11 +103,12 @@ final class ControlDeclaration {
 			return null;
 		}
 		int quote = code.indexOf('"');
+		int end = code.indexOf('"', quote + 1);
 		return new Control(input.file(), at.line(), input.line(),
 				input.uniform(), pragma.name() != null ? pragma.name()
 				: Control.nameOf(input.uniform()), Control.Kind.PICTURE, 0, 0,
-				List.of(), List.of(), null, new Control.Span(quote,
-				code.indexOf('"', quote + 1) + 1));
+				List.of(), Control.Value.picture(code.substring(quote + 1,
+				end)), null, new Control.Span(quote, end + 1));
 	}
 
 	private static final class Reader {
@@ -145,7 +145,7 @@ final class ControlDeclaration {
 			return bad() ? null : new Control(here.file(), at.line(),
 					here.line(), Control.TIME, name("Speed"),
 							Control.Kind.SPEED, min, max,
-					List.of(), List.of(1.0), null, null);
+					List.of(), Control.Value.of(1), null, null);
 		}
 
 		private Control constant(Matcher m) {
@@ -176,7 +176,7 @@ final class ControlDeclaration {
 				}
 				return finish(m, Control.Kind.CHOICE, 0, choices.size() - 1,
 						choices, author == null ? null
-								: List.of((double) author), statement, span);
+								: Control.Value.of(author), statement, span);
 			}
 			boolean flat = type.equals("float");
 			Double min = pragma.min();
@@ -187,15 +187,15 @@ final class ControlDeclaration {
 			} else {
 				range(min, max, !flat);
 			}
-			List<Double> author;
+			Control.Value author;
 			if (flat) {
 				author = real(value);
 			} else {
 				Integer number = whole(value);
-				author = number == null ? null : List.of((double) number);
+				author = number == null ? null : Control.Value.of(number);
 			}
-			if (author != null && !bad() && (author.get(0) < min ||
-					author.get(0) > max)) {
+			if (author != null && !bad() && (author.number() < min ||
+					author.number() > max)) {
 				atDeclaration(Said.of(Said.Kind.OUTSIDE_RANGE, value, text(min),
 						text(max)));
 			}
@@ -205,7 +205,7 @@ final class ControlDeclaration {
 		}
 
 		private Control finish(Matcher m, Control.Kind kind, double min,
-				double max, List<String> choices, List<Double> author,
+				double max, List<String> choices, Control.Value author,
 				Control.Span statement, Control.Span value) {
 			String constant = m.group(3);
 			return bad() || author == null ? null : new Control(here.file(),
@@ -238,14 +238,14 @@ final class ControlDeclaration {
 			return !bad();
 		}
 
-		private List<Double> real(String value) {
+		private Control.Value real(String value) {
 			Double number = number(value);
 			if (number == null || !isReal(value)) {
 				atDeclaration(Said.of(Said.Kind.FLOAT_VALUE, value));
 			} else if (Math.abs(number) > Float.MAX_VALUE) {
 				atDeclaration(Said.of(Said.Kind.VALUE_TOO_LARGE, value));
 			} else {
-				return List.of(number);
+				return Control.Value.of(number);
 			}
 			return null;
 		}
@@ -263,13 +263,14 @@ final class ControlDeclaration {
 			}
 		}
 
-		private List<Double> colour(String value) {
+		private Control.Value colour(String value) {
 			Matcher m = VECTOR.matcher(value);
 			if (!m.matches()) {
 				atDeclaration(Said.of(Said.Kind.COLOUR_FORM, value));
 				return null;
 			}
-			List<Double> parts = new ArrayList<>();
+			double[] parts = new double[3];
+			int count = 0;
 			for (int i = 1; i <= 3 && m.group(i) != null; ++i) {
 				Double number = number(m.group(i));
 				if (number == null) {
@@ -279,11 +280,11 @@ final class ControlDeclaration {
 					atDeclaration(Said.of(Said.Kind.COLOUR_PART, m.group(i)));
 					return null;
 				}
-				parts.add(number);
+				parts[count++] = number;
 			}
-			return parts.size() == 1
-					? List.of(parts.get(0), parts.get(0), parts.get(0))
-					: parts;
+			return count == 1
+					? Control.Value.of(parts[0], parts[0], parts[0])
+					: Control.Value.of(parts);
 		}
 
 		private static String text(double number) {
