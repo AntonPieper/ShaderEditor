@@ -228,6 +228,20 @@ public class WarningRowTest {
 		assertEquals(text, code().getDocument().text().toString());
 	}
 
+	// It may stand far above the error, and has no button there.
+	@Test
+	public void anOpenBraceHasItsOwnRow() throws IOException {
+		start("void main() {\n\tfor (;;) {\n\t\tdiscard;\n}\n");
+		report(error("syntax error", 4), ProjectDiagnostic.openBrace(
+				ProjectPath.of("Grey/main.frag"), 2));
+		assertEquals(3, marks().open());
+		assertTrue(rowText(), rowText().contains("'{' is never closed"));
+		assertTrue(code().fixesOf(3).isEmpty());
+		code().openRow(1);
+		assertEquals(1, marks().open());
+		assertEquals("'{' is never closed", rowText());
+	}
+
 	@Test
 	public void theSecondWarningOfALineKeepsItsAdvice() throws IOException {
 		start("uniform float tim, dat;\nvoid main() { }\n");

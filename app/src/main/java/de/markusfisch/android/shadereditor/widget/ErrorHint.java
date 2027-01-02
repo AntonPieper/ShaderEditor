@@ -16,7 +16,7 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 // What the syntax tree finds wrong at the first error and one trial compile
 // of the cured text shows to be: a ';' that is missing before it, where the
-// tree's first node is a MISSING ';', or else whole numbers that stand where
+// tree's first node is a MISSING ';', a '{' that is never closed, or whole numbers that stand where
 // floats belong. Not in a line that is compiled twice, as of a file included
 // twice: the trial cures it in one place, and an edit of the file in both.
 final class ErrorHint implements CompileHint {
@@ -34,6 +34,16 @@ final class ErrorHint implements CompileHint {
 							source.substring(token[1])) > firstErrorLine
 					? ProjectDiagnostic.missingSemicolon(at.file(), at.line(),
 							source.substring(token[0], token[1]))
+					: null;
+		}
+		int[] brace = tree.openBrace();
+		// What the driver refuses before the '}' belongs is something else.
+		if (brace != null && lineOf(source, brace[1]) <= firstErrorLine) {
+			SourceLocation at = place(sourceMap, lineOf(source, brace[0]));
+			return at != null && trial.firstErrorLine(
+					source.substring(0, brace[1]) + "}" +
+							source.substring(brace[1])) > firstErrorLine
+					? ProjectDiagnostic.openBrace(at.file(), at.line())
 					: null;
 		}
 		return wholeNumbers(tree, source, sourceMap, firstErrorLine, trial);

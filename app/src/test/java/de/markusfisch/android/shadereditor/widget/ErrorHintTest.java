@@ -87,6 +87,23 @@ public class ErrorHintTest {
 				Integer.MAX_VALUE));
 	}
 
+	@Test
+	public void aBraceTheTrialClosesIsNamedAtItsLine() {
+		String source = "void main() {\n\tfor (;;) {\n\t\tdiscard;\n" +
+				"\tfloat a = 1;\n}\n";
+		var map = map(1, 2, 3, 4, 5, 6);
+		assertEquals(ProjectDiagnostic.openBrace(MAIN, 2),
+				explain(source, map, 6, Integer.MAX_VALUE));
+		assertEquals(List.of(source.replace("float", "}float")), trials);
+		assertNull(explain(source, map, 6, 6));
+		// An error before the place is another one, and has the one trial.
+		trials.clear();
+		source = source.replace("discard;", "float b = 2;");
+		assertEquals(ProjectDiagnostic.wholeNumbers(MAIN, 3, List.of("2"),
+				List.of(12)), explain(source, map, 3, 6));
+		assertEquals(1, trials.size());
+	}
+
 	private ProjectDiagnostic explain(String source, SourceMap map,
 			int firstErrorLine, int trialLine) {
 		return new ErrorHint().explain(source, map, firstErrorLine,

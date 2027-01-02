@@ -976,7 +976,8 @@ final class CodeViewSourceEditor {
 		}
 		int hint = errors.isEmpty() ? -1 : marks.hintFor(errors.get(0).line() - 1);
 		BuiltTrees.Place place = hint >= 0 ? placed(errors.get(1)) : null;
-		if (place != null && place.line() == hint) {
+		if (place != null && place.line() == hint &&
+				!errors.get(1).isOpenBrace()) {
 			marks.placeHint(errors.get(1).isMissingSemicolon() ? place.end()
 					: place.start());
 		}

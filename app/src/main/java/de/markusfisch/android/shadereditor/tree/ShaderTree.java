@@ -508,6 +508,14 @@ public final class ShaderTree {
 		return first(false);
 	}
 
+	/**
+	 * Where the one '{' stands that is never closed, and where its '}'
+	 * belongs, if the indentation tells (OpenBrace); null otherwise.
+	 */
+	public int[] openBrace() {
+		return OpenBrace.of(pieces, starts, text);
+	}
+
 	// The first ERROR, MISSING or MISSING ';' node, as firstError says
 	// if strict, and as missingSemicolon says if not.
 	private int[] first(boolean strict) {

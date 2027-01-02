@@ -906,13 +906,16 @@ What the generator cannot produce: two `;` missing (on one line the first is pro
 - **In doubt nothing:** a name that is not declared, several functions of the name with as many parameters, `3u`, `0x10` or `010`, numbers on more than one line, a line compiled twice.
 - **Cost.** One trial at most for a failed build, whichever hint it is for: the same compile of the whole text as the semicolon's. Before, such a build had none. Reading the types too makes the reading about 2.4 times that for the `;` alone (desktop JVM, medians of 41 pairs: 0.9 ms for the `;` at 50 KB, 3.6 ms at 200 KB).
 
+**A `{` without its `}` (2027-01-02).** The parser closes a function where the next one starts, so its MISSING node blames the function, whatever block in it is open. `ShaderTree.openBrace` (`OpenBrace`) asks the indentation: it takes each `{` of the function counting leaves open as the one without its `}`, puts that `}` before the first line not indented deeper, and looks whether every other `}` then stands as its `{` does and every line deeper than the block it is in. If that holds for one `{` and for no other, the trial compile with the `}` put there decides, as for the `;`. An error on a line before that place is another one. What goes on in parentheses is read as part of the line they open in. Nothing is said where tabs and spaces mix, where two `{` in one line are open, for an empty block, and where a macro or a condition the driver decides holds a brace.
+
 **Measured** (`tools/tree/hints.sh`: the 167 programs of the app, its examples, libraries, docs and test texts that Mesa compiles, damaged in one place at a time, up to 25 places of a kind per text, seed 7, Mesa as the driver):
 
 | Damage | Mesa refuses | right | silent | wrong |
 | --- | --- | --- | --- | --- |
 | one float written as a whole number | 1,469 | 1,456 | 13 | 0 |
+| one `}` deleted | 1,147 | 1,081 | 66 | 0 |
 
-Silent for a number: 10 in the text of a macro, 3 behind a line a backslash continues or a macro makes. All floats of a line at once (661 lines) got one hint each. Of other damage, a sign taken out or a type changed, the hint said nothing that is not so; but a number that lost its dot (`1.0` as `10`) is offered as `10.0`, as no text tells it from one that never had a dot.
+Silent for a number: 10 in the text of a macro, 3 behind a line a backslash continues or a macro makes. For a brace: most are a struct or a block on one line, or a text that is not indented so; 2 where the trial refuses it, the `do` of a `while`. All floats of a line at once (661 lines) got one hint each. Of other damage, a sign taken out or a type changed, the hint said nothing that is not so; but a number that lost its dot (`1.0` as `10`) is offered as `10.0`, as no text tells it from one that never had a dot.
 
 
 ### 9.11 The consumer: members and argument types

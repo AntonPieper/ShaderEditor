@@ -82,6 +82,16 @@ public record ProjectDiagnostic(
 				Said.of(Said.Kind.MISSING_SEMICOLON, token), file, line);
 	}
 
+	/** A compile showed that the '{' on line lacks its '}'. */
+	public static ProjectDiagnostic openBrace(ProjectPath file, int line) {
+		return new ProjectDiagnostic(Severity.WARNING,
+				Said.of(Said.Kind.OPEN_BRACE), file, line);
+	}
+
+	public boolean isOpenBrace() {
+		return said != null && said.kind() == Said.Kind.OPEN_BRACE;
+	}
+
 	/**
 	 * A compile showed that these numbers on line have to be floats;
 	 * columns: where each starts in the line, in characters of the
@@ -108,7 +118,8 @@ public record ProjectDiagnostic(
 
 	/** Whether it says of the error before it what a compile showed. */
 	public boolean isHint() {
-		return isMissingSemicolon() || !wholeNumberColumns().isEmpty();
+		return isMissingSemicolon() || isOpenBrace() ||
+				!wholeNumberColumns().isEmpty();
 	}
 
 	// Read from a line of a compiler's log, which holds more than its

@@ -788,6 +788,7 @@ The rules:
 
    **Whole numbers where floats belong (2027-01-02)** have the same form: "3 is a whole number here, write 3.0", and the button "Write 3.0", which writes all that the line needs so in one step that one Undo takes back. The strip at the keyboard offers only the `;`.
 
+   **A `{` without its `}` (2027-01-02):** "'{' is never closed", at the line of the `{`, without a button: where the block ends, only its writer knows. It may stand far from the error, so a tap on its mark opens its own row and not the error's, whose row names its line.
 
 Why not the alternatives: a message that floats (the snackbar today, a popup) covers either the toolbar, exactly the controls one needs while the shader is broken, or the line being typed; a row under the toolbar or a strip above the keys moves all of the code, or the bottom edge, each time the shader breaks or recovers, far from the caret; the toolbar's second line holds about 15 characters in portrait, which says that something is wrong but not what; text after the end of the line shows nothing exactly when the line is long. The row under the line keeps the eyes at the line, and the scroll correction keeps the line being typed still.
 

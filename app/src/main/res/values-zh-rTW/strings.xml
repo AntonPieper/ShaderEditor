@@ -1475,6 +1475,7 @@
 	<string name="said_move_input">%1$s 沒有圖片，是黑色的；請將宣告移到 %2$s：#pragma se input \"path\"</string>
 	<string name="said_add_texture">%1$s 沒有圖片來源，所以是黑色的；請新增一個名為 %1$s 的紋理</string>
 	<string name="said_missing_semicolon">「%1$s」後面少了一個「;」</string>
+	<string name="said_open_brace">「{」一直沒有關閉</string>
 	<string name="said_whole_number">%1$s 在這裡是整數，請寫成 %2$s</string>
 	<string name="said_whole_numbers">%1$s 在這裡都是整數，請寫成 %2$s</string>
 	<string name="said_shadertoy_form">這是 Shadertoy 的寫法：這裡定義了 mainImage，卻沒有 main</string>

@@ -1623,6 +1623,7 @@
 	<string name="said_move_input">%1$s не задана і чорна; перенесіть оголошення в %2$s: #pragma se input \"path\"</string>
 	<string name="said_add_texture">Текстура %1$s нічим не задана, тому вона чорна; додайте текстуру з назвою %1$s</string>
 	<string name="said_missing_semicolon">Після «%1$s» бракує «;»</string>
+	<string name="said_open_brace">«{» ніде не закривається</string>
 	<string name="said_whole_number">%1$s тут ціле число, напишіть %2$s</string>
 	<string name="said_whole_numbers">%1$s тут цілі числа, напишіть %2$s</string>
 	<string name="said_shadertoy_form">Це код для Shadertoy: тут є mainImage, але немає main</string>

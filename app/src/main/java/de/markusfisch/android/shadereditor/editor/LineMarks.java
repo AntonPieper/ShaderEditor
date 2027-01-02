@@ -223,8 +223,9 @@ public final class LineMarks {
 
 	// The line whose row a tap on the mark of line opens: the error's for
 	// the mark of its hint, which has the button; else line itself.
+	// A '{' has none, and may stand far from the error: its own row.
 	public int rowOf(int line) {
-		return line >= 0 && line == hint && severity(line) == Severity.WARNING &&
+		return line >= 0 && line == hint && !told.isOpenBrace() && severity(line) == Severity.WARNING &&
 				severity(hinted) == Severity.ERROR && messages(line).size() == 1 &&
 				messages(line).get(0).equals(told.message()) ? hinted : line;
 	}

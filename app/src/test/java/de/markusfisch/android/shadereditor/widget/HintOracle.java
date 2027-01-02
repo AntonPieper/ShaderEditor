@@ -106,6 +106,11 @@ public final class HintOracle {
 					text.substring(m.end()), m.start()));
 		}
 		pick(some, random, all);
+		for (Matcher m = Pattern.compile("\\}").matcher(text); m.find(); ) {
+			some.add(new Damage("brace", text.substring(0, m.start()) +
+					text.substring(m.end()), opening(text, m.start())));
+		}
+		pick(some, random, all);
 		for (Matcher m = Pattern.compile("[-+*/=,.;()<>]").matcher(text);
 				m.find(); ) {
 			some.add(new Damage("sign", text.substring(0, m.start()) +
@@ -126,6 +131,16 @@ public final class HintOracle {
 		String kinds = System.getProperty("kinds", "");
 		all.removeIf(d -> !kinds.isEmpty() && !kinds.contains(d.kind));
 		return all;
+	}
+
+	// Where the '{' of the '}' at close is, past any in a comment.
+	private static int opening(String text, int close) {
+		int level = 1;
+		while (level > 0 && --close > 0) {
+			level += text.charAt(close) == '}' ? 1
+					: text.charAt(close) == '{' ? -1 : 0;
+		}
+		return close;
 	}
 
 	private static void pick(List<Damage> from, Random random,
@@ -169,7 +184,8 @@ public final class HintOracle {
 		}
 		int column = damage.at - damage.text.lastIndexOf('\n',
 				damage.at - 1) - 1;
-		boolean right = damage.kind.equals("number") && hint.line() == line &&
+		boolean right = damage.kind.equals("brace") ? hint.isOpenBrace() &&
+				hint.line() == line : damage.kind.equals("number") && hint.line() == line &&
 				hint.wholeNumberColumns().equals(List.of(column));
 		tell(damage.kind + ": " + (right ? "right" : "other hint, " +
 				hint.said().kind()), log, hint.line() + " " +

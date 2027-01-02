@@ -1533,6 +1533,7 @@
 	<string name="said_move_input">Nothing provides %1$s, so it reads black; move its declaration to %2$s and attach an image there with #pragma se input \"path\"</string>
 	<string name="said_add_texture">Nothing provides %1$s, so it reads black; add a texture named %1$s</string>
 	<string name="said_missing_semicolon">\';\' is missing after \'%1$s\'</string>
+	<string name="said_open_brace">\'{\' is never closed</string>
 	<string name="said_whole_number">%1$s is a whole number here, write %2$s</string>
 	<string name="said_whole_numbers">%1$s are whole numbers here, write %2$s</string>
 	<string name="said_shadertoy_form">Shadertoy\'s form: this defines mainImage, not main</string>
