@@ -311,6 +311,7 @@ Everything the user does becomes one of a small set of commands on the `Document
 | Tap | Place the caret, show the keyboard, show the insertion handle | `GestureDetector`; hit test is a division for the line and `LineLayout.columnAt` |
 | Double tap, long press | Select the word, show the two handles and the floating toolbar | `startActionMode(callback, ActionMode.TYPE_FLOATING)`, available from API 23 |
 | Drag after long press | Extend the selection by words | |
+| Hold a line's number | Select the line with its end, a folded function or a rendered comment whole; a drag after it takes more lines, back over the first that one stays. A tap on the number stays what it is. Where no line follows, or a rendered comment, the end of the line before is taken instead, so that a cut leaves no empty line (not where that line is folded away: then one stays) | `TouchSelection`, as a drag by words |
 | Drag a handle | Move that end of the selection; scroll when near an edge | The platform's handle drawables (`textSelectHandleLeft`, `textSelectHandleRight`, `textSelectHandle`), drawn inside the view |
 | Magnifier | While something is dragged, a handle or the selection a long press started; the handles show once the finger lifts (owner, 2026-11-14) | `android.widget.Magnifier`, API 28; none before, as in `EditText` |
 | Scroll, fling | Both directions, locked to the dominant axis | `OverScroller`, `VelocityTracker` |

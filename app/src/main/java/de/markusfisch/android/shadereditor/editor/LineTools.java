@@ -9,7 +9,8 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document.Selection;
 
 // What can be done to whole lines: those the selection touches, the caret's
-// without one. A selection that ends at the start of a line does not take it.
+// without one. A selection that ends at the start of a line does not take it,
+// nor one from the end of a line to that of another the first.
 // Every act replaces one block of lines, so it is one step for undo.
 public final class LineTools {
 	public enum Act {COMMENT, OUTDENT, INDENT, UP, DOWN}
@@ -20,6 +21,7 @@ public final class LineTools {
 			boolean down) {
 	}
 
+	private final Motion motion = new Motion();
 	private final Document document;
 	private final String sign;
 	private final int tabWidth;
@@ -154,6 +156,11 @@ public final class LineTools {
 		for (int i = 0; i < 2; ++i) {
 			line[i] = text.lineOf(ends[i]);
 			column[i] = ends[i] - text.lineStart(line[i]);
+			if (moved != 0 && line[i] < first()) {
+				// In the line before, which does not go along.
+				line[i] = first();
+				column[i] = 0;
+			}
 			if (moved != 0 || line[i] < from || line[i] > to) {
 				continue;
 			}
@@ -248,7 +255,15 @@ public final class LineTools {
 	}
 
 	private int first() {
-		return document.text().lineOf(document.selection().start());
+		Text text = document.text();
+		Selection selection = document.selection();
+		int start = selection.start(), end = selection.end();
+		int first = text.lineOf(start), last = text.lineOf(end);
+		// Between two empty lines it is the first that is taken.
+		return last > first && start == motion.lineEnd(text, start) &&
+				end == motion.lineEnd(text, end) &&
+				(start > text.lineStart(first) || end > text.lineStart(last))
+				? first + 1 : first;
 	}
 
 	private int last() {
