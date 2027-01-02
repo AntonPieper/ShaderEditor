@@ -23,6 +23,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner;
 import org.robolectric.ParameterizedRobolectricTestRunner.Parameters;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
@@ -48,6 +49,7 @@ import de.markusfisch.android.shadereditor.widget.TuningBar;
 // nothing moves while a number changes.
 @RunWith(ParameterizedRobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class TuningBarFitsTest {
 	private static final String NUMBER =
 			"void main() {\n\tfloat glow = 0.06 / (d + 0.02);\n}\n";
@@ -83,6 +85,7 @@ public class TuningBarFitsTest {
 	private final int width;
 	private final boolean sideways;
 	private final Object curves = Screens.growTextLinearly();
+	private String density = "mdpi";
 	private TuningBar bar;
 	private TuningSession session;
 
@@ -178,7 +181,7 @@ public class TuningBarFitsTest {
 	}
 
 	private void screen(String language) {
-		RuntimeEnvironment.setQualifiers(language + "-" + size + "-mdpi");
+		RuntimeEnvironment.setQualifiers(language + "-" + size + "-" + density);
 		RuntimeEnvironment.setFontScale(font);
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
@@ -200,7 +203,7 @@ public class TuningBarFitsTest {
 		TunedPlace place = TunedPlace.at(text, text.indexOf(number));
 		session = TuningSession.begin((TuningSession.Host) none(
 						TuningSession.Host.class), Runnable::run, task -> {
-				}, new Document(Text.of(text)), ProjectPath.parse("main.frag"),
+				}, new Document(Text.of(text)), ProjectPath.parse("main.frag").value(),
 				place, listener);
 		bar.open(place, number, session,
 				(TuningBar.Host) none(TuningBar.Host.class));

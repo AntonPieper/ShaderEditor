@@ -33,8 +33,8 @@ final class TuningMenu {
 	// Once what the screen asked is answered; the menu is closed again.
 	static boolean offers(Activity screen, int words, Object... values) {
 		ListView list = open(screen);
-		boolean on = list.getAdapter().isEnabled(
-				find(screen, list, words, values));
+		boolean on = list.getChildAt(find(screen, list, words, values))
+				.isEnabled();
 		list.dispatchKeyEvent(new android.view.KeyEvent(
 				android.view.KeyEvent.ACTION_DOWN,
 				android.view.KeyEvent.KEYCODE_MENU));
@@ -61,7 +61,8 @@ final class TuningMenu {
 			Object... values) {
 		String wanted = screen.getString(words, values);
 		for (int i = 0; i < list.getChildCount(); ++i) {
-			TextView title = list.getChildAt(i).findViewById(R.id.title);
+			TextView title = list.getChildAt(i).findViewById(
+					androidx.appcompat.R.id.title);
 			if (wanted.contentEquals(title.getText())) {
 				return i;
 			}

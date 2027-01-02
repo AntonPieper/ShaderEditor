@@ -493,6 +493,7 @@
 		<item name="android:insetBottom">4dp</item>
 		<item name="android:contentDescription">@string/tuning_done</item>
 		<item name="android:maxLines">1</item>
+		<item name="android:minWidth">64dp</item>
 		<item name="android:paddingLeft">20dp</item>
 		<item name="android:paddingRight">20dp</item>
 		<item name="android:paddingTop">0dp</item>

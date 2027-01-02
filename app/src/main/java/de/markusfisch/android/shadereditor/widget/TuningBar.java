@@ -91,10 +91,12 @@ public class TuningBar extends LinearLayout {
 	// The narrowest the ruler shares a row, and the field there.
 	private static final int MIN_RULER_DP = 160;
 	private static final int MIN_FIELD_DP = 112;
+	// Beside a step that is long even in its short form.
+	private static final int LEAST_RULER_DP = 96;
 	// As long a number as that field keeps room for.
 	private static final String LONG_VALUE = "-0000.000";
 	// Of a shorter piece of the statement the word Done is no use.
-	private static final int MIN_LINE = 16;
+	private static final int MIN_LINE = 20;
 	// What Compare and the menu take, and Compare with its word.
 	private static final int SIGNS_DP = 96;
 	private static final String[] RGBA = {"r", "g", "b", "a"};
@@ -470,6 +472,7 @@ public class TuningBar extends LinearLayout {
 				stepView.getIconSize();
 		boolean doneWhole;
 		int stepRoom;
+		int shortRoom;
 		int signsRoom = signs;
 		if (oneRow) {
 			int others = 2 * decrease.getLayoutParams().width +
@@ -478,13 +481,15 @@ public class TuningBar extends LinearLayout {
 					textWidth(valueView, LONG_VALUE) +
 							valueView.getPaddingLeft() +
 							valueView.getPaddingRight(),
-					room - others - textWidth(stepView, "0.01") - padding));
-			ViewGroup.LayoutParams params = valueView.getLayoutParams();
+					room - others - textWidth(stepView, "0.001") - padding));
+			var params = (LayoutParams) valueView.getLayoutParams();
 			if (params.width != field) {
 				params.width = field;
+				params.weight = 0;
 				valueView.setLayoutParams(params);
 			}
-			stepRoom = Math.max(dp(48), room - others - field);
+			stepRoom = room - others - field;
+			shortRoom = stepRoom + dp(MIN_RULER_DP - LEAST_RULER_DP);
 			// The swatch's place counts also where there is none.
 			View all = (View) moreView.getParent();
 			int line = room - margins((View) lineView.getParent()) -
@@ -494,14 +499,15 @@ public class TuningBar extends LinearLayout {
 		} else {
 			// The step is in the middle; the signs begin left of the padding.
 			int start = -margins((View) beforeView.getParent().getParent()) / 2;
-			doneWhole = whole <= room - 2 * doneWord;
+			doneWhole = whole <= room - 2 * (doneWord + dp(12));
 			stepRoom = room - 2 * Math.max(doneSign, signs - start);
+			shortRoom = stepRoom;
 			signsRoom = (room - Math.min(whole, stepRoom)) / 2 + start;
 		}
 		boolean wholeStep = whole <= stepRoom;
 		setWords(stepView, wholeStep ? "±" + step : step,
 				wholeStep ? R.drawable.ic_arrow_drop_down : 0);
-		stepView.setMaxWidth(stepRoom);
+		stepView.setMaxWidth(shortRoom);
 		setWords(doneView, doneWhole ? done : "",
 				doneWhole ? 0 : R.drawable.ic_check);
 		boolean on = beforeView.isChecked();

@@ -132,18 +132,18 @@ public class ControlFromTuneTest {
 		assertFalse(TuningMenu.offers(screen.get(), R.string.tuning_back,
 				"0.5"));
 		assertFalse(TuningMenu.offers(screen.get(), R.string.tuning_revert));
-		type("0.7");
+		type("0.70");
 		ReflectionHelpers.callInstanceMethod(bar(), "step",
 				ReflectionHelpers.ClassParameter.from(boolean.class, true));
-		type("0.3");
+		type("0.30");
 		TuningMenu.choose(screen.get(), R.string.tuning_back, "0.1");
 		assertEquals(View.VISIBLE, bar().getVisibility());
-		assertEquals(TEXT.replace("0.5", "0.7"), text());
+		assertEquals(TEXT.replace("0.5", "0.70"), text());
 		assertFalse(TuningMenu.offers(screen.get(), R.string.tuning_back,
 				"0.1"));
 		((TuningBar) bar()).undo();
 		idle();
-		assertEquals(TEXT.replace("0.5", "0.7").replace("0.1", "0.3"),
+		assertEquals(TEXT.replace("0.5", "0.70").replace("0.1", "0.30"),
 				text());
 		TuningMenu.choose(screen.get(), R.string.tuning_revert);
 		assertEquals(View.GONE, bar().getVisibility());
