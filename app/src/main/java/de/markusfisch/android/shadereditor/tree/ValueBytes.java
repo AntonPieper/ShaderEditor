@@ -72,6 +72,12 @@ public final class ValueBytes {
 			 if (under) b.w += 128.0;
 			 return b;
 			}
+			void se_begin() {
+			 se_block = floor(gl_FragCoord.x * 0.5);
+			 se_pixel = vec4(se_asked.x - se_block * 2.0, se_asked.y, 0.0, 0.0);
+			 se_kind = 0;
+			 se_times = 0;
+			}
 			void se_write() {
 			 highp vec4 b;
 			 if (se_block > 3.5) {
@@ -93,11 +99,12 @@ public final class ValueBytes {
 	}
 
 	// What stands before the shader, in one line. gl_FragCoord is mediump
-	// here, and the shader's own gl_FragColor and gl_FragData plain
-	// variables of their precision.
+	// here, but se_pixel is highp, so their sum is: 16 bits have no half
+	// pixels above 1024. The shader's own gl_FragColor and gl_FragData are
+	// plain variables of their precision.
 	static String declarations() {
 		var made = new StringBuilder("uniform highp vec4 se_asked; " +
-				"mediump vec4 se_pixel; mediump float se_block; " +
+				"highp vec4 se_pixel; mediump float se_block; " +
 				"mediump vec4 se_gl_FragColor; " +
 				"mediump vec4 se_gl_FragData[gl_MaxDrawBuffers]; " +
 				"bool se_is; highp vec4 se_reals; highp ivec4 se_wholes; " +
@@ -123,11 +130,5 @@ public final class ValueBytes {
 			made.append("); se_kind = ").append(kind * 16 + size)
 					.append("; ++se_times; return true; }");
 		}
-	}
-
-	static String main(String probe) {
-		return "\nvoid main() { se_block = floor(gl_FragCoord.x * 0.5); " +
-				"se_pixel = vec4(se_asked.x - se_block * 2.0, se_asked.y, " +
-				"0.0, 0.0); se_kind = 0; se_times = 0; se_main(); " + probe + "se_write(); }\n";
 	}
 }

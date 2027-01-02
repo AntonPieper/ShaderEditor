@@ -66,10 +66,13 @@ public record ValueProbe(String text, String expression, boolean called) {
 				: declarations(vertex)));
 		// main as it was, so that a return in it does not matter, and a
 		// name of the whole shader is not one main declares.
-		String last = place.global ? place.probe + "; " : "";
-		inserts.add(new Insert(text.length(), old ? ValueBytes.main(last)
-				: "\nvoid main() { se_bits = uvec4(0u); se_kind = 0u; " +
-				"se_main(); " + last + "}\n"));
+		// The shader's macros hold here: all that is not a name of ours is
+		// worked out before the shader, and the two words main cannot do
+		// without are taken back.
+		inserts.add(new Insert(text.length(), "\n#undef void\n#undef main\n" +
+				"void main() { se_begin(); se_main(); " +
+				(place.global ? place.probe + "; " : "") +
+				(old ? "se_write(); }\n" : "}\n")));
 		var made = new StringBuilder(text);
 		if (!vertex) {
 			toOnePixel(tree, made, inserts, old);
@@ -105,8 +108,8 @@ public record ValueProbe(String text, String expression, boolean called) {
 	}
 
 	// The fragment shader has the value alone to write, so its own out
-	// variables, or gl_FragColor and gl_FragData, become plain ones; and gl_FragCoord says the pixel that is
-	// asked, also in the text of a macro.
+	// variables, or gl_FragColor and gl_FragData, become plain ones; and
+	// gl_FragCoord says the pixel that is asked, also in the text of a macro.
 	private static void toOnePixel(ShaderTree tree, StringBuilder made,
 			List<Insert> inserts, boolean old) {
 		int color = tree.symbols.of("gl_FragColor", 0, 12);
@@ -175,7 +178,8 @@ public record ValueProbe(String text, String expression, boolean called) {
 				: "layout(location = 0) out highp uvec4 se_bits; " +
 						"layout(location = 1) out highp uint se_kind; " +
 						"uniform highp vec4 se_pixel;");
-		made.append(" bool se_is;");
+		made.append(" bool se_is; void se_begin() " +
+				"{ se_bits = uvec4(0u); se_kind = 0u; }");
 		String[][] types = {
 				{"float", "vec2", "vec3", "vec4"},
 				{"int", "ivec2", "ivec3", "ivec4"},

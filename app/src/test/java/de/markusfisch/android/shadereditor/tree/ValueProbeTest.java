@@ -156,10 +156,8 @@ public class ValueProbeTest {
 						"#define OUT se_gl_FragColor\n" +
 						"void se_main() { float a = (gl_FragCoord + se_pixel).x; " +
 						"se_probe(a); OUT = vec4(a); }\n\n" +
-						"void main() { se_block = floor(gl_FragCoord.x * 0.5); " +
-						"se_pixel = vec4(se_asked.x - se_block * 2.0, " +
-						"se_asked.y, 0.0, 0.0); se_kind = 0; se_times = 0; " +
-						"se_main(); se_write(); }\n",
+						"#undef void\n#undef main\n" +
+						"void main() { se_begin(); se_main(); se_write(); }\n",
 				old("precision mediump float;\n#define OUT gl_FragColor\n" +
 						"void main() { float |a| = gl_FragCoord.x; " +
 						"OUT = vec4(a); }\n"));
@@ -177,5 +175,35 @@ public class ValueProbeTest {
 		String made = "se_probe((gl_FragCoord + se_pixel).xy);";
 		assertTrue(old(place).contains(made));
 		assertTrue(of(HEAD + place, false).text().contains(made));
+	}
+
+	// The shader's macros hold for all that stands behind it: nothing there
+	// may be a word they can mean, but the name that is asked.
+	@Test
+	public void noMacroOfTheShaderReachesTheProbe() {
+		String text = "float |a| = 1.0;\nvoid main() { a; }\n";
+		behindTheShader(old(text));
+		behindTheShader(of(HEAD + text, false).text());
+		behindTheShader(of(HEAD + text, true).text());
+	}
+
+	private static void behindTheShader(String text) {
+		String own = text.substring(text.indexOf("void se_main() { a; }") + 21);
+		assertTrue(own, own.contains("se_main(); se_probe(a); "));
+		for (String word : own.split("\\W+")) {
+			assertTrue(word + " in " + own, word.isEmpty() ||
+					word.startsWith("se_") || word.equals("a") ||
+					word.equals("undef") ||
+					own.contains("\n#undef " + word + "\n"));
+		}
+	}
+
+	// mediump and mediump may be added up in 16 bits, which have no half
+	// pixels above 1024.
+	@Test
+	public void thePixelIsAddedUpInHighp() {
+		String marked = "void main() { highp float |a| = gl_FragCoord.x; }\n";
+		assertTrue(ValueProbe.of(marked.replace("|", ""), marked.indexOf('|'),
+				false, true, 0).text().contains(" highp vec4 se_pixel;"));
 	}
 }
