@@ -1324,7 +1324,7 @@
 	<string name="to_library_name">Name of the library</string>
 	<string name="to_file_name">Name of the file</string>
 	<string name="to_file_done">Moved to %1$s</string>
-	<string name="to_file_kept">The code is back in the shader. %1$s stays: it was changed, another file uses it, or the shader could not be saved</string>
+	<string name="to_file_kept">The code is back in the shader. %1$s stays: it was changed, another file may use it, or the shader could not be saved</string>
 	<string name="to_library_functions">These move out of %1$s</string>
 	<string name="to_library_copy">The shader keeps a copy of its own, in lib/%1$s</string>
 	<string name="to_library_move">Move</string>

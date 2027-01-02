@@ -278,7 +278,7 @@ public class ToLibraryTest {
 	private static ToLibrary file(String text) {
 		int from = text.indexOf('|');
 		return ToLibrary.file(text.replace("|", ""), from,
-				text.indexOf('|', from + 1) - 1);
+				text.indexOf('|', from + 1) - 1, false);
 	}
 
 	// What is left of text, whose piece between the two "|" went to a file.
@@ -338,9 +338,13 @@ public class ToLibraryTest {
 		assertEquals("\n" + LINE + "\n" + MAIN, without(control, "\n" +
 				control.replace("float A", "float |A").replace("return", "|return") +
 				"\n" + MAIN));
-		staysInFile(List.of("#pragma se output format=rgba16f"),
-				"#pragma se output format=rgba16f\nout vec4 |color;\n" +
+		staysInFile(List.of("color"), "#pragma se output format=rgba16f\nout vec4 |color;\n" +
 						"float glow() {| return 1.0; }\n");
+		// That of a pass is no declaration's, wherever it stands.
+		assertEquals("#pragma se output format=rgba16f\n" + LINE + "\n" + MAIN,
+				without("float glow() { return 1.0; }", "#pragma se output " +
+						"format=rgba16f\nfloat glow() {| return 1.0;| }\n" +
+						MAIN));
 		// A pass's own line says nothing of what is below it.
 		assertEquals("#pragma se pass fps=30\n" + LINE + "\n" + MAIN,
 				without("float glow() { return 1.0; }", "#pragma se pass " +
@@ -399,7 +403,7 @@ public class ToLibraryTest {
 		int moved = 0;
 		for (int from = 0; from < text.length(); ++from) {
 			for (int to = from + 1; to <= text.length(); ++to) {
-				ToLibrary cut = ToLibrary.file(text, from, to);
+				ToLibrary cut = ToLibrary.file(text, from, to, false);
 				if (cut.problem() != Problem.NONE) {
 					continue;
 				}
@@ -429,7 +433,24 @@ public class ToLibraryTest {
 		for (int i = 0; i < 20000; ++i) {
 			text.append("float f").append(i).append("(float x) { return x; }\n");
 		}
-		assertEquals(Problem.LARGE, ToLibrary.file(text.toString(), 0, 30)
-				.problem());
+		assertEquals(Problem.LARGE, ToLibrary.file(text.toString(), 0, 30,
+				false).problem());
+	}
+
+	// It makes the file's #if a guard, in which an input may stand.
+	@Test
+	public void theGuardOfAFileStays() {
+		String glow = "float glow() { return 1.0; }";
+		String head = "// Light.\n#ifndef LIGHT\n";
+
+		staysInFile(List.of("#define LIGHT"), head + "#def|ine LIGHT\n" +
+				glow + "|\n#define B 1\n#endif\n");
+		assertEquals(head + "#define LIGHT\n" + LINE + "\n#endif\n",
+				without("#define B 1\n" + glow, head + "#define LIGHT\n" +
+						"|#define B 1\n" + glow + "|\n#endif\n"));
+		// None of the whole file.
+		assertEquals(head + LINE + "\n#endif\n#define C 1\n",
+				without("#define LIGHT\n" + glow, head + "|#define LIGHT\n" +
+						glow + "|\n#endif\n#define C 1\n"));
 	}
 }

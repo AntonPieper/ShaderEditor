@@ -1260,7 +1260,7 @@
 	<string name="to_library_name">函式庫的名稱</string>
 	<string name="to_file_name">檔案名稱</string>
 	<string name="to_file_done">已移到 %1$s</string>
-	<string name="to_file_kept">程式碼已回到著色器中。%1$s 保留：它被變更過、被其他檔案使用，或著色器無法儲存</string>
+	<string name="to_file_kept">程式碼已回到著色器中。%1$s 保留：它被變更過、可能被其他檔案使用，或著色器無法儲存</string>
 	<string name="to_library_functions">將從 %1$s 移出</string>
 	<string name="to_library_copy">著色器保留自己的副本，位於 lib/%1$s</string>
 	<string name="to_library_move">移動</string>

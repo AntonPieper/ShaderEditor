@@ -46,6 +46,8 @@ public class LibrarySheetTest {
 
 	// Why it can be no library.
 	private String refused;
+	// Why no file can be made.
+	private String noFile;
 	private String named;
 
 	// The sheet that says the most: the file moves into a folder too.
@@ -96,8 +98,6 @@ public class LibrarySheetTest {
 			assertNotNull(taken, layout.getError());
 		}
 		field.setText("boats.frag");
-		assertEquals("Becomes boats.frag.glsl", layout.getHelperText()
-				.toString());
 		move.performClick();
 		assertEquals("boats.frag.glsl false", named);
 	}
@@ -135,13 +135,28 @@ public class LibrarySheetTest {
 		assertTrue(dialog.findViewById(R.id.library_add).isEnabled());
 	}
 
+	@Test
+	public void whereNoFileCanBeMadeALibraryIsChosen() {
+		noFile = "It is read-only.";
+		BottomSheetDialog dialog = askForFile();
+		assertEquals("soft", text(dialog, R.id.library_new));
+		assertTrue(dialog.findViewById(R.id.library_add).isEnabled());
+		choose(dialog, R.id.library_kind_file);
+		assertEquals(noFile, text(dialog, R.id.library_needed));
+		assertTrue(shows(dialog, R.id.library_needed));
+		assertFalse(dialog.findViewById(R.id.library_add).isEnabled());
+		choose(dialog, R.id.library_kind_library);
+		dialog.findViewById(R.id.library_add).performClick();
+		assertEquals("soft true", named);
+	}
+
 	private BottomSheetDialog askForFile() {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		BottomSheetDialog dialog = LibrarySheet.name(
 				controller.setup().get(), new LibrarySheet.Into(
 						new Naming(List.of("Warm.glsl")), "soft.glsl",
-						List.of("A", "soft()", "warm()"), null),
+						List.of("A", "soft()", "warm()"), noFile),
 				new LibrarySheet.Into(new Naming(List.of("glow")), "soft",
 						List.of("soft()", "warm()"), refused),
 				"Sunset.frag", new LibraryAdding.Home(

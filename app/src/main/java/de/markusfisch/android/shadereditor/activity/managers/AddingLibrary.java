@@ -876,10 +876,6 @@ final class AddingLibrary {
 				host.release(link.project());
 				return;
 			}
-			if (link.takenOut() != null) {
-				host.constantsMoved(link.key(), link.takenOut(), link.file(),
-						link.made().cut.functions());
-			}
 			for (Document document : link.changed().values()) {
 				document.undoLinked(link);
 			}

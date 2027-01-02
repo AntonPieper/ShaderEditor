@@ -78,6 +78,13 @@ public final class SourceAssembly {
 	}
 
 	// Incomplete when diagnostics contain an error.
+	/** The line of the #define of the guard around all of text, or 0. */
+	public static int guard(String text) {
+		List<PreprocessorScan.Directive> directives = PreprocessorScan.scan(
+				SourceText.lines(text), null).directives();
+		return Assembler.guarded(directives) ? directives.get(1).line() : 0;
+	}
+
 	public List<String> lines() {
 		return lines;
 	}

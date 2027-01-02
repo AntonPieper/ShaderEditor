@@ -38,6 +38,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -50,6 +51,11 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.preference.Preferences;
+import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
+import de.markusfisch.android.shadereditor.project.HalfUpdate;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.LibraryUpdate;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
@@ -143,6 +149,58 @@ public class LibrarySheetTurnTest {
 		// It is still a shader of one file, in no folder of its own.
 		assertEquals(path("main.frag"), files().file().getPath());
 		assertFalse(new File(folder, "main").exists());
+	}
+
+	// The folder of such a text is in no storage, so no file goes there.
+	@Test
+	public void aTextOfAWaitingUpdateStillGoesToALibrary() throws Exception {
+		ProjectPath copy = path("rain/lib/glow");
+		assertTrue(new File(folder, copy.toString()).mkdirs());
+		write("rain/main.frag", CODE);
+		write("rain/shader-project.json",
+				"{\"libraries\": {\"glow\": \"mira/glow@1\"}}");
+		write("rain/lib/glow/soft.frag", "// mine\n" + CODE);
+		OpenProject project = files().file().getProject();
+		project.refresh(read -> {
+		});
+		work();
+		OpenProject.FolderTexts[] texts = {null};
+		project.folderTexts(() -> true, read -> texts[0] = read);
+		work();
+		LibraryAdding.Source[] glow = new LibraryAdding.Source[2];
+		for (int i = 0; i < 2; ++i) {
+			File site = new File(folder.getParentFile(), "site" + i);
+			assertTrue(new File(site, "glow").mkdirs());
+			Files.write(new File(site, "glow/soft.frag").toPath(),
+					("// " + i + "\n" + CODE).getBytes(
+							StandardCharsets.UTF_8));
+			glow[i] = new LibraryAdding.Source(
+					new DirectoryProjectFiles(site), path("glow"), "glow",
+					"mira/glow@" + (i + 1), false, Set.of());
+		}
+		storage().submit(() -> {
+			LibraryUpdate.Compared compared = LibraryUpdate.comparePublished(
+					project.files(), texts[0], copy, "mira/glow@1", glow[1],
+					glow[0], null, 0, "%s old");
+			compared.half().write(project.files(),
+					compared.take().clashes());
+			return null;
+		}).get();
+		ProjectPath waits = ProjectPath.of(HalfUpdate.folder(copy) +
+				"/soft.frag");
+		files().open(files().key(), waits, false);
+		work();
+		assertEquals(waits, files().file().getPath());
+		int at = document().text().toString().indexOf("return");
+		document().select(at, at + 1);
+		start("movingToLibrary");
+		work();
+		assertTrue(sheet().isShowing());
+		assertShows("soft", 0, 4, true);
+		move();
+		assertTrue(new File(folder, "soft/soft.glsl").exists());
+		assertTrue(document().text().toString(), document().text().toString()
+				.contains("#include <soft/soft.glsl>"));
 	}
 
 	// Until the sheet is back no key reaches the code, also over a second

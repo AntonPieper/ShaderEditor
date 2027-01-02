@@ -1315,7 +1315,7 @@ public class AddingLibraryTest {
 		Document document = document(main);
 		document.replace(0, document.text().length(), Text.of(text));
 		int at = text.lastIndexOf("length");
-		ToLibrary cut = ToLibrary.file(text, at, at + 1);
+		ToLibrary cut = ToLibrary.file(text, at, at + 1, false);
 		assertEquals(ToLibrary.Problem.NONE, cut.problem());
 		adding.takeOut("key", disk.project, main, BOATS, cut, document);
 	}
@@ -1347,8 +1347,8 @@ public class AddingLibraryTest {
 		run();
 		assertEquals(USES, document(main).text().toString());
 		assertFalse(isThere());
-		assertEquals(List.of("main.frag to boats.glsl [glow()]",
-				"boats.glsl to main.frag [glow()]"), chosen);
+		// The shader still has its own.
+		assertEquals(List.of("main.frag to boats.glsl [glow()]"), chosen);
 	}
 
 	// An error is told where the code stands now.
@@ -1526,5 +1526,17 @@ public class AddingLibraryTest {
 		}
 		assertEquals("file kept boats.glsl", told.get(told.size() - 1));
 		assertTrue(isThere());
+	}
+
+	@Test
+	public void aFileThatCannotBeReadKeepsNoUnchangedOne()
+			throws IOException {
+		Files.write(new File(root, "old.glsl").toPath(),
+				new byte[]{'/', '/', (byte) 0xe4, '\n'});
+		takeOut();
+		run();
+		undo.run();
+		run();
+		assertFalse(told.toString(), isThere());
 	}
 }

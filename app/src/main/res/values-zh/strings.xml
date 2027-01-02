@@ -1260,7 +1260,7 @@
 	<string name="to_library_name">库的名称</string>
 	<string name="to_file_name">文件名称</string>
 	<string name="to_file_done">已移到 %1$s</string>
-	<string name="to_file_kept">代码已回到着色器中。%1$s 保留：它被更改过，被其他文件使用，或着色器无法保存</string>
+	<string name="to_file_kept">代码已回到着色器中。%1$s 保留：它被更改过，可能被其他文件使用，或着色器无法保存</string>
 	<string name="to_library_functions">将从 %1$s 移出</string>
 	<string name="to_library_copy">着色器保留自己的副本，位于 lib/%1$s</string>
 	<string name="to_library_move">移动</string>

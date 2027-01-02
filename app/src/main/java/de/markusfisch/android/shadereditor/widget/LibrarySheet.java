@@ -301,9 +301,6 @@ public final class LibrarySheet {
 			Naming.Problem problem = into.naming().check(name);
 			String says = NewSheet.describe(context, problem, name);
 			layout.setError(says == null || says.isEmpty() ? null : says);
-			layout.setHelperText(problem != Naming.Problem.NONE ||
-					field.getText().toString().trim().equals(name) ? null
-					: context.getString(R.string.nav_name_becomes, name));
 			move.setEnabled(problem == Naming.Problem.NONE &&
 					into.refused() == null);
 			copy.setText(into.refused() != null ? into.refused()
@@ -322,11 +319,15 @@ public final class LibrarySheet {
 					goes ? View.VISIBLE : View.GONE);
 			list.setVisibility(goes ? View.VISIBLE : View.GONE);
 			list.setText(String.join("\n", into.moves()));
-			copy.setVisibility(is ? View.VISIBLE : View.GONE);
+			copy.setVisibility(is || !goes ? View.VISIBLE : View.GONE);
 			copy.setTextColor(goes ? plain : ColorStateList.valueOf(
 					MaterialColors.getColor(copy,
 							androidx.appcompat.R.attr.colorError)));
 		};
+		// Where only a library can be made, that.
+		if (file.refused() != null) {
+			kinds.check(R.id.library_kind_library);
+		}
 		kinds.setOnCheckedStateChangeListener((group, ids) -> {
 			show.run();
 			// What was typed stays, but for the ending of a file.
@@ -337,7 +338,7 @@ public final class LibrarySheet {
 					: is ? typed.substring(0, stem(typed)) : typed);
 		});
 		show.run();
-		suggest(field, file.suggested());
+		suggest(field, (isLibrary(kinds) ? library : file).suggested());
 		// The buttons stand below what scrolls, so that they are above
 		// the keyboard however much the sheet says, as far as that
 		// leaves the field its room.

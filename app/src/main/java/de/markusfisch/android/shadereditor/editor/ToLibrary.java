@@ -12,9 +12,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.PassOutputs;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
+import de.markusfisch.android.shadereditor.project.SourceAssembly;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
@@ -71,9 +73,16 @@ public record ToLibrary(Problem problem, List<String> names,
 		return of(text, from, to, true);
 	}
 
-	/** As of, for a file of the shader: what stays behind is no matter. */
-	public static ToLibrary file(String text, int from, int to) {
-		return of(text, from, to, false);
+	/**
+	 * As of, for a file of the shader: what stays behind is no matter.
+	 * vertex: text is a vertex shader, whose out variables are no outputs.
+	 */
+	public static ToLibrary file(String text, int from, int to,
+			boolean vertex) {
+		ToLibrary cut = of(text, from, to, false);
+		List<String> outputs = vertex ? List.of()
+				: PassOutputs.names(cut.code);
+		return outputs.isEmpty() ? cut : problem(Problem.STAYS, outputs);
 	}
 
 	private static ToLibrary of(String text, int from, int to,
@@ -211,8 +220,7 @@ public record ToLibrary(Problem problem, List<String> names,
 			int to = starts[directive.end()] - 1;
 			HostDirective.Command command = command(directive);
 			if (command == HostDirective.Command.INPUT ||
-					command == HostDirective.Command.CONTROL ||
-					command == HostDirective.Command.OUTPUT) {
+					command == HostDirective.Command.CONTROL) {
 				Item below = null;
 				for (Item item : items) {
 					if (item.from >= to && (below == null ||
@@ -402,10 +410,14 @@ public record ToLibrary(Problem problem, List<String> names,
 		}
 		PreprocessorScan scan = PreprocessorScan.scan(Arrays.asList(
 				text.substring(start, end).split("\n", -1)), null);
+		// The line that makes an #if the guard of the file, counted from start.
+		int guard = library ? 0 : SourceAssembly.guard(text) -
+				text.substring(0, start).split("\n", -1).length + 1;
 		for (PreprocessorScan.Directive directive : scan.directives()) {
 			HostDirective.Command command = command(directive);
 			boolean moves = !library
-					? directive.kind() != PreprocessorScan.Kind.VERSION &&
+					? directive.line() != guard &&
+							directive.kind() != PreprocessorScan.Kind.VERSION &&
 							directive.kind() != PreprocessorScan.Kind.EXTENSION &&
 							(command == null ||
 							command == HostDirective.Command.INPUT ||

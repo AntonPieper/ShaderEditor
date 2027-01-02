@@ -1393,7 +1393,7 @@
 	<string name="to_library_name">Имя библиотеки</string>
 	<string name="to_file_name">Имя файла</string>
 	<string name="to_file_done">Перемещено в %1$s</string>
-	<string name="to_file_kept">Код снова в шейдере. %1$s остаётся: файл изменён, его использует другой файл, или шейдер не удалось сохранить</string>
+	<string name="to_file_kept">Код снова в шейдере. %1$s остаётся: файл изменён, его, возможно, использует другой файл, или шейдер не удалось сохранить</string>
 	<string name="to_library_functions">Переместятся из %1$s</string>
 	<string name="to_library_copy">У шейдера остаётся своя копия, в lib/%1$s</string>
 	<string name="to_library_move">Переместить</string>
