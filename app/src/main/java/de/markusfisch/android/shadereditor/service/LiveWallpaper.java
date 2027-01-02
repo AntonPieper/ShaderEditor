@@ -72,10 +72,13 @@ public final class LiveWallpaper {
 			@NonNull Copies copies) {
 		boolean home = ShaderWallpaperService.isAtHome(context);
 		boolean lock = !isOther(context);
+		boolean same = copies.home() != null
+				? copies.home().equals(copies.lock())
+				: copies.homeOf() != null &&
+						copies.homeOf().equals(copies.lockOf());
 		return new Shown(home ? copies.home() : null,
 				lock ? copies.lock() : null,
-				lock && copies.own() && (!home || copies.home() == null ||
-						!copies.home().equals(copies.lock())));
+				lock && copies.own() && (!home || !same));
 	}
 
 	/**

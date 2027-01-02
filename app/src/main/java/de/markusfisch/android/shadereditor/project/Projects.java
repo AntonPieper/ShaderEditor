@@ -1819,7 +1819,14 @@ public final class Projects {
 		WallpaperSnapshots.Snapshot lock = lockScreen().current();
 		return new Copies(home, lock == null ? home
 				: library().wallpaperFile(lock, id), lock != null,
-				isSameElsewhere(atHome, lock) ? null : atHome);
+				isSameElsewhere(atHome, lock) ? null : atHome,
+				elsewhere(atHome), elsewhere(lock == null ? atHome : lock));
+	}
+
+	private static Copies.Elsewhere elsewhere(
+			WallpaperSnapshots.Snapshot copy) {
+		return copy != null && copy.project() != null
+				? new Copies.Elsewhere(copy.project(), copy.entry()) : null;
 	}
 
 	// Whether both are copies of one shader of no file of the library, as of
@@ -1875,7 +1882,8 @@ public final class Projects {
 				frameRateLimit, origin, source, preparation != null
 						? numbers.of(preparation.reading(
 								preparation.files()), entry)
-						: OwnNumbers.NONE, start(origin, keptBy));
+						: OwnNumbers.NONE, start(origin, keptBy),
+				origin == null ? keptBy : null);
 	}
 
 	// The wallpaper starts from a copy of the state that runs.

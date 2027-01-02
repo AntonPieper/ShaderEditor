@@ -705,8 +705,12 @@ public final class LibraryScreen implements ShaderScreen {
 				model.tuned());
 		// Where ours is shown already, Android's preview does not come, and
 		// nothing else asks the sheet again.
+		// The examples stay read: their tiles take a mark only read again.
 		wallpaperScreens = new WallpaperScreens(activity, holds.projects(),
-				looks, host::showWallpaper, () -> frame.changed());
+				looks, host::showWallpaper, () -> {
+					frame.changed();
+					drawer.examplesAgain();
+				});
 		// The wallpaper goes out of sight only after this screen is back.
 		LiveWallpaper.RAN.observe(activity, of ->
 				looks.lookAgain(() -> frame.changed()));
@@ -1091,7 +1095,7 @@ public final class LibraryScreen implements ShaderScreen {
 		// The examples are a folder like any other, with their pictures.
 		ExamplePictures.fill(activity, holds.projects(), () -> {
 			shaderListManager.loadShadersAsync();
-			drawer.examplesPictured();
+			drawer.examplesAgain();
 		});
 	}
 
@@ -1582,7 +1586,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public boolean isWallpaper() {
-		ProjectPath running = runningOfLibrary();
+		ProjectPath running = running();
 		return running != null ? running.equals(shown().home())
 				: open.isWallpaper();
 	}
@@ -3655,7 +3659,7 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Nullable
-	private ProjectPath running() {
+	ProjectPath running() {
 		return open instanceof ProjectFile file
 				? file.getProject().running() : null;
 	}
@@ -3675,7 +3679,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@NonNull
 	Shown shown() {
-		return looks.shown();
+		return looks.shown(files.key());
 	}
 
 	// No file in place of the one that was open.

@@ -65,7 +65,7 @@ public class ExploreTest {
 		List<Listing.Section> sections = Explore.level(root(), true,
 				List.of(entry("Wallpapers/Horizon/main.frag"),
 						entry("Patterns/Julia/main.frag"),
-						entry("lib/color.frag")), Map.of(), "Folders", "All");
+						entry("lib/color.frag")), Map.of(), null, "Folders", "All");
 		assertEquals(List.of("Folders", "All", "Shared files"),
 				sections.stream().map(Listing.Section::heading).toList());
 		assertEquals(Explore.SUBJECTS, names(sections.get(0)));
@@ -81,7 +81,7 @@ public class ExploreTest {
 	@Test
 	public void allWaitsInItsPlaceUntilTheExamplesAreRead() {
 		List<Listing.Section> sections = Explore.level(root(), true, null,
-				Map.of(), "Folders", "All");
+				Map.of(), null, "Folders", "All");
 		assertEquals("All", sections.get(1).heading());
 		assertEquals(Latest.FIRST, sections.get(1).rows().size());
 		assertTrue(sections.get(1).rows().stream()
@@ -96,7 +96,7 @@ public class ExploreTest {
 		Shot png = Shot.of(new byte[]{1});
 		List<Listing.Section> sections = Explore.level(List.of(
 				new Listing.Section(null, List.of(shapes, loop))), false,
-				null, Map.of("First steps/Loop/main.frag", png), "Folders",
+				null, Map.of("First steps/Loop/main.frag", png), null, "Folders",
 				"All");
 		assertEquals(1, sections.size());
 		List<Row> rows = sections.get(0).rows();
@@ -118,7 +118,7 @@ public class ExploreTest {
 		Row lib = folder("lib");
 		List<Listing.Section> sections = Explore.level(List.of(
 				new Listing.Section(null, List.of(deeper, lib))), false, null,
-				Map.of(), "Folders", "All");
+				Map.of(), null, "Folders", "All");
 		assertEquals(List.of(deeper, lib), sections.get(0).rows());
 	}
 

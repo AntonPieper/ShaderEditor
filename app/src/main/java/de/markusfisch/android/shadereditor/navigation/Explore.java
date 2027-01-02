@@ -164,12 +164,15 @@ public final class Explore {
 	 */
 	public static List<Listing.Section> level(List<Listing.Section> sections,
 			boolean root, List<Contents.Entry> all,
-			Map<String, Shot> pictures, String folders, String every) {
+			Map<String, Shot> pictures, Shown wallpaper, String folders,
+			String every) {
 		List<Listing.Section> made = new ArrayList<>();
 		for (Listing.Section section : sections) {
 			List<Row> rows = new ArrayList<>();
 			for (Row row : section.rows()) {
-				rows.add(isExample(row) ? example(row, pictures) : row);
+				rows.add(isExample(row)
+						? example(row, pictures, wallpaper)
+						: row);
 			}
 			made.add(new Listing.Section(section.heading(), section.count(),
 					section.ordered(), section.listed(), rows,
@@ -190,8 +193,9 @@ public final class Explore {
 			for (Contents.Entry entry : all) {
 				if (SUBJECTS.contains(entry.path().substring(0,
 						Math.max(0, entry.path().indexOf('/'))))) {
-					rows.add(Latest.row(entry, pictures.get(entry.path()),
-							null));
+					rows.add(Shown.marked(Latest.row(entry,
+							pictures.get(entry.path()), null), entry.path(),
+							wallpaper));
 				}
 			}
 		}
@@ -208,15 +212,16 @@ public final class Explore {
 				SUBJECTS.contains(row.key().substring(0, slash));
 	}
 
-	private static Row example(Row folder, Map<String, Shot> pictures) {
+	private static Row example(Row folder, Map<String, Shot> pictures,
+			Shown wallpaper) {
 		String main = folder.main() != null
 				? folder.main()
 				: folder.key() + "/" + ProjectManifest.MAIN;
 		Shot shot = pictures.get(main);
 		Row row = Latest.row(new Contents.Entry(main, false, 0, folder.key()),
 				shot != null ? shot : folder.picture().shot(), null);
-		return folder.picture().said()
+		return Shown.marked(folder.picture().said()
 				? row.says(folder.detail())
-				: row;
+				: row, main, wallpaper);
 	}
 }

@@ -519,7 +519,7 @@ public final class LibraryLooks {
 			@NonNull FileTexts.Callback<WallpaperSnapshots.Touched> done) {
 		if (key == null || !key.equals(ranKey) || ranBuild == null ||
 				!ranBuild.isCurrent(project, ranPath) ||
-				view.given() != ranGiven || !inLibrary(key) ||
+				view.given() != ranGiven ||
 				!ShaderWallpaperService.isActive(context)) {
 			return;
 		}
@@ -538,10 +538,11 @@ public final class LibraryLooks {
 			}
 		}
 		ProjectPath running = ranPath;
+		String of = inLibrary(key) ? null : key;
 		OwnNumbers.Source numbers = projects.numbers(project,
 				UniformTable.builtins());
 		projects.onLibrary(library -> projects.wallpaper().differs(
-				preparation, typed, running, numbers), problem -> null,
+				preparation, typed, running, numbers, of), problem -> null,
 				touched -> {
 					if (!destroyed && touched != null && touched.reads()) {
 						done.done(touched);
@@ -553,6 +554,13 @@ public final class LibraryLooks {
 	@NonNull
 	Shown shown() {
 		return LiveWallpaper.shown(context, copies);
+	}
+
+	/** The same in the files of the folder key, null for no folder. */
+	@NonNull
+	Shown shown(@Nullable String key) {
+		return key == null || inLibrary(key) ? shown()
+				: LiveWallpaper.shown(context, copies.in(key));
 	}
 
 	/**
@@ -573,7 +581,7 @@ public final class LibraryLooks {
 				: null;
 	}
 
-	/** What file of the folder key is to Shown: null for no file of it. */
+	/** file of the folder key where it is the library's, else null. */
 	@Nullable
 	ProjectPath known(@Nullable String key, @Nullable ProjectPath file) {
 		return inLibrary(key) ? file : null;

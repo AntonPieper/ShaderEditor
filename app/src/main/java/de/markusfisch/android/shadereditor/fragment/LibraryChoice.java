@@ -210,7 +210,7 @@ final class LibraryChoice {
 			paths.add(used.path());
 		}
 		return copies.differs(saved, paths, file,
-				projects.savedNumbers(UniformTable.builtins())).reads();
+				projects.savedNumbers(UniformTable.builtins()), null).reads();
 	}
 
 	/** Let the user choose for the preference of key. */

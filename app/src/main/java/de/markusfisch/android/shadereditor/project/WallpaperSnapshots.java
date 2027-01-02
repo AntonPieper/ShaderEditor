@@ -31,9 +31,11 @@ public final class WallpaperSnapshots {
 	// elsewhere. speed: of the clock, the one thing chosen that no file holds.
 	// setAs: the folder's name of the copy that was set as the wallpaper, which
 	// this is or was turned from: with the same, only values differ.
+	// project: the id of the folder it was taken of where origin is null and
+	// that is known, as of an example, else null.
 	public record Snapshot(File folder, ProjectPath entry, float quality,
 			ProjectPath origin, String source, int frameRateLimit,
-			float speed, String setAs) {
+			float speed, String setAs, String project) {
 		public ProjectFiles files() {
 			return new DirectoryProjectFiles(folder);
 		}
@@ -113,7 +115,8 @@ public final class WallpaperSnapshots {
 								? origin.value()
 								: null,
 						lines[4].isEmpty() ? null : lines[4],
-						limit(lines[5]), speed(lines[6]), lines[7])
+						limit(lines[5]), speed(lines[6]), lines[7],
+						lines[8].isEmpty() ? null : lines[8])
 				: null;
 	}
 
@@ -244,13 +247,20 @@ public final class WallpaperSnapshots {
 	 * not be stored yet: reads, one of them is not what an install of it
 	 * now would write, with the numbers chosen for running. What was turned
 	 * over the wallpaper since is no difference, nor is what it shows
-	 * already. On the queue the projects work on.
+	 * already. of: the id of the folder of paths, null for the library. On
+	 * the queue the projects work on.
 	 */
 	public Touched differs(Preparation preparation,
 			java.util.Set<ProjectPath> paths, ProjectPath running,
-			OwnNumbers.Source numbers) {
+			OwnNumbers.Source numbers, String of) {
 		Snapshot installed = current();
-		if (installed == null || installed.origin() == null) {
+		// The file it was taken of: the library's by its origin, of another
+		// folder the one that was copied.
+		ProjectPath origin = installed == null ? null
+				: of == null ? installed.origin()
+				: of.equals(installed.project()) &&
+						running.equals(installed.entry()) ? running : null;
+		if (origin == null) {
 			return new Touched(false, false);
 		}
 		OwnNumbers chosen = numbers.of(
@@ -258,7 +268,7 @@ public final class WallpaperSnapshots {
 		for (ProjectPath path : paths) {
 			ProjectFiles.Content now = preparation.files().get(path);
 			// Renamed since, the file has its old name in the snapshot.
-			ProjectPath at = path.equals(installed.origin())
+			ProjectPath at = path.equals(origin)
 					? installed.entry()
 					: path;
 			String text = now != null
@@ -266,8 +276,7 @@ public final class WallpaperSnapshots {
 					: null;
 			if (text != null && isOther(text, installed.asSet(at)) &&
 					isOther(text, installed.files().read(at))) {
-				return new Touched(true,
-						installed.origin().equals(running));
+				return new Touched(true, origin.equals(running));
 			}
 		}
 		return new Touched(false, false);
@@ -367,7 +376,16 @@ public final class WallpaperSnapshots {
 			float quality, int frameRateLimit, ProjectPath origin,
 			String source, OwnNumbers numbers, Start start) {
 		return install(preparation, entry, quality, frameRateLimit, origin,
-				source, numbers, start, null);
+				source, numbers, start, (String) null);
+	}
+
+	// project: see Snapshot.
+	Said install(Preparation preparation, ProjectPath entry,
+			float quality, int frameRateLimit, ProjectPath origin,
+			String source, OwnNumbers numbers, Start start,
+			String project) {
+		return install(preparation, entry, quality, frameRateLimit, origin,
+				source, numbers, start, project, null);
 	}
 
 	/**
@@ -389,13 +407,14 @@ public final class WallpaperSnapshots {
 				now.frameRateLimit(), now.origin(), now.source(),
 				OwnNumbers.turned(preparation, values, now.speed()),
 				(to, entry) -> from.copyRunning(from.open(entry), to,
-						to.open(entry), file -> file, true), now);
+						to.open(entry), file -> file, true), now.project(),
+				now);
 	}
 
 	// turned: the one this is of with other values, or null.
 	private Said install(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
-			String source, OwnNumbers numbers, Start start,
+			String source, OwnNumbers numbers, Start start, String project,
 			Snapshot turned) {
 		if (preparation == null || preparation.plan() == null) {
 			return Said.of(Said.Kind.SNAPSHOT_HAS_ERRORS);
@@ -482,7 +501,8 @@ public final class WallpaperSnapshots {
 							(source != null ? source.replace('\n', ' ') : "") +
 							"\n" + Math.max(0, frameRateLimit) + "\n" +
 							numbers.speed() + "\n" + (turned != null
-							? turned.setAs() : folder.getName()) + "\n").getBytes(
+							? turned.setAs() : folder.getName()) + "\n" +
+							(project != null ? project : "") + "\n").getBytes(
 							StandardCharsets.UTF_8))) {
 				discard(folder);
 				return Said.of(Said.Kind.SNAPSHOT_NOT_PUBLISHED);
