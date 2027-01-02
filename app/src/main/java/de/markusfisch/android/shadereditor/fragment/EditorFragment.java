@@ -123,6 +123,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	@Nullable
 	private Consumer<CodeView> linesListener;
 	@Nullable
+	private Runnable readListener;
+	@Nullable
 	private OnShaderToyShaderListener shaderToyShaderListener;
 	/** Hears the number the caret is on that can be tuned. */
 	public interface OnTunableListener {
@@ -288,6 +290,13 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 						file);
 				if (errorListener != null && path.isSuccess()) {
 					errorListener.onItemClick(path.value(), line);
+				}
+			}
+
+			@Override
+			public void onRead() {
+				if (readListener != null) {
+					readListener.run();
 				}
 			}
 
@@ -584,6 +593,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	public void setOnLines(@NonNull Consumer<CodeView> listener) {
 		linesListener = listener;
+	}
+
+	/** Hears each time the text was read, see CodeViewSourceEditor.Listener. */
+	public void setOnRead(@NonNull Runnable listener) {
+		readListener = listener;
 	}
 
 	public void setOnComment(@NonNull CodeView.OnComment listener) {

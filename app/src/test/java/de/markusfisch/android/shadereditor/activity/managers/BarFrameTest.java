@@ -61,6 +61,7 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 
@@ -128,20 +129,22 @@ public class BarFrameTest {
 		Keyboard.open = false;
 	}
 
-	// As the menu of its name does.
+	// As the menu of its name does. However long the code takes to be read:
+	// before the sheet opens, as here, or with its list in sight, as below.
 	@Test
-	public void theSheetFoldsAllAndOpensAllBehindGoTo() throws IOException {
-		open("folds.frag");
+	public void theSheetFoldsAllAndOpensAllBehindGoTo() {
 		CodeView code = (CodeView) view(R.id.code_view);
-		until("it is read", () -> code.foldsAll() == R.string.fold_all);
-		openSheet();
+		open("folds.frag");
+		Screens.untilOnClock("it is read",
+				() -> code.foldsAll() == R.string.fold_all);
+		openActs();
 		assertEquals(acts().indexOf(text(R.string.go_to)) + 1,
 				acts().indexOf(text(R.string.fold_all)));
 		act(R.string.fold_all).performClick();
 		settle();
 		assertFalse(sheet().isOpen());
 		assertEquals(R.string.unfold_all, code.foldsAll());
-		openSheet();
+		openActs();
 		assertFalse(acts().contains(text(R.string.fold_all)));
 		act(R.string.unfold_all).performClick();
 		settle();
@@ -149,10 +152,40 @@ public class BarFrameTest {
 	}
 
 	@Test
+	public void theOpenListFoldsAllOnceTheCodeIsRead() {
+		CodeView code = (CodeView) view(R.id.code_view);
+		CountDownLatch read = new CountDownLatch(1);
+		// What reads the code waits behind it.
+		code.onAnalysisThread(() -> {
+			try {
+				read.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+		});
+		try {
+			open("folds.frag");
+			openActs();
+			assertEquals(0, code.foldsAll());
+			assertFalse(acts().contains(text(R.string.fold_all)));
+		} finally {
+			read.countDown();
+		}
+		Screens.untilOnClock("it is read",
+				() -> code.foldsAll() == R.string.fold_all);
+		settle();
+		assertEquals(acts().indexOf(text(R.string.go_to)) + 1,
+				acts().indexOf(text(R.string.fold_all)));
+	}
+
+	@Test
 	public void theSheetOffersWhatTheFileCanDoAndNothingTwice() {
-		until("it is read", () -> ((CodeView) view(R.id.code_view))
-				.foldsAll() != 0);
+		Screens.untilOnClock("it is read", () -> ((CodeView)
+				view(R.id.code_view)).foldsAll() != 0);
 		openSheet();
+		assertTrue(view(R.id.sheet_share).isShown());
+		view(R.id.sheet_more).performClick();
+		settle();
 		assertEquals(List.of(text(R.string.nav_rename),
 				text(R.string.duplicate_shader), text(R.string.describe),
 				text(R.string.nav_move), text(R.string.find),
@@ -160,7 +193,6 @@ public class BarFrameTest {
 				text(R.string.add_uniform),
 				text(R.string.resolution), text(R.string.nav_delete)),
 				acts());
-		assertTrue(view(R.id.sheet_share).isShown());
 		close();
 		open("notes.md");
 		openSheet();
@@ -1356,6 +1388,13 @@ public class BarFrameTest {
 		view(R.id.bar_names).performClick();
 		settle();
 		assertTrue(sheet().isOpen());
+	}
+
+	// What they are is asked as the list of them is opened.
+	private void openActs() {
+		openSheet();
+		view(R.id.sheet_more).performClick();
+		settle();
 	}
 
 	private void close() {

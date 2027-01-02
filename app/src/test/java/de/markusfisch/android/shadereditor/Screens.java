@@ -402,6 +402,7 @@ public final class Screens extends ExternalResource {
 			screen.close();
 		}
 		endWallpapers();
+		shadersArePrepared();
 		storageIsDone();
 		forgetProjects();
 		// Kept for the process too: its shaders would be moved into the
@@ -426,6 +427,19 @@ public final class Screens extends ExternalResource {
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		engines.forEach(WallpaperService.Engine::onDestroy);
 		finish(loader);
+	}
+
+	/**
+	 * What was set with ShaderView.setShader() is prepared. A test that sets
+	 * one and does not wait for it calls this at its end, as after() does:
+	 * the first to read a new database scales its textures on a looper's
+	 * thread, and Robolectric empties the queue of that between two tests.
+	 * Preparing would wait for the lost answer for ever, and with it each
+	 * later test that waits for a shader.
+	 */
+	public static void shadersArePrepared() {
+		finish(ReflectionHelpers.<ExecutorService>getStaticField(
+				ShaderView.class, "PREPARER"));
 	}
 
 	// What still waits for the storage would open a project of this test

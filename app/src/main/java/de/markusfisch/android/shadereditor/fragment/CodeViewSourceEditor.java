@@ -131,6 +131,9 @@ final class CodeViewSourceEditor {
 
 		/** Return whether what is shown can be tuned. */
 		boolean canTune();
+
+		/** Called once the text was read: what folds in it is known. */
+		void onRead();
 	}
 
 	private static final String SELECTION = "code_view_selection";
@@ -1373,6 +1376,9 @@ final class CodeViewSourceEditor {
 		analysedWaits.clear();
 		for (WordUses.Analysed then : waiting) {
 			then.run(analysis);
+		}
+		if (listener != null) {
+			listener.onRead();
 		}
 		complete();
 		// What other files declare follows the text as the analysis does.
