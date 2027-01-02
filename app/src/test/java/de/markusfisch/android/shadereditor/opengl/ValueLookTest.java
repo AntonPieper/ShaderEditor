@@ -15,6 +15,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.tree.ValueBytes;
 import de.markusfisch.android.shadereditor.tree.ValueProbe;
 
 public class ValueLookTest extends StateFixture {
@@ -132,5 +133,54 @@ public class ValueLookTest extends StateFixture {
 		assertEquals(ValueFacts.Status.NONE, ask("cameraBackFrameCount",
 				"uniform int cameraBackFrameCount;", "float(cameraBackFrameCount)")
 				.status());
+	}
+
+	// The value of a in a fragment shader of GLSL ES 1.00 whose pixel, at
+	// the left of its block, has kind and bits.
+	private ValueFacts askOld(int kind, int... bits) {
+		device.pixelRow = new int[ValueBytes.WIDTH];
+		device.pixelRow[2 * ValueBytes.KIND] = kind;
+		for (int i = 0; i < bits.length; ++i) {
+			device.pixelRow[2 * i] = bits[i];
+		}
+		show(prepare("main.frag", lines("precision mediump float;",
+				"void main() {", "	vec2 a = gl_FragCoord.xy;",
+				"	gl_FragColor = vec4(a, 0.0, 1.0);", "}")), 1);
+		var told = new ArrayList<ValueFacts>();
+		int objects = device.live.size();
+		engine.askValue(new ValueAsk(path("main.frag"), 2, "	vec2 ", "a"),
+				told::add);
+		frame();
+		assertEquals(1, told.size());
+		engine.askValue(null, null);
+		frame();
+		assertEquals(objects, device.live.size());
+		return told.get(0);
+	}
+
+	@Test
+	public void anOldFragmentShaderTellsItsValueInBytes() {
+		for (int version = 3; version > 1; --version) {
+			glesVersion = version;
+			engine = engine();
+			var facts = askOld(3 << 8 | 2, Float.floatToRawIntBits(-0.1f),
+					Float.floatToRawIntBits(Float.NaN));
+			assertEquals(ValueFacts.Status.VALUE, facts.status());
+			assertArrayEquals(new double[]{-0.1f, Double.NaN}, facts.value(),
+					0);
+			assertEquals(3, facts.times());
+		}
+	}
+
+	@Test
+	public void aWholeNumberOfAnOldShaderKeepsAllItsBits() {
+		assertArrayEquals(new double[]{-123456789}, askOld(
+				1 << 8 | ValueProbe.INT << 4 | 1, -123456789).value(), 0);
+	}
+
+	@Test
+	public void aDiscardedPixelOfAnOldShaderHasNoValue() {
+		assertEquals(ValueFacts.Status.NOT_REACHED,
+				askOld(0xff000000).status());
 	}
 }

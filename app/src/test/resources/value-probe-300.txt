@@ -1,0 +1,25 @@
+#version 300 es
+flat out highp uvec4 se_bits; flat out highp uint se_kind; bool se_is; void se_begin() { se_bits = uvec4(0u); se_kind = 0u; } bool se_probe(highp float v) { se_bits = uvec4(floatBitsToUint(v), 0u, 0u, 0u); se_kind = (se_kind & ~255u) + 257u; return true; } bool se_probe(highp vec2 v) { se_bits = uvec4(floatBitsToUint(v), 0u, 0u); se_kind = (se_kind & ~255u) + 258u; return true; } bool se_probe(highp vec3 v) { se_bits = uvec4(floatBitsToUint(v), 0u); se_kind = (se_kind & ~255u) + 259u; return true; } bool se_probe(highp vec4 v) { se_bits = floatBitsToUint(v); se_kind = (se_kind & ~255u) + 260u; return true; } bool se_probe(highp int v) { se_bits = uvec4(uint(v), 0u, 0u, 0u); se_kind = (se_kind & ~255u) + 273u; return true; } bool se_probe(highp ivec2 v) { se_bits = uvec4(uvec2(v), 0u, 0u); se_kind = (se_kind & ~255u) + 274u; return true; } bool se_probe(highp ivec3 v) { se_bits = uvec4(uvec3(v), 0u); se_kind = (se_kind & ~255u) + 275u; return true; } bool se_probe(highp ivec4 v) { se_bits = uvec4(v); se_kind = (se_kind & ~255u) + 276u; return true; } bool se_probe(highp uint v) { se_bits = uvec4(uint(v), 0u, 0u, 0u); se_kind = (se_kind & ~255u) + 289u; return true; } bool se_probe(highp uvec2 v) { se_bits = uvec4(uvec2(v), 0u, 0u); se_kind = (se_kind & ~255u) + 290u; return true; } bool se_probe(highp uvec3 v) { se_bits = uvec4(uvec3(v), 0u); se_kind = (se_kind & ~255u) + 291u; return true; } bool se_probe(highp uvec4 v) { se_bits = uvec4(v); se_kind = (se_kind & ~255u) + 292u; return true; } bool se_probe(bool v) { se_bits = uvec4(uint(v), 0u, 0u, 0u); se_kind = (se_kind & ~255u) + 305u; return true; } bool se_probe(bvec2 v) { se_bits = uvec4(uvec2(v), 0u, 0u); se_kind = (se_kind & ~255u) + 306u; return true; } bool se_probe(bvec3 v) { se_bits = uvec4(uvec3(v), 0u); se_kind = (se_kind & ~255u) + 307u; return true; } bool se_probe(bvec4 v) { se_bits = uvec4(v); se_kind = (se_kind & ~255u) + 308u; return true; }
+precision highp float;
+uniform float time;
+bool hit(out float t) { t = 7.0; return true; }
+#define TIMES(i, n) for (int i = 0; i < n; ++i)
+out vec4 color;
+void se_main() { float a = time; se_probe(a); color = vec4(gl_FragCoord.x, a, 0.0, 1.0); }
+
+#undef void
+#undef main
+void main() { se_begin(); se_main(); }
+----
+#version 300 es
+layout(location = 0) out highp uvec4 se_bits; layout(location = 1) out highp uint se_kind; uniform highp vec4 se_pixel; bool se_is; void se_begin() { se_bits = uvec4(0u); se_kind = 0u; } bool se_probe(highp float v) { se_bits = uvec4(floatBitsToUint(v), 0u, 0u, 0u); se_kind = (se_kind & ~255u) + 257u; return true; } bool se_probe(highp vec2 v) { se_bits = uvec4(floatBitsToUint(v), 0u, 0u); se_kind = (se_kind & ~255u) + 258u; return true; } bool se_probe(highp vec3 v) { se_bits = uvec4(floatBitsToUint(v), 0u); se_kind = (se_kind & ~255u) + 259u; return true; } bool se_probe(highp vec4 v) { se_bits = floatBitsToUint(v); se_kind = (se_kind & ~255u) + 260u; return true; } bool se_probe(highp int v) { se_bits = uvec4(uint(v), 0u, 0u, 0u); se_kind = (se_kind & ~255u) + 273u; return true; } bool se_probe(highp ivec2 v) { se_bits = uvec4(uvec2(v), 0u, 0u); se_kind = (se_kind & ~255u) + 274u; return true; } bool se_probe(highp ivec3 v) { se_bits = uvec4(uvec3(v), 0u); se_kind = (se_kind & ~255u) + 275u; return true; } bool se_probe(highp ivec4 v) { se_bits = uvec4(v); se_kind = (se_kind & ~255u) + 276u; return true; } bool se_probe(highp uint v) { se_bits = uvec4(uint(v), 0u, 0u, 0u); se_kind = (se_kind & ~255u) + 289u; return true; } bool se_probe(highp uvec2 v) { se_bits = uvec4(uvec2(v), 0u, 0u); se_kind = (se_kind & ~255u) + 290u; return true; } bool se_probe(highp uvec3 v) { se_bits = uvec4(uvec3(v), 0u); se_kind = (se_kind & ~255u) + 291u; return true; } bool se_probe(highp uvec4 v) { se_bits = uvec4(v); se_kind = (se_kind & ~255u) + 292u; return true; } bool se_probe(bool v) { se_bits = uvec4(uint(v), 0u, 0u, 0u); se_kind = (se_kind & ~255u) + 305u; return true; } bool se_probe(bvec2 v) { se_bits = uvec4(uvec2(v), 0u, 0u); se_kind = (se_kind & ~255u) + 306u; return true; } bool se_probe(bvec3 v) { se_bits = uvec4(uvec3(v), 0u); se_kind = (se_kind & ~255u) + 307u; return true; } bool se_probe(bvec4 v) { se_bits = uvec4(v); se_kind = (se_kind & ~255u) + 308u; return true; }
+precision highp float;
+uniform float time;
+bool hit(out float t) { t = 7.0; return true; }
+#define TIMES(i, n) for (int i = 0; i < n; ++i)
+    vec4 color;
+void se_main() { float a = time; se_probe(a); color = vec4((gl_FragCoord + se_pixel).x, a, 0.0, 1.0); }
+
+#undef void
+#undef main
+void main() { se_begin(); se_main(); }

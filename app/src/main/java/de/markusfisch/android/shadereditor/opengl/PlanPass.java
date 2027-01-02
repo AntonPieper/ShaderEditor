@@ -681,12 +681,14 @@ final class PlanPass {
 	}
 
 	// The pixel a probe of the fragment shader stands for (ValueProbe), once
-	// bound.
-	void setPixel(int x, int y) {
-		var uniform = program.getUniforms().get("se_pixel");
+	// bound; old as ValueBytes has it.
+	void setPixel(int x, int y, boolean old) {
+		var uniform = program.getUniforms().get(old ? "se_asked"
+				: "se_pixel");
 		if (uniform != null) {
-			device.uniform4fv(uniform.location(), 1,
-					new float[]{x, y, 0f, 0f});
+			device.uniform4fv(uniform.location(), 1, old
+					? new float[]{x, y, 1f, Float.MAX_VALUE}
+					: new float[]{x, y, 0f, 0f});
 		}
 	}
 

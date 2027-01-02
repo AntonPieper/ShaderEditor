@@ -7,12 +7,13 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * A compiled GLSL ES 3 shader that also writes down the value of a name,
+ * A compiled shader that also writes down the value of a name,
  * behind the statement it stands in, each time it gets there. The compiler
  * picks the overload of se_probe by the type of the name, so nothing is
  * typed here; what has no overload does not compile. se_bits gets the bits
  * of the last value and se_kind what they are (see kind, size and times), 0
- * where it never got there.
+ * where it never got there; a fragment shader of GLSL ES 1.00 tells the same
+ * in several draws (ValueBytes).
  *
  * @param text       the shader to build
  * @param expression what it writes down: the name and what it is a member of
@@ -41,13 +42,15 @@ public record ValueProbe(String text, String expression, boolean called) {
 	 * there is none to ask: no name of a value, a place that is not
 	 * compiled or comes out of a macro, one whose value the statement
 	 * changes where nothing can be written behind it. after is the line,
-	 * from 0, that a declaration may stand before.
+	 * from 0, that a declaration may stand before; old a fragment shader of
+	 * GLSL ES 1.00.
 	 */
 	public static ValueProbe of(String text, int offset, boolean vertex,
-			int after) {
+			boolean old, int after) {
 		var tree = ShaderTree.read(text);
 		int k = Math.max(0, tree.pieceAt(offset));
-		var place = new Place(tree, tree.pieces[k], tree.starts[k]);
+		var place = new Place(tree, tree.pieces[k], tree.starts[k],
+				vertex, old);
 		if (!place.find(offset - tree.starts[k])) {
 			return null;
 		}
@@ -59,15 +62,20 @@ public record ValueProbe(String text, String expression, boolean called) {
 		for (int i = 0; i < after; ++i) {
 			at = text.indexOf('\n', at) + 1;
 		}
-		inserts.add(new Insert(at, declarations(vertex)));
+		inserts.add(new Insert(at, old ? ValueBytes.declarations()
+				: declarations(vertex)));
 		// main as it was, so that a return in it does not matter, and a
 		// name of the whole shader is not one main declares.
-		inserts.add(new Insert(text.length(), "\nvoid main() { " +
-				"se_bits = uvec4(0u); se_kind = 0u; se_main(); " +
-				(place.global ? place.probe + "; " : "") + "}\n"));
+		// The shader's macros hold here: all that is not a name of ours is
+		// worked out before the shader, and the two words main cannot do
+		// without are taken back.
+		inserts.add(new Insert(text.length(), "\n#undef void\n#undef main\n" +
+				"void main() { se_begin(); se_main(); " +
+				(place.global ? place.probe + "; " : "") +
+				(old ? "se_write(); }\n" : "}\n")));
 		var made = new StringBuilder(text);
 		if (!vertex) {
-			toOnePixel(tree, made, inserts);
+			toOnePixel(tree, made, inserts, old);
 		}
 		// From the end, so the places before stay what they were.
 		Collections.sort(inserts, (a, b) -> Integer.compare(b.at, a.at));
@@ -99,11 +107,13 @@ public record ValueProbe(String text, String expression, boolean called) {
 		return found;
 	}
 
-	// The fragment shader has se_bits alone to write, so its own out
-	// variables become plain ones; and gl_FragCoord says the pixel that is
-	// asked, also in the text of a macro.
+	// The fragment shader has the value alone to write, so its own out
+	// variables, or gl_FragColor and gl_FragData, become plain ones; and
+	// gl_FragCoord says the pixel that is asked, also in the text of a macro.
 	private static void toOnePixel(ShaderTree tree, StringBuilder made,
-			List<Insert> inserts) {
+			List<Insert> inserts, boolean old) {
+		int color = tree.symbols.of("gl_FragColor", 0, 12);
+		int data = tree.symbols.of("gl_FragData", 0, 11);
 		int coord = tree.symbols.of("gl_FragCoord", 0, 12);
 		for (int k = 0; k < tree.pieces.length; ++k) {
 			var raw = tree.pieces[k].raw;
@@ -115,6 +125,10 @@ public record ValueProbe(String text, String expression, boolean called) {
 					inserts.add(new Insert(start + raw.start[r], "("));
 					inserts.add(new Insert(start + raw.end[r],
 							" + se_pixel)"));
+				} else if (old && (raw.symbol[r] == color ||
+						raw.symbol[r] == data)) {
+					// First, so that it is what stands right at the name.
+					inserts.add(0, new Insert(start + raw.start[r], "se_"));
 				}
 			}
 			for (int j = 0; j < nodes.size; ++j) {
@@ -164,7 +178,8 @@ public record ValueProbe(String text, String expression, boolean called) {
 				: "layout(location = 0) out highp uvec4 se_bits; " +
 						"layout(location = 1) out highp uint se_kind; " +
 						"uniform highp vec4 se_pixel;");
-		made.append(" bool se_is;");
+		made.append(" bool se_is; void se_begin() " +
+				"{ se_bits = uvec4(0u); se_kind = 0u; }");
 		String[][] types = {
 				{"float", "vec2", "vec3", "vec4"},
 				{"int", "ivec2", "ivec3", "ivec4"},
@@ -205,6 +220,8 @@ public record ValueProbe(String text, String expression, boolean called) {
 		private final CompiledTokens tokens;
 		private final Nodes nodes;
 		private final int base;
+		private final boolean vertex;
+		private final boolean old;
 		// The compiled token of the name, and the symbol of the variable.
 		private int name;
 		private int variable;
@@ -212,7 +229,10 @@ public record ValueProbe(String text, String expression, boolean called) {
 		private boolean changed;
 		private boolean refused;
 
-		Place(ShaderTree tree, Piece piece, int base) {
+		Place(ShaderTree tree, Piece piece, int base, boolean vertex,
+				boolean old) {
+			this.vertex = vertex;
+			this.old = old;
 			this.tree = tree;
 			this.piece = piece;
 			this.base = base;
@@ -241,7 +261,7 @@ public record ValueProbe(String text, String expression, boolean called) {
 				made.append(tree.symbols.name(raw.symbol[i]));
 			}
 			expression = made.toString();
-			probe = "se_probe(" + expression + ")";
+			probe = "se_probe(" + written(expression) + ")";
 			variable = raw.symbol[from];
 			name = 0;
 			while (name < tokens.size && tokens.raw[name] != r &&
@@ -250,6 +270,15 @@ public record ValueProbe(String text, String expression, boolean called) {
 			}
 			return name < tokens.size && place(tokens.raw[name] != r) &&
 					!refused;
+		}
+
+		// The name as toOnePixel() leaves it in the text around.
+		private String written(String name) {
+			if (!vertex && name.matches("gl_FragCoord\\b.*")) {
+				return "(gl_FragCoord + se_pixel)" + name.substring(12);
+			}
+			return old && name.startsWith("gl_FragColor") ? "se_" + name
+					: name;
 		}
 
 		// From the innermost node out, to the statement.
