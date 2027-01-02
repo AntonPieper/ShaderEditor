@@ -34,6 +34,7 @@ import de.markusfisch.android.shadereditor.fragment.UniformMicrophonePageFragmen
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HalfUpdate;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -50,6 +51,8 @@ import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.SourceAssembly;
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyTab;
 
 public class AddingLibraryTest {
 	private static final String SHADER = "void main() {}\n";
@@ -520,7 +523,7 @@ public class AddingLibraryTest {
 		assertTrue(new File(root, "lib/fft/fft.glsl").isFile());
 		assertFalse(new File(root, "lib/spectrum/main.frag").exists());
 		assertTrue(document(manifest).text().toString()
-				.contains("shadereditor/fft@3"));
+				.contains("shadereditor/fft@4"));
 		builds(main);
 		undo.run();
 		run();
@@ -565,7 +568,7 @@ public class AddingLibraryTest {
 				.delete());
 		Document names = document(manifest);
 		names.replace(0, names.text().length(), Text.of(names.text().toString()
-				.replace("spectrum@6", "spectrum@5")));
+				.replace("spectrum@7", "spectrum@5")));
 		String before = document(main).text().toString();
 		notes(main, "notes-playback.frag");
 		run();
@@ -577,10 +580,147 @@ public class AddingLibraryTest {
 		Files.write(new File(root, "lib/spectrum/notes.frag").toPath(),
 				"float mine;\n".getBytes(StandardCharsets.UTF_8));
 		names.replace(0, names.text().length(), Text.of(names.text().toString()
-				.replace("spectrum@5", "spectrum@6")));
+				.replace("spectrum@5", "spectrum@7")));
 		notes(main, "notes-playback.frag");
 		run();
 		assertTrue(why, why.contains("rename"));
+	}
+
+	private static final String TAB = ShaderToyProject.tab(
+			"void mainImage(out vec4 c, in vec2 p) {\n\tc = texture(" +
+					"iChannel0, p) + texture(iChannel1, p);\n}\n",
+			false, null).text();
+
+	private void channel(ProjectPath file, String sampler, String word) {
+		adding.add("key", disk.project, file, null,
+				LibraryAdding.Source.bundled(
+						new DirectoryProjectFiles(bundled()), "spectrum"),
+				List.of(UniformMicrophonePageFragment.transform(word),
+						ShaderToyTab.EVEN), null,
+				new AddingLibrary.Reader(sampler, ShaderToyTab.soundName(word),
+						ShaderToyTab.SOUND_OPTIONS,
+						path -> ShaderToyTab.sound(word, path)));
+		run();
+	}
+
+	private Document tab() {
+		Document document = document(main);
+		document.replace(0, document.text().length(), Text.of(TAB));
+		return document;
+	}
+
+	private static String reads(String text, String file, String sampler) {
+		return text.replace("uniform sampler2D " + sampler + ";",
+				"#pragma se input \"" + file + "\" output=sound " +
+						"filter=linear\nuniform sampler2D " + sampler + ";");
+	}
+
+	@Test
+	public void twoChannelsHearBothSourcesAndEachUndoIsOne() {
+		Document document = tab();
+		channel(main, "iChannel0", HostDirective.MICROPHONE);
+		assertEquals("added", told.get(told.size() - 1));
+		String one = reads(TAB, "microphone.frag", "iChannel0");
+		assertEquals(one, document.text().toString());
+		assertTrue(new File(root, "lib/fft/fft.glsl").isFile());
+		builds(main);
+		// The libraries are there: what comes is the file alone.
+		channel(main, "iChannel1", HostDirective.PLAYBACK);
+		assertEquals(reads(one, "playback.frag", "iChannel1"),
+				document.text().toString());
+		builds(main);
+		undo.run();
+		run();
+		assertEquals(one, document.text().toString());
+		assertFalse(new File(root, "playback.frag").exists());
+		assertTrue(new File(root, "microphone.frag").isFile());
+		assertTrue(new File(root, "lib/spectrum/fft.frag").isFile());
+		builds(main);
+	}
+
+	@Test
+	public void oneUndoTakesTheSoundOfAChannelBackWithItsFiles() {
+		Document document = tab();
+		channel(main, "iChannel0", HostDirective.MICROPHONE);
+		undo.run();
+		run();
+		assertEquals(TAB, document.text().toString());
+		assertEquals("{}", document(manifest).text().toString());
+		assertFalse(new File(root, "microphone.frag").exists());
+		assertFalse(new File(root, "lib").exists());
+	}
+
+	// Also once its text was changed by hand.
+	@Test
+	public void aSecondChannelReadsTheFileThatIsThere() throws IOException {
+		Document document = tab();
+		channel(main, "iChannel0", HostDirective.MICROPHONE);
+		File file = new File(root, "microphone.frag");
+		String mine = "// mine\n" + new String(Files.readAllBytes(
+				file.toPath()), StandardCharsets.UTF_8).replace(
+				"#version 300 es\n", "");
+		mine = "#version 300 es\n" + mine;
+		Files.write(file.toPath(), mine.getBytes(StandardCharsets.UTF_8));
+		channel(main, "iChannel1", HostDirective.MICROPHONE);
+		assertEquals(reads(reads(TAB, "microphone.frag", "iChannel0"),
+				"microphone.frag", "iChannel1"), document.text().toString());
+		assertEquals(mine, new String(Files.readAllBytes(file.toPath()),
+				StandardCharsets.UTF_8));
+		builds(main);
+		assertFalse(new File(root, "microphone 2.frag").exists());
+	}
+
+	@Test
+	public void aFileOfThatNameThatIsAnotherStays() throws IOException {
+		put("microphone.frag", SHADER);
+		Document document = tab();
+		channel(main, "iChannel0", HostDirective.MICROPHONE);
+		assertEquals(reads(TAB, "microphone 2.frag", "iChannel0"),
+				document.text().toString());
+		assertEquals(SHADER, disk.stored("microphone.frag"));
+		builds(main);
+	}
+
+	@Test
+	public void aChannelOfATabInASubfolderReadsTheFileBesideIt()
+			throws IOException {
+		put("deep/er.frag", TAB);
+		ProjectPath deep = ProjectPath.of("deep/er.frag");
+		loaded(deep);
+		channel(deep, "iChannel0", HostDirective.MICROPHONE);
+		assertTrue(disk.stored("deep/microphone.frag").contains(
+				"\"../lib/spectrum/fft.frag\""));
+		builds(deep);
+	}
+
+	// What the file needs came with version 7.
+	@Test
+	public void aChannelBesideAnOlderCopyNamesItsUpdate() throws IOException {
+		Document document = tab();
+		notes(main, "notes.frag");
+		run();
+		assertTrue(new File(root, "lib/spectrum/even.glsl").delete());
+		Document names = document(manifest);
+		names.replace(0, names.text().length(), Text.of(names.text().toString()
+				.replace("spectrum@7", "spectrum@6")));
+		String before = document.text().toString();
+		channel(main, "iChannel0", HostDirective.MICROPHONE);
+		assertTrue(why, why.contains("Look for an update"));
+		assertEquals(before, document.text().toString());
+		assertFalse(new File(root, "microphone.frag").exists());
+	}
+
+	// Replace puts it in place of a picture, and how that was read goes.
+	@Test
+	public void aChannelThatReadAPictureHearsInstead() {
+		Document document = tab();
+		document.replace(0, document.text().length(), Text.of(TAB.replace(
+				"uniform sampler2D iChannel0;", "#pragma se input " +
+						"\"a.png\" wrap=repeat filter=linear\n" +
+						"uniform sampler2D iChannel0;")));
+		channel(main, "iChannel0", HostDirective.MICROPHONE);
+		assertEquals(reads(TAB, "microphone.frag", "iChannel0"),
+				document.text().toString());
 	}
 
 	// What the page of each source adds, one after the other.

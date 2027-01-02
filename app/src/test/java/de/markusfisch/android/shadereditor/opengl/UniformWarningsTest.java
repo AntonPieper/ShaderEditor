@@ -309,8 +309,7 @@ public class UniformWarningsTest {
 		var said = UniformWarnings.said(finding, TABLE, false);
 		var sentence = said.english();
 		assertEquals("photo", UniformWarnings.unattached(sentence));
-		assertEquals("Nothing provides photo, so it reads black",
-				said.withoutFix().english());
+		assertEquals("photo is not connected", sentence);
 		var cube = UniformWarnings.said(new UniformWarnings.Finding("sky",
 				uniform("sky", GLES20.GL_SAMPLER_CUBE), null), TABLE,
 				false).english();
@@ -337,14 +336,14 @@ public class UniformWarningsTest {
 	}
 
 	@Test
-	public void aChannelNobodyWiredIsSaidToBeSo() {
+	public void aSamplerNobodyWiredIsSaidToBeSo() {
 		var warnings = UniformWarnings.check(
-				List.of(uniform("iChannel0", GLES20.GL_SAMPLER_2D)),
+				List.of(uniform("paper", GLES20.GL_SAMPLER_2D)),
 				UniformTable.BUILTINS, Set.of(), UniformWarnings.ADD_INPUT,
-				"uniform sampler2D iChannel0;\n", null);
-		assertEquals("iChannel0 is not connected",
+				"uniform sampler2D paper;\n", null);
+		assertEquals("paper is not connected",
 				warnings.get(0).message());
-		assertEquals("iChannel0",
+		assertEquals("paper",
 				UniformWarnings.unattached(warnings.get(0).message()));
 	}
 

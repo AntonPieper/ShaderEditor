@@ -832,8 +832,7 @@
 	<string name="a11y_back_to">返回 %1$s</string>
 	<string name="fix_use">使用 %1$s</string>
 	<string name="fix_own_picture">自身的上一帧</string>
-	<string name="fix_picture">图片…</string>
-	<string name="fix_shader">着色器…</string>
+	<string name="fix_connect">连接…</string>
 	<string name="fix_create">创建</string>
 	<string name="fix_insert_semicolon">插入 \';\'</string>
 	<string name="fix_write">写成 %1$s</string>
@@ -967,6 +966,8 @@
 	<string name="microphone_samples_rationale">最新的 2048 个声音采样，原样提供</string>
 	<string name="playback_notes_rationale">手机播放的声音（来自任何应用）中每个音符的响度，由低到高，来自 spectrum 库</string>
 	<string name="playback_samples_rationale">手机播放的声音（来自任何应用）的最新 2048 个采样，原样提供</string>
+	<string name="microphone_channel_rationale">麦克风处 512 个音的响度（从低到高），以及波形</string>
+	<string name="playback_channel_rationale">同上，但取自手机播放的声音，不限应用</string>
 	<string name="passes_read_by">被读取</string>
 	<string name="passes_itself_last">自身，上一帧</string>
 	<string name="passes_last_chip">%1$s，上一帧</string>
@@ -1470,9 +1471,8 @@
 	<string name="said_reads_zero">没有任何东西给 %1$s 赋值，所以它是 0</string>
 	<string name="said_meant_zero">没有任何东西给 %1$s 赋值，所以它是 0；是不是想写 %2$s？</string>
 	<string name="said_reads_black">%1$s 没有图像来源，所以是黑色的</string>
-	<string name="said_channel_unwired">%1$s 未连接</string>
+	<string name="said_not_connected">%1$s 未连接</string>
 	<string name="said_meant_black">%1$s 没有图像来源，所以是黑色的；是不是想写 %2$s？</string>
-	<string name="said_attach_input">%1$s 没有图像来源，所以是黑色的；可以用 #pragma se input \"path\" 给它指定一张图片</string>
 	<string name="said_move_input">%1$s 没有图像，是黑色的；请将声明移到 %2$s：#pragma se input \"path\"</string>
 	<string name="said_add_texture">%1$s 没有图像来源，所以是黑色的；请添加一个名为 %1$s 的纹理</string>
 	<string name="said_missing_semicolon">“%1$s”后面少了一个“;”</string>
@@ -1815,8 +1815,8 @@
 	<string name="said_toy_volume">%1$s 原本读取 ShaderToy 的三维纹理%2$s，应用无法加载。读到黑色。</string>
 	<string name="said_toy_keyboard">%1$s 原本读取键盘，应用中没有。读到黑色：没有任何键按下。</string>
 	<string name="said_toy_webcam">%1$s 原本读取网络摄像头，导入时不会接上应用的相机。读到黑色。</string>
-	<string name="said_toy_mic">%1$s 原本读取麦克风。导入时不会接上应用自己的麦克风。读到黑色。</string>
-	<string name="said_toy_music">%1$s 原本读取音乐%2$s，它不属于着色器。读到黑色。</string>
+	<string name="said_toy_mic">%1$s 原本读取麦克风。在你于该行接上自己的麦克风之前读到黑色。</string>
+	<string name="said_toy_music">%1$s 原本读取音乐%2$s，它不属于着色器。在你于该行接上麦克风或手机播放的声音之前读到黑色。</string>
 	<string name="said_toy_video">%1$s 原本读取视频%2$s，应用不播放它。读到黑色。</string>
 	<string name="said_toy_buffer">%1$s 原本读取一个缓冲区，这个着色器没有它。读到黑色。</string>
 	<string name="said_toy_kind">%1$s 原本读取类型为 \"%2$s\" 的内容，导入功能不认识。读到黑色。</string>

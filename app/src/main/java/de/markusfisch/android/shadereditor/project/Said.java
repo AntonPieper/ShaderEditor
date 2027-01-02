@@ -29,9 +29,8 @@ public record Said(Kind kind, List<Object> values) {
 		READS_ZERO(PROVIDES + "zero"),
 		MEANT_ZERO(PROVIDES + "zero; did you mean %2$s?"),
 		READS_BLACK(PROVIDES + "black"),
-		CHANNEL_UNWIRED("%1$s is not connected"),
+		NOT_CONNECTED("%1$s is not connected"),
 		MEANT_BLACK(PROVIDES + "black; did you mean %2$s?"),
-		ATTACH_INPUT(PROVIDES + "black; attach an image to it with " + ATTACH),
 		// In an included file, which may hold no directive (SPEC 3.1).
 		MOVE_INPUT(PROVIDES + "black; move its declaration to %2$s and " +
 				"attach an image there with " + ATTACH),
@@ -495,10 +494,11 @@ public record Said(Kind kind, List<Object> values) {
 				"black: no key is down."),
 		TOY_WEBCAM("%1$s read the webcam, which the import does not attach the " +
 				"app's camera to. It reads black."),
-		TOY_MIC("%1$s read the microphone. The import does not connect the app's " +
-				"own. It reads black."),
+		TOY_MIC("%1$s read the microphone. It reads black until you connect " +
+				"yours at its line."),
 		TOY_MUSIC("%1$s read music%2$s, which is not part of the shader. It reads " +
-				"black."),
+				"black until you connect the microphone or what the phone " +
+				"plays at its line."),
 		TOY_VIDEO("%1$s read a video%2$s, which the app does not play. It reads " +
 				"black."),
 		TOY_BUFFER("%1$s read a buffer, which this shader does not have. It reads " +
@@ -1481,8 +1481,7 @@ public record Said(Kind kind, List<Object> values) {
 	public Said withoutFix() {
 		return switch (kind) {
 			case MEANT_ZERO -> of(Kind.READS_ZERO, values.get(0));
-			case MEANT_BLACK, ATTACH_INPUT ->
-					of(Kind.READS_BLACK, values.get(0));
+			case MEANT_BLACK -> of(Kind.READS_BLACK, values.get(0));
 			default -> this;
 		};
 	}

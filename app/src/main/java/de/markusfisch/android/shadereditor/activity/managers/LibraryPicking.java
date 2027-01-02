@@ -22,13 +22,16 @@ import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.UniformLibraryPageFragment;
+import de.markusfisch.android.shadereditor.fragment.UniformMicrophonePageFragment;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyTab;
 import de.markusfisch.android.shadereditor.widget.LibraryDemo;
 import de.markusfisch.android.shadereditor.widget.LibrarySheet;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -85,8 +88,10 @@ final class LibraryPicking {
 	}
 
 	// name is a pass of a library the app brings, as LibraryAdding.pass
-	// says it: added without another word.
-	void addPass(@NonNull String key, @NonNull String name) {
+	// says it: added without another word. sampler is a channel of the file,
+	// for which a pass beside it lays out what that pass says, or null.
+	void addPass(@NonNull String key, @NonNull String name,
+			@Nullable String sampler) {
 		ProjectFile file = shown.get();
 		if (file == null) {
 			return;
@@ -94,7 +99,22 @@ final class LibraryPicking {
 		String[] parts = name.split("/");
 		look(key, file, bundled(parts[1]),
 				activity.getString(R.string.library_official),
-				asked(key, file, parts[1]), () -> null, parts[2]);
+				asked(key, file, parts[1]), () -> null,
+				(source, home) -> add(key, file, source, sampler != null
+						? List.of(parts[2], ShaderToyTab.EVEN)
+						: List.of(parts[2]), home, sampler != null
+						? sound(sampler, parts[2]) : null));
+	}
+
+	@NonNull
+	private static AddingLibrary.Reader sound(@NonNull String sampler,
+			@NonNull String pass) {
+		String word = pass.equals(UniformMicrophonePageFragment.transform(
+				HostDirective.PLAYBACK)) ? HostDirective.PLAYBACK
+				: HostDirective.MICROPHONE;
+		return new AddingLibrary.Reader(sampler, ShaderToyTab.soundName(word),
+				ShaderToyTab.SOUND_OPTIONS,
+				path -> ShaderToyTab.sound(word, path));
 	}
 
 	// The manifest says value of the folder of missing, a path below lib/,
@@ -272,11 +292,16 @@ final class LibraryPicking {
 		look(key, file, source, from, asked, demo, null);
 	}
 
-	// pass: the one chosen already, or null.
+	private interface Unasked {
+		void add(@NonNull LibraryAdding.Source source,
+				@Nullable LibraryAdding.Home home);
+	}
+
+	// unasked: adds what was chosen already, or null.
 	private void look(@NonNull String key, @NonNull ProjectFile file,
 			@NonNull LibraryAdding.Source source, @NonNull String from,
 			@NonNull Bundle asked, @NonNull Supplier<LibraryDemo> demo,
-			@Nullable String pass) {
+			@Nullable Unasked unasked) {
 		LibraryAdding.Edited edited = AddingLibrary.edited(file.getProject());
 		LibraryAdding.Look[] look = {null};
 		holds.projects().change(key, store -> {
@@ -312,8 +337,8 @@ final class LibraryPicking {
 				sheet.forget();
 				return;
 			}
-			if (pass != null && found.taken() == null) {
-				add(key, file, source, List.of(pass), found.home());
+			if (unasked != null && found.taken() == null) {
+				unasked.add(source, found.home());
 				return;
 			}
 			if (!sheet.returns() && source.value() == null &&
@@ -365,10 +390,18 @@ final class LibraryPicking {
 			@NonNull LibraryAdding.Source source,
 			@NonNull List<String> chosen,
 			@Nullable LibraryAdding.Home home) {
+		add(key, file, source, chosen, home, null);
+	}
+
+	private void add(@NonNull String key, @NonNull ProjectFile file,
+			@NonNull LibraryAdding.Source source,
+			@NonNull List<String> chosen,
+			@Nullable LibraryAdding.Home home,
+			@Nullable AddingLibrary.Reader reader) {
 		if (shows(file)) {
 			ProjectFile now = shown.get();
 			adding.add(key, now.getProject(), now.getPath(), home, source,
-					chosen, null);
+					chosen, null, reader);
 		} else {
 			fail(source.name(), SaidWords.of(activity, Said.of(
 					Said.Kind.WAS_CLOSED, file.getPath().toString())));

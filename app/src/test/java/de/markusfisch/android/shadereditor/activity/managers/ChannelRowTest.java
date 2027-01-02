@@ -27,7 +27,9 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -35,7 +37,7 @@ import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
-// The row of a channel nobody wired: what it says and the three things it
+// The row of a channel nobody wired: what it says and the two things it
 // offers, on a tab written as the import writes one.
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35}, qualifiers = "en-rUS-w360dp-h760dp")
@@ -50,7 +52,7 @@ public class ChannelRowTest extends DrawerOnScreen {
 		int line = channelLine(file);
 		CodeView view = view();
 		assertEquals(List.of(text(R.string.fix_own_picture),
-				text(R.string.fix_picture), text(R.string.fix_shader)),
+				text(R.string.fix_connect)),
 				labels(view.fixesOf(line - 1)));
 		picture();
 
@@ -84,7 +86,7 @@ public class ChannelRowTest extends DrawerOnScreen {
 		int at = view.getDocument().text().lineStart(line - 1);
 		view.getDocument().select(at, at);
 		List<String> fixes = labels(view.fixesOf(line - 1));
-		assertEquals(3, fixes.size());
+		assertEquals(2, fixes.size());
 		AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain();
 		view.onInitializeAccessibilityNodeInfo(node);
 		for (String fix : fixes) {
@@ -102,12 +104,32 @@ public class ChannelRowTest extends DrawerOnScreen {
 						CodeView.class.getPackage().getName() +
 								".CodeAccessibility"), "FIXES").length);
 		for (var offered : node.getActionList()) {
-			if (fixes.get(2).contentEquals(
+			if (fixes.get(1).contentEquals(
 					String.valueOf(offered.getLabel()))) {
 				assertTrue(view.performAccessibilityAction(offered.getId(),
 						null));
 			}
 		}
+	}
+
+	// An example cannot be changed, so its row says it and offers nothing.
+	@Test
+	public void aReadOnlyProjectIsOfferedNothing() {
+		start();
+		ProjectPath example = ExamplesTest.shaders().get(0);
+		drawer.openFile(ReflectionHelpers.getField(drawer, "examplesKey"),
+				example, null);
+		Screens.until("open", () -> ReflectionHelpers.<Object>getField(
+				ReflectionHelpers.<Object>getField(screen, "screen"),
+				"open") instanceof ProjectFile file &&
+				file.getPath().equals(example) && file.isReadOnly());
+		work();
+		CodeView view = view();
+		// As its author wrote it, unwired.
+		view.getDocument().replace(0, 0, Text.of(
+				"uniform sampler2D iChannel0;\n"));
+		warn(1);
+		assertEquals(List.of(), labels(view.fixesOf(0)));
 	}
 
 	// Opens a file of text, with the row of the unwired channel on its line.
@@ -124,14 +146,14 @@ public class ChannelRowTest extends DrawerOnScreen {
 				file.indexOf("uniform sampler2D iChannel0"))
 				.split("\n", -1).length;
 		warn(line);
-				return line;
+		return line;
 	}
 
 	private void warn(int line) {
 		Object editor = ReflectionHelpers.getField(editor(), "editor");
 		List<ProjectDiagnostic> errors = List.of(new ProjectDiagnostic(
 				ProjectDiagnostic.Severity.WARNING,
-				Said.of(Said.Kind.CHANNEL_UNWIRED, "iChannel0"), null, line));
+				Said.of(Said.Kind.NOT_CONNECTED, "iChannel0"), null, line));
 		ReflectionHelpers.callInstanceMethod(editor, "setErrors",
 				ReflectionHelpers.ClassParameter.from(List.class, errors));
 		ReflectionHelpers.callInstanceMethod(editor, "markErrors");

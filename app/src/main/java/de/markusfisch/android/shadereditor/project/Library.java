@@ -1060,6 +1060,7 @@ public final class Library {
 
 		// A file written beside the copy goes with it in an undo.
 		void wrote(ProjectPath path) {
+			places.put(path, path);
 			copied.add(path);
 		}
 

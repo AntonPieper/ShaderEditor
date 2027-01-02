@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AddUniform;
+import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -27,12 +28,14 @@ import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
+import de.markusfisch.android.shadereditor.project.SourceText;
 
 /**
  * Add to shader, for a library: it is copied, its include line goes into
@@ -110,13 +113,28 @@ final class AddingLibrary {
 		}
 	}
 
+	/**
+	 * A pass beside the file, which reads the first one chosen of the library
+	 * and which sampler of the file then reads with options: one that is there
+	 * is taken, else name.frag, or the next name that is free, is written.
+	 */
+	record Reader(@NonNull String sampler, @NonNull String name,
+			@NonNull String options, @NonNull Written text) {
+		interface Written {
+			/** The text, with path to the pass it reads. */
+			@NonNull
+			String reading(@NonNull String path);
+		}
+	}
+
 	/** What was added, held by the documents that Undo may be asked in. */
 	record Link(@NonNull String key, @NonNull OpenProject project,
 			@NonNull LibraryAdding.Added added, @NonNull ProjectPath file,
 			@NonNull String name,
 			@NonNull List<RenameReferences.Rename> moves,
 			@NonNull Map<ProjectPath, Document> changed,
-			@NonNull boolean[] taking, @Nullable Made made)
+			@NonNull boolean[] taking, @Nullable Made made,
+			@Nullable String attach)
 			implements Document.Link {
 	}
 
@@ -139,13 +157,23 @@ final class AddingLibrary {
 			@NonNull ProjectPath path, @Nullable LibraryAdding.Home home,
 			@NonNull LibraryAdding.Source source,
 			@NonNull List<String> chosen, @Nullable Made made) {
+		add(key, project, path, home, source, chosen, made, null);
+	}
+
+	// As above; with reader the file gets no line for chosen, but reader.
+	void add(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @Nullable LibraryAdding.Home home,
+			@NonNull LibraryAdding.Source source,
+			@NonNull List<String> chosen, @Nullable Made made,
+			@Nullable Reader reader) {
 		if (moving) {
 			Made.done(made);
 			return;
 		}
 		List<RenameReferences.Rename> moves = new ArrayList<>();
 		Runnable add = () -> add(key, project,
-				home != null ? home.main() : path, source, chosen, moves, made);
+				home != null ? home.main() : path, source, chosen, moves, made,
+				reader);
 		if (made == null && home == null) {
 			add.run();
 			return;
@@ -322,10 +350,11 @@ final class AddingLibrary {
 			@NonNull ProjectPath path, @NonNull LibraryAdding.Source source,
 			@NonNull List<String> chosen,
 			@NonNull List<RenameReferences.Rename> moves,
-			@Nullable Made made) {
+			@Nullable Made made, @Nullable Reader reader) {
 		LibraryAdding.Edited edited = edited(project);
 		String name = source.name();
 		LibraryAdding.Added[] added = {null};
+		ProjectPath[] own = {null};
 		host.hold(project);
 		host.change(key, store -> {
 			try {
@@ -334,6 +363,9 @@ final class AddingLibrary {
 				}
 				added[0] = LibraryAdding.add(store, path, edited, source,
 						chosen);
+				if (reader != null) {
+					own[0] = beside(store, path, reader, added);
+				}
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
 				if (made != null) {
@@ -354,8 +386,15 @@ final class AddingLibrary {
 				}
 				return;
 			}
-			Link link = new Link(key, project, added[0], path, name, moves,
-					new HashMap<>(), new boolean[1], made);
+			// What is new where the library was there is the pass beside.
+			Link link = new Link(key, project, added[0], path,
+					own[0] != null && added[0].wrote(own[0]) &&
+							added[0].written().size() == 1
+							? own[0].getFileName() : name, moves,
+					new HashMap<>(), new boolean[1], made, own[0] == null
+							? null : "#pragma se input \"" +
+							own[0].getFileName() + "\" " + reader.options() +
+							"\nuniform sampler2D " + reader.sampler() + ";");
 			for (RenameReferences.Rename move : moves) {
 				move.of = link;
 			}
@@ -363,11 +402,39 @@ final class AddingLibrary {
 				moving = false;
 			}
 			if (added[0].names().isEmpty()) {
-				include(link, name);
+				include(link, link.name(), reader);
 			} else {
-				name(link, name);
+				name(link, link.name(), reader);
 			}
 		});
+	}
+
+	// The pass of reader beside file, written where there is none.
+	@NonNull
+	private static ProjectPath beside(@NonNull ProjectStore store,
+			@NonNull ProjectPath file, @NonNull Reader reader,
+			@NonNull LibraryAdding.Added[] added)
+			throws LibraryAdding.Refused {
+		ProjectPath pass = pass(added[0], added[0].includes().get(0));
+		String folder = file.getFolder().isEmpty() ? ""
+				: file.getFolder() + "/";
+		for (int n = 1; ; ++n) {
+			ProjectPath own = ProjectPath.of(folder + reader.name() +
+					(n > 1 ? " " + n : "") + ShaderLanguage.PASS);
+			if (!store.exists(own)) {
+				added[0] = added[0].with(store, own, reader.text().reading(
+						InsertTexture.relative(own.toString(),
+								pass.toString())));
+				return own;
+			}
+			// Its text may have been changed since: it is still the one.
+			String text = store.read(own) instanceof ProjectFiles.Content c
+					? SourceText.decode(c.bytes()) : null;
+			if (!own.equals(file) && text != null &&
+					InsertTexture.reads(text, own, pass)) {
+				return own;
+			}
+		}
 	}
 
 	// The manifests of project that have unsaved text, as they read now.
@@ -388,14 +455,15 @@ final class AddingLibrary {
 
 	// The manifest that was there names the library in its document, as
 	// that reads now.
-	private void name(@NonNull Link link, @NonNull String name) {
+	private void name(@NonNull Link link, @NonNull String name,
+			@Nullable Reader reader) {
 		ProjectPath manifest = link.added().manifest();
 		name(link.project(), manifest, link.added().names(), link.added().was(),
 				link,
 				(named, why) -> {
 					if (named != null) {
 						link.changed().put(manifest, named.document());
-						include(link, name);
+						include(link, name, reader);
 						return;
 					}
 					// Without its line the library would stay half added.
@@ -462,7 +530,8 @@ final class AddingLibrary {
 
 	// The line into the file, unless it was closed while copying: then
 	// nothing stays.
-	private void include(@NonNull Link link, @NonNull String name) {
+	private void include(@NonNull Link link, @NonNull String name,
+			@Nullable Reader reader) {
 		OpenProject project = link.project();
 		project.refresh(reread -> {
 			Document document = project.document(link.file());
@@ -476,6 +545,10 @@ final class AddingLibrary {
 			}
 			if (link.made() != null) {
 				replace(link, link.made(), document, name);
+				return;
+			}
+			if (reader != null) {
+				attach(link, reader.sampler(), document, name);
 				return;
 			}
 			if (link.added().includes().isEmpty()) {
@@ -500,7 +573,7 @@ final class AddingLibrary {
 			boolean put = false;
 			for (String include : link.added().includes()) {
 				if (LibraryAdding.isPass(include)) {
-					passes.add(pass(link, include));
+					passes.add(pass(link.added(), include));
 					continue;
 				}
 				line = "#include <" + include + ">";
@@ -552,15 +625,7 @@ final class AddingLibrary {
 				}
 				host.changed(link.key());
 			}
-			if (!link.moves().isEmpty()) {
-				RenameReferences.Rename move = link.moves().get(0);
-				String folder = move.to.getFolder();
-				host.tell(R.string.library_added_moved, () -> undo(link), name,
-						move.from.getFileName(),
-						folder.substring(folder.lastIndexOf('/') + 1));
-			} else if (link.added().copied()) {
-				host.tell(R.string.library_added, () -> undo(link), name);
-			} else {
+			if (!tellAdded(link, name)) {
 				String include = link.added().includes().get(0);
 				String there = "lib/" + include.substring(0,
 						include.indexOf('/'));
@@ -573,6 +638,46 @@ final class AddingLibrary {
 			}
 			host.release(project);
 		});
+	}
+
+	// The lines that attach sampler to the pass beside, as one step.
+	private void attach(@NonNull Link link, @NonNull String sampler,
+			@NonNull Document document, @NonNull String name) {
+		AttachInput.Edit edit = AttachInput.edit(document.text().toString(),
+				sampler, link.attach(), true);
+		if (edit == null) {
+			host.tell(R.string.library_cannot_add, null, name,
+					changedSince(link.file()));
+			takeBack(link);
+			host.release(link.project());
+			return;
+		}
+		document.beginBatch();
+		document.replace(edit.start(), edit.end(), Text.of(edit.text()));
+		if (link.added().copied()) {
+			document.link(link);
+			link.changed().put(link.file(), document);
+		}
+		document.endBatch();
+		host.changed(link.key());
+		tellAdded(link, name);
+		host.release(link.project());
+	}
+
+	// Whether there was something new to tell of.
+	private boolean tellAdded(@NonNull Link link, @NonNull String name) {
+		if (!link.moves().isEmpty()) {
+			RenameReferences.Rename move = link.moves().get(0);
+			String folder = move.to.getFolder();
+			host.tell(R.string.library_added_moved, () -> undo(link), name,
+					move.from.getFileName(),
+					folder.substring(folder.lastIndexOf('/') + 1));
+			return true;
+		} else if (link.added().copied()) {
+			host.tell(R.string.library_added, () -> undo(link), name);
+			return true;
+		}
+		return false;
 	}
 
 	// Below line the functions that include leaves to write and the file does
@@ -598,9 +703,9 @@ final class AddingLibrary {
 
 	// The pass chosen, "noise/pass.frag", in the lib/ beside the manifest.
 	@NonNull
-	private static ProjectPath pass(@NonNull Link link,
+	private static ProjectPath pass(@NonNull LibraryAdding.Added added,
 			@NonNull String include) {
-		String folder = link.added().manifest().getFolder();
+		String folder = added.manifest().getFolder();
 		return ProjectPath.of((folder.isEmpty() ? "" : folder + "/") +
 				"lib/" + include);
 	}

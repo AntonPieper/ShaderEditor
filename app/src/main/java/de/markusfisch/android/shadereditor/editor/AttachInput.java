@@ -10,6 +10,7 @@ import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyTab;
 
 /**
  * Attaches an input to a sampler a file declares already: the
@@ -36,13 +37,9 @@ public final class AttachInput {
 			"(?:sampler2D|samplerCube)\\s+(\\w+)\\s*;");
 	private static final Pattern FRAME = Pattern.compile("\\sframe=\\S*");
 	private static final Pattern FRAME_AND_SAMPLING = Pattern.compile(
-			"\\s(?:frame|filter|min|mag|mipmap|wrap)=\\S*");
+			"\\s(?:frame|output|filter|min|mag|mipmap|wrap)=\\S*");
 
-	// A channel of a tab in ShaderToy's form, and a line that reads a
-	// picture.
-	private static final Pattern CHANNEL = Pattern.compile("iChannel[0-3]");
-	private static final Pattern MAIN_IMAGE =
-			Pattern.compile("\\bvoid\\s+mainImage\\s*\\(");
+	// A line that reads a picture.
 	private static final Pattern PICTURE = Pattern.compile(
 			"#pragma se input \"[^\"]*\\.(?i:png|jpe?g|webp|gif|bmp|exr)\"");
 
@@ -103,7 +100,7 @@ public final class AttachInput {
 		String indent = lead.isBlank() ? lead : "";
 		if (!sampling && !lines[0].contains(" wrap=") &&
 				PICTURE.matcher(lines[0]).lookingAt() &&
-				repeats(text, sampler)) {
+				ShaderToyTab.isChannel(text, sampler)) {
 			lines[0] += " wrap=repeat";
 		}
 		List<String> names = spot.names();
@@ -177,13 +174,7 @@ public final class AttachInput {
 	public static Sampling sampling(String text, String sampler) {
 		Matcher old = annotation(text, m -> sampler.equals(m.group(4)));
 		return sampling(old != null ? old.group(3)
-				: repeats(text, sampler) ? " wrap=repeat" : "");
-	}
-
-	// ShaderToy repeats unless told otherwise.
-	private static boolean repeats(String text, String sampler) {
-		return CHANNEL.matcher(sampler).matches() &&
-				MAIN_IMAGE.matcher(PreprocessorScan.code(text)).find();
+				: ShaderToyTab.isChannel(text, sampler) ? " wrap=repeat" : "");
 	}
 
 	// The same of the options of an input line.
@@ -245,8 +236,9 @@ public final class AttachInput {
 		int end = options + old.group(3).stripTrailing().length();
 		String now = directive.substring(path.end());
 		// What a line without options means differs for exact numbers.
-		Pattern taken = exact != null || sampling && !sampling(old.group(3))
-				.equals(sampling(now)) ? FRAME_AND_SAMPLING : FRAME;
+		Pattern taken = exact != null || sampling && (now.contains(
+				" output=") || !sampling(old.group(3)).equals(sampling(now)))
+				? FRAME_AND_SAMPLING : FRAME;
 		StringBuilder line = new StringBuilder(path.group());
 		int from = options;
 		for (Matcher had = taken.matcher(old.group(3)); had.find(); ) {

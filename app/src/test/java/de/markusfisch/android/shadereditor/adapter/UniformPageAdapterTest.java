@@ -31,7 +31,7 @@ public class UniformPageAdapterTest {
 				FragmentActivity.class).setup().get();
 		UniformPageAdapter adapter = new UniformPageAdapter(
 				activity.getSupportFragmentManager(), activity.getLifecycle(),
-				true, false, false, true);
+				true, false, false, true, false);
 		List<Class<?>> pages = new ArrayList<>();
 		for (int i = 0; i < adapter.getItemCount(); ++i) {
 			pages.add(adapter.createFragment(i).getClass());
@@ -47,5 +47,21 @@ public class UniformPageAdapterTest {
 				UniformMicrophonePageFragment.class), pages);
 		assertEquals(UniformShaderPageFragment.class,
 				adapter.createFragment(adapter.shadersAt()).getClass());
+	}
+
+	@Test
+	public void onlyAChannelThatIsNoCubeHasThePageSound() {
+		FragmentActivity activity = screens.build(
+				FragmentActivity.class).setup().get();
+		for (boolean[] is : new boolean[][]{
+				{false, false}, {false, true}, {true, false}, {true, true}}) {
+			UniformPageAdapter adapter = new UniformPageAdapter(
+					activity.getSupportFragmentManager(),
+					activity.getLifecycle(), true, true, is[0], false, is[1]);
+			Class<?> last = adapter.createFragment(
+					adapter.getItemCount() - 1).getClass();
+			assertEquals(!is[0] && is[1] ? UniformMicrophonePageFragment.class
+					: UniformShaderPageFragment.class, last);
+		}
 	}
 }

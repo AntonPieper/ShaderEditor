@@ -37,6 +37,8 @@ public class AddUniformActivity extends AbstractContentActivity {
 	// type of the sampler INPUT_FOR names.
 	public static final String COPIES = "copies";
 	public static final String INPUT_TYPE = "input_type";
+	// Whether INPUT_FOR is a channel that can hear: then there is a page for it.
+	public static final String HEARS = "hears";
 	// Whether to open on the page Shaders.
 	public static final String SHADERS = "shaders";
 	// Whether to open on the page Libraries.

@@ -237,7 +237,7 @@ public class LibraryUpdateCutTest {
 		// Its line in the manifest, too.
 		open("spectrum", 3);
 		Applying.take(files(), compared(), false);
-		assertEquals("shadereditor/fft@3", line("fft"));
+		assertEquals("shadereditor/fft@4", line("fft"));
 	}
 
 	// Nothing was cut off: the user deleted it, and it stays so.
@@ -383,7 +383,7 @@ public class LibraryUpdateCutTest {
 			}
 			assertEquals("after " + n, now("fft/fft.glsl"),
 					all().get("fft/fft.glsl"));
-			assertEquals("after " + n, "shadereditor/fft@3", line("fft"));
+			assertEquals("after " + n, "shadereditor/fft@4", line("fft"));
 		}
 	}
 

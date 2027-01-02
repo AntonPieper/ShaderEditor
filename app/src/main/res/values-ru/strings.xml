@@ -914,8 +914,7 @@
 	<string name="a11y_back_to">Назад к %1$s</string>
 	<string name="fix_use">Использовать %1$s</string>
 	<string name="fix_own_picture">Свой прошлый кадр</string>
-	<string name="fix_picture">Картинка…</string>
-	<string name="fix_shader">Шейдер…</string>
+	<string name="fix_connect">Подключить…</string>
 	<string name="fix_create">Создать</string>
 	<string name="fix_insert_semicolon">Вставить \';\'</string>
 	<string name="fix_write">Написать %1$s</string>
@@ -1064,6 +1063,8 @@
 	<string name="microphone_samples_rationale">Последние 2048 отсчётов звука, как они есть</string>
 	<string name="playback_notes_rationale">Громкость каждой ноты того, что играет телефон, из любого приложения, от низких к высоким, из библиотеки spectrum</string>
 	<string name="playback_samples_rationale">Последние 2048 отсчётов того, что играет телефон, из любого приложения, как они есть</string>
+	<string name="microphone_channel_rationale">Громкость 512 тонов у микрофона, от низких к высоким, и волна</string>
+	<string name="playback_channel_rationale">То же для того, что воспроизводит телефон, из любого приложения</string>
 	<string name="passes_read_by">Кто читает</string>
 	<string name="passes_itself_last">себя, прошлый кадр</string>
 	<string name="passes_last_chip">%1$s, прошлый кадр</string>
@@ -1618,9 +1619,8 @@
 	<string name="said_reads_zero">Значение %1$s ничем не задаётся, поэтому оно равно 0</string>
 	<string name="said_meant_zero">Значение %1$s ничем не задаётся, поэтому оно равно 0; может быть, нужно %2$s?</string>
 	<string name="said_reads_black">Текстура %1$s ничем не задана, поэтому она чёрная</string>
-	<string name="said_channel_unwired">%1$s не подключён</string>
+	<string name="said_not_connected">%1$s не подключён</string>
 	<string name="said_meant_black">Текстура %1$s ничем не задана, поэтому она чёрная; может быть, нужно %2$s?</string>
-	<string name="said_attach_input">Текстура %1$s ничем не задана, поэтому она чёрная; подключите изображение строкой #pragma se input \"path\"</string>
 	<string name="said_move_input">%1$s не задана и чёрная; перенесите объявление в %2$s: #pragma se input \"path\"</string>
 	<string name="said_add_texture">Текстура %1$s ничем не задана, поэтому она чёрная; добавьте текстуру с именем %1$s</string>
 	<string name="said_missing_semicolon">После «%1$s» не хватает «;»</string>
@@ -1963,8 +1963,8 @@
 	<string name="said_toy_volume">%1$s читал объёмную текстуру ShaderToy%2$s, приложение не может её загрузить. Читается чёрный.</string>
 	<string name="said_toy_keyboard">%1$s читал клавиатуру, которой в приложении нет. Читается чёрный: ни одна клавиша не нажата.</string>
 	<string name="said_toy_webcam">%1$s читал веб-камеру; камеру приложения импорт к нему не подключает. Читается чёрный.</string>
-	<string name="said_toy_mic">%1$s читал микрофон. Микрофон приложения импорт не подключает. Читается чёрный.</string>
-	<string name="said_toy_music">%1$s читал музыку%2$s, которой нет в шейдере. Читается чёрный.</string>
+	<string name="said_toy_mic">%1$s читал микрофон. Читается чёрный, пока вы не подключите свой в этой строке.</string>
+	<string name="said_toy_music">%1$s читал музыку%2$s, которой нет в шейдере. Читается чёрный, пока вы не подключите в этой строке микрофон или то, что воспроизводит телефон.</string>
 	<string name="said_toy_video">%1$s читал видео%2$s, приложение его не воспроизводит. Читается чёрный.</string>
 	<string name="said_toy_buffer">%1$s читал буфер, которого в этом шейдере нет. Читается чёрный.</string>
 	<string name="said_toy_kind">%1$s читал нечто типа \"%2$s\", импорту он неизвестен. Читается чёрный.</string>

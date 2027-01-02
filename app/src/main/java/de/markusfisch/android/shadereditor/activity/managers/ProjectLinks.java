@@ -26,6 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
@@ -56,6 +57,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyTab;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
@@ -123,10 +125,10 @@ final class ProjectLinks implements FileLinks {
 		// See FileLinks.undo.
 		void undo(@NonNull Document.Link link);
 
-		// Open Add to shader for sampler of file, in the folder shown, on the
-		// page Shaders when shaders.
+		// Open Add to shader for sampler of file, in the folder shown, with
+		// these flags of its screen.
 		void attachInput(@NonNull ProjectPath file, @NonNull String sampler,
-				@Nullable String samplerType, boolean shaders);
+				@Nullable String samplerType, @NonNull String... flags);
 	}
 
 	// Shows a pass full size in place of its picture: the engine's, once it
@@ -330,9 +332,16 @@ final class ProjectLinks implements FileLinks {
 				? project.document(file)
 				: null;
 		if (file != null) {
-			host.attachInput(file, sampler, document != null
-					? AttachInput.type(document.text().toString(), sampler)
-					: null, shaders);
+			String text = document != null ? document.text().toString() : "";
+			List<String> flags = new ArrayList<>();
+			if (shaders) {
+				flags.add(AddUniformActivity.SHADERS);
+			}
+			if (ShaderToyTab.isChannel(text, sampler)) {
+				flags.add(AddUniformActivity.HEARS);
+			}
+			host.attachInput(file, sampler, AttachInput.type(text, sampler),
+					flags.toArray(new String[0]));
 		}
 	}
 

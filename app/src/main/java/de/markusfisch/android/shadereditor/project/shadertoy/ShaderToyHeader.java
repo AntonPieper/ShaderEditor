@@ -16,10 +16,6 @@ import de.markusfisch.android.shadereditor.project.SourceText;
  * that the code is not touched and a name of its own never hides one.
  */
 final class ShaderToyHeader {
-	// What a sound card usually plays at; only sound, which the app
-	// does not make, depends on it.
-	private static final String SAMPLE_RATE = "44100.0";
-
 	private static final ProjectPath ANY = ProjectPath.parse("any").value();
 
 	private ShaderToyHeader() {
@@ -41,7 +37,9 @@ final class ShaderToyHeader {
 			}
 		}
 		if (ShaderToyInputs.names(code, "iSampleRate")) {
-			add(variables, filled, "float", "iSampleRate", "", SAMPLE_RATE);
+			uniforms.add("uniform highp int soundRate;");
+			add(variables, filled, "float", "iSampleRate", "",
+					"float(soundRate)");
 		}
 		if (ShaderToyInputs.names(code, "iChannelTime")) {
 			add(variables, filled, "float", "iChannelTime", "[4]",
@@ -109,6 +107,9 @@ final class ShaderToyHeader {
 			if (ShaderToyInputs.names(code, input.name())) {
 				uniforms.add(input.uniform());
 			}
+		}
+		if (ShaderToyInputs.names(code, "iSampleRate")) {
+			uniforms.add("soundRate");
 		}
 		for (String uniform : uniforms) {
 			if (declares(declared, uniform) && !macro(code, uniform)) {

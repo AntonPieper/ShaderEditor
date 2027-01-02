@@ -27,20 +27,14 @@ import de.markusfisch.android.shadereditor.project.Word;
 public final class UniformWarnings {
 	// What textureFix is for a shader of a project file, whose inputs are
 	// attached where they are declared.
-	static final String ADD_INPUT =
-			"attach an image to it with #pragma se input \"path\"";
-	private static final String PROVIDES = "Nothing provides ";
-	private static final String BLACK = ", so it reads black";
+	static final String ADD_INPUT = "#pragma se input";
 	private static final List<String> PRECISIONS =
 			List.of("highp", "mediump", "lowp");
 	// The declaration of a whole number that no macro is in.
 	private static final Pattern PLAIN = Pattern.compile("uniform\\s+" +
 			"((lowp|mediump|highp)\\s+)?(int|ivec2)\\b");
-	// Shadertoy's channels, which its shaders declare and nothing here
-	// fills until somebody says what they read.
-	private static final Pattern CHANNEL = Pattern.compile("iChannel[0-3]");
-	private static final Pattern UNWIRED = Pattern.compile(
-			"(" + CHANNEL + ") is not connected");
+	private static final Pattern UNATTACHED = Pattern.compile(
+			"([A-Za-z_]\\w*) is not connected");
 
 	// An active uniform by the name it is declared with; builtin is the
 	// table entry its type does not fit, or null when nothing provides it.
@@ -68,12 +62,8 @@ public final class UniformWarnings {
 			int line = declarationLine(code, finding.name());
 			Said said = said(finding, table,
 					!textureFix.equals(ADD_INPUT));
-			if (said.kind() == Said.Kind.ATTACH_INPUT) {
+			if (said.kind() == Said.Kind.NOT_CONNECTED) {
 				said = inputFix(said, line, sourceMap);
-			}
-			if (said.kind() == Said.Kind.ATTACH_INPUT &&
-					channel(finding.name())) {
-				said = Said.of(Said.Kind.CHANNEL_UNWIRED, finding.name());
 			}
 			warnings.add(locate(said, line, sourceMap));
 		}
@@ -346,30 +336,15 @@ public final class UniformWarnings {
 		return Said.of(target != GLES20.GL_TEXTURE_2D &&
 				target != GLES20.GL_TEXTURE_CUBE_MAP
 				? Said.Kind.READS_BLACK
-				: named ? Said.Kind.ADD_TEXTURE : Said.Kind.ATTACH_INPUT, name);
+				: named ? Said.Kind.ADD_TEXTURE : Said.Kind.NOT_CONNECTED, name);
 	}
 
-	/** Whether name is one of Shadertoy's four channels. */
-	public static boolean channel(@NonNull String name) {
-		return CHANNEL.matcher(name).matches();
-	}
-
-	// The sampler a message of a project file says reads black with
-	// the fix of ADD_INPUT, or null: the list of errors offers Add to shader
-	// for such a message, and shows withoutFix.
+	// The sampler a message of a project file says an input can be attached
+	// to, or null: its row offers what it can read.
 	@Nullable
 	public static String unattached(@NonNull String message) {
-		Matcher unwired = UNWIRED.matcher(message);
-		if (unwired.matches()) {
-			return unwired.group(1);
-		}
-		String tail = BLACK + "; " + ADD_INPUT;
-		if (!message.startsWith(PROVIDES) || !message.endsWith(tail)) {
-			return null;
-		}
-		String name = message.substring(PROVIDES.length(),
-				message.length() - tail.length());
-		return name.matches("[A-Za-z_]\\w*") ? name : null;
+		Matcher unattached = UNATTACHED.matcher(message);
+		return unattached.matches() ? unattached.group(1) : null;
 	}
 
 	@Nullable

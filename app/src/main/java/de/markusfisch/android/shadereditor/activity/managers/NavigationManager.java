@@ -50,28 +50,19 @@ public class NavigationManager {
 	/**
 	 * As above; sampler is a sampler of file that has no input, of the
 	 * type samplerType. copies is whether the folder takes a copy of a
-	 * texture of the app.
+	 * texture of the app. flags are the extras of the page that are true.
 	 */
 	public void goToAddUniform(@NonNull ActivityResultLauncher<Intent> launcher,
 			@Nullable String key, @Nullable ProjectPath file,
 			@Nullable String sampler, @Nullable String samplerType,
-			boolean copies) {
-		goToAddUniform(launcher, key, file, sampler, samplerType, copies,
-				null);
-	}
-
-	/** As above; page is the extra that says where to open, or null. */
-	public void goToAddUniform(@NonNull ActivityResultLauncher<Intent> launcher,
-			@Nullable String key, @Nullable ProjectPath file,
-			@Nullable String sampler, @Nullable String samplerType,
-			boolean copies, @Nullable String page) {
+			boolean copies, @NonNull String... flags) {
 		Intent intent = new Intent(activity, AddUniformActivity.class);
 		if (key != null && file != null) {
 			intent.putExtra(AddUniformActivity.PROJECT, key);
 			intent.putExtra(AddUniformActivity.FILE, file.toString());
 			intent.putExtra(AddUniformActivity.COPIES, copies);
-			if (page != null) {
-				intent.putExtra(page, true);
+			for (String flag : flags) {
+				intent.putExtra(flag, true);
 			}
 			if (sampler != null) {
 				intent.putExtra(AddUniformActivity.INPUT_FOR, sampler);
