@@ -717,8 +717,10 @@ public final class HostCompletion {
 		String key = line.substring(at.start, equals);
 		List<String> values = switch (key) {
 			case "frame" -> names(HostDirective.Frame.values());
+			// A control's min is a number.
 			case "filter", "min", "mag", "present" ->
-					names(HostDirective.Filter.values());
+					tokens.command.equals("control")
+							? null : names(HostDirective.Filter.values());
 			case "orientation" -> names(HostDirective.Orientation.values());
 			case "mipmap" -> names(HostDirective.Mipmap.values());
 			case "wrap" -> names(HostDirective.Wrap.values());

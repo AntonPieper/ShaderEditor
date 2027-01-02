@@ -166,6 +166,15 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void aControlsBoundsAreNumbersAndNoFilter() {
+		assertEquals(List.of(), words("#pragma se control min=|"));
+		assertEquals(List.of(), words("#pragma se control min=n|"));
+		assertEquals(List.of(), words("#pragma se control max=|"));
+		assertEquals(List.of("nearest", "linear"),
+				words("#pragma se input \"noise.png\" min=|"));
+	}
+
+	@Test
 	public void choosingAFileClosesTheQuote() {
 		assertEquals("#pragma se input \"Blur.frag\"|",
 				choose("#pragma se input \"b|", "Blur.frag"));
