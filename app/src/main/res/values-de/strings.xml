@@ -1241,6 +1241,12 @@
 	<string name="share_unticked_message">Nicht angehakt, aber ein angehakter Shader liest es:\n\n%s</string>
 	<string name="share_anyway">Trotzdem teilen</string>
 	<string name="share_more_files">Weitere Dateien mitgeben</string>
+	<string name="share_keep">Auf dem Handy speichern</string>
+	<string name="keep_in_gallery">In der Galerie gespeichert</string>
+	<string name="keep_saved">Gespeichert</string>
+	<string name="keep_view">Ansehen</string>
+	<string name="keep_failed">Nicht gespeichert. Ist genug Speicherplatz frei?</string>
+	<string name="keep_gone">Die Datei ist nicht mehr da. Teile sie noch einmal.</string>
 	<string name="share_as_code">Code</string>
 	<string name="share_as_zip">ZIP-Datei</string>
 	<string name="share_as_picture">Bild</string>

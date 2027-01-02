@@ -1248,6 +1248,12 @@
 	<string name="share_unticked_message">Not ticked, but a ticked shader reads it:\n\n%s</string>
 	<string name="share_anyway">Share anyway</string>
 	<string name="share_more_files">Include more files</string>
+	<string name="share_keep">Save on the phone</string>
+	<string name="keep_in_gallery">Saved to the gallery</string>
+	<string name="keep_saved">Saved</string>
+	<string name="keep_view">View</string>
+	<string name="keep_failed">Not saved. Is there enough free space?</string>
+	<string name="keep_gone">The file is no longer there. Share it again.</string>
 	<string name="share_as_code">Code</string>
 	<string name="share_as_zip">ZIP file</string>
 	<string name="share_as_picture">Picture</string>
