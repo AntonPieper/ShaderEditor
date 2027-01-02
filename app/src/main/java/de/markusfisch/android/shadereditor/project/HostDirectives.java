@@ -128,6 +128,10 @@ public record HostDirectives(
 	private record Declaration(String type, String name) {
 	}
 
+	private record Pictured(HostDirective.ControlLine said,
+			SourceLocation at) {
+	}
+
 	private static final class Parser {
 		private final List<SourceAssembly.Line> source;
 		private final Builtins builtins;
@@ -135,6 +139,9 @@ public record HostDirectives(
 		private final List<Input> inputs = new ArrayList<>();
 		private final Map<Control.Key, Control> controls =
 				new LinkedHashMap<>();
+		// The lines of inputs that a control stands over, each with what it
+		// says and where.
+		private final Map<Integer, Pictured> pictured = new HashMap<>();
 		private final List<Reference> references = new ArrayList<>();
 		private final List<ProjectDiagnostic> diagnostics = new ArrayList<>();
 		private int found;
@@ -447,27 +454,51 @@ public record HostDirectives(
 				error(at, Said.Kind.CONTROL_NEEDS);
 			}
 			int next = found;
+			if (next > 0 && source.get(next - 1).directive() != null) {
+				pictured.put(next, new Pictured(pragma, at));
+				return true;
+			}
 			Control control = null;
 			if (next > 0 && text != null) {
 				SourceAssembly.Line declaration = source.get(next - 1);
 				control = ControlDeclaration.read(pragma, at,
 						declaration.code(), declaration.at(), diagnostics);
 			}
-			Control seen = control != null ? controls.get(control.key()) : null;
+			return control != null && add(control, source.get(next - 1).at());
+		}
+
+		private boolean add(Control control, SourceLocation at) {
+			Control seen = controls.get(control.key());
 			if (seen != null && seen.line() != control.line()) {
-				error(source.get(next - 1).at(), Said.Kind.CONTROL_AGAIN,
-							control.constant(), seen.line());
+				error(at, Said.Kind.CONTROL_AGAIN, control.constant(),
+						seen.line());
 				return false;
-			} else if (control != null && seen == null) {
+			} else if (seen == null) {
 				controls.put(control.key(), control);
 			}
-			return control != null;
+			return true;
+		}
+
+		// The control over the input at line, if one is: its picture, in
+		// place of which somebody else's can stand.
+		private boolean picture(Input input, int line, SourceLocation at) {
+			Pictured over = pictured.get(line);
+			if (over == null) {
+				return true;
+			}
+			Control control = ControlDeclaration.picture(over.said(), over.at(),
+					input, source.get(line - 1).raw(), diagnostics);
+			return control != null && add(control, at);
 		}
 
 		// The list or the newest reading that the uniform under the line asks
 		// for.
 		private boolean ask(HostDirective.Ask ask, int line,
 				SourceLocation at) {
+			if (pictured.containsKey(line)) {
+				error(pictured.get(line).at(), Said.Kind.CONTROL_PICTURE);
+				return false;
+			}
 			String text = attach(line, at, "input",
 					Said.of(Said.Kind.WRITE_AS_VEC4), false);
 			if (text == null) {
@@ -569,19 +600,21 @@ public record HostDirectives(
 					return true;
 				}
 			}
-			inputs.add(new Input(parsed.file(), parsed.line(), name, texture,
+			Input input = new Input(parsed.file(), parsed.line(), name, texture,
 					source, word, source == null && word == null &&
 					sampler == TextureKind.FLAT ? HostDirective.Frame.PREVIOUS
 					: parsed.frame(), parsed.min(), parsed.mag(),
 					parsed.mipmap(), parsed.wrapS(), parsed.wrapT(),
-					parsed.output(), parsed.as()));
-			return true;
+					parsed.output(), parsed.as());
+			inputs.add(input);
+			return picture(input, line, at);
 		}
 
 		// The code that follows the pragma of command, where only comments
 		// and blank lines may stand between: up to the ';' of an input's
 		// declaration, or the first line of code when single. Null after
-		// an error; "" when nothing follows. found is where it starts.
+		// an error; "" when nothing follows. found is where it starts, for
+		// a control also the line of an input.
 		private String attach(int line, SourceLocation at, String command,
 				Said shape, boolean single) {
 			StringBuilder text = new StringBuilder();
@@ -598,9 +631,14 @@ public record HostDirectives(
 				}
 				PreprocessorScan.Directive directive = next.directive();
 				if (directive != null) {
-					boolean same = directive.kind() ==
-							PreprocessorScan.Kind.PRAGMA &&
-							directive.argument().matches("se\\s+" + command +
+					boolean pragma = directive.kind() ==
+							PreprocessorScan.Kind.PRAGMA;
+					if (single && pragma && directive.argument().matches(
+							"se\\s+input\\b.*")) {
+						found = l;
+						return "";
+					}
+					boolean same = pragma && directive.argument().matches("se\\s+" + command +
 									"\\b.*");
 					if (same) {
 						error(at, Said.Kind.ONLY_ONE_ANNOTATION, command);

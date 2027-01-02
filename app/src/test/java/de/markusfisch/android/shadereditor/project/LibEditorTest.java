@@ -155,7 +155,7 @@ public class LibEditorTest {
 			HostCompletion.Listing listing) {
 		return HostCompletion.offer(marked.replace("|", ""),
 				marked.indexOf('|'), file, listing,
-				EnumSet.of(HostDirective.Format.RGBA8), FRAGMENT).words();
+				EnumSet.of(HostDirective.Format.RGBA8), FRAGMENT, false).words();
 	}
 
 	private static String choose(String marked, String word,
@@ -163,7 +163,7 @@ public class LibEditorTest {
 		String line = marked.replace("|", "");
 		Choice choice = HostCompletion.offer(line, marked.indexOf('|'), file,
 				listing(FOLDERS, null),
-				EnumSet.of(HostDirective.Format.RGBA8), FRAGMENT).choice(word);
+				EnumSet.of(HostDirective.Format.RGBA8), FRAGMENT, false).choice(word);
 		String chosen = apply(line, choice);
 		return chosen.substring(0, choice.caret()) + "|" +
 				chosen.substring(choice.caret());

@@ -768,6 +768,10 @@ public final class SaidWords {
 			case TIME_MIN -> R.string.said_time_min;
 			case TIME_ONE -> R.string.said_time_one;
 			case VEC3_COLOUR -> R.string.said_vec3_colour;
+			case CONTROL_PICTURE -> R.string.said_control_picture;
+			case CONTROL_PICTURE_PASS -> R.string.said_control_picture_pass;
+			case CONTROL_PICTURE_OPTIONS ->
+					R.string.said_control_picture_options;
 			case CHOICES_INT -> R.string.said_choices_int;
 			case CHOICES_OR_RANGE -> R.string.said_choices_or_range;
 			case NO_CHOICE -> R.string.said_no_choice;

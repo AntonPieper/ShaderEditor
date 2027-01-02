@@ -1257,6 +1257,12 @@ public record Said(Kind kind, List<Object> values) {
 		TIME_ONE("The range of time must include 1, the speed it has now"),
 		VEC3_COLOUR("A vec3 control is a colour, its parts are 0 to 1: it " +
 				"takes no min=, max= or choices="),
+		CONTROL_PICTURE("#pragma se control over an input needs one that " +
+				"reads a picture or a pass as sampler2D from a file"),
+		CONTROL_PICTURE_PASS("A photo can take the place of this input, so " +
+				"its line takes no frame=, output= or as="),
+		CONTROL_PICTURE_OPTIONS("#pragma se control over an input takes " +
+				"only a name, no min=, max= or choices="),
 		CHOICES_INT("choices= applies to an int, a float takes min= and max="),
 		CHOICES_OR_RANGE("Write either choices= or min= and max="),
 		NO_CHOICE("The value %1$s is no choice, they are counted from " +

@@ -6,25 +6,27 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * One thing a shader's author lets others turn: a constant, or the speed
- * of {@code time}, marked by a {@code #pragma se control} line (SPEC 3.3).
+ * One thing a shader's author lets others turn: a constant, the speed of
+ * {@code time}, or the picture an input reads, marked by a {@code #pragma se control} line (SPEC 3.3).
  * The text keeps the author's value; what somebody chose is handed to the
  * build beside it.
  *
  * @param file      the file that declares it; with constant its identity,
  *                  so one include read by two passes is one control
  * @param pragma    line of the {@code #pragma}, from 1
- * @param line      of the declaration, from 1
- * @param constant  its name, or {@code time}
+ * @param line      of the declaration, from 1; of a picture, of its input
+ * @param constant  its name, {@code time}, or the sampler of a picture
  * @param name      the one written, or made from the constant ({@code
  *                  GLOW_SIZE} is "Glow size"); "Speed" for time
  * @param min       the range of a number or a speed; 0 to the last choice
  *                  for a choice, 0 to 1 for a colour
  * @param choices   the words of a choice, else empty
- * @param author    the value in the text: one number, three for a colour
+ * @param author    the value in the text: one number, three for a colour,
+ *                  none for a picture
  * @param statement where the declaration stands in its line, null for
- *                  time; the line holds nothing else
- * @param value     where its value stands in it, null for time
+ *                  time and a picture; else the line holds nothing else
+ * @param value     where its value stands in it, the path in its quotes for
+ *                  a picture, null for time
  */
 public record Control(
 		ProjectPath file,
@@ -39,7 +41,7 @@ public record Control(
 		List<Double> author,
 		Span statement,
 		Span value) {
-	public enum Kind {FLOAT, INT, CHOICE, COLOUR, SPEED}
+	public enum Kind {FLOAT, INT, CHOICE, COLOUR, SPEED, PICTURE}
 
 	/** Characters of the line from start up to, not with, end. */
 	public record Span(int start, int end) {

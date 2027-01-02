@@ -85,6 +85,7 @@ final class Describing {
 	// A declaration that "#pragma se control" makes adjustable.
 	private static final Pattern CONTROL = Pattern.compile(
 			"(?m)^[ \\t]*#[ \\t]*pragma[ \\t]+se[ \\t]+control\\b.*\\n" +
+					"(?:\\s*#[ \\t]*pragma[ \\t]+se[ \\t]+input\\b.*\\n)?" +
 					"\\s*(?:\\w+[ \\t]+)+(\\w+)\\s*[=;\\[]");
 
 	private static final ExecutorService READING =

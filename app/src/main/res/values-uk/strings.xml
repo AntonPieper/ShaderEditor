@@ -2323,6 +2323,9 @@
 	<string name="said_time_min">min=%1$s у time має бути щонайменше 0</string>
 	<string name="said_time_one">Діапазон time має містити 1, поточну швидкість</string>
 	<string name="said_vec3_colour">control типу vec3 це колір з компонентами від 0 до 1: min=, max= і choices= не потрібні</string>
+	<string name="said_control_picture">#pragma se control над input вимагає, щоб той читав зображення або прохід із файлу як sampler2D</string>
+	<string name="said_control_picture_pass">Місце цього input може зайняти фото, тому в його рядку не буває frame=, output= і as=</string>
+	<string name="said_control_picture_options">#pragma se control над input приймає лише назву, без min=, max= і choices=</string>
 	<string name="said_choices_int">choices= для int, float приймає min= і max=</string>
 	<string name="said_choices_or_range">Напишіть або choices=, або min= і max=</string>
 	<string name="said_no_choice">Значення %1$s не є варіантом, вони нумеруються від 0 до %2$s</string>

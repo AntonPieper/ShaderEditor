@@ -2175,6 +2175,9 @@
 	<string name="said_time_min">time 的 min=%1$s 必须不小于 0</string>
 	<string name="said_time_one">time 的范围必须包含 1，即当前速度</string>
 	<string name="said_vec3_colour">vec3 control 是颜色，各分量为 0 到 1：不接受 min=、max= 或 choices=</string>
+	<string name="said_control_picture">input 上方的 #pragma se control 要求该 input 以 sampler2D 从文件读取图片或通道</string>
+	<string name="said_control_picture_pass">照片可以取代这个 input，因此该行不接受 frame=、output= 或 as=</string>
+	<string name="said_control_picture_options">input 上方的 #pragma se control 只接受名称，不接受 min=、max= 或 choices=</string>
 	<string name="said_choices_int">choices= 用于 int，float 用 min= 和 max=</string>
 	<string name="said_choices_or_range">请写 choices= 或 min= 和 max= 之一</string>
 	<string name="said_no_choice">值 %1$s 不是选项，选项编号为 0 到 %2$s</string>

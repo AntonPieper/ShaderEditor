@@ -80,6 +80,37 @@ final class ControlDeclaration {
 		return null;
 	}
 
+	/**
+	 * Return the control over input, whose line is code, or null after
+	 * adding the error at the pragma: a photo has to fit in the place of the
+	 * file it reads, with what else the line says.
+	 */
+	static Control picture(HostDirective.ControlLine pragma,
+			SourceLocation at, HostDirective.Input input, String code,
+			List<ProjectDiagnostic> diagnostics) {
+		Said.Kind wrong = pragma.min() != null || pragma.max() != null ||
+				pragma.choices() != null
+				? Said.Kind.CONTROL_PICTURE_OPTIONS
+				: input.source() == null || input.readsText() ||
+				input.texture() != HostDirective.TextureKind.FLAT
+				? Said.Kind.CONTROL_PICTURE
+				: input.frame() != null || input.output() != null ||
+				input.as() != null
+				? Said.Kind.CONTROL_PICTURE_PASS : null;
+		if (wrong != null) {
+			diagnostics.add(new ProjectDiagnostic(
+					ProjectDiagnostic.Severity.ERROR, Said.of(wrong),
+					at.file(), at.line()));
+			return null;
+		}
+		int quote = code.indexOf('"');
+		return new Control(input.file(), at.line(), input.line(),
+				input.uniform(), pragma.name() != null ? pragma.name()
+				: Control.nameOf(input.uniform()), Control.Kind.PICTURE, 0, 0,
+				List.of(), List.of(), null, new Control.Span(quote,
+				code.indexOf('"', quote + 1) + 1));
+	}
+
 	private static final class Reader {
 		private final HostDirective.ControlLine pragma;
 		private final SourceLocation at;
