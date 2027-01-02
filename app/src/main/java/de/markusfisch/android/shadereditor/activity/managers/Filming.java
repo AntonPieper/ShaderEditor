@@ -176,7 +176,10 @@ public final class Filming {
 	// Seconds of the film, which may be slower than the clock on the wall.
 	private void count() {
 		long millis = picture.filmMillis();
-		if (millis >= Film.LONGEST / 1000000) {
+		if (millis < 0) {
+			// It ended by itself and is being written.
+			return;
+		} else if (millis >= Film.LONGEST / 1000000) {
 			end();
 			return;
 		}

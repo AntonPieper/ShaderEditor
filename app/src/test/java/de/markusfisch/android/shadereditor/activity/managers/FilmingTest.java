@@ -376,6 +376,14 @@ public class FilmingTest {
 		millis = 1000;
 		ShadowLooper.idleMainLooper(600, TimeUnit.MILLISECONDS);
 		assertSeconds("1");
+		// It ended by itself and is written: the number stands till then.
+		millis = -1;
+		ShadowLooper.idleMainLooper(3, TimeUnit.SECONDS);
+		assertSeconds("1");
+		films.get(0).onEnded(new File("a"), null);
+		filming.start("b");
+		millis = 0;
+		films.get(1).onBegun();
 		// Of a picture that rests no frame would say that it is over.
 		millis = Film.LONGEST / 1000000;
 		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);

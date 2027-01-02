@@ -417,10 +417,10 @@ public class ShaderView extends GLSurfaceView {
 		return engine.withheldSound();
 	}
 
-	/** How long the film being made is, once it has begun; else 0. */
+	/** How long the film being made is, once it has begun; -1 without one. */
 	public long filmMillis() {
 		return film != null
-				? film.lengthAt(engine.pictureTime()) / 1000000 : 0;
+				? film.lengthAt(engine.pictureTime()) / 1000000 : -1;
 	}
 
 	/** See ShaderEngine.isFilmSlow(). */
