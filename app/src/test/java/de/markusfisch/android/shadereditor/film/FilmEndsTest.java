@@ -122,6 +122,51 @@ public class FilmEndsTest {
 		assertEnds(Film.Problem.SHORT);
 	}
 
+	// It takes nothing and reports nothing. The thread that draws must come
+	// free, as the main thread waits for it when the app is left.
+	private CountDownLatch holdFrames() {
+		FilmSurface surface = ReflectionHelpers.getField(film, "surface");
+		surface.patienceMillis = 1;
+		Handler frames = ReflectionHelpers.getField(surface, "handler");
+		var encoder = new CountDownLatch(1);
+		frames.post(() -> {
+			try {
+				encoder.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		return encoder;
+	}
+
+	@Test(timeout = 60000)
+	public void anEncoderThatSaysNothingIsGivenUpOnce() throws Exception {
+		open(0);
+		assertTrue(film.begin());
+		var encoder = holdFrames();
+		for (int i = 0; i < 20; ++i) {
+			film.frame(i * FRAME, 0);
+			assertEquals("" + i, i >= 3, ReflectionHelpers.getField(film,
+					"ending"));
+		}
+		film.end(20 * FRAME);
+		assertEnds(Film.Problem.FAILED);
+		encoder.countDown();
+	}
+
+	// The last picture is given to it twice.
+	@Test(timeout = 60000)
+	public void norDoesItHoldTheEnd() throws Exception {
+		open(0);
+		assertTrue(film.begin());
+		var encoder = holdFrames();
+		film.frame(0, 0);
+		film.frame(FRAME, 0);
+		film.end(3000000000L);
+		assertEnds(Film.Problem.FAILED);
+		encoder.countDown();
+	}
+
 	// The context of the screen went.
 	@Test
 	public void oneThatIsLostEndsOnce() throws Exception {

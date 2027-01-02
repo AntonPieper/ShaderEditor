@@ -21,7 +21,7 @@ public class FilmTimesTest {
 		for (int i = 0; i < fps * seconds; ++i) {
 			long at = i * SECOND / fps + (i == 0 || jitter == 0 ? 0
 					: random.nextLong() % jitter);
-			if (times.frame(NOW + at, true) != FilmTimes.SKIPPED) {
+			if (times.frame(NOW + at) != FilmTimes.SKIPPED) {
 				++taken;
 			}
 		}
@@ -32,7 +32,7 @@ public class FilmTimesTest {
 	public void aSlowShaderKeepsItsSpeed() {
 		for (int i = 0; i < 48; ++i) {
 			long at = i * SECOND / 24;
-			assertEquals(at, times.frame(NOW + at, true));
+			assertEquals(at, times.frame(NOW + at));
 		}
 	}
 
@@ -52,35 +52,26 @@ public class FilmTimesTest {
 	}
 
 	@Test
-	public void whatTheEncoderDoesNotTakeIsLeftOutAndMovesNothing() {
-		assertEquals(0, times.frame(NOW, true));
-		assertEquals(FilmTimes.SKIPPED,
-				times.frame(NOW + SECOND / 60, false));
-		assertEquals(2 * SECOND / 60,
-				times.frame(NOW + 2 * SECOND / 60, true));
-	}
-
-	@Test
-	public void itBeginsWithTheFirstFrameThatIsTaken() {
-		times.frame(NOW, false);
+	public void itBeginsWithItsFirstFrame() {
 		assertFalse(times.hasBegun());
-		assertEquals(0, times.frame(NOW + SECOND, true));
+		assertEquals(0, times.frame(NOW));
 		assertTrue(times.hasBegun());
+		assertEquals(NOW, times.start());
 	}
 
 	@Test
 	public void itIsOverAfterItsLongestTime() {
-		times.frame(NOW, true);
+		times.frame(NOW);
 		assertFalse(times.isOver(NOW + FilmTimes.LONGEST));
 		assertTrue(times.isOver(NOW + FilmTimes.LONGEST + 1));
 		assertEquals(FilmTimes.SKIPPED,
-				times.frame(NOW + FilmTimes.LONGEST + 1, true));
+				times.frame(NOW + FilmTimes.LONGEST + 1));
 	}
 
 	@Test
 	public void onlyAPictureThatRestsHasALastFrame() {
 		assertFalse(times.wantsLast(NOW));
-		times.frame(NOW, true);
+		times.frame(NOW);
 		assertFalse(times.wantsLast(NOW + SECOND / 60));
 		assertTrue(times.wantsLast(NOW + 5 * SECOND));
 		assertEquals(5 * SECOND, times.end(NOW + 5 * SECOND));
@@ -89,7 +80,7 @@ public class FilmTimesTest {
 
 	@Test
 	public void theLastFrameIsWithinTheLongestTime() {
-		times.frame(NOW, true);
+		times.frame(NOW);
 		assertEquals(FilmTimes.LONGEST, times.end(NOW + 31 * SECOND));
 	}
 }

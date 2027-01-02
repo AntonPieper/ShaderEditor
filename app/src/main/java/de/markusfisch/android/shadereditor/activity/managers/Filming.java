@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
@@ -45,6 +44,7 @@ public final class Filming {
 
 	// For a sentence or two.
 	private static final int HINT_MILLIS = 6000;
+	private static final int LEAST_MILLIS = 100;
 
 	private final AppCompatActivity activity;
 	private final ShaderView picture;
@@ -61,7 +61,6 @@ public final class Filming {
 	// Of the film that is being made; one that ended may take a while still.
 	@Nullable
 	private Film.Listener current;
-	private long begun;
 
 	Filming(@NonNull AppCompatActivity activity, @NonNull ShaderView picture) {
 		this.activity = activity;
@@ -108,11 +107,10 @@ public final class Filming {
 			@Override
 			public void onBegun() {
 				if (current == this) {
-					begun = SystemClock.elapsedRealtime();
 					place();
 					dot.setVisibility(View.VISIBLE);
-					count();
 					showHint();
+					count();
 				}
 			}
 
@@ -161,10 +159,14 @@ public final class Filming {
 			}));
 		}
 		if (!says.isEmpty()) {
-			hint.setText(TextUtils.join("\n", says));
-			hint.setVisibility(View.VISIBLE);
-			hint.postDelayed(hideHint, HINT_MILLIS);
+			showHint(TextUtils.join("\n", says));
 		}
+	}
+
+	private void showHint(@NonNull String says) {
+		hint.setText(says);
+		hint.setVisibility(View.VISIBLE);
+		hint.postDelayed(hideHint, HINT_MILLIS);
 	}
 
 	private void hideHint() {
@@ -172,13 +174,29 @@ public final class Filming {
 		hint.setVisibility(View.GONE);
 	}
 
+	// Seconds of the film, which may be slower than the clock on the wall.
 	private void count() {
-		long millis = SystemClock.elapsedRealtime() - begun;
+		long millis = picture.filmMillis();
+		if (millis < 0) {
+			// It ended by itself and is being written.
+			return;
+		} else if (millis >= Film.LONGEST / 1000000) {
+			end();
+			return;
+		}
 		int seconds = (int) (millis / 1000);
 		dot.setText(String.valueOf(seconds));
 		dot.setContentDescription(activity.getResources().getQuantityString(
 				R.plurals.film_seconds, seconds, seconds));
-		dot.postDelayed(count, 1000 - millis % 1000);
+		// The film's time stands between two pictures, a moment short of a
+		// second too.
+		dot.postDelayed(count, Math.max(LEAST_MILLIS, 1000 - millis % 1000));
+		// After what stands there already.
+		if (hint.getVisibility() != View.VISIBLE && picture.isFilmSlow() &&
+				!ShaderEditorApp.preferences.isFilmSlowKnown()) {
+			ShaderEditorApp.preferences.setFilmSlowKnown();
+			showHint(activity.getString(R.string.film_slow));
+		}
 	}
 
 	private void tell(@NonNull Ended ended) {

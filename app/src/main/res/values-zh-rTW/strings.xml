@@ -1436,6 +1436,7 @@
 	</plurals>
 	<string name="film_failed">無法錄製影片。請再試一次。</string>
 	<string name="film_hint">輕觸紅點即可結束，最長 30 秒</string>
+	<string name="film_slow">這裡執行較慢，影片中速度正常</string>
 	<string name="film_no_space">儲存空間不足，無法錄製影片</string>
 	<string name="film_silent">這部影片沒有聲音：其中可能會聽到麥克風的聲音</string>
 	<string name="film_silent_playback">這部影片沒有聲音：其中可能會聽到其他應用程式播放的聲音</string>

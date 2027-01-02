@@ -234,6 +234,136 @@ public class SoundPlayerTest {
 		assertEquals(5 * BLOCK + 17, player.place());
 	}
 
+	// A film's time stood for three blocks: what is heard stops for them,
+	// what the film gets goes on without a gap, and its places with it.
+	@Test
+	public void whatIsHeardWaitsForAFilmAndTheFilmHasItAll() {
+		var tapped = Collections.synchronizedList(new ArrayList<short[]>());
+		var places = Collections.synchronizedList(new ArrayList<Long>());
+		player.setTap((place, pairs) -> {
+			places.add(place);
+			tapped.add(pairs.clone());
+		});
+		start();
+		play(6);
+		make(2);
+		int before = speaker.written.size();
+		assertEquals(before, tapped.size());
+		player.hold(3.0 * BLOCK / RATE, false);
+		for (int i = 0; i < 3; ++i) {
+			speaker.step();
+		}
+		assertEquals(before + 3, speaker.written.size());
+		assertEquals(before, tapped.size());
+		for (int i = 0; i < 5; ++i) {
+			speaker.step();
+			make();
+		}
+		speaker.assertNoClick();
+		assertEquals(0, speaker.written.get(before + 1)[BLOCK]);
+		for (int i = 0; i < tapped.size(); ++i) {
+			assertEquals(i * BLOCK, (long) places.get(i));
+		}
+		// As if nothing had been held.
+		var guard = new SoundGuard(RATE);
+		for (int b = 0; b < tapped.size() - 1; ++b) {
+			var expected = sine(b * BLOCK);
+			guard.run(expected);
+			for (int i = 0; b > 1 && i < expected.length; ++i) {
+				assertEquals(expected[i], tapped.get(b + 1)[i] / 32767f,
+						1e-4f);
+			}
+		}
+		// The film is three blocks behind at once, and stays as far: what
+		// the loudspeaker holds comes before that silence.
+		speaker.played = (before - 1) * BLOCK;
+		player.heard(0);
+		assertEquals(speaker.played - 3 * BLOCK, player.place());
+		speaker.played = (before + 1) * BLOCK + 9;
+		long heard = player.heard(0);
+		assertEquals((before - 1) * BLOCK, heard);
+		assertEquals(speaker.played - 3 * BLOCK, player.place());
+		speaker.played = (before + 4) * BLOCK + 9;
+		assertEquals(before * BLOCK + 9, player.heard(0));
+		assertEquals(speaker.played - 3 * BLOCK, player.place());
+	}
+
+	private void makeAlways() {
+		var maker = new Thread(() -> {
+			while (make() >= 0) {
+				Thread.yield();
+			}
+		});
+		maker.setDaemon(true);
+		maker.start();
+	}
+
+	// A phone at 25 a second, for 20 s.
+	@Test(timeout = 60000)
+	public void manyShortStallsAddUp() {
+		var tapped = new AtomicInteger();
+		player.setTap((place, pairs) -> tapped.incrementAndGet());
+		start();
+		play(6);
+		makeAlways();
+		double lag = .04 - 1 / 30.;
+		for (int i = 0; i < 500; ++i) {
+			player.hold(lag, false);
+			for (int b = 0; b < 8; ++b) {
+				speaker.step();
+			}
+			speaker.played = (speaker.written.size() - 2) * BLOCK;
+			player.heard(0);
+			assertEquals(speaker.played - (i + 1) * lag * RATE,
+					player.place(), 1.01);
+		}
+		assertEquals(500 * lag * RATE / BLOCK,
+				speaker.written.size() - tapped.get(), 1.01);
+		speaker.assertNoClick();
+		player.end();
+	}
+
+	// A new shader after a build of 2 s: its sound begins with it.
+	@Test(timeout = 60000)
+	public void aNewSoundDoesNotWaitForTheStallOfTheOld() {
+		start();
+		play(6);
+		make(2);
+		player.hold(2, false);
+		player.restart();
+		int before = speaker.written.size();
+		makeAlways();
+		for (int i = 0; i < 30; ++i) {
+			speaker.step();
+		}
+		boolean heard = false;
+		for (int i = before + 1; i < speaker.written.size(); ++i) {
+			heard |= !Arrays.equals(new short[2 * BLOCK],
+					speaker.written.get(i));
+		}
+		assertTrue("silent for 30 blocks", heard);
+		player.end();
+	}
+
+	@Test
+	public void whereItWaitsAllTheTimeTheFilmAloneHasIt() {
+		var tapped = Collections.synchronizedList(new ArrayList<short[]>());
+		player.setTap((place, pairs) -> tapped.add(pairs.clone()));
+		start();
+		play(6);
+		player.hold(0, true);
+		play(6);
+		var silence = new short[2 * BLOCK];
+		assertArrayEquals(silence, speaker.written.get(
+				speaker.written.size() - 1));
+		assertFalse(Arrays.equals(silence, tapped.get(tapped.size() - 1)));
+		player.hold(0, false);
+		play(6);
+		speaker.assertNoClick();
+		assertArrayEquals(tapped.get(tapped.size() - 1),
+				speaker.written.get(speaker.written.size() - 1));
+	}
+
 	// The loudspeaker plays the room, a tap gets silence for it, also for
 	// the fade where nothing follows it.
 	@Test

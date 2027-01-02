@@ -53,7 +53,7 @@ final class FilmSound {
 
 	// A frame nanos into the film was drawn when the pair at place was heard.
 	void frame(long nanos, long place) {
-		boolean stands = place == heard;
+		boolean stands = place <= heard;
 		heard = place;
 		if (place >= given) {
 			// All of it was heard: what comes is heard later than this.

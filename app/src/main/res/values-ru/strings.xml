@@ -1581,6 +1581,7 @@
 	</plurals>
 	<string name="film_failed">Не удалось снять видео. Попробуйте ещё раз.</string>
 	<string name="film_hint">Чтобы закончить, коснитесь красной точки; не более 30 секунд</string>
+	<string name="film_slow">Здесь всё идёт медленнее, в видео — с обычной скоростью</string>
 	<string name="film_no_space">В памяти слишком мало места для видео</string>
 	<string name="film_silent">Видео без звука: в нём мог бы быть слышен микрофон</string>
 	<string name="film_silent_playback">Видео без звука: в нём могло бы быть слышно то, что играют другие приложения</string>

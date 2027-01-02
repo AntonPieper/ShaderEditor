@@ -3,8 +3,8 @@ package de.markusfisch.android.shadereditor.film;
 import de.markusfisch.android.shadereditor.opengl.Pace;
 
 // GL thread. Which frames are in a film, and when they are shown in it: as
-// long after the first as they were drawn, so that a slow shader is as fast
-// as it was, and a frame that is left out leaves its time to the one before.
+// long after the first as the time they were drawn for (FilmClock), and a
+// frame that is left out leaves its time to the one before.
 final class FilmTimes {
 	static final int FPS = 60;
 	static final long FRAME = 1_000_000_000L / FPS;
@@ -22,10 +22,8 @@ final class FilmTimes {
 	private long last;
 
 	// How long after the first a frame drawn at nanos is, or SKIPPED.
-	// room: whether the encoder takes one more now.
-	long frame(long nanos, boolean room) {
-		if (!room || start >= 0 && nanos < due - EARLY ||
-				isOver(nanos)) {
+	long frame(long nanos) {
+		if (start >= 0 && nanos < due - EARLY || isOver(nanos)) {
 			return SKIPPED;
 		}
 		if (start < 0) {
@@ -33,6 +31,11 @@ final class FilmTimes {
 		}
 		due = Pace.next(due, nanos, FPS);
 		return last = nanos - start;
+	}
+
+	// The time of its first frame, or -1.
+	long start() {
+		return start;
 	}
 
 	boolean hasBegun() {

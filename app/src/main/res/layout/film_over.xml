@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Over the picture while a film of it is made, and not in the film: the
-dot, whose tap ends it, and for a moment what is to be known. At the top,
-clear of the offer to turn the sound on. -->
+dot, whose tap ends it and which keeps the screen on, and for a moment what
+is to be known. At the top, clear of the offer to turn the sound on. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/film_over"
@@ -21,6 +21,7 @@ clear of the offer to turn the sound on. -->
 		android:focusable="true"
 		android:fontFeatureSettings="tnum"
 		android:gravity="center"
+		android:keepScreenOn="true"
 		android:minWidth="64dp"
 		android:paddingHorizontal="12dp"
 		android:textAppearance="?attr/textAppearanceBodyMedium"

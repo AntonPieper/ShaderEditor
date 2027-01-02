@@ -8,10 +8,12 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
+import android.os.SystemClock;
 import android.view.View;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.util.Supplier;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -52,6 +54,8 @@ public class FilmingTest {
 	private TextView hint;
 	private int withheld;
 	private int heldAtStart;
+	private Supplier<Long> length = () -> 0L;
+	private boolean slow;
 
 	@Before
 	public void start() {
@@ -76,6 +80,16 @@ public class FilmingTest {
 
 			@Override
 			public void endFilm() {
+			}
+
+			@Override
+			public long filmMillis() {
+				return length.get();
+			}
+
+			@Override
+			public boolean isFilmSlow() {
+				return slow;
 			}
 
 			@Override
@@ -346,6 +360,83 @@ public class FilmingTest {
 		can = false;
 		assertFalse(filming.start("a"));
 		assertSaid(R.string.film_failed);
+	}
+
+	private void assertSeconds(String seconds) {
+		assertEquals(seconds, ((TextView) dot).getText().toString());
+	}
+
+	// Slower than the clock on the wall, by as much as the film is.
+	@Test
+	public void theDotCountsSecondsOfFilm() {
+		filming.start("a");
+		films.get(0).onBegun();
+		assertSeconds("0");
+		length = () -> 400L;
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		assertSeconds("0");
+		length = () -> 1000L;
+		ShadowLooper.idleMainLooper(600, TimeUnit.MILLISECONDS);
+		assertSeconds("1");
+		// It ended by itself and is written: the number stands till then.
+		length = () -> -1L;
+		ShadowLooper.idleMainLooper(3, TimeUnit.SECONDS);
+		assertSeconds("1");
+		films.get(0).onEnded(new File("a"), null);
+		filming.start("b");
+		length = () -> 0L;
+		films.get(1).onBegun();
+		// Of a picture that rests no frame would say that it is over.
+		length = () -> Film.LONGEST / 1000000;
+		ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+		assertDot(false);
+	}
+
+	// At 5 pictures a second the film stands most of the time, and after 30
+	// of them it is a millionth short of a second.
+	@Test
+	public void theDotIsWrittenAFewTimesASecondAtMost() {
+		long begun = SystemClock.uptimeMillis();
+		int[] asked = new int[1];
+		length = () -> {
+			++asked[0];
+			long real = SystemClock.uptimeMillis() - begun;
+			long step = 1000000000L / 30;
+			return (real / 200 * step + Math.min(real % 200 * 1000000,
+					step)) / 1000000;
+		};
+		filming.start("a");
+		films.get(0).onBegun();
+		for (int i = 0; i < 31; ++i) {
+			asked[0] = 0;
+			ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+			assertTrue(i + ": " + asked[0], asked[0] <= 10);
+		}
+		assertSeconds("5");
+	}
+
+	@Test
+	public void theScreenStaysOnWithTheDot() {
+		assertTrue(dot.getKeepScreenOn());
+		assertDot(false);
+	}
+
+	@Test
+	public void thatItIsSlowIsSaidOnceEver() {
+		filming.start("a");
+		films.get(0).onBegun();
+		slow = true;
+		ShadowLooper.idleMainLooper(5, TimeUnit.SECONDS);
+		assertHint(R.string.film_hint);
+		ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS);
+		assertHint(R.string.film_slow);
+		ShadowLooper.idleMainLooper(7, TimeUnit.SECONDS);
+		assertHint();
+		filming.end();
+		filming.start("b");
+		films.get(1).onBegun();
+		ShadowLooper.idleMainLooper(7, TimeUnit.SECONDS);
+		assertHint();
 	}
 
 	private void assertDot(boolean shown) {

@@ -1497,6 +1497,7 @@
 	</plurals>
 	<string name="film_failed">Der Film ist nicht gelungen. Versuche es noch einmal.</string>
 	<string name="film_hint">Zum Beenden auf den roten Punkt tippen, höchstens 30 Sekunden</string>
+	<string name="film_slow">Hier läuft es langsamer, im Film normal schnell</string>
 	<string name="film_no_space">Der Speicher ist zu voll für einen Film</string>
 	<string name="film_silent">Dieser Film bleibt stumm: Das Mikrofon könnte darin zu hören sein</string>
 	<string name="film_silent_playback">Dieser Film bleibt stumm: Was andere Apps abspielen, könnte darin zu hören sein</string>

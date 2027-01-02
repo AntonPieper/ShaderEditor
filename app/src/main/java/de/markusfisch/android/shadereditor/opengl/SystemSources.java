@@ -319,7 +319,8 @@ final class SystemSources {
 			// Moved here, not in the host's: that also says how old a
 			// notification and the weather are.
 			long millis = wall.millis() +
-					(sources != null ? sources.tried.moved() : 0);
+					(sources != null ? sources.tried.moved() - sources.late
+							: 0);
 			if (millis / 1000 != asked) {
 				asked = millis / 1000;
 				var date = wall.date(millis);
