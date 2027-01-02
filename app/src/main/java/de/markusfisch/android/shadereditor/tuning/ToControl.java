@@ -289,7 +289,9 @@ public record ToControl(@NonNull String constant, @NonNull List<Edit> edits) {
 				}
 				// In an arm only the driver decides the tree tells none.
 				at = macro ? at : Math.min(at, line);
-				while (at > 0 && depthAt(at) > 0) {
+				// An #else stands as deep as its #if.
+				while (at > 0 && (depthAt(at) > 0 || code(at).matches(
+						"\\s*#\\s*el(se|if)\\b.*"))) {
 					--at;
 				}
 				while (at > 0 && (scan.openComments().get(at - 1) ||

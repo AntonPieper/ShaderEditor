@@ -236,6 +236,18 @@ public class ToControlTest {
 				HEAD + "#pragma se control min=0 max=1\n" +
 				"const float GLOW_2 = 0.3;\n\n" +
 				"#ifdef GL_ES\nconst float GLOW = GLOW_2;\n#endif\n" + MAIN);
+		// Above the #if also from its #else, compiled or not,
+		// where the tree has no name for it.
+		for (String arm : new String[]{"#ifdef GL_ES", "#ifndef GL_ES"}) {
+			String name = arm.contains("ifn") ? "A" : "VALUE";
+			check(HEAD + arm + "\nfloat a = 1.0;\n#else\nfloat a = ‸2.0;\n" +
+					"#endif\n" + MAIN, HEAD +
+					"#pragma se control min=0 max=5\nconst float " + name +
+					" = 2.0;\n\n" +
+					arm + "\nfloat a = 1.0;\n#else\nfloat a = " +
+					name + ";\n#endif\n" +
+					MAIN);
+		}
 		check("#ifdef GL_ES\nprecision highp float;\n#endif\n" +
 				"/* Two\n\nlines. */\nfloat glow = ‸0.3;\n" + MAIN,
 				"#ifdef GL_ES\nprecision highp float;\n#endif\n\n" +
