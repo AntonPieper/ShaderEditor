@@ -1189,6 +1189,7 @@
 	<string name="match_case">Регистр</string>
 	<string name="whole_word">Всё слово</string>
 	<string name="replace">Заменить</string>
+	<string name="replace_input">Заменить вход…</string>
 	<string name="replace_with">Заменить на</string>
 	<string name="replace_all_short">Все</string>
 	<string name="a11y_replace_all">Заменить все</string>
@@ -1569,6 +1570,7 @@
 	<string name="bar_fails">Ошибка</string>
 	<string name="resolution">Разрешение</string>
 	<string name="picture">Изображение</string>
+	<string name="picture_now">Изображение: %1$s, %2$s</string>
 	<string name="a11y_resolution">разрешение %1$s</string>
 	<string name="sheet_files">Файлы</string>
 	<string name="last_opened_all">Все</string>

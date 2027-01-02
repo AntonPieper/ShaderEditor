@@ -1189,6 +1189,7 @@
 	<string name="match_case">Регістр</string>
 	<string name="whole_word">Ціле слово</string>
 	<string name="replace">Замінити</string>
+	<string name="replace_input">Замінити вхід…</string>
 	<string name="replace_with">Замінити на</string>
 	<string name="replace_all_short">Усі</string>
 	<string name="a11y_replace_all">Замінити всі</string>
@@ -1569,6 +1570,7 @@
 	<string name="bar_fails">Помилка</string>
 	<string name="resolution">Роздільність</string>
 	<string name="picture">Зображення</string>
+	<string name="picture_now">Зображення: %1$s, %2$s</string>
 	<string name="a11y_resolution">роздільність %1$s</string>
 	<string name="sheet_files">Файли</string>
 	<string name="last_opened_all">Усі</string>

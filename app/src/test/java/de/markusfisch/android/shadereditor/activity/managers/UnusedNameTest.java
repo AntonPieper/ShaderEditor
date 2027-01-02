@@ -219,8 +219,8 @@ public class UnusedNameTest {
 		theWordIsWhole("zh-rTW", "移除");
 	}
 
-	// At the caret in an unused name it stands alone behind the signs, and
-	// the picture keeps its key.
+	// At the caret in an unused name it stands alone behind the signs, in the
+	// place of the picture's key.
 	private void theWordIsWhole(String language, String word)
 			throws IOException {
 		RuntimeEnvironment.setQualifiers("+" + language);
@@ -237,7 +237,7 @@ public class UnusedNameTest {
 		assertEquals(0, action.getLayout().getEllipsisCount(0));
 		assertTrue(action.getLayout().getLineWidth(0) <= action.getWidth() -
 				action.getTotalPaddingLeft() - action.getTotalPaddingRight());
-		assertTrue(find(R.id.tool_picture).isShown());
+		assertFalse(find(R.id.tool_picture).isShown());
 		ViewGroup row = find(R.id.extra_keys);
 		Rect place = new Rect();
 		assertTrue(action.getGlobalVisibleRect(place));
@@ -245,11 +245,10 @@ public class UnusedNameTest {
 		assertTrue(place.right <= row.getWidth());
 		RecyclerView signs = find(R.id.completions);
 		assertTrue(signs.getWidth() * 2 >= signs.getChildAt(0).getWidth() * 3);
-		// One that cannot go has the word of before.
+		// One that cannot go has its uses in the list.
 		caret(TEXT.indexOf("b;"));
 		frame();
-		assertEquals(world.activity().getString(R.string.a11y_uses_of, "b"),
-				action.getContentDescription().toString());
+		assertFalse(action.isShown());
 		// The message beside its Undo takes one line.
 		caret(TEXT.indexOf("AMBER") + 2);
 		assertTrue(names().remove(true));

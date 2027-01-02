@@ -4,7 +4,6 @@ import android.content.Context;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.ScrollView;
@@ -28,8 +27,8 @@ import de.markusfisch.android.shadereditor.view.MenuFocus;
 
 /**
  * What the row at the keyboard has besides what is typed: Undo and a list
- * before it, Redo and the way to the picture behind it. Without a keyboard on
- * the screen the things of the list stand in the row by name.
+ * before it, Redo and, over a keyboard on the screen, the way to the picture
+ * behind it.
  */
 final class TypingTools {
 	private final View row;
@@ -40,8 +39,6 @@ final class TypingTools {
 	private final View end;
 	// The last tap on Redo was its last for now: it stays, greyed.
 	private boolean redone;
-	private final View named;
-	private final ViewGroup namedRow;
 	private final View code;
 	@Nullable
 	private MainMenuManager.EditorActions edits;
@@ -52,7 +49,10 @@ final class TypingTools {
 	// "Back to ..." and what it does, null for nowhere.
 	@Nullable
 	private Act back;
-	private List<Act> shown = List.of();
+	// What the caret's place offers that the row has no room for, and the
+	// picture's values where its key is not there.
+	private Supplier<List<Act>> offered = List::of;
+	private Supplier<Act> values = () -> null;
 	@Nullable
 	private PopupWindow list;
 
@@ -63,8 +63,6 @@ final class TypingTools {
 		divider = row.findViewById(R.id.tool_divider);
 		redo = row.findViewById(R.id.tool_redo);
 		end = row.findViewById(R.id.tool_end);
-		named = row.findViewById(R.id.named_tools);
-		namedRow = row.findViewById(R.id.named_tools_row);
 		code = row.findViewById(R.id.tool_code);
 		// All of the row's height is for its text, which grows.
 		View state = row.findViewById(R.id.tool_state);
@@ -100,20 +98,19 @@ final class TypingTools {
 		this.back = back;
 	}
 
-	/**
-	 * Show the tools for a keyboard on the screen or, when named, without
-	 * one; words says whether words are offered, in place of the names.
-	 */
-	void show(boolean byName, boolean words) {
+	/** Ask as the list opens for what the row has no place for. */
+	void setAside(@NonNull Supplier<List<Act>> offered,
+			@NonNull Supplier<Act> values) {
+		this.offered = offered;
+		this.values = values;
+	}
+
+	/** Show the tools, for a keyboard on the screen or for another. */
+	void show(boolean onScreen) {
 		set(undo, true);
-		set(more, !byName);
+		set(more, true);
 		set(divider, true);
-		set(end, !byName);
-		set(named, byName && !words);
-		if (byName) {
-			closeList();
-			showNamed();
-		}
+		set(end, onScreen);
 		showEdits();
 	}
 
@@ -137,60 +134,36 @@ final class TypingTools {
 		set(code, !hasState);
 	}
 
-	// The way back leads the list and ends the row, whose first places
-	// are the ones to be seen.
 	@NonNull
-	private List<Act> acts(boolean byName) {
+	private List<Act> acts() {
 		List<Act> acts = new ArrayList<>();
 		if (edits == null || add == null) {
 			return acts;
 		}
 		Context context = row.getContext();
+		if (back != null) {
+			acts.add(back);
+		}
+		acts.addAll(offered.get());
+		if (edits.canGoTo()) {
+			acts.add(Act.goTo(context, edits::onGoTo));
+		}
+		acts.add(new Act(context.getText(R.string.add_uniform),
+				R.drawable.ic_add, add));
+		int describes = edits.describes();
+		if (describes != 0) {
+			acts.add(new Act(context.getText(describes),
+					R.drawable.ic_edit, edits::onDescribe));
+		}
 		if (edits.canFind()) {
 			acts.add(new Act(context.getText(R.string.find),
 					R.drawable.ic_search, edits::onFind));
 		}
-		acts.add(byName ? acts.size() : 0, new Act(
-				context.getText(R.string.add_uniform), R.drawable.ic_add,
-				add));
-		// By name they stand in the row, which does not follow the caret.
-		int describes = byName ? 0 : edits.describes();
-		if (describes != 0) {
-			acts.add(1, new Act(context.getText(describes),
-					R.drawable.ic_edit, edits::onDescribe));
-		}
-		if (edits.canGoTo()) {
-			acts.add(byName ? acts.size() : 0,
-					Act.goTo(context, edits::onGoTo));
-		}
-		if (back != null) {
-			acts.add(byName ? acts.size() : 0, back);
+		Act picture = values.get();
+		if (picture != null) {
+			acts.add(picture);
 		}
 		return acts;
-	}
-
-	private void showNamed() {
-		List<Act> acts = acts(true);
-		boolean same = acts.size() == shown.size();
-		for (int i = 0; same && i < acts.size(); ++i) {
-			same = acts.get(i).title().toString().contentEquals(
-					shown.get(i).title());
-		}
-		shown = acts;
-		if (same) {
-			return;
-		}
-		namedRow.removeAllViews();
-		LayoutInflater inflater = LayoutInflater.from(row.getContext());
-		for (int i = 0; i < acts.size(); ++i) {
-			int at = i;
-			MaterialButton button = (MaterialButton) inflater.inflate(
-					R.layout.named_tool, namedRow, false);
-			button.setText(acts.get(i).title());
-			button.setIconResource(acts.get(i).icon());
-			button.setOnClickListener(v -> shown.get(at).run().run());
-			namedRow.addView(button);
-		}
 	}
 
 	// Under the row, over the keyboard, which it covers and does not close:
@@ -204,7 +177,7 @@ final class TypingTools {
 		LinearLayout acts = new LinearLayout(context);
 		acts.setOrientation(LinearLayout.VERTICAL);
 		LayoutInflater inflater = LayoutInflater.from(context);
-		for (Act act : acts(false)) {
+		for (Act act : acts()) {
 			TextView item = (TextView) inflater.inflate(R.layout.typing_act,
 					acts, false);
 			item.setText(act.title());

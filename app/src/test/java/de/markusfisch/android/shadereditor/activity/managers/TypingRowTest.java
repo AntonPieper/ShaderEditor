@@ -530,7 +530,9 @@ public class TypingRowTest {
 		view(R.id.tool_more).performClick();
 		settle();
 		assertEquals(List.of(text(R.string.go_to), text(R.string.add_uniform),
-				text(R.string.describe), text(R.string.find)),
+				text(R.string.describe), text(R.string.find),
+				// Tune stands in its place.
+				((PictureKey) view(R.id.tool_picture)).words()),
 				acts(list()));
 		act(list(), R.string.describe).performClick();
 		settle();
@@ -862,26 +864,28 @@ public class TypingRowTest {
 
 	@Test
 	@Config(qualifiers = "+qwerty")
-	public void atAHardwareKeyboardTheToolsStandByName() throws Exception {
+	public void atAHardwareKeyboardTheRowHasNoSigns() throws Exception {
 		start();
 		view(R.id.extra_keys).getResources().getConfiguration()
 				.hardKeyboardHidden =
 				Configuration.HARDKEYBOARDHIDDEN_NO;
 		keyboard(false);
 		type("");
-		assertTrue(shows(R.id.named_tools));
-		assertFalse(shows(R.id.tool_more) || shows(R.id.tool_code));
-		assertTrue(shows(R.id.tool_undo));
-		assertEquals(List.of(text(R.string.find),
-				text(R.string.add_uniform), text(R.string.go_to)), named());
+		until(() -> items().getAdapter().getItemCount() == 0);
+		assertTrue(shows(R.id.tool_undo) && shows(R.id.tool_more));
+		assertFalse(shows(R.id.tool_code));
 		// The bar stays below.
 		assertTrue(shows(R.id.shader_bar));
-		assertFits("hardware");
+		view(R.id.tool_more).performClick();
+		settle();
+		assertTrue(acts(list()).containsAll(List.of(text(R.string.go_to),
+				text(R.string.add_uniform), text(R.string.find))));
+		list().dismiss();
 		type("s");
 		until(this::words);
-		assertFalse(shows(R.id.named_tools));
+		assertFits("hardware");
 		tapAt(middle(inRow("smoothstep(")));
-		until(() -> shows(R.id.named_tools));
+		until(() -> !words());
 	}
 
 	// On its side the screen has the least room, with either keyboard.
@@ -1126,6 +1130,69 @@ public class TypingRowTest {
 		connection().commitText(" ", 1);
 		boolean typed = view(R.id.extra_keys).isLayoutRequested();
 		assertFalse(moved || all || typed);
+	}
+
+	// As a finger on the space bar drags it, over names, numbers and blanks:
+	// what stands at the end is another, and all else stays.
+	@Test
+	public void aDraggedCaretMovesNeitherTheCodeNorTheSigns()
+			throws Exception {
+		start();
+		type("");
+		until(() -> !words() && items().getChildCount() > 0);
+		int[] undo = place(R.id.tool_undo);
+		int[] signs = place(R.id.completions);
+		int sign = signWidth();
+		int height = code().getHeight();
+		int[] laid = new int[1];
+		boolean[] offered = new boolean[2];
+		code().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+				++laid[0]);
+		for (int at = EMPTY; at < TEXT.length(); ++at) {
+			caret(at);
+			assertFalse(code().isLayoutRequested());
+			settle();
+			String what = "at " + at;
+			assertEquals(what, undo[0], place(R.id.tool_undo)[0]);
+			assertEquals(what, signs[0], place(R.id.completions)[0]);
+			// Behind a type or a keyword stand words.
+			if (!words()) {
+				assertEquals(what, sign, signWidth());
+			}
+			assertEquals(what, 0, items().computeHorizontalScrollOffset());
+			assertEquals(what, height, code().getHeight());
+			boolean offers = shows(R.id.name_action) || shows(R.id.tune) ||
+					shows(R.id.name_form);
+			assertFalse(what, offers && shows(R.id.tool_picture));
+			offered[offers ? 1 : 0] = true;
+		}
+		assertTrue(offered[0] && offered[1]);
+		assertEquals(0, laid[0]);
+	}
+
+	// Letter by letter, and back as the delete key is held, the end of the
+	// row stands still: nothing is offered of a name that is being typed.
+	@Test
+	public void theEndOfTheRowStandsStillWhileOneTypes() throws Exception {
+		start();
+		type("");
+		int[] picture = place(R.id.tool_picture);
+		int sign = signWidth();
+		String typed = "glow";
+		for (int i = 0; i < 2 * typed.length(); ++i) {
+			if (i < typed.length()) {
+				connection().commitText(typed.substring(i, i + 1), 1);
+			} else {
+				connection().deleteSurroundingText(1, 0);
+			}
+			settle();
+			assertTrue("" + i, shows(R.id.tool_picture));
+			assertEquals("" + i, picture[0], place(R.id.tool_picture)[0]);
+			assertFalse("" + i, shows(R.id.name_action));
+			if (!words()) {
+				assertEquals("" + i, sign, signWidth());
+			}
+		}
 	}
 
 	// What belongs behind a word is there at once; a quick second tap was
@@ -1460,8 +1527,15 @@ public class TypingRowTest {
 		// Looked for on a thread.
 		until(() -> TEXT.indexOf("glow(") ==
 				code().getDocument().selection().start());
+		// The picture's key stands there again, and was not meant.
+		View key = view(R.id.tool_picture);
+		until(() -> shows(R.id.tool_picture));
+		assertTrue(at[0] > middle(key)[0] - key.getWidth());
+		boolean[] opened = new boolean[1];
+		key.setOnClickListener(v -> opened[0] = true);
 		tapQuick(at);
 		assertEquals(done, now());
+		assertFalse(opened[0]);
 	}
 
 	// The keyboard takes nothing of the window: floating, or the other half
@@ -1604,7 +1678,8 @@ public class TypingRowTest {
 			}
 		}
 		// What is offered can be read: the first of it is whole.
-		if (shows(R.id.completions)) {
+		if (shows(R.id.completions) &&
+				items().getAdapter().getItemCount() > 0) {
 			View first = items().getChildAt(0);
 			assertNotNull(at, first);
 			assertTrue(at + " first " + first.getRight() + " of " +
@@ -1716,16 +1791,6 @@ public class TypingRowTest {
 
 	private RecyclerView items() {
 		return (RecyclerView) view(R.id.completions);
-	}
-
-	private List<String> named() {
-		List<String> names = new ArrayList<>();
-		ViewGroup row = (ViewGroup) view(R.id.named_tools_row);
-		for (int i = 0; i < row.getChildCount(); ++i) {
-			names.add(String.valueOf(((TextView) row.getChildAt(i))
-					.getText()));
-		}
-		return names;
 	}
 
 	private PopupWindow list() {

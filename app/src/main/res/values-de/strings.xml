@@ -802,7 +802,7 @@
 	<string name="docs_example">Beispiel</string>
 	<string name="a11y_takes">%1$s erwartet %2$s</string>
 	<string name="a11y_takes_nothing">%1$s erwartet keine Argumente</string>
-	<string name="a11y_uses_of">Verwendungen von %1$s</string>
+	<string name="a11y_uses_of">Nutzung von %1$s</string>
 	<string name="docs_name">Name</string>
 	<string name="docs_microphone_kind">Quelle eines Eingangs</string>
 	<string name="docs_microphone">Die neuesten 2048 Samples des Tons am Mikrofon in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Aufgenommen wird nur, wenn ein Pass es liest.</string>
@@ -1133,6 +1133,7 @@
 	<string name="match_case">Groß/Klein</string>
 	<string name="whole_word">Ganzes Wort</string>
 	<string name="replace">Ersetzen</string>
+	<string name="replace_input">Eingang ersetzen…</string>
 	<string name="replace_with">Ersetzen durch</string>
 	<string name="replace_all_short">Alle</string>
 	<string name="a11y_replace_all">Alle ersetzen</string>
@@ -1487,6 +1488,7 @@
 	<string name="bar_fails">Fehler</string>
 	<string name="resolution">Auflösung</string>
 	<string name="picture">Bild</string>
+	<string name="picture_now">Bild: %1$s, %2$s</string>
 	<string name="a11y_resolution">Auflösung %1$s</string>
 	<string name="sheet_files">Dateien</string>
 	<string name="last_opened_all">Alle</string>
