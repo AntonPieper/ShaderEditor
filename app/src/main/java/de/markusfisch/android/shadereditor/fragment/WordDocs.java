@@ -727,14 +727,14 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			String spoken = spoken(context, entry);
 			return new NameView.Name(word, form,
 					spoken != null ? spoken : form, open, null, 0, null,
-					null);
+					null, false);
 		}
 		UniformDef uniform = UNIFORMS.get(word);
 		if (declared.isEmpty() && uniform != null) {
 			String form = uniform.getTypeWords() + " " +
 					uniform.getDeclarator();
 			return new NameView.Name(word, form, form, open, null, 0, null,
-					null);
+					null, false);
 		}
 		Knowledge.Symbol first = declared.isEmpty() ? null : declared.get(0);
 		String form = first == null ? word : first.kind() ==
@@ -750,7 +750,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		// Declared nowhere, a name has only Definition and Uses to offer.
 		if (!definable(word) || tooLarge) {
 			return first == null ? null : new NameView.Name(word, form,
-					spoken, open, null, 0, null, null);
+					spoken, open, null, 0, null, null, false);
 		}
 		boolean own = onDeclaration(declared, host.offset());
 		return new NameView.Name(word, form, spoken, open,
@@ -758,7 +758,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				R.drawable.ic_arrow_forward,
 				context.getString(own ? R.string.a11y_uses_of
 						: R.string.a11y_definition_of, word),
-				() -> host.definition(word, host.offset()));
+				() -> host.definition(word, host.offset()), own);
 	}
 
 	// Whether the caret is in the name of the one declaration of this file,

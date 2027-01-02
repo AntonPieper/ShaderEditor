@@ -24,20 +24,16 @@ import de.markusfisch.android.shadereditor.widget.PictureKey;
 /**
  * How what stands in the row at the keyboard shares its width, found while
  * the row is measured, so that nothing is shown at a size that is taken back
- * at once. The tools at both ends keep theirs. What acts keeps its word as
- * long as there is room, then its sign alone; what explains is cut; the
- * signs keep one and a half of them in sight and scroll. Where even that has
- * no room, the picture's key goes.
+ * at once. The tools at both ends keep theirs. What the caret offers and the
+ * picture's key have one place: the key stands there while nothing else says
+ * a word. What acts keeps its word as long as there is room, then its sign
+ * alone; what explains is cut; the signs scroll.
  */
 final class KeysRow implements FittingLinearLayout.Fit {
-	// What gives way in turn: the icons, the word of Add library, which is
-	// long in some languages, Look up, which a long press has too, and the
-	// words. Open is never lost.
+	// What acts shows its icon and its word, its word, or its sign alone.
 	private static final int ICONS = 0;
 	private static final int WORDS = 1;
-	private static final int PLUS = 2;
-	private static final int NO_LOOK_UP = 3;
-	private static final int SIGNS = 4;
+	private static final int SIGNS = 2;
 
 	private record Face(@Nullable CharSequence word, @Nullable Drawable icon,
 			@Nullable CharSequence shortWord, int gap) {
@@ -48,11 +44,10 @@ final class KeysRow implements FittingLinearLayout.Fit {
 	private final View middle;
 	private final View picture;
 	private final View reference;
-	private final MaterialButton addLibrary;
-	private final MaterialButton lookUp;
-	private final MaterialButton open;
+	private final View nameForm;
+	private final View state;
+	private final View end;
 	private final PictureKey pictureKey;
-	private final View commentLines;
 	private final View commentTools;
 	private final MarkdownKeys commentKeys;
 	private final Map<MaterialButton, Face> actions = new LinkedHashMap<>();
@@ -87,16 +82,14 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		middle = row.findViewById(R.id.completions);
 		picture = row.findViewById(R.id.reference_picture);
 		reference = row.findViewById(R.id.reference);
-		addLibrary = row.findViewById(R.id.add_library);
-		lookUp = row.findViewById(R.id.reference_look_up);
-		open = row.findViewById(R.id.reference_open);
+		nameForm = row.findViewById(R.id.name_form);
+		state = row.findViewById(R.id.tool_state);
+		end = row.findViewById(R.id.tool_end);
 		pictureKey = row.findViewById(R.id.tool_picture);
-		commentLines = row.findViewById(R.id.comment_lines);
 		commentTools = row.findViewById(R.id.comment_tools);
-		for (int id : new int[]{R.id.reference_replace, R.id.reference_show,
-				R.id.reference_look_up, R.id.reference_open, R.id.name_action,
-				R.id.insert_semicolon, R.id.tune, R.id.add_library,
-				R.id.comment_lines}) {
+		for (int id : new int[]{R.id.reference_replace, R.id.reference_open,
+				R.id.name_action, R.id.insert_semicolon, R.id.tune,
+				R.id.add_library, R.id.comment_lines}) {
 			MaterialButton button = row.findViewById(id);
 			// Not the 320dp of the theme: the room of the row says it.
 			button.setMaxWidth(Integer.MAX_VALUE);
@@ -163,9 +156,11 @@ final class KeysRow implements FittingLinearLayout.Fit {
 			}
 		}
 		boolean refers = reference.getVisibility() == View.VISIBLE;
-		int least = !refers ? key * 3 / 2
+		// Beside a word one sign is enough; what a path names can be tapped.
+		int least = !refers ? key
 				: picture.getVisibility() == View.VISIBLE
-				? outer(picture, picture.getLayoutParams().width) : 0;
+				? outer(picture, picture.getLayoutParams().width)
+				: picture.getLayoutParams().width;
 		boolean changed = false;
 		// The tools for lines stand whole: where there is no room for them,
 		// what they can do without leaves.
@@ -193,10 +188,12 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		}
 		if (pictureKey.isWanted()) {
 			int own = pictureKey.width();
-			// In a comment it makes room for the tools, and also while the
-			// lines show, so that the key of those keeps its place.
-			boolean fits = commentLines.getVisibility() != View.VISIBLE &&
-					wide(SIGNS) + least + own <= room;
+			// The list has it meanwhile (ExtraKeysManager.aside).
+			boolean fits = wide(SIGNS) == 0 &&
+					nameForm.getVisibility() != View.VISIBLE &&
+					(state.getVisibility() != View.VISIBLE ||
+							end.getVisibility() != View.VISIBLE) &&
+					key * 3 / 2 + own <= room;
 			if (fits != (pictureKey.getVisibility() == View.VISIBLE)) {
 				pictureKey.setVisibility(fits ? View.VISIBLE : View.GONE);
 				changed = true;
@@ -204,7 +201,8 @@ final class KeysRow implements FittingLinearLayout.Fit {
 			room -= fits ? own : 0;
 		}
 		int step = ICONS;
-		while (step < SIGNS && wide(step) + least > room) {
+		while (step < SIGNS && wide(step) + (refers || step != ICONS
+				? least : key * 3 / 2) > room) {
 			++step;
 		}
 		for (Map.Entry<MaterialButton, Face> action : actions.entrySet()) {
@@ -237,31 +235,19 @@ final class KeysRow implements FittingLinearLayout.Fit {
 	private boolean offers(@NonNull MaterialButton button) {
 		return button.getVisibility() == View.VISIBLE &&
 				(button.getParent() != reference ||
-						reference.getVisibility() == View.VISIBLE) ||
-				button == lookUp && lookUp.hasOnClickListeners() &&
-						reference.getVisibility() == View.VISIBLE;
-	}
-
-	private boolean leaves(@NonNull MaterialButton button, int step) {
-		return button == lookUp && step >= NO_LOOK_UP &&
-				open.getVisibility() == View.VISIBLE;
-	}
-
-	private static boolean hasWord(@NonNull MaterialButton button, int step) {
-		return step < SIGNS && (button.getId() != R.id.add_library ||
-				step < PLUS);
+						reference.getVisibility() == View.VISIBLE);
 	}
 
 	private int wide(int step) {
 		int all = 0;
 		for (Map.Entry<MaterialButton, Face> action : actions.entrySet()) {
 			MaterialButton button = action.getKey();
-			if (!offers(button) || leaves(button, step)) {
+			if (!offers(button)) {
 				continue;
 			}
 			Face face = action.getValue();
-			CharSequence word = word(button, face, step);
-			boolean icon = icon(button, face, step);
+			CharSequence word = word(face, step);
+			boolean icon = icon(face, step);
 			all += Math.max(button.getMinWidth(), button.getPaddingLeft() +
 					button.getPaddingRight() + (word == null ? 0 : (int)
 					Math.ceil(button.getPaint().measureText(
@@ -272,15 +258,12 @@ final class KeysRow implements FittingLinearLayout.Fit {
 	}
 
 	@Nullable
-	private static CharSequence word(@NonNull MaterialButton button,
-			@NonNull Face face, int step) {
-		return hasWord(button, step) ? face.word() : face.shortWord();
+	private static CharSequence word(@NonNull Face face, int step) {
+		return step < SIGNS ? face.word() : face.shortWord();
 	}
 
-	private static boolean icon(@NonNull MaterialButton button,
-			@NonNull Face face, int step) {
-		return face.icon() != null &&
-				(step == ICONS || !hasWord(button, step));
+	private static boolean icon(@NonNull Face face, int step) {
+		return face.icon() != null && step != WORDS;
 	}
 
 	private boolean show(@NonNull MaterialButton button, @NonNull Face face,
@@ -289,13 +272,8 @@ final class KeysRow implements FittingLinearLayout.Fit {
 			return false;
 		}
 		boolean changed = false;
-		int visibility = leaves(button, step) ? View.GONE : View.VISIBLE;
-		if (button.getVisibility() != visibility) {
-			button.setVisibility(visibility);
-			changed = true;
-		}
-		CharSequence word = word(button, face, step);
-		Drawable icon = icon(button, face, step) ? face.icon() : null;
+		CharSequence word = word(face, step);
+		Drawable icon = icon(face, step) ? face.icon() : null;
 		if (!(word == null ? "" : word.toString()).contentEquals(
 				button.getText())) {
 			button.setText(word);

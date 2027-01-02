@@ -190,6 +190,12 @@ public final class PictureKey extends View {
 				.toString(), x, middle - font.ascent, text);
 	}
 
+	/** "Picture: 58 fps, 1/2", for a list. */
+	@NonNull
+	public String words() {
+		return getContext().getString(R.string.picture_now, rate(), values());
+	}
+
 	/** "Picture, 58 frames a second, resolution 1/2, showing ink". */
 	@NonNull
 	public String spoken() {

@@ -1086,6 +1086,7 @@
 	<string name="match_case">区分大小写</string>
 	<string name="whole_word">全字匹配</string>
 	<string name="replace">替换</string>
+	<string name="replace_input">替换输入…</string>
 	<string name="replace_with">替换为</string>
 	<string name="replace_all_short">全部</string>
 	<string name="a11y_replace_all">全部替换</string>
@@ -1427,6 +1428,7 @@
 	<string name="bar_fails">出错</string>
 	<string name="resolution">分辨率</string>
 	<string name="picture">画面</string>
+	<string name="picture_now">画面：%1$s，%2$s</string>
 	<string name="a11y_resolution">分辨率 %1$s</string>
 	<string name="sheet_files">文件</string>
 	<string name="last_opened_all">全部</string>

@@ -1140,6 +1140,7 @@
 	<string name="whole_word">Whole word</string>
 	<string name="find_counting" translatable="false">…</string>
 	<string name="replace">Replace</string>
+	<string name="replace_input">Replace input…</string>
 	<string name="replace_with">Replace with</string>
 	<string name="replace_all_short">All</string>
 	<string name="a11y_replace_all">Replace all</string>
@@ -1483,6 +1484,7 @@
 	<string name="bar_fails">Fails</string>
 	<string name="resolution">Resolution</string>
 	<string name="picture">Picture</string>
+	<string name="picture_now">Picture: %1$s, %2$s</string>
 	<string name="a11y_resolution">resolution %1$s</string>
 	<string name="sheet_files">Files</string>
 	<string name="last_opened_all">All</string>

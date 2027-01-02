@@ -1547,7 +1547,7 @@ final class CodeViewSourceEditor {
 				: new NameView.Name(word, name.form(), name.spoken(),
 				name.open(), view.getContext().getString(R.string.nav_remove),
 				R.drawable.ic_delete, view.getContext().getString(
-				R.string.a11y_remove_name, word), this::removeUnused);
+				R.string.a11y_remove_name, word), this::removeUnused, false);
 	}
 
 	// The word of that name, or null.

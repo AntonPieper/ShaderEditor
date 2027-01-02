@@ -11,6 +11,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.widget.Button;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ImageView;
@@ -21,6 +22,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.util.Supplier;
+import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -81,6 +83,20 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		public enum Kind {PASS, IMAGE, CODE}
 	}
 
+	// The thing a path names is tapped itself.
+	private static final AccessibilityDelegateCompat BUTTON =
+			new AccessibilityDelegateCompat() {
+				@Override
+				public void onInitializeAccessibilityNodeInfo(
+						@NonNull View host,
+						@NonNull AccessibilityNodeInfoCompat info) {
+					super.onInitializeAccessibilityNodeInfo(host, info);
+					if (host.isClickable()) {
+						info.setClassName(Button.class.getName());
+					}
+				}
+			};
+
 	@NonNull
 	private final View extraKeysView;
 	@NonNull
@@ -89,10 +105,6 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private final ImageView referencePicture;
 	@NonNull
 	private final TextView referenceNames;
-	@NonNull
-	private final View referenceShow;
-	@NonNull
-	private final View referenceLookUp;
 	@NonNull
 	private final View referenceOpen;
 	@NonNull
@@ -154,8 +166,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private int typed;
 	private boolean withSigns;
 	private boolean hasWords;
-	// No keyboard on the screen: the tools stand there by name.
-	private boolean byName;
+	// No keyboard on the screen: the row has no signs.
+	private boolean hardware;
 	private boolean tunable;
 	private boolean misses;
 	private boolean adds;
@@ -212,14 +224,18 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		referencePicture = extraKeysView.findViewById(R.id.reference_picture);
 		referenceNames = extraKeysView.findViewById(R.id.reference_names);
 		referenceNames.setTypeface(ShaderEditorApp.preferences.getFont());
-		referenceShow = extraKeysView.findViewById(R.id.reference_show);
-		referenceLookUp = extraKeysView.findViewById(R.id.reference_look_up);
+		ViewCompat.setAccessibilityDelegate(referencePicture, BUTTON);
+		ViewCompat.setAccessibilityDelegate(referenceNames, BUTTON);
 		referenceOpen = extraKeysView.findViewById(R.id.reference_open);
 		referenceReplace = extraKeysView.findViewById(R.id.reference_replace);
 		addLibrary = extraKeysView.findViewById(R.id.add_library);
 		semicolon = extraKeysView.findViewById(R.id.insert_semicolon);
-		tools = new TypingTools(extraKeysView);
 		picture = extraKeysView.findViewById(R.id.tool_picture);
+		tools = new TypingTools(extraKeysView);
+		tools.setAside(this::aside, () -> !picture.isWanted() ||
+				picture.getVisibility() == View.VISIBLE ? null
+				: new Act(picture.words(), R.drawable.ic_image,
+						picture::performClick));
 		nameForm = extraKeysView.findViewById(R.id.name_form);
 		nameForm.setOnClickListener(v -> {
 			if (name != null) {
@@ -375,7 +391,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				? offered.subList(GlslCompletion.KEYS.size(), offered.size())
 				: offered;
 		var preferences = ShaderEditorApp.preferences;
-		List<String> keys = byName || !preferences.showExtraKeys()
+		List<String> keys = hardware || !preferences.showExtraKeys()
 				? Collections.emptyList()
 				: preferences.doesShowInsertTab()
 				? KEYS
@@ -417,28 +433,48 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			completions.setVisibility(getVisibility(name == null));
 			return;
 		}
-		tools.show(byName, hasWords || refers || writes);
-		completions.setVisibility(getVisibility(!refers && !writes &&
-				(hasWords || !byName)));
+		tools.show(!hardware);
+		// Also without signs it keeps the end where it is.
+		completions.setVisibility(getVisibility(!refers && !writes));
 		// One thing at the end, what the caret needs most first.
 		boolean code = !refers && !writes;
 		boolean fixes = code && misses;
-		boolean names = code && !fixes && !hasWords && name != null;
+		boolean names = code && !fixes && !hasWords && name != null &&
+				!name.own();
 		boolean tunes = code && !fixes && !names && tunable;
-		boolean calls = code && !fixes && !names && !tunes && !byName &&
+		boolean calls = code && !fixes && !names && !tunes &&
 				!hasWords && signatureView.getSignature() != null;
 		semicolon.setVisibility(getVisibility(fixes));
 		nameAction.setVisibility(getVisibility(names && name.act() != null));
 		nameForm.setVisibility(getVisibility(names && name.act() == null));
 		tuneView.setVisibility(getVisibility(tunes));
 		signatureView.setVisibility(getVisibility(calls));
-		addLibrary.setVisibility(getVisibility(adds && !writes));
+		addLibrary.setVisibility(getVisibility(adds && !writes && !fixes &&
+				!(refers && reference.open() != null)));
 		if (keysRow != null) {
 			keysRow.setInfo(calls ? signatureView
 							: names && name.act() == null ? nameForm : null,
 					calls ? signatureView.getSignature().text()
 							: names ? name.form() : "");
 		}
+	}
+
+	// What the place of the caret offers and the row does not show, for its
+	// list.
+	@NonNull
+	private List<Act> aside() {
+		List<Act> acts = new ArrayList<>();
+		if (name != null && name.act() != null &&
+				nameAction.getVisibility() != View.VISIBLE) {
+			acts.add(new Act(name.actionSpoken(), name.icon(), name.act()));
+		}
+		if (reference != null && reference.replace() != null &&
+				referenceReplace.getVisibility() != View.VISIBLE) {
+			acts.add(new Act(extraKeysView.getContext().getText(
+					R.string.replace_input), R.drawable.ic_swap_horiz,
+					reference.replace()));
+		}
+		return acts;
 	}
 
 	/**
@@ -487,10 +523,11 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			render();
 			return;
 		}
+		Context context = extraKeysView.getContext();
 		String name = reference.name();
 		// Code shows the names it declares in place of an icon; a
-		// picture or a pass its picture. Either way the actions end the
-		// row.
+		// picture or a pass its picture. A tap on that shows the pass or
+		// looks the code up, and one action ends the row.
 		String names = reference.names();
 		referencePicture.setVisibility(getVisibility(names == null));
 		referenceNames.setText(names);
@@ -505,19 +542,33 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				case PASS -> R.drawable.picture_empty_frame;
 			});
 		}
-		referencePicture.setContentDescription(extraKeysView.getContext()
-				.getString(switch (reference.kind()) {
+		referencePicture.setContentDescription(context.getString(
+				switch (reference.kind()) {
 					case CODE -> R.string.a11y_reference_include;
 					case IMAGE -> R.string.a11y_reference_image;
 					case PASS -> R.string.a11y_reference_pass;
 				}, name));
-		bind(referenceShow, reference.show(), R.string.a11y_reference_show,
-				name);
-		bind(referenceLookUp, reference.lookUp(), R.string.a11y_look_up,
-				name);
-		bind(referenceOpen, reference.open(), R.string.a11y_reference_open,
-				name);
-		referenceReplace.setVisibility(getVisibility(reference.replace() != null));
+		boolean shows = reference.show() != null;
+		Runnable act = shows ? reference.show() : reference.lookUp();
+		String says = act == null ? null : context.getString(shows
+				? R.string.a11y_reference_show : R.string.a11y_look_up, name);
+		referenceNames.setContentDescription(names != null ? says : null);
+		onTap(referenceNames, names != null ? act : null);
+		if (says != null) {
+			referencePicture.setContentDescription(says);
+		}
+		onTap(referencePicture, act);
+		// The frame says that it can be tapped.
+		referencePicture.setForeground(act == null ? null
+				: ContextCompat.getDrawable(context,
+						R.drawable.reference_frame));
+		referenceOpen.setVisibility(getVisibility(reference.open() != null));
+		onTap(referenceOpen, reference.open());
+		referenceOpen.setContentDescription(context.getString(
+				R.string.a11y_reference_open, name));
+		// An image has nothing to open.
+		referenceReplace.setVisibility(getVisibility(
+				reference.replace() != null && reference.open() == null));
 		onTap(referenceReplace, reference.replace());
 		render();
 	}
@@ -560,6 +611,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 
 	private static void onTap(@NonNull View button, @Nullable Runnable act) {
 		button.setOnClickListener(act != null ? v -> act.run() : null);
+		button.setClickable(act != null);
 	}
 
 	private static boolean looksAlike(@NonNull NameView.Name a,
@@ -567,7 +619,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		return a.word().equals(b.word()) && a.form().equals(b.form()) &&
 				a.spoken().equals(b.spoken()) &&
 				Objects.equals(a.action(), b.action()) &&
-				a.icon() == b.icon() &&
+				a.icon() == b.icon() && a.own() == b.own() &&
 				Objects.equals(a.actionSpoken(), b.actionSpoken());
 	}
 
@@ -656,14 +708,6 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		if (projectMode) {
 			render();
 		}
-	}
-
-	private static void bind(@NonNull View button, @Nullable Runnable action,
-			int spoken, @NonNull String name) {
-		button.setVisibility(getVisibility(action != null));
-		onTap(button, action);
-		button.setContentDescription(button.getContext().getString(spoken,
-				name));
 	}
 
 	/**
@@ -877,8 +921,10 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		if (!shown) {
 			tools.closeList();
 		}
-		if (projectMode && shown && (changed || byName == keyboard)) {
-			byName = !keyboard;
+		if (projectMode && shown && (changed || hardware == keyboard)) {
+			// It hangs on the row, which moves with the keyboard.
+			tools.closeList();
+			hardware = !keyboard;
 			offer();
 		}
 		// The files are no keys: the settings of those leave them.

@@ -1,8 +1,7 @@
 <!-- The row at the keyboard, in the order TalkBack reads. Where the shaders
 	are files: Undo and the list, what is typed next, one thing the place of
-	the caret offers, Redo, the picture's key, and what the shader needs or the
-	way to its picture
-	(KeysRow says what gives way). The released app has the words alone. -->
+	the caret offers or, behind Redo, the picture's key in its stead, and what
+	the shader needs or the way to its picture (KeysRow). The released app has the words alone. -->
 <de.markusfisch.android.shadereditor.widget.KeysLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -66,24 +65,6 @@
 		android:layout_weight="1"
 		android:orientation="horizontal" />
 
-	<!-- In place of the signs without a keyboard on the screen: what the
-		list has, by name. -->
-	<HorizontalScrollView
-		android:id="@+id/named_tools"
-		android:layout_width="0dp"
-		android:layout_height="match_parent"
-		android:layout_weight="1"
-		android:fillViewport="false"
-		android:scrollbars="none"
-		android:visibility="gone">
-
-		<LinearLayout
-			android:id="@+id/named_tools_row"
-			android:layout_width="wrap_content"
-			android:layout_height="match_parent"
-			android:orientation="horizontal" />
-	</HorizontalScrollView>
-
 	<!-- In place of all that is for code, in a set comment: the tools of a
 		text, or what a link can lead to (MarkdownKeys). -->
 	<HorizontalScrollView
@@ -131,10 +112,12 @@
 
 		<com.google.android.material.imageview.ShapeableImageView
 			android:id="@+id/reference_picture"
-			android:layout_width="@dimen/strip_picture"
-			android:layout_height="@dimen/strip_picture"
-			android:layout_marginStart="8dp"
-			android:layout_marginEnd="12dp"
+			android:layout_width="@dimen/tool_width"
+			android:layout_height="match_parent"
+			android:layout_marginStart="2dp"
+			android:layout_marginEnd="6dp"
+			android:paddingHorizontal="6dp"
+			android:paddingVertical="8dp"
 			app:shapeAppearance="?attr/shapeAppearanceCornerSmall" />
 
 		<!-- The names a code file declares; empty beside a picture, it
@@ -143,9 +126,11 @@
 			android:id="@+id/reference_names"
 			style="@style/StripInfo"
 			android:layout_width="0dp"
-			android:layout_height="wrap_content"
+			android:layout_height="match_parent"
 			android:layout_weight="1"
+			android:background="?attr/selectableItemBackground"
 			android:ellipsize="end"
+			android:gravity="center_vertical"
 			android:paddingHorizontal="8dp"
 			android:singleLine="true" />
 
@@ -156,22 +141,6 @@
 			android:layout_height="match_parent"
 			android:text="@string/replace"
 			app:icon="@drawable/ic_swap_horiz" />
-
-		<Button
-			android:id="@+id/reference_show"
-			style="@style/BarButton.Action"
-			android:layout_width="wrap_content"
-			android:layout_height="match_parent"
-			android:text="@string/reference_show"
-			app:icon="@drawable/ic_visibility" />
-
-		<com.google.android.material.button.MaterialButton
-			android:id="@+id/reference_look_up"
-			style="@style/BarButton.Action"
-			android:layout_width="wrap_content"
-			android:layout_height="match_parent"
-			android:text="@string/look_up"
-			app:icon="@drawable/ic_info" />
 
 		<com.google.android.material.button.MaterialButton
 			android:id="@+id/reference_open"
@@ -233,7 +202,7 @@
 		android:layout_height="match_parent"
 		android:layout_weight="0"
 		android:contentDescription="@string/add_library"
-		android:text="@string/add_library"
+		android:text="@string/nav_new_library"
 		android:visibility="gone"
 		app:icon="@drawable/ic_add" />
 

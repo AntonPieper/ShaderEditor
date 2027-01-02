@@ -22,11 +22,13 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 // explains does there: the form grey, the name bright, no syntax colours.
 public final class NameView extends AppCompatTextView {
 	// form: how it is declared, "disc(p, center, radius)"; open: what a tap
-	// on it does; action: the label of the one action, or null.
+	// on it does; action: the label of the one action, or null; own: the
+	// caret is where it is declared, and the action is of its uses.
 	public record Name(@NonNull String word, @NonNull String form,
 			@NonNull String spoken, @NonNull Runnable open,
 			@Nullable String action, @DrawableRes int icon,
-			@Nullable String actionSpoken, @Nullable Runnable act) {
+			@Nullable String actionSpoken, @Nullable Runnable act,
+			boolean own) {
 	}
 
 	private static final Pattern WORD = Pattern.compile("[A-Za-z0-9_]+");
