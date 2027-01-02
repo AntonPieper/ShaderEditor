@@ -37,6 +37,8 @@ public record Said(Kind kind, List<Object> values) {
 				"attach an image there with " + ATTACH),
 		ADD_TEXTURE(PROVIDES + "black; add a texture named %1$s"),
 		MISSING_SEMICOLON("';' is missing after '%1$s'"),
+		WHOLE_NUMBER("%1$s is a whole number here, write %2$s"),
+		WHOLE_NUMBERS("%1$s are whole numbers here, write %2$s"),
 		SHADERTOY_FORM("Shadertoy's form: this defines mainImage, not main"),
 		SHADERTOY_PASS(
 				"Shadertoy's form: this pass defines mainImage, not main"),

@@ -1036,8 +1036,7 @@ public final class ProjectFileManager {
 		// Only for what this build reported.
 		BuiltTrees.Located located = lines == null ? null : error ->
 				engine.reported(given, error)
-						? lines.located(at, error.line(), language,
-						error.isMissingSemicolon()) : null;
+						? lines.located(at, error, language) : null;
 		editor.setBuilt(lines != null ? lines.off(at, language) : null,
 				prepared.texts().get(at), language, located);
 		if (stands) {

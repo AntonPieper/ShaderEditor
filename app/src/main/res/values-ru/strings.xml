@@ -918,6 +918,7 @@
 	<string name="fix_shader">Шейдер…</string>
 	<string name="fix_create">Создать</string>
 	<string name="fix_insert_semicolon">Вставить \';\'</string>
+	<string name="fix_write">Написать %1$s</string>
 	<string name="fix_convert_shadertoy">Преобразовать из Shadertoy</string>
 	<string name="fix_convert_twigl">Преобразовать из twigl</string>
 	<string name="fix_add_precision">Добавить precision</string>
@@ -1622,6 +1623,8 @@
 	<string name="said_move_input">%1$s не задана и чёрная; перенесите объявление в %2$s: #pragma se input \"path\"</string>
 	<string name="said_add_texture">Текстура %1$s ничем не задана, поэтому она чёрная; добавьте текстуру с именем %1$s</string>
 	<string name="said_missing_semicolon">После «%1$s» не хватает «;»</string>
+	<string name="said_whole_number">%1$s здесь целое число, напишите %2$s</string>
+	<string name="said_whole_numbers">%1$s здесь целые числа, напишите %2$s</string>
 	<string name="said_shadertoy_form">Это код для Shadertoy: здесь есть mainImage, но нет main</string>
 	<string name="said_shadertoy_pass">Это код для Shadertoy: в этом проходе есть mainImage, но нет main</string>
 	<string name="said_twigl_form">Это краткая форма twigl: чтобы она работала, её нужно преобразовать</string>

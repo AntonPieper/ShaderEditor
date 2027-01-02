@@ -900,6 +900,21 @@ The first version showed 901, 572, 536 and 587 of the recorded texts in the thir
 
 What the generator cannot produce: two `;` missing (on one line the first is proposed, and the trial compile still fails on that line, so nothing is shown, as before); a `;` missing in a `for` header; a driver other than Mesa (the message's words no longer matter); an include or a `#line` (the engine's source is the assembled one; a `#line` the author writes renumbers the driver's line and may keep a place from being tried; `BuiltTreesTest` covers a line included twice); a `,` missing behind `return` or in a declarator list, or a declarator that shadows (no `,` is deleted in a declaration: test rows show the declarator and the name of the same scope); a macro whose text ends in a `;` and is used in an expression, as `PAINT()` before `+ vec4(0.5)`; a `;` deleted inside a macro's argument; a `++` or `--` statement; and any type the variants would need beyond what Mesa takes.
 
+**Whole numbers where floats belong (2027-01-02).** GLSL ES converts nothing, so `iTime * 3`, `float s = 2;` and `max(x, 0)` do not compile, and each driver words that differently. Where no `;` is proposed, the engine asks `WholeNumbers` for the numbers of the expressions on the driver's first error line that the types say have to be floats: beside a float, a vector or a matrix in arithmetic and comparisons, as the value of a float that is declared, assigned or returned, as an argument of a function, a struct or a `float[]` that takes a float, and through signs, parentheses, `?:` and arithmetic of whole numbers alone. If the text with `.0` behind all of them compiles, or its first error is on a later line, the hint names them. The driver's words are not read.
+
+- **Never** in the head of a `for`, in an index or a shift, in a constructor of a vector (which takes both), nor a number out of a macro's text; an argument of a macro is written where it stands and counts.
+- **In doubt nothing:** a name that is not declared, several functions of the name with as many parameters, `3u`, `0x10` or `010`, numbers on more than one line, a line compiled twice.
+- **Cost.** One trial at most for a failed build, whichever hint it is for: the same compile of the whole text as the semicolon's. Before, such a build had none. Reading the types too makes the reading about 2.4 times that for the `;` alone (desktop JVM, medians of 41 pairs: 0.9 ms for the `;` at 50 KB, 3.6 ms at 200 KB).
+
+**Measured** (`tools/tree/hints.sh`: the 167 programs of the app, its examples, libraries, docs and test texts that Mesa compiles, damaged in one place at a time, up to 25 places of a kind per text, seed 7, Mesa as the driver):
+
+| Damage | Mesa refuses | right | silent | wrong |
+| --- | --- | --- | --- | --- |
+| one float written as a whole number | 1,469 | 1,456 | 13 | 0 |
+
+Silent for a number: 10 in the text of a macro, 3 behind a line a backslash continues or a macro makes. All floats of a line at once (661 lines) got one hint each. Of other damage, a sign taken out or a type changed, the hint said nothing that is not so; but a number that lost its dot (`1.0` as `10`) is offered as `10.0`, as no text tells it from one that never had a dot.
+
+
 ### 9.11 The consumer: members and argument types
 
 Behind a `.`, the new editor's strip offers the members of the value before it, and the signature strip shows the types of the arguments before the caret. Both read the tree since stage 4 (PR 3): `GlslTyper` types the tree's expression nodes. Before, `GlslExpression` read the tokens of the caret's line a second time and asked Look up's knowledge, which reads every arm of every conditional; it is gone, with `GlslKnowledge.names()` and the old `GlslCompletion.members` and `argumentTypes`.

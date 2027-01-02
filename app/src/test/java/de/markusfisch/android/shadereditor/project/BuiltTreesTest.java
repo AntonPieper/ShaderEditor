@@ -304,6 +304,21 @@ public class BuiltTreesTest {
 		assertEquals("null", located(trees, "lib.glsl", 1, true));
 	}
 
+	// The engine counts characters of the compiled text, the editor two
+	// for the face.
+	@Test
+	public void wholeNumbersArePlacedFromTheFirstToTheLast() {
+		MemoryProjectFiles files = new MemoryProjectFiles();
+		files.put("main.frag", "#version 300 es\nprecision highp float;\n" +
+				"out vec4 color;\nvoid main() {\n" +
+				"/*\uD83D\uDE42*/ color = vec4(1.0) * 2 + 3;\n}\n");
+		BuiltTrees trees = BuiltTrees.of(Preparation.prepare(files,
+				path("main.frag"), ProjectLimits.DEFAULT, BuiltinNames.ALL).plan(), null);
+		assertEquals("main.frag:4:28-33", located(trees,
+				ProjectDiagnostic.wholeNumbers(path("main.frag"), 5,
+						List.of("2", "3"), List.of(27, 31))));
+	}
+
 	private static String located(BuiltTrees trees, String file, int line) {
 		return located(trees, file, line, false);
 	}
@@ -312,9 +327,17 @@ public class BuiltTreesTest {
 	// error as they do.
 	private static String located(BuiltTrees trees, String file, int line,
 			boolean semicolon) {
-		BuiltTrees.Place place = trees.located(path(file), line, 300, semicolon);
+		ProjectDiagnostic error = semicolon
+				? ProjectDiagnostic.missingSemicolon(path(file), line, "")
+				: new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR, "",
+						path(file), line);
+		return located(trees, error);
+	}
+
+	private static String located(BuiltTrees trees, ProjectDiagnostic error) {
+		BuiltTrees.Place place = trees.located(error.file(), error, 300);
 		BuiltTrees lines = (BuiltTrees) trees.lines();
-		assertEquals(place, lines.located(path(file), line, 300, semicolon));
+		assertEquals(place, lines.located(error.file(), error, 300));
 		for (BuiltTrees.Program program : lines.programs) {
 			assertNull(program.tree());
 		}

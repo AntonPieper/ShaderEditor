@@ -876,6 +876,7 @@
 	<string name="fix_shader">Shader…</string>
 	<string name="fix_create">Erstellen</string>
 	<string name="fix_insert_semicolon">\';\' einfügen</string>
+	<string name="fix_write">%1$s schreiben</string>
 	<string name="fix_convert_shadertoy">Aus Shadertoy umwandeln</string>
 	<string name="fix_convert_twigl">Aus twigl umwandeln</string>
 	<string name="fix_add_precision">Precision ergänzen</string>
@@ -1536,6 +1537,8 @@
 	<string name="said_move_input">Nichts liefert %1$s, deshalb ist es schwarz; verschiebe die Deklaration nach %2$s und häng dort mit #pragma se input \"path\" ein Bild an</string>
 	<string name="said_add_texture">Nichts liefert %1$s, deshalb ist es schwarz; füge eine Textur mit dem Namen %1$s hinzu</string>
 	<string name="said_missing_semicolon">Nach \'%1$s\' fehlt ein \';\'</string>
+	<string name="said_whole_number">%1$s ist hier eine ganze Zahl, schreibe %2$s</string>
+	<string name="said_whole_numbers">%1$s sind hier ganze Zahlen, schreibe %2$s</string>
 	<string name="said_shadertoy_form">Das ist Shadertoy-Code: Er hat ein mainImage, aber kein main</string>
 	<string name="said_shadertoy_pass">Das ist Shadertoy-Code: Dieser Pass hat ein mainImage, aber kein main</string>
 	<string name="said_twigl_form">Das ist die Kurzform von twigl; sie läuft erst, wenn sie umgewandelt ist</string>

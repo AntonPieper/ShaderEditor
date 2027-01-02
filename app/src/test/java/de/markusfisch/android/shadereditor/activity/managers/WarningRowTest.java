@@ -201,6 +201,34 @@ public class WarningRowTest {
 	}
 
 	@Test
+	public void wholeNumbersAreWrittenAsFloatsInOneStep() throws IOException {
+		String text = "/*\uD83D\uDE42*/ float a = 1.5 * 2 + 30 - 2;\nfloat b;\n" +
+				"void main() { }\n";
+		start(text);
+		// The words of Android 16's driver, which fill the row alone.
+		report(error("'*' : wrong operand types - no operation '*' exists that " +
+				"takes a left-hand operand of type 'highp float' and a right " +
+				"operand of type 'const int' (or there is no acceptable " +
+				"conversion)", 1),
+				ProjectDiagnostic.wholeNumbers(ProjectPath.of("Grey/main.frag"),
+						1, List.of("2", "30", "2"), List.of(22, 26, 31)));
+		assertEquals(0, marks().open());
+		assertTrue(rowText(), rowText().startsWith("'*' : wrong operand"));
+		assertTrue(rowText(), rowText().endsWith(
+				"2, 30 are whole numbers here, write 2.0, 30.0"));
+		// As the trees of the build place them.
+		assertTrue(code().fixesOf(0).isEmpty());
+		marks().placeHint(23);
+		assertEquals("Write 2.0, 30.0",
+				code().fixesOf(0).get(0).labels().get(0));
+		code().applyFixOf(0, 0);
+		assertEquals(text.replace("2 + 30 - 2", "2.0 + 30.0 - 2.0"),
+				code().getDocument().text().toString());
+		code().getDocument().undo();
+		assertEquals(text, code().getDocument().text().toString());
+	}
+
+	@Test
 	public void theSecondWarningOfALineKeepsItsAdvice() throws IOException {
 		start("uniform float tim, dat;\nvoid main() { }\n");
 		report(warns(Said.of(Said.Kind.MEANT_ZERO, "dat", "date"), 1), warns(TIM, 1));

@@ -1285,6 +1285,113 @@ public final class ShaderTree {
 		}
 	}
 
+	/**
+	 * An expression that is part of no other, and the type of what the
+	 * text gives its value to: a variable it declares, or what the
+	 * function returns; null for none.
+	 */
+	public record Given(Expression value, String to) {
+	}
+
+	/**
+	 * The expressions written in part between from and to, but those of
+	 * the head of a for, of a size and of a label, and those of more than
+	 * 400 compiled tokens.
+	 */
+	public List<Given> expressions(int from, int to) {
+		List<Given> found = new ArrayList<>();
+		for (int k = Math.max(0, pieceAt(from)); k < pieces.length &&
+				starts[k] < to; ++k) {
+			Piece piece = pieces[k];
+			Nodes nodes = piece.nodes;
+			// The nodes around node j, the innermost last.
+			Ints around = new Ints();
+			for (int j = nodes.size - 1; j >= 0; --j) {
+				int first = nodes.first[j];
+				while (around.size > 0 &&
+						nodes.first[around.at[around.size - 1]] > first) {
+					--around.size;
+				}
+				if (nodes.kind[j] < Nodes.CALL || nodes.kind[j] > Nodes.LITERAL) {
+					around.add(j);
+					continue;
+				}
+				int end = nodes.end[j];
+				if (starts[k] + end(piece, first, true) < to &&
+						starts[k] + end(piece, end - 1, false) > from &&
+						end - first <= LONGEST_VALUE) {
+					String[] type = new String[1];
+					if (isValue(piece, around, first, type)) {
+						found.add(0, new Given(expression(k, new int[]{j}), type[0]));
+					}
+				}
+				while (j > 0 && nodes.first[j - 1] >= first) {
+					--j;
+				}
+			}
+		}
+		return found;
+	}
+
+	// Whether the expression from token first on, in the nodes around, is
+	// one of those expressions; type[0] is then the type it is given to.
+	private static boolean isValue(Piece piece, Ints around, int first,
+			String[] type) {
+		Nodes nodes = piece.nodes;
+		int[] symbol = piece.tokens.symbol;
+		for (int a = around.size; a-- > 0; ) {
+			int start = nodes.first[around.at[a]];
+			switch (nodes.kind[around.at[a]]) {
+				case Nodes.CONSTANT:
+					continue;
+				case Nodes.DECLARATOR:
+					if (symbol[first - 1] != Words.ASSIGN) {
+						return false;
+					}
+					type[0] = given(piece, Names.VARIABLE, start);
+					if (a == 0 || nodes.kind[around.at[a - 1]] != Nodes.LOOP) {
+						return true;
+					}
+					continue;
+				case Nodes.JUMP:
+					for (int i = first; i-- > 0 && type[0] == null; ) {
+						type[0] = given(piece, Names.FUNCTION, i);
+					}
+					return true;
+				case Nodes.LOOP:
+					int level = symbol[start] == Words.FOR ? 1 : 0;
+					for (int i = start + 2; level > 0 && i < first; ++i) {
+						level += symbol[i] == Words.LEFT_PAREN ? 1
+								: symbol[i] == Words.RIGHT_PAREN ? -1 : 0;
+					}
+					return level == 0;
+				case Nodes.EXPRESSION_STATEMENT:
+				case Nodes.DECLARATION:
+					// The head of a for may hold either.
+					continue;
+				case Nodes.IF:
+				case Nodes.SWITCH:
+				case Nodes.BLOCK:
+					return true;
+				default:
+					return false;
+			}
+		}
+		return false;
+	}
+
+	// The type of what the step of this kind declares with its name at
+	// token, or null.
+	private static String given(Piece piece, byte step, int token) {
+		Names names = piece.names;
+		for (int i = 0; i < names.size; ++i) {
+			if (names.step[i] == step && names.a[i] == token) {
+				return type(piece, i);
+			}
+		}
+		return null;
+	}
+
 	/** Whether the text had more than about 100,000 tokens: see {@link #read}. */
 	public boolean large() {
 		return large;

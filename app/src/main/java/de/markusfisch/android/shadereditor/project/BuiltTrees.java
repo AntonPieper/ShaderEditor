@@ -40,8 +40,8 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
  * trees may be asked for {@link #off} on any thread.
  */
 public final class BuiltTrees implements BuiltLines {
-	// Where the trees place an error its driver reported, or the ';' its
-	// engine showed missing; null for one of another build.
+	// Where the trees place an error its driver reported, or what its
+	// engine showed wrong there; null for one of another build.
 	public interface Located {
 		Place at(ProjectDiagnostic error);
 	}
@@ -493,17 +493,19 @@ public final class BuiltTrees implements BuiltLines {
 	}
 
 	/**
-	 * Where the trees place the error a driver reported on a 1-based line,
-	 * or for semicolon, the token the engine showed a ';' missing behind:
-	 * the first ERROR or MISSING node, or the token before the MISSING ';',
+	 * Where the trees place an error a driver reported, or what the engine
+	 * showed wrong there: the first ERROR or MISSING node, the token before
+	 * the MISSING ';', or from the first of the whole numbers to the last,
 	 * of every program that compiles the line, if it is the same in all and
 	 * written in file at or before the line; else null, as the driver may
 	 * have refused what no tree can see. A program that compiles the line
 	 * twice, as a file included twice, cannot tell which the driver meant.
 	 */
 	@Override
-	public Place located(ProjectPath file, int line, int language,
-			boolean semicolon) {
+	public Place located(ProjectPath file, ProjectDiagnostic reported,
+			int language) {
+		int line = reported.line();
+		List<Integer> numbers = reported.wholeNumberColumns();
 		Place found = null;
 		for (Program program : programs) {
 			if (!CompiledSource.compiles(program.compiled.version(),
@@ -526,7 +528,11 @@ public final class BuiltTrees implements BuiltLines {
 			if (last < 0) {
 				continue;
 			}
-			int[] error = semicolon ? program.semicolon : program.error;
+			int start = program.lineStarts[last];
+			int[] error = reported.isMissingSemicolon() ? program.semicolon
+					: numbers.isEmpty() ? program.error
+					: new int[]{start + numbers.get(0),
+							start + numbers.get(numbers.size() - 1) + 1};
 			Place place = error == null ? null : program.place(error[0], error[1]);
 			int at = error == null ? 0 : Arrays.binarySearch(program.lineStarts,
 					error[0]);
