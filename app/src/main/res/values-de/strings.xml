@@ -77,7 +77,6 @@
 	<string name="cannot_set_screensaver">Bildschirmschoner nicht festgelegt: %s</string>
 	<string name="sort_by_last_modification">Nach letzter Änderung sortieren</string>
 	<string name="no_shader_selected">Kein Shader ausgewählt</string>
-	<string name="file_in_folder">%1$s · %2$s</string>
 	<string name="shader">Shader</string>
 	<string name="keyboard">Tastatur</string>
 	<string name="running">Ausführung</string>

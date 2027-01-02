@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.view.View;
 import android.widget.TextView;
@@ -19,6 +20,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -28,6 +30,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -88,6 +91,21 @@ public class ExploredWallpaperTest extends DrawerOnScreen {
 		work();
 
 		assertEquals(app.getString(R.string.wallpaper_unchanged), said());
+	}
+
+	@Test
+	public void theSettingsCallItAsLastOpenedDoes() throws Exception {
+		begin();
+		openExample(SILK);
+		setWallpaper();
+
+		assertEquals("Silk", ReflectionHelpers.callStaticMethod(
+				Class.forName("de.markusfisch.android.shadereditor." +
+						"fragment.LibraryChoice"), "name",
+				ClassParameter.from(Context.class, app),
+				ClassParameter.from(Projects.class, new Projects(screen)),
+				ClassParameter.from(String.class, Preferences.WALLPAPER_SHADER),
+				ClassParameter.from(long.class, 0L)));
 	}
 
 	@Test

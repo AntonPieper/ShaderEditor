@@ -78,7 +78,6 @@
 	<string name="cannot_set_screensaver">Не удалось задать заставку: %s</string>
 	<string name="sort_by_last_modification">Сортировать по недавним изменениям</string>
 	<string name="no_shader_selected">Шейдер не выбран</string>
-	<string name="file_in_folder">%1$s · %2$s</string>
 	<string name="shader">Шейдер</string>
 	<string name="keyboard">Клавиатура</string>
 	<string name="running">Запуск</string>

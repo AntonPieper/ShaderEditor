@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.graphics.PictureSize;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.NameOrder;
 import de.markusfisch.android.shadereditor.navigation.Shown;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
@@ -183,11 +184,12 @@ final class LibraryChoice {
 		if (installed == null) {
 			return null;
 		}
-		// A file of another folder is named with that folder. No source and
-		// no file of the library: its file is gone.
+		// A file of another folder is called as Last opened calls it. No
+		// source and no file of the library: its file is gone.
 		return installed.source() != null
-				? context.getString(R.string.file_in_folder,
-						installed.entry().getFileName(), installed.source())
+				? Kept.of(installed.project() != null ? installed.project()
+						: projects.libraryKey()).called(
+						installed.entry().toString(), installed.source())
 				: context.getString(R.string.wallpaper_of_deleted_file);
 	}
 
