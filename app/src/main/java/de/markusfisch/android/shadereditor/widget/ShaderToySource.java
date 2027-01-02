@@ -18,6 +18,11 @@ public final class ShaderToySource {
 	// the search cost the square of the line length.
 	private static final Pattern PATTERN_SHADER_TOY = Pattern.compile(
 			"void\\s+mainImage\\s*\\(");
+	// The head of a mainImage() whose body has begun, without comments.
+	private static final Pattern PATTERN_BODY = Pattern.compile(
+			"void\\s+mainImage\\s*\\([^)]*\\)\\s*\\{");
+	private static final Pattern PATTERN_COMMENT = Pattern.compile(
+			"//[^\n]*|/\\*(?s:.*?)\\*/");
 	private static final Pattern PATTERN_MAIN = Pattern.compile(
 			"void\\s+main\\s*\\(");
 
@@ -57,42 +62,110 @@ public final class ShaderToySource {
 
 	/**
 	 * Converts {@code document}, whose text is {@code src}, if one of the
-	 * texts the edits put in brought its mainImage() in. The texts are
-	 * used up, the conversion's own among them. asImport writes the file
-	 * as {@link #tab} does, with the caret on the author's first line.
+	 * texts the edits put in brought its mainImage() in. A head without a
+	 * body converts nothing and is {@linkplain #awaitBody kept} until the
+	 * body is there; otherwise the texts are used up, the conversion's own
+	 * among them. asImport writes the file as {@link #tab} does. The caret
+	 * goes to the author's first line, but stays where it is in the
+	 * author's text when the head was typed and its body came later.
 	 *
-	 * @return the converted text, or null if it needs no conversion.
+	 * @return the converted text, or null if it is not converted.
 	 */
 	@Nullable
 	public static String convert(@NonNull Document document,
 			@NonNull String src, @NonNull List<Text> inserted,
 			boolean asImport) {
-		String converted = null;
-		int caret = 0;
-		for (int i = 0; converted == null && i < inserted.size(); ++i) {
-			if (needsConversion(src, inserted.get(i).toString())) {
-				if (asImport) {
-					ShaderToyProject.Tab tab = tab(src);
-					converted = tab.text();
-					caret = tab.code();
-				} else {
-					converted = convert(src);
-				}
+		boolean brought = false;
+		boolean pasted = false;
+		for (Text text : inserted) {
+			String put = text.toString();
+			if (PATTERN_SHADER_TOY.matcher(put).find()) {
+				brought = true;
+				// A paste has its lines or its body, a typed head neither.
+				pasted |= text.lineCount() > 1 || hasBody(put);
 			}
 		}
-		if (converted != null) {
-			replace(document, converted, caret);
+		if (!brought || !needsConversion(src)) {
+			inserted.clear();
+			return null;
 		}
+		if (!hasBody(src)) {
+			awaitBody(inserted);
+			return null;
+		}
+		int anchor = document.selection().anchor();
+		int head = document.selection().head();
+		String converted;
+		if (asImport) {
+			ShaderToyProject.Tab tab = tab(src);
+			converted = tab.text();
+			if (pasted) {
+				anchor = head = tab.code();
+			} else {
+				anchor = tab.code() + ShaderToyProject.inCode(src, anchor);
+				head = tab.code() + ShaderToyProject.inCode(src, head);
+			}
+		} else {
+			converted = convert(src);
+			if (pasted) {
+				anchor = head = 0;
+			} else {
+				int code = AddPrecision.BLOCK.length() + 1 +
+						ShaderToyInputs.declarations(src).length();
+				anchor = code + renamed(src, anchor);
+				head = code + renamed(src, head);
+			}
+		}
+		replace(document, converted, anchor, head);
 		inserted.clear();
 		return converted;
+	}
+
+	/** Keep of inserted only the heads that still wait for their body. */
+	public static void awaitBody(@NonNull List<Text> inserted) {
+		for (int i = inserted.size() - 1; i >= 0; --i) {
+			String put = inserted.get(i).toString();
+			if (!PATTERN_SHADER_TOY.matcher(put).find() || hasBody(put)) {
+				inserted.remove(i);
+			}
+		}
+	}
+
+	private static boolean hasBody(String src) {
+		return PATTERN_BODY.matcher(
+				PATTERN_COMMENT.matcher(src).replaceAll(" ")).find();
+	}
+
+	// Where offset of src is once its inputs are renamed.
+	private static int renamed(String src, int offset) {
+		int word = offset;
+		while (word > 0 && isWordPart(src.charAt(word - 1))) {
+			--word;
+		}
+		int end = offset;
+		while (end < src.length() && isWordPart(src.charAt(end))) {
+			++end;
+		}
+		return ShaderToyInputs.rename(src.substring(0, word)).length() +
+				Math.min(offset - word, ShaderToyInputs.rename(
+						src.substring(word, end)).length());
+	}
+
+	private static boolean isWordPart(char c) {
+		return Character.isLetterOrDigit(c) || c == '_';
 	}
 
 	/** Put converted in place of the whole text, as one undo step. */
 	public static void replace(@NonNull Document document,
 			@NonNull String converted, int caret) {
+		replace(document, converted, caret, caret);
+	}
+
+	private static void replace(Document document, String converted,
+			int anchor, int head) {
 		document.beginBatch();
 		document.take(Text.of(converted), false);
-		document.select(caret, caret);
+		document.select(anchor, head);
 		document.endBatch();
 	}
 

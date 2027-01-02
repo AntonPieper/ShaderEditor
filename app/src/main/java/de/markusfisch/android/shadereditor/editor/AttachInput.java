@@ -38,6 +38,14 @@ public final class AttachInput {
 	private static final Pattern FRAME_AND_SAMPLING = Pattern.compile(
 			"\\s(?:frame|filter|min|mag|mipmap|wrap)=\\S*");
 
+	// A channel of a tab in ShaderToy's form, and a line that reads a
+	// picture.
+	private static final Pattern CHANNEL = Pattern.compile("iChannel[0-3]");
+	private static final Pattern MAIN_IMAGE =
+			Pattern.compile("\\bvoid\\s+mainImage\\s*\\(");
+	private static final Pattern PICTURE = Pattern.compile(
+			"#pragma se input \"[^\"]*\\.(?i:png|jpe?g|webp|gif|bmp|exr)\"");
+
 	private static final Pattern EXACT = Pattern.compile(
 			"\n(uniform highp u?sampler2D )");
 
@@ -93,6 +101,11 @@ public final class AttachInput {
 		String lead = text.substring(
 				text.lastIndexOf('\n', spot.start() - 1) + 1, spot.start());
 		String indent = lead.isBlank() ? lead : "";
+		if (!sampling && !lines[0].contains(" wrap=") &&
+				PICTURE.matcher(lines[0]).lookingAt() &&
+				repeats(text, sampler)) {
+			lines[0] += " wrap=repeat";
+		}
 		List<String> names = spot.names();
 		String before = declare(spot, names.subList(0, spot.index()));
 		String after = declare(spot, names.subList(spot.index() + 1,
@@ -158,11 +171,19 @@ public final class AttachInput {
 
 	/**
 	 * How the input line of sampler that Replace changes reads a picture;
-	 * as every picture is read where sampler has none.
+	 * where sampler has none, as every picture is read, or repeated where
+	 * it is a channel of a ShaderToy tab.
 	 */
 	public static Sampling sampling(String text, String sampler) {
 		Matcher old = annotation(text, m -> sampler.equals(m.group(4)));
-		return sampling(old != null ? old.group(3) : "");
+		return sampling(old != null ? old.group(3)
+				: repeats(text, sampler) ? " wrap=repeat" : "");
+	}
+
+	// ShaderToy repeats unless told otherwise.
+	private static boolean repeats(String text, String sampler) {
+		return CHANNEL.matcher(sampler).matches() &&
+				MAIN_IMAGE.matcher(PreprocessorScan.code(text)).find();
 	}
 
 	// The same of the options of an input line.

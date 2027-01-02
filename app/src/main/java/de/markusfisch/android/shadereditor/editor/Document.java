@@ -178,6 +178,7 @@ public final class Document {
 	private boolean updated;
 	// See take.
 	private boolean taking, said;
+	private boolean restoring;
 	// Becomes a step of the history when the batch ends.
 	private Step batchStep;
 	// The step batchStep continues if it is typing.
@@ -542,6 +543,11 @@ public final class Document {
 		return took;
 	}
 
+	// For a listener, while it hears of a change: Undo or Redo makes it.
+	public boolean isRestoring() {
+		return restoring;
+	}
+
 	// For a listener, while it hears of a change.
 	public boolean isTaking() {
 		return taking;
@@ -716,11 +722,13 @@ public final class Document {
 		typing = null;
 		behind |= step.parts;
 		redo.addLast(step);
+		restoring = true;
 		for (int i = step.changes.size(); i-- > 0; ) {
 			Change change = step.changes.get(i);
 			apply(new Change(change.start(), change.inserted(),
 					change.removed()), 0);
 		}
+		restoring = false;
 		bytes -= step.grown;
 		selection = step.selectionBefore;
 		state = step.stateBefore;
@@ -738,9 +746,11 @@ public final class Document {
 		typing = null;
 		behind &= !step.parts;
 		undo.addLast(step);
+		restoring = true;
 		for (Change change : step.changes) {
 			apply(change, 0);
 		}
+		restoring = false;
 		bytes += step.grown;
 		selection = step.selectionAfter;
 		state = step.stateAfter;

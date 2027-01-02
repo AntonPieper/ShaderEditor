@@ -166,7 +166,10 @@ final class CodeViewSourceEditor {
 	private final Document.Listener documentListener = new Document.Listener() {
 		@Override
 		public void onChange(Document.Change change, Text before) {
-			inserted.add(change.inserted());
+			// What Undo or Redo brings back is never converted.
+			if (!document.isRestoring()) {
+				inserted.add(change.inserted());
+			}
 		}
 
 		@Override
@@ -226,9 +229,6 @@ final class CodeViewSourceEditor {
 	private String tunable;
 	private int updateDelay = 400;
 	private int inputType = -1;
-	// The text converted from ShaderToy's form last.
-	@Nullable
-	private Text converting;
 	// Whether ShaderToy's form is converted, which a file is only in
 	// the library's root.
 	private boolean convert = true;
@@ -551,9 +551,8 @@ final class CodeViewSourceEditor {
 		if (uses != null) {
 			showAgain();
 		}
-		// The text as it is now is not the user's doing: only what is
-		// put in after is converted.
-		converting = shaderToy ? document.text() : null;
+		// show() forgot what was put in: only what is put in after is
+		// converted.
 		convert = shaderToy;
 		if (scroll != null) {
 			view.restoreScroll(scroll);
@@ -594,7 +593,7 @@ final class CodeViewSourceEditor {
 	// put in from here on is converted.
 	public void setShaderToy(boolean shaderToy) {
 		if (shaderToy != convert) {
-			converting = shaderToy ? document.text() : null;
+			inserted.clear();
 			convert = shaderToy;
 		}
 	}
@@ -687,8 +686,9 @@ final class CodeViewSourceEditor {
 			restored.select(selection[0], selection[1]);
 		}
 		show(restored, GLSL);
+		// No edit: nothing of it is converted, which Undo may have taken
+		// back before.
 		convert = true;
-		inserted.add(document.text());
 		view.bringCaretIntoView();
 	}
 
@@ -1392,21 +1392,16 @@ final class CodeViewSourceEditor {
 		// for it.
 		if (convert && !inserted.isEmpty() &&
 				isShaderToySource(analysis.knowledge())) {
-			String source = getText();
-			// Not again after the conversion was undone.
-			Text now = document.text();
-			String converted = now == converting || converting != null &&
-					source.equals(converting.toString())
-					? null
-					: ShaderToySource.convert(document, source, inserted,
-					projectMode);
-			if (converted != null) {
-				converting = now;
+			if (ShaderToySource.convert(document, getText(), inserted,
+					projectMode) != null) {
 				view.bringCaretIntoView();
 			}
+		} else if (convert) {
+			// A typed head is not yet read as a function without its body.
+			ShaderToySource.awaitBody(inserted);
+		} else {
+			inserted.clear();
 		}
-		// Used up also when nothing was converted.
-		inserted.clear();
 		tellShaderToyJson();
 	}
 

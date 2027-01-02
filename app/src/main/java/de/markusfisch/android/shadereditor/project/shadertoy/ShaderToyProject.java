@@ -104,6 +104,12 @@ public final class ShaderToyProject {
 	public record Tab(String text, int code) {
 	}
 
+	/** Where offset of a tab's code is from {@link Tab#code} on. */
+	public static int inCode(String code, int offset) {
+		return STATED_ABOVE.matcher(code.substring(0, offset)).replaceAll("")
+				.length();
+	}
+
 	/**
 	 * The file for the code of one tab, pasted into a folder: a pass
 	 * that other files read keeps the alpha of its colour, as a buffer
