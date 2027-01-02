@@ -94,7 +94,6 @@ import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
-import de.markusfisch.android.shadereditor.tuning.ToControl;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
