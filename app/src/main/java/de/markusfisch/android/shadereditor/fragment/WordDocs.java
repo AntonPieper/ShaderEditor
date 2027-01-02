@@ -141,12 +141,21 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		return UNIFORMS.get(name);
 	}
 
+	// The line that declares a uniform of the app or samples of sound.
+	@NonNull
+	static String statement(@NonNull String name) {
+		UniformDef uniform = UNIFORMS.get(name);
+		return uniform != null
+				? statement(uniform)
+				: UniformMicrophonePageFragment.samples(name);
+	}
+
 	// Those messages say are undeclared and the declarations lack, each
 	// once, in the order the messages name them.
 	@NonNull
-	static List<UniformDef> undeclaredUniforms(@NonNull List<String> messages,
+	static List<String> undeclaredUniforms(@NonNull List<String> messages,
 			@NonNull Knowledge declarations) {
-		List<UniformDef> found = new ArrayList<>();
+		List<String> found = new ArrayList<>();
 		for (String message : messages) {
 			if (!message.toLowerCase(Locale.ROOT)
 					.contains("undeclared")) {
@@ -154,14 +163,35 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			}
 			Matcher m = QUOTED.matcher(message);
 			while (m.find()) {
-				UniformDef uniform = UNIFORMS.get(m.group(1));
-				if (uniform != null && !found.contains(uniform) &&
-						declarations.at(-1, uniform.getName()).isEmpty()) {
-					found.add(uniform);
+				String name = m.group(1);
+				if ((UNIFORMS.containsKey(name) || isSamples(name)) &&
+						!found.contains(name) &&
+						declarations.at(-1, name).isEmpty()) {
+					found.add(name);
 				}
 			}
 		}
 		return found;
+	}
+
+	private static boolean isSamples(String word) {
+		return HostDirective.MICROPHONE.equals(word) ||
+				HostDirective.SOUND.equals(word) ||
+				HostDirective.PLAYBACK.equals(word);
+	}
+
+	// Without "uniform " and ";", as the fixes say it. Only project mode
+	// has samples of sound.
+	private List<String> undeclared(List<String> messages) {
+		List<String> pairs = new ArrayList<>();
+		for (String name : undeclaredUniforms(messages, host.declared())) {
+			if (navigates || !isSamples(name)) {
+				String statement = statement(name);
+				pairs.add(statement.substring("uniform ".length(),
+						statement.length() - 1));
+			}
+		}
+		return pairs;
 	}
 
 	// and is a format such as "%1$s and %2$s".
@@ -187,40 +217,34 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	@Override
 	public List<CodeView.Fix> fixes(int line,
 			@NonNull List<String> messages) {
-		List<UniformDef> uniforms = undeclaredUniforms(messages,
-				host.declared());
-		if (uniforms.isEmpty()) {
+		List<String> pairs = undeclared(messages);
+		if (pairs.isEmpty()) {
 			return List.of();
 		}
 		Context context = view.getContext();
-		if (uniforms.size() == 1) {
-			UniformDef uniform = uniforms.get(0);
+		if (pairs.size() == 1) {
+			String pair = pairs.get(0);
+			int space = pair.lastIndexOf(' ');
 			String full = context.getString(R.string.fix_add_uniform,
-					uniform.getTypeWords(), uniform.getDeclarator());
+					pair.substring(0, space), pair.substring(space + 1));
 			return List.of(CodeView.Fix.of(full, List.of(full,
 					context.getString(R.string.fix_add_uniform_name,
-							uniform.getName()),
+							pair.substring(space + 1).split("\\[")[0]),
 					context.getString(R.string.fix_add_uniform_short))));
-		}
-		List<String> pairs = new ArrayList<>();
-		for (UniformDef uniform : uniforms) {
-			pairs.add(uniform.getTypeWords() + " " +
-					uniform.getDeclarator());
 		}
 		return List.of(CodeView.Fix.of(context.getString(
 						R.string.a11y_fix_add_uniforms, joinAnd(pairs,
 								context.getString(R.string.a11y_list_and))),
 				List.of(context.getResources().getQuantityString(
-						R.plurals.fix_add_uniforms, uniforms.size(),
-						uniforms.size()))));
+						R.plurals.fix_add_uniforms, pairs.size(),
+						pairs.size()))));
 	}
 
 	@Override
 	public void apply(int line, @NonNull List<String> messages, int index) {
 		List<String> statements = new ArrayList<>();
-		for (UniformDef uniform : undeclaredUniforms(messages,
-				host.declared())) {
-			statements.add(statement(uniform));
+		for (String pair : undeclared(messages)) {
+			statements.add("uniform " + pair + ";");
 		}
 		if (!statements.isEmpty()) {
 			host.addUniforms(statements);

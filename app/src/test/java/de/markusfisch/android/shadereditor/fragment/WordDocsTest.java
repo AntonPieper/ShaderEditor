@@ -14,7 +14,6 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import java.util.List;
 import java.util.Map;
 
-import de.markusfisch.android.shadereditor.opengl.UniformDef;
 import de.markusfisch.android.shadereditor.syntax.GlslDocs;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
@@ -56,14 +55,25 @@ public class WordDocsTest {
 
 	@Test
 	public void fixesAllUndeclaredUniformsOfALineOnceInTheirOrder() {
-		List<UniformDef> uniforms = WordDocs.undeclaredUniforms(List.of(
+		List<String> uniforms = WordDocs.undeclaredUniforms(List.of(
 				"'cameraOrientation' : undeclared identifier",
 				"'cameraAddent' : undeclared identifier",
 				"'cameraOrientation' : undeclared identifier"),
 				Knowledge.NONE);
-		assertEquals(2, uniforms.size());
-		assertEquals("cameraOrientation", uniforms.get(0).getName());
-		assertEquals("cameraAddent", uniforms.get(1).getName());
+		assertEquals(List.of("cameraOrientation", "cameraAddent"), uniforms);
+	}
+
+	// The samples of sound are declared as Add to shader declares them.
+	@Test
+	public void addsTheSamplesAsAddToShaderDoes() {
+		for (String word : new String[]{"microphoneSamples", "soundSamples",
+				"playbackSamples"}) {
+			assertEquals(word, only(WordDocs.undeclaredUniforms(List.of(
+					"'" + word + "' : undeclared identifier"),
+					Knowledge.NONE)));
+			assertEquals(UniformMicrophonePageFragment.samples(word),
+					WordDocs.statement(word));
+		}
 	}
 
 	@Test
@@ -76,9 +86,9 @@ public class WordDocsTest {
 				WordDocs.joinAnd(List.of("a", "b", "c"), and));
 	}
 
-	private static String only(List<UniformDef> uniforms) {
+	private static String only(List<String> uniforms) {
 		assertEquals(1, uniforms.size());
-		return uniforms.get(0).getName();
+		return uniforms.get(0);
 	}
 
 	@Test
