@@ -3,8 +3,10 @@ package de.markusfisch.android.shadereditor.project;
 import androidx.core.util.Supplier;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
@@ -34,11 +36,11 @@ final class VersionKeeper {
 	// What was changed on the day today, as told since the app runs.
 	private final Set<String> seen = new HashSet<>();
 	private long today;
-	// The files written while jobs look at them, as they were before; null
-	// for one that was not there.
-	private final Map<ProjectPath, ProjectFiles.Read> before =
-			new HashMap<>();
-	private int jobs;
+	// For each look that is not done the files written since it was asked
+	// for, as they were before; null for one that was not there. Under the
+	// lock of this.
+	private final Set<Map<ProjectPath, ProjectFiles.Read>> looks =
+			Collections.newSetFromMap(new IdentityHashMap<>());
 
 	VersionKeeper(PictureStore store, Versions versions, Builtins builtins,
 			Executor keeper, Clock clock) {
@@ -77,9 +79,9 @@ final class VersionKeeper {
 			}
 			job = wallpaper || seen.add(path != null ? path.toString()
 					: "\n" + shader);
-			jobs += job ? 1 : 0;
-			read = path != null && jobs > 0 && !before.containsKey(path);
+			read = path != null && (job || !looks.isEmpty());
 		}
+		Map<ProjectPath, ProjectFiles.Read> before = new HashMap<>();
 		PictureStore.Open open = store.open(shader);
 		try {
 			ProjectStore files = job || read ? from.get() : null;
@@ -87,6 +89,11 @@ final class VersionKeeper {
 				ProjectFiles.Read was = files.read(path, Document.MAX_BYTES);
 				synchronized (this) {
 					before.put(path, was);
+					for (Map<ProjectPath, ProjectFiles.Read> look : looks) {
+						if (!look.containsKey(path)) {
+							look.put(path, was);
+						}
+					}
 				}
 			}
 			if (!job) {
@@ -96,48 +103,52 @@ final class VersionKeeper {
 			// Both may be others as soon as this returns.
 			String values = ChosenValues.held(store, shader);
 			Previews.Picture picture = Previews.of(store).get(shader);
+			synchronized (this) {
+				looks.add(before);
+			}
 			keeper.execute(() -> {
 				try {
-					keep(files, open, shader, values, picture, wallpaper, now);
+					keep(files, before, open, shader, values, picture,
+							wallpaper, now);
 					if (path != null) {
-						keepReaders(files, path, shader, now);
+						keepReaders(files, before, path, shader, now);
 					}
 				} catch (IOException | RuntimeException | OutOfMemoryError e) {
 					// This one is not kept.
 				} finally {
-					ended();
+					ended(before);
 				}
 				if (!wallpaper) {
 					versions.save(open, now);
 				}
 			});
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {
-			if (job) {
-				ended();
-			}
+			// Nothing is kept.
 		}
 	}
 
-	private synchronized void ended() {
-		if (--jobs == 0) {
-			before.clear();
-		}
+	private synchronized void ended(
+			Map<ProjectPath, ProjectFiles.Read> before) {
+		looks.remove(before);
 	}
 
 	// The others that read path are changed with it.
-	private void keepReaders(ProjectStore files, ProjectPath path,
+	private void keepReaders(ProjectStore files,
+			Map<ProjectPath, ProjectFiles.Read> before, ProjectPath path,
 			ProjectPath shader, Versions.Saved now) throws IOException {
 		for (ProjectPath other : versions.readers(path)) {
 			if (!other.equals(shader)) {
 				PictureStore.Open open = store.open(other);
-				keep(files, open, other, ChosenValues.held(store, other),
+				keep(files, before, open, other,
+						ChosenValues.held(store, other),
 						Previews.of(store).get(other), false, now);
 				versions.save(open, now);
 			}
 		}
 	}
 
-	private void keep(ProjectStore files, PictureStore.Open open,
+	private void keep(ProjectStore files,
+			Map<ProjectPath, ProjectFiles.Read> before, PictureStore.Open open,
 			ProjectPath shader, String values, Previews.Picture picture,
 			boolean wallpaper, Versions.Saved now) throws IOException {
 		Versions.Saved saved = versions.saved(shader);
@@ -160,7 +171,7 @@ final class VersionKeeper {
 			made = Preparation.prepare(new FilesOver(was.keySet(), gone,
 					was::get, files), shader, ProjectLimits.DEFAULT, builtins);
 			// One written meanwhile may have been read as it is now.
-		} while (isBehind(was));
+		} while (isBehind(was, before));
 		ProjectFiles.Content own = made.author().get(shader);
 		Text text = own != null ? OpenProject.textOf(own) : null;
 		if (text != null && OpenProject.opensRunning(shader, text)) {
@@ -170,7 +181,8 @@ final class VersionKeeper {
 	}
 
 	private synchronized boolean isBehind(
-			Map<ProjectPath, ProjectFiles.Read> was) {
+			Map<ProjectPath, ProjectFiles.Read> was,
+			Map<ProjectPath, ProjectFiles.Read> before) {
 		return before.size() > was.size();
 	}
 }

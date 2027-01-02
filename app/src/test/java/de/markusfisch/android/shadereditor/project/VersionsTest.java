@@ -203,6 +203,18 @@ public class VersionsTest {
 		assertEquals("float part() { return 1.0; }\n", text(MAIN, 0, PART));
 	}
 
+	// Update wallpaper saves what was typed first.
+	@Test
+	public void theWallpaperIsOfWhatWasSavedJustBefore() throws IOException {
+		begin(MAIN, READS + "// 1\n");
+		keeper.installed(this::files, MAIN);
+		begin(MAIN, READS + "// 2\n");
+		keeping.run();
+		assertEquals(2, count());
+		assertEquals(READS + "// 1\n", text(MAIN, 0, MAIN));
+		assertEquals(READS, text(MAIN, 1, MAIN));
+	}
+
 	@Test
 	public void aFileThatIsNewIsNotInTheVersionBefore() throws IOException {
 		Files.delete(new File(root, PART.toString()).toPath());
