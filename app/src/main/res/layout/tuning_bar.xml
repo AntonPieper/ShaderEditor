@@ -184,6 +184,16 @@
 				android:layout_width="48dp"
 				android:layout_height="48dp"
 				app:icon="@drawable/ic_add" />
+
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/tuning_control"
+				style="@style/TuningStepChip"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginStart="8dp"
+				android:contentDescription="@string/tuning_control_said"
+				android:text="@string/tuning_control"
+				app:icon="@drawable/ic_tune" />
 		</LinearLayout>
 
 		<de.markusfisch.android.shadereditor.widget.TuningRuler

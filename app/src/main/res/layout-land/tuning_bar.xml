@@ -80,6 +80,17 @@
 				android:layout_height="48dp"
 				android:background="?attr/selectableItemBackgroundBorderless"
 				android:src="@drawable/ic_chevron_right" />
+
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/tuning_control"
+				style="@style/TuningStepChip"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginStart="8dp"
+				android:layout_marginEnd="12dp"
+				android:contentDescription="@string/tuning_control_said"
+				android:text="@string/tuning_control"
+				app:icon="@drawable/ic_tune" />
 		</LinearLayout>
 
 		<!-- Where GLSL needs a constant. -->

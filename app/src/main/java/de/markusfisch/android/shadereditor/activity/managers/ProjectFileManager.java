@@ -16,9 +16,13 @@ import androidx.core.util.Consumer;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -55,6 +59,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.tuning.ControlValues;
+import de.markusfisch.android.shadereditor.tuning.ToControl;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
 import de.markusfisch.android.shadereditor.tuning.Tuner;
@@ -230,6 +235,9 @@ public final class ProjectFileManager {
 	private final ExecutorService tuning =
 			Executors.newSingleThreadExecutor();
 	private boolean tuningEdits;
+	// Waits for the build of a text with a new control.
+	@Nullable
+	private Runnable controlMade;
 	// While what runs is one of them.
 	@Nullable
 	private Document tunedDocument;
@@ -927,6 +935,7 @@ public final class ProjectFileManager {
 		}
 		// What runs replaces the session's build.
 		endTuning(true);
+		controlMade = null;
 		OpenProject project = shown.getProject();
 		Document document = project.document(shown.getPath());
 		boolean tuned = document != null && document == tunedDocument &&
@@ -1054,6 +1063,11 @@ public final class ProjectFileManager {
 			// one in the engine and hands nothing over.
 			if (file != null && file.getProject() == project) {
 				runs(made);
+				Runnable then = controlMade;
+				controlMade = null;
+				if (then != null) {
+					then.run();
+				}
 			}
 		});
 	}
@@ -1416,6 +1430,56 @@ public final class ProjectFileManager {
 		}
 		session.end(keep);
 		tuningEnded(session, List.of());
+	}
+
+	/**
+	 * What makes the number at offset of the file shown a control, or null
+	 * where it can be none; see {@link ToControl#of}.
+	 */
+	@Nullable
+	public ToControl toControl(int offset, boolean colour,
+			@NonNull BigDecimal start, @Nullable String name) {
+		ProjectFile shown = file;
+		Document document = shown != null
+				? shown.getProject().document(shown.getPath())
+				: null;
+		if (document == null) {
+			return null;
+		}
+		// A constant of an include would be this one a second time.
+		Set<String> taken = new HashSet<>();
+		if (ran != null && ran.author() != null) {
+			for (var entry : ran.author().files().entrySet()) {
+				if (!entry.getKey().equals(shown.getPath()) &&
+						ShaderLanguage.of(entry.getKey().getFileName()) !=
+								null) {
+					taken.addAll(Arrays.asList(
+							new String(entry.getValue().bytes(),
+									StandardCharsets.UTF_8).split("\\W+")));
+				}
+			}
+		}
+		return ToControl.of(document.text().toString(), offset, colour, start,
+				name, taken);
+	}
+
+	/**
+	 * Write what makes a number a control, and go on from the picture; then
+	 * runs once the build that has it does, after its controls were told.
+	 */
+	public void makeControl(@NonNull ToControl made, @NonNull Runnable then) {
+		ProjectFile shown = file;
+		Document document = shown != null
+				? shown.getProject().document(shown.getPath())
+				: null;
+		if (document == null) {
+			return;
+		}
+		editor.withoutRun(() -> made.apply(document));
+		goesOn(document, document.state());
+		runEdit();
+		// After runEdit, which ends what was waited for before.
+		controlMade = then;
 	}
 
 	/** The session ended, by itself where errors say why. */

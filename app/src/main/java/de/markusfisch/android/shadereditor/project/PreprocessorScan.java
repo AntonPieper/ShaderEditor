@@ -134,6 +134,26 @@ public record PreprocessorScan(
 		return depths.get(line - 1);
 	}
 
+	// #ifndef NAME, #define NAME, and the #endif that closes the first
+	// is the last directive: all of the file is inside one block.
+	public boolean isGuarded() {
+		int n = directives.size();
+		if (n < 3 || directives.get(0).kind() != Kind.IFNDEF ||
+				!directives.get(1).name().equals("define") ||
+				directives.get(n - 1).kind() != Kind.ENDIF ||
+				!directives.get(1).argument().split("\\s+")[0].equals(
+						directives.get(0).argument())) {
+			return false;
+		}
+		for (int i = 0; i < n; ++i) {
+			if ((directives.get(i).depth() == 0) != (i == 0 ||
+					i == n - 1)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	// The 1-based line after head and the last #extension, or after the
 	// #endif that closes the outermost conditional around it, so the
 	// declaration is never left out; at the end of that directive, past a

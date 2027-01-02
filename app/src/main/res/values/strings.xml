@@ -1064,6 +1064,10 @@
 	<string name="tuning_not_compiled">Not compiled: an #if leaves this number out, so the picture stays as it is</string>
 	<string name="tuning_colour">Colour</string>
 	<string name="tuning_as_numbers">As numbers</string>
+	<string name="tuning_control">Control</string>
+	<string name="tuning_control_said">Control: a slider for this in Adjust</string>
+	<string name="tuning_control_made">“%1$s” is now in Adjust</string>
+	<string name="tuning_control_name">Name of the control</string>
 	<string name="tuning_part">%1$s %2$s</string>
 	<string name="a11y_bar_running">running %1$s</string>
 	<string name="a11y_tuning_value">%1$s, started at %2$s</string>

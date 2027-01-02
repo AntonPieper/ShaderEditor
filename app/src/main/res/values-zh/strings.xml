@@ -1012,6 +1012,10 @@
 	<string name="tuning_not_compiled">未编译：#if 排除了此数值，画面保持不变</string>
 	<string name="tuning_colour">颜色</string>
 	<string name="tuning_as_numbers">以数值</string>
+	<string name="tuning_control">控件</string>
+	<string name="tuning_control_said">控件：在“调整”中为它提供滑块</string>
+	<string name="tuning_control_made">“%1$s”现在位于“调整”中</string>
+	<string name="tuning_control_name">控件名称</string>
 	<string name="tuning_part">%1$s %2$s</string>
 	<string name="a11y_bar_running">正在运行 %1$s</string>
 	<string name="a11y_tuning_value">%1$s，原值 %2$s</string>

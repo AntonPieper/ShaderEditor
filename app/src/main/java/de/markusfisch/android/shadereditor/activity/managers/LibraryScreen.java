@@ -23,6 +23,7 @@ import androidx.core.content.IntentCompat;
 import androidx.core.os.BundleCompat;
 import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -93,6 +94,7 @@ import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.service.LiveWallpaper;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
+import de.markusfisch.android.shadereditor.tuning.ToControl;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
@@ -104,6 +106,7 @@ import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.view.Motion;
 import de.markusfisch.android.shadereditor.widget.NumberDialog;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
+import de.markusfisch.android.shadereditor.widget.RenameDialog;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.SongRow;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
@@ -1671,6 +1674,16 @@ public final class LibraryScreen implements ShaderScreen {
 			public void retargeted(@NonNull TuningSession.Tuned tuned) {
 				caretOnTuned(tuned);
 			}
+
+			@Override
+			public boolean canControl(boolean colour) {
+				return toControl(colour) != null;
+			}
+
+			@Override
+			public void control(boolean colour) {
+				controlFromTune(colour);
+			}
 		});
 		backTunes.setEnabled(true);
 		extraKeysManager.setCovered(true);
@@ -1682,6 +1695,123 @@ public final class LibraryScreen implements ShaderScreen {
 			frame.toggleCodeVisibility();
 		}
 		return true;
+	}
+
+	// Key is the control's, which may have stood there; code whether the
+	// text showed before, state the document's once it was made, text what it
+	// was made from, at offset.
+	private record MadeControl(@NonNull Control.Key key, boolean isNew,
+			boolean code, int state, int offset, boolean colour,
+			@NonNull BigDecimal start, @Nullable double[] value) {
+	}
+
+	@Nullable
+	private ToControl toControl(boolean colour) {
+		TuningSession.Tuned tuned = tuning != null ? tuning.tuned() : null;
+		return tuned == null ? null : files.toControl(tuned.place().start,
+				colour, tuned.startValue(), null);
+	}
+
+	// The slider goes on in Adjust, where the picture follows at once: GLSL
+	// takes a constant's number only in a build.
+	private void controlFromTune(boolean colour) {
+		TuningSession session = tuning;
+		TuningSession.Tuned tuned = session != null ? session.tuned() : null;
+		if (tuned == null) {
+			return;
+		}
+		boolean code = codeBeforeTuning;
+		codeBeforeTuning = false;
+		files.endTuning(true);
+		TuningSession.Spot spot = session.spot();
+		// Its last digit, or right behind that the end of its parentheses.
+		makeControl(spot.from() + spot.text().length() - 1, colour,
+				tuned.startValue(), null, code, null);
+	}
+
+	private void makeControl(int offset, boolean colour,
+			@NonNull BigDecimal start, @Nullable String name, boolean code,
+			@Nullable double[] value) {
+		ProjectFile file = files.file();
+		ToControl change = file == null ? null
+				: files.toControl(offset, colour, start, name);
+		if (change == null) {
+			showCodeAgain(code);
+			return;
+		}
+		Document document = file.getProject().document(file.getPath());
+		var key = new Control.Key(file.getPath(), change.constant());
+		// Also for one that is a control already: it may be typed just now.
+		files.makeControl(change, () -> showMade(new MadeControl(key,
+				!change.edits().isEmpty(), code, document.state(), offset,
+				colour, start, value)));
+	}
+
+	// Its slider, where what runs has it, else the text: with what is wrong,
+	// or of a file nothing reads.
+	private void showMade(@NonNull MadeControl now) {
+		Control control = null;
+		for (Control one : adjusting.controls()) {
+			control = one.key().equals(now.key()) ? one : control;
+		}
+		if (control == null) {
+			showCodeAgain(now.code());
+			return;
+		}
+		openAdjust();
+		codeBeforeAdjusting = now.code();
+		if (now.value() != null) {
+			adjusting.move(control, now.value());
+			adjusting.rest();
+			controlPanel.showValues();
+		}
+		controlPanel.reveal(now.key());
+		if (now.isNew()) {
+			String name = control.name();
+			// Sideways the message stands beside the panel, which has its
+			// width only now.
+			OneShotPreDrawListener.add(controlPanel, () -> Message.hold(
+					Message.make(activity, activity.getString(
+							R.string.tuning_control_made, name),
+							Snackbar.LENGTH_LONG)
+							.setAction(R.string.nav_rename,
+									v -> nameControl(now, name))));
+		}
+	}
+
+	private void showCodeAgain(boolean code) {
+		if (code && !editorFragment.isCodeVisible()) {
+			frame.toggleCodeVisibility();
+		}
+	}
+
+	// It is made once more with the name typed, in the same step of Undo,
+	// unless the text changed since.
+	private void nameControl(@NonNull MadeControl was, @NonNull String name) {
+		RenameDialog.show(activity, R.string.tuning_control_name,
+				R.string.nav_rename, name, null, null, null, typed -> {
+			ProjectFile file = files.file();
+			Document document = file != null &&
+					file.getPath().equals(was.key().file())
+					? file.getProject().document(file.getPath()) : null;
+			if (typed.trim().isEmpty() || typed.trim().equals(name) ||
+					document == null || document.state() != was.state()) {
+				return;
+			}
+			double[] value = null;
+			for (Control one : adjusting.controls()) {
+				if (one.key().equals(was.key()) && adjusting.isChanged(one)) {
+					value = adjusting.value(one);
+				}
+			}
+			boolean code = codeBeforeAdjusting ||
+					editorFragment.isCodeVisible();
+			codeBeforeAdjusting = false;
+			closeAdjust();
+			editorFragment.withoutRun(document::undo);
+			makeControl(was.offset(), was.colour(), was.start(), typed, code,
+					value);
+		});
 	}
 
 	@NonNull

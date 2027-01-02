@@ -62,7 +62,7 @@ public final class ControlPanel extends LinearLayout {
 	// An ordinary row's height, in dp.
 	private static final int ROW = 52;
 	// From this font scale on, names stand above their controls.
-	private static final float NAMES_ABOVE = 1.5f;
+	static final float NAMES_ABOVE = 1.5f;
 
 	private final List<Row> rows = new ArrayList<>();
 	@Nullable
@@ -217,6 +217,16 @@ public final class ControlPanel extends LinearLayout {
 		song.setOpen(true);
 		setVisibility(VISIBLE);
 		scroll.scrollTo(0, 0);
+	}
+
+	/** Bring the row of the control of key into sight, if it is there. */
+	public void reveal(@NonNull Control.Key key) {
+		for (Row row : rows) {
+			if (row.control.key().equals(key)) {
+				toShow = row.view;
+				requestLayout();
+			}
+		}
 	}
 
 	public void close() {
@@ -398,8 +408,8 @@ public final class ControlPanel extends LinearLayout {
 		return Math.round(dp * getResources().getDisplayMetrics().density);
 	}
 
-	// Every row as the values are now, the arrows and Reset all with them.
-	void showValues() {
+	/** Every row as the values are now, the arrows and Reset all with them. */
+	public void showValues() {
 		Adjusting now = adjusting;
 		if (now == null) {
 			return;

@@ -76,6 +76,12 @@ public class TuningBar extends LinearLayout {
 
 		/** Another number is tuned: bring its line into view. */
 		void retargeted(@NonNull TuningSession.Tuned tuned);
+
+		/** Whether the number, or the colour it is in, can be a control. */
+		boolean canControl(boolean colour);
+
+		/** End tuning and show its slider in Adjust, made where none is. */
+		void control(boolean colour);
 	}
 
 	/** The key of the field a step of one's own is typed in. */
@@ -204,6 +210,8 @@ public class TuningBar extends LinearLayout {
 	private boolean colourMode;
 	private com.google.android.material.button.MaterialButtonToggleGroup partsView;
 	private MaterialButton colourView;
+	// Makes the number a control: beside what it makes one.
+	private MaterialButton controlView;
 	private LinearLayout coloursView;
 	private final java.util.List<SpokenSlider> sliders =
 			new java.util.ArrayList<>();
@@ -239,6 +247,13 @@ public class TuningBar extends LinearLayout {
 		colourView = findViewById(R.id.tuning_colour);
 		coloursView = findViewById(R.id.tuning_colours);
 		colourView.setOnClickListener(v -> setColourMode(!colourMode));
+		controlView = findViewById(R.id.tuning_control);
+		controlView.setOnClickListener(v -> {
+			if (host != null) {
+				settle();
+				host.control(colourMode);
+			}
+		});
 		partsView.addOnButtonCheckedListener((group, id, checked) -> {
 			if (checked && !showing) {
 				selectPart(id);
@@ -684,6 +699,7 @@ public class TuningBar extends LinearLayout {
 		// Text the field kept, as across a recreation, was typed for none.
 		typing = false;
 		showParts();
+		showControl();
 		show();
 		// Before it shows: Android says it as the pane appears. An
 		// announcement was cut off by the focus, which moves here.
@@ -772,6 +788,7 @@ public class TuningBar extends LinearLayout {
 		typing = false;
 		flipped = false;
 		showParts();
+		showControl();
 		show();
 		// The title follows to another number, and Android says a title
 		// that changes: not said a second time here.
@@ -902,6 +919,24 @@ public class TuningBar extends LinearLayout {
 			fading.animate().alpha(1f).setDuration(200).start();
 		}
 		showParts();
+		showControl();
+	}
+
+	// In landscape its place is the tuned line's, which has room there. In
+	// portrait it is beside the value, in large text with Revert and Before,
+	// whose row wraps, and beside As numbers for a colour.
+	private void showControl() {
+		if (getResources().getConfiguration().orientation !=
+				android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+			ViewGroup place = (ViewGroup) (colourMode ? colourView
+					: getResources().getConfiguration().fontScale >=
+					ControlPanel.NAMES_ABOVE ? stepView : increase).getParent();
+			if (controlView.getParent() != place) {
+				((ViewGroup) controlView.getParent()).removeView(controlView);
+				place.addView(controlView);
+			}
+		}
+		controlView.setEnabled(host != null && host.canControl(colourMode));
 	}
 
 	// Shows or hides what tunes a number: −, the value, + and the ruler.
@@ -938,6 +973,12 @@ public class TuningBar extends LinearLayout {
 		}
 		row.setVisibility(VISIBLE);
 		colourView.setVisibility(colourMode || colourable() ? VISIBLE : GONE);
+		// Alone in its row it starts where everything else does.
+		LinearLayout.LayoutParams place =
+				(LinearLayout.LayoutParams) colourView.getLayoutParams();
+		place.setMarginStart(colourMode ? 0 : Math.round(
+				8f * getResources().getDisplayMetrics().density));
+		colourView.setLayoutParams(place);
 		colourView.setText(colourMode
 				? R.string.tuning_as_numbers
 				: R.string.tuning_colour);
@@ -1334,6 +1375,10 @@ public class TuningBar extends LinearLayout {
 	private void rest() {
 		if (session != null) {
 			session.rest();
+		}
+		// A part above 1 is no colour's.
+		if (colourMode) {
+			showControl();
 		}
 	}
 
