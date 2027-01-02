@@ -1,13 +1,10 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.TreeMap;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
@@ -62,13 +59,8 @@ public final class Tuning {
 	final String name;
 	@NonNull
 	final Type type;
-	// One number, or the three of a VEC3; another array once it is set.
-	private volatile double[] value;
-	// Guarded by this: who writes it down, and when it was set to what that
-	// was not applied yet.
-	@Nullable
-	private Played played;
-	private final TreeMap<Long, double[]> late = new TreeMap<>();
+	private volatile double value;
+	private volatile float[] parts = new float[3];
 
 	/**
 	 * name is unused by the text; value is the number's own, so the first
@@ -76,17 +68,19 @@ public final class Tuning {
 	 * exactly; one outside its range is written with the language's
 	 * 32-bit wrap.
 	 */
-	public Tuning(@NonNull String name, @NonNull Type type,
-			@NonNull double... value) {
+	public Tuning(@NonNull String name, @NonNull Type type, double value) {
 		this.name = name;
 		this.type = type;
 		this.value = value;
 	}
 
-	@NonNull
+	/** Any thread. As {@link #set} for a VEC3. */
+	public void setColour(double r, double g, double b) {
+		parts = new float[]{(float) r, (float) g, (float) b};
+	}
+
 	float[] colour() {
-		var now = value;
-		return new float[]{(float) now[0], (float) now[1], (float) now[2]};
+		return parts;
 	}
 
 	@NonNull
@@ -100,43 +94,12 @@ public final class Tuning {
 	}
 
 	/** Any thread. The value the next applyTuning() writes. */
-	public synchronized void set(@NonNull double... value) {
+	public void set(double value) {
 		this.value = value;
-		if (played != null) {
-			late.put(played.log.now(), value);
-		}
-	}
-
-	// What was applied last, and from here on each value once it is applied,
-	// by when it was set: late as a touch may be, it is in no picture that
-	// was drawn without it (InputLog.seen()).
-	synchronized void writeDown(@NonNull Played played,
-			@NonNull Tuning applied) {
-		this.played = played;
-		played.log.begin(name, played, applied.value);
-		late.put(played.log.now(), value);
-	}
-
-	private synchronized Tuning apply() {
-		for (var set : late.entrySet()) {
-			played.log.add(name, played, set.getKey(), set.getValue());
-		}
-		late.clear();
-		return new Tuning(name, type, value);
-	}
-
-	// To be applied: with the values of now, whatever is set later.
-	@NonNull
-	static List<Tuning> copies(@NonNull List<Tuning> tunings) {
-		var copies = new ArrayList<Tuning>();
-		for (var tuning : tunings) {
-			copies.add(tuning.apply());
-		}
-		return copies;
 	}
 
 	double value() {
-		return value[0];
+		return value;
 	}
 
 	// The lines that declare it, highp where the fragment shader has it,

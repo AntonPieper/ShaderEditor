@@ -1,14 +1,6 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.core.util.Supplier;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-
-import de.markusfisch.android.shadereditor.hardware.AbstractListener;
 
 // Clock, pointers, wallpaper offset and surface size. Other threads post
 // values; the GL thread captures them into FrameInputs once per frame.
@@ -32,11 +24,6 @@ final class EngineInputs {
 	private final RuntimeClock runtimeClock = new RuntimeClock();
 	private final FrameInputs frameInputs = new FrameInputs();
 	private final Object lock = new Object();
-	// The host's (EngineHost).
-	float clockRate;
-	// See UniformSources.
-	final List<AbstractListener> ears = new CopyOnWriteArrayList<>();
-	Supplier<Float> random = () -> (float) Math.random();
 	// Guarded by lock. Touches as the surface reports them, from its
 	// top left; a frame takes them to the render size it is drawn at.
 	private final float[] pointers = new float[FrameInputs.MAX_POINTERS * 3];
@@ -53,16 +40,8 @@ final class EngineInputs {
 	// Until the first touch, and the first touch down, they read 0.
 	private boolean touched;
 	private boolean started;
-	// The first finger down, how the others down now came, and the newest.
-	private final List<Touch> strokes = new ArrayList<>();
-	@Nullable
-	private Played played;
-	@Nullable
-	private Played playedNext;
 	// How many touches began: a frame compares it with the frame before.
 	private int touches;
-	// When a picture that stays was drawn again last.
-	private int touchesSeen;
 	private float offsetX;
 	private float offsetY;
 	private float quality = 1f;
@@ -171,24 +150,6 @@ final class EngineInputs {
 
 	void post(@NonNull Touch touch) {
 		synchronized (lock) {
-			if (touch.action() == Touch.DOWN) {
-				strokes.clear();
-			}
-			for (int i = strokes.size() - 1; i >= 0; --i) {
-				var was = strokes.get(i);
-				if (!places.isDown(was)) {
-					strokes.remove(i);
-					if (i == 0) {
-						// Only where it came: the finger has left.
-						strokes.add(0, new Touch(was.action(),
-								was.pointers(), was.count()));
-					}
-				}
-			}
-			strokes.add(touch);
-			if (played != null) {
-				played.add(touch);
-			}
 			list(touch);
 			float[] p = touch.pointers();
 			if (touch.count() > 0) {
@@ -222,23 +183,6 @@ final class EngineInputs {
 			if (left != null) {
 				lift(left, 0);
 			}
-		}
-	}
-
-	// Any thread. From the next frame on, which has all that was posted
-	// until then, the touches go to played too, until this is null.
-	void writeDown(@Nullable Played played) {
-		synchronized (lock) {
-			playedNext = played;
-			this.played = null;
-		}
-	}
-
-	// GL thread, after capture(). What the frame belongs to.
-	@Nullable
-	Played played() {
-		synchronized (lock) {
-			return played;
 		}
 	}
 
@@ -324,11 +268,11 @@ final class EngineInputs {
 		base = 0;
 		baseNow = now;
 		rate = wanted;
-		startRandom = random.get();
+		startRandom = (float) Math.random();
 		frame = 0;
 		restarted = true;
 		hasLastCapture = false;
-		frameRate = clockRate > 0 ? clockRate : FIRST_FRAME_RATE;
+		frameRate = FIRST_FRAME_RATE;
 		rateSince = now;
 		rateFrames = 0;
 		// Paused, no frame comes until Play, which starts counting.
@@ -412,16 +356,10 @@ final class EngineInputs {
 		return renderHeight;
 	}
 
-	private float firstDelta() {
-		return clockRate > 0 ? 1 / clockRate : FIRST_TIME_DELTA;
-	}
-
 	// The frames per second of the last time they were counted for
 	// more than half a second, which this frame may end.
 	private float countFrame(long now) {
-		if (clockRate > 0) {
-			return clockRate;
-		} else if (!counting) {
+		if (!counting) {
 			rateSince = now;
 			rateFrames = 0;
 			counting = true;
@@ -505,7 +443,7 @@ final class EngineInputs {
 			case FIRST -> {
 				in.time = 0;
 				in.frame = frame++;
-				lastDelta = firstDelta();
+				lastDelta = FIRST_TIME_DELTA;
 				in.frameRate = frameRate;
 				in.runtime = seconds(runtimeClock.elapsed());
 			}
@@ -529,9 +467,9 @@ final class EngineInputs {
 				in.frame = frame++;
 				float wall = hasLastCapture
 						? (now - lastCapture) / NS_PER_SECOND
-						: firstDelta();
+						: FIRST_TIME_DELTA;
 				lastDelta = hasLastCapture ? Math.min(wall, longestDelta)
-						: firstDelta();
+						: FIRST_TIME_DELTA;
 				// A picture that rests is told how long it did.
 				in.timeDelta = hasLastCapture && rests ? wall : lastDelta;
 				lastCapture = now;
@@ -562,54 +500,7 @@ final class EngineInputs {
 			fill(in, fTimeMax);
 			// This frame has seen them.
 			forget();
-			if (playedNext != null) {
-				played = playedNext;
-				playedNext = null;
-				played.begin(strokes, now);
-			}
-			if (played != null) {
-				played.log.seen(played, now);
-			}
 		}
-		return in;
-	}
-
-	// GL thread, instead of capture(): the frame of a picture drawn again. Of
-	// one between two the fingers are as they are now, those that came and
-	// left since the one before with them, which stay for the next.
-	@NonNull
-	FrameInputs again(@NonNull LivePicture.Again what) {
-		var in = frameInputs;
-		var next = what.next().in;
-		restarted = false;
-		synchronized (lock) {
-			in.touches = touchesSeen;
-			fill(in, next.fTimeMax);
-			if (!what.isBetween()) {
-				touchesSeen = touches;
-				forget();
-			}
-		}
-		if (!what.isBetween()) {
-			// Its numbers; the lists go by this engine's own.
-			next.places = places;
-			next.placed.set(in.placed);
-			in.scale(next, (int) next.width, (int) next.height);
-			return in;
-		}
-		var before = what.before().in;
-		float part = what.part();
-		in.time = before.time + (next.time - before.time) * part;
-		in.runtime = before.runtime + (next.runtime - before.runtime) * part;
-		in.timeDelta = next.timeDelta * part;
-		in.soundPosition = before.soundPosition + Math.round(
-				(next.soundPosition - before.soundPosition) * part);
-		in.offsetX = before.offsetX + (next.offsetX - before.offsetX) * part;
-		in.offsetY = before.offsetY + (next.offsetY - before.offsetY) * part;
-		in.speed = next.speed;
-		in.frame = next.frame;
-		in.frameRate = next.frameRate;
-		in.startRandom = next.startRandom;
 		return in;
 	}
 

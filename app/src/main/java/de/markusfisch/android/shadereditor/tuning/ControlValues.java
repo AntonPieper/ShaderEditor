@@ -70,7 +70,12 @@ public final class ControlValues {
 	/** An adjusted control and what the engine writes for it. */
 	public record Uniform(@NonNull Control control, @NonNull Tuning tuning) {
 		private void set(@Nullable double[] value) {
-			tuning.set(control.safe(value));
+			double[] safe = control.safe(value);
+			if (control.kind() == Control.Kind.COLOUR) {
+				tuning.setColour(safe[0], safe[1], safe[2]);
+			} else {
+				tuning.set(safe[0]);
+			}
 		}
 	}
 

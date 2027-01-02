@@ -49,10 +49,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	private final float quality;
 	@NonNull
-	final List<Tuning> tunings;
-	// As they were when they were applied last.
-	@NonNull
-	List<Tuning> tuned = List.of();
+	private final List<Tuning> tunings;
 	@NonNull
 	private final GlDevice device;
 	@NonNull
@@ -116,10 +113,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// its fps= says.
 	@NonNull
 	private final PassClock[] clocks;
-	// As they were before the frame drawn last, and whether that goes
-	// (drawAgain()).
-	private final PassClock[] clocksBefore;
-	private boolean goesBack;
 	// By pass: how many turns its loop makes, null where that is fixed, and
 	// each once.
 	@NonNull
@@ -276,7 +269,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 								? targets[pass].completed(location)
 								: targets[pass].drawn(location);
 		clocks = new PassClock[passes.size()];
-		clocksBefore = new PassClock[passes.size()];
 		counts = new TurnCount[passes.size()];
 		goesOn = new boolean[passes.size()];
 		for (int i = 0; i < clocks.length; ++i) {
@@ -895,25 +887,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	// GL thread.
 	void applyTuning() {
-		applyTuning(Tuning.copies(tunings));
-	}
-
-	// GL thread. To the values these have.
-	void applyTuning(@NonNull List<Tuning> tuned) {
 		if (tunings.isEmpty()) {
 			return;
 		}
-		this.tuned = tuned;
 		stillDrawn = false;
 		drawAll();
 		for (var pass : passes) {
-			pass.applyTuning(tuned);
+			pass.applyTuning(tunings);
 		}
 		if (look != null) {
-			look.applyTuning(tuned);
+			look.applyTuning(tunings);
 		}
 		if (value != null) {
-			value.applyTuning(tuned);
+			value.applyTuning(tunings);
 		}
 	}
 
@@ -2425,52 +2411,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
-	// Whether what it draws is made of nothing but the frame's numbers and
-	// its past: not of pages from the storage, nor of turns that the GPU
-	// tells some frames late, nor of tiles, which a state has all drawn.
-	boolean canDrawAgain() {
-		return window == null && turnCounts.isEmpty() &&
-				Arrays.equals(masks, new Object[masks.length]);
-	}
-
-	// GL thread, before the first frame of a play: that draws each pass, but
-	// for one with a past that fps= holds, and says what it read.
-	void beginPlay() {
-		if (rest != null) {
-			rest.wake();
-		}
-		for (int pass : schedule.frame) {
-			if (clocks[pass] != null && !schedule.carries(pass)) {
-				clocks[pass].dueNow();
-			}
-		}
-	}
-
-	// GL thread, before a frame of a film of what was played. Where stays is
-	// false the next one is drawn in its place, from the same past.
-	void drawAgain(boolean stays) {
-		if (goesBack) {
-			for (int pass : schedule.frame) {
-				if (!held[pass]) {
-					targets[pass].swap();
-					targets[pass].again();
-				}
-			}
-		}
-		for (int pass : schedule.frame) {
-			if (clocks[pass] != null && goesBack) {
-				clocks[pass] = clocksBefore[pass];
-			}
-			clocksBefore[pass] = clocks[pass] != null ? clocks[pass].copy()
-					: null;
-		}
-		goesBack = !stays;
-		if (rest != null) {
-			// What it knows is of the picture that went.
-			rest.wake();
-		}
-	}
-
 	// GL thread. Draws no pass, as while paused.
 	void present(
 			@NonNull ShaderRenderPipeline pipeline,
@@ -2797,18 +2737,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		return false;
-	}
-
-	// Whether a picture needs none of those before it, not even to know how
-	// much was heard since, or which of its passes are due.
-	boolean standsAlone() {
-		for (int pass : schedule.frame) {
-			if (schedule.keepsHistory(pass) || schedule.carries(pass) ||
-					clocks[pass] != null) {
-				return false;
-			}
-		}
-		return sounds.isEmpty();
 	}
 
 	// Whether present() has nothing to show: no frame was drawn since

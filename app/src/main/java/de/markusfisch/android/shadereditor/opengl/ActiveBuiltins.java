@@ -4,9 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -128,13 +126,6 @@ final class ActiveBuiltins {
 	// Per program.
 	@NonNull
 	private final Slot[][] slots;
-	// What a play writes down of the frame, or what this one draws again.
-	@Nullable
-	LivePicture live;
-	@Nullable
-	LivePicture.Again again;
-	// By program and name, what the sources gave last in one that stayed.
-	private final Map<List<Object>, int[]> said = new HashMap<>();
 
 	// Of the passes that build draws: one that is never drawn starts no
 	// source.
@@ -349,83 +340,8 @@ final class ActiveBuiltins {
 		inputs.write = WRITES.incrementAndGet();
 		for (var slot : slots[program]) {
 			output.setLocation(slot.location());
-			if ((live == null && again == null) || inputs.begins ||
-					output.lists() != UniformOutput.Lists.TAKE ||
-					!(slot.source() != null || isList(slot.uniform()))) {
-				slot.uniform().write(inputs, slot.source(), output);
-			} else {
-				slot.uniform().write(given(program, slot, inputs), output);
-			}
+			slot.uniform().write(inputs, slot.source(), output);
 		}
-	}
-
-	private static boolean isList(@NonNull UniformDef uniform) {
-		return !UniformTable.BUILTINS.contains(uniform);
-	}
-
-	// Lists are for the first run alone; what sources say, for all.
-	@NonNull
-	private int[] given(int program, @NonNull Slot slot,
-			@NonNull FrameInputs inputs) {
-		var uniform = slot.uniform();
-		boolean between = again != null && again.isBetween();
-		var values = new Rest.Values(between ? UniformOutput.Lists.LOOK
-				: UniformOutput.Lists.TAKE);
-		uniform.write(inputs, slot.source(), values);
-		var own = values.bits();
-		if (live != null && inputs.first) {
-			live.say(program, uniform, own);
-		}
-		var next = again == null ? null
-				: again.next().value(program, uniform);
-		if (next != null && isList(uniform) && next.length == 1 &&
-				next[0] < 0) {
-			// There was none to count, for all runs.
-			return next;
-		}
-		if (again == null || isList(uniform) && !inputs.first) {
-			return own;
-		}
-		if (isList(uniform)) {
-			if (between && slot.source() instanceof ListSource &&
-					!(slot.source() instanceof SensorList)) {
-				// Nothing came: no rows but the one that says the end.
-				return uniform.getType() == GlslType.INT
-						? new int[]{Math.min(own[0], 0)}
-						: new int[]{1, 0, 0, 0, Float.floatToIntBits(-1)};
-			}
-			// Each has rows of its own.
-			return between || next == null ? own : next;
-		}
-		var key = List.<Object>of(program, uniform.getName());
-		var before = said.get(key);
-		if (next == null || next.length == 0) {
-			// Live it was not drawn, as nothing it reads changed, or its
-			// source said nothing and it kept what it had.
-			return before != null ? before : next != null ? next : own;
-		}
-		if (!between) {
-			said.put(key, next);
-		}
-		// Between two that say the same nothing happened.
-		return !between || Arrays.equals(before, next) ? next
-				: isPlayed(slot) ? own : before != null ? before : next;
-	}
-
-	// One that is not drawn again: the next goes on from what it was given.
-	void skip(@NonNull LivePicture picture) {
-		for (var value : picture.values.entrySet()) {
-			if (value.getValue().length > 0) {
-				said.put(value.getKey(), value.getValue());
-			}
-		}
-	}
-
-	// Else the source says what the phone does now.
-	private static boolean isPlayed(@NonNull Slot slot) {
-		return !slot.uniform().isTold() &&
-				!(slot.source() instanceof SystemSources.MediaVolume) &&
-				!(slot.source() instanceof SystemSources.Notifications);
 	}
 
 	// Into a program of no pass, whose uniforms these are. It may read what

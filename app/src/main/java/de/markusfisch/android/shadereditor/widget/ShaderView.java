@@ -23,7 +23,6 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -39,13 +38,10 @@ import javax.microedition.khronos.egl.EGLSurface;
 import javax.microedition.khronos.opengles.GL10;
 
 import de.markusfisch.android.shadereditor.database.Database;
-import de.markusfisch.android.shadereditor.film.ExactFilm;
 import de.markusfisch.android.shadereditor.film.Film;
-import de.markusfisch.android.shadereditor.opengl.ExactRun;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.Pace;
 import de.markusfisch.android.shadereditor.opengl.PassValues;
-import de.markusfisch.android.shadereditor.opengl.Played;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.ValueAsk;
 import de.markusfisch.android.shadereditor.opengl.Touch;
@@ -174,11 +170,6 @@ public class ShaderView extends GLSurfaceView {
 	private Film film;
 	private int filmWidth;
 	private int filmHeight;
-	// The one drawn picture by picture, for which the view is paused.
-	@Nullable
-	private ExactRun exact;
-	// What is played for a film, once the GL thread began to write it down.
-	private final AtomicReference<Played> played = new AtomicReference<>();
 	private final EdgeHold edge = new EdgeHold();
 	private final Runnable edgeTimeUp =
 			() -> handOn(edge.timeUp());
@@ -312,15 +303,8 @@ public class ShaderView extends GLSurfaceView {
 
 	@Override
 	public void onPause() {
-		endExactFilm();
-		exact = null;
-		pause();
-	}
-
-	private void pause() {
 		endWarmUp();
 		endFilm();
-		dropPlay();
 		// Queued events run before the GL thread pauses, while the last
 		// frame is still there.
 		queueEvent(engine::answerThumbnails);
@@ -343,7 +327,6 @@ public class ShaderView extends GLSurfaceView {
 	@Override
 	public void surfaceDestroyed(SurfaceHolder holder) {
 		endFilm();
-		dropPlay();
 		keepState();
 		surface = false;
 		super.surfaceDestroyed(holder);
@@ -354,7 +337,6 @@ public class ShaderView extends GLSurfaceView {
 			int h) {
 		if (w != filmWidth || h != filmHeight) {
 			endFilm();
-			dropPlay();
 		}
 		super.surfaceChanged(holder, format, w, h);
 	}
@@ -378,12 +360,6 @@ public class ShaderView extends GLSurfaceView {
 	 */
 	public boolean startFilm(@NonNull String name,
 			@NonNull Film.Listener listener) {
-		return startFilm(name, listener, engine::filmSmoothly);
-	}
-
-	// begun: on the GL thread, before its first picture.
-	private boolean startFilm(@NonNull String name,
-			@NonNull Film.Listener listener, @NonNull Runnable begun) {
 		if (film != null || !surface || engine.glesVersion() < 3) {
 			return false;
 		}
@@ -401,7 +377,7 @@ public class ShaderView extends GLSurfaceView {
 		film.open(() -> queueEvent(() -> {
 			if (film.begin()) {
 				engine.setFrameTaker(film);
-				begun.run();
+				engine.filmSmoothly();
 				requestRender();
 			}
 		}));
@@ -447,184 +423,8 @@ public class ShaderView extends GLSurfaceView {
 			if (film.wantsLast(now)) {
 				engine.drawFrame();
 			}
-			engine.stopPlaying();
 			film.end(now);
 		});
-	}
-
-	/**
-	 * As startFilm(), until endFilm(). Then, where Played.lacks(fps), drawn with
-	 * those between and its sound. The listener gets that, else the first.
-	 */
-	public boolean startSmoothFilm(@NonNull String name, int fps,
-			@NonNull ExactFilm.Listener listener) {
-		var mine = new Played[1];
-		return startFilm(name, new ExactFilm.Listener() {
-			// The first, while the second is drawn.
-			private File whole;
-
-			@Override
-			public void onPicture(int drawn, int all) {
-				listener.onPicture(drawn, all);
-			}
-
-			@Override
-			public void onBegun() {
-				if (whole == null) {
-					listener.onBegun();
-				}
-			}
-
-			@Override
-			public void onEnded(@Nullable File film,
-					@Nullable Film.Problem problem) {
-				var its = mine[0];
-				if (its == null) {
-					// It may be about to begin.
-					dropPlay();
-				} else if (played.compareAndSet(its, null)) {
-					// Else it was dropped, or this is the second.
-					whole = film;
-					if (film != null && its.lacks(fps) && film(name,
-							new ExactRun(host, its, fps), its.pictures(fps),
-							engine -> {
-							}, its::forget, film, this)) {
-						return;
-					}
-					its.forget();
-				} else if (whole != null && film != null) {
-					whole.delete();
-					whole.getParentFile().delete();
-				}
-				listener.onEnded(film != null ? film : whole,
-						whole != null ? null : problem);
-			}
-		}, () -> setPlayed(mine[0] = engine.play(2 * Film.LONGEST)));
-	}
-
-	private void setPlayed(@Nullable Played its) {
-		var old = played.getAndSet(its);
-		if (old != null) {
-			old.forget();
-		}
-	}
-
-	/**
-	 * Film what is shown picture by picture, from its start; see ExactFilm.
-	 * Meanwhile the view stands and has let go of its images, and goes on
-	 * before the listener hears of the end. False where that cannot be.
-	 */
-	public boolean startExactFilm(@NonNull String name,
-			@NonNull ExactFilm.Shot shot,
-			@NonNull ExactFilm.Listener listener) {
-		var shader = engine.again();
-		return shader != null && film(name, new ExactRun(host, shot.start(),
-				shot.fps(), shot.day()), shot.seconds() * shot.fps(), shader,
-				() -> {
-				}, null, listener);
-	}
-
-	/**
-	 * Write down what comes in from now on, for at most so many seconds, for
-	 * startPlayedFilm(). It is in memory alone, and gone once the view pauses
-	 * or its picture gets another size. begun hears on the main thread
-	 * whether that can be, see ShaderEngine.play().
-	 */
-	public void startPlay(int seconds, @NonNull Consumer<Boolean> begun) {
-		filmWidth = getWidth();
-		filmHeight = getHeight();
-		var engine = this.engine;
-		boolean runs = surface && resumed;
-		queueEvent(() -> {
-			var its = runs ? engine.play(seconds * 1000000000L) : null;
-			setPlayed(its);
-			main.post(() -> begun.accept(its != null));
-		});
-	}
-
-	/** Forget what was played, and write down no more. */
-	public void dropPlay() {
-		engine.stopPlaying();
-		// Behind one that only begins.
-		queueEvent(() -> setPlayed(null));
-	}
-
-	/**
-	 * End what is played and film it picture by picture, fps a second, as
-	 * startExactFilm() does. It is forgotten however that ends.
-	 */
-	public boolean startPlayedFilm(@NonNull String name, int fps,
-			@NonNull ExactFilm.Listener listener) {
-		engine.stopPlaying();
-		var its = played.getAndSet(null);
-		if (its == null) {
-			return false;
-		}
-		int all = its.pictures(fps);
-		if (all > 0 && film(name, new ExactRun(host, its, fps), all,
-				engine -> {
-				}, its::forget, null, listener)) {
-			return true;
-		}
-		its.forget();
-		return false;
-	}
-
-	// over: run as the film is whole or given up, not where this is false.
-	private boolean film(@NonNull String name, @NonNull ExactRun run, int all,
-			@NonNull Consumer<ShaderEngine> shader, @NonNull Runnable over,
-			@Nullable File sound, @NonNull ExactFilm.Listener listener) {
-		if (film != null || exact != null || !surface || !resumed ||
-				engine.glesVersion() < 3) {
-			return false;
-		}
-		boolean audible = engine.isAudible();
-		int rate = engine.tapRate();
-		// First: once it returns, what the view keeps is on its way to the
-		// storage, and the film reads behind that.
-		pause();
-		letGo();
-		var its = new ExactRun[1];
-		exact = its[0] = ExactFilm.start(host, name, run, all, getWidth(),
-				getHeight(), rate, shader, sound,
-				new ExactFilm.Listener() {
-			@Override
-			public void onPicture(int drawn, int all) {
-				listener.onPicture(drawn, all);
-			}
-
-			@Override
-			public void onBegun() {
-				listener.onBegun();
-			}
-
-			@Override
-			public void onEnded(@Nullable File film,
-					@Nullable Film.Problem problem) {
-				over.run();
-				if (exact == its[0]) {
-					exact = null;
-					goOn(audible);
-				}
-				listener.onEnded(film, problem);
-			}
-		});
-		if (exact == null) {
-			goOn(audible);
-		}
-		return exact != null;
-	}
-
-	private void goOn(boolean audible) {
-		onResume();
-		engine.setAudible(audible);
-	}
-
-	/** Give up that film, if any; its listener hears of no problem. */
-	public void endExactFilm() {
-		if (exact != null) {
-			exact.end();
-		}
 	}
 
 	/**

@@ -56,6 +56,62 @@ public class FilmClockTest {
 	// The time each picture of the film was drawn with.
 	private final List<Float> drawn = new ArrayList<>();
 
+	// Dragged on a screen of 120, of which a film takes each other picture, or
+	// none for a while as the encoder has no room: the one that then stands is
+	// in it nevertheless, and nothing is asked for once it is.
+	@Test
+	public void whatStandsAfterADragIsInTheFilm() {
+		long step = SECOND / 120;
+		var control = new Tuning("se_control0", Tuning.Type.FLOAT, 1);
+		show(prepare("main.frag",
+				"void main() { gl_FragColor = vec4(se_control0); }"), 0);
+		engine.continuePlan(prepare("main.frag",
+				"void main() { gl_FragColor = vec4(se_control0); }"), 1f,
+				"main.frag", List.of(control), null);
+		var asked = new boolean[1];
+		engine.setRenderRequester(() -> asked[0] = true);
+		var taken = new ArrayList<Long>();
+		var full = new long[1];
+		engine.setFrameTaker(new ShaderEngine.FrameTaker() {
+			@Override
+			public boolean frame(long nanos, long soundPlace) {
+				boolean takes = --full[0] < 0 && (taken.isEmpty() ||
+						nanos - taken.get(taken.size() - 1) > 10 * MS);
+				if (takes) {
+					taken.add(nanos);
+				}
+				return takes;
+			}
+
+			@Override
+			public void lost() {
+			}
+		});
+		for (int moves = 6; moves < 10; ++moves) {
+			for (long room : new long[]{0, 3}) {
+				now += 2 * SECOND;
+				long last = 0;
+				for (int i = 0; i < moves; ++i) {
+					control.set(i + 2);
+					engine.requestRender();
+					engine.applyTuning();
+					full[0] = i == moves - 1 ? room : 0;
+					asked[0] = false;
+					frame(step);
+					last = now;
+				}
+				int more = 0;
+				for (; asked[0] && more < 8; ++more) {
+					asked[0] = false;
+					frame(step);
+				}
+				String of = moves + " " + room + " " + more;
+				assertTrue(of, taken.get(taken.size() - 1) >= last);
+				assertTrue(of, more < 8);
+			}
+		}
+	}
+
 	private void show(@NonNull Preparation preparation, int limit) {
 		engine.setPacer(new ShaderEngine.Pacer() {
 			@Override

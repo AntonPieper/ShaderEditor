@@ -103,7 +103,7 @@ class FakeGlDevice extends GlDevice {
 	// Textures that were allocated or attached.
 	final List<Integer> touched = new ArrayList<>();
 	int failAfter;
-	int[] viewport;
+	private int[] viewport;
 	private final List<Cell> cells = new ArrayList<>();
 	private final Map<Integer, Integer> units = new HashMap<>();
 	private final Map<Integer, Map<String, float[]>> values = new HashMap<>();

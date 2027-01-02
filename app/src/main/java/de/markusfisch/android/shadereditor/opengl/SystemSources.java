@@ -440,9 +440,6 @@ final class SystemSources {
 					playback ? host.playback() : host.microphone());
 			this.listener = listener;
 			sources.listening(listener);
-			if (host.feeds(listener)) {
-				return;
-			}
 			if (!listener.register() && !(playback
 					? host.onPlaybackPermissionNeeded(sources::allowed,
 							() -> denied = true)

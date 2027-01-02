@@ -8,7 +8,6 @@ import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaMuxer;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -25,7 +24,6 @@ import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
@@ -37,7 +35,7 @@ import de.markusfisch.android.shadereditor.project.Sharing;
  * encoder's surface, and the next waits where the encoder does not follow.
  * Encoders and file belong to a thread of its own.
  */
-public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
+public final class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	/** Told on the main thread. */
 	public interface Listener {
 		/** The first frame is in it. */
@@ -55,12 +53,7 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		/** The storage is full. */
 		SPACE,
 		/** It was under a second. */
-		SHORT,
-		// Of an ExactFilm: it reads the camera, the context was lost, or
-		// the shader or its sound does not run.
-		CAMERA,
-		CONTEXT,
-		SHADER
+		SHORT
 	}
 
 	public static final long LONGEST = FilmTimes.LONGEST;
@@ -71,9 +64,6 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	// the first overlaps with, and one the encoder looks ahead.
 	static final int AAC_LEAD = 2 * 1024;
 	private static final int TAIL_MILLIS = 100;
-	// An encoder counts frames until its next key frame, and a slow shader
-	// has few: after so many microseconds one is asked for.
-	private static final long KEYS = 1100000;
 	// What is left for the end of the file, and for everybody else.
 	static final long SPACE = 32L << 20;
 
@@ -90,17 +80,8 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	private final String name;
 	// Of the sound, 0 for a film without.
 	private final int rate;
-	private final int fps;
-	// How long one is that is drawn picture by picture; 0 for the screen's.
-	private final long whole;
 	private final Runnable end;
 	private final Listener listener;
-	// Before open(): the film of the screen whose sound this has too, as it is
-	// there, and what of its picture is without gaps; else that is drawn.
-	@Nullable
-	File recorded;
-	@Nullable
-	Recording.Gaps gaps;
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final HandlerThread thread = new HandlerThread("Film");
 	private final Handler handler;
@@ -122,22 +103,7 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	private MediaMuxer muxer;
 	private Surface input;
 	private boolean muxing;
-	private volatile boolean over;
-	// What of the recorded one is taken as it is. Each stretch that is drawn
-	// between has an encoder of its own, so that it begins with a key frame;
-	// the one before all only says what its parameters are.
-	@Nullable
-	private volatile Recording recording;
-	private boolean probes;
-	private boolean parts;
-	// What the GL thread waits for.
-	private volatile CountDownLatch turn = new CountDownLatch(0);
-	// The time of the last key frame, in microseconds.
-	private long key;
-	// Given up, for the reason in why, or as somebody ended it.
-	private boolean givenUp;
-	@Nullable
-	private Problem why;
+	private boolean over;
 	private long lasts;
 	// The time of the last frame in the file, in microseconds.
 	private long written;
@@ -164,11 +130,10 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	}
 
 	@VisibleForTesting
-	Film(@NonNull FilmSize size, @NonNull String encoder, int rate, int fps,
-			long whole, @NonNull Context context, @NonNull String name,
-			@NonNull Runnable end, @NonNull Listener listener) {
-		this.fps = fps;
-		this.whole = whole;
+	Film(@NonNull FilmSize size, @NonNull String encoder, int rate,
+			@NonNull Context context, @NonNull String name,
+			@NonNull Runnable end,
+			@NonNull Listener listener) {
 		this.size = size;
 		this.encoder = encoder;
 		this.rate = rate;
@@ -196,19 +161,9 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	public static Film of(int width, int height, int rate,
 			@NonNull Context context, @NonNull String name,
 			@NonNull Runnable end, @NonNull Listener listener) {
-		return of(width, height, rate, FilmTimes.FPS, 0, context, name, end,
-				listener);
-	}
-
-	// Of pictures that picture() is given, fps a second, whole nanoseconds
-	// long.
-	@Nullable
-	static Film of(int width, int height, int rate, int fps, long whole,
-			@NonNull Context context, @NonNull String name,
-			@NonNull Runnable end, @NonNull Listener listener) {
 		var encoder = encoder(width, height);
 		return encoder != null
-				? new Film(encoder.size, encoder.name, rate, fps, whole,
+				? new Film(encoder.size, encoder.name, rate,
 						context, name, end, listener)
 				: null;
 	}
@@ -312,17 +267,6 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 					MediaCodecInfo.CodecProfileLevel.AACObjectLC);
 			start(audio, format);
 		}
-		if (recorded != null && gaps != null) {
-			recording = Recording.of(recorded, gaps);
-		}
-		probes = recording != null;
-		openVideo();
-	}
-
-	private void openVideo() throws IOException {
-		// As the one of the screen, where they are joined.
-		int fps = recording != null ? FilmTimes.FPS : this.fps;
-		int index = video != null ? video.index : -1;
 		video = new Track(MediaCodec.createByCodecName(encoder));
 		var format = MediaFormat.createVideoFormat(AVC, size.width(),
 				size.height());
@@ -330,8 +274,8 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 				MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
 		// A tenth of a bit a pixel.
 		format.setInteger(MediaFormat.KEY_BIT_RATE,
-				size.width() * size.height() / 10 * fps);
-		format.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
+				size.width() * size.height() / 10 * FilmTimes.FPS);
+		format.setInteger(MediaFormat.KEY_FRAME_RATE, FilmTimes.FPS);
 		format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
 			// Else a player guesses which RGB it was.
@@ -342,7 +286,6 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 			format.setInteger(MediaFormat.KEY_COLOR_TRANSFER,
 					MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
 		}
-		video.index = index;
 		start(video, format);
 	}
 
@@ -412,131 +355,9 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		return nanos - begun;
 	}
 
-	// GL thread. What was drawn is what is shown nanos into the film; waits
-	// for the encoder. False where it is over.
-	boolean picture(long nanos) throws InterruptedException {
-		if (ending || over) {
-			return false;
-		}
-		if (nanos == 0) {
-			main.post(listener::onBegun);
-			if (recording != null) {
-				surface.copy(0);
-				part();
-			}
-		}
-		if (has(nanos)) {
-			if (surface != null) {
-				part();
-			}
-			return !over;
-		}
-		if (surface == null && !goOn(nanos)) {
-			return false;
-		}
-		surface.copy(nanos);
-		return true;
-	}
-
-	// GL thread, after picture(0). Whether the picture at nanos is taken from
-	// the recorded film.
-	boolean has(long nanos) {
-		var recording = this.recording;
-		return !probes && recording != null && recording.holds(nanos);
-	}
-
-	// GL thread. Ends the encoder, and waits until all it has is written.
-	private void part() throws InterruptedException {
-		turn = new CountDownLatch(1);
-		surface.close(true, () -> post(() -> {
-			parts = true;
-			video.codec.signalEndOfInputStream();
-		}));
-		surface = null;
-		await();
-	}
-
-	// GL thread. What was recorded until nanos, then an encoder for what is
-	// drawn from there on.
-	private boolean goOn(long nanos) throws InterruptedException {
-		turn = new CountDownLatch(1);
-		post(() -> {
-			takeUntil(nanos);
-			try {
-				openVideo();
-			} catch (IOException e) {
-				throw new IllegalStateException(e);
-			}
-			turn.countDown();
-		});
-		await();
-		return !over && begin();
-	}
-
-	private void await() throws InterruptedException {
-		// It may have ended before there was a turn to end.
-		if (!over) {
-			turn.await();
-		}
-	}
-
-	private void takeUntil(long nanos) {
-		if (recording != null) {
-			recording.write(nanos, (bytes, info) -> {
-				if (!over) {
-					write(video, bytes, info);
-				}
-			});
-		}
-	}
-
-	// The encoder of part() gave all it had.
-	private void parted() {
-		parts = false;
-		probes = false;
-		video.codec.release();
-		input.release();
-		turn.countDown();
-	}
-
-	// The thread of picture(), for good, its context gone. Whole, or nothing
-	// of it is left, for the reason in why, or null where it was to end.
-	void close(boolean all, @Nullable Problem why) {
-		ending = true;
-		// What ends it was recorded.
-		boolean taken = surface == null;
-		Runnable then = () -> post(() -> {
-			if (all && taken) {
-				lasts = whole;
-				takeUntil(Long.MAX_VALUE);
-				finish(false);
-			} else if (all) {
-				endStreams(whole);
-			} else {
-				givenUp = true;
-				this.why = why;
-				finish(true);
-			}
-		});
-		if (surface == null) {
-			then.run();
-			return;
-		}
-		surface.close(false, then);
-		surface = null;
-	}
-
 	private void place(long at, long soundPlace) {
 		if (sound != null) {
 			sound.frame(at, soundPlace);
-		}
-		// Once asked, Android 6's own encoder makes each a key frame.
-		if (at / 1000 - key >= KEYS &&
-				Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-			var now = new Bundle();
-			now.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
-			video.codec.setParameters(now);
-			key = at / 1000;
 		}
 	}
 
@@ -605,10 +426,7 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 	public void written(long place, @NonNull short[] pairs) {
 		var block = new FilmSound.Block(place, pairs.clone());
 		post(() -> {
-			if (sound != null && !soundEnds && whole > 0) {
-				// Each follows the one before.
-				sound.put(block.pairs(), 0, block.pairs().length / 2);
-			} else if (sound != null && !soundEnds) {
+			if (sound != null && !soundEnds) {
 				sound.add(block);
 			}
 		});
@@ -679,9 +497,7 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 				if ((info.flags &
 						MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
 					track.done = true;
-					if (parts) {
-						parted();
-					} else if (video.done && (audio == null || audio.done)) {
+					if (video.done && (audio == null || audio.done)) {
 						finish(false);
 					}
 				}
@@ -696,21 +512,12 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 
 		// The file begins once it knows of both tracks.
 		private void begin(@NonNull MediaFormat format) {
-			if (recording != null && track == video &&
-					!recording.fits(format)) {
-				if (!probes) {
-					throw new IllegalStateException("other parameters");
-				}
-				// Nothing is joined then: all is drawn.
-				recording.release();
-				recording = null;
-			}
-			if (track.index >= 0 || probes && recording == null) {
+			if (track.index >= 0) {
 				return;
 			}
 			track.index = muxer.addTrack(format);
 			if (video.index >= 0 && (audio == null || audio.index >= 0)) {
-				startMuxer();
+				muxer.start();
 				muxing = true;
 				drain(video);
 				if (audio != null) {
@@ -726,42 +533,8 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		}
 	}
 
-	private void startMuxer() {
-		var from = new MediaExtractor();
-		try {
-			if (recorded != null) {
-				from.setDataSource(recorded.getPath());
-			}
-			int to = -1;
-			for (int i = 0; recorded != null && i < from.getTrackCount(); ++i) {
-				var format = from.getTrackFormat(i);
-				if (AAC.equals(format.getString(MediaFormat.KEY_MIME))) {
-					from.selectTrack(i);
-					to = muxer.addTrack(format);
-				}
-			}
-			muxer.start();
-			var bytes = ByteBuffer.allocate(1 << 16);
-			var info = new MediaCodec.BufferInfo();
-			for (int size; to >= 0 &&
-					(size = from.readSampleData(bytes, 0)) >= 0; ) {
-				info.set(0, size, from.getSampleTime(),
-						MediaCodec.BUFFER_FLAG_KEY_FRAME);
-				muxer.writeSampleData(to, bytes, info);
-				from.advance();
-			}
-		} catch (IOException e) {
-			throw new IllegalStateException(e);
-		} finally {
-			from.release();
-		}
-	}
-
 	private void write(@NonNull Track track, @NonNull ByteBuffer bytes,
 			@NonNull MediaCodec.BufferInfo info) {
-		if (track == video && probes) {
-			return;
-		}
 		if (track == audio) {
 			// As the file has no word for the lead, that is not in it; nor
 			// what is longer than the picture.
@@ -774,12 +547,7 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		if (muxing) {
 			put(track, bytes, info);
 			if (track == video && space() < SPACE) {
-				// What ends by itself is whole; one drawn to be is not.
-				if (whole > 0) {
-					finish(true);
-				} else {
-					end.run();
-				}
+				end.run();
 			}
 			return;
 		}
@@ -796,9 +564,6 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		muxer.writeSampleData(track.index, bytes, info);
 		if (track == video) {
 			written = info.presentationTimeUs;
-			if ((info.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0) {
-				key = Math.max(key, written);
-			}
 		}
 	}
 
@@ -809,13 +574,11 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		}
 	}
 
-	@VisibleForTesting
-	long space() {
+	private long space() {
 		return folder.making().getParentFile().getUsableSpace();
 	}
 
-	// Once. What an encoder that failed had given is a film too, but of one
-	// that was to be whole.
+	// Once. What an encoder that failed had given is a film too.
 	private void finish(boolean failed) {
 		if (over) {
 			return;
@@ -823,18 +586,15 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 		over = true;
 		release(video);
 		release(audio);
-		if (recording != null) {
-			recording.release();
-		}
 		if (input != null) {
 			input.release();
 		}
 		boolean tooShort = !failed && lasts < FilmTimes.SHORTEST;
-		boolean kept = endFile() && (whole > 0 ? !failed
-				: !tooShort && written >= FilmTimes.SHORTEST / 1000) &&
+		boolean kept = endFile() && !tooShort &&
+				written >= FilmTimes.SHORTEST / 1000 &&
 				folder.keep();
 		// Asked before what was written goes.
-		var problem = kept ? null : givenUp ? why : tooShort ? Problem.SHORT
+		var problem = kept ? null : tooShort ? Problem.SHORT
 				: space() < 2 * SPACE ? Problem.SPACE : Problem.FAILED;
 		if (!kept) {
 			folder.remove();
@@ -843,7 +603,6 @@ public class Film implements ShaderEngine.FrameTaker, SoundPlayer.Tap {
 				problem));
 		// The view lets go of it.
 		end.run();
-		turn.countDown();
 		thread.quitSafely();
 		MAKING.remove(this);
 	}

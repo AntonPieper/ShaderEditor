@@ -8,10 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 import de.markusfisch.android.shadereditor.hardware.AbstractListener;
-import de.markusfisch.android.shadereditor.hardware.InputLog;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -57,13 +55,10 @@ final class UniformSources {
 	@NonNull
 	volatile Tried tried = Tried.NONE;
 	@NonNull
-	volatile Tried triedNext = Tried.NONE;
+	private volatile Tried triedNext = Tried.NONE;
 	// The milliseconds date and daytime are behind the clock on the wall, as
 	// a film goes on slower.
 	long late;
-	// All that listen now, here and in the other sources of an engine.
-	@NonNull
-	List<AbstractListener> ears = new CopyOnWriteArrayList<>();
 	// The host is out of sight: all that Android asks for readings rests.
 	boolean hidden;
 	// A camera has its first picture or failed: a frame shows it.
@@ -182,7 +177,6 @@ final class UniformSources {
 	// with the host.
 	void sensed(@NonNull AbstractListener listener) {
 		sensed.add(listener);
-		ears.add(listener);
 	}
 
 	// A sensor of a list that reports all the time.
@@ -210,7 +204,6 @@ final class UniformSources {
 	// The microphone's listener, which Android shows the person.
 	void listening(@NonNull AbstractListener listener) {
 		listening.add(listener);
-		ears.add(listener);
 		if (paused) {
 			listener.unregister();
 		}
@@ -221,16 +214,6 @@ final class UniformSources {
 	// since only the last that asked is told.
 	void allowed() {
 		allowed = true;
-	}
-
-	// GL thread. All that listen here, before another that hears the same:
-	// one alone is written down, and a sound may end before the picture.
-	void writeDown(@NonNull InputLog log) {
-		for (var some : List.of(sensed, listening)) {
-			for (var listener : some) {
-				listener.writeDown(log);
-			}
-		}
 	}
 
 	// While the GL thread is paused. Out of sight, no sensor, microphone or
@@ -421,8 +404,6 @@ final class UniformSources {
 			running.get(i).stop();
 		}
 		running.clear();
-		ears.removeAll(sensed);
-		ears.removeAll(listening);
 		sensed.clear();
 		moving = false;
 		listening.clear();

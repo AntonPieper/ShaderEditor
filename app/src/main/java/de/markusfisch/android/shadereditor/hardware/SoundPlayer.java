@@ -50,12 +50,6 @@ public final class SoundPlayer {
 		// Any thread, also after close(): how many pairs were heard.
 		long played();
 
-		// Whether it stands while nothing is made, as a film does, so that
-		// a late maker leaves no gap.
-		default boolean waits() {
-			return false;
-		}
-
 		void close();
 	}
 
@@ -427,16 +421,6 @@ public final class SoundPlayer {
 		return waits != 1;
 	}
 
-	// Of a speaker that waits: blocks until it has more than was played and
-	// the maker rests. False where it is silent.
-	public synchronized boolean awaitMade() {
-		while (sounds() && (speaker == null ||
-				ring.written() <= start + speaker.played() || hasRoom())) {
-			await();
-		}
-		return sounds();
-	}
-
 	private void rest(boolean forThePicture) {
 		waits = forThePicture ? 2 : 1;
 		notifyAll();
@@ -513,11 +497,10 @@ public final class SoundPlayer {
 			synchronized (this) {
 				// The picture's time waits for the maker, and the writer for
 				// the picture's time.
-				while (!ended && (unheard ? read && !sounds()
-						: speaker.waits() && sounds() && !givenUp)) {
+				while (unheard && read && !sounds() && !ended) {
 					if (this.run.taken == this.run.next) {
 						rest(false);
-					} else if (unheard && this.run.begun() &&
+					} else if (this.run.begun() &&
 							((Picture) speaker).full()) {
 						rest(true);
 					} else {
@@ -628,11 +611,6 @@ public final class SoundPlayer {
 			tap.written(ring.written(), room ? new short[pairs.length] : pairs);
 		}
 		ring.appendPairs(pairs);
-		if (speaker.waits()) {
-			synchronized (this) {
-				notifyAll();
-			}
-		}
 		return speaker.write(heard);
 	}
 }

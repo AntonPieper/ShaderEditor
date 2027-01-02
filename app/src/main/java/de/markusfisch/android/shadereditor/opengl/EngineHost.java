@@ -48,12 +48,6 @@ public interface EngineHost {
 		return true;
 	}
 
-	// Whether listener hears from here what it is to hear, and not from
-	// microphone() or playback().
-	default boolean feeds(@NonNull MicInputListener listener) {
-		return false;
-	}
-
 	// False on a host that has no such source, as a web page.
 	default boolean hasPlayback() {
 		return true;
@@ -161,16 +155,6 @@ public interface EngineHost {
 	// Whether the picture is drawn as a live wallpaper.
 	default boolean isWallpaper() {
 		return false;
-	}
-
-	// The frames nanoTime() makes a second, 0 where they are to be counted.
-	default float clockRate() {
-		return 0;
-	}
-
-	// What startRandom is from the next start on.
-	default float startRandom() {
-		return (float) Math.random();
 	}
 
 	// The frames the screen shows a second.
