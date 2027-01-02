@@ -213,8 +213,8 @@ public final class LibraryScreen implements ShaderScreen {
 	// The very first start waits for its shader to draw, to show it in Full
 	// screen; whatever the user does first is not interrupted.
 	private boolean firstPicture;
-	// Since the shader was opened: typed into, and told that
-	// the wallpaper is behind.
+	// Since the shader was opened: typed into or adjusted, and told
+	// that the wallpaper is behind.
 	private boolean typed;
 	private boolean saidWallpaper;
 	// The shader both are of, which its tabs share.
@@ -336,7 +336,11 @@ public final class LibraryScreen implements ShaderScreen {
 				if (problem != null) {
 					refused.run();
 					Message.show(activity, SaidWords.of(activity, problem));
+					return;
 				}
+				// The finger is off: the wallpaper keeps the old values.
+				typed = true;
+				sayWallpaperBehind();
 			});
 		}
 	});
@@ -3550,7 +3554,8 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	// The files save themselves, so no save says it: said once for each
-	// time a shader is opened, when what was typed is what draws.
+	// time a shader is opened, when what was typed or adjusted is what
+	// draws.
 	private void sayWallpaperBehind() {
 		if (!typed || saidWallpaper || files.isTuning() ||
 				!(open instanceof ProjectFile file) ||

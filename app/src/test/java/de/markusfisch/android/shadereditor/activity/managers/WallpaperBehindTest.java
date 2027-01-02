@@ -33,6 +33,7 @@ import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
+import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 // What is typed saves itself: the home screen keeps the old picture, and
@@ -173,6 +174,51 @@ public class WallpaperBehindTest {
 		run();
 		drawn();
 		assertEquals("", message());
+	}
+
+	@Test
+	public void saidOnceTheFingerIsOffASliderOfAdjust() throws IOException {
+		world.write("Pond/main.frag", CONTROL);
+		world.start("Pond/main.frag");
+		set();
+		Adjusting adjusting = adjust();
+		adjusting.move(adjusting.controls().get(0), new double[]{0.25});
+		world.work();
+		assertEquals("", message());
+		adjusting.rest();
+		world.work();
+		assertEquals(said(), message());
+		bar().dismiss();
+		world.work();
+		adjusting.choose(adjusting.controls().get(0), new double[]{0.75});
+		world.work();
+		assertEquals("once for each opening", "", message());
+	}
+
+	@Test
+	public void adjustDoesNotTakeThePlaceOfAnUndo() throws IOException {
+		world.write("Pond/main.frag", CONTROL);
+		world.start("Pond/main.frag");
+		set();
+		Adjusting adjusting = adjust();
+		Message.hold(Message.make(world.activity(), "Deleted",
+				Snackbar.LENGTH_LONG).setAction("Undo", v -> {
+		}));
+		world.work();
+		adjusting.choose(adjusting.controls().get(0), new double[]{0.25});
+		world.work();
+		assertEquals("Deleted", message());
+	}
+
+	private Adjusting adjust() {
+		world.until(() -> {
+			ReflectionHelpers.callInstanceMethod(world.library(), "openAdjust");
+			Adjusting adjusting = ReflectionHelpers.getField(world.library(),
+					"adjusting");
+			return adjusting.isOpen();
+		});
+		world.work();
+		return ReflectionHelpers.getField(world.library(), "adjusting");
 	}
 
 	@Test

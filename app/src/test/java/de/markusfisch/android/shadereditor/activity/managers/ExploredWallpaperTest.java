@@ -6,7 +6,10 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.pm.PackageManager;
+import android.view.View;
 import android.widget.TextView;
+
+import com.google.android.material.snackbar.Snackbar;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -25,9 +28,11 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.service.TwoScreens;
+import de.markusfisch.android.shadereditor.tuning.Adjusting;
 
 // A shader of Explore that is the wallpaper is known as one, and no file of
 // the library with the same path is.
@@ -62,6 +67,30 @@ public class ExploredWallpaperTest extends DrawerOnScreen {
 	}
 
 	@Test
+	public void adjustingItSaysThatTheWallpaperHasNotChanged() {
+		begin();
+		openExample(SILK);
+		setWallpaper();
+		bar().dismiss();
+		work();
+
+		Screens.until("Adjust", () -> {
+			work();
+			ReflectionHelpers.callInstanceMethod(world(), "openAdjust");
+			return ReflectionHelpers.<Adjusting>getField(world(), "adjusting")
+					.isOpen();
+		});
+		Adjusting adjusting =
+				ReflectionHelpers.getField(world(), "adjusting");
+		Control control = adjusting.controls().get(0);
+		adjusting.choose(control, other(control, adjusting.value(control)));
+		world().onFrame();
+		work();
+
+		assertEquals(app.getString(R.string.wallpaper_unchanged), said());
+	}
+
+	@Test
 	public void aFileOfTheLibraryWithItsPathIsNot() throws Exception {
 		begin();
 		file(SILK.toString(),
@@ -72,6 +101,27 @@ public class ExploredWallpaperTest extends DrawerOnScreen {
 		drawer.openFile(new Projects(screen).libraryKey(), SILK, null);
 		awaitOpen(new Projects(screen).libraryKey(), SILK);
 		assertEquals(app.getString(R.string.wallpaper), button());
+	}
+
+	// Another value than value that control takes.
+	private static double[] other(Control control, double[] value) {
+		double[] other = value.clone();
+		other[0] = value[0] == control.min() ? control.max() : control.min();
+		return other;
+	}
+
+	private Snackbar bar() {
+		return (Snackbar) screen.getWindow().getDecorView()
+				.getTag(R.id.message_kept);
+	}
+
+	private String said() {
+		Snackbar bar = bar();
+		return bar == null || !bar.isShownOrQueued() ? "" : ((TextView)
+				ReflectionHelpers.<View>callInstanceMethod(bar, "getView")
+						.findViewById(
+						com.google.android.material.R.id.snackbar_text))
+				.getText().toString();
 	}
 
 	private void begin() {
