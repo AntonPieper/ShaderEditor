@@ -3,7 +3,10 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.content.res.ColorStateList;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.RippleDrawable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -16,6 +19,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.text.BidiFormatter;
 import androidx.core.util.Consumer;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
@@ -30,6 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.widget.ShortText;
 import de.markusfisch.android.shadereditor.R;
@@ -93,7 +98,14 @@ public final class SheetContent {
 		@Nullable
 		Description about();
 
-		/** Read that again; changed runs once it is another. */
+		/** Whose shader it is a copy of; null where nothing says so. */
+		@Nullable
+		CommunityShaders.Origin origin();
+
+		/** Open that shader. */
+		void openOrigin();
+
+		/** Read both again; changed runs once one is another. */
 		void describe(@NonNull Runnable changed);
 
 		/** Show all of it, title on top. */
@@ -149,6 +161,8 @@ public final class SheetContent {
 	private List<Projects.Seen> shown = List.of();
 	@Nullable
 	private Choice choice;
+	@Nullable
+	private CommunityShaders.Origin origin;
 	// What the rows of the list offer now. They are made again only for a
 	// list that looks different, as it is asked for with every key typed.
 	private List<List<Act>> offered = List.of();
@@ -166,6 +180,7 @@ public final class SheetContent {
 		ViewCompat.setAccessibilityHeading(title, true);
 		ViewCompat.setScreenReaderFocusable(title, true);
 		ViewCompat.setScreenReaderFocusable(find(R.id.sheet_ran), true);
+		asButton(find(R.id.sheet_origin));
 		setSeen(List.of());
 	}
 
@@ -222,6 +237,7 @@ public final class SheetContent {
 		chip.setText(folder);
 		chip.setVisibility(folder != null ? View.VISIBLE : View.GONE);
 		chip.setOnClickListener(v -> subject.showFolder());
+		showOrigin();
 		showAbout();
 		large(R.id.sheet_wallpaper, subject.wallpaper());
 		MaterialButton wallpaper = find(R.id.sheet_wallpaper);
@@ -276,6 +292,39 @@ public final class SheetContent {
 		if (subject != null) {
 			subject.describe(changed);
 		}
+	}
+
+	private void showOrigin() {
+		CommunityShaders.Origin of = subject.origin();
+		if (Objects.equals(of, origin)) {
+			return;
+		}
+		origin = of;
+		TextView line = find(R.id.sheet_origin);
+		line.setVisibility(of != null ? View.VISIBLE : View.GONE);
+		if (of == null) {
+			return;
+		}
+		// Each keeps its own direction.
+		BidiFormatter bidi = BidiFormatter.getInstance();
+		String name = bidi.unicodeWrap(of.name());
+		SpannableStringBuilder words = new SpannableStringBuilder(
+				activity.getString(R.string.copy_of, name));
+		int from = words.toString().lastIndexOf(name);
+		words.setSpan(new ForegroundColorSpan(MaterialColors.getColor(line,
+						androidx.appcompat.R.attr.colorPrimary)), from,
+				from + name.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+		words.append(" \u00b7 ").append(bidi.unicodeWrap(of.author()));
+		if (!of.licence().isEmpty()) {
+			words.append(" \u00b7 ").append(of.licence().equals("other")
+					? activity.getString(R.string.about_licence_other)
+					: bidi.unicodeWrap(of.licence()));
+		}
+		line.setText(words);
+		line.setOnClickListener(v -> {
+			close.run();
+			subject.openOrigin();
+		});
 	}
 
 	private void showAbout() {

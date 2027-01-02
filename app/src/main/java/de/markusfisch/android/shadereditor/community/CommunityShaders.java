@@ -1,12 +1,18 @@
 package de.markusfisch.android.shadereditor.community;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.ChosenValues;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
@@ -15,6 +21,7 @@ import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Kind;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Recent;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Projects.Shown;
 import de.markusfisch.android.shadereditor.project.SafProjects;
@@ -34,6 +41,14 @@ import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
  */
 public final class CommunityShaders {
 	private static final int SUM = 64;
+	private static final String UNNAMED = "none the list knows by name";
+	// What about() writes, and the name of the file with it in a copy.
+	private static final Pattern ABOUT = Pattern.compile(
+			"(.+)\\r?\\nby (.+)\\r?\\n" +
+					"(?:Licence: (.+), as the list says\\r?\\n)?" +
+					"From \\S+ as ([^/\\s][^/\\r\\n]*/[^/\\r\\n]+)");
+	private static final Pattern NOTE = Pattern.compile(
+			"(?i)about(?: (\\d{1,4}))?\\.txt");
 
 	private final ProjectSessions sessions;
 	private final Shelf shelf;
@@ -312,11 +327,57 @@ public final class CommunityShaders {
 				.append(id, 0, Math.max(0, id.indexOf('/'))).append('\n');
 		if (!licence.isEmpty()) {
 			text.append("Licence: ").append(licence.equals("other")
-					? "none the list knows by name"
+					? UNNAMED
 					: licence).append(", as the list says\n");
 		}
 		return text.append("From ").append(site).append(" as ").append(id)
 				.append('\n').toString();
+	}
+
+	/** What {@link #about} says; licence is "" where it is not known. */
+	public record Origin(String name, String author, String licence,
+			String id) {
+	}
+
+	/** What text, the start of an ABOUT.txt, says so, or null. */
+	static Origin origin(String text) {
+		Matcher said = ABOUT.matcher(text);
+		if (!said.lookingAt()) {
+			return null;
+		}
+		String name = Index.clean(said.group(1), Index.NAME);
+		String author = Index.clean(said.group(2), Index.NAME);
+		String licence = Index.clean(said.group(3), Index.NAME);
+		return name.isEmpty() || author.isEmpty() ? null : new Origin(name,
+				author, licence.equals(UNNAMED) ? "other" : licence,
+				said.group(4));
+	}
+
+	/**
+	 * Whose shader the files in folder, which has names, are a copy of, by
+	 * the name of the file that says so; of a copy of a copy the last first.
+	 */
+	public static Map<String, Origin> origins(ProjectStore files,
+			String folder, List<String> names) {
+		Map<Integer, String> notes = new TreeMap<>(Collections.reverseOrder());
+		for (String name : names) {
+			Matcher note = NOTE.matcher(name);
+			if (note.matches()) {
+				notes.put(note.group(1) == null ? 1
+						: Integer.parseInt(note.group(1)), name);
+			}
+		}
+		Map<String, Origin> origins = new LinkedHashMap<>();
+		for (String name : notes.values()) {
+			byte[] head = files.head(ProjectPath.of(folder.isEmpty() ? name
+					: folder + "/" + name), 4096);
+			Origin origin = head == null ? null
+					: origin(new String(head, StandardCharsets.UTF_8));
+			if (origin != null) {
+				origins.put(name, origin);
+			}
+		}
+		return origins;
 	}
 
 	/** The checksum of the ZIP a session of it is over. */

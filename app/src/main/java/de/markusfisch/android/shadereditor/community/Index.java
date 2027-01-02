@@ -28,7 +28,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  */
 public final class Index {
 	// What the format promises; a site that sends more is cut short.
-	private static final int NAME = 48;
+	static final int NAME = 48;
 	private static final int LINE = 140;
 	/** The most characters an id has. */
 	static final int ID = 200;

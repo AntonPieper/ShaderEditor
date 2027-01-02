@@ -244,7 +244,8 @@ public class LibShareTest {
 	}
 
 	// On a SAF tree each folder of a library is listed once and no file is
-	// asked for by itself over and over.
+	// asked for by itself over and over. The shader's folder is listed once
+	// more, for what says whose shader it is a copy of.
 	@Test
 	public void aProviderIsAskedForEachThingOnce() throws Exception {
 		FakeDocuments documents = new FakeDocuments();
@@ -261,7 +262,7 @@ public class LibShareTest {
 
 		assertEquals(33, sharing.files().size());
 		assertTrue(documents.calls.size() + " calls: " + documents.calls,
-				documents.calls.size() < 33 + 10);
+				documents.calls.size() < 33 + 11);
 	}
 
 	// A copy, of a folder or of somebody else's shader, takes no path to a

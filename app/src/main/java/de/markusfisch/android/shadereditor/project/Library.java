@@ -846,7 +846,7 @@ public final class Library {
 	/**
 	 * Brings what was put together in aside into the library with one
 	 * rename, in a folder of its own named as name ("name 2" where that
-	 * is taken), with about, who made it, beside the files in ABOUT.txt
+	 * is taken), with about, who made it, beside entry in ABOUT.txt
 	 * ("ABOUT 2.txt" where a file or folder has that name in any case, as
 	 * an archive of the library tells names apart; none for null).
 	 * Nothing of the library is written over or deleted; a copy that does
@@ -858,8 +858,10 @@ public final class Library {
 		Said problem = null;
 		if (about != null) {
 			Set<String> taken = new HashSet<>();
-			String[] top = aside.list();
-			for (String one : top != null ? top : new String[0]) {
+			// It goes where the shader goes.
+			String in = entry.getFolder();
+			String[] beside = new File(aside, in).list();
+			for (String one : beside != null ? beside : new String[0]) {
 				taken.add(LibraryArchive.Names.fold(one));
 			}
 			String note = "ABOUT.txt";
@@ -867,7 +869,8 @@ public final class Library {
 					++n) {
 				note = "ABOUT " + n + ".txt";
 			}
-			if (out.write(ProjectPath.parse(note).value(),
+			if (out.write(ProjectPath.of(in.isEmpty() ? note
+					: in + "/" + note),
 					about.getBytes(StandardCharsets.UTF_8), null)
 					instanceof ProjectStore.Refused refused) {
 				problem = Said.of(Said.Kind.NOT_WRITTEN, note,

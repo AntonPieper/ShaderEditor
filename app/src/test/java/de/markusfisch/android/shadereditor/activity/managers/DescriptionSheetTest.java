@@ -41,6 +41,7 @@ import java.io.ByteArrayOutputStream;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Shelf;
 import de.markusfisch.android.shadereditor.community.Site;
@@ -189,6 +190,31 @@ public class DescriptionSheetTest {
 	}
 
 	@Test
+	public void aCopySaysWhoseItWasAndLeadsThere() throws Exception {
+		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				screen.get()).library(), "folder");
+		write(folder, "Rain/ABOUT.txt", CommunityShaders.about("Coral",
+				"ada/Coral", "MIT", "https://a.test/"));
+		// A copy of a copy: the last one counts.
+		write(folder, "Rain/ABOUT 2.txt", CommunityShaders.about("Low tide",
+				"mira/Tide", "other", "https://a.test/"));
+		openSheetOf("none.frag");
+		TextView origin = screen.get().findViewById(R.id.sheet_origin);
+		assertEquals(View.GONE, origin.getVisibility());
+		openFile("Rain/main.frag");
+		assertEquals(View.VISIBLE, origin.getVisibility());
+		assertEquals("Copy of Low tide \u00b7 mira \u00b7 its own licence",
+				plain(origin));
+		origin.performClick();
+		settle();
+		assertFalse(bar().isOpen());
+		OtherShaders others = field(field(field(screen.get(), "screen"),
+				"drawer"), "others");
+		CommunityHold hold = field(others, "hold");
+		assertEquals("mira/Tide", field(hold.linked, "id"));
+	}
+
+	@Test
 	public void theLineIsThereBeforeThePageOpens() {
 		ProjectFileManager files = field(field(screen.get(), "screen"),
 				"files");
@@ -325,6 +351,12 @@ public class DescriptionSheetTest {
 		return field(field(screen.get(), "frame"), "sheet");
 	}
 
+	private void openFile(String name) {
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		openFile(files.key(), name);
+	}
+
 	private void openFile(String key, String name) {
 		ProjectFileManager files = field(field(screen.get(), "screen"),
 				"files");
@@ -355,8 +387,12 @@ public class DescriptionSheetTest {
 
 	private String shown() {
 		assertEquals(View.VISIBLE, about().getVisibility());
-		// Without the marks that isolate "more".
-		return about().getText().toString()
+		return plain(about());
+	}
+
+	// Without the marks that isolate a part.
+	private static String plain(TextView view) {
+		return view.getText().toString()
 				.replaceAll("[\u200e\u200f\u202a-\u202e\u2066-\u2069]", "");
 	}
 

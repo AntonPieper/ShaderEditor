@@ -34,6 +34,21 @@
 		android:textAppearance="?attr/textAppearanceBodyMedium"
 		android:textColor="?attr/colorOnSurfaceVariant" />
 
+	<!-- Whose shader it is a copy of, see Describing. -->
+	<TextView
+		android:id="@+id/sheet_origin"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="16dp"
+		android:background="?attr/selectableItemBackground"
+		android:focusable="true"
+		android:gravity="center_vertical"
+		android:minHeight="48dp"
+		android:paddingVertical="4dp"
+		android:textAppearance="?attr/textAppearanceBodyMedium"
+		android:textColor="?attr/colorOnSurfaceVariant"
+		android:visibility="gone" />
+
 	<!-- What the file says of itself, see Describing. -->
 	<de.markusfisch.android.shadereditor.widget.ShortText
 		android:id="@+id/sheet_about"

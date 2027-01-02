@@ -27,6 +27,7 @@ import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.ScreenModel;
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
@@ -74,7 +75,8 @@ final class Describing {
 	}
 
 	// What was read: line is that of the first comment, from 1.
-	private record Read(Object id, Description description, int line) {
+	private record Read(Object id, Description description, int line,
+			@Nullable CommunityShaders.Origin origin) {
 	}
 
 	private static final String TITLE = "title";
@@ -154,6 +156,15 @@ final class Describing {
 				: null;
 	}
 
+	/** Whose shader the open file is a copy of, as last read; else null. */
+	@Nullable
+	CommunityShaders.Origin origin() {
+		Of of = host.described();
+		return of != null && read != null && read.id().equals(of.id())
+				? read.origin()
+				: null;
+	}
+
 	/** Read it again; changed runs once it is another. */
 	void read(@NonNull Runnable changed) {
 		this.changed = changed;
@@ -189,8 +200,9 @@ final class Describing {
 		String main = file.isSingle() ? null
 				: path.equals(ProjectManifest.MAIN) ? ""
 				: Kept.of(file.getProject().id()).folder(path.toString());
+		String beside = file.isSingle() ? null : path.getFolder();
 		READING.execute(() -> {
-			Read next = readAll(of, text, files, edited, main);
+			Read next = readAll(of, text, files, edited, main, beside);
 			this.main.post(() -> {
 				if (ask != asked || activity.isDestroyed()) {
 					return;
@@ -210,7 +222,7 @@ final class Describing {
 	}
 
 	private static Read readAll(Of of, Text text, ProjectStore files,
-			ProjectFiles edited, String folder) {
+			ProjectFiles edited, String folder, String beside) {
 		String source = text.toString();
 		List<String> comments = new ArrayList<>();
 		int line = 0;
@@ -221,10 +233,18 @@ final class Describing {
 			}
 			comments.add(source.substring(range[0], range[1]));
 		}
+		List<String> names = beside != null ? names(files, beside)
+				: List.of();
+		CommunityShaders.Origin origin = null;
+		for (CommunityShaders.Origin one : CommunityShaders.origins(files,
+				beside, names).values()) {
+			origin = origin == null ? one : origin;
+		}
 		String readme = null;
 		String said = null;
 		if (folder != null) {
-			List<String> readmes = readmes(files, folder);
+			List<String> readmes = Readme.of(folder.equals(beside) ? names
+					: names(files, folder), Locale.getDefault());
 			if (!readmes.isEmpty()) {
 				readme = readmes.get(0);
 				said = head(files, edited, folder, readme);
@@ -234,7 +254,7 @@ final class Describing {
 				said != null ? readme : null, said,
 				folder != null && of.example()
 						? ownLine(files, edited, folder) : null,
-				of.listed()), line);
+				of.listed()), line, origin);
 	}
 
 	// The line the README beside an example's folder gives it in the
@@ -248,7 +268,8 @@ final class Describing {
 		}
 		String parent = folder.substring(0, slash);
 		String name = folder.substring(slash + 1);
-		List<String> readmes = readmes(files, parent);
+		List<String> readmes = Readme.of(names(files, parent),
+				Locale.getDefault());
 		if (readmes.isEmpty() || Readme.isPlain(readmes.get(0))) {
 			return null;
 		}
@@ -261,7 +282,7 @@ final class Describing {
 		return null;
 	}
 
-	private static List<String> readmes(ProjectStore files, String folder) {
+	private static List<String> names(ProjectStore files, String folder) {
 		List<String> names = new ArrayList<>();
 		if (files.list(folder.isEmpty() ? null : ProjectPath.of(folder))
 				instanceof ProjectStore.Entries entries) {
@@ -271,7 +292,7 @@ final class Describing {
 				}
 			}
 		}
-		return Readme.of(names, Locale.getDefault());
+		return names;
 	}
 
 	@Nullable
