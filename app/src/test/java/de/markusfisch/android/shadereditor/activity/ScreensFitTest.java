@@ -302,13 +302,20 @@ public class ScreensFitTest {
 			at.await(() -> at.find(v -> v instanceof CodeView &&
 					text((CodeView) v).contains("float fbm(")));
 			at.settle();
-			// On a name where it is declared, the key is its uses.
+			// On a name where it is declared, the list has its uses.
 			CodeView code = at.code();
 			int caret = text(code).indexOf("quarter(float");
 			code.onCreateInputConnection(new EditorInfo())
 					.setSelection(caret, caret);
 			at.typing();
-			at.tapId(R.id.name_action);
+			String uses = at.screen.get().getString(R.string.a11y_uses_of,
+					"quarter");
+			at.await(() -> {
+				at.tapId(R.id.tool_more);
+				return at.find(v -> v instanceof TextView &&
+						uses.contentEquals(((TextView) v).getText()));
+			}).performClick();
+			at.settle();
 			at.tapId(R.id.uses_start);
 			((EditText) at.await(() -> at.find(v -> v instanceof EditText &&
 					"quarter".contentEquals(((EditText) v).getText()))))

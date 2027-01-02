@@ -56,6 +56,8 @@ final class KeysRow implements FittingLinearLayout.Fit {
 	private final int widest;
 	private final int tools;
 	private final int widestTool;
+	// The place of what a path names, which is tapped.
+	private final int thing;
 	private int signs;
 	private boolean words;
 	@Nullable
@@ -74,6 +76,7 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		max = resources.getDimensionPixelSize(R.dimen.se_key_height);
 		widest = resources.getDimensionPixelSize(
 				R.dimen.strip_word_max_width);
+		thing = resources.getDimensionPixelSize(R.dimen.tool_width);
 		widestTool = resources.getDimensionPixelSize(R.dimen.se_tap_target);
 		tools = 2 * resources.getDimensionPixelSize(R.dimen.tool_width) +
 				resources.getDimensionPixelSize(R.dimen.typing_row) +
@@ -159,8 +162,7 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		// Beside a word one sign is enough; what a path names can be tapped.
 		int least = !refers ? key
 				: picture.getVisibility() == View.VISIBLE
-				? outer(picture, picture.getLayoutParams().width)
-				: picture.getLayoutParams().width;
+				? outer(picture, thing) : thing;
 		boolean changed = false;
 		// The tools for lines stand whole: where there is no room for them,
 		// what they can do without leaves.
@@ -209,6 +211,11 @@ final class KeysRow implements FittingLinearLayout.Fit {
 			changed |= show(action.getKey(), action.getValue(), step);
 		}
 		room -= wide(step);
+		if (refers) {
+			// Open is never lost: beside a state in a narrow row with large
+			// text the picture goes before it.
+			changed |= setWidth(picture, room < least ? 0 : thing);
+		}
 		if (info != null) {
 			// Two signs and a half stay beside what explains.
 			int wanted = (int) Math.ceil(info.getPaint().measureText(form)) +

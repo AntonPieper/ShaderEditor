@@ -298,17 +298,19 @@ public class OneWordRowTest {
 								offer.getTotalPaddingRight());
 			}
 		}
+		// Beside a state in the narrowest row what acts comes first: the
+		// picture goes before Open, and of the signs as much as it takes.
+		boolean gives = fails && row.getWidth() == px(320);
 		if (place == Place.PASS || place == Place.INCLUDE) {
 			View thing = find(place == Place.PASS ? R.id.reference_picture
 					: R.id.reference_names);
-			assertTrue(at + " " + thing.getWidth(), thing.getWidth() >=
-					px(44) && thing.getHeight() == px(48));
+			assertTrue(at + " " + thing.getWidth(), gives ||
+					thing.getWidth() >= px(44) &&
+							thing.getHeight() == px(48));
 		} else if (place != Place.IMAGE) {
 			RecyclerView signs = find(R.id.completions);
-			// Its symbol stands in the middle of a sign: beside a state in
-			// the largest text, the edge of the first can be gone.
-			assertTrue(at + " " + signs.getWidth(), signs.getWidth() * 4 >=
-					signs.getChildAt(0).getWidth() * 3);
+			assertTrue(at + " " + signs.getWidth(), gives ||
+					signs.getWidth() >= signs.getChildAt(0).getWidth());
 		}
 	}
 
