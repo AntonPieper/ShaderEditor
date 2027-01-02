@@ -235,6 +235,10 @@ public final class LibraryAdd {
 						R.string.library_not_kept,
 						SaidWords.of(context, made.problem())));
 			}
+			// The copy is opened as it is made.
+			if (run) {
+				projects.noteOpened(projects.libraryKey(), made.runs(), null);
+			}
 			show(made.shown(), new Place(moment, made.copied(),
 					run ? made.runs() : null, selection, state));
 			if (made.problem() == null) {
@@ -266,6 +270,7 @@ public final class LibraryAdd {
 					tell(context.getString(R.string.library_not_kept,
 							SaidWords.of(context, made.problem())));
 				}
+				projects.noteOpened(projects.libraryKey(), made.path(), null);
 				show(made.path(), null);
 				if (made.problem() == null) {
 					saved(made.path());
