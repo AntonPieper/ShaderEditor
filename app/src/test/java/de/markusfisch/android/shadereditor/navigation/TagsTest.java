@@ -96,6 +96,13 @@ public class TagsTest {
 		assertEquals("Adjust", TagWords.match("controls", "contr", 0));
 		assertEquals("Anpassen", TagWords.match("controls", "anp", 1));
 		assertEquals("controls", TagWords.of("Adjust"));
+		// The sliders' words are still that word, typed or searched.
+		for (String before : List.of("Regler", "регуляторы", "регулятори",
+				"滑块", "滑桿")) {
+			assertEquals(before, "controls", TagWords.of(before));
+		}
+		assertEquals("Anpassen",
+				TagWords.match("controls", Tags.plain("Regl"), 1));
 		assertEquals(1, TagWords.language(Locale.GERMANY));
 		assertEquals(2, TagWords.language(new Locale("ru", "RU")));
 		assertEquals(3, TagWords.language(new Locale("uk")));

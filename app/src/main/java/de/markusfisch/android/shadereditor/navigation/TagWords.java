@@ -88,11 +88,12 @@ public final class TagWords {
 			}
 		}
 		// The word of what has controls stays "controls", as the code says
-		// it, and is shown as the button that opens them.
+		// it. Shown is the button that opens them; the words behind those
+		// six are the same word too, the sliders' among them.
 		String[] adjust = {"Adjust", "Anpassen", "Настроить", "Налаштувати",
-				"调整", "調整"};
+				"调整", "調整",
+				"controls", "Regler", "регуляторы", "регулятори", "滑块", "滑桿"};
 		NAMES.put("controls", adjust);
-		KEPT.put("controls", "controls");
 		for (String name : adjust) {
 			KEPT.put(Tags.plain(name), "controls");
 		}
@@ -115,10 +116,6 @@ public final class TagWords {
 		String[] names = NAMES.get(kept);
 		if (names == null) {
 			return Tags.plain(kept).startsWith(typed) ? kept : null;
-		}
-		// Also where none of its names is the word that is kept.
-		if (Tags.plain(kept).startsWith(typed)) {
-			return names[language];
 		}
 		for (String name : names) {
 			if (Tags.plain(name).startsWith(typed)) {
