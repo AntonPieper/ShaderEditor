@@ -44,7 +44,6 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
-import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.tuning.LiteralText;
 import de.markusfisch.android.shadereditor.tuning.Statement;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
@@ -208,6 +207,10 @@ public class TuningBar extends LinearLayout {
 	private LinearLayout coloursView;
 	// The chips say their part alone where one cannot hold its value too.
 	private boolean lettersOnly;
+	// The tuned part as it was written at the last rest: opened, picked,
+	// the finger lifted, typed. Its chip is sized by this, so that a drag
+	// changes nothing of what the chips say.
+	private String rested = "";
 	private final java.util.List<SpokenSlider> sliders =
 			new java.util.ArrayList<>();
 	private final java.util.List<TextView> sliderValues = new java.util.ArrayList<>();
@@ -504,8 +507,7 @@ public class TuningBar extends LinearLayout {
 	}
 
 	// Whether every chip holds its part and value beside Colour, in a row
-	// room wide. By the numbers as they stood when tuning came to the vector,
-	// at least as long as 0.00: no drag changes what the chips say.
+	// room wide; the tuned one by its value at the last rest.
 	private boolean valuesFit(int room) {
 		Tuned now = tuned;
 		TunedPlace.Vector vector = now != null ? now.place().vector() : null;
@@ -518,17 +520,11 @@ public class TuningBar extends LinearLayout {
 		int width = (room - naturalWidth(colourView) +
 				(count - 1) * chip.getStrokeWidth()) / count -
 				chip.getCompoundPaddingLeft() - chip.getCompoundPaddingRight();
-		String least = now.place().type == Tuning.Type.FLOAT ? "0.00" : "0";
 		for (int i = 0; i < count; ++i) {
-			String value = vector.parts().get(i).literalWithSign();
-			if (i == vector.index()) {
-				// The value may be another by now: as it was at the start.
-				value = now.start().signum() < 0 && !startStyle.startsWith("-")
-						? "-" + startStyle
-						: startStyle;
-			}
-			if (Math.max(chip.getPaint().measureText(partLabel(i, value)),
-					chip.getPaint().measureText(partLabel(i, least))) > width) {
+			String value = i == vector.index()
+					? rested
+					: vector.parts().get(i).literalWithSign();
+			if (chip.getPaint().measureText(partLabel(i, value)) > width) {
 				return false;
 			}
 		}
@@ -740,6 +736,7 @@ public class TuningBar extends LinearLayout {
 		tuned = new Tuned(place, place.value, place.value,
 				step != null ? step : first, first, place.style());
 		startStyle = place.style();
+		rested = shownValue(tuned);
 		colourMode = false;
 		focusing = true;
 		// Text the field kept, as across a recreation, was typed for none.
@@ -830,6 +827,7 @@ public class TuningBar extends LinearLayout {
 		tuned = new Tuned(place, start, number.value(),
 				step != null ? step : first, first, style);
 		startStyle = number.startStyle();
+		rested = shownValue(tuned);
 		typing = false;
 		flipped = false;
 		showParts();
@@ -1389,6 +1387,10 @@ public class TuningBar extends LinearLayout {
 	}
 
 	private void rest() {
+		if (tuned != null) {
+			rested = shownValue(tuned);
+			requestLayout();
+		}
 		if (session != null) {
 			session.rest();
 		}

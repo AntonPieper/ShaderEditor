@@ -28,10 +28,11 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.TuningRuler;
 
 // The chips of a vector's parts are whole: part and value, or where one of
-// them cannot hold that, all their part alone. What is tuned changes nothing
-// of it, and a screen reader hears both.
+// them cannot hold that, all their part alone. A drag changes nothing of it
+// until the finger is off, and a screen reader hears both.
 @RunWith(ParameterizedRobolectricTestRunner.class)
 @Config(sdk = 35)
 public class TuningChipsTest {
@@ -48,7 +49,8 @@ public class TuningChipsTest {
 				for (String number : new String[]{"0.50",
 						"vec2(0.50, 0.25)", "vec3(0.50, 0.25, 0.75)",
 						"vec4(0.50, 0.25, 0.75, 1.00)",
-						"vec4(0.50, -10.25, 0.75, 1.00)"}) {
+						"vec4(0.50, -10.25, 0.75, 1.00)",
+						"vec4(1., 0., 0., 1.)"}) {
 					cases.add(new Object[]{size, font, number});
 				}
 			}
@@ -84,33 +86,80 @@ public class TuningChipsTest {
 				(number.startsWith("vec") ? ".x" : "") + ";\n}\n";
 		keyboard.setSelection(0, code.getDocument().text().length());
 		keyboard.commitText(text, 1);
-		int at = text.indexOf("0.50") + 1;
+		String[] values = number.startsWith("vec")
+				? number.substring(5, number.length() - 1).split(", ")
+				// A number alone has no chips.
+				: new String[0];
+		int at = text.indexOf(values.length > 0 ? values[0] : number) + 1;
 		keyboard.setSelection(at, at);
 		idle();
 		ReflectionHelpers.callInstanceMethod(
 				ReflectionHelpers.getField(screen.get(), "screen"), "tune");
 		idle();
 
-		String[] values = number.startsWith("vec")
-				? number.substring(5, number.length() - 1).split(", ")
-				// A number alone has no chips.
-				: new String[0];
-		boolean letters = check(values);
+		if (values.length == 0) {
+			check(values);
+			return;
+		}
+		// The tuned one is as the field has it.
+		String first = value();
+		values[0] = first;
+		check(values);
 
-		// Another, longer value changes no chip's kind.
+		// A drag changes no chip's kind before the finger is off.
+		TuningRuler.Listener ruler = ReflectionHelpers.getField(
+				screen.get().findViewById(R.id.tuning_ruler), "listener");
+		boolean letters = letters();
+		ruler.onDragStart();
+		ruler.onSteps(-2000);
+		idle();
+		assertEquals(letters, letters());
+		ruler.onRest();
+		idle();
+		values[0] = value();
+		check(values);
+
+		// A grown value, its part left and picked again.
 		((TextView) screen.get().findViewById(R.id.tuning_value))
 				.setText("-10.25");
 		ReflectionHelpers.callInstanceMethod(
 				screen.get().findViewById(R.id.tuning_bar), "settle");
 		idle();
-		ViewGroup parts = screen.get().findViewById(R.id.tuning_parts);
-		for (int i = 0; i < parts.getChildCount(); ++i) {
-			assertEquals(letters, ((TextView) parts.getChildAt(i)).length() == 1);
-		}
+		values[0] = "-10.25";
+		check(values);
+		pick(1);
+		check(values);
+		pick(0);
+		check(values);
+
+		// And back to a short one.
+		((TextView) screen.get().findViewById(R.id.tuning_value))
+				.setText(first);
+		ReflectionHelpers.callInstanceMethod(
+				screen.get().findViewById(R.id.tuning_bar), "settle");
+		idle();
+		values[0] = value();
+		check(values);
 	}
 
-	// Whether the chips say their part alone.
-	private boolean check(String[] values) {
+	private String value() {
+		return ((TextView) screen.get().findViewById(R.id.tuning_value))
+				.getText().toString();
+	}
+
+	private boolean letters() {
+		ViewGroup parts = screen.get().findViewById(R.id.tuning_parts);
+		return ((TextView) parts.getChildAt(0)).length() == 1;
+	}
+
+	private void pick(int part) {
+		((ViewGroup) screen.get().findViewById(R.id.tuning_parts))
+				.getChildAt(part).performClick();
+		idle();
+	}
+
+	// The chips of these values: whole, all of one kind.
+	private void check(String[] values) {
 		ViewGroup parts = screen.get().findViewById(R.id.tuning_parts);
 		assertEquals(values.length, parts.getChildCount());
 		int letters = 0;
@@ -127,8 +176,7 @@ public class TuningChipsTest {
 					.measureText(shown) <= room);
 			assertEquals(1, chip.getLayout().getLineCount());
 			assertTrue("48 dp: " + chip.getHeight(), chip.getHeight() >= 48);
-			allFit &= chip.getPaint().measureText(full) <= room &&
-					chip.getPaint().measureText(letter + " 0.00") <= room;
+			allFit &= chip.getPaint().measureText(full) <= room;
 			if (shown.equals(letter)) {
 				++letters;
 			} else {
@@ -141,7 +189,6 @@ public class TuningChipsTest {
 			assertTrue(colour.getRight() <= ((View) colour.getParent())
 					.getWidth());
 		}
-		return letters > 0;
 	}
 
 	private static void idle() {
