@@ -49,7 +49,6 @@ float shown(float note, vec4 beat, float range) {
 #if __VERSION__ >= 300
 
 const int FFT_SIZE = 2048; // samples, and pixels of fft.frag
-const int FFT_LATER = 32; // samples between the two looks at a tone
 const int FFT_SHORT = 512; // samples of the quick window
 
 /// 0..1 for -100..0 decibels; an amplitude of 1 is a full sine.
@@ -57,39 +56,39 @@ float loudness(float amplitude) {
 	return clamp(1.0 + 0.2 * log2(max(amplitude, 1e-6)) / log2(10.0), 0.0, 1.0);
 }
 
-// a times b, both complex: b turns a.
-vec2 turned(vec2 a, vec2 b) {
-	return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
-}
-
+/// The sample `n` of a sound, 0 the oldest of FFT_SIZE, from -1 to 1.
 float sampleOf(sampler2D sound, int n) {
-	return dot(texelFetch(sound, ivec2(clamp(n, 0, FFT_SIZE - 1), 0), 0).rg, vec2(0.5));
+	return dot(texelFetch(sound, ivec2(n, 0), 0).rg, vec2(0.5));
 }
 
-float fade(int n, int size) { // Hann: 1 in the middle, 2 / size in all
-	float x = float(n) / float(size);
-	return n < 0 || n >= size ? 0.0 : 2.0 * (1.0 - cos(6.2831853 * x)) / float(size);
+// A Hann window of `size` samples, 2 / size in all, where its turn is at
+// `at`, as a cosine and a sine; and how steeply it rises there, so that toneIn
+// can say how far off a tone is in places.
+vec2 fade(vec2 at, int size) {
+	return 2.0 / float(size) * vec2(1.0 - at.x, at.y * float(FFT_SIZE / size));
 }
 
-/// What fft.frag transforms, four waves in one pixel: the sound, and the
-/// sound FFT_LATER samples before, both in a long window and in a quick one.
+/// What fft.frag transforms, four waves in one pixel: the sound in a long
+/// window and in a quick one, each also by how steeply the window rises.
 vec4 windowed(sampler2D sound, int n) {
-	int all = FFT_SIZE - FFT_LATER, late = FFT_SIZE - FFT_SHORT;
-	vec2 s = vec2(sampleOf(sound, n), sampleOf(sound, n - FFT_LATER));
-	return vec4(s * fade(n - FFT_LATER, all), s * fade(n - late, FFT_SHORT));
+	float x = 6.2831853 * float(n) / float(FFT_SIZE);
+	vec2 once = vec2(cos(x), sin(x));
+	// The quick window turns four times as fast, over the last quarter.
+	vec2 twice = vec2(once.x * once.x - once.y * once.y, 2.0 * once.x * once.y);
+	vec2 fast = vec2(twice.x * twice.x - twice.y * twice.y, 2.0 * twice.x * twice.y);
+	return sampleOf(sound, n) * vec4(fade(once, FFT_SIZE),
+		n < FFT_SIZE - FFT_SHORT ? vec2(0.0) : fade(fast, FFT_SHORT));
 }
 
 // The tone in one place of the transform: how strong, and where it really is.
-// A tone between two places turns further in FFT_LATER samples than the place
-// itself does; that tells its pitch far finer than the places stand apart.
+// The steepness of a window turns a tone as much as it is off the place; that
+// tells its pitch far finer than the places stand apart.
 vec2 toneIn(vec2 z, vec2 mirrored, float place) {
 	vec2 now = 0.5 * vec2(z.x + mirrored.x, z.y - mirrored.y);
-	vec2 then = 0.5 * vec2(z.y + mirrored.y, mirrored.x - z.x);
-	float expected = 6.2831853 * place * float(FFT_LATER) / float(FFT_SIZE);
-	vec2 went = turned(vec2(dot(now, then), now.y * then.x - now.x * then.y),
-		vec2(cos(expected), -sin(expected)));
-	float more = dot(went, went) > 0.0 ? atan(went.y, went.x) : 0.0;
-	return vec2(length(now), place + more * float(FFT_SIZE / FFT_LATER) / 6.2831853);
+	vec2 steep = 0.5 * vec2(z.y + mirrored.y, mirrored.x - z.x);
+	float power = dot(now, now);
+	float off = power > 0.0 ? (steep.y * now.x - steep.x * now.y) / power : 0.0;
+	return vec2(sqrt(power), place - off);
 }
 
 /// How strong the strongest tone around `hertz` is, 1.0 for a full sine.

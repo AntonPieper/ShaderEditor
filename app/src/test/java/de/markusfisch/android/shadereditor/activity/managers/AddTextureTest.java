@@ -5,9 +5,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.ConfigurationInfo;
 import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.database.MatrixCursor;
@@ -63,6 +65,7 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 // Add to shader with a picture of the app, from the screen to the page and
@@ -287,6 +290,39 @@ public class AddTextureTest extends DrawerOnScreen {
 		editor().undo();
 		work();
 		assertEquals(DECLARED, text());
+	}
+
+	private static final String TAB = ShaderToyProject.tab(
+			"void mainImage(out vec4 c, in vec2 p) {\n" +
+					"\tc = texture(iChannel0, p);\n}\n", false, null).text();
+
+	// From the page Sound of the channel to the files, and back.
+	@Test
+	public void aChannelHearsByOneTap() throws Exception {
+		var gles = new ConfigurationInfo();
+		gles.reqGlEsVersion = 0x30000;
+		Shadows.shadowOf(RuntimeEnvironment.getApplication()
+				.getSystemService(ActivityManager.class))
+				.setDeviceConfigurationInfo(gles);
+		start();
+		file("Sun/shader-project.json", "{}\n", 0);
+		show("Sun/main.frag", TAB);
+		ReflectionHelpers.<ProjectLinks>getField(library(), "links")
+				.attachInput("iChannel0", false);
+		add(2, "Playback", request(false));
+		String heard = TAB.replace("uniform sampler2D iChannel0;",
+				"#pragma se input \"playback.frag\" output=sound " +
+						"filter=linear\nuniform sampler2D iChannel0;");
+		Screens.until("the line", () -> text().equals(heard));
+		File playback = new File(library, "Sun/playback.frag");
+		assertTrue(playback.isFile());
+		assertTrue(new File(library, "Sun/lib/spectrum/fft-playback.frag")
+				.isFile());
+		work();
+		editor().undo();
+		Screens.until("the undo", () -> text().equals(TAB) &&
+				!playback.exists() &&
+				!new File(library, "Sun/lib").exists());
 	}
 
 	// An example cannot be changed: the write says why, nothing is left.

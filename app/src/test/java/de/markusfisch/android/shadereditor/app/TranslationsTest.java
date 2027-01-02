@@ -44,7 +44,7 @@ public class TranslationsTest {
 			"git_commits_of", "said_in_brackets", "weather_unit_celsius",
 			"weather_unit_percent", "weather_unit_none"),
 			"de", Set.of(
-			"app_name", "code", "share_as_code", "share_as_film", "faq", "details", "shader", "fix_shader", "language_text",
+			"app_name", "code", "share_as_code", "share_as_film", "faq", "details", "shader", "language_text",
 			"sample_electric_fade_name", "sample_game_of_life_name",
 			"nav_community", "nav_in_folder", "nav_name", "nav_new_shader",
 			"nav_update",

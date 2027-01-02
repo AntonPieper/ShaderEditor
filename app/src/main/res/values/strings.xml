@@ -878,8 +878,7 @@
 	<string name="a11y_back_to">Back to %1$s</string>
 	<string name="fix_use">Use %1$s</string>
 	<string name="fix_own_picture">Its own last picture</string>
-	<string name="fix_picture">Picture…</string>
-	<string name="fix_shader">Shader…</string>
+	<string name="fix_connect">Connect…</string>
 	<string name="fix_create">Create</string>
 	<string name="fix_insert_semicolon">Insert \';\'</string>
 	<string name="fix_write">Write %1$s</string>
@@ -1018,6 +1017,8 @@
 	<string name="microphone_samples_rationale">The newest 2048 samples of the sound, as they are</string>
 	<string name="playback_notes_rationale">How loud each note is of what the phone plays, from any app, low to high, from the library spectrum</string>
 	<string name="playback_samples_rationale">The newest 2048 samples of what the phone plays, from any app, as they are</string>
+	<string name="microphone_channel_rationale">How loud 512 tones are at the microphone, low to high, and the wave</string>
+	<string name="playback_channel_rationale">The same of what the phone plays, from any app</string>
 	<string name="passes_read_by">Read by</string>
 	<string name="passes_itself_last">itself, last frame</string>
 	<string name="passes_last_chip">%1$s, last frame</string>
@@ -1528,9 +1529,8 @@
 	<string name="said_reads_zero">Nothing provides %1$s, so it reads zero</string>
 	<string name="said_meant_zero">Nothing provides %1$s, so it reads zero; did you mean %2$s?</string>
 	<string name="said_reads_black">Nothing provides %1$s, so it reads black</string>
-	<string name="said_channel_unwired">%1$s is not connected</string>
+	<string name="said_not_connected">%1$s is not connected</string>
 	<string name="said_meant_black">Nothing provides %1$s, so it reads black; did you mean %2$s?</string>
-	<string name="said_attach_input">Nothing provides %1$s, so it reads black; attach an image to it with #pragma se input \"path\"</string>
 	<string name="said_move_input">Nothing provides %1$s, so it reads black; move its declaration to %2$s and attach an image there with #pragma se input \"path\"</string>
 	<string name="said_add_texture">Nothing provides %1$s, so it reads black; add a texture named %1$s</string>
 	<string name="said_missing_semicolon">\';\' is missing after \'%1$s\'</string>
@@ -1875,8 +1875,8 @@
 	<string name="said_toy_volume">%1$s read a volume texture of ShaderToy%2$s, which the app cannot load. It reads black.</string>
 	<string name="said_toy_keyboard">%1$s read the keyboard, which the app does not have. It reads black: no key is down.</string>
 	<string name="said_toy_webcam">%1$s read the webcam, which the import does not attach the app\'s camera to. It reads black.</string>
-	<string name="said_toy_mic">%1$s read the microphone. The import does not connect the app\'s own. It reads black.</string>
-	<string name="said_toy_music">%1$s read music%2$s, which is not part of the shader. It reads black.</string>
+	<string name="said_toy_mic">%1$s read the microphone. It reads black until you connect yours at its line.</string>
+	<string name="said_toy_music">%1$s read music%2$s, which is not part of the shader. It reads black until you connect the microphone or what the phone plays at its line.</string>
 	<string name="said_toy_video">%1$s read a video%2$s, which the app does not play. It reads black.</string>
 	<string name="said_toy_buffer">%1$s read a buffer, which this shader does not have. It reads black.</string>
 	<string name="said_toy_kind">%1$s read something of the kind \"%2$s\", which the import does not know. It reads black.</string>

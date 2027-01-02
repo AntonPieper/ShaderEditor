@@ -157,6 +157,17 @@ public final class LibraryAdding {
 			ProjectPath manifest, Map<String, String> names,
 			Map<String, String> was, Library.Copy copy,
 			Map<ProjectPath, byte[]> written) {
+		/** The same with a file of text at path, which goes with the rest. */
+		public Added with(ProjectStore files, ProjectPath path, String text)
+				throws Refused {
+			byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+			write(files, copy, path, bytes);
+			copy.wrote(path);
+			written.put(path, bytes);
+			return new Added(true, includes, owed, manifest, names, was, copy,
+					written);
+		}
+
 		public boolean wrote(ProjectPath path) {
 			return written.containsKey(path);
 		}
@@ -528,7 +539,8 @@ public final class LibraryAdding {
 		}
 		if (written.isEmpty() && entries.isEmpty()) {
 			return new Added(false, includes, owed, at, Map.of(), Map.of(),
-					new Library.Copy(files, Map.of()), Map.of());
+					new Library.Copy(files, new LinkedHashMap<>()),
+					new LinkedHashMap<>());
 		}
 		if (!files.offers(at.getFolder().isEmpty() ? null
 				: ProjectPath.of(at.getFolder())).create()) {
@@ -551,7 +563,6 @@ public final class LibraryAdding {
 					.getBytes(StandardCharsets.UTF_8);
 			// Not through the copy, which takes own paths out.
 			write(files, made, at, bytes);
-			places.put(at, at);
 			made.wrote(at);
 			written.put(at, bytes);
 		}

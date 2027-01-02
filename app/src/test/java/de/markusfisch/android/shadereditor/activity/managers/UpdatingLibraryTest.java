@@ -1366,7 +1366,7 @@ public class UpdatingLibraryTest {
 			}
 		}
 		disk.write(manifest.toString(), "{\"libraries\": {\"spectrum\": " +
-				"\"shadereditor/spectrum@6\", \"fft\": " +
+				"\"shadereditor/spectrum@7\", \"fft\": " +
 				"\"shadereditor/fft@1\"}}\n");
 		ProjectPath spectrum = ProjectPath.of("Sunset/lib/spectrum");
 		updating.compare("key", spectrum, asker);
@@ -1376,7 +1376,7 @@ public class UpdatingLibraryTest {
 		updating.compare("key", spectrum, asker);
 		run();
 		String text = load(manifest).text().toString();
-		assertTrue(text, text.contains("shadereditor/fft@3"));
+		assertTrue(text, text.contains("shadereditor/fft@4"));
 		assertFalse(new File(root, "Sunset/lib/spectrum/.updating").exists());
 	}
 

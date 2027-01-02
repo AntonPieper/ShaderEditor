@@ -132,11 +132,17 @@ public class ShaderManager implements OpenItem {
 	}
 
 	public interface Libraries {
-		void add(@Nullable String file, @NonNull String name);
+		/** sampler is the one of file that gets what is added, or null. */
+		void add(@Nullable String file, @NonNull String name,
+				@Nullable String sampler);
+	}
+
+	public interface Songs {
+		void add(@Nullable String shader, @NonNull String name);
 	}
 
 	/** Takes the library chosen for a file. */
-	private Libraries libraries = (file, name) -> {
+	private Libraries libraries = (file, name, sampler) -> {
 	};
 
 	public void setLibraries(@NonNull Libraries libraries) {
@@ -144,10 +150,10 @@ public class ShaderManager implements OpenItem {
 	}
 
 	/** Takes a song beside a shader, or "" where none can be. */
-	private Libraries songs = (shader, name) -> {
+	private Songs songs = (shader, name) -> {
 	};
 
-	public void setSongs(@NonNull Libraries songs) {
+	public void setSongs(@NonNull Songs songs) {
 		this.songs = songs;
 	}
 
@@ -430,7 +436,7 @@ public class ShaderManager implements OpenItem {
 			return;
 		}
 		if (library != null) {
-			placing.place(at, () -> libraries.add(at, library));
+			placing.place(at, () -> libraries.add(at, library, input));
 			return;
 		}
 		Consumer<String> place = statement -> {

@@ -517,11 +517,11 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void attachInput(@NonNull ProjectPath file,
 							@NonNull String sampler,
-							@Nullable String samplerType, boolean shaders) {
+							@Nullable String samplerType,
+							@NonNull String... flags) {
 						navigationManager.goToAddUniform(
 								shaderManager.addUniformLauncher, files.key(),
-								file, sampler, samplerType, true,
-								shaders ? AddUniformActivity.SHADERS : null);
+								file, sampler, samplerType, true, flags);
 					}
 				});
 		libraryAdd = new LibraryAdd(activity, holds.projects(), dataSource,
@@ -1007,7 +1007,7 @@ public final class LibraryScreen implements ShaderScreen {
 				files::file, addingLibrary, community, this::holdCode);
 		movingToLibrary = new MovingToLibrary(activity, holds, files::key,
 				files::file, addingLibrary, this::holdCode);
-		shaderManager.setLibraries((at, name) -> {
+		shaderManager.setLibraries((at, name, sampler) -> {
 			String key = files.key();
 			if (key == null) {
 				return;
@@ -1016,7 +1016,7 @@ public final class LibraryScreen implements ShaderScreen {
 			} else if (files.file() != null && files.file().isReadOnly()) {
 				tellReadOnly(files.file(), R.string.file_read_only_add);
 			} else {
-				libraryPicking.addPass(key, name);
+				libraryPicking.addPass(key, name, sampler);
 			}
 		});
 		shaderManager.setOnNothingSharedListener(this::nothingCame);

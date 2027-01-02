@@ -36,7 +36,8 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
  * runs; Notes, a pass of the bundled library
  * spectrum, which is added with it, and Samples, the samples as they are.
  * Listed where the file edited is a shader of a folder, else why not, as the
- * page Shaders says it.
+ * page Shaders says it. For a channel of a ShaderToy tab it is one page with
+ * a row for each source, the microphone and what the phone plays.
  */
 public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 	private static final String WORD = "word";
@@ -60,6 +61,12 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 		Fragment page = new UniformMicrophonePageFragment();
 		page.setArguments(arguments);
 		return page;
+	}
+
+	/** The page of the sampler that gets an input, with both sources. */
+	@NonNull
+	public static Fragment ofChannel() {
+		return of("");
 	}
 
 	@Override
@@ -93,6 +100,10 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 			} else if (SOUND_ROW.equals(picked)) {
 				activity.answer(new Intent().putExtra(
 						AddUniformActivity.SOUND, true));
+			} else if (word.isEmpty()) {
+				activity.answer(new Intent().putExtra(
+						AddUniformActivity.LIBRARY, LibraryAdding.pass(
+								"spectrum", transform(picked))));
 			} else if (NOTES_ROW.equals(picked)) {
 				activity.answer(new Intent().putExtra(
 						AddUniformActivity.LIBRARY, notes(word)));
@@ -107,6 +118,21 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 		folder.open(null, new FolderInputs.Listener() {
 			@Override
 			public void onFound(@NonNull List<ProjectPath> files) {
+				if (word.isEmpty()) {
+					rows.add(row(HostDirective.MICROPHONE,
+							getString(R.string.passes_microphone),
+							unable != null ? unable : getString(
+									R.string.microphone_channel_rationale),
+							unable != null));
+					rows.add(row(HostDirective.PLAYBACK,
+							getString(R.string.passes_playback),
+							unable != null ? unable : getString(
+									R.string.playback_channel_rationale),
+							unable != null));
+					none.setVisibility(View.GONE);
+					adapter.notifyDataSetChanged();
+					return;
+				}
 				boolean played = HostDirective.PLAYBACK.equals(word);
 				rows.add(row(NOTES_ROW, getString(R.string.microphone_notes),
 						unable != null ? unable : getString(played
@@ -206,6 +232,13 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 			case HostDirective.SOUND -> "notes-sound.frag";
 			default -> "notes.frag";
 		});
+	}
+
+	/** The pass of spectrum that takes the sound of that word apart. */
+	@NonNull
+	public static String transform(@NonNull String word) {
+		return HostDirective.PLAYBACK.equals(word) ? "fft-playback.frag"
+				: "fft.frag";
 	}
 
 	/** The line Samples adds for a word. */

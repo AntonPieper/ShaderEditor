@@ -35,7 +35,8 @@ public final class BundledVersions {
 			Map.entry("fft", new String[]{
 					MIT + "714e8c27e54b8efb",
 					MIT + "47a448895f67a0bc e62ff0c7010cc9b1",
-					MIT + "47a448895f67a0bc f54a449dcc2f0d34"}),
+					MIT + "47a448895f67a0bc f54a449dcc2f0d34",
+					MIT + "47a448895f67a0bc 146b9b0c9c3f3a56"}),
 			Map.entry("glow", new String[]{
 					MIT + "6b8bbc395053bfa5 2d77756e19f6c9ef " +
 					"d6c6335da1014db9"}),
@@ -75,6 +76,12 @@ public final class BundledVersions {
 					"3d2fedad53fab696 8bd736c47bb8ebc2 253c5faa169c5e54 " +
 					"f5ce4f829a7bb91f",
 					MIT + "28458c9855918612 7f0e9821d0afa19f 7e38f612ff0b6056 " +
+					"937813bd5aa69b62 dd86348eadc5fe7e 8d533a2636cb7f77 " +
+					"18f470726ad7c1aa 6dc3ca107129d212 6dfd1030553c5fb5 " +
+					"3d2fedad53fab696 8bd736c47bb8ebc2 253c5faa169c5e54 " +
+					"f5ce4f829a7bb91f",
+					MIT + "28458c9855918612 7f0e9821d0afa19f 7e38f612ff0b6056 " +
+					"dd653cc8884d1043 d0373cbf493e2b24 " +
 					"937813bd5aa69b62 dd86348eadc5fe7e 8d533a2636cb7f77 " +
 					"18f470726ad7c1aa 6dc3ca107129d212 6dfd1030553c5fb5 " +
 					"3d2fedad53fab696 8bd736c47bb8ebc2 253c5faa169c5e54 " +

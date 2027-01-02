@@ -7,7 +7,7 @@ Status: design for the offline import decided on 2026-11-15. Nothing here uses t
 - **What you can do.** Get a shader out of ShaderToy yourself, as JSON, and hand it to the app: share it, open the file with the app, or paste it. The app makes a folder in the library with one file per tab, wired as passes, and opens it.
 - **What it becomes.** Image is `main.frag`. Buffer A to D are `bufferA.frag` to `bufferD.frag`. Common is `common.glsl`, included by every pass. The author's code is not edited: the import puts its lines above it, as ShaderToy does.
 - **What it is honest about.** Whatever cannot be carried over is named three times: in a dialog right after the import, in the folder's `README.md`, and in a comment at the line. Nothing is replaced by a guess. A missing texture reads black and says so.
-- **What is not supported.** ShaderToy's own pictures, cubemaps, volumes, music and videos (the app does not ship or fetch them), the keyboard, cubemap and volume passes. The webcam, the microphone and the Sound tab are not carried over: the app has a camera, a microphone and sounds of its own, which the import does not attach or write.
+- **What is not supported.** ShaderToy's own pictures, cubemaps, volumes, music and videos (the app does not ship or fetch them), the keyboard, cubemap and volume passes. The webcam, the microphone and the Sound tab are not carried over: the app has a camera, a microphone and sounds of its own, which the import does not attach or write. A tap at a channel's line connects the microphone, or what the phone plays, to it (2.8); the import alone never makes a shader listen.
 - **Pasting or sharing a single tab** writes what the import writes for a tab; a channel is not connected until a tap says what it reads.
 - **Frame time.** `iTimeDelta` and `iFrameRate` are two builtins of the app, `timeDelta` and `frameRate`, with ShaderToy's rules; every shader may use them.
 - **Checked against the site itself.** The mapping was read in the script ShaderToy's own pages run, in a browser, without a login or a key (2026-11-15). Section 7 says what that covered and what is still unverified.
@@ -153,9 +153,9 @@ Why variables and not a renaming of the text, as the single-tab paste does: a sh
 | `iFrame` | `frame` | equal |
 | `iDate` | `date` | equal (**site:** year, month from 0, day, seconds of the day with their fraction) |
 | `iMouse` | `mouse`, as a vec4 | equal, see below |
-| `iChannelResolution[n]` | the size of what channel n reads, from `textureSize` | equal for a buffer (**site:** its size and 1); a missing texture is 1 × 1 |
-| `iChannelTime[n]` | 0 | equal for everything the import supports (**site:** only a video and music have a time) |
-| `iSampleRate` | 44100 | **site:** the sound card's rate, "typically 44100 or 48000"; only sound uses it |
+| `iChannelResolution[n]` | the size of what channel n reads, from `textureSize` | equal for a buffer (**site:** its size and 1) and for sound (512, 2, 1); a missing texture is 1 × 1 |
+| `iChannelTime[n]` | 0 | equal for everything the import supports, a live microphone too (**site:** only a video and music have a time); for what the phone plays the app is not told where in the song it is |
+| `iSampleRate` | `soundRate` | equal (**site:** the sound card's rate, "typically 44100 or 48000") |
 | `fragCoord` | `gl_FragCoord.xy` | equal |
 | `HW_PERFORMANCE` | 0 | **site:** 0 where the browser says it is a phone or tablet, else 1 |
 | `mainImage` | called by the `main` the import adds | equal |
@@ -217,8 +217,8 @@ Every warning starts with the file and the channel: "bufferA.frag: iChannel1 rea
 | a volume | `sampler3D` | "a volume texture of ShaderToy (…), which the app cannot load. It reads black." |
 | the keyboard | `sampler2D` | "the keyboard, which the app does not have. It reads black: no key is down." |
 | the webcam | `sampler2D` | "the webcam, which the import does not attach the app's camera to. It reads black." |
-| the microphone | `sampler2D` | "the microphone. The import does not connect the app's own. It reads black." |
-| music, a music stream | `sampler2D` | "music (…), which is not part of the shader. It reads black." |
+| the microphone | `sampler2D` | "the microphone. It reads black until you connect yours at its line." |
+| music, a music stream | `sampler2D` | "music (…), which is not part of the shader. It reads black until you connect the microphone or what the phone plays at its line." |
 | a video | `sampler2D` | "a video (…), which the app does not play. It reads black." |
 | Cube A | `samplerCube` | "Cube A, a pass that draws a cubemap, which the app cannot do. It reads black." |
 | a buffer the shader lacks | `sampler2D` | "a buffer, which this shader does not have. It reads black." |
@@ -245,6 +245,30 @@ A channel the JSON attaches and the code never names is left out. The site draws
 The import always writes those six lines. The samplers matter: their default precision is low, which a device may take at its word and then cannot read what a float buffer holds. Emitting the older language "when the code allows" would need a judgment about the code that a text scan cannot make safely: `texture()`, `texelFetch`, integer operations and loops that the older language lacks are everywhere in ShaderToy code.
 
 On a device with OpenGL ES 2.0 only, the engine says: "#version 300 es needs OpenGL ES 3.0, but this device only has OpenGL ES 2.0". The import itself works there; the project is ordinary files.
+
+### 2.8 A channel that is sound
+
+**Connect…** at the line of a channel nobody wired opens Add to shader; its page **Sound** has **Microphone** and **Playback** (what the phone plays). A tap adds the libraries `spectrum` and `fft` as **Notes** does (UX 4), writes one short pass beside the tab, and one line above the channel (Anton, 2027-01-02):
+
+```glsl
+#pragma se input "microphone.frag" output=sound filter=linear
+uniform sampler2D iChannel0;
+```
+
+`microphone.frag` (`playback.frag`) reads the library's pass `fft.frag` and only lays its result out as ShaderToy does, so the tab's text stays as it is: 512x2, the spectrum in row 0, the wave in row 1, in red alone (green and blue 0, alpha 1). The language and the engine do not know ShaderToy. A second channel or tab of the folder reads the file that is there, also once it was changed by hand; a file of that name that is another stays, and the new one is `microphone 2.frag`. One Undo takes back the line and the files that came with it. Beside a `spectrum` older than version 7 the tap names **Look for an update**. Android's question comes with the first frame that reads it, as for every shader that listens; without the permission there is no tone and a wave at its middle.
+
+The library gives the window exactly: `fft.frag` has a Hann window over all 2048 samples, and `evenLevel()` of `even.glsl` makes ShaderToy's Blackman window of it with the two neighbours of a tone.
+
+| Number | Where it is from |
+| --- | --- |
+| 512x2, one channel of 8 bits, linear, clamped; spectrum in row 0, wave in row 1 | the site's player `effect.js`, in the copies of three public repositories (below) |
+| the 512 lowest of 1024 tones, `soundRate / 2048` hertz apart (23.4 at 48000) | the same: 512 texels are filled of `frequencyBinCount` |
+| the wave is the first 512 of the newest 2048 samples | the same: an array of 512 is given to `getByteTimeDomainData`, which starts at the oldest |
+| `iChannelResolution` 512, 2, 1; `iChannelTime` 0 for a live microphone | the same |
+| 2048 samples, smoothing 0.8, -100 to -30 decibels | the player sets none of the four, so they are the defaults of `AnalyserNode` (Web Audio API 1.1, section 1.8) |
+| Blackman window, 1 / 2048, `floor(255 / 70 * (dB + 100))`, `floor(128 * (1 + x))` | Web Audio API 1.1, 1.8.3 and 1.8.6 |
+
+The copies: `DustinBrett/daedalOS`, `liriliri/luna`, `CreativeCodeBerlin/creativecode.berlin`, which agree in this (read 2027-01-02; the site itself refuses a script's request, so its player of today was not read). Two differences. The site smooths once a frame; the app smooths by time, as the site does at 60 frames a second, so that the picture falls alike at 120 and in a wallpaper of 20. Where the site has no microphone it draws an invented sound; the app is silent. A tab converted before 2027-01 says 44100 for `iSampleRate`; converting it again gives the phone's rate.
 
 ## 3. Where it lands
 
@@ -319,7 +343,7 @@ The app is offered for `.json` files (types `application/json`, `text/json`) onl
 
 **Paste or Share of one tab.** In project mode, text that defines `mainImage` and no `main` (pasted into a shader of the library's root, or shared) is written as the import writes a tab (2.5): `#version 300 es`, its precisions and inputs, the code untouched, one Undo. A `mainImage` typed by hand is converted once its `{` stands, and the caret stays where it was in the text. The error row's **Convert from Shadertoy** writes the same, with `common.glsl` included where it stands beside the file. Release builds keep their old wrapping in GLSL ES 1.00. A `#version` line of the tab's own is dropped; `texture2D` and `textureCube` of older tabs are defined as `texture`.
 
-**A channel nobody wired** reads black and draws. Its row says "iChannel0 is not connected" and offers **Its own last picture** (`#pragma se input self frame=previous filter=linear`; on ShaderToy only a buffer reads that, so where the lines of the conversion still stand the file is written as a buffer too: `format=rgba16f` and the alpha as drawn, which the screen and the thumbnail ignore), **Picture…** and **Shader…** (the pages of Add to shader), each one Undo. A picture chosen for a channel of a tab repeats (`wrap=repeat`), as ShaderToy does unless told otherwise; a `samplerCube` only **Picture…** (a pasted channel is one where only `textureCube` reads it). The format is written only where the phone draws `rgba16f`. A channel the tab declares itself is not declared again. Nothing is asked at the paste.
+**A channel nobody wired** reads black and draws. Its row says "iChannel0 is not connected" and offers **Its own last picture** (`#pragma se input self frame=previous filter=linear`; on ShaderToy only a buffer reads that, so where the lines of the conversion still stand the file is written as a buffer too: `format=rgba16f` and the alpha as drawn, which the screen and the thumbnail ignore) and **Connect…** (the pages of Add to shader: a picture, a shader, or a sound, 2.8), each one Undo. The row of every other sampler without an input says and offers the same, but has no page Sound. A picture chosen for a channel of a tab repeats (`wrap=repeat`), as ShaderToy does unless told otherwise; a `samplerCube` only offers **Connect…** (a pasted channel is one where only `textureCube` reads it). The format is written only where the phone draws `rgba16f`. A channel the tab declares itself is not declared again. Nothing is asked at the paste.
 
 Such a picture starts as (0, 0, 0, 1), not ShaderToy's (0, 0, 0, 0): another start needs a second file (`initial="empty.frag"`), which a tap does not make.
 
@@ -332,7 +356,7 @@ Such a picture starts as (0, 0, 0, 1), not ShaderToy's (0, 0, 0, 0): another sta
 | The tab form | Needs the New sheet |
 | The Sound tab | The app has sounds (`#pragma se sound`); the import does not make one of `mainSound` |
 | Cubemap and volume passes | The engine has none of them |
-| Keyboard, webcam, microphone, music, video as inputs | A phone has no keyboard; the camera is another kind of sampler here; the app's microphone and songs are not attached by the import; no video files |
+| Keyboard, webcam, microphone, music, video as inputs | A phone has no keyboard; the camera is another kind of sampler here; sound is connected by a tap and never by the import (2.8); no video files |
 | 32-bit float buffers | Written as `rgba16f` (section 3) |
 | A buffer that keeps its content when the picture's size changes | The engine starts every history again on a new size (SPEC 7) |
 | `st_assert`, the `iCh0` structs | Rare; they fail to compile with the compiler's message |
@@ -359,7 +383,6 @@ Such a picture starts as (0, 0, 0, 1), not ShaderToy's (0, 0, 0, 0): another sta
   - What the profile's "exports this shader" writes: it needs a login.
   - The API's answers were not requested; their shape rests on saved answers in a public repository and on the how-to's example.
   - The licence of ShaderToy's own textures, cubemaps, volumes, music and videos. The how-to documents how to fetch them through the API and says nothing of their licence.
-  - `iSampleRate` on a given device; the app says 44100.
   - Whether a 16-bit buffer is enough for a given shader.
 
 ## 8. Decisions of the owner after the offline import

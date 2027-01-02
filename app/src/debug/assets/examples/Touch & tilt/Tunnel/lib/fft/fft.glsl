@@ -56,6 +56,14 @@ int fftSteps(int size) {
 	return (int(log2(float(size)) + 0.5) + 3) / 4;
 }
 
+ivec2 fftPlace(ivec2 at, bool upwards, int n) {
+	return upwards ? ivec2(at.x, n) : ivec2(n, at.y);
+}
+
+vec4 fftTurn(vec4 both, vec2 by) {
+	return vec4(complexMul(both.xy, by), complexMul(both.zw, by));
+}
+
 /// One run of the transform, for the pixel `at`. The last run holds the
 /// result, not scaled: there and back is width * height times as much.
 /// @param before what the run before drew, `#pragma se input self`
@@ -77,14 +85,19 @@ vec4 fft(sampler2D before, ivec2 at, ivec2 size, int step, float way) {
 	int whole = first * (turn == 2 ? 256 : turn == 1 ? 16 : 1), part = whole / join;
 	int from = x / whole * part + x % part;
 	float angle = way * 6.2831853 * float(x % whole) / float(whole);
-	vec2 w = vec2(cos(angle), sin(angle)), by = vec2(1.0, 0.0);
+	// The last first: w turns on all that came before, one turn a pixel. Two
+	// loops, or a phone asks fftInput in every run and throws it away.
+	vec2 w = vec2(cos(angle), sin(angle));
 	vec4 sum = vec4(0.0);
-	for (int i = 0; i < join; ++i) {
-		int n = from + i * (count / join);
-		ivec2 p = upwards ? ivec2(at.x, n) : ivec2(n, at.y);
-		vec4 a = step == 0 ? fftInput(p) : texelFetch(before, p, 0);
-		sum += vec4(complexMul(a.xy, by), complexMul(a.zw, by));
-		by = complexMul(by, w);
+	int apart = count / join;
+	if (step == 0) {
+		for (int i = join - 1; i >= 0; --i) {
+			sum = fftInput(fftPlace(at, upwards, from + i * apart)) + fftTurn(sum, w);
+		}
+	} else {
+		for (int i = join - 1; i >= 0; --i) {
+			sum = texelFetch(before, fftPlace(at, upwards, from + i * apart), 0) + fftTurn(sum, w);
+		}
 	}
 	return sum;
 }

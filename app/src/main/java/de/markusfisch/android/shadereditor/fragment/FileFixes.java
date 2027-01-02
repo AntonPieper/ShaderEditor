@@ -19,6 +19,7 @@ import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyTab;
 import de.markusfisch.android.shadereditor.weather.WeatherKeeper;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
@@ -305,27 +306,20 @@ final class FileFixes implements CodeView.RowFix {
 				weather == Said.Kind.WEATHER_NO_PHONE;
 	}
 
-	// A channel says what it can read; any other sampler is asked.
+	// Its own last picture, and the pages of what else it can read; a cube
+	// map is a picture only.
 	@NonNull
 	private List<CodeView.Fix> ofSampler(@NonNull String sampler) {
-		if (!UniformWarnings.channel(sampler)) {
-			return List.of(CodeView.Fix.of(
-					context.getString(R.string.add_uniform)));
-		}
-		CodeView.Fix picture = CodeView.Fix.of(
-				context.getString(R.string.fix_picture));
-		return !readsMore(sampler) ? List.of(picture) : List.of(
+		CodeView.Fix connect = CodeView.Fix.of(
+				context.getString(R.string.fix_connect));
+		return !canReadItself(sampler) ? List.of(connect) : List.of(
 				CodeView.Fix.of(context.getString(R.string.fix_own_picture)),
-				picture,
-				CodeView.Fix.of(context.getString(R.string.fix_shader)));
+				connect);
 	}
 
-	// Whether sampler is a channel that can read a picture or a shader: a
-	// cube map is a picture only.
-	private boolean readsMore(@NonNull String sampler) {
-		return UniformWarnings.channel(sampler) &&
-				!"samplerCube".equals(AttachInput.type(
-						host.document().text().toString(), sampler));
+	private boolean canReadItself(@NonNull String sampler) {
+		return !"samplerCube".equals(AttachInput.type(
+				host.document().text().toString(), sampler));
 	}
 
 	// Returns whether the text was changed; Add to shader opens a screen.
@@ -347,11 +341,10 @@ final class FileFixes implements CodeView.RowFix {
 		}
 		String sampler = attachable(message);
 		if (sampler != null) {
-			boolean channel = readsMore(sampler);
-			if (channel && index == 0) {
+			if (index == 0 && canReadItself(sampler)) {
 				return readOwnPicture(sampler);
 			}
-			host.links().attachInput(sampler, channel && index == 2);
+			host.links().attachInput(sampler, false);
 			return false;
 		}
 		// By the text as it is now: nothing if the rule no longer holds.
@@ -421,27 +414,10 @@ final class FileFixes implements CodeView.RowFix {
 		// Not where the device is known not to draw half floats.
 		if (host.links().drawnFormats().contains(
 				HostDirective.Format.RGBA16F)) {
-			keepState(document);
+			ShaderToyTab.keepState(document);
 		}
 		document.endBatch();
 		return true;
-	}
-
-	// Numbers that are negative or above 1 and the alpha stay as drawn.
-	private static void keepState(@NonNull Document document) {
-		String text = document.text().toString();
-		String out = "out vec4 shaderToyColor;";
-		String opaque = "shaderToyColor = vec4(color.rgb, 1.0);";
-		int at = text.indexOf(out);
-		int drawn = text.indexOf(opaque);
-		if (at < 0 || drawn < at || text.contains("#pragma se output")) {
-			return;
-		}
-		// The later one first, which leaves the earlier place.
-		document.replace(drawn, drawn + opaque.length(),
-				Text.of("shaderToyColor = color;"));
-		document.replace(at, at,
-				Text.of("#pragma se output format=rgba16f\n"));
 	}
 
 	// The rename for a likely typo, where the file is a shader of a folder

@@ -96,7 +96,7 @@ public final class UniformTable {
 			uniform("mouse", VEC2, R.string.normalized_touch_position,
 					(in, out) -> out.setVec2(in.mouseX, in.mouseY))
 					.on(Change.TOUCH)
-					// As ShaderToy has it: where the touch is, in pixels,
+					// Where the touch is, in pixels,
 					// and where it began; z is negative once it ended,
 					// and w is positive only in the frame it began in.
 					.orAs(VEC4, (in, out) -> out.setVec4(

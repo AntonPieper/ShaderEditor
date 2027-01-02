@@ -10,6 +10,9 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Input;
 
 public class ShaderToyChannelTest {
+	private static final String CONNECT = " until you connect the " +
+			"microphone or what the phone plays at its line.";
+
 	@Test
 	public void aBufferIsAnInput() {
 		ShaderToyChannel now = ShaderToyChannel.buffer(0,
@@ -121,14 +124,14 @@ public class ShaderToyChannelTest {
 						"the webcam, which the import does not attach " +
 								"the app's camera to. It reads black."},
 				{"mic", "", "sampler2D",
-						"the microphone. The import does not connect " +
-								"the app's own. It reads black."},
+						"the microphone. It reads black until you " +
+								"connect yours at its line."},
 				{"music", "/a.mp3", "sampler2D",
 						"music (/a.mp3), which is not part of the " +
-								"shader. It reads black."},
+								"shader. It reads black" + CONNECT},
 				{"musicstream", "", "sampler2D",
 						"music, which is not part of the shader. It " +
-								"reads black."},
+								"reads black" + CONNECT},
 				{"video", "/a.webm", "sampler2D",
 						"a video (/a.webm), which the app does not play. " +
 								"It reads black."},
