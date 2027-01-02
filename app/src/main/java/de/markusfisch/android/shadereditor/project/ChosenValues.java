@@ -257,6 +257,26 @@ public final class ChosenValues implements PictureStore.Follower {
 	}
 
 	/**
+	 * The text that declares constants stands in the file to now, where it
+	 * stood in from: every shader has for them there what it has here.
+	 * Return why not, or null.
+	 */
+	static Said copied(PictureStore store, ProjectPath from, ProjectPath to,
+			Collection<String> constants) {
+		return change(store, state -> {
+			remove(state, place -> place.file().equals(to) &&
+					constants.contains(place.constant()));
+			for (Place place : new ArrayList<>(state.keySet())) {
+				if (place.file().equals(from) &&
+						constants.contains(place.constant())) {
+					state.put(new Place(place.shader(), to, place.constant()),
+							state.get(place));
+				}
+			}
+		});
+	}
+
+	/**
 	 * Session to, of the shader now, starts with what is kept in session
 	 * from, where it was the shader was; with nothing where that cannot
 	 * be read.
