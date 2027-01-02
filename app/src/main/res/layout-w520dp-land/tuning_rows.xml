@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sideways two rows, so that the picture keeps most of the height: the
+	statement with Compare, the menu and Done, then the value, its ruler and
+	the step at the ruler's end. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginStart="-12dp"
+		android:gravity="center_vertical"
+		android:orientation="horizontal">
+
+		<include layout="@layout/tuning_statement" />
+
+		<include
+			layout="@layout/tuning_signs"
+			android:layout_width="wrap_content"
+			android:layout_height="48dp"
+			android:layout_marginStart="8dp"
+			android:layout_marginEnd="4dp" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/tuning_done"
+			style="@style/TuningDone"
+			android:layout_width="wrap_content"
+			android:layout_height="48dp" />
+	</LinearLayout>
+
+	<include layout="@layout/tuning_note" />
+
+	<LinearLayout
+		android:id="@+id/tuning_numbers"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="4dp"
+		android:gravity="center_vertical"
+		android:orientation="horizontal">
+
+		<include layout="@layout/tuning_value" />
+
+		<de.markusfisch.android.shadereditor.widget.TuningRuler
+			android:id="@+id/tuning_ruler"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="8dp"
+			android:layout_marginEnd="8dp"
+			android:layout_weight="1" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/tuning_step"
+			style="@style/TuningStep"
+			android:layout_width="wrap_content"
+			android:layout_height="48dp" />
+	</LinearLayout>
+</merge>

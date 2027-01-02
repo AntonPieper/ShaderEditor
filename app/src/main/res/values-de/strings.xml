@@ -1048,7 +1048,8 @@
 	<string name="tune_offer">Justieren</string>
 	<string name="a11y_insert">Einfügen</string>
 	<string name="tuning_value">Wert</string>
-	<string name="tuning_revert">Zurücksetzen</string>
+	<string name="tuning_back">Zurück auf %1$s</string>
+	<string name="tuning_revert">Alle zurücksetzen</string>
 	<string name="tuning_done">Fertig</string>
 	<string name="tuning_step">Schritt %1$s</string>
 	<string name="tuning_step_title">Schritt</string>
@@ -1059,8 +1060,9 @@
 	<string name="tuning_constant">Hier eine Konstante: Das Bild folgt, wenn dein Finger ruht</string>
 	<string name="tuning_not_compiled">Nicht kompiliert: Ein #if lässt die Zahl aus, das Bild bleibt gleich</string>
 	<string name="tuning_colour">Farbe</string>
-	<string name="tuning_as_numbers">Als Zahlen</string>
-	<string name="tuning_part">%1$s %2$s</string>
+	<string name="tuning_control">Als Regler in Anpassen</string>
+	<string name="tuning_control_made">„%1$s“ steht jetzt in Anpassen</string>
+	<string name="tuning_control_name">Name des Reglers</string>
 	<string name="a11y_bar_running">läuft: %1$s</string>
 	<string name="a11y_tuning_value">%1$s, Start bei %2$s</string>
 	<string name="a11y_tuning_open">%1$s wird justiert</string>

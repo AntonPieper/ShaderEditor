@@ -141,6 +141,11 @@ public final class Adjusting {
 		return next;
 	}
 
+	/** Another control is made under this name: nothing goes over to it. */
+	public void forget(@NonNull Control.Key key) {
+		changed.remove(key);
+	}
+
 	public boolean isOf(@NonNull Shader shader) {
 		return shader.equals(this.shader);
 	}

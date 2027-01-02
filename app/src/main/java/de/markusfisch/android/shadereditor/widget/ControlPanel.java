@@ -219,6 +219,16 @@ public final class ControlPanel extends LinearLayout {
 		scroll.scrollTo(0, 0);
 	}
 
+	/** Bring the row of the control of key into sight, if it is there. */
+	public void reveal(@NonNull Control.Key key) {
+		for (Row row : rows) {
+			if (row.control.key().equals(key)) {
+				toShow = row.view;
+				requestLayout();
+			}
+		}
+	}
+
 	public void close() {
 		adjusting = null;
 		done = null;
@@ -398,8 +408,8 @@ public final class ControlPanel extends LinearLayout {
 		return Math.round(dp * getResources().getDisplayMetrics().density);
 	}
 
-	// Every row as the values are now, the arrows and Reset all with them.
-	void showValues() {
+	/** Every row as the values are now, the arrows and Reset all with them. */
+	public void showValues() {
 		Adjusting now = adjusting;
 		if (now == null) {
 			return;

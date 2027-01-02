@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -76,6 +77,48 @@ public record Preparation(
 							one.revision().equals(other.revision()));
 		}
 		return same;
+	}
+
+	/**
+	 * The texts of the files that are compiled together with file, in any
+	 * program; of all the shader's where there is no plan.
+	 */
+	public String compiledWith(ProjectPath file) {
+		Set<ProjectPath> with = new LinkedHashSet<>();
+		if (plan == null) {
+			with.addAll(files.keySet());
+		} else {
+			for (RenderPlan.Program program : plan.allPrograms()) {
+				addWith(file, program.sourceMap(), with);
+				if (program.vertex() != null) {
+					addWith(file, program.vertex().sourceMap(), with);
+				}
+			}
+		}
+		with.remove(file);
+		StringBuilder texts = new StringBuilder();
+		for (ProjectPath path : with) {
+			ProjectFiles.Content content = files.get(path);
+			if (content != null &&
+					ShaderLanguage.of(path.getFileName()) != null) {
+				texts.append(new String(content.bytes(),
+						StandardCharsets.UTF_8)).append('\n');
+			}
+		}
+		return texts.toString();
+	}
+
+	private static void addWith(ProjectPath file, SourceMap map,
+			Set<ProjectPath> with) {
+		Set<ProjectPath> all = new LinkedHashSet<>();
+		for (SourceLocation line : map.lines()) {
+			if (!line.isGenerated()) {
+				all.add(line.file());
+			}
+		}
+		if (all.contains(file)) {
+			with.addAll(all);
+		}
 	}
 
 	/** What this read, with contents for its files, for a build of them. */

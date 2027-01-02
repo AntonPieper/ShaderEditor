@@ -1102,7 +1102,8 @@
 	<string name="tune_offer">Підібрати</string>
 	<string name="a11y_insert">Вставити</string>
 	<string name="tuning_value">Значення</string>
-	<string name="tuning_revert">Повернути</string>
+	<string name="tuning_back">Повернути до %1$s</string>
+	<string name="tuning_revert">Повернути все</string>
 	<string name="tuning_done">Готово</string>
 	<string name="tuning_step">Крок %1$s</string>
 	<string name="tuning_step_title">Крок</string>
@@ -1113,8 +1114,9 @@
 	<string name="tuning_constant">Тут константа: картинка оновиться, коли палець зупиниться</string>
 	<string name="tuning_not_compiled">Не компілюється: #if пропускає це число, картинка не змінюється</string>
 	<string name="tuning_colour">Колір</string>
-	<string name="tuning_as_numbers">Числами</string>
-	<string name="tuning_part">%1$s %2$s</string>
+	<string name="tuning_control">Як регулятор у «Налаштувати»</string>
+	<string name="tuning_control_made">«%1$s» тепер у «Налаштувати»</string>
+	<string name="tuning_control_name">Назва регулятора</string>
 	<string name="a11y_bar_running">виконується %1$s</string>
 	<string name="a11y_tuning_value">%1$s, було %2$s</string>
 	<string name="a11y_tuning_open">Підбирається %1$s</string>

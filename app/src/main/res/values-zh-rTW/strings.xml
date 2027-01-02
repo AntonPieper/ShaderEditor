@@ -1002,7 +1002,8 @@
 	<string name="tune_offer">微調</string>
 	<string name="a11y_insert">插入</string>
 	<string name="tuning_value">數值</string>
-	<string name="tuning_revert">還原</string>
+	<string name="tuning_back">還原為 %1$s</string>
+	<string name="tuning_revert">全部還原</string>
 	<string name="tuning_done">完成</string>
 	<string name="tuning_step">步長 %1$s</string>
 	<string name="tuning_step_title">步長</string>
@@ -1013,8 +1014,9 @@
 	<string name="tuning_constant">此處是常數：手指停下後畫面才會更新</string>
 	<string name="tuning_not_compiled">未編譯：#if 排除了此數值，畫面維持不變</string>
 	<string name="tuning_colour">顏色</string>
-	<string name="tuning_as_numbers">以數值</string>
-	<string name="tuning_part">%1$s %2$s</string>
+	<string name="tuning_control">在「調整」中作為控制項</string>
+	<string name="tuning_control_made">「%1$s」現在位於「調整」中</string>
+	<string name="tuning_control_name">控制項名稱</string>
 	<string name="a11y_bar_running">正在執行 %1$s</string>
 	<string name="a11y_tuning_value">%1$s，原值 %2$s</string>
 	<string name="a11y_tuning_open">正在微調 %1$s</string>

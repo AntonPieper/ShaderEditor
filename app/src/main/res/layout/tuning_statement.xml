@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The tuned statement; ‹ and › lead to the numbers before and after it in
+	the file. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto">
+
+	<ImageButton
+		android:id="@+id/tuning_previous"
+		android:layout_width="48dp"
+		android:layout_height="48dp"
+		android:background="?attr/selectableItemBackgroundBorderless"
+		android:scaleX="-1"
+		android:src="@drawable/ic_chevron_right" />
+
+	<de.markusfisch.android.shadereditor.widget.TuningLine
+		android:id="@+id/tuning_line"
+		android:layout_width="0dp"
+		android:layout_height="wrap_content"
+		android:layout_weight="1"
+		android:maxLines="1"
+		android:paddingBottom="4dp"
+		android:textColor="?attr/colorOnSurface"
+		android:textSize="14sp" />
+
+	<!-- The colour of the vec3 or vec4 tuned, which opens it. -->
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/tuning_colour"
+		style="@style/TuningSign"
+		android:layout_width="48dp"
+		android:layout_height="48dp"
+		android:insetLeft="4dp"
+		android:insetRight="4dp"
+		android:paddingHorizontal="8dp"
+		android:visibility="gone"
+		app:iconTint="@null" />
+
+	<ImageButton
+		android:id="@+id/tuning_next"
+		android:layout_width="48dp"
+		android:layout_height="48dp"
+		android:background="?attr/selectableItemBackgroundBorderless"
+		android:src="@drawable/ic_chevron_right" />
+</merge>

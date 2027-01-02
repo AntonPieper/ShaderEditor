@@ -371,6 +371,134 @@ public final class ShaderTree {
 		return off && !on && !compiled ? Place.NOT_COMPILED : Place.FREE;
 	}
 
+	/** A node by its kind (Nodes), and where it is written. */
+	public record Node(byte kind, int start, int end) {
+	}
+
+	/**
+	 * The nodes what is written at offset is compiled in, the innermost
+	 * first; none for a macro's text and where it is not compiled.
+	 */
+	public List<Node> around(int offset) {
+		List<Node> around = new ArrayList<>();
+		int k = Math.max(0, pieceAt(offset));
+		Piece piece = pieces[k];
+		int r = tokenAt(piece.raw, offset - starts[k]);
+		int i = 0;
+		while (i < piece.tokens.size && piece.tokens.raw[i] != r) {
+			++i;
+		}
+		Nodes nodes = piece.nodes;
+		for (int j = 0; i < piece.tokens.size && j < nodes.size; ++j) {
+			if (nodes.first[j] <= i && i < nodes.end[j]) {
+				around.add(new Node(nodes.kind[j],
+						starts[k] + end(piece, nodes.first[j], true),
+						starts[k] + end(piece, nodes.end[j] - 1, false)));
+			}
+		}
+		return around;
+	}
+
+	/**
+	 * Whether name stands, as written or through macros and constants,
+	 * where GLSL takes a constant but another value of it may not compile or never end: in
+	 * brackets, a layout(), a case, the step of a for and the offset of a
+	 * texture function; or in a directive but #define, which reads text.
+	 */
+	public boolean isCounted(String name) {
+		BitSet names = new BitSet();
+		names.set(symbols.of(name, 0, name.length()));
+		// The macros and constants that bring it, also through others.
+		for (int known = 0; known < names.cardinality(); ) {
+			known = names.cardinality();
+			for (Piece piece : pieces) {
+				for (Macro macro : piece.definitions) {
+					for (int i = 0; macro.isDefined() && i < macro.body().length; ++i) {
+						names.set(macro.name(), names.get(macro.name()) ||
+								names.get(macro.body()[i]));
+					}
+				}
+				addConstants(names, piece.tokens.symbol, piece.tokens.size);
+				addConstants(names, piece.raw.symbol, piece.raw.size);
+			}
+		}
+		for (Piece piece : pieces) {
+			for (int i = 0; i < piece.tokens.size; ++i) {
+				if (names.get(piece.tokens.symbol[i]) &&
+						isCounted(piece.tokens.symbol, i, false)) {
+					return true;
+				}
+			}
+			// Also in an arm that is off here and on in another shader.
+			for (int r = 0; r < piece.raw.size; ++r) {
+				if (names.get(piece.raw.symbol[r]) &&
+						isCounted(piece.raw.symbol, r,
+								piece.raw.is(r, RawTokens.DIRECTIVE))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	// Add the constants one of names is in the value of.
+	private static void addConstants(BitSet names, int[] symbols, int size) {
+		int constant = -1;
+		boolean isConst = false;
+		for (int i = 0; i < size; ++i) {
+			int s = symbols[i];
+			if (s == Words.CONST || s == Words.SEMICOLON ||
+					s == Words.LEFT_BRACE) {
+				isConst = s == Words.CONST;
+				constant = -1;
+			} else if (s == Words.ASSIGN && isConst) {
+				// Before it the name, or the brackets behind that.
+				int at = i - 1;
+				while (at > 0 && symbols[at] == Words.RIGHT_BRACKET) {
+					while (at > 0 && symbols[at--] != Words.LEFT_BRACKET) {
+					}
+				}
+				constant = symbols[at];
+			} else if (constant >= 0 && names.get(s)) {
+				names.set(constant);
+			}
+		}
+	}
+
+	// The token at i, in a directive if so; what is before it says it.
+	private boolean isCounted(int[] symbols, int i, boolean directive) {
+		int semicolons = 0;
+		int argument = 1;
+		boolean label = true;
+		for (int depth = 0; i-- > 0; ) {
+			int s = symbols[i];
+			if (s == Words.RIGHT_PAREN || s == Words.RIGHT_BRACKET) {
+				++depth;
+			} else if (depth > 0) {
+				depth -= s == Words.LEFT_PAREN || s == Words.LEFT_BRACKET ? 1 : 0;
+			} else if (s == Words.LEFT_BRACKET || s == Words.CASE && label) {
+				return true;
+			} else if (s == Words.LEFT_PAREN) {
+				int before = i > 0 ? symbols[i - 1] : -1;
+				if (before == Words.LAYOUT ||
+						before == Words.FOR && semicolons > 1 || before >= 0 &&
+						(Words.offset(before, version()) & 1 << argument) != 0) {
+					return true;
+				}
+				argument = 1;
+			} else if (s == Words.LEFT_BRACE || s == Words.RIGHT_BRACE) {
+				return false;
+			} else if (s == Words.HASH) {
+				return directive && symbols[i + 1] != Words.DEFINE;
+			} else {
+				label &= s != Words.COLON;
+				argument += s == Words.COMMA ? 1 : 0;
+				semicolons += s == Words.SEMICOLON ? 1 : 0;
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * The lines, from 0, surely not compiled: in a branch that is off and
 	 * no undecided conditional. A line without a token goes with the token

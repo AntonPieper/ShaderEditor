@@ -783,6 +783,25 @@ public class PreparationTest {
 	}
 
 	// Of a main.frag that includes so many files.
+	// An include goes with who reads it, a pass is a program of its own.
+	@Test
+	public void tellsTheFilesCompiledWithOne() {
+		Preparation made = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines("#include \"a.glsl\"",
+						"#include \"b.glsl\"", input("pass.glsl", "p"), MAIN))
+				.put("a.glsl", "#define A 1")
+				.put("b.glsl", "const int B = 2;")
+				.put("pass.glsl", lines("#include \"c.glsl\"", MAIN))
+				.put("c.glsl", "const int C = 3;"));
+		String with = made.compiledWith(ProjectPath.of("a.glsl"));
+		assertTrue(with, with.contains("include \"a.glsl\"") &&
+				with.contains("int B") && !with.contains("int C") &&
+				!with.contains("define A"));
+		with = made.compiledWith(ProjectPath.of("c.glsl"));
+		assertTrue(with, with.contains("include \"c.glsl\"") &&
+				!with.contains("int B"));
+	}
+
 	private static Preparation includes(int count) {
 		MemoryProjectFiles files = new MemoryProjectFiles();
 		StringBuilder main = new StringBuilder();

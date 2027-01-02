@@ -1747,6 +1747,13 @@ public final class Projects {
 				done);
 	}
 
+	/** A number of file was made a control: it starts with the author's. */
+	public void controlMade(String id, ProjectPath file, String constant,
+			Callback<Said> done) {
+		changeStore(id, store -> ChosenValues.made(store, file, constant),
+				done);
+	}
+
 	private interface StoreChange {
 		Said make(PictureStore store);
 	}

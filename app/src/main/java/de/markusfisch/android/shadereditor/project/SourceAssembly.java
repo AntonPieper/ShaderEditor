@@ -336,32 +336,9 @@ public final class SourceAssembly {
 				}
 			}
 			LoadedFile source = new LoadedFile(lines, scan,
-					guarded(scan.directives()));
+					scan.isGuarded());
 			loaded.put(file, source);
 			return source;
-		}
-
-		// #ifndef NAME, #define NAME, and the #endif that closes the first
-		// is the last directive: all of the file is inside one block.
-		private static boolean guarded(
-				List<PreprocessorScan.Directive> directives) {
-			int n = directives.size();
-			if (n < 3 || directives.get(0).kind() !=
-					PreprocessorScan.Kind.IFNDEF ||
-					!directives.get(1).name().equals("define") ||
-					directives.get(n - 1).kind() !=
-							PreprocessorScan.Kind.ENDIF ||
-					!directives.get(1).argument().split("\\s+")[0].equals(
-							directives.get(0).argument())) {
-				return false;
-			}
-			for (int i = 0; i < n; ++i) {
-				if ((directives.get(i).depth() == 0) != (i == 0 ||
-						i == n - 1)) {
-					return false;
-				}
-			}
-			return true;
 		}
 
 		private LoadedFile unreadable(

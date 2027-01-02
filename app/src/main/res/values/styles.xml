@@ -449,20 +449,58 @@
 		<item name="iconTint">?attr/colorOnSurface</item>
 	</style>
 
-	<!-- The step chip of the tuning bar: 36 dp, 8 dp corners, 14 % white,
-		with tabular figures. -->
-	<style name="TuningStepChip" parent="Widget.Material3.Button.UnelevatedButton">
-		<item name="android:insetTop">6dp</item>
-		<item name="android:insetBottom">6dp</item>
-		<item name="android:minHeight">48dp</item>
+	<!-- Compare and the colour in the tuning bar: lit while on, 40 dp of 48. -->
+	<style name="TuningSign" parent="Widget.Material3.Button.TextButton">
+		<item name="android:checkable">true</item>
+		<item name="android:insetTop">4dp</item>
+		<item name="android:insetBottom">4dp</item>
+		<item name="android:minWidth">48dp</item>
 		<item name="android:paddingLeft">12dp</item>
-		<item name="android:paddingRight">8dp</item>
+		<item name="android:paddingRight">12dp</item>
+		<item name="android:paddingTop">0dp</item>
+		<item name="android:paddingBottom">0dp</item>
+		<item name="android:maxLines">1</item>
+		<item name="android:textColor">@color/tuning_sign</item>
+		<item name="backgroundTint">@color/tuning_sign_background</item>
 		<item name="cornerRadius">@dimen/se_corner</item>
-		<item name="backgroundTint">@color/se_chip</item>
-		<item name="android:textColor">?attr/colorOnSurface</item>
-		<item name="iconTint">?attr/colorOnSurface</item>
-		<item name="iconPadding">4dp</item>
+		<item name="iconGravity">start</item>
+		<item name="iconPadding">0dp</item>
+		<item name="iconSize">24dp</item>
+		<item name="iconTint">@color/tuning_sign</item>
+	</style>
+
+	<!-- The step under the ruler's mark: words alone, with tabular figures. -->
+	<style name="TuningStep" parent="Widget.Material3.Button.TextButton">
+		<item name="android:ellipsize">middle</item>
 		<item name="android:fontFeatureSettings">tnum</item>
+		<item name="android:minWidth">48dp</item>
+		<item name="android:paddingLeft">4dp</item>
+		<item name="android:paddingRight">4dp</item>
+		<item name="android:paddingTop">0dp</item>
+		<item name="android:paddingBottom">0dp</item>
+		<item name="android:singleLine">true</item>
+		<item name="android:textColor">?attr/colorOnSurface</item>
+		<item name="cornerRadius">@dimen/se_corner</item>
+		<item name="iconGravity">end</item>
+		<item name="iconPadding">0dp</item>
+		<item name="iconSize">20dp</item>
+		<item name="iconTint">?attr/colorOnSurface</item>
+	</style>
+
+	<!-- Done, or its check mark alone. -->
+	<style name="TuningDone" parent="Widget.Material3.Button">
+		<item name="android:insetTop">4dp</item>
+		<item name="android:insetBottom">4dp</item>
+		<item name="android:contentDescription">@string/tuning_done</item>
+		<item name="android:maxLines">1</item>
+		<item name="android:minWidth">64dp</item>
+		<item name="android:paddingLeft">20dp</item>
+		<item name="android:paddingRight">20dp</item>
+		<item name="android:paddingTop">0dp</item>
+		<item name="android:paddingBottom">0dp</item>
+		<item name="iconGravity">start</item>
+		<item name="iconPadding">0dp</item>
+		<item name="iconSize">24dp</item>
 	</style>
 
 	<!-- One of the two pictures at the end of a place's row: they are only

@@ -35,7 +35,7 @@ public class TranslationsTest {
 			"states_title_size",
 			"docs_kind_versions", "a11y_signature_open", "passes_chip_named",
 			"passes_copies", "passes_size", "passes_size_choice",
-			"tuning_part", "find_count", "find_many", "a11y_use_meaning",
+			"find_count", "find_many", "a11y_use_meaning",
 			"nav_kind_json", "nav_kind_markdown",
 			"nav_image_info", "nav_size_bytes",
 			"nav_size_kilobytes", "nav_size_megabytes", "nav_size_gigabytes",

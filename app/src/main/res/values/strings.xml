@@ -1054,7 +1054,8 @@
 	<string name="tune_offer">Tune</string>
 	<string name="a11y_insert">Insert</string>
 	<string name="tuning_value">Value</string>
-	<string name="tuning_revert">Revert</string>
+	<string name="tuning_back">Back to %1$s</string>
+	<string name="tuning_revert">Revert all</string>
 	<string name="tuning_done">Done</string>
 	<string name="tuning_step">Step %1$s</string>
 	<string name="tuning_step_title">Step</string>
@@ -1065,8 +1066,9 @@
 	<string name="tuning_constant">A constant here: the picture follows when your finger rests</string>
 	<string name="tuning_not_compiled">Not compiled: an #if leaves this number out, so the picture stays as it is</string>
 	<string name="tuning_colour">Colour</string>
-	<string name="tuning_as_numbers">As numbers</string>
-	<string name="tuning_part">%1$s %2$s</string>
+	<string name="tuning_control">As a control in Adjust</string>
+	<string name="tuning_control_made">“%1$s” is now in Adjust</string>
+	<string name="tuning_control_name">Name of the control</string>
 	<string name="a11y_bar_running">running %1$s</string>
 	<string name="a11y_tuning_value">%1$s, started at %2$s</string>
 	<string name="a11y_tuning_open">Tuning %1$s</string>

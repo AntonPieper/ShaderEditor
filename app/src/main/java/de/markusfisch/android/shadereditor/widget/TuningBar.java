@@ -27,8 +27,10 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.PopupMenu;
+import androidx.appcompat.widget.TooltipCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
+import androidx.core.util.Consumer;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -76,15 +78,27 @@ public class TuningBar extends LinearLayout {
 
 		/** Another number is tuned: bring its line into view. */
 		void retargeted(@NonNull TuningSession.Tuned tuned);
+
+		/** Tell then whether the number, or its colour, can be a control. */
+		void canControl(boolean colour, @NonNull Consumer<Boolean> then);
+
+		/** End tuning and show its slider in Adjust, made where none is. */
+		void control(boolean colour);
 	}
 
 	/** The key of the field a step of one's own is typed in. */
 	public static final String STEP_FIELD = "tuning_step";
-	// The narrowest the ruler shares the landscape row.
+	// The narrowest the ruler shares a row, and the field there.
 	private static final int MIN_RULER_DP = 160;
-	// As long a number as the landscape row keeps room for.
+	private static final int MIN_FIELD_DP = 112;
+	// Beside a step that is long even in its short form.
+	private static final int LEAST_RULER_DP = 96;
+	// As long a number as that field keeps room for.
 	private static final String LONG_VALUE = "-0000.000";
-	private static final String[] XYZW = {"x", "y", "z", "w"};
+	// Of a shorter piece of the statement the word Done is no use.
+	private static final int MIN_LINE = 20;
+	// What Compare and the menu take, and Compare with its word.
+	private static final int SIGNS_DP = 96;
 	private static final String[] RGBA = {"r", "g", "b", "a"};
 
 	/**
@@ -175,10 +189,10 @@ public class TuningBar extends LinearLayout {
 	private MaterialButton increase;
 	private MaterialButton stepView;
 	private MaterialButton beforeView;
-	private android.graphics.drawable.Drawable doneIcon;
-	// What the bottom row gave up to stay one line: 0 nothing, 1 Done's
-	// icon, 2 also the word of the step.
-	private int giving;
+	private MaterialButton doneView;
+	private View moreView;
+	// The value, its ruler and the step share one row, as in landscape.
+	private boolean oneRow;
 	// Whether Before was on when a press of it began, and when that was:
 	// an up event's own down time is not to be trusted (Android 6's
 	// input tool sends none); and whether a flip may wait for a build.
@@ -202,13 +216,12 @@ public class TuningBar extends LinearLayout {
 	// Whether a vec3 or vec4 is shown as a colour, and the views of its
 	// parts in either mode.
 	private boolean colourMode;
-	private com.google.android.material.button.MaterialButtonToggleGroup partsView;
 	private MaterialButton colourView;
 	private LinearLayout coloursView;
 	private final java.util.List<SpokenSlider> sliders =
 			new java.util.ArrayList<>();
 	private final java.util.List<TextView> sliderValues = new java.util.ArrayList<>();
-	// Whether the bar sets the parts' views itself, not the user.
+	// Whether the bar sets the sliders itself, not the user.
 	private boolean showing;
 	private boolean sliding;
 
@@ -235,21 +248,26 @@ public class TuningBar extends LinearLayout {
 		increase = findViewById(R.id.tuning_increase);
 		stepView = findViewById(R.id.tuning_step);
 		ruler = findViewById(R.id.tuning_ruler);
-		partsView = findViewById(R.id.tuning_parts);
 		colourView = findViewById(R.id.tuning_colour);
 		coloursView = findViewById(R.id.tuning_colours);
 		colourView.setOnClickListener(v -> setColourMode(!colourMode));
-		partsView.addOnButtonCheckedListener((group, id, checked) -> {
-			if (checked && !showing) {
-				selectPart(id);
-			}
-		});
 		lineView.setTypeface(ShaderEditorApp.preferences.getFont());
 		valueView.setTypeface(ShaderEditorApp.preferences.getFont());
 		decrease.setOnClickListener(v -> press(-1));
 		increase.setOnClickListener(v -> press(1));
 		stepView.setOnClickListener(v -> chooseStep());
-		findViewById(R.id.tuning_revert).setOnClickListener(v -> revert());
+		moreView = findViewById(R.id.tuning_more);
+		moreView.setOnClickListener(v -> openMenu());
+		name(moreView, moreView.getContentDescription());
+		name(colourView, getContext().getString(R.string.tuning_colour));
+		oneRow = ruler.getParent() == valueView.getParent();
+		// The swatch beside it comes and goes.
+		lineView.addOnLayoutChangeListener((v, left, top, right, bottom,
+				oldLeft, oldTop, oldRight, oldBottom) -> {
+			if (right - left != oldRight - oldLeft) {
+				showLine();
+			}
+		});
 		beforeView = findViewById(R.id.tuning_before);
 		// A screen reader's or a key's click toggles; a touch shows Before
 		// while held, and a tap toggles.
@@ -279,9 +297,8 @@ public class TuningBar extends LinearLayout {
 				setBefore(false);
 			}
 		});
-		MaterialButton doneButton = findViewById(R.id.tuning_done);
-		doneButton.setOnClickListener(v -> done());
-		doneIcon = doneButton.getIcon();
+		doneView = findViewById(R.id.tuning_done);
+		doneView.setOnClickListener(v -> done());
 		valueView.setOnEditorActionListener((v, actionId, event) -> {
 			if (actionId == EditorInfo.IME_ACTION_DONE ||
 					(event != null &&
@@ -418,14 +435,10 @@ public class TuningBar extends LinearLayout {
 									ceilingTop()),
 					MeasureSpec.AT_MOST);
 		}
-		// The content at most 600 dp wide, centred, on wide screens; in
-		// landscape the one row takes the width, the ruler what is left.
+		// The content at most 600 dp wide, centred, on wide screens; where
+		// one row has it all it takes the width, the ruler what is left.
 		View content = findViewById(R.id.tuning_content);
-		boolean landscape = getResources().getConfiguration().orientation ==
-				android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-		int max = landscape
-				? Integer.MAX_VALUE
-				: Math.round(600 * getResources().getDisplayMetrics().density);
+		int max = oneRow ? Integer.MAX_VALUE : dp(600);
 		ViewGroup.LayoutParams params = content.getLayoutParams();
 		int width = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() -
 				getPaddingRight();
@@ -434,138 +447,108 @@ public class TuningBar extends LinearLayout {
 			params.width = wanted;
 			content.setLayoutParams(params);
 		}
-		LinearLayout session = findViewById(R.id.tuning_session);
-		View done = findViewById(R.id.tuning_done);
-		// In landscape Done is in the one row, not under it.
-		boolean oneRow = done.getParent() != session;
-		// Where the row is short, Done drops its icon, then the step its
-		// word; only then does Done go under the others.
-		MaterialButton doneButton = (MaterialButton) done;
-		int icon = (doneButton.getIconSize() > 0
-				? doneButton.getIconSize()
-				: doneIcon.getIntrinsicWidth()) + doneButton.getIconPadding();
-		Tuned now = tuned;
-		String step = now != null ? TuningStep.label(now.step()) : "";
-		Paint paint = stepView.getPaint();
-		int word = Math.round(paint.measureText(getContext().getString(
-				R.string.tuning_step, step)) - paint.measureText(step));
-		int given = (giving > 0 ? icon : 0) + (giving > 1 ? word : 0);
-		// Measured without a limit first: super measures with the room after,
-		// which the row that wraps needs.
-		int need = 0;
-		if (oneRow) {
-			need = splitRow(width - content.getPaddingLeft() -
-					content.getPaddingRight(), given, session);
-		} else {
-			for (int i = 0; i < session.getChildCount(); ++i) {
-				View child = session.getChildAt(i);
-				if (child.getId() != R.id.tuning_session_space) {
-					need += naturalWidth(child);
-				}
-			}
+		if (tuned != null) {
+			fit(Math.min(width, max) - content.getPaddingLeft() -
+					content.getPaddingRight(), TuningStep.label(tuned.step()));
 		}
 		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-		int room = oneRow
-				? content.getMeasuredWidth() - content.getPaddingLeft() -
-						content.getPaddingRight()
-				: session.getMeasuredWidth();
-		int full = need + given;
-		int want = full <= room ? 0 : full - icon <= room ? 1 : 2;
-		if (want != giving) {
-			giving = want;
-			doneButton.setIcon(giving == 0 ? doneIcon : null);
-			showStep();
-			super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-		}
+	}
+
+	// Where room is too narrow, Done becomes its check mark first, then the
+	// step loses ± and its arrow, and Compare shows its word without the
+	// sign. By widths that only another step changes: nothing may move under
+	// a finger, nor as Compare goes on and off or the colour opens.
+	private void fit(int room, @NonNull String step) {
+		String before = getContext().getString(R.string.tuning_before);
+		String done = getContext().getString(R.string.tuning_done);
+		int word = textWidth(beforeView, before);
+		int signs = Math.max(dp(SIGNS_DP), word + dp(8));
+		int doneWord = textWidth(doneView, done) + doneView.getPaddingLeft() +
+				doneView.getPaddingRight();
+		int doneSign = doneView.getIconSize() + doneView.getPaddingLeft() +
+				doneView.getPaddingRight();
+		int padding = stepView.getPaddingLeft() + stepView.getPaddingRight();
+		int whole = textWidth(stepView, "±" + step) + padding +
+				stepView.getIconSize();
+		boolean doneWhole;
+		int stepRoom;
+		int shortRoom;
+		int signsRoom = signs;
 		if (oneRow) {
-			return;
+			int others = 2 * decrease.getLayoutParams().width +
+					margins(valueView) + margins(ruler) + dp(MIN_RULER_DP);
+			int field = Math.max(dp(MIN_FIELD_DP), Math.min(
+					textWidth(valueView, LONG_VALUE) +
+							valueView.getPaddingLeft() +
+							valueView.getPaddingRight(),
+					room - others - textWidth(stepView, "0.001") - padding));
+			var params = (LayoutParams) valueView.getLayoutParams();
+			if (params.width != field) {
+				params.width = field;
+				params.weight = 0;
+				valueView.setLayoutParams(params);
+			}
+			stepRoom = room - others - field;
+			shortRoom = stepRoom + dp(MIN_RULER_DP - LEAST_RULER_DP);
+			// The swatch's place counts also where there is none.
+			View all = (View) moreView.getParent();
+			int line = room - margins((View) lineView.getParent()) -
+					3 * next.getLayoutParams().width - signs - margins(all);
+			doneWhole = line - doneWord >= textWidth(lineView, "0") * MIN_LINE;
+			all.setMinimumWidth(signs);
+		} else {
+			// The step is in the middle; the signs begin left of the padding.
+			int start = -margins((View) beforeView.getParent().getParent()) / 2;
+			doneWhole = whole <= room - 2 * (doneWord + dp(12));
+			stepRoom = room - 2 * Math.max(doneSign, signs - start);
+			shortRoom = stepRoom;
+			signsRoom = (room - Math.min(whole, stepRoom)) / 2 + start;
 		}
-		boolean wrap = full - icon - word > room;
-		int orientation = wrap ? VERTICAL : HORIZONTAL;
-		if (session.getOrientation() != orientation) {
-			session.setOrientation(orientation);
-			session.setGravity(wrap
-					? android.view.Gravity.START
-					: android.view.Gravity.CENTER_VERTICAL);
-			LayoutParams lp = (LayoutParams) done.getLayoutParams();
-			lp.gravity = wrap ? android.view.Gravity.END : 0;
-			done.setLayoutParams(lp);
-			super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+		boolean wholeStep = whole <= stepRoom;
+		setWords(stepView, wholeStep ? "±" + step : step,
+				wholeStep ? R.drawable.ic_arrow_drop_down : 0);
+		stepView.setMaxWidth(shortRoom);
+		setWords(doneView, doneWhole ? done : "",
+				doneWhole ? 0 : R.drawable.ic_check);
+		boolean on = beforeView.isChecked();
+		int sign = dp(12) + beforeView.getIconSize();
+		boolean alone = on && sign + word + dp(12) > signsRoom;
+		beforeView.setIconPadding(on ? dp(4) : 0);
+		beforeView.setPadding(dp(alone ? 4 : 12), 0,
+				dp(alone ? 4 : on ? 8 : 12), 0);
+		setWords(beforeView, on ? before : "",
+				alone ? 0 : R.drawable.ic_compare);
+	}
+
+	// Only what differs, so that a measure asks for no other.
+	private static void setWords(@NonNull MaterialButton button,
+			@NonNull String words, int icon) {
+		if (!words.contentEquals(button.getText())) {
+			button.setText(words);
+		}
+		if ((icon != 0) != (button.getIcon() != null)) {
+			button.setIconResource(icon);
 		}
 	}
 
-	// Moves Revert, Before, the ruler and the step to second where the
-	// landscape row has no room for them and a ruler wide enough to drag,
-	// and back; the value then fills the row. given is the width that was
-	// given up already. Returns how wide the fuller of the rows is.
-	private int splitRow(int room, int given, @NonNull LinearLayout second) {
-		LinearLayout row = findViewById(R.id.tuning_numbers);
-		View revert = findViewById(R.id.tuning_revert);
-		View before = findViewById(R.id.tuning_before);
-		// By a width of the field that no drag changes: the ruler must not
-		// change rows under the finger.
-		int field = Math.max(Math.round(112 *
-						getResources().getDisplayMetrics().density),
-				(int) Math.ceil(valueView.getPaint().measureText(LONG_VALUE)) +
-						valueView.getPaddingLeft() +
-						valueView.getPaddingRight());
-		if (valueView.getMinWidth() != field) {
-			valueView.setMinWidth(field);
-		}
-		LayoutParams typed = (LayoutParams) valueView.getLayoutParams();
-		int kept = valueView.getVisibility() == GONE ? 0
-				: field + typed.leftMargin + typed.rightMargin;
-		for (int id : new int[]{R.id.tuning_decrease,
-				R.id.tuning_increase, R.id.tuning_done}) {
-			kept += naturalWidth(findViewById(id));
-		}
-		LayoutParams track = (LayoutParams) ruler.getLayoutParams();
-		int others = naturalWidth(revert) + naturalWidth(before) +
-				naturalWidth(stepView) + track.leftMargin + track.rightMargin +
-				Math.round(MIN_RULER_DP *
-						getResources().getDisplayMetrics().density);
-		boolean split = kept + others + given > room;
-		if (split != (ruler.getParent() == second)) {
-			View focused = findFocus();
-			for (View view : new View[]{revert, before, ruler, stepView}) {
-				((ViewGroup) view.getParent()).removeView(view);
-			}
-			if (split) {
-				second.addView(revert);
-				second.addView(before);
-				second.addView(ruler);
-				second.addView(stepView);
-			} else {
-				row.addView(revert, 0);
-				row.addView(before, 1);
-				row.addView(ruler, row.indexOfChild(
-						findViewById(R.id.tuning_increase)) + 1);
-				row.addView(stepView, row.indexOfChild(ruler) + 1);
-			}
-			second.setVisibility(split ? VISIBLE : GONE);
-			LayoutParams value = (LayoutParams) valueView.getLayoutParams();
-			value.width = split ? 0 : LayoutParams.WRAP_CONTENT;
-			value.weight = split ? 1 : 0;
-			valueView.setLayoutParams(value);
-			// Moving views must not move the focus, as into the value.
-			if (focused != null) {
-				focused.requestFocus();
-			} else if (valueView.isFocused()) {
-				valueView.clearFocus();
-			}
-		}
-		return split ? Math.max(kept, others) : kept + others;
+	private static int textWidth(@NonNull TextView view,
+			@NonNull String text) {
+		return (int) Math.ceil(view.getPaint().measureText(text));
 	}
 
-	// How wide child is with its margins where nothing limits it.
-	private static int naturalWidth(@NonNull View child) {
-		if (child.getVisibility() == GONE) {
-			return 0;
-		}
-		LayoutParams lp = (LayoutParams) child.getLayoutParams();
-		child.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
-				MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-		return child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
+	private static int margins(@NonNull View view) {
+		var params = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
+		return params.leftMargin + params.rightMargin;
+	}
+
+	private int dp(int dp) {
+		return Math.round(dp * getResources().getDisplayMetrics().density);
+	}
+
+	// Said, and shown on a long press.
+	private static void name(@NonNull View view, @NonNull CharSequence name) {
+		view.setContentDescription(name);
+		TooltipCompat.setTooltipText(view, name);
 	}
 
 	// The top of the ceiling in the bar's parent.
@@ -578,12 +561,6 @@ public class TuningBar extends LinearLayout {
 			top += view.getTop();
 		}
 		return top;
-	}
-
-	@Override
-	protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-		super.onSizeChanged(w, h, oldw, oldh);
-		post(this::showLine);
 	}
 
 	@Override
@@ -840,7 +817,8 @@ public class TuningBar extends LinearLayout {
 	// Nothing is written: the picture, the statement, the value and the
 	// ruler show the values of when the bar opened, or those of now.
 	private void setBefore(boolean on) {
-		if (session == null || tuned == null || on == session.isBefore()) {
+		if (session == null || tuned == null || on == session.isBefore() ||
+				on && !session.isChanged()) {
 			return;
 		}
 		flipped = true;
@@ -850,7 +828,12 @@ public class TuningBar extends LinearLayout {
 
 	private void showBefore() {
 		boolean on = session != null && session.isBefore();
-		beforeView.setChecked(on);
+		beforeView.setEnabled(session != null && session.isChanged());
+		if (beforeView.isChecked() != on) {
+			beforeView.setChecked(on);
+			moreView.setVisibility(on ? INVISIBLE : VISIBLE);
+			requestLayout();
+		}
 		ViewCompat.setStateDescription(beforeView, getContext().getString(on
 				? R.string.tuning_before_on
 				: R.string.tuning_before_off));
@@ -861,20 +844,59 @@ public class TuningBar extends LinearLayout {
 	private Tuned shown() {
 		Tuned now = tuned;
 		return now != null && session != null && session.isBefore()
-				? new Tuned(now.place(), now.start(), now.start(), BigDecimal.ONE,
-						now.firstStep(), startStyle)
+				? atStart(now)
 				: now;
 	}
 
-	private void selectPart(int index) {
-		selectPart(index, true);
+	@NonNull
+	private Tuned atStart(@NonNull Tuned now) {
+		return new Tuned(now.place(), now.start(), now.start(), BigDecimal.ONE,
+				now.firstStep(), startStyle);
 	}
 
-	private void selectPart(int index, boolean rename) {
+	private void openMenu() {
+		settle();
+		Tuned now = tuned;
+		if (now == null || host == null || session == null) {
+			return;
+		}
+		PopupMenu menu = new PopupMenu(getContext(), moreView);
+		Menu items = menu.getMenu();
+		// Off until the answer comes, and where it is no.
+		MenuItem control = items.add(R.string.tuning_control).setEnabled(false);
+		host.canControl(colourMode, control::setEnabled);
+		MenuItem back = items.add(getContext().getString(R.string.tuning_back,
+				shownValue(atStart(now)))).setEnabled(now.changed());
+		items.add(R.string.tuning_revert).setEnabled(session.isChanged());
+		menu.setOnMenuItemClickListener(item -> {
+			if (host == null || session == null) {
+				return true;
+			}
+			if (item == back) {
+				host.changed();
+				session.putBack();
+				return true;
+			}
+			MenuFocus.keep();
+			if (item == control) {
+				host.control(colourMode);
+			} else {
+				revert();
+			}
+			return true;
+		});
+		Runnable closed = MenuFocus.opened(moreView);
+		menu.setOnDismissListener(m -> closed.run());
+		menu.show();
+	}
+
+	private void selectPart(int index) {
 		Tuned now = tuned;
 		TunedPlace.Vector vector = now != null ? now.place().vector() : null;
 		if (vector != null && index != vector.index() && session != null) {
-			retarget(session.selectPart(index), false, rename);
+			// A new pane title would be said after the slider's own words,
+			// with the value from before.
+			retarget(session.selectPart(index), false, false);
 		}
 	}
 
@@ -904,78 +926,28 @@ public class TuningBar extends LinearLayout {
 		showParts();
 	}
 
-	// Shows or hides what tunes a number: −, the value, + and the ruler.
-	// In landscape Revert, the step and Done share their row and stay.
-	private void showNumbers(boolean shown) {
-		View numbers = findViewById(R.id.tuning_numbers);
-		if (findViewById(R.id.tuning_done).getParent() != numbers) {
-			numbers.setVisibility(shown ? VISIBLE : GONE);
-			return;
-		}
-		int visibility = shown ? VISIBLE : GONE;
-		for (int id : new int[]{R.id.tuning_decrease, R.id.tuning_value,
-				R.id.tuning_increase, R.id.tuning_ruler}) {
-			findViewById(id).setVisibility(visibility);
-		}
-		// The step's chip and Done keep the row's end.
-		findViewById(R.id.tuning_step).setVisibility(visibility);
-	}
-
-	// The parts of the vector: a segment each, the one tuned checked;
-	// in colour mode a slider each from 0 to 1. The mode ends at a number
-	// that is in no colour.
+	// The swatch of a vec3 or vec4, and while it is open a slider from 0 to 1
+	// for each part in place of the number. The mode ends at a number that
+	// is in no colour.
 	private void showParts() {
-		Tuned now = tuned;
-		TunedPlace.Vector vector = now != null ? now.place().vector() : null;
 		colourMode &= inColour();
-		showNumbers(!colourMode);
+		int numbers = colourMode ? GONE : VISIBLE;
+		findViewById(R.id.tuning_numbers).setVisibility(numbers);
+		stepView.setVisibility(numbers);
 		coloursView.setVisibility(colourMode ? VISIBLE : GONE);
-		partsView.setVisibility(colourMode ? GONE : VISIBLE);
-		View row = findViewById(R.id.tuning_parts_row);
-		if (vector == null) {
-			row.setVisibility(GONE);
+		boolean colour = colourMode || colourable();
+		colourView.setVisibility(colour ? VISIBLE : GONE);
+		colourView.setChecked(colourMode);
+		if (!colour) {
 			return;
 		}
-		row.setVisibility(VISIBLE);
-		colourView.setVisibility(colourMode || colourable() ? VISIBLE : GONE);
-		colourView.setText(colourMode
-				? R.string.tuning_as_numbers
-				: R.string.tuning_colour);
-		java.util.List<TunedPlace> parts = vector.parts();
+		colourView.setIcon(swatch());
 		showing = true;
 		try {
-			if (partsView.getChildCount() != parts.size()) {
-				partsView.removeAllViews();
-				for (int i = 0; i < parts.size(); ++i) {
-					MaterialButton part = new MaterialButton(getContext(), null,
-							com.google.android.material.R.attr.materialButtonOutlinedStyle);
-					part.setId(i);
-					part.setCheckable(true);
-					part.setTypeface(ShaderEditorApp.preferences.getFont());
-					part.setMinHeight(Math.round(40 *
-							getResources().getDisplayMetrics().density));
-					part.setMinWidth(0);
-					part.setPadding(Math.round(4 *
-							getResources().getDisplayMetrics().density), 0,
-							Math.round(4 *
-									getResources().getDisplayMetrics().density),
-							0);
-					part.setMaxLines(1);
-					partsView.addView(part, new LinearLayout.LayoutParams(0,
-							LayoutParams.WRAP_CONTENT, 1));
-				}
-			}
-			for (int i = 0; i < parts.size(); ++i) {
-				MaterialButton part = (MaterialButton) partsView.getChildAt(i);
-				part.setText(getContext().getString(R.string.tuning_part,
-						XYZW[Math.min(i, 3)], partText(i)));
-			}
-			partsView.check(vector.index());
-			showColours(parts.size());
+			showColours(tuned.place().vector().parts().size());
 		} finally {
 			showing = false;
 		}
-		colourView.setIcon(swatch());
 	}
 
 	// What part i holds now, as written.
@@ -1063,9 +1035,7 @@ public class TuningBar extends LinearLayout {
 			return;
 		}
 		if (part != now.place().vector().index()) {
-			// A new pane title would be said after the slider's own words,
-			// with the value from before.
-			selectPart(part, false);
+			selectPart(part);
 			now = tuned;
 			if (now == null || now.place().vector().index() != part) {
 				return;
@@ -1076,19 +1046,17 @@ public class TuningBar extends LinearLayout {
 				java.math.RoundingMode.HALF_EVEN), true);
 	}
 
-	// The colour the parts would be, as a 16 dp swatch.
-	@Nullable
+	// The colour the parts would be.
+	@NonNull
 	private android.graphics.drawable.Drawable swatch() {
-		if (!colourMode && !colourable()) {
-			return null;
-		}
-		float dp = getResources().getDisplayMetrics().density;
-		android.graphics.drawable.GradientDrawable swatch =
-				new android.graphics.drawable.GradientDrawable();
-		swatch.setCornerRadius(4 * dp);
-		swatch.setSize(Math.round(16 * dp), Math.round(16 * dp));
+		var swatch = new android.graphics.drawable.GradientDrawable();
+		swatch.setCornerRadius(dp(4));
+		swatch.setSize(dp(24), dp(24));
 		swatch.setColor(android.graphics.Color.rgb(channel(0), channel(1),
 				channel(2)));
+		swatch.setStroke(dp(1), com.google.android.material.color
+				.MaterialColors.getColor(this, com.google.android.material.R
+						.attr.colorOnSurface));
 		return swatch;
 	}
 
@@ -1287,9 +1255,8 @@ public class TuningBar extends LinearLayout {
 				.AccessibilityEvent.TYPE_VIEW_SELECTED);
 		showValue();
 		showLine();
-		if (tuned.place().vector() != null) {
-			showParts();
-		}
+		showBefore();
+		showParts();
 	}
 
 	private void takeTyped() {
@@ -1421,23 +1388,13 @@ public class TuningBar extends LinearLayout {
 		showBefore();
 		ruler.show(shown().value(), now.start(), now.step());
 		String step = TuningStep.label(now.step());
-		showStep();
-		decrease.setContentDescription(getContext().getString(
-				R.string.tuning_decrease, step));
-		increase.setContentDescription(getContext().getString(
-				R.string.tuning_increase, step));
+		// Its words follow as it is measured.
+		requestLayout();
+		name(stepView, getContext().getString(R.string.tuning_step, step));
+		name(decrease, getContext().getString(R.string.tuning_decrease, step));
+		name(increase, getContext().getString(R.string.tuning_increase, step));
 		showValue();
 		showLine();
-	}
-
-	private void showStep() {
-		Tuned now = tuned;
-		if (now != null) {
-			String step = TuningStep.label(now.step());
-			String named = getContext().getString(R.string.tuning_step, step);
-			stepView.setText(giving > 1 ? step : named);
-			stepView.setContentDescription(named);
-		}
 	}
 
 	private void showValue() {
@@ -1461,7 +1418,7 @@ public class TuningBar extends LinearLayout {
 			boolean forward, int name) {
 		String number = session != null ? session.neighbour(forward) : null;
 		button.setEnabled(number != null);
-		button.setContentDescription(getContext().getString(name,
+		name(button, getContext().getString(name,
 				number != null ? number : ""));
 	}
 

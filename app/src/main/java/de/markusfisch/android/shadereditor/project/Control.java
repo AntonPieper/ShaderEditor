@@ -137,7 +137,7 @@ public record Control(
 	}
 
 	/** GLOW_SIZE as "Glow size": lower case, "_" a space. */
-	static String nameOf(String constant) {
+	public static String nameOf(String constant) {
 		String words = String.join(" ", constant.toLowerCase(Locale.ROOT)
 				.split("_+")).strip();
 		return words.isEmpty() ? constant

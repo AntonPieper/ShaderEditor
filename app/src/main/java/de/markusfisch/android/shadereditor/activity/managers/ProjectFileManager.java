@@ -16,6 +16,7 @@ import androidx.core.util.Consumer;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -55,6 +56,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.tuning.ControlValues;
+import de.markusfisch.android.shadereditor.tuning.ToControl;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
 import de.markusfisch.android.shadereditor.tuning.Tuner;
@@ -230,6 +232,9 @@ public final class ProjectFileManager {
 	private final ExecutorService tuning =
 			Executors.newSingleThreadExecutor();
 	private boolean tuningEdits;
+	// Waits for the build of a text with a new control.
+	@Nullable
+	private Runnable controlMade;
 	// While what runs is one of them.
 	@Nullable
 	private Document tunedDocument;
@@ -1053,6 +1058,11 @@ public final class ProjectFileManager {
 			// one in the engine and hands nothing over.
 			if (file != null && file.getProject() == project) {
 				runs(made);
+				Runnable then = controlMade;
+				controlMade = null;
+				if (then != null) {
+					then.run();
+				}
 			}
 		});
 	}
@@ -1415,6 +1425,61 @@ public final class ProjectFileManager {
 		}
 		session.end(keep);
 		tuningEnded(session, List.of());
+	}
+
+	/**
+	 * Tell then what makes the number at offset of text, that of the file
+	 * shown, a control, or null where it can be none or another file is
+	 * shown by then; see {@link ToControl#of}. Reads on the worker.
+	 */
+	public void toControl(@NonNull Text text, int offset, boolean colour,
+			@NonNull BigDecimal start, @Nullable String name,
+			@NonNull Consumer<ToControl> then) {
+		ProjectFile shown = file;
+		if (shown == null) {
+			then.accept(null);
+			return;
+		}
+		Preparation author = ran != null ? ran.author() : null;
+		tuning.execute(() -> {
+			String others = author == null ? ""
+					: author.compiledWith(shown.getPath());
+			ToControl made = ToControl.of(text.toString(), offset, colour,
+					start, name, shown.getPath().getFileName(),
+					others);
+			ContextCompat.getMainExecutor(activity).execute(() -> {
+				if (!tuning.isShutdown()) {
+					then.accept(file == shown ? made : null);
+				}
+			});
+		});
+	}
+
+	/**
+	 * Write what makes a number a control, and go on from the picture; then
+	 * gets the document's state once the build that has it runs, after its
+	 * controls were told.
+	 */
+	public void makeControl(@NonNull ToControl made,
+			@NonNull Consumer<Integer> then) {
+		ProjectFile shown = file;
+		Document document = shown != null
+				? shown.getProject().document(shown.getPath())
+				: null;
+		if (document == null) {
+			return;
+		}
+		if (!made.edits().isEmpty()) {
+			holds.projects().controlMade(shown.getProject().id(),
+					shown.getPath(), made.constant(), problem -> {
+					});
+		}
+		editor.withoutRun(() -> made.apply(document));
+		int state = document.state();
+		goesOn(document, state);
+		runEdit();
+		// After runEdit, which may have handed over what was built before.
+		controlMade = () -> then.accept(state);
 	}
 
 	/** The session ended, by itself where errors say why. */
