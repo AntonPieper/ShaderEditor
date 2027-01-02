@@ -919,6 +919,7 @@
 	<string name="fix_create">Создать</string>
 	<string name="fix_insert_semicolon">Вставить \';\'</string>
 	<string name="fix_write">Написать %1$s</string>
+	<string name="fix_write_short">Добавить .0</string>
 	<string name="fix_convert_shadertoy">Преобразовать из Shadertoy</string>
 	<string name="fix_convert_twigl">Преобразовать из twigl</string>
 	<string name="fix_add_precision">Добавить precision</string>

@@ -877,6 +877,7 @@
 	<string name="fix_create">Erstellen</string>
 	<string name="fix_insert_semicolon">\';\' einfügen</string>
 	<string name="fix_write">%1$s schreiben</string>
+	<string name="fix_write_short">.0 ergänzen</string>
 	<string name="fix_convert_shadertoy">Aus Shadertoy umwandeln</string>
 	<string name="fix_convert_twigl">Aus twigl umwandeln</string>
 	<string name="fix_add_precision">Precision ergänzen</string>

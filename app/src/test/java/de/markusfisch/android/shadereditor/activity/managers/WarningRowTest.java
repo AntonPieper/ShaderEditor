@@ -228,6 +228,43 @@ public class WarningRowTest {
 		assertEquals(text, code().getDocument().text().toString());
 	}
 
+	@Test
+	@Config(qualifiers = "de-w360dp-h640dp-xhdpi", fontScale = 2f)
+	public void theButtonForManyNumbersIsWholeInLargeGerman()
+			throws IOException {
+		theButtonForManyNumbersIsWhole(".0 ergänzen");
+	}
+
+	@Test
+	@Config(qualifiers = "ru-w360dp-h640dp-xhdpi", fontScale = 2f)
+	public void theButtonForManyNumbersIsWholeInLargeRussian()
+			throws IOException {
+		theButtonForManyNumbersIsWhole("Добавить .0");
+	}
+
+	private void theButtonForManyNumbersIsWhole(String label)
+			throws IOException {
+		start("float a = max(iTime, 0) * 2 + 7 - 12;\nvoid main() { }\n");
+		assertEquals(2f, code().getResources().getConfiguration().fontScale, 0);
+		report(error("'max' : no matching overloaded function found", 1),
+				ProjectDiagnostic.wholeNumbers(ProjectPath.of("Grey/main.frag"),
+						1, List.of("0", "2", "7", "12"),
+						List.of(21, 26, 30, 34)));
+		marks().placeHint(21);
+		// Laid out again, as with the trees of the build there.
+		tapMark();
+		tapMark();
+		Object row = ReflectionHelpers.getField(code(), "row");
+		List<?> fixes = ReflectionHelpers.getField(row, "fixes");
+		assertEquals(1, fixes.size());
+		assertEquals(label, ReflectionHelpers.getField(fixes.get(0), "label"));
+		float start = ReflectionHelpers.getField(fixes.get(0), "start");
+		assertTrue("starts at " + start, start >= 0);
+		// TalkBack names the numbers.
+		String spoken = code().fixesOf(0).get(0).spoken();
+		assertTrue(spoken, spoken.contains("0.0, 2.0, 7.0, 12.0"));
+	}
+
 	// It may stand far above the error, and has no button there.
 	@Test
 	public void anOpenBraceHasItsOwnRow() throws IOException {

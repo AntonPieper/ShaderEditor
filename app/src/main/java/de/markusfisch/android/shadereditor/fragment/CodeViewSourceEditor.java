@@ -1938,9 +1938,14 @@ final class CodeViewSourceEditor {
 							R.string.fix_insert_semicolon)));
 					return fixes;
 				}
-				// Many numbers are cut in the middle.
 				String floats = (String) hint.said().values().get(1);
 				String label = context.getString(R.string.fix_write, floats);
+				if (hint.said().kind() == Said.Kind.WHOLE_NUMBERS) {
+					fixes.add(0, CodeView.Fix.of(label, List.of(label,
+							context.getString(R.string.fix_write_short))));
+					return fixes;
+				}
+				// One of many digits is cut in the middle.
 				int from = label.indexOf(floats);
 				fixes.add(0, CodeView.Fix.cutting(label, from,
 						from + floats.length()));
