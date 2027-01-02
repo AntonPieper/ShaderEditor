@@ -1320,6 +1320,7 @@
 	<string name="share_values_for">для інших програм</string>
 	<string name="share_as_film">Відео</string>
 	<string name="share_with_song">з %1$s · %2$s МБ</string>
+	<string name="share_with_photo">з вашим фото · %1$s МБ</string>
 	<string name="share_film_from">з %1$s, з піснею %2$s</string>
 	<string name="share_film_silent">без звуку: звук вимкнено</string>
 	<string name="share_named">Поділитися: %1$s</string>
@@ -1348,6 +1349,8 @@
 	<string name="adjust">Налаштувати</string>
 	<string name="adjust_changed">Налаштувати · змінено</string>
 	<string name="controls_reset_all">Скинути все</string>
+	<string name="controls_own_photo">Своє фото…</string>
+	<string name="controls_other_photo">Інше фото…</string>
 	<string name="controls_undo_reset">Скасувати скидання</string>
 	<string name="controls_reset">Скинути %1$s</string>
 	<string name="controls_author">авторське значення %1$s</string>

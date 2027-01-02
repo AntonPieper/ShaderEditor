@@ -963,12 +963,11 @@ public class ZipWritingTest {
 		assertNull(writing.write(files, store));
 		choose(NEWER, 0.7);
 		assertNull(writing.undo(files, store));
-		Map<Control.Key, double[]> is = ChosenValues.take(store,
+		Map<Control.Key, Control.Value> is = ChosenValues.take(store,
 				path("One/main.frag"), () -> controls(MAIN), true, Set.of(),
 				true);
 		assertEquals(1, is.size());
-		assertArrayEquals(new double[]{0.7}, is.values().iterator().next(),
-				0);
+		assertEquals(Control.Value.of(0.7), is.values().iterator().next());
 	}
 
 	// The message goes, and with it discard, after a half put back.
@@ -1275,9 +1274,9 @@ public class ZipWritingTest {
 		assertEquals(new TreeMap<>(Map.of("main.frag", NEWER, "sky.png",
 				"\0longer", "new/one.glsl", "n\n", "Case.glsl", "c\n",
 				"mine.glsl", "changed\n", "only.glsl", "only\n")), is);
-		assertArrayEquals(new double[]{0.9}, ChosenValues.take(store,
+		assertEquals(Control.Value.of(0.9), ChosenValues.take(store,
 				path("One/main.frag"), controls(NEWER), true, Set.of())
-				.values().iterator().next(), 0);
+				.values().iterator().next());
 		assertEquals(ZipRecord.Age.SAME, read(TWO).record().age(
 				read(TWO).record().find(store, files)));
 	}
@@ -1286,7 +1285,7 @@ public class ZipWritingTest {
 		Control control = controls(text).get(0);
 		assertNull(ChosenValues.keep(store, path("One/main.frag"),
 				List.of(control), Map.of(control.key(),
-						new double[]{value})));
+						Control.Value.of(value))));
 	}
 
 	private static List<Control> controls(String text) {

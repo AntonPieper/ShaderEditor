@@ -136,7 +136,7 @@ final class LibraryShare {
 	private record Choice(@NonNull String key, @NonNull String entry,
 			@NonNull String picture, @NonNull String name, boolean text,
 			boolean single, boolean filmed, boolean rounded,
-			@Nullable String songInZip, @Nullable String songInFilm) {
+			@Nullable String alongInZip, @Nullable String songInFilm) {
 	}
 
 	private record Shot(@NonNull ShaderEngine.Screenshot screenshot,
@@ -543,7 +543,7 @@ final class LibraryShare {
 		if (choice != null) {
 			state.putStringArray(CHOICE, new String[]{choice.key(),
 					choice.entry(), choice.picture(), choice.name(),
-					choice.songInZip(), choice.songInFilm()});
+					choice.alongInZip(), choice.songInFilm()});
 			state.putBoolean(AS_TEXT, choice.text());
 			state.putBoolean(SINGLE, choice.single());
 			state.putBoolean(FILMED, choice.filmed());
@@ -658,13 +658,20 @@ final class LibraryShare {
 				return png != null ? out -> out.write(png) : null;
 			});
 			Sharing.Song song = shared.song();
+			List<String> along = new ArrayList<>();
+			if (song != null) {
+				along.add(activity.getString(R.string.share_with_song,
+						song.name(), ChoosingSong.megabytes(song.bytes())));
+			}
+			if (shared.photos() > 0) {
+				along.add(activity.getString(R.string.share_with_photo,
+						ChoosingSong.megabytes(shared.photos())));
+			}
 			choose(new Choice(key, shared.entry().toString(),
 					picture.getPath(), name, isText(shared),
 					file != null && file.isSingle(), shot.filmed(),
 					shot.screenshot().rounded(),
-					song == null ? null : activity.getString(
-							R.string.share_with_song, song.name(),
-							ChoosingSong.megabytes(song.bytes())),
+					along.isEmpty() ? null : String.join("\n", along),
 					preview.filmSays()),
 					written, code);
 		});
@@ -727,7 +734,7 @@ final class LibraryShare {
 		};
 		List<CharSequence> rows = new ArrayList<>(List.of(
 				row(activity.getString(of.text() ? R.string.share_as_code
-						: R.string.share_as_zip), of.songInZip()),
+						: R.string.share_as_zip), of.alongInZip()),
 				activity.getString(R.string.share_as_picture)));
 		if (of.rounded()) {
 			rows.add(row(activity.getString(R.string.share_as_values),

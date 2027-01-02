@@ -65,14 +65,14 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 			Executors.newSingleThreadExecutor();
 	private final Adjusting.Host host = new Adjusting.Host() {
 		@Override
-		public void build(@NonNull Map<Control.Key, double[]> values,
+		public void build(@NonNull Map<Control.Key, Control.Value> values,
 				boolean open) {
 			WallpaperControlsActivity.this.build(values, open);
 		}
 
 		@Override
 		public boolean set(@NonNull Control.Key key,
-				@NonNull double[] value) {
+				@NonNull Control.Value value) {
 			since.put(key, value);
 			if (uniforms == null || !uniforms.set(key, value)) {
 				return false;
@@ -89,14 +89,14 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 		@Override
 		public void keep(@NonNull Adjusting.Shader shader,
 				@NonNull List<Control> controls,
-				@NonNull Map<Control.Key, double[]> values,
+				@NonNull Map<Control.Key, Control.Value> values,
 				@NonNull Runnable refused) {
 			// Until Done, only here.
 			turned = values;
 		}
 	};
 	// What a finger set since a build was asked for.
-	private final Map<Control.Key, double[]> since = new HashMap<>();
+	private final Map<Control.Key, Control.Value> since = new HashMap<>();
 	private ShaderView view;
 	private ControlPanel panel;
 	// The copy the panel is of, once read, its build and its picture.
@@ -110,7 +110,7 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 	@Nullable
 	private ControlValues.Build uniforms;
 	// What differs from the copy whose folder has this name.
-	private Map<Control.Key, double[]> turned = Map.of();
+	private Map<Control.Key, Control.Value> turned = Map.of();
 	@Nullable
 	private String turnedOf;
 	private int asked;
@@ -170,23 +170,23 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 			adjusting.rest();
 		}
 		Bundle values = new Bundle();
-		for (Map.Entry<Control.Key, double[]> value : turned.entrySet()) {
+		for (Map.Entry<Control.Key, Control.Value> value : turned.entrySet()) {
 			values.putDoubleArray(value.getKey().file() + "\n" +
-					value.getKey().constant(), value.getValue());
+					value.getKey().constant(), value.getValue().numbers());
 		}
 		state.putString(TURNED_OF, turnedOf);
 		state.putBundle(TURNED, values);
 	}
 
 	@NonNull
-	private static Map<Control.Key, double[]> values(@Nullable Bundle kept) {
-		Map<Control.Key, double[]> values = new HashMap<>();
+	private static Map<Control.Key, Control.Value> values(@Nullable Bundle kept) {
+		Map<Control.Key, Control.Value> values = new HashMap<>();
 		if (kept != null) {
 			for (String key : kept.keySet()) {
 				int end = key.indexOf('\n');
 				values.put(new Control.Key(ProjectPath.of(
 						key.substring(0, end)), key.substring(end + 1)),
-						kept.getDoubleArray(key));
+						Control.Value.of(kept.getDoubleArray(key)));
 			}
 		}
 		return values;
@@ -220,7 +220,7 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 	// Behind an install on its way, as of this screen before a turn.
 	private void look() {
 		WallpaperSnapshots.Snapshot before = shown;
-		Map<Control.Key, double[]> values = turned;
+		Map<Control.Key, Control.Value> values = turned;
 		String of = turnedOf;
 		Projects projects = new Projects(this);
 		projects.onLibrary(library -> read(copies(projects).current(),
@@ -233,7 +233,7 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 	private static Installed read(
 			@Nullable WallpaperSnapshots.Snapshot snapshot,
 			@Nullable WallpaperSnapshots.Snapshot before,
-			@NonNull Map<Control.Key, double[]> values, @Nullable String of) {
+			@NonNull Map<Control.Key, Control.Value> values, @Nullable String of) {
 		if (snapshot == null || before != null &&
 				snapshot.folder().equals(before.folder())) {
 			return new Installed(snapshot, null, List.of(), null);
@@ -287,7 +287,7 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 		float speed = snapshot.speed();
 		for (Control control : controls) {
 			if (control.kind() == Control.Kind.SPEED) {
-				speed = (float) adjusting.value(control)[0];
+				speed = (float) adjusting.value(control).number();
 			}
 		}
 		view.getEngine().setSpeed(speed);
@@ -308,11 +308,15 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 			return controls;
 		}
 		for (Control control : plan.controls()) {
+			// A photo is chosen in the app: here it stays as it is.
+			if (control.kind() == Control.Kind.PICTURE) {
+				continue;
+			}
 			if (control.kind() == Control.Kind.SPEED ||
 					isOfPicture(plan, control)) {
 				controls.add(control.kind() == Control.Kind.SPEED
 						? control.withAuthor(control.safe(
-								new double[]{snapshot.speed()})[0])
+								Control.Value.of(snapshot.speed())).number())
 						: control);
 			}
 		}
@@ -348,7 +352,7 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 		}
 	}
 
-	private void build(@NonNull Map<Control.Key, double[]> values,
+	private void build(@NonNull Map<Control.Key, Control.Value> values,
 			boolean open) {
 		int number = ++asked;
 		since.clear();
@@ -362,7 +366,7 @@ public class WallpaperControlsActivity extends AbstractSubsequentActivity
 					return;
 				}
 				uniforms = made.build();
-				for (Map.Entry<Control.Key, double[]> value :
+				for (Map.Entry<Control.Key, Control.Value> value :
 						since.entrySet()) {
 					uniforms.set(value.getKey(), value.getValue());
 				}

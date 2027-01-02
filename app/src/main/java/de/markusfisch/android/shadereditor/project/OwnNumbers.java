@@ -1,8 +1,9 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -19,7 +20,8 @@ import de.markusfisch.android.shadereditor.editor.Text;
  * the text of what leaves (SPEC 3.3): a copy, what is shared and what the
  * wallpaper shows. Only the characters of the author's value change, so
  * line endings, tabs and comments stay. The speed of the clock is no
- * number of the text.
+ * number of the text. A photo goes along as a file of its own, which the
+ * text names.
  */
 public final class OwnNumbers {
 	/** Asked on the queue the projects work on. */
@@ -33,12 +35,12 @@ public final class OwnNumbers {
 			Map.of());
 
 	private final List<Control> controls;
-	private final Map<Control.Key, double[]> values;
+	private final Map<Control.Key, Control.Value> values;
 	// As read for controls, whose places are in these bytes and no others.
 	private final Map<ProjectPath, ProjectFiles.Content> read;
 
 	private OwnNumbers(List<Control> controls,
-			Map<Control.Key, double[]> values,
+			Map<Control.Key, Control.Value> values,
 			Map<ProjectPath, ProjectFiles.Content> read) {
 		this.controls = controls;
 		this.values = values;
@@ -55,7 +57,7 @@ public final class OwnNumbers {
 			Builtins builtins) {
 		CapturedFiles read = new CapturedFiles(files, ProjectLimits.DEFAULT);
 		List<Control> controls = new ArrayList<>();
-		Map<Control.Key, double[]> values = ChosenValues.take(store, entry,
+		Map<Control.Key, Control.Value> values = ChosenValues.take(store, entry,
 				() -> {
 			controls.addAll(PassGraph.discover(read, entry,
 					ProjectLimits.DEFAULT, builtins).controls);
@@ -81,17 +83,17 @@ public final class OwnNumbers {
 	 * files it read; speed: of the clock, where values has none.
 	 */
 	static OwnNumbers turned(Preparation preparation,
-			Map<Control.Key, double[]> values, float speed) {
+			Map<Control.Key, Control.Value> values, float speed) {
 		List<Control> controls = preparation.plan() != null
 				? preparation.plan().controls()
 				: List.of();
-		Map<Control.Key, double[]> all = new HashMap<>(values);
+		Map<Control.Key, Control.Value> all = new HashMap<>(values);
 		Map<ProjectPath, ProjectFiles.Content> texts = new HashMap<>();
 		for (Control control : controls) {
 			texts.put(control.file(), preparation.files().get(control.file()));
 			if (control.kind() == Control.Kind.SPEED &&
 					!values.containsKey(control.key())) {
-				all.put(control.key(), new double[]{speed});
+				all.put(control.key(), Control.Value.of(speed));
 			}
 		}
 		return new OwnNumbers(controls, all, texts);
@@ -255,11 +257,11 @@ public final class OwnNumbers {
 			Map<ProjectPath, List<OwnNumbers>> readers,
 			Set<ProjectPath> taken) {
 		List<Control> all = new ArrayList<>(controls);
-		Map<Control.Key, double[]> chosen = new HashMap<>(values);
+		Map<Control.Key, Control.Value> chosen = new HashMap<>(values);
 		Map<ProjectPath, ProjectFiles.Content> texts = new HashMap<>(read);
 		for (OwnNumbers other : others.values()) {
 			for (Control control : other.controls) {
-				double[] value = other.values.get(control.key());
+				Control.Value value = other.values.get(control.key());
 				if (value != null && !chosen.containsKey(control.key()) &&
 						!taken.contains(control.file()) &&
 						agree(readers.get(control.file()), control, value)) {
@@ -274,13 +276,13 @@ public final class OwnNumbers {
 
 	// Whether every reader shows value: one without has the author's.
 	private static boolean agree(List<OwnNumbers> readers, Control control,
-			double[] value) {
+			Control.Value value) {
 		if (readers == null) {
 			return false;
 		}
 		for (OwnNumbers reader : readers) {
-			if (!Arrays.equals(control.safe(reader.values.get(control.key())),
-					control.safe(value))) {
+			if (!control.safe(reader.values.get(control.key()))
+					.equals(control.safe(value))) {
 				return false;
 			}
 		}
@@ -288,7 +290,7 @@ public final class OwnNumbers {
 	}
 
 	/** What was chosen, for a copy to keep where no text says it. */
-	Map<Control.Key, double[]> values() {
+	Map<Control.Key, Control.Value> values() {
 		return values;
 	}
 
@@ -307,11 +309,38 @@ public final class OwnNumbers {
 		return false;
 	}
 
+	/**
+	 * The photos that go along, each where the text names it then: those of
+	 * the file or folder in, or all for null.
+	 */
+	Map<ProjectPath, File> photos(ProjectPath in) {
+		Journal.Move of = in != null ? new Journal.Move(in, null) : null;
+		Map<ProjectPath, File> photos = new LinkedHashMap<>();
+		for (Control control : controls) {
+			Control.Value value = control.safe(values.get(control.key()));
+			if (value.photo() != null && writes(control, control.file()) &&
+					(of == null || of.touches(control.file()))) {
+				photos.put(control.at(value), value.photo());
+			}
+		}
+		return photos;
+	}
+
+	/** The bytes of photo, which goes to at. */
+	static byte[] photo(ProjectPath at, File photo) throws IOException {
+		byte[] bytes = StateFile.read(photo);
+		if (bytes == null) {
+			throw new StoreProblem(ProjectStore.Refusal.ABSENT,
+					Said.Kind.NOT_READ, at.toString());
+		}
+		return bytes;
+	}
+
 	private boolean writes(Control control, ProjectPath path) {
-		double[] value = values.get(control.key());
+		Control.Value value = values.get(control.key());
 		return value != null && control.value() != null &&
 				control.file().equals(path) &&
-				!Arrays.equals(control.safe(value), control.safe(null));
+				!control.safe(value).equals(control.safe(null));
 	}
 
 	/** Return the file at path, bytes for one without, with the numbers. */

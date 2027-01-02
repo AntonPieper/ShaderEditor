@@ -58,7 +58,7 @@ public final class ControlValues {
 		 * as {@link Control#safe} makes it; false for any other.
 		 */
 		public boolean set(@NonNull Control.Key key,
-				@Nullable double[] value) {
+				@Nullable Control.Value value) {
 			Uniform uniform = uniforms.get(key);
 			if (uniform != null) {
 				uniform.set(value);
@@ -69,8 +69,8 @@ public final class ControlValues {
 
 	/** An adjusted control and what the engine writes for it. */
 	public record Uniform(@NonNull Control control, @NonNull Tuning tuning) {
-		private void set(@Nullable double[] value) {
-			tuning.set(control.safe(value));
+		private void set(@Nullable Control.Value value) {
+			tuning.set(control.safe(value).numbers());
 		}
 	}
 
@@ -89,15 +89,15 @@ public final class ControlValues {
 	@NonNull
 	public static Build build(@NonNull TunedPreparation.Texts project,
 			@NonNull List<Control> controls,
-			@NonNull Map<Control.Key, double[]> values,
+			@NonNull Map<Control.Key, Control.Value> values,
 			@NonNull Map<Control.Key, String> names) {
 		List<TunedPreparation.Replacement> parts = new ArrayList<>();
 		Map<Control.Key, Uniform> uniforms = new HashMap<>();
 		for (Control control : controls) {
-			double[] value = control.safe(values.get(control.key()));
+			Control.Value value = control.safe(values.get(control.key()));
 			String name = names.get(control.key());
 			if (control.kind() == Control.Kind.SPEED ||
-					name == null && same(control, value)) {
+					name == null && value.equals(control.safe(null))) {
 				continue;
 			}
 			Text text = project.text(control.file());
@@ -135,7 +135,7 @@ public final class ControlValues {
 	@NonNull
 	public static Preparation prepare(@NonNull Preparation preparation,
 			@NonNull ProjectPath entry,
-			@NonNull Map<Control.Key, double[]> values,
+			@NonNull Map<Control.Key, Control.Value> values,
 			@NonNull Builtins builtins) {
 		return prepare(preparation, entry, values, false, builtins)
 				.preparation();
@@ -149,15 +149,15 @@ public final class ControlValues {
 	@NonNull
 	public static Preparation prepareTuned(@NonNull Preparation tuned,
 			@NonNull ProjectPath entry, @NonNull List<Control> author,
-			@NonNull Map<Control.Key, double[]> values,
+			@NonNull Map<Control.Key, Control.Value> values,
 			@NonNull Builtins builtins) {
-		Map<Control.Key, double[]> left = new HashMap<>();
+		Map<Control.Key, Control.Value> left = new HashMap<>();
 		List<Control> controls = tuned.plan() != null
 				? tuned.plan().controls()
 				: List.of();
 		for (Control now : controls) {
 			for (Control was : author) {
-				double[] value = values.get(was.key());
+				Control.Value value = values.get(was.key());
 				if (value != null && was.key().equals(now.key())) {
 					left.put(now.key(), now.from(was, value));
 				}
@@ -173,7 +173,7 @@ public final class ControlValues {
 	@NonNull
 	public static Made prepare(@NonNull Preparation preparation,
 			@NonNull ProjectPath entry,
-			@NonNull Map<Control.Key, double[]> values, boolean adjusting,
+			@NonNull Map<Control.Key, Control.Value> values, boolean adjusting,
 			@NonNull Builtins builtins) {
 		Build none = new Build(List.of(), Map.of());
 		Made made = Room.orElse(() -> made(preparation, entry, values,
@@ -193,7 +193,7 @@ public final class ControlValues {
 
 	// Null where there is no room for its build.
 	private static Made made(Preparation preparation, ProjectPath entry,
-			Map<Control.Key, double[]> values, boolean adjusting,
+			Map<Control.Key, Control.Value> values, boolean adjusting,
 			Builtins builtins, Made as) {
 		RenderPlan plan = preparation.plan();
 		if (plan == null || values.isEmpty() && !adjusting) {
@@ -209,13 +209,25 @@ public final class ControlValues {
 						: Text.of(SourceText.decode(content.bytes())));
 			}
 		}
-		Build build = build(texts::get, plan.controls(), values, adjusting
+		Map<ProjectPath, ProjectFiles.Content> files = new HashMap<>(read);
+		Map<Control.Key, Control.Value> readable = new HashMap<>(values);
+		for (Control control : plan.controls()) {
+			Control.Value value = control.safe(values.get(control.key()));
+			if (value.photo() == null) {
+				continue;
+			} else if (value.read() instanceof ProjectFiles.Content photo) {
+				files.put(control.at(value), photo);
+			} else {
+				// The author's picture, as without one.
+				readable.remove(control.key());
+			}
+		}
+		Build build = build(texts::get, plan.controls(), readable, adjusting
 				? uniforms(plan)
 				: Map.of());
 		if (build.replacements().isEmpty()) {
 			return as;
 		}
-		Map<ProjectPath, ProjectFiles.Content> files = new HashMap<>(read);
 		for (Map.Entry<ProjectPath, Text> text : TunedPreparation.texts(
 				texts::get, build.replacements()).entrySet()) {
 			files.put(text.getKey(), ProjectFiles.content(text.getValue()));
@@ -255,7 +267,8 @@ public final class ControlValues {
 		Map<Control.Key, String> names = new HashMap<>();
 		int n = 0;
 		for (Control control : plan.controls()) {
-			boolean can = control.kind() != Control.Kind.SPEED;
+			boolean can = control.kind() != Control.Kind.SPEED &&
+					control.kind() != Control.Kind.PICTURE;
 			for (int i = 0; can && i < trees.size(); ++i) {
 				can = !TunedPreparation.reads(stages.get(i), control.file()) ||
 						isOneVariable(trees.get(i), control.constant());
@@ -319,6 +332,16 @@ public final class ControlValues {
 			return null;
 		}
 		String line = text.line(n);
+		if (control.kind() == Control.Kind.PICTURE) {
+			int start = text.lineStart(n);
+			Control.Span path = control.value();
+			return line.matches("\\s*#\\s*pragma\\s+se\\s+input\\b.*") &&
+					path.end() <= line.length() && line.substring(
+							path.start(), path.end()).matches("\"[^\"]*\"")
+					? new TunedPreparation.Replacement(control.file(),
+							start + path.start(), start + path.end(), literal)
+					: null;
+		}
 		if (statement == null || statement.end() > line.length()) {
 			return null;
 		}
@@ -340,14 +363,5 @@ public final class ControlValues {
 				: new TunedPreparation.Replacement(control.file(),
 				start + control.value().start(), start + control.value().end(),
 				literal);
-	}
-
-	private static boolean same(Control control, double[] value) {
-		for (int i = 0; i < value.length; ++i) {
-			if (value[i] != control.author().get(i)) {
-				return false;
-			}
-		}
-		return true;
 	}
 }

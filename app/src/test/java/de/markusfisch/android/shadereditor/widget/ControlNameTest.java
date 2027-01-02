@@ -49,11 +49,11 @@ public class ControlNameTest {
 				.inflate(R.layout.control_panel, null);
 		activity.setContentView(panel);
 		Control control = new Control(MAIN, 1, 2, "Background", "Background",
-				Control.Kind.FLOAT, 0, 1, List.of(), List.of(0.3), null, null);
+				Control.Kind.FLOAT, 0, 1, List.of(), Control.Value.of(0.3), null, null);
 
 		panel.open(new Adjusting(host()).runs(
 				new Adjusting.Shader("a", MAIN), List.of(control),
-				Map.of(control.key(), new double[]{0.8})), () -> {
+				Map.of(control.key(), Control.Value.of(0.8))), () -> {
 		});
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 
@@ -73,13 +73,13 @@ public class ControlNameTest {
 	private static Adjusting.Host host() {
 		return new Adjusting.Host() {
 			@Override
-			public void build(@NonNull Map<Control.Key, double[]> values,
+			public void build(@NonNull Map<Control.Key, Control.Value> values,
 					boolean open) {
 			}
 
 			@Override
 			public boolean set(@NonNull Control.Key key,
-					@NonNull double[] value) {
+					@NonNull Control.Value value) {
 				return true;
 			}
 
@@ -90,7 +90,7 @@ public class ControlNameTest {
 			@Override
 			public void keep(@NonNull Adjusting.Shader shader,
 					@NonNull List<Control> controls,
-					@NonNull Map<Control.Key, double[]> values,
+					@NonNull Map<Control.Key, Control.Value> values,
 					@NonNull Runnable refused) {
 			}
 		};

@@ -433,6 +433,7 @@ public final class ProjectSessions {
 			File resolved = resolved(id);
 			delete(new File(resolved, PREVIEWS));
 			delete(new File(resolved, ChosenValues.FILE));
+			delete(new File(resolved, ChosenValues.PHOTOS));
 			delete(new File(resolved, KeptStore.FOLDER));
 			delete(new File(resolved, FOLLOWING));
 			delete(new File(resolved, OpenTimes.FILE));

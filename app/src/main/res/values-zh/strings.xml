@@ -1193,6 +1193,7 @@
 	<string name="share_values_for">供其他程序使用</string>
 	<string name="share_as_film">视频</string>
 	<string name="share_with_song">含 %1$s · %2$s MB</string>
+	<string name="share_with_photo">含你的照片 · %1$s MB</string>
 	<string name="share_film_from">从 %1$s 开始，配 %2$s</string>
 	<string name="share_film_silent">无声：声音已关闭</string>
 	<string name="share_named">分享 %1$s</string>
@@ -1218,6 +1219,8 @@
 	<string name="adjust">调整</string>
 	<string name="adjust_changed">调整 · 已更改</string>
 	<string name="controls_reset_all">全部重置</string>
+	<string name="controls_own_photo">自己的照片…</string>
+	<string name="controls_other_photo">换张照片…</string>
 	<string name="controls_undo_reset">撤销重置</string>
 	<string name="controls_reset">重置 %1$s</string>
 	<string name="controls_author">作者的值 %1$s</string>

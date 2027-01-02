@@ -172,7 +172,7 @@ public class WallpaperGoesOnTest {
 		assertFalse(first.goesOn());
 
 		home.view.setReached(15);
-		turn(Map.of(SIZE, new double[]{.25}, SPEED, new double[]{1.5}));
+		turn(Map.of(SIZE, Control.Value.of(.25), SPEED, Control.Value.of(1.5)));
 		var turned = home.load();
 		assertTrue(turned.goesOn());
 		// How quick it is with that is not known yet.
@@ -184,7 +184,7 @@ public class WallpaperGoesOnTest {
 				home.view.getEngine(), "speed"), 0f);
 
 		// Back to what was set.
-		turn(Map.of(SIZE, new double[]{.5}));
+		turn(Map.of(SIZE, Control.Value.of(.5)));
 		var back = home.load();
 		assertTrue(back.goesOn());
 		assertEquals(PLAIN, back.text());
@@ -196,8 +196,8 @@ public class WallpaperGoesOnTest {
 		set(PLAIN);
 		var home = new Engine();
 		home.load();
-		turn(Map.of(SIZE, new double[]{.25}));
-		turn(Map.of(SIZE, new double[]{.75}));
+		turn(Map.of(SIZE, Control.Value.of(.25)));
+		turn(Map.of(SIZE, Control.Value.of(.75)));
 		var turned = home.load();
 		assertTrue(turned.goesOn());
 		assertEquals(PLAIN.replace("0.5;", "0.75;"), turned.text());
@@ -208,7 +208,7 @@ public class WallpaperGoesOnTest {
 		set(KEEPS);
 		var home = new Engine();
 		var first = home.load();
-		turn(Map.of(SIZE, new double[]{.25}));
+		turn(Map.of(SIZE, Control.Value.of(.25)));
 		home.load();
 
 		set(KEEPS);
@@ -226,7 +226,7 @@ public class WallpaperGoesOnTest {
 		var home = new Engine();
 		home.load();
 		home.loader.onDatabaseShader();
-		turn(Map.of(SIZE, new double[]{.25}));
+		turn(Map.of(SIZE, Control.Value.of(.25)));
 		assertFalse(home.load().goesOn());
 	}
 
@@ -236,7 +236,7 @@ public class WallpaperGoesOnTest {
 		set(KEEPS);
 		var home = new Engine();
 		var first = home.load();
-		turn(Map.of(SIZE, new double[]{.25}));
+		turn(Map.of(SIZE, Control.Value.of(.25)));
 		var lock = new Engine();
 		var its = lock.load();
 		assertFalse(its.goesOn());
@@ -244,7 +244,7 @@ public class WallpaperGoesOnTest {
 		assertNotSame(first.picture(), its.picture());
 		assertTrue(home.load().goesOn());
 
-		turn(Map.of(SIZE, new double[]{.75}));
+		turn(Map.of(SIZE, Control.Value.of(.75)));
 		assertSame(first.picture(), home.load().picture());
 		assertSame(its.picture(), lock.load().picture());
 	}
@@ -256,7 +256,7 @@ public class WallpaperGoesOnTest {
 		set(PLAIN);
 		var home = new Engine();
 		var first = home.load();
-		turn(Map.of(SIZE, new double[]{.25}));
+		turn(Map.of(SIZE, Control.Value.of(.25)));
 		home.load();
 
 		home.loader.settled(home.view.getEngine().requested(), false);
@@ -276,7 +276,7 @@ public class WallpaperGoesOnTest {
 		var home = new Engine();
 		var first = home.load();
 		for (double size : new double[]{.1, .2, .3}) {
-			turn(Map.of(SIZE, new double[]{size}));
+			turn(Map.of(SIZE, Control.Value.of(size)));
 			home.load();
 		}
 		assertFalse(new File(started.getPath() + ".kept").exists());
@@ -306,7 +306,7 @@ public class WallpaperGoesOnTest {
 		store.write(store.open(MAIN), values, value -> state());
 	}
 
-	private void turn(Map<Control.Key, double[]> values) {
+	private void turn(Map<Control.Key, Control.Value> values) {
 		WallpaperSnapshots.Snapshot now = projects.wallpaper().current();
 		boolean[] done = {false};
 		projects.turnWallpaper(projects.wallpaper(), now, values,

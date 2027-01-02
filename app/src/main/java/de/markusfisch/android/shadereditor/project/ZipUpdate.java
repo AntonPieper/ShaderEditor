@@ -34,7 +34,7 @@ import de.markusfisch.android.shadereditor.project.LibraryUpdate.State;
  *               changed or deleted them since
  */
 record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
-		Map<ProjectPath, Map<Control.Key, double[]>> values,
+		Map<ProjectPath, Map<Control.Key, Control.Value>> values,
 		Map<ProjectPath, List<Control>> controls,
 		Map<String, String> seen, String had, HalfUpdate half,
 		Set<String> dropped) {
@@ -171,7 +171,7 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 
 	// First as the folder is, where a number typed since ends a value, then
 	// those left against the numbers to come.
-	private static Map<ProjectPath, Map<Control.Key, double[]>> values(
+	private static Map<ProjectPath, Map<Control.Key, Control.Value>> values(
 			PictureStore store, ProjectFiles files, ProjectPath folder,
 			LibraryThreeWay.Plan plan, Builtins builtins,
 			Map<ProjectPath, List<Control>> controls) {
@@ -184,12 +184,12 @@ record ZipUpdate(Map<String, State> files, LibraryThreeWay.Plan merged,
 					: new ProjectFiles.Content(text,
 							ProjectFiles.revision(text));
 		};
-		Map<ProjectPath, Map<Control.Key, double[]>> values = new HashMap<>();
+		Map<ProjectPath, Map<Control.Key, Control.Value>> values = new HashMap<>();
 		for (ProjectPath shader : ChosenValues.shaders(store,
 				new Journal.Move(folder, null))) {
 			List<Control> comes = controls(after, shader, builtins);
 			controls.put(shader, comes);
-			Map<Control.Key, double[]> held = ChosenValues.take(store, shader,
+			Map<Control.Key, Control.Value> held = ChosenValues.take(store, shader,
 					() -> comes, false, Set.of(), false);
 			held.keySet().retainAll(ChosenValues.take(store, shader,
 					() -> controls(files, shader, builtins), true, Set.of(),

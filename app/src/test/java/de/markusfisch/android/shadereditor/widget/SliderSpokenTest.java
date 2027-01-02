@@ -49,7 +49,7 @@ public class SliderSpokenTest {
 	@Rule
 	public final Screens screens = new Screens();
 
-	private final List<double[]> set = new ArrayList<>();
+	private final List<Control.Value> set = new ArrayList<>();
 
 	@Test
 	public void eachSliderIsOneStopSaidAndChanged() {
@@ -60,13 +60,13 @@ public class SliderSpokenTest {
 				.inflate(R.layout.control_panel, null);
 		activity.setContentView(panel);
 		Control number = new Control(MAIN, 1, 2, "Width", "Width",
-				Control.Kind.FLOAT, 0, 1, List.of(), List.of(0.3), null, null);
+				Control.Kind.FLOAT, 0, 1, List.of(), Control.Value.of(0.3), null, null);
 		Control colour = new Control(MAIN, 3, 4, "Tint", "Tint",
 				Control.Kind.COLOUR, 0, 1, List.of(),
-				List.of(1., .5, .2), null, null);
+				Control.Value.of(1., .5, .2), null, null);
 		Adjusting adjusting = new Adjusting(host()).runs(
 				new Adjusting.Shader("a", MAIN), List.of(number, colour),
-				Map.of(number.key(), new double[]{0.8}));
+				Map.of(number.key(), Control.Value.of(0.8)));
 		adjusting.open();
 		panel.setSong(new Song());
 		panel.open(adjusting, () -> {
@@ -109,7 +109,7 @@ public class SliderSpokenTest {
 				AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null));
 		idle();
 		assertTrue("the shader got it", set.size() > before);
-		assertTrue(set.get(set.size() - 1)[0] > 0.8);
+		assertTrue(set.get(set.size() - 1).number() > 0.8);
 		String said = said(width.getAccessibilityNodeProvider()
 				.createAccessibilityNodeInfo(0));
 		assertTrue(said, !said.contains("80%"));
@@ -186,14 +186,14 @@ public class SliderSpokenTest {
 	private Adjusting.Host host() {
 		return new Adjusting.Host() {
 			@Override
-			public void build(@NonNull Map<Control.Key, double[]> values,
+			public void build(@NonNull Map<Control.Key, Control.Value> values,
 					boolean open) {
 			}
 
 			@Override
 			public boolean set(@NonNull Control.Key key,
-					@NonNull double[] value) {
-				set.add(value.clone());
+					@NonNull Control.Value value) {
+				set.add(value);
 				return true;
 			}
 
@@ -204,7 +204,7 @@ public class SliderSpokenTest {
 			@Override
 			public void keep(@NonNull Adjusting.Shader shader,
 					@NonNull List<Control> controls,
-					@NonNull Map<Control.Key, double[]> values,
+					@NonNull Map<Control.Key, Control.Value> values,
 					@NonNull Runnable refused) {
 			}
 		};

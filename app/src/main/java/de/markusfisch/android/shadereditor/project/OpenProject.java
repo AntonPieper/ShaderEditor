@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -2122,8 +2123,8 @@ public final class OpenProject {
 					problem = folder
 							? copyFolder(destination, from, to, unsaved,
 									current, numbers, note)
-							: copy(from, to, null, current, numbers,
-									destination);
+							: copyFile(destination, from, to, current,
+									numbers);
 				} catch (OutOfMemoryError e) {
 					problem = Said.of(Said.Kind.OUT_OF_MEMORY);
 				} catch (Exception e) {
@@ -2133,6 +2134,22 @@ public final class OpenProject {
 				Said result = problem;
 				anyMain.execute(() -> done.done(result));
 			});
+		}
+
+		// With its photos, unless the copy of another has brought them there.
+		private Said copyFile(ProjectStore destination, ProjectPath from,
+				ProjectPath to, Edited current, OwnNumbers numbers)
+				throws IOException {
+			for (Map.Entry<ProjectPath, File> photo :
+					numbers.photos(from).entrySet()) {
+				if (destination.write(photo.getKey(), OwnNumbers.photo(
+						photo.getKey(), photo.getValue()), null) instanceof
+						ProjectStore.Refused refused && refused.refusal() !=
+						ProjectStore.Refusal.CONFLICT) {
+					return refused.said();
+				}
+			}
+			return copy(from, to, null, current, numbers, destination);
 		}
 
 		private Said copyFolder(ProjectStore destination, ProjectPath from,
@@ -2152,6 +2169,7 @@ public final class OpenProject {
 					files.add(path);
 				}
 			}
+			files.addAll(numbers.photos(from).keySet());
 			ProjectStore.NewFolder made = destination.newFolder(to);
 			if (made == null) {
 				return Said.of(Said.Kind.NOTHING_CREATED);
@@ -2294,7 +2312,15 @@ public final class OpenProject {
 				return unstorable;
 			}
 			ProjectStore.Change change;
-			if (numbers.touches(path)) {
+			File photo = numbers.photos(null).get(path);
+			if (photo != null) {
+				try {
+					change = destination.write(to,
+							OwnNumbers.photo(path, photo), null);
+				} catch (IOException e) {
+					return StoreProblem.said(e);
+				}
+			} else if (numbers.touches(path)) {
 				change = destination.write(to, numbers.into(path, null), null);
 			} else if (text != null) {
 				change = destination.write(to,

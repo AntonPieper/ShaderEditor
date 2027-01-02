@@ -39,9 +39,9 @@ public class HarpControlsTest {
 		assertEquals(List.of("Tuning", "Ringing", "Brightness of tone"),
 				names);
 		// Untouched, the harp is as it was.
-		assertArrayEquals(new double[]{0}, value(0), 0);
-		assertArrayEquals(new double[]{1}, value(1), 0);
-		assertArrayEquals(new double[]{1}, value(2), 0);
+		assertEquals(Control.Value.of(0), value(0));
+		assertEquals(Control.Value.of(1), value(1));
+		assertEquals(Control.Value.of(1), value(2));
 	}
 
 	// While the panel is open each is a uniform, in the sound and, for the
@@ -53,7 +53,7 @@ public class HarpControlsTest {
 				BuiltinNames.ALL);
 		for (Control control : author.plan().controls()) {
 			assertTrue(control.name(), open.build().set(control.key(),
-					new double[]{control.max()}));
+					Control.Value.of(control.max())));
 		}
 		var plan = open.preparation().plan();
 		String sound = source(plan.sound().plan().programs().get(0), open
@@ -68,9 +68,8 @@ public class HarpControlsTest {
 		assertTrue(listening.toString().contains("#define TUNING se_"));
 	}
 
-	private double[] value(int control) {
-		return new double[]{author.plan().controls().get(control).author()
-				.get(0)};
+	private Control.Value value(int control) {
+		return author.plan().controls().get(control).author();
 	}
 
 	private static String source(RenderPlan.Program program,

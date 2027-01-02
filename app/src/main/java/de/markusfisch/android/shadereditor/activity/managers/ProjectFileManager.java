@@ -171,7 +171,7 @@ public final class ProjectFileManager {
 		// these values chosen.
 		default void onControls(@Nullable ProjectPath shader,
 				@NonNull List<Control> controls,
-				@NonNull Map<Control.Key, double[]> values) {
+				@NonNull Map<Control.Key, Control.Value> values) {
 		}
 	}
 
@@ -248,7 +248,7 @@ public final class ProjectFileManager {
 	// asked before is void.
 	@Nullable
 	private ControlValues.Build adjusted;
-	private final Map<Control.Key, double[]> adjustedNow = new HashMap<>();
+	private final Map<Control.Key, Control.Value> adjustedNow = new HashMap<>();
 	private int adjustAsked;
 	@Nullable
 	private ProjectFile file;
@@ -986,7 +986,7 @@ public final class ProjectFileManager {
 	// A build with what somebody chose for its controls.
 	record Chosen(@Nullable ProjectPath entry,
 			@Nullable Preparation author, @Nullable Preparation preparation,
-			float speed, @NonNull Map<Control.Key, double[]> values) {
+			float speed, @NonNull Map<Control.Key, Control.Value> values) {
 		@NonNull
 		private List<Control> controls() {
 			return author != null && author.plan() != null
@@ -1098,7 +1098,7 @@ public final class ProjectFileManager {
 	 * while open with its controls as uniforms (but those GLSL needs as
 	 * constants), else in the text. The picture goes on meanwhile.
 	 */
-	public void adjust(@NonNull Map<Control.Key, double[]> values,
+	public void adjust(@NonNull Map<Control.Key, Control.Value> values,
 			boolean open) {
 		Chosen runs = ran;
 		if (runs == null || runs.controls().isEmpty()) {
@@ -1120,7 +1120,7 @@ public final class ProjectFileManager {
 				}
 				ControlValues.Build uniforms = made.build();
 				// What a finger set meanwhile.
-				for (Map.Entry<Control.Key, double[]> value :
+				for (Map.Entry<Control.Key, Control.Value> value :
 						adjustedNow.entrySet()) {
 					uniforms.set(value.getKey(), value.getValue());
 				}
@@ -1139,7 +1139,7 @@ public final class ProjectFileManager {
 	 * build, shown with the next frame; false for any other.
 	 */
 	public boolean setAdjusted(@NonNull Control.Key key,
-			@NonNull double[] value) {
+			@NonNull Control.Value value) {
 		adjustedNow.put(key, value);
 		ControlValues.Build uniforms = adjusted;
 		if (uniforms == null || !uniforms.set(key, value)) {

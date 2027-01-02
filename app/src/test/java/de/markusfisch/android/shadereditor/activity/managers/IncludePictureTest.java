@@ -22,6 +22,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -203,7 +204,7 @@ public class IncludePictureTest {
 		int before = view.given();
 		adjusting.open();
 		until("the panel's build", () -> view.given() > before);
-		adjusting.choose(adjusting.controls().get(0), new double[]{0.75});
+		adjusting.choose(adjusting.controls().get(0), Control.Value.of(0.75));
 		return dot;
 	}
 

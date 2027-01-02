@@ -1320,6 +1320,7 @@
 	<string name="share_values_for">для других программ</string>
 	<string name="share_as_film">Видео</string>
 	<string name="share_with_song">с %1$s · %2$s МБ</string>
+	<string name="share_with_photo">с вашим фото · %1$s МБ</string>
 	<string name="share_film_from">с %1$s, с песней %2$s</string>
 	<string name="share_film_silent">без звука: звук выключен</string>
 	<string name="share_named">Поделиться: %1$s</string>
@@ -1348,6 +1349,8 @@
 	<string name="adjust">Настроить</string>
 	<string name="adjust_changed">Настроить · изменено</string>
 	<string name="controls_reset_all">Сброс</string>
+	<string name="controls_own_photo">Своё фото…</string>
+	<string name="controls_other_photo">Другое фото…</string>
 	<string name="controls_undo_reset">Вернуть</string>
 	<string name="controls_reset">Сбросить %1$s</string>
 	<string name="controls_author">авторское значение %1$s</string>

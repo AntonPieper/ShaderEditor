@@ -9,8 +9,8 @@ import de.markusfisch.android.shadereditor.film.FilmFolder;
 
 /**
  * What a process that ended while a state was sent or taken in left: its
- * ZIP, what it unpacked or imported, a photo on its way in, half a film and
- * pages no state has. Swept once a process.
+ * ZIP, what it unpacked or imported, a photo on its way in, half a film,
+ * pages no state has and photos no shader has any more. Swept once a process.
  */
 public final class Leftovers {
 	private static boolean swept;
@@ -51,6 +51,7 @@ public final class Leftovers {
 		}
 		for (var kind : ProjectSessions.Kind.values()) {
 			for (String id : projects.sessions().ids(kind)) {
+				projects.sweepPhotos(id);
 				KeptStore kept = projects.kept(id);
 				if (kept != null) {
 					kept.sweep();

@@ -32,7 +32,7 @@ public class ControlPanelTest {
 						Integer.MAX_VALUE, 7))) {
 			float to = ControlPanel.position(control, control.max());
 			float author = ControlPanel.position(control,
-					control.author().get(0));
+					control.author().number());
 			assertEquals(0, ControlPanel.position(control, control.min()), 0);
 			assertTrue(control.toString(), to > 0 && to <= Float.MAX_VALUE);
 			assertTrue(control.toString(), author >= 0 && author <= to);
@@ -131,6 +131,6 @@ public class ControlPanelTest {
 	private static Control control(Control.Kind kind, double min, double max,
 			double author) {
 		return new Control(ProjectPath.of("main.frag"), 1, 2, "X", "X", kind,
-				min, max, List.of(), List.of(author), null, null);
+				min, max, List.of(), Control.Value.of(author), null, null);
 	}
 }

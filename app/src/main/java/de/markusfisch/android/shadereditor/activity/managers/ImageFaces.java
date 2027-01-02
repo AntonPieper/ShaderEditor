@@ -359,7 +359,7 @@ public final class ImageFaces {
 	// The decoded picture as its Exif orientation says it is seen, as
 	// the shader's texture of it is.
 	@Nullable
-	private static Bitmap upright(@Nullable Bitmap stored, int orientation) {
+	static Bitmap upright(@Nullable Bitmap stored, int orientation) {
 		if (stored == null || orientation == ImageOrientation.NORMAL) {
 			return stored;
 		}

@@ -329,14 +329,31 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				own.substring(edit.end())).getBytes(StandardCharsets.UTF_8);
 	}
 
-	// What leaves, with numbers in it; this one stays as it was read.
-	Sharing with(OwnNumbers numbers) {
+	// What leaves, with numbers and photos in it; this one stays as it was
+	// read.
+	Sharing with(OwnNumbers numbers) throws IOException {
 		Map<String, byte[]> written = new TreeMap<>(files);
 		for (Map.Entry<String, byte[]> file : written.entrySet()) {
 			file.setValue(numbers.into(ProjectPath.of(file.getKey()),
 					file.getValue()));
 		}
+		for (Map.Entry<ProjectPath, File> photo :
+				numbers.photos(null).entrySet()) {
+			written.put(photo.getKey().toString(), OwnNumbers.photo(
+					photo.getKey(), photo.getValue()));
+		}
 		return new Sharing(entry, written, missing, naming);
+	}
+
+	/** How many bytes of photos somebody chose go along. */
+	public int photos() {
+		int bytes = 0;
+		for (Map.Entry<String, byte[]> file : files.entrySet()) {
+			bytes += file.getValue() != null && ChosenValues.PHOTO.matcher(
+					ProjectPath.of(file.getKey()).getFileName()).matches()
+					? file.getValue().length : 0;
+		}
+		return bytes;
 	}
 
 	/** A song that goes along, its file's name and size. */

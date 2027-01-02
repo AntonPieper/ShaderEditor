@@ -59,7 +59,7 @@ public class TryRowsTest {
 
 	private static final Control KNOB = new Control(
 			ProjectPath.of("main.frag"), 1, 2, "X", "X", Control.Kind.FLOAT,
-			0, 1, List.of(), List.of(.3), null, null);
+			0, 1, List.of(), Control.Value.of(.3), null, null);
 
 	@Rule
 	public final Screens screens = new Screens();
@@ -188,7 +188,7 @@ public class TryRowsTest {
 		controls = List.of(KNOB);
 		panel = panel();
 		reads(Set.of("weatherRain"));
-		adjusts.choose(KNOB, new double[]{.8});
+		adjusts.choose(KNOB, Control.Value.of(.8));
 		Button reset = panel.findViewById(R.id.control_reset);
 		reset.performClick();
 		assertEquals("Undo reset", reset.getText().toString());
@@ -203,7 +203,7 @@ public class TryRowsTest {
 		controls = List.of(KNOB);
 		panel = panel();
 		reads(Set.of("weatherRain", "date", "screenLocked"));
-		adjusts.choose(KNOB, new double[]{.8});
+		adjusts.choose(KNOB, Control.Value.of(.8));
 		chip(RAIN).performClick();
 		int to = far();
 		hourTo(to);
@@ -382,13 +382,13 @@ public class TryRowsTest {
 		panel.setTrying(tried, shown::add);
 		var adjusting = new Adjusting(new Adjusting.Host() {
 			@Override
-			public void build(@NonNull Map<Control.Key, double[]> values,
+			public void build(@NonNull Map<Control.Key, Control.Value> values,
 					boolean open) {
 			}
 
 			@Override
 			public boolean set(@NonNull Control.Key key,
-					@NonNull double[] value) {
+					@NonNull Control.Value value) {
 				return true;
 			}
 
@@ -399,7 +399,7 @@ public class TryRowsTest {
 			@Override
 			public void keep(@NonNull Adjusting.Shader shader,
 					@NonNull List<Control> controls,
-					@NonNull Map<Control.Key, double[]> values,
+					@NonNull Map<Control.Key, Control.Value> values,
 					@NonNull Runnable refused) {
 			}
 		}).runs(new Adjusting.Shader("a", ProjectPath.of("main.frag")),

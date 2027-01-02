@@ -261,11 +261,11 @@ public class ChosenValuesTest {
 				#pragma se control
 				const vec3 FOG = vec3(0.5, 0.6, 0.8);
 				""");
-		Map<Control.Key, double[]> read = explored("a.frag", Set.of());
+		Map<Control.Key, Control.Value> read = explored("a.frag", Set.of());
 		// The nearest in the range, the word and not its number, and the
 		// author's of a constant with another name.
-		assertArrayEquals(new double[]{0.75}, read.get(key("DROPS")), 0);
-		assertArrayEquals(new double[]{0}, read.get(key("LIGHTS")), 0);
+		assertEquals(Control.Value.of(0.75), read.get(key("DROPS")));
+		assertEquals(Control.Value.of(0), read.get(key("LIGHTS")));
 		assertNull(read.get(key("FOG")));
 		assertEquals(3, read.size());
 
@@ -280,8 +280,8 @@ public class ChosenValuesTest {
 		// Not lost by that.
 		texts.put(RAIN, CONTROLS);
 		read = explored("a.frag", Set.of());
-		assertArrayEquals(new double[]{0.85}, read.get(key("DROPS")), 0);
-		assertArrayEquals(new double[]{2}, read.get(key("LIGHTS")), 0);
+		assertEquals(Control.Value.of(0.85), read.get(key("DROPS")));
+		assertEquals(Control.Value.of(2), read.get(key("LIGHTS")));
 	}
 
 	// What is typed into a shader of Explore is unsaved text: there a
@@ -317,7 +317,7 @@ public class ChosenValuesTest {
 		store = Previews.store(app.sessions.folder(project.id()));
 		assertNull(ChosenValues.keep(store, path("a.frag"),
 				app.build(project).plan().controls(),
-				Map.of(key("DROPS"), new double[]{0.85})));
+				Map.of(key("DROPS"), Control.Value.of(0.85))));
 		assertEquals(0.85, drops(app, project), 0);
 
 		app.type(project, RAIN, CONTROLS.replace("= 0.5;", "= 0.7;"));
@@ -325,24 +325,24 @@ public class ChosenValuesTest {
 
 		assertNull(ChosenValues.keep(store, path("a.frag"),
 				app.build(project).plan().controls(),
-				Map.of(key("DROPS"), new double[]{0.9})));
+				Map.of(key("DROPS"), Control.Value.of(0.9))));
 		assertEquals(0.9, drops(app, project), 0);
 
 		project.reload(path(RAIN), problem -> assertNull(problem));
 		app.settle();
 		assertEquals(Set.of(), project.unsaved());
 		assertEquals(0.5, app.build(project).plan().controls().get(0)
-				.author().get(0), 0);
+				.author().number(), 0);
 		assertEquals(0.9, drops(app, project), 0);
 	}
 
 	// As Projects.chosen asks.
 	private double drops(AppOnDisk app, OpenProject project) {
 		List<Control> controls = app.build(project).plan().controls();
-		double[] value = ChosenValues.take(store, path("a.frag"), controls,
+		Control.Value value = ChosenValues.take(store, path("a.frag"), controls,
 				project.storage().access() != OpenProject.Access.READ_ONLY,
 				project.unsaved()).get(key("DROPS"));
-		return value != null ? value[0] : controls.get(0).author().get(0);
+		return value != null ? value.number() : controls.get(0).author().number();
 	}
 
 	// One more in front of it changes the number of both, not the word.
@@ -361,7 +361,7 @@ public class ChosenValuesTest {
 		assertTrue(inside.mkdirs());
 		assertTrue(mine("a.frag").isEmpty());
 		assertNotNull(keep("a.frag", Map.of(key("DROPS"),
-				new double[]{0.85})));
+				Control.Value.of(0.85))));
 		assertNotNull(keep("a.frag", Map.of()));
 		assertNotNull(ChosenValues.renamed(store, List.of(path(RAIN)),
 				"DROPS", "WET"));
@@ -379,17 +379,16 @@ public class ChosenValuesTest {
 				at + "LIGHTS\tCHOICE\tMoon\tStreet\n" +
 				at + "MIST\tCOLOUR\t1.0 2.0\t0.5 0.6 0.8\n" +
 				"a.frag\ta.frag\ttime\tSPEED\tfast\t1.0\n");
-		Map<Control.Key, double[]> read = mine("a.frag");
-		assertArrayEquals(new double[]{1}, read.get(key("DROPS")), 0);
+		Map<Control.Key, Control.Value> read = mine("a.frag");
+		assertEquals(Control.Value.of(1), read.get(key("DROPS")));
 		// Too few numbers are the author's.
-		assertArrayEquals(new double[]{0.5, 0.6, 0.8}, read.get(key("MIST")),
-				0);
+		assertEquals(Control.Value.of(0.5, 0.6, 0.8), read.get(key("MIST")));
 		assertEquals(2, read.size());
 		for (String bad : new String[]{"NaN", "", "0.1 ", "x", "\u0000"}) {
 			write(at + "DROPS\tFLOAT\t" + bad + "\t0.5\n");
-			double[] value = mine("a.frag").get(key("DROPS"));
-			assertTrue(bad, value == null || value[0] == 0.5 ||
-					value[0] == 0.1);
+			Control.Value value = mine("a.frag").get(key("DROPS"));
+			assertTrue(bad, value == null || value.number() == 0.5 ||
+					value.number() == 0.1);
 		}
 		write(at + "LIGHTS\tINT\t1.0\tStreet\n");
 		assertTrue(mine("a.frag").isEmpty());
@@ -414,7 +413,7 @@ public class ChosenValuesTest {
 	public void nothingChosenLeavesNothing() {
 		assertTrue(mine("a.frag").isEmpty());
 		assertNull(keep("a.frag", Map.of()));
-		assertNull(keep("a.frag", Map.of(key("DROPS"), new double[]{0.5})));
+		assertNull(keep("a.frag", Map.of(key("DROPS"), Control.Value.of(0.5))));
 		assertEquals(0, store.folder().list().length);
 
 		choose("a.frag", "DROPS", 0.85);
@@ -444,34 +443,35 @@ public class ChosenValuesTest {
 		for (Control control : controls(shader)) {
 			if (control.constant().equals(constant)) {
 				assertNull(ChosenValues.keep(store, path(shader),
-						List.of(control), Map.of(control.key(), value)));
+						List.of(control), Map.of(control.key(),
+								Control.Value.of(value))));
 			}
 		}
 	}
 
-	private Said keep(String shader, Map<Control.Key, double[]> values) {
+	private Said keep(String shader, Map<Control.Key, Control.Value> values) {
 		return ChosenValues.keep(store, path(shader), controls(shader),
 				values);
 	}
 
 	private void assertValue(String shader, String constant,
 			double... value) {
-		for (Map.Entry<Control.Key, double[]> read : mine(shader)
+		for (Map.Entry<Control.Key, Control.Value> read : mine(shader)
 				.entrySet()) {
 			if (read.getKey().constant().equals(constant)) {
-				assertArrayEquals(value, read.getValue(), 0);
+				assertArrayEquals(value, read.getValue().numbers(), 0);
 				return;
 			}
 		}
 		throw new AssertionError(shader + " has no " + constant);
 	}
 
-	private Map<Control.Key, double[]> mine(String shader) {
+	private Map<Control.Key, Control.Value> mine(String shader) {
 		return ChosenValues.take(store, path(shader), controls(shader), true,
 				Set.of());
 	}
 
-	private Map<Control.Key, double[]> explored(String shader,
+	private Map<Control.Key, Control.Value> explored(String shader,
 			Set<ProjectPath> unsaved) {
 		return ChosenValues.take(store, path(shader), controls(shader),
 				false, unsaved);

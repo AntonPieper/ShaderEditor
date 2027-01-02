@@ -2,7 +2,11 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
@@ -61,10 +65,24 @@ public final class ControlPanel extends LinearLayout {
 	private static final float NEAR = 1e-3f;
 	// An ordinary row's height, in dp.
 	private static final int ROW = 52;
+	// How wide the picture in a photo's button is, in dp.
+	private static final int PHOTO = 68;
 	// From this font scale on, names stand above their controls.
 	private static final float NAMES_ABOVE = 1.5f;
 
+	/** Where the photos for a shader's pictures come from. */
+	public interface Photos {
+		/** Have somebody choose one for control. */
+		void choose(@NonNull Control control);
+
+		/** Tell done how value looks, width pixels wide, or null. */
+		void picture(@NonNull Control.Value value, int width,
+				@NonNull Consumer<Bitmap> done);
+	}
+
 	private final List<Row> rows = new ArrayList<>();
+	@Nullable
+	private Photos photos;
 	@Nullable
 	private Adjusting adjusting;
 	@Nullable
@@ -168,6 +186,11 @@ public final class ControlPanel extends LinearLayout {
 	/** Take what has the song of the shader. */
 	public void setSong(@NonNull SongRow.Host host) {
 		song.setHost(host);
+	}
+
+	/** Take what has the photos of the shader. */
+	public void setPhotos(@NonNull Photos host) {
+		photos = host;
 	}
 
 	/** Take what is tried with the shader, and who draws with it. */
@@ -399,7 +422,7 @@ public final class ControlPanel extends LinearLayout {
 	}
 
 	// Every row as the values are now, the arrows and Reset all with them.
-	void showValues() {
+	public void showValues() {
 		Adjusting now = adjusting;
 		if (now == null) {
 			return;
@@ -467,7 +490,8 @@ public final class ControlPanel extends LinearLayout {
 	}
 
 	// A key's change, a tap or a choice is whole; a drag rests on lifting.
-	private void moved(@NonNull Control control, @NonNull double[] value,
+	private void moved(@NonNull Control control,
+			@NonNull Control.Value value,
 			boolean resting) {
 		if (showing || adjusting == null) {
 			return;
@@ -504,7 +528,7 @@ public final class ControlPanel extends LinearLayout {
 	/** The value at position, the very author's where it stops at that. */
 	static double valueAt(@NonNull Control control, float position,
 			boolean dragging) {
-		double author = control.author().get(0);
+		double author = control.author().number();
 		boolean steps = steps(control);
 		if (Math.abs(position - position(control, author)) <
 				(dragging && !steps ? DETENT : NEAR)) {
@@ -553,6 +577,11 @@ public final class ControlPanel extends LinearLayout {
 		MaterialButtonToggleGroup choices;
 		@Nullable
 		ColourControl colour;
+		@Nullable
+		MaterialButton photo;
+		// What its button shows the picture of.
+		@Nullable
+		private Control.Value pictured;
 		// Whether the name offers a reset; null before it first shows.
 		@Nullable
 		private Boolean changed;
@@ -568,7 +597,7 @@ public final class ControlPanel extends LinearLayout {
 					@Override
 					public void onColour(@NonNull double[] rgb,
 							boolean resting) {
-						moved(control, rgb, resting);
+						moved(control, Control.Value.of(rgb), resting);
 					}
 
 					@Override
@@ -581,6 +610,7 @@ public final class ControlPanel extends LinearLayout {
 						toShow = view;
 					}
 				});
+				case PICTURE -> photo = photo();
 				default -> slider = slider();
 			};
 			view = ControlPanel.this.row(name, value);
@@ -602,30 +632,37 @@ public final class ControlPanel extends LinearLayout {
 		}
 
 		void show(@NonNull Adjusting adjusting) {
-			double[] value = adjusting.value(control);
+			Control.Value value = adjusting.value(control);
 			if (changed == null || changed != adjusting.isChanged(control)) {
 				changed = adjusting.isChanged(control);
 				showReset(name, changed);
 			}
 			if (choices != null) {
-				choices.check(choices.getChildAt((int) value[0]).getId());
+				choices.check(choices.getChildAt((int) value.number()).getId());
 				// The chosen word says what it was, as a slider does.
 				for (int i = 0; i < choices.getChildCount(); ++i) {
 					MaterialButton word = (MaterialButton) choices.getChildAt(i);
-					word.setContentDescription(changed && i == (int) value[0]
+					word.setContentDescription(changed && i == (int) value.number()
 							? word.getText() + ", " + getContext().getString(
 									authorSaid, control.choices().get(
-											control.author().get(0).intValue()))
+											(int) control.author().number()))
 							: null);
 				}
+			} else if (photo != null) {
+				photo.setText(value.photo() != null
+						? R.string.controls_other_photo
+						: R.string.controls_own_photo);
+				photo.setContentDescription(
+						control.name() + ", " + photo.getText());
+				showPicture(value);
 			} else if (colour != null) {
-				colour.setColour(value);
+				colour.setColour(value.numbers());
 			} else if (slider != null) {
-				slider.setValue(position(control, value[0]));
+				slider.setValue(position(control, value.number()));
 				String authors = getContext().getString(
 						authorSaid, said(control, position(
-								control, control.author().get(0))));
-				slider.say(spoken(control, value[0], changed, authors),
+								control, control.author().number())));
+				slider.say(spoken(control, value.number(), changed, authors),
 						control.name() + (changed ? ", " + authors : ""));
 			}
 		}
@@ -649,16 +686,71 @@ public final class ControlPanel extends LinearLayout {
 			}
 			group.addOnButtonCheckedListener((g, id, checked) -> {
 				if (checked) {
-					moved(control, new double[]{
-							g.indexOfChild(g.findViewById(id))}, true);
+					moved(control, Control.Value.of(
+							g.indexOfChild(g.findViewById(id))), true);
 				}
 			});
 			return group;
 		}
 
+		// A small picture at its start, flush with the frame.
+		private MaterialButton photo() {
+			MaterialButton button = new MaterialButton(getContext(), null,
+					com.google.android.material.R.attr
+							.materialButtonOutlinedStyle);
+			button.setInsetTop(0);
+			button.setInsetBottom(0);
+			button.setMinHeight(dp(48));
+			button.setCornerRadius(dp(8));
+			button.setClipToOutline(true);
+			button.setEllipsize(null);
+			button.setPaddingRelative(0, 0, dp(12), 0);
+			button.setIconPadding(dp(12));
+			button.setIconTint(null);
+			button.setIconGravity(MaterialButton.ICON_GRAVITY_START);
+			showPicture(button, null);
+			button.setOnClickListener(v -> {
+				if (photos != null) {
+					photos.choose(control);
+				}
+			});
+			return button;
+		}
+
+		private void showPicture(@NonNull Control.Value value) {
+			if (photos == null || value.equals(pictured)) {
+				return;
+			}
+			pictured = value;
+			photos.picture(value, dp(PHOTO), picture -> {
+				if (value.equals(pictured)) {
+					showPicture(photo, picture);
+				}
+			});
+		}
+
+		// Its middle, as a screen shows a photo; empty while there is none.
+		private void showPicture(@NonNull MaterialButton button,
+				@Nullable Bitmap picture) {
+			Bitmap icon = Bitmap.createBitmap(dp(PHOTO), dp(48),
+					Bitmap.Config.ARGB_8888);
+			if (picture != null) {
+				float scale = Math.max((float) icon.getWidth() /
+						picture.getWidth(), (float) icon.getHeight() /
+						picture.getHeight());
+				Canvas canvas = new Canvas(icon);
+				canvas.translate(icon.getWidth() / 2f, icon.getHeight() / 2f);
+				canvas.scale(scale, scale);
+				canvas.drawBitmap(picture, -picture.getWidth() / 2f,
+						-picture.getHeight() / 2f,
+						new Paint(Paint.FILTER_BITMAP_FLAG));
+			}
+			button.setIcon(new BitmapDrawable(getResources(), icon));
+		}
+
 		private SpokenSlider slider() {
 			SpokenSlider slider = new SpokenSlider(getContext());
-			slider.setRing(position(control, control.author().get(0)));
+			slider.setRing(position(control, control.author().number()));
 			slider.setValueTo(position(control, control.max()));
 			if (steps(control)) {
 				slider.setStepSize(1);
@@ -669,8 +761,8 @@ public final class ControlPanel extends LinearLayout {
 			slider.setLabelFormatter(v -> said(control, v));
 			slider.addOnChangeListener((s, v, fromUser) -> {
 				if (fromUser) {
-					moved(control, new double[]{
-							valueAt(control, v, dragging)}, !dragging);
+					moved(control, Control.Value.of(
+							valueAt(control, v, dragging)), !dragging);
 				}
 			});
 			return slider;

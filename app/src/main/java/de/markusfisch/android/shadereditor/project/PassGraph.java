@@ -339,10 +339,6 @@ final class PassGraph {
 			own.addAll(node.vertex.controls());
 		}
 		for (Control control : own) {
-			if (control.kind() == Control.Kind.PICTURE) {
-				// Read and checked; nothing sets one yet.
-				continue;
-			}
 			Control speed = null;
 			boolean known = false;
 			for (Control other : controls) {

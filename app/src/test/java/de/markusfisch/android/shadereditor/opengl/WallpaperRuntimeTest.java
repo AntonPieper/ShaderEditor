@@ -859,7 +859,7 @@ public class WallpaperRuntimeTest {
 	private void turn(double size) {
 		changed(done -> projects.turnWallpaper(projects.wallpaper(),
 				projects.wallpaper().current(),
-				Map.of(SIZE, new double[]{size}), UniformTable.builtins(),
+				Map.of(SIZE, Control.Value.of(size)), UniformTable.builtins(),
 				done));
 	}
 

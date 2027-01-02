@@ -436,7 +436,7 @@ public class ZipValuesTest {
 		Control time = controls.stream().filter(one -> one.constant()
 				.equals(Control.TIME)).findFirst().get();
 		assertNull(ChosenValues.keep(store, ProjectPath.of("Ink/blur.frag"),
-				List.of(time), Map.of(time.key(), new double[]{2})));
+				List.of(time), Map.of(time.key(), Control.Value.of(2))));
 
 		assertEquals(with("0.5", pass), send("Ink", "Ink/a.frag",
 				"Ink/blur.frag").get("Ink/blur.frag"));
@@ -564,8 +564,8 @@ public class ZipValuesTest {
 		Control control = controls.stream().filter(one -> one.file().equals(
 				ProjectPath.of(file)) && !one.constant().equals(Control.TIME))
 				.findFirst().get();
-		Map<Control.Key, double[]> values = new HashMap<>();
-		values.put(control.key(), new double[]{value});
+		Map<Control.Key, Control.Value> values = new HashMap<>();
+		values.put(control.key(), Control.Value.of(value));
 		assertNull(ChosenValues.keep(store, ProjectPath.of(shader),
 				List.of(control), values));
 	}
