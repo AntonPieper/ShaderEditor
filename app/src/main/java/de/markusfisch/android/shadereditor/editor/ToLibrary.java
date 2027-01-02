@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.editor;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -21,11 +22,13 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
  * The declarations of a text a selection touches, each whole, to go into
- * a library: one piece of the text, from start to end, in whose very place
- * its #include goes, so that the compiler reads the same as before. It has
- * to stand alone there, as other shaders read it too; problem says why it
- * does not, with the names that are in the way. shader is the text where
- * that is a whole shader, with no other file, or null.
+ * a library or a file beside the shader: one piece of the text, from start
+ * to end, in whose very place its #include goes, so that the compiler reads
+ * the same as before. In a library it has to stand alone, as other shaders
+ * read it too; problem says why it cannot go, with the names that are in
+ * the way. functions are what goes, in a file all it declares and includes.
+ * shader is the text where that is a whole shader, with no other file, or
+ * null.
  */
 public record ToLibrary(Problem problem, List<String> names,
 		int start, int end, String code, List<String> functions,
@@ -36,6 +39,8 @@ public record ToLibrary(Problem problem, List<String> names,
 		NO_FUNCTION,
 		/** Names was not read, or an #if is cut. */
 		UNREAD,
+		/** The text is too large to be read. */
+		LARGE,
 		/** Names can only stand in the shader. */
 		STAYS,
 		/** It needs names, which would stay behind. */
@@ -52,18 +57,32 @@ public record ToLibrary(Problem problem, List<String> names,
 			"(?m)^\\s*#\\s*include\\b");
 	private static final Pattern BLOCK = Pattern.compile(
 			"\\buniform\\s+(\\w+)\\s*\\{[^}]*\\}");
+	// The same as a whole declaration, without a name for itself.
+	private static final Pattern WHOLE_BLOCK = Pattern.compile(
+			"(layout\\s*\\([^)]*\\)\\s*)?" + BLOCK.pattern() + "\\s*;");
 
 	// called: named with "()", as a function or a macro with parameters.
 	private record Item(String name, boolean function, boolean called,
 			int gap, int from, int to) {
 	}
 
-	/** What the selection from from to to of text is. Not on main. */
+	/** The selection from from to to of text for a library. Not on main. */
 	public static ToLibrary of(String text, int from, int to) {
+		return of(text, from, to, true);
+	}
+
+	/** As of, for a file of the shader: what stays behind is no matter. */
+	public static ToLibrary file(String text, int from, int to) {
+		return of(text, from, to, false);
+	}
+
+	private static ToLibrary of(String text, int from, int to,
+			boolean library) {
 		ShaderTree tree = ShaderTree.read(text);
 		if (tree.large()) {
-			return problem(Problem.UNREAD, List.of());
+			return problem(Problem.LARGE, List.of());
 		}
+		String code = PreprocessorScan.code(text);
 		List<Item> items = new ArrayList<>();
 		Set<Integer> fields = new HashSet<>();
 		tree.declarations(new ShaderTree.Declarations() {
@@ -101,6 +120,9 @@ public record ToLibrary(Problem problem, List<String> names,
 						at + name.length()), gap, from, to));
 			}
 		});
+		if (!library) {
+			items.addAll(lines(text, code, items));
+		}
 		while (from < to && text.charAt(from) <= ' ') {
 			++from;
 		}
@@ -124,9 +146,11 @@ public record ToLibrary(Problem problem, List<String> names,
 				}
 			}
 		}
-		List<String> functions = new ArrayList<>();
+		List<String> functions = library ? new ArrayList<>()
+				: names(items, start, end);
 		for (Item item : items) {
-			if (item.function && item.from >= start && item.to <= end &&
+			if (library && item.function && item.from >= start &&
+					item.to <= end &&
 					!functions.contains(item.name + "()")) {
 				functions.add(item.name + "()");
 			}
@@ -136,11 +160,13 @@ public record ToLibrary(Problem problem, List<String> names,
 		}
 		start = withComment(text, gap, start);
 		end = withLineEnd(text, end);
-		String code = PreprocessorScan.code(text);
 		ToLibrary stays = stays(tree, text, code, start, end,
-				Math.min(from, start), Math.max(to, end), functions);
+				Math.min(from, start), Math.max(to, end), functions, library);
 		if (stays != null) {
 			return stays;
+		} else if (!library) {
+			return new ToLibrary(Problem.NONE, List.of(), start, end,
+					text.substring(start, end), functions, null);
 		}
 		Set<String> needs = needs(tree, text, code, start, end, items, fields);
 		if (needs != null && !needs.isEmpty()) {
@@ -153,6 +179,109 @@ public record ToLibrary(Problem problem, List<String> names,
 				? problem(Problem.UNREAD, List.of())
 				: new ToLibrary(Problem.NONE, List.of(), start, end, piece,
 						functions, isWhole(tree, text) ? text : null);
+	}
+
+	// The lines of text that are to go whole as well, each with its
+	// continuations, and one of the host that says something of the
+	// declaration below it with that; and blocks of uniforms, whose members
+	// alone are items.
+	private static List<Item> lines(String text, String code,
+			List<Item> items) {
+		List<String> lines = Arrays.asList(text.split("\n", -1));
+		int[] starts = new int[lines.size() + 1];
+		for (int i = 0; i < lines.size(); ++i) {
+			starts[i + 1] = starts[i] + lines.get(i).length() + 1;
+		}
+		List<Item> found = new ArrayList<>();
+		Matcher block = WHOLE_BLOCK.matcher(code);
+		while (block.find()) {
+			found.add(new Item(block.group(2), false, false,
+					behind(code, block.start()), block.start(), block.end()));
+		}
+		for (PreprocessorScan.Directive directive : PreprocessorScan.scan(
+				lines, null).directives()) {
+			boolean include = directive.kind() ==
+					PreprocessorScan.Kind.INCLUDE;
+			if (!include && directive.kind() != PreprocessorScan.Kind.VERSION &&
+					directive.kind() != PreprocessorScan.Kind.EXTENSION &&
+					directive.kind() != PreprocessorScan.Kind.PRAGMA) {
+				continue;
+			}
+			int from = starts[directive.line() - 1];
+			int to = starts[directive.end()] - 1;
+			HostDirective.Command command = command(directive);
+			if (command == HostDirective.Command.INPUT ||
+					command == HostDirective.Command.CONTROL ||
+					command == HostDirective.Command.OUTPUT) {
+				Item below = null;
+				for (Item item : items) {
+					if (item.from >= to && (below == null ||
+							item.from < below.from ||
+							item.from == below.from && item.to > below.to)) {
+						below = item;
+					}
+				}
+				to = below != null ? below.to : to;
+			}
+			found.add(new Item(include ? "#include " + directive.argument()
+					: null, false, false, behind(code, from), from, to));
+		}
+		return found;
+	}
+
+	// Where what stands before at ends.
+	private static int behind(String code, int at) {
+		while (at > 0 && code.charAt(at - 1) <= ' ') {
+			--at;
+		}
+		return at;
+	}
+
+	// What a line of the host says, or null for any other.
+	private static HostDirective.Command command(
+			PreprocessorScan.Directive directive) {
+		return directive.kind() == PreprocessorScan.Kind.PRAGMA &&
+				HostDirective.isHostPragma(directive.argument())
+				? HostDirective.parse(directive.argument(), new SourceLocation(
+						ProjectPath.of("main.frag"), directive.line(), null))
+						.command() : null;
+	}
+
+	// What is declared and included from start to end, in order, but nothing
+	// within a declaration.
+	private static List<String> names(List<Item> items, int start, int end) {
+		List<Item> sorted = new ArrayList<>();
+		for (Item item : items) {
+			if (item.name != null && item.from >= start && item.to <= end) {
+				sorted.add(item);
+			}
+		}
+		Collections.sort(sorted, (a, b) -> a.from != b.from
+				? Integer.compare(a.from, b.from)
+				: Integer.compare(b.to, a.to));
+		Set<String> names = new LinkedHashSet<>();
+		Item outer = null;
+		for (Item item : sorted) {
+			if (outer == null || item.from >= outer.to ||
+					item.from == outer.from && item.to == outer.to) {
+				outer = item;
+				names.add(item.name + (item.called ? "()" : ""));
+			}
+		}
+		return new ArrayList<>(names);
+	}
+
+	/** The name to suggest: that of its first function, or of what it has. */
+	public String name() {
+		String first = null;
+		for (String name : functions) {
+			if (name.endsWith("()")) {
+				return name.substring(0, name.length() - 2);
+			}
+			first = first == null && NAME.matcher(name).matches() ? name
+					: first;
+		}
+		return first != null ? first : "code";
 	}
 
 	/**
@@ -257,7 +386,8 @@ public record ToLibrary(Problem problem, List<String> names,
 	}
 
 	private static ToLibrary stays(ShaderTree tree, String text, String code,
-			int start, int end, int from, int to, List<String> functions) {
+			int start, int end, int from, int to, List<String> functions,
+			boolean library) {
 		Set<String> names = new LinkedHashSet<>();
 		if (functions.contains("main()")) {
 			names.add("main()");
@@ -266,14 +396,21 @@ public record ToLibrary(Problem problem, List<String> names,
 		String above = code.substring(0, start).stripTrailing();
 		above = above.substring(above.lastIndexOf('\n') + 1).trim();
 		Matcher pragma = Pattern.compile("#\\s*pragma\\b(.*)").matcher(above);
-		if (pragma.matches() &&
+		if (library && pragma.matches() &&
 				HostDirective.isHostPragma(pragma.group(1).trim())) {
 			names.add(above);
 		}
 		PreprocessorScan scan = PreprocessorScan.scan(Arrays.asList(
 				text.substring(start, end).split("\n", -1)), null);
 		for (PreprocessorScan.Directive directive : scan.directives()) {
-			boolean moves = switch (directive.kind()) {
+			HostDirective.Command command = command(directive);
+			boolean moves = !library
+					? directive.kind() != PreprocessorScan.Kind.VERSION &&
+							directive.kind() != PreprocessorScan.Kind.EXTENSION &&
+							(command == null ||
+							command == HostDirective.Command.INPUT ||
+							command == HostDirective.Command.CONTROL)
+					: switch (directive.kind()) {
 				case IF, IFDEF, IFNDEF, ELIF, ELSE, ENDIF -> true;
 				case OTHER -> directive.name().equals("define") ||
 						directive.name().equals("undef");
@@ -284,8 +421,8 @@ public record ToLibrary(Problem problem, List<String> names,
 						directive.argument()).trim());
 			}
 		}
-		for (Knowledge.Symbol symbol : GlslKnowledge.outline(tree, text,
-				new int[0])) {
+		for (Knowledge.Symbol symbol : library ? GlslKnowledge.outline(tree,
+				text, new int[0]) : List.<Knowledge.Symbol>of()) {
 			if (symbol.start() >= start && symbol.start() < end &&
 					(symbol.kind() == Knowledge.Kind.UNIFORM ||
 							symbol.kind() == Knowledge.Kind.VARIABLE &&
@@ -295,7 +432,7 @@ public record ToLibrary(Problem problem, List<String> names,
 		}
 		// One without a name for itself declares nothing but its members.
 		Matcher block = BLOCK.matcher(code);
-		while (block.find()) {
+		while (library && block.find()) {
 			if (block.start() < to && block.end() > from) {
 				names.add(block.group(1));
 			}

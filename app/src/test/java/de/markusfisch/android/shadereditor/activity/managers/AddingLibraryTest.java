@@ -40,6 +40,7 @@ import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
@@ -65,6 +66,7 @@ public class AddingLibraryTest {
 	// What the queue has to do.
 	private final ArrayDeque<Runnable> queue = new ArrayDeque<>();
 	private final List<String> told = new ArrayList<>();
+	private final List<String> chosen = new ArrayList<>();
 	private Runnable undo;
 	private String why;
 	private int held;
@@ -135,6 +137,12 @@ public class AddingLibraryTest {
 			}
 
 			@Override
+			public void constantsMoved(String key, ProjectPath from,
+					ProjectPath to, List<String> constants) {
+				chosen.add(from + " to " + to + " " + constants);
+			}
+
+			@Override
 			public void unsaved(String key,
 					FileTexts.Callback<Set<ProjectPath>> done) {
 				done.done(unsaved);
@@ -158,6 +166,10 @@ public class AddingLibraryTest {
 							((Said) args[1]).english()
 						: message == R.string.to_library_done
 								? "moved " + args[0] + " to " + args[1]
+						: message == R.string.to_file_done
+								? "moved to " + args[0]
+						: message == R.string.to_file_kept
+								? "file kept " + args[0]
 						: message == R.string.to_library_kept
 								? "kept " + args[0]
 						: "cannot add " + args[0]);
@@ -1289,5 +1301,230 @@ public class AddingLibraryTest {
 			}
 		}
 		return lines;
+	}
+
+	private static final ProjectPath BOATS = ProjectPath.of("boats.glsl");
+	private static final String TAKEN = USES.replace(GLOW,
+			"#include \"boats.glsl\"");
+
+	private void takeOut() {
+		takeOut(USES);
+	}
+
+	private void takeOut(String text) {
+		Document document = document(main);
+		document.replace(0, document.text().length(), Text.of(text));
+		int at = text.lastIndexOf("length");
+		ToLibrary cut = ToLibrary.file(text, at, at + 1);
+		assertEquals(ToLibrary.Problem.NONE, cut.problem());
+		adding.takeOut("key", disk.project, main, BOATS, cut, document);
+	}
+
+	private void save() {
+		disk.project.save(true, outcomes -> {
+		});
+		disk.settle();
+	}
+
+	private boolean isThere() {
+		return new File(root, "boats.glsl").exists();
+	}
+
+	@Test
+	public void codeGoesToAFileAndOneUndoBringsItBack() throws IOException {
+		takeOut();
+		run();
+		assertEquals("moved to boats.glsl", told.get(told.size() - 1));
+		assertEquals(TAKEN, document(main).text().toString());
+		assertEquals(GLOW + "\n", disk.stored("boats.glsl"));
+		assertFalse(new File(root, "lib").exists());
+		save();
+		List<String> typed = new ArrayList<>(List.of(USES.split("\n")));
+		typed.removeIf(String::isBlank);
+		assertEquals(typed, assembled());
+
+		undo.run();
+		run();
+		assertEquals(USES, document(main).text().toString());
+		assertFalse(isThere());
+		assertEquals(List.of("main.frag to boats.glsl [glow()]",
+				"boats.glsl to main.frag [glow()]"), chosen);
+	}
+
+	// An error is told where the code stands now.
+	@Test
+	public void aLineOfTheCodeIsOneOfTheFile() {
+		takeOut(USES.replace("\treturn 1.0", "#include \"gone.glsl\"\n" +
+				"\treturn 1.0").replace("void main() {\n", "void main() {\n" +
+				"#include \"away.glsl\"\n"));
+		run();
+		save();
+		SourceAssembly read = SourceAssembly.assemble(
+				new DirectoryProjectFiles(root), main, ProjectLimits.DEFAULT);
+		List<String> at = new ArrayList<>();
+		for (ProjectDiagnostic problem : read.diagnostics()) {
+			at.add(problem.file() + ":" + problem.line());
+		}
+		assertEquals(List.of("boats.glsl:3", "main.frag:6"), at);
+	}
+
+	@Test
+	public void theFileEndsItsLinesAsTheShaderDoes() throws IOException {
+		disk.write("main.frag", USES.replace("\n", "\r\n"));
+		disk.restart();
+		disk.project.load(main, ProjectStore.UNKNOWN,
+				problem -> disk.project.show(main));
+		disk.settle();
+		takeOut();
+		run();
+		assertEquals((GLOW + "\n").replace("\n", "\r\n"),
+				disk.stored("boats.glsl"));
+		save();
+		assertEquals(TAKEN.replace("\n", "\r\n"), disk.stored("main.frag"));
+		undo.run();
+		run();
+		assertFalse(isThere());
+	}
+
+	@Test
+	public void aFileThatCameMeanwhileIsNotTouched() throws IOException {
+		disk.write("boats.glsl", "mine\n");
+		takeOut();
+		run();
+		assertEquals(List.of("cannot add boats.glsl"), told);
+		assertEquals("mine\n", disk.stored("boats.glsl"));
+		assertEquals(USES, document(main).text().toString());
+	}
+
+	@Test
+	public void codeTypedInMeanwhileStaysAndNoFileIsLeft() {
+		meanwhile = () -> {
+			meanwhile = () -> {
+			};
+			int at = document(main).text().toString().indexOf("1.0 /");
+			document(main).replace(at, at + 1, Text.of("2"));
+		};
+		takeOut();
+		run();
+		assertEquals("cannot add boats.glsl", told.get(0));
+		assertEquals(USES.replace("1.0 /", "2.0 /"),
+				document(main).text().toString());
+		assertFalse(isThere());
+	}
+
+	// The process ends at any moment of the move or its Undo: the code is in
+	// the shader or in the file it includes.
+	@Test
+	public void theEndOfTheProcessLosesNothing() throws IOException {
+		for (boolean back : new boolean[]{false, true}) {
+			int[] steps = {0};
+			for (int at = 0; at <= steps[0]; ++at) {
+				open(Long.MAX_VALUE);
+				disk.write("main.frag", USES);
+				disk.restart();
+				disk.project.load(main, ProjectStore.UNKNOWN,
+						problem -> disk.project.show(main));
+				disk.settle();
+				if (back) {
+					takeOut();
+					run();
+				}
+				int ends = at;
+				steps[0] = 0;
+				String[] then = {null, null};
+				Runnable step = () -> {
+					if (steps[0]++ == ends) {
+						try {
+							then[0] = disk.stored("main.frag");
+							then[1] = isThere() ? disk.stored("boats.glsl")
+									: null;
+						} catch (IOException e) {
+							throw new AssertionError(e);
+						}
+					}
+				};
+				meanwhile = step;
+				disk.onStep(step);
+				if (back) {
+					undo.run();
+				} else {
+					takeOut();
+				}
+				run();
+				meanwhile = () -> {
+				};
+				disk.onStep(null);
+				if (then[0] != null) {
+					assertTrue(back + " at " + at, then[0].contains(GLOW) ||
+							(GLOW + "\n").equals(then[1]));
+				}
+			}
+			assertTrue("steps " + steps[0], steps[0] > 3);
+		}
+	}
+
+	@Test
+	public void aFileChangedOrReadByAnotherStaysAfterUndo()
+			throws IOException {
+		takeOut();
+		run();
+		disk.write("boats.glsl", "float other;\n");
+		undo.run();
+		run();
+		assertEquals("file kept boats.glsl", told.get(told.size() - 1));
+		assertEquals(USES, document(main).text().toString());
+		assertEquals("float other;\n", disk.stored("boats.glsl"));
+
+		open(Long.MAX_VALUE);
+		takeOut();
+		run();
+		disk.load(BOATS);
+		type(document(BOATS));
+		undo.run();
+		run();
+		assertEquals("file kept boats.glsl", told.get(told.size() - 1));
+		assertTrue(isThere());
+
+		open(Long.MAX_VALUE);
+		takeOut();
+		run();
+		disk.write("other.glsl", "#include \"boats.glsl\"\n");
+		disk.project.refresh(reread -> {
+		});
+		disk.settle();
+		undo.run();
+		run();
+		assertEquals("file kept boats.glsl", told.get(told.size() - 1));
+		assertTrue(isThere());
+	}
+
+	@Test
+	public void afterSomethingTypedUndoOfTheFileDoesNothing() {
+		takeOut();
+		run();
+		type(document(main));
+		undo.run();
+		run();
+		assertEquals("not undone boats.glsl main.frag was changed since",
+				told.get(told.size() - 1));
+		assertEquals(TAKEN + "x", document(main).text().toString());
+		assertTrue(isThere());
+	}
+
+	@Test
+	public void undoOfATextThatCannotBeKeptLeavesTheFile() {
+		takeOut();
+		run();
+		save();
+		File sessions = new File(root.getParentFile(), "sessions");
+		writable(sessions, false);
+		try {
+			undo.run();
+			run();
+		} finally {
+			writable(sessions, true);
+		}
+		assertEquals("file kept boats.glsl", told.get(told.size() - 1));
+		assertTrue(isThere());
 	}
 }

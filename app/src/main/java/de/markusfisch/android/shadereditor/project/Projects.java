@@ -1747,6 +1747,13 @@ public final class Projects {
 				done);
 	}
 
+	/** Text that declares constants moved from a file to another. */
+	public void constantsMoved(String id, ProjectPath from, ProjectPath to,
+			Collection<String> constants, Callback<Said> done) {
+		changeStore(id, store -> ChosenValues.copied(store, from, to,
+				constants), done);
+	}
+
 	private interface StoreChange {
 		Said make(PictureStore store);
 	}

@@ -54,7 +54,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
-// The sheets of "To library" and "Add library" over a turn, which ask again
+// The sheets of Extract and "Add library" over a turn, which ask again
 // once the file is shown. Work of the storage thread is held where the gap
 // before that is looked at.
 @RunWith(RobolectricTestRunner.class)
@@ -123,6 +123,26 @@ public class LibrarySheetTurnTest {
 		}
 		move();
 		assertTrue(new File(folder, "glow/glow.glsl").exists());
+	}
+
+	@Test
+	public void aFileStaysChosenAndIsMadeBesideTheShader()
+			throws IOException {
+		ask();
+		sheet().findViewById(R.id.library_kind_file).performClick();
+		// As one that was not turned yet opens it.
+		assertShows("soft.glsl", 0, 4, true);
+		turn();
+		work();
+		assertShows("soft.glsl", 0, 4, false);
+		move();
+		assertEquals("float soft(float x) { return x; }\n",
+				read("soft.glsl"));
+		assertEquals(CODE.replace("float soft(float x) { return x; }",
+				"#include \"soft.glsl\""), document().text().toString());
+		// It is still a shader of one file, in no folder of its own.
+		assertEquals(path("main.frag"), files().file().getPath());
+		assertFalse(new File(folder, "main").exists());
 	}
 
 	// Until the sheet is back no key reaches the code, also over a second
@@ -427,6 +447,7 @@ public class LibrarySheetTurnTest {
 		start("movingToLibrary");
 		work();
 		assertTrue(sheet().isShowing());
+		sheet().findViewById(R.id.library_kind_library).performClick();
 	}
 
 	private void turn() {

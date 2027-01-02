@@ -418,16 +418,7 @@ public final class LibraryAdding {
 			return null;
 		}
 		String parent = file.getFolder();
-		ProjectPath at = parent.isEmpty() ? null : ProjectPath.of(parent);
-		if (!files.offers(at).create() || !(files.list(at)
-				instanceof ProjectStore.Entries entries)) {
-			throw new Refused(Said.of(Said.Kind.READ_ONLY_FOLDER));
-		}
-		List<String> names = new ArrayList<>();
-		for (ProjectStore.Entry entry : entries.entries()) {
-			names.add(entry.name());
-		}
-		Naming naming = new Naming(names);
+		Naming naming = new Naming(beside(files, file));
 		// A folder of that name holds libraries.
 		naming.take("lib");
 		String folder = prefix(parent) + naming.unused(Naming.stem(
@@ -436,6 +427,26 @@ public final class LibraryAdding {
 		return new Home(ProjectPath.of(folder + "/" + ProjectManifest.MAIN),
 				files.exists(ProjectPath.of(
 						ShaderLanguage.vertexOf(file.toString()))));
+	}
+
+	/** The names beside file, where a new file can be made there. */
+	public static List<String> beside(ProjectStore files, ProjectPath file)
+			throws Refused {
+		String parent = file.getFolder();
+		ProjectPath at = parent.isEmpty() ? null : ProjectPath.of(parent);
+		if (!files.offers(at).create() || !(files.list(at)
+				instanceof ProjectStore.Entries entries)) {
+			// A file opened alone says which folder to open.
+			String alone = files.noProject();
+			throw new Refused(alone != null &&
+					!alone.equals(ProjectManifest.NONE) ? Said.told(alone)
+					: Said.of(Said.Kind.READ_ONLY_FOLDER));
+		}
+		List<String> names = new ArrayList<>();
+		for (ProjectStore.Entry entry : entries.entries()) {
+			names.add(entry.name());
+		}
+		return names;
 	}
 
 	// Whether file has a folder to itself, with its vertex shader, which a

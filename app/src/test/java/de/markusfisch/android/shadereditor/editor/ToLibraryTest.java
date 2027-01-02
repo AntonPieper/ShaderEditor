@@ -11,6 +11,7 @@ import org.junit.Test;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.editor.ToLibrary.Problem;
+import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 
 public class ToLibraryTest {
 	private static final String LINE = "#include <glow/glow.glsl>";
@@ -272,5 +273,163 @@ public class ToLibraryTest {
 		assertNotEquals(cut.file("свет"), cut.file("шум"));
 		assertNotEquals(cut.file("my glow"), cut.file("my-glow"));
 		assertFalse(cut.file("my  glow").contains("__"));
+	}
+
+	private static ToLibrary file(String text) {
+		int from = text.indexOf('|');
+		return ToLibrary.file(text.replace("|", ""), from,
+				text.indexOf('|', from + 1) - 1);
+	}
+
+	// What is left of text, whose piece between the two "|" went to a file.
+	private static String without(String piece, String text) {
+		ToLibrary cut = file(text);
+		assertEquals(cut.toString(), Problem.NONE, cut.problem());
+		assertEquals(piece, cut.code());
+		Document document = new Document(Text.of(text.replace("|", "")));
+		assertTrue(cut.replace(document, cut.start(), LINE) > -1);
+		return document.text().toString();
+	}
+
+	private static void staysInFile(List<String> names, String text) {
+		ToLibrary cut = file(text);
+		assertEquals(cut.toString(), Problem.STAYS, cut.problem());
+		assertEquals(names, cut.names());
+	}
+
+	// It is read in the very place, so nothing has to go along.
+	@Test
+	public void aFileMayNeedWhatStaysBehind() {
+		String glow = "// Light.\nRay glow(Ray r) { LOOP r.a += time; return r; }";
+		String head = HEAD + "struct Ray { float a; };\n" +
+				"#define LOOP for (int i = 0; i < 4; ++i)\n\n";
+
+		assertEquals(head + LINE + "\n" + MAIN, without(glow,
+				head + glow.replace("LOOP", "LO|OP").replace("time", "ti|me") +
+						"\n" + MAIN));
+		assertEquals(Problem.NEEDS, cut(head + "|" + glow + "|\n" + MAIN)
+				.problem());
+	}
+
+	@Test
+	public void uniformsInputsControlsAndIncludesGoToAFile() {
+		String all = "#include <a/a.glsl>\n" +
+				"#pragma se input \"a.png\" filter=linear\n" +
+				"uniform sampler2D a;\n" +
+				"// How much.\n#pragma se control min=0 max=3\n" +
+				"const float A = 1.0;\nvarying vec2 uv, st;\n" +
+				"float glow(vec2 p) { float d = p.x; return d * A; }";
+
+		assertEquals(LINE + "\n" + MAIN, without(all, "|" + all + "|\n" +
+				MAIN));
+		ToLibrary cut = file("|" + all + "|\n" + MAIN);
+		assertEquals(List.of("#include <a/a.glsl>", "a", "A", "uv", "st",
+				"glow()"), cut.functions());
+		assertEquals("glow", cut.name());
+	}
+
+	// It says what the declaration below it is.
+	@Test
+	public void aLineAboveADeclarationGoesWithIt() {
+		String control = "// How much.\n#pragma se control min=0 max=3\n\n" +
+				"// Of it.\nconst float A = 1.0;\n" +
+				"float glow(vec2 p) { return A; }";
+
+		assertEquals("\n" + LINE + "\n" + MAIN, without(control, "\n" +
+				control.replace("float A", "float |A").replace("return", "|return") +
+				"\n" + MAIN));
+		staysInFile(List.of("#pragma se output format=rgba16f"),
+				"#pragma se output format=rgba16f\nout vec4 |color;\n" +
+						"float glow() {| return 1.0; }\n");
+		// A pass's own line says nothing of what is below it.
+		assertEquals("#pragma se pass fps=30\n" + LINE + "\n" + MAIN,
+				without("float glow() { return 1.0; }", "#pragma se pass " +
+						"fps=30\n|float glow() { return 1.0; }|\n" + MAIN));
+	}
+
+	@Test
+	public void whatOnlyAShaderMayHoldStaysInIt() {
+		String glow = "float glow(vec2 p) { return p.x; }\n";
+
+		staysInFile(List.of("main()"), HEAD + "|" + glow + MAIN + "|");
+		staysInFile(List.of("#version 300 es",
+				"#extension GL_OES_standard_derivatives : enable"),
+				"#version |300 es\n" +
+						"#extension GL_OES_standard_derivatives : enable\n" +
+						glow + "|" + MAIN);
+		for (String line : List.of("#pragma se pass size=1/2",
+				"#pragma se sound \"a.frag\"", "#pragma se loop 2 \"a.frag\"")) {
+			staysInFile(List.of(line), "|" + line + "\n" + glow + "|" + MAIN);
+		}
+		assertEquals(Problem.UNREAD, file("#ifdef GL_ES\n|" + glow +
+				"#endif\n" + glow + "|" + MAIN).problem());
+	}
+
+	@Test
+	public void aBlockOfUniformsGoesWhole() {
+		String head = "#version 300 es\nprecision highp float;\n";
+		String block = "layout(std140) uniform B {\n\tfloat speed;\n\tfloat b;\n};";
+		String glow = "\nfloat glow() { return speed; }";
+
+		assertEquals(head + LINE + "\n" + MAIN, without(block + glow,
+				head + block.replace("float b", "float |b") +
+						glow.replace("return", "|return") + "\n" + MAIN));
+	}
+
+	@Test
+	public void aStructAloneGoesToAFile() {
+		ToLibrary cut = file(HEAD + "struct |Ray { vec2| at; };\n" + MAIN);
+
+		assertEquals("struct Ray { vec2 at; };", cut.code());
+		assertEquals(List.of("Ray"), cut.functions());
+		assertEquals("Ray", cut.name());
+	}
+
+	// Every cut, also within a line, a comment or a macro over more lines.
+	@Test
+	public void theTextIsTheSameWhereverTheSelectionIsCut() {
+		String text = "precision highp float;\n/* One\n\n   two. */\n" +
+				"#define HALF(x) \\\n\t((x) * \\\n\t0.5) // half\n" +
+				"const int A = 1; float soft(float x) { return x; } // s\n\n" +
+				"// Light,\n// much.\n#pragma se control min=0 max=3\n" +
+				"const float SIZE = 2.0;\n#ifdef GL_ES\n#define B 1\n#endif\n" +
+				"float glow(vec2 p) {\n\treturn HALF(p.x); /* a\n b */ }" +
+				" /* c\n d */ const int C = 2;\n" +
+				"void main() {\n\tgl_FragColor = vec4(glow(vec2(1.0)));\n}";
+		int moved = 0;
+		for (int from = 0; from < text.length(); ++from) {
+			for (int to = from + 1; to <= text.length(); ++to) {
+				ToLibrary cut = ToLibrary.file(text, from, to);
+				if (cut.problem() != Problem.NONE) {
+					continue;
+				}
+				++moved;
+				Document document = new Document(Text.of(text));
+				cut.replace(document, cut.start(), LINE);
+				String where = from + " to " + to;
+				String left = document.text().toString();
+				assertTrue(where, ("\n" + left + "\n").contains(
+						"\n" + LINE + "\n"));
+				assertEquals(where, text.replaceAll("\\n", ""), left
+						.replace(LINE, cut.code()).replaceAll("\\n", ""));
+				PreprocessorScan piece = PreprocessorScan.scan(
+						List.of(cut.code().split("\n", -1)), null);
+				assertEquals(where, List.of(), piece.diagnostics());
+				assertFalse(where, piece.openComments().get(
+						piece.openComments().size() - 1));
+				assertFalse(where, cut.code().endsWith("\\"));
+			}
+		}
+		assertTrue(moved > 1000);
+	}
+
+	@Test
+	public void aTextTooLargeToReadSaysSo() {
+		StringBuilder text = new StringBuilder();
+		for (int i = 0; i < 20000; ++i) {
+			text.append("float f").append(i).append("(float x) { return x; }\n");
+		}
+		assertEquals(Problem.LARGE, ToLibrary.file(text.toString(), 0, 30)
+				.problem());
 	}
 }
