@@ -184,7 +184,7 @@
 	<string name="number_of_touches">Number of touches</string>
 	<string name="positions_of_touches">Positions of touches in pixels</string>
 	<string name="linear_acceleration_vector">Linear acceleration in m/s^2</string>
-	<string name="gravity_vector">Gravity vector in m/s^2</string>
+	<string name="gravity_vector">Gravity vector in m/s^2, shows the tilt</string>
 	<string name="gyroscope">The vector (1, 1, 1), turned the way the device has turned since the shader started</string>
 	<string name="last_notification_time">Time since the last notification. Is NaN if no notifications have happened yet.</string>
 	<string name="device_orientation">Azimuth (-π to π), pitch (-π to π) and roll (-π/2 to π/2) of the device</string>
@@ -208,8 +208,8 @@
 	<string name="camera_front">Front camera</string>
 	<string name="camera_addent">Addent to camera texture coordinate, see also cameraOrientation</string>
 	<string name="camera_orientation">Multiply with texture coordinate with this matrix to turn the camera frame upright and cut it, centred, to the aspect ratio of the picture (cameraAddent + uv * cameraOrientation)</string>
-	<string name="date_time">Year, month, day and time in seconds</string>
-	<string name="daytime">Hour, minute and seconds</string>
+	<string name="date_time">Year, month, day and seconds since midnight with their fraction, for a clock that glides</string>
+	<string name="daytime">Hour, minute and whole seconds of the clock</string>
 	<string name="start_random">Random value from 0.0 to 1.0, initialized at load</string>
 	<string name="screen_in_pixels">Size of the whole picture in pixels, also in a smaller pass</string>
 	<string name="screen_turn">How the screen is turned: 0 to 3 quarter turns</string>

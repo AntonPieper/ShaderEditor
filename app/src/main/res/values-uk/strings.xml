@@ -184,7 +184,7 @@
 	<string name="number_of_touches">Кількість дотиків</string>
 	<string name="positions_of_touches">Позиції дотиків у пікселях</string>
 	<string name="linear_acceleration_vector">Лінійне прискорення в м/с^2</string>
-	<string name="gravity_vector">Вектор сили тяжіння в м/с^2</string>
+	<string name="gravity_vector">Вектор сили тяжіння в м/с^2, показує нахил</string>
 	<string name="gyroscope">Вектор (1, 1, 1), повернутий так само, як пристрій від запуску шейдера</string>
 	<string name="last_notification_time">Час з моменту останнього сповіщення. NaN, якщо сповіщень ще не було.</string>
 	<string name="device_orientation">Азимут (від -π до π), тангаж (від -π до π) та крен (від -π/2 до π/2) пристрою</string>
@@ -208,8 +208,8 @@
 	<string name="camera_front">Фронтальна камера</string>
 	<string name="camera_addent">Доданок до координати текстури камери, див. також орієнтацію камери</string>
 	<string name="camera_orientation">Помножте на координату текстури з цією матрицею, щоб повернути кадр камери вертикально та обрізати його по центру до співвідношення сторін зображення (cameraAddent + uv * cameraOrientation)</string>
-	<string name="date_time">Рік, місяць, день і час у секундах</string>
-	<string name="daytime">Година, хвилина і секунди</string>
+	<string name="date_time">Рік, місяць, день і секунди від півночі з дробовою частиною, щоб годинник ішов плавно</string>
+	<string name="daytime">Година, хвилина і цілі секунди годинника</string>
 	<string name="start_random">Випадкове значення від 0,0 до 1,0, ініціалізується під час завантаження</string>
 	<string name="screen_in_pixels">Розмір усього зображення в пікселях, і в меншому проході теж</string>
 	<string name="screen_turn">Як повернуто екран: від 0 до 3 чвертей оберту</string>
