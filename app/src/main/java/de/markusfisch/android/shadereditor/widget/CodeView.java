@@ -323,6 +323,7 @@ public class CodeView extends View {
 	private static final int DRAG_MOUSE = 3;
 	// While text dragged by the system is over the view.
 	private static final int DRAG_DROP = 4;
+	private static final int DRAG_LINES = 5;
 	// The longest selection Look up is offered for.
 	private static final int MAX_WORD = 64;
 	// How many characters wide what stands for folded lines is.
@@ -812,12 +813,13 @@ public class CodeView extends View {
 							// row, which is not the code.
 							return;
 						}
+						boolean number = onNumber(e.getX(), e.getY());
 						// Under touch exploration the finger is not where the
 						// press is, and a drag would carry text off unseen.
 						if (toolbar.isShown() && !accessibility.exploresByTouch()
-								&& inSelection(e.getX(), e.getY())) {
+								&& !number && inSelection(e.getX(), e.getY())) {
 							dragText();
-						} else if (onText(e.getX(), e.getY())) {
+						} else if (number || onText(e.getX(), e.getY())) {
 							dragWords(e.getX(), e.getY(), true);
 						} else {
 							dragCaret(e.getX(), e.getY());
@@ -2413,7 +2415,8 @@ public class CodeView extends View {
 					moved = true;
 					toolbar.hide();
 				}
-				if (moved || dragging != DRAG_WORDS || !dragWaits) {
+				if (moved || dragging != DRAG_LINES &&
+						(dragging != DRAG_WORDS || !dragWaits)) {
 					dragSelection();
 				}
 			} else if (action == MotionEvent.ACTION_UP ||
@@ -4260,6 +4263,7 @@ public class CodeView extends View {
 		performClick();
 	}
 
+	// Or the line, and then lines, where its number is pressed.
 	private void dragWords(float x, float y, boolean pressed) {
 		if (document == null) {
 			return;
@@ -4267,18 +4271,51 @@ public class CodeView extends View {
 		toolbar.close();
 		boolean page = isPageAt(y);
 		int offset = offsetAt(pressed ? x : x + tappedDx, y);
-		touch.dragWords(document.text(), offset);
-		select(touch.anchor(), touch.head(), y);
+		boolean number = pressed && onNumber(x, y);
+		if (number) {
+			touch.dragWhole(this::linesAt, document.text(), offset);
+			selectLines();
+		} else {
+			touch.dragWords(document.text(), offset);
+			select(touch.anchor(), touch.head(), y);
+		}
 		requestFocus();
 		if (pressed) {
 			performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
 		}
-		startDrag(DRAG_WORDS, x, y);
+		startDrag(number ? DRAG_LINES : DRAG_WORDS, x, y);
 		pointDx = page ? xOf(offset) - getScrollX() - x
 				: !pressed && tappedPage ? tappedDx : 0;
 		// Where the first tap moved the view, another word is under the
 		// finger than the one tappedDx named: a tremble keeps that one.
 		dragWaits = !pressed && !page && !tappedPage && tappedDx != 0;
+	}
+
+	// The line of offset with its end, as if the last had one too. What is
+	// folded, or a page, is one line.
+	private Document.Selection linesAt(Text text, int offset) {
+		int n = text.lineOf(offset);
+		LineBlocks.Block doc = docs.hiding(n);
+		int to = doc != null ? doc.to() : folds.over(n + 1, true) - 1;
+		return new Document.Selection(
+				text.lineStart(doc != null ? doc.from() : n),
+				text.lineStart(to) + text.line(to).length() + 1);
+	}
+
+	// Where no line follows, or a page, which an end in it would open, they
+	// take the end of the line before instead: cut, they leave no empty line.
+	private void selectLines() {
+		Text text = document.text();
+		int start = Math.min(touch.anchor(), touch.head());
+		int end = Math.max(touch.anchor(), touch.head());
+		if (end > text.length() || docs.hiding(text.lineOf(end)) != null) {
+			--end;
+			if (start > 0 && !hides(text.lineOf(start - 1))) {
+				--start;
+			}
+		}
+		boolean up = touch.head() < touch.anchor();
+		select(up ? end : start, up ? start : end);
 	}
 
 	private void grabHandle(float x, float y) {
@@ -4344,7 +4381,7 @@ public class CodeView extends View {
 	// a tap on the caret's handle shows or hides it.
 	private void drop() {
 		boolean tapped = dragging == DRAG_HANDLE && !moved;
-		boolean pressed = dragging == DRAG_WORDS;
+		boolean pressed = dragging == DRAG_WORDS || dragging == DRAG_LINES;
 		dragging = 0;
 		tellLines();
 		dismissMagnifier();
@@ -4371,7 +4408,11 @@ public class CodeView extends View {
 	// near an edge.
 	private void dragSelection() {
 		Text text = document.text();
-		if (touch.dragTo(text, draggedTo(dragX + pointDx, dragY + pointDy))) {
+		if (dragging == DRAG_LINES) {
+			if (touch.dragTo(text, offsetAt(dragX, dragY))) {
+				selectLines();
+			}
+		} else if (touch.dragTo(text, draggedTo(dragX + pointDx, dragY + pointDy))) {
 			move(touch.anchor(), touch.head(),
 					touch.head() >= document.selection().head());
 		}
@@ -4627,7 +4668,7 @@ public class CodeView extends View {
 	}
 
 	private int edgeStepX() {
-		if (docs.isWriting()) {
+		if (docs.isWriting() || dragging == DRAG_LINES) {
 			return 0;
 		}
 		return edgeStep(dragX, textLeft(document.text().lineCount()),
@@ -4749,6 +4790,15 @@ public class CodeView extends View {
 		}
 		int offset = offsetAt(x, y);
 		return offset >= touched.start() && offset <= touched.end();
+	}
+
+	// Returns whether x and y of the view are beside a line in the strip of
+	// numbers; a page has none, nor a message, nor what is below the last.
+	private boolean onNumber(float x, float y) {
+		int n = lineAt(y + getScrollY());
+		return showLineNumbers && docs.hiding(n) == null &&
+				x < textLeft(document.text().lineCount()) &&
+				y + getScrollY() < lineTop(n) + layoutOf(n).height();
 	}
 
 	// Returns whether x and y of the view are on the text of a line, not

@@ -8,7 +8,8 @@ import de.markusfisch.android.shadereditor.editor.Motion;
 import de.markusfisch.android.shadereditor.editor.Text;
 
 // What a touch or a mouse selects in a CodeView. A drag by word keeps the word
-// it started on and extends by whole words. A handle moves the head as the
+// it started on and extends by whole words, one by line does so with what the
+// view says a line is. A handle moves the head as the
 // platform's handles do: while the selection grows, a word joins whole once the
 // finger is past its middle; after the handle was moved back into a word, it
 // goes by character, keeping its distance to the finger, until it is at the end
@@ -23,6 +24,10 @@ final class TouchSelection {
 		int offsetAt(float x);
 	}
 
+	interface Unit {
+		Selection at(Text text, int offset);
+	}
+
 	private static final int CARET = 0;
 	private static final int CHARS = 1;
 	private static final int WORDS = 2;
@@ -32,6 +37,8 @@ final class TouchSelection {
 
 	private final Motion motion;
 	private int unit;
+	// What a drag by WORDS goes by.
+	private Unit whole;
 	private int anchor;
 	private int head;
 	// The word the drag started on, and the offset it reached last.
@@ -90,7 +97,12 @@ final class TouchSelection {
 	}
 
 	void dragWords(Text text, int offset) {
-		Selection word = motion.wordAt(text, offset);
+		dragWhole(motion::wordAt, text, offset);
+	}
+
+	void dragWhole(Unit whole, Text text, int offset) {
+		this.whole = whole;
+		Selection word = whole.at(text, offset);
 		unit = WORDS;
 		anchor = wordStart = word.start();
 		head = wordEnd = word.end();
@@ -116,10 +128,10 @@ final class TouchSelection {
 			moveHandle(text, from, offset);
 		} else if (offset >= wordStart) {
 			anchor = wordStart;
-			head = Math.max(wordEnd, motion.wordAt(text, offset).end());
+			head = Math.max(wordEnd, whole.at(text, offset).end());
 		} else {
 			anchor = wordEnd;
-			head = motion.wordAt(text, offset).start();
+			head = whole.at(text, offset).start();
 		}
 		return anchor != oldAnchor || head != oldHead;
 	}
